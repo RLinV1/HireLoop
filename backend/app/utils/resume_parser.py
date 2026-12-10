@@ -285,6 +285,18 @@ def parse_resume(raw_text: str) -> ParsedResume | None:
 _READ = {"education", "experience", "skills", "projects", "publications", "certifications", "leadership", "awards"}
 _NOT_KEPT = "reference"
 # Words a heading keeps in lower case once it is put in title case
+# The last word of an organization's name: with no PDF gap, "Eastgate College
+# Albany, NY" must not read "College Albany" as the city. A city that starts
+# with one of these ("College Station") is listed in _ORG_CITIES.
+_ORG_END_WORDS = {
+    "college", "university", "institute", "school", "academy", "lab", "labs", "laboratory", "center", "centre",
+    "robotics", "logistics", "systems", "analytics", "technologies", "solutions", "services", "health",
+    "healthcare", "hospital", "clinic", "bank", "capital", "partners", "group", "company", "corporation",
+    "corp", "inc", "llc", "ltd", "foundation", "pantry", "club", "society", "association", "agency",
+    "studio", "studios", "software", "energy", "pumps", "motors", "airlines", "pharmaceuticals", "labs",
+    "department", "office", "network", "networks", "consulting", "media", "design", "industries", "works",
+}
+_ORG_CITIES = {"college station", "university park", "center valley", "school house"}
 _SMALL_WORDS = {"of", "and", "&", "in", "the", "for", "to", "a", "an", "on"}
 
 
@@ -573,7 +585,10 @@ def _extract_location(text: str) -> tuple[str | None, str]:
         start = m.start()
         first, _, rest = m.group(1).partition(" ")
         before = text[:start].split()
-        if rest and "," in rest and ((before and before[-1].lower() in _SMALL_WORDS) or (first.isupper() and len(first) > 1)):
+        if rest and "," in rest and (
+                (before and before[-1].lower() in _SMALL_WORDS) or (first.isupper() and len(first) > 1)
+                or (before and first.lower() in _ORG_END_WORDS
+                    and m.group(1).lower().split(",")[0] not in _ORG_CITIES)):
             start += len(first) + 1
         location = text[start:].strip()
         remainder = text[:start].strip().rstrip(",|–—-").strip()

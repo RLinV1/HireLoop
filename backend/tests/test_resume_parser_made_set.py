@@ -134,6 +134,57 @@ EXPECTED = {
             ),
         ],
     },
+    # Plain-mode text has no PDF gap, so "Eastgate College Albany, NY" must not
+    # read "College Albany" as the city
+    "company_place_no_gap.txt": {
+        "education": [
+            (
+                "Eastgate College",
+                "Bachelor of Science",
+                "Computer Science",
+                3.71,
+                "2023-08-01",
+                "2027-05-01",
+                "Albany, NY",
+            ),
+        ],
+        "experience": [
+            (
+                "Acme Robotics",
+                "Software Engineering Intern",
+                "Boston, MA",
+                "2026-05-01",
+                "2026-08-01",
+                2,
+            ),
+            (
+                "Systems and Networks Lab",
+                "Undergraduate Researcher",
+                "Albany, NY",
+                "2025-05-01",
+                "2025-08-01",
+                2,
+            ),
+            (
+                "Bluefin Logistics",
+                "Data Engineering Intern",
+                "Miami, FL",
+                "2024-06-01",
+                "2024-08-01",
+                1,
+            ),
+        ],
+        "leadership": [
+            (
+                "Harbor Food Pantry",
+                "Volunteer Coordinator",
+                "Baltimore, MD",
+                "2024-09-01",
+                None,
+                1,
+            )
+        ],
+    },
 }
 
 

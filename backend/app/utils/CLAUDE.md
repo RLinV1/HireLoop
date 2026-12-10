@@ -134,6 +134,9 @@ profile's empty fields.
   Without a gap, a two-word city whose first word follows "of" or is in
   capitals keeps that word in the name ("Institute of Technology Cambridge,
   MA", "MIT CSAIL Cambridge, MA").
+  A first city word that ends an organization's name (`_ORG_END_WORDS`: College,
+  Robotics, Lab, Pantry...) stays in the name too ("Eastgate College Albany, NY"),
+  except a listed city ("College Station").
   Ceilings: without a gap US codes only; a short country list; city names over two
   words ("New York City, NY") or with apostrophes ("O'Fallon") are missed.
 - **Bullets** (`_bullets`): marked bullets join their PDF continuation lines; a

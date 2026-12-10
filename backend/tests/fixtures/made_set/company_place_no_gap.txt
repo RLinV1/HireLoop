@@ -1,0 +1,24 @@
+Education
+Eastgate College Albany, NY
+Bachelor of Science in Computer Science; GPA: 3.71/4.00 August 2023 - Expected May 2027
+Relevant Experience
+Acme Robotics Boston, MA
+Software Engineering Intern May 2026 - August 2026
+Built a Python service that schedules charging for 40 warehouse robots,
+cutting idle time by 18%
+Wrote integration tests in pytest for the fleet API, raising coverage from 52%
+to 81%
+Systems and Networks Lab Albany, NY
+Undergraduate Researcher May 2025 - August 2025
+Measured tail latency of three key-value stores under mixed workloads
+Wrote a Go load generator that replays production traces at 50,000
+operations per second
+Bluefin Logistics Miami, FL
+Data Engineering Intern June 2024 - August 2024
+Built Spark jobs that load 40 GB of shipment events into Snowflake each
+night
+Activities
+Harbor Food Pantry Baltimore, MD
+Volunteer Coordinator September 2024 - Present
+Scheduled 60 volunteers a month and set up a sign-up sheet that cut no-
+shows in half
