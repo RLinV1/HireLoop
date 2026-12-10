@@ -207,7 +207,7 @@
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
     }
-    const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })));
+    const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), ctx.facts || {});
     if (index < 0) {
       close();
       return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -251,8 +251,17 @@
       return { status: "needs", soft: true, reason: "Not in your saved data" };
     }
 
+    if (d.kind === "checkboxes") {
+      const picks = options.chooseMany(key, value, d.options, facts);
+      if (!picks.length) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+      for (const i of picks) {
+        if (!check(d.options[i].el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
+      }
+      return { status: "filled", value: picks.map((i) => d.options[i].label).join("; ") };
+    }
+
     if (PICK_KINDS.has(d.kind)) {
-      const index = options.choose(key, value, d.options);
+      const index = options.choose(key, value, d.options, facts);
       if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
       const opt = d.options[index];
       if (d.kind === "select") selectOption(d.el, opt.el);
@@ -271,7 +280,7 @@
       return { status: "filled", value: "Left unchecked" };
     }
 
-    if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, ctx);
+    if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, { ...ctx, facts });
 
     if (TEXT_KINDS.has(d.kind)) {
       const words = options.textFor(key, facts, d);

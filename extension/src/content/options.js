@@ -172,11 +172,38 @@
     return byText(labels, value);
   }
 
+  const HISPANIC = /\bhispanic\b|\blatin[oax]\b/;
+  const NOT_HISPANIC = /\b(not|non) (hispanic|latin[oax])\b/;
+  const saysHispanic = (w) => HISPANIC.test(w) && !NOT_HISPANIC.test(w);
+
+  /**
+   * Race, where forms often ask race and ethnicity in one question: there
+   * "Hispanic or Latino" is an answer of its own, and every race option
+   * says "(Not Hispanic or Latino)". The applicant saved both facts
+   * separately (`hispanic`: yes, no, declined or unset). A Hispanic
+   * applicant gets the Hispanic option (EEO counts them there whatever
+   * their race), and nobody gets an option that says something about being
+   * Hispanic that they didn't save.
+   */
+  function chooseRace(labels, value, hispanic) {
+    const spec = CHOICES.race[value];
+    if (!spec) return -1;
+    if (value === "declined") return byPattern(labels, spec);
+    if (hispanic === "yes") {
+      const own = only(labels, saysHispanic);
+      if (own >= 0) return own;
+    }
+    return only(labels, (w) => spec.any.test(w) && !(spec.not && spec.not.test(w))
+      && !saysHispanic(w) && (hispanic === "no" || !NOT_HISPANIC.test(w)));
+  }
+
   /**
    * The option to pick for fact `key` with value `value` among `options`
    * (each {label}). Answers its index, or -1 to leave the field alone.
+   * `facts` is the applicant's other facts, for answers that depend on two
+   * (race and Hispanic or Latino).
    */
-  function choose(key, value, options) {
+  function choose(key, value, options, facts = {}) {
     if (value == null || value === "" || !options || !options.length) return -1;
     const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
     const real = labels.map((w) => w || "\u0000");
@@ -185,11 +212,7 @@
 
     if (profile.YES_NO.has(key)) return byPattern(real, CHOICES.yesno[value] || { any: /$^/ });
 
-    if (key === "race") {
-      // One question for race and ethnicity: Hispanic or Latino is its own
-      // answer there, never a race (the applicant answered both separately).
-      return byPattern(real, CHOICES.race[value] || { any: /$^/ });
-    }
+    if (key === "race") return chooseRace(real, value, facts.hispanic_latino);
     if (key === "veteran_status" && value === "not_veteran") {
       const exact = byPattern(real, CHOICES.veteran_status.not_veteran);
       // Someone who never served is not a protected veteran either.
@@ -204,6 +227,27 @@
       return only(real, (w) => w === year);
     }
     return byText(real, String(value));
+  }
+
+  /**
+   * The options to tick in a "select all that apply" group: what `choose`
+   * picks, plus, for race, the Hispanic or Latino box when the applicant
+   * saved that they are.
+   */
+  function chooseMany(key, value, options, facts = {}) {
+    if (key !== "race" || value === "declined") {
+      const i = choose(key, value, options, facts);
+      return i < 0 ? [] : [i];
+    }
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "\u0000" : words(o.label)));
+    const out = [];
+    const race = chooseRace(labels, value, "no");
+    if (race >= 0 && !NOT_HISPANIC.test(labels[race])) out.push(race);
+    if (facts.hispanic_latino === "yes") {
+      const own = only(labels, saysHispanic);
+      if (own >= 0) out.push(own);
+    }
+    return out;
   }
 
   function pad(n) {
@@ -252,5 +296,5 @@
     return facts[key];
   }
 
-  return { choose, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
+  return { choose, chooseMany, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
 });

@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { choose, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
+const { choose, chooseMany, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
 
 const opts = (...labels) => labels.map((label) => ({ label }));
 const pick = (key, value, labels) => {
@@ -23,7 +23,7 @@ test("EEO answers: exact option or nothing", () => {
   assert.equal(pick("gender", "declined", ["Male", "Female", "I don't wish to answer"]), "I don't wish to answer");
   assert.equal(pick("gender", "non_binary", ["Male", "Female", "Decline"]), null, "no option for it: left alone, never a guess");
   assert.equal(pick("race", "asian", ["American Indian or Alaskan Native", "Asian", "Black or African American", "Two or More Races"]), "Asian");
-  assert.equal(pick("race", "asian", ["Asian (Not Hispanic or Latino)", "White (Not Hispanic or Latino)", "Hispanic or Latino"]), "Asian (Not Hispanic or Latino)");
+  assert.equal(choose("race", "asian", opts("Asian (Not Hispanic or Latino)", "White (Not Hispanic or Latino)", "Hispanic or Latino"), { hispanic_latino: "no" }), 0);
   assert.equal(pick("race", "two_or_more", ["Asian", "Two or More Races"]), "Two or More Races");
   assert.equal(pick("hispanic_latino", "no", ["Yes", "No", "Decline To Self Identify"]), "No");
   assert.equal(pick("disability_status", "no", [
@@ -92,4 +92,34 @@ test("date formats follow the field's hint", () => {
   assert.equal(formatDate("2027-05", { kind: "text", placeholder: "YYYY" }), "2027");
   assert.equal(formatDate("2027-06-01", { kind: "text", placeholder: "DD/MM/YYYY" }), "01/06/2027");
   assert.equal(formatDate("2027-06-01", { kind: "text", placeholder: "YYYY-MM-DD" }), "2027-06-01");
+});
+
+test("race and ethnicity asked together: a Hispanic applicant is never 'Not Hispanic or Latino'", () => {
+  const combined = [
+    "Select...", "American Indian or Alaska Native (Not Hispanic or Latino)", "Asian (Not Hispanic or Latino)",
+    "Hispanic or Latino", "White (Not Hispanic or Latino)", "Two or More Races (Not Hispanic or Latino)", "Decline to self-identify",
+  ];
+  const race = (value, hispanic, labels = combined) => {
+    const i = choose("race", value, opts(...labels), { hispanic_latino: hispanic });
+    return i < 0 ? null : labels[i];
+  };
+  assert.equal(race("white", "yes"), "Hispanic or Latino", "EEO counts a Hispanic applicant of any race as Hispanic or Latino");
+  assert.equal(race("white", "no"), "White (Not Hispanic or Latino)");
+  assert.equal(race("white", undefined), null, "not saved whether Hispanic: 'Not Hispanic' would be a guess");
+  assert.equal(race("white", "declined"), null);
+  assert.equal(race("declined", "yes"), "Decline to self-identify");
+  // A race-only question (Hispanic asked separately): the race itself.
+  assert.equal(race("white", "yes", ["Asian", "White", "Two or More Races"]), "White");
+  assert.equal(race("white", undefined, ["Asian", "White", "Two or More Races"]), "White");
+  assert.equal(race("asian", "no", ["Asian", "Hispanic or Latino", "White"]), "Asian");
+  assert.equal(race("white", "yes", ["Asian (Not Hispanic or Latino)", "White (Not Hispanic or Latino)"]), null);
+});
+
+test("race as 'select all that apply' checkboxes: the race and, when saved, Hispanic or Latino", () => {
+  const labels = ["Asian", "Black or African American", "White", "Hispanic or Latino", "I prefer not to say"];
+  const many = (value, hispanic) => chooseMany("race", value, opts(...labels), { hispanic_latino: hispanic }).map((i) => labels[i]);
+  assert.deepEqual(many("white", "yes"), ["White", "Hispanic or Latino"]);
+  assert.deepEqual(many("white", "no"), ["White"]);
+  assert.deepEqual(many("declined", "yes"), ["I prefer not to say"]);
+  assert.deepEqual(chooseMany("gender", "female", opts("Man", "Woman")).map((i) => ["Man", "Woman"][i]), ["Woman"]);
 });
