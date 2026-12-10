@@ -196,6 +196,8 @@ SPECIALIZATION_RE = re.compile(
 # catch bullet points; a hyphen before a digit is a minus sign ("-20%"), not one
 BULLET_RE = re.compile(r'^\s*(?:[•▪●◦·]|-(?!\d))\s*')
 URL_RE = re.compile(r'https?://\S+|github\.com/\S+', re.IGNORECASE)
+# a line that is only a domain and path: "courseplanner.example.com"
+_BARE_LINK_RE = re.compile(r'(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|ai|edu|me|co)(?:/\S*)?', re.IGNORECASE)
 
 # ponytail: keyword list — add words as real resumes expose gaps
 ROLE_KEYWORDS = re.compile(
@@ -349,6 +351,9 @@ def heading_form(line: str) -> str:
     s = line.strip()
     # a bullet is a body line, whatever it says
     if not s or s.startswith("•"):
+        return ""
+    # a sentence's last word ("... a summer software" / "internship.") is no heading
+    if re.search(r"[A-Za-z]\.$", s):
         return ""
     if _SPACED_RE.fullmatch(s):
         s = " ".join(word.replace(" ", "") for word in re.split(r"\s{2,}", s))
@@ -751,7 +756,7 @@ def _entry_in_one_line(lines: list[str], anchor: int) -> bool:
         return True
     below = lines[anchor + 1].strip() if anchor + 1 < len(lines) else ""
     return bool(below and not BULLET_RE.match(below) and not _has_date(below) and not below.endswith(".")
-                and len(below.split()) <= 8 and below[0].isupper()
+                and len(below.split()) <= 8
                 and ROLE_KEYWORDS.search(below) and not ROLE_KEYWORDS.search(text))
 
 
@@ -1228,6 +1233,11 @@ def _parse_projects(text: str) -> list[Project]:
         first = lines[0]
         start, end = _parse_date_range(first)
         years = _years_only(first)
+        # "Course Planner | Course Project  2023": a year alone after a PDF gap
+        # is the project's year (January of it, marked year only)
+        if not start and not end and (ym := re.search(r'\s{2,}((?:19|20)\d{2})\s*$', first)):
+            end, years = date(int(ym.group(1)), 1, 1), ["end_date"]
+            first = first[:ym.start()]
         name = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", first)).strip().rstrip(",").rstrip("–—-").strip()
         technologies: list[str] = []
         name, technologies = split_tools(name)
@@ -1248,9 +1258,12 @@ def _parse_projects(text: str) -> list[Project]:
             if url_m:
                 url = url_m.group(0)
                 break
+        if not url:
+            url = next((ln.strip() for ln in lines[1:] if _BARE_LINK_RE.fullmatch(ln.strip())), None)
 
         # a line that is only the link is the url above, not a bullet
-        body = [ln for ln in lines[1:] if not URL_RE.fullmatch(ln.strip())]
+        body = [ln for ln in lines[1:]
+                if not URL_RE.fullmatch(ln.strip()) and not _BARE_LINK_RE.fullmatch(ln.strip())]
         # "Next.js, TypeScript, FastAPI" on its own line under the name is the
         # project's tools, as after a "|": before the first bullet, it was saved
         # as one, and its tools never reached the skills

@@ -259,6 +259,28 @@ EXPECTED = {
         ],
         "skill_count": 14,
     },
+    # A summary wrapped onto "internship." (a heading word), a lowercase role line ("iOS ..."),
+    # "Company, Remote", a project's year alone after a gap, a bare-domain link line and
+    # "Role, Group  Dates" in Leadership
+    "summary_wrap_year_projects_lowercase_role.txt": {
+        "education": [
+            ("Eastgate College", "B.S.", "Computer Engineering", 3.8, "2028-05-01"),
+        ],
+        "experience": [
+            ("Bluefin Logistics", "Data Engineering Intern", "Miami, FL", "2010-06-01", "2010-08-01", 2),
+            ("Pocketwise", "iOS Developer Intern", "Los Angeles, CA", "2009-06-01", "2009-08-01", 2),
+            ("Fernway", "Product Design Intern", "Remote", "2015-06-01", "2015-08-01", 1),
+        ],
+        "leadership": [
+            ("Robotics Club", "Treasurer", None, "2024-09-01", None, 1),
+            ("Women in Computing", "President", None, "2023-09-01", "2024-05-01", 2),
+        ],
+        "projects": [
+            "Line Following Robot | Robotics Club Build",
+            "Course Planner | Course Project",
+        ],
+        "skill_count": 2,
+    },
 }
 
 
@@ -894,3 +916,13 @@ def test_undated_projects_without_glyphs_keep_their_own_tools_and_bullets():
         (["Swift"], 2),
         (["MATLAB", "SolidWorks"], 2),
     ]
+
+
+def test_a_projects_year_alone_and_bare_link_line():
+    parsed = parse_resume((FIXTURES / "summary_wrap_year_projects_lowercase_role.txt").read_text(encoding="utf-8"))
+    planner = parsed.projects[1]
+    assert (_iso(planner.end_date), planner.year_only, planner.url) == (
+        "2023-01-01", ["end_date"], "courseplanner.example.com")
+    assert _bullet_count(planner.description) == 2
+    assert parsed.others[0].lines == [
+        "Computer science student who likes building tools people use every day, looking for a summer 2027 software internship."]
