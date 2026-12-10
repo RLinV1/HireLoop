@@ -1,5 +1,7 @@
 # HireLoop
 
+<img src="frontend/public/hireloop-logo.svg" alt="HireLoop" height="48">
+
 A self-hostable job search app: a jobs feed, a resume builder with AI
 tailoring, a job assistant, application tracking, and a Chrome extension that
 fills job applications from your own data for you to review and submit.
