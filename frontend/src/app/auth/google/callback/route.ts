@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -16,7 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const origin = request.nextUrl.origin;
+  const origin = routeOrigin(request);
 
   const cookieStore = await cookies();
   const flow = readGoogleFlow(cookieStore.get(GOOGLE_FLOW_COOKIE)?.value);

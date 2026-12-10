@@ -113,6 +113,16 @@ async def main(*, once: bool) -> None:
         try:
             summary = await one_round(full=full, keywords_limit=keywords_limit)
             logger.info("Round done: %s", summary)
+            if summary.get("boards_failed") and not summary.get("boards_ok") and not summary.get("boards_unchanged"):
+                # Every board stayed unread, which is no site's doing: the
+                # container cannot reach them over HTTPS. A robots.txt that
+                # cannot be fetched counts as "disallowed", so each board
+                # logs "unread: robots.txt".
+                logger.warning(
+                    "No board could be read. Check this container's internet access; behind a "
+                    "TLS-intercepting proxy set EXTRA_CA_FILE in selfhost/.env and rebuild "
+                    "(selfhost/README.md, Restricted networks)."
+                )
         except Exception:  # one failed round must not end the loop
             logger.exception("Round failed; trying again at the next one")
         full = False

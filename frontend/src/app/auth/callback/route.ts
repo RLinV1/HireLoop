@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { bounceToLogin, finishOAuthSignIn } from "@/lib/oauth-finish";
@@ -26,7 +27,7 @@ function settingsPath(next: string | null): string | null {
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const origin = request.nextUrl.origin;
+  const origin = routeOrigin(request);
   const next = settingsPath(request.nextUrl.searchParams.get("next"));
   const back = next ?? signInNext(request.nextUrl.searchParams.get("next"));
 

@@ -111,3 +111,12 @@ async def test_a_held_lease_skips_keywords(monkeypatch) -> None:
     monkeypatch.setattr(job_refresh, "_extract_keywords", no_keywords)
     summary = await job_refresh.one_round(full=False, keywords_limit=100)
     assert summary == {"lease_held": True, "keywords": 0}
+
+
+async def test_a_round_that_read_no_board_says_to_check_the_network(monkeypatch, caplog) -> None:
+    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+        return {"boards_ok": 0, "boards_unchanged": 0, "boards_failed": 40}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert "EXTRA_CA_FILE" in caplog.text

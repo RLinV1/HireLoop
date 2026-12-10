@@ -30,6 +30,19 @@ and sign up. The confirmation email lands in Mailpit at
 Check it with `docker compose -f selfhost/docker-compose.yml ps` and
 `curl http://localhost:8000/health/db`.
 
+### Check the stack works
+
+```sh
+python3 selfhost/smoke_test.py
+```
+
+It needs only Python 3. It checks the API, the web app and Supabase Auth,
+signs up a throwaway user, confirms it (through Mailpit), signs in, calls a
+few signed-in routes and the Claude connection (`/mcp`), then deletes the
+user. It prints PASS or FAIL for each check and exits 1 if any fail. Flags:
+`--api`, `--web`, `--supabase`, `--mailpit` (URLs), `--env-file`, and
+`--keep-user`.
+
 ### Load some jobs
 
 The `jobs` service fills the Jobs page by itself. Each time the stack starts
@@ -285,7 +298,11 @@ $C down -v                  # stop and DELETE all data
 ## Restricted networks
 
 Behind a TLS-intercepting proxy, set `EXTRA_CA_FILE=/path/to/ca-bundle.crt`
-in `selfhost/.env`. If Tectonic's downloads are blocked, set
+in `selfhost/.env`, then rebuild (`up -d --build`). The CA is used for the
+build and added to the api image's trust store, so the `jobs` service can read
+company job boards. Without it, every board shows `unread: robots.txt` in
+`docker logs <project>-jobs-1`, because a robots.txt that cannot be reached
+counts as "disallowed". If Tectonic's downloads are blocked, set
 `TECTONIC_BUILD=skip`: everything works except rendering resume PDFs.
 
 ## The browser extension

@@ -94,6 +94,20 @@ def test_a_strong_upload_scores_high_and_says_what_is_missing():
     assert 70 <= report.score <= 95
 
 
+def test_one_missing_skill_is_called_it_not_them():
+    resume = ats_score.from_upload(UPLOAD * 3)
+    found = ats_score.posting_keywords("Data Engineer", "Requirements:\n- Docker\n")
+    report = ats_score.score(resume, "Data Engineer", found)
+    ask = next(s.text for s in report.suggestions if s.text.startswith("The posting asks for"))
+    assert "If you have used it, name it" in ask
+
+
+def test_the_companys_name_is_no_skill():
+    text = "Acme Robotics builds things.\nRequirements:\n- Python\n"
+    assert [k.keyword for k in ats_score.posting_keywords("Engineer", text, "Acme Robotics")] == ["Python"]
+    assert "Robotics" in [k.keyword for k in ats_score.posting_keywords("Engineer", text)]
+
+
 def test_the_score_is_the_same_every_time():
     resume = ats_score.from_upload(UPLOAD)
     found = ats_score.posting_keywords("Data Engineer", DESCRIPTION)

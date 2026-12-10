@@ -253,13 +253,15 @@ def _counts(found: str, line: str, start: int) -> bool:
     return True
 
 
-def posting_keywords(title: str, description: str | None) -> list[Keyword]:
+def posting_keywords(title: str, description: str | None, company: str | None = None) -> list[Keyword]:
     """The skills catalog's names in the posting's title and job part, with
     no model: "preferred" when the line or its heading says preferred, a
     plus or nice to have, else "required". Most mentioned first, then first
     seen. A short spelling ("Go", "R", "C") counts only in the catalog's
-    own case, so "go to market" is no Go."""
+    own case, so "go to market" is no Go. The company's own name is no skill
+    ("Acme Robotics" is no Robotics)."""
     pattern = _catalog_pattern()
+    own_name = re.compile(re.escape(company.strip()), re.I) if company and company.strip() else None
     counts: dict[str, int] = {}
     kinds: dict[str, str] = {}
     order: list[str] = []
@@ -269,6 +271,8 @@ def posting_keywords(title: str, description: str | None) -> list[Keyword]:
         line = raw.strip()
         if not line:
             continue
+        if own_name:
+            line = own_name.sub(" ", line)
         if _is_heading(line):
             section_preferred = bool(_PREFERRED_RE.search(line))
         preferred = section_preferred or bool(_PREFERRED_RE.search(line))
@@ -398,8 +402,9 @@ def _suggestions(resume: ResumeText, checks: dict[str, Check], hits: list[Keywor
     missing_required = [h.keyword for h in hits if h.kind == "required" and not h.found]
     missing_preferred = [h.keyword for h in hits if h.kind == "preferred" and not h.found]
     if missing_required:
-        out.append(Suggestion("high", "The posting asks for " + _list(missing_required[:6]) + ". If you have used "
-                              "them, name them in your Skills and in the bullet where you used them."))
+        them = "it" if len(missing_required) == 1 else "them"
+        out.append(Suggestion("high", "The posting asks for " + _list(missing_required[:6]) + f". If you have used "
+                              f"{them}, name {them} in your Skills and in the bullet where you used {them}."))
     if missing_preferred:
         out.append(Suggestion("medium", "Nice to have and missing: " + _list(missing_preferred[:5])
                               + ". Add any you really have."))

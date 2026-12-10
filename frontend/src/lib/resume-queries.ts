@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getResumeFileUrl, listResumes, type ResumeItem } from "@/lib/resume-actions";
+import { supabaseUrlForServer } from "@/lib/supabase/public-url";
 
 /**
  * Reads of the applicant's uploads, for Server Components. Not in
@@ -66,7 +67,7 @@ export async function readUploadedPdf(
 // endpoint a page script can call.
 async function readPdf(url: string): Promise<{ data: string | null; error: string | null }> {
   try {
-    const res = await fetch(url);
+    const res = await fetch(supabaseUrlForServer(url));
     if (!res.ok) return { data: null, error: "Could not read the resume's file." };
     return { data: Buffer.from(await res.arrayBuffer()).toString("base64"), error: null };
   } catch {
