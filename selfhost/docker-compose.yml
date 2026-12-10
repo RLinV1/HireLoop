@@ -266,6 +266,10 @@ services:
       WORKIT_ADMINS: ${WORKIT_ADMINS:-}
       SES_FROM_EMAIL: ${SES_FROM_EMAIL:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
+      # Gmail notifications (docs/gmail-notifications.md). Empty key: off.
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       # The model (selfhost/README.md, "The AI model"). Unset: the bundled
       # Ollama (profile local-llm) with qwen3.5:4b.
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}

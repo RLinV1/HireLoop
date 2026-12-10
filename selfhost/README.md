@@ -74,7 +74,7 @@ app is built with (`SITE_URL`, the keys, `TURNSTILE_SITE_KEY`,
 `up -d --build` instead.
 
 `generate-keys.sh` fills only the secrets (`POSTGRES_PASSWORD`, `JWT_*`,
-`ANON_KEY`, `SERVICE_ROLE_KEY`) and never overwrites one that is set. Keep
+`ANON_KEY`, `SERVICE_ROLE_KEY`, `GMAIL_ENCRYPTION_KEY`) and never overwrites one that is set. Keep
 `selfhost/.env` private and back it up: without it the database and the
 signed-in sessions can't be opened.
 
@@ -299,6 +299,8 @@ default) while the stack runs. There is no scheduled job anywhere else.
   ```sh
   docker compose -f selfhost/docker-compose.yml exec api .venv/bin/python -m app.scripts.import_jobs
   ```
+- Application emails (submitted, needs your input, errors) go from each
+  user's own Gmail: see `docs/gmail-notifications.md`.
 
 ## Credits and license
 

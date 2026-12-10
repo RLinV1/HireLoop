@@ -147,11 +147,20 @@ import re
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auto_apply import pipeline
-from app.auto_apply.queries import ResumeChoice
+from app.auto_apply.queries import ResumeChoice, fetch_stage
 from app.db import get_session, get_supabase
 from app.deps import assert_applicant_owns, get_current_account
 from app.models.dto import application_stage
@@ -177,6 +186,7 @@ from app.schemas.applications import (
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import ScoredJob
 from app.schemas.sent_resume import SentResumeDownload, SentResumeResponse
+from app.services import gmail
 from app.services.resume_render import TectonicUnavailable
 
 router = APIRouter(prefix="/applicants/{applicant_id}", tags=["auto-apply"])
@@ -325,17 +335,28 @@ async def choose_resume(
         ) from exc
 
 
+# The finishes that email the applicant (services/gmail.py). A skip, a closed
+# posting and an undo are the applicant's own doing, so they send nothing.
+_NOTICE_OF_OUTCOME: dict[str, gmail.Kind] = {"submitted": "submitted", "failed": "error"}
+
+
 @router.post("/applications/{job_id}/finish", response_model=ApplicationStage)
 async def finish_application(
     applicant_id: uuid.UUID,
     job_id: uuid.UUID,
     body: FinishRequest,
+    tasks: BackgroundTasks,
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> ApplicationStage:
-    """Records how one application's fill ended."""
+    """Records how one application's fill ended, and emails the applicant
+    about a submit or a failure when they connected Gmail (services/gmail.py,
+    after the response, so Gmail never slows or fails this write)."""
     assert_applicant_owns(account, applicant_id)
     stage = await pipeline.finish_application(db, applicant_id, job_id, body.outcome, body.state)
+    kind = _NOTICE_OF_OUTCOME.get(body.outcome)
+    if kind:
+        tasks.add_task(gmail.notify_job, applicant_id, kind, job_id)
     return ApplicationStage(job_id=job_id, stage=stage)
 
 
@@ -496,10 +517,16 @@ async def record_fill(
     applicant_id: uuid.UUID,
     job_id: uuid.UUID,
     body: FillRequest,
+    tasks: BackgroundTasks,
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> ApplicationStage:
-    """Records how a batch tab's fill left one application's form."""
+    """Records how a batch tab's fill left one application's form, and
+    emails the applicant when it now needs them (services/gmail.py)."""
     assert_applicant_owns(account, applicant_id)
+    before = await fetch_stage(db, applicant_id, job_id)
     stage = await pipeline.record_fill(db, applicant_id, job_id, body.state)
+    # Only on the move into needs_you: a tab that reports again sends no second email.
+    if stage == application_stage.needs_you and before != application_stage.needs_you:
+        tasks.add_task(gmail.notify_job, applicant_id, "needs_input", job_id)
     return ApplicationStage(job_id=job_id, stage=stage)

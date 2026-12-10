@@ -289,6 +289,19 @@ class Settings(BaseSettings):
     # https://workitjobs.ai.
     web_url: str = "http://localhost:3000"
 
+    # Gmail notifications (docs/gmail-notifications.md). The Fernet key that
+    # encrypts each applicant's app password or refresh token at rest;
+    # selfhost/supabase/generate-keys.sh writes one. Empty: connecting Gmail
+    # answers 503. Changing it makes every stored secret unreadable, so each
+    # applicant connects again.
+    gmail_encryption_key: str = ""
+    # This install's own Google OAuth client (a "Web application" client in
+    # the self-hoster's Google Cloud project). Both empty: only the app
+    # password method is offered. Its redirect URI is
+    # <CONNECTOR_API_URL>/gmail/oauth/callback.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+
     @property
     def app_url(self) -> str:
         if not self.database_url:

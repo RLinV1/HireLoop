@@ -49,7 +49,7 @@ set_var() {
     echo "  set $name"
 }
 
-for name in POSTGRES_PASSWORD JWT_SECRET; do
+for name in POSTGRES_PASSWORD JWT_SECRET GMAIL_ENCRYPTION_KEY; do
     [ -n "$(current $name)" ] || set_var "$name" "$(value_of $name)"
 done
 
