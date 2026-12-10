@@ -1,4 +1,5 @@
 import { planFit } from "@/lib/built-resume-actions";
+import { readJsonObject } from "@/lib/read-json";
 
 /**
  * One cycle of the editor's Fit to One Page (`planFit`, KAN-584): the body
@@ -11,7 +12,11 @@ import { planFit } from "@/lib/built-resume-actions";
  * account owns the resume.
  */
 export async function POST(request: Request) {
-  const { resumeId, plan } = await request.json();
+  const body = await readJsonObject(request);
+  const { resumeId, plan } = (body ?? {}) as {
+    resumeId?: unknown;
+    plan?: Parameters<typeof planFit>[1];
+  };
   if (typeof resumeId !== "string" || !plan) {
     return Response.json(
       { data: null, error: "Send a resume to fit.", status: 400 },

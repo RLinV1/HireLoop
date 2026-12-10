@@ -1,4 +1,5 @@
 import { renderEdit } from "@/lib/built-resume-actions";
+import { readJsonObject } from "@/lib/read-json";
 
 /**
  * The editor's render of an edit (KAN-391, `renderEdit`): the body is
@@ -12,7 +13,12 @@ import { renderEdit } from "@/lib/built-resume-actions";
  * resume and every item in the edit.
  */
 export async function POST(request: Request) {
-  const { resumeId, edit, source } = await request.json();
+  const body = await readJsonObject(request);
+  const { resumeId, edit, source } = (body ?? {}) as {
+    resumeId?: unknown;
+    edit?: Parameters<typeof renderEdit>[1];
+    source?: Parameters<typeof renderEdit>[2];
+  };
   if (typeof resumeId !== "string" || !edit) {
     return Response.json(
       { data: null, error: "Send an edit to render.", status: 400 },

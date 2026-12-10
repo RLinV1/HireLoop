@@ -74,11 +74,28 @@ Developer → Edit Config** and add the JSON from the popup to
   "mcpServers": {
     "hireloop": {
       "command": "docker",
-      "args": ["exec", "-i", "-e", "HIRELOOP_TOKEN=hl_...", "hireloop-api-1",
-               ".venv/bin/python", "-m", "app.connector.stdio"]
+      "args": ["exec", "-i", "-e", "HIRELOOP_TOKEN", "hireloop-api-1",
+               ".venv/bin/python", "-m", "app.connector.stdio"],
+      "env": { "HIRELOOP_TOKEN": "hl_..." }
     }
   }
 }
+```
+
+The token sits in the `env` object, not in `args`. `-e HIRELOOP_TOKEN` with
+no value makes `docker exec` copy the variable from its own environment, so
+the token never appears in the process list (`ps`). Never write
+`-e HIRELOOP_TOKEN=hl_...` in `args` or on a shell line: it lands in shell
+history and `ps`. The config file holds the token, so keep it private.
+
+To run the bridge by hand, put the token in a file only you can read and pass
+it with `--env-file`:
+
+```bash
+umask 077
+printf 'HIRELOOP_TOKEN=hl_...\n' > ~/.hireloop-token.env
+docker exec -i --env-file ~/.hireloop-token.env hireloop-api-1 \
+  .venv/bin/python -m app.connector.stdio
 ```
 
 Restart Claude Desktop. `hireloop-api-1` is the API container's name in the
@@ -86,7 +103,8 @@ compose stack; check yours with `docker ps` and change it if it differs.
 The bridge (`backend/app/connector/stdio.py`) only reads Claude's messages
 on stdin, sends each to the MCP server with your token, and writes the
 answers back. It uses the Python standard library only, so it also runs
-outside Docker: from `backend/`, set `HIRELOOP_TOKEN` and
+outside Docker: from `backend/`, set `HIRELOOP_TOKEN` (export it from a
+`chmod 600` file, not on the command line) and
 `HIRELOOP_MCP_URL=http://localhost:8000/mcp`, then run
 `uv run python -m app.connector.stdio`.
 

@@ -260,8 +260,17 @@ what the account may do. It never hashes a password or signs a token. Read
   Tests: `tests/test_delete_account.py`.
 - **The extension signs in through the API** (`routers/autofill.py`):
   `/autofill/session` proxies a password sign-in to Auth and `/autofill/session/logout`
-  revokes the refresh token. The sign-in brake (5 failures per email per 15
-  minutes) lives in one process's memory and resets on restart.
+  revokes the refresh token.
+- **Brakes on guessing use `app/services/rate_limit.py`** (`FailedAttempts`):
+  a sliding window per key, a 429 with `Retry-After` from `.check()`, and
+  `.reset()` for tests. In use: `/autofill/session` (5 failures per email per
+  15 minutes, 30 per client address) and `PUT /applicants/{id}/gmail/app-password`
+  (5 Gmail refusals per applicant per 10 minutes; each try logs in to Gmail
+  from the server's address). Count only real failures, never a 503. The state
+  is **per process** and resets on restart: fine for the single-API
+  self-hosted stack, wrong if the API ever runs as several workers. Behind a
+  reverse proxy every caller shares one client address, so keep the per-address
+  cap wide. Auth's own limits are set in `selfhost/docker-compose.yml`.
 - **Company accounts are gated.** Signup and OAuth completion answer 403 for
   `AccountType.COMPANY`.
 

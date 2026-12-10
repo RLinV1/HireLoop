@@ -20,6 +20,8 @@ export type SiteAccount = {
   created_at: string;
   updated_at: string;
   last_filled_at: string | null;
+  /** When its password was last sent in the clear; only the list fills it. */
+  last_revealed_at?: string | null;
 };
 
 export async function getSiteAccounts(): Promise<{

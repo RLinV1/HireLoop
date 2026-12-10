@@ -48,6 +48,8 @@ All backend tests pass with a database: 3245 passed, 131 skipped.
 
 ## Still open (low)
 
+All closed on 2026-12-10, see `2026-12-10-security-followups.md`.
+
 - No rate limit on `POST /autofill/session` (password guessing) or on
   `PUT /gmail/app-password` (an SMTP-login oracle from the server's IP).
   Compose sets none of GoTrue's `GOTRUE_RATE_LIMIT_*` variables.

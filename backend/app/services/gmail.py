@@ -37,7 +37,7 @@ import uuid
 from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Literal
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import jwt
@@ -135,6 +135,11 @@ class Notice:
     link: str | None = None
 
 
+def _host(link: str) -> str:
+    parts = urlsplit(link)
+    return parts.netloc.rsplit("@", 1)[-1] or "(unknown)"
+
+
 def build_notice(
     kind: Kind,
     *,
@@ -159,7 +164,8 @@ def build_notice(
     if detail:
         parts.append(detail)
     if link:
-        parts.append(link)
+        # The host on its own line, so the student sees where the link goes.
+        parts.append(f"Link goes to: {_host(link)}\n{link}")
     parts.append("You get this because you connected Gmail in HireLoop's Settings > Notifications.")
     # Folded to one line: a title with a line break must never add a header.
     subject = " ".join(f"HireLoop: {subject}".split())[:200]

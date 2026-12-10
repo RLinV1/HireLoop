@@ -29,16 +29,26 @@ POST   /site-accounts/sign-in         SignInPage -> [SiteAccountSecret]: the
                                       site's saved accounts, for its Sign In
                                       form; stamps last_filled_at.
 
+Reveal limits and audit: every answer that holds a password counts against a
+per-student, in-process cap (429 with Retry-After) and writes a row to
+site_account_reveals (who, which account, which route, web or extension).
+GET .../password (the web app's Show) gets 30 per 10 minutes. The extension's
+for-page and sign-in fills share a separate, higher budget (REVEAL_LIMITS).
+GET /site-accounts lists each account's last_revealed_at.
+
 Applicant accounts only (403). Every answer that holds a password is sent
 with Cache-Control: no-store. 503 when SITE_ACCOUNTS_KEY is unset, 400 for
 an address that isn't https (http only for this computer).
 """
 
 import logging
+import math
 import re
+import time
 import uuid
+from collections import defaultdict, deque
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +57,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import get_current_account
 from app.models.profiles import Applicant_Profile
-from app.models.site_accounts import Site_Account
+from app.models.site_accounts import Site_Account, Site_Account_Reveal
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.site_accounts import (
     ForPage,
@@ -70,6 +80,44 @@ router = APIRouter(prefix="/site-accounts", tags=["site-accounts"])
 BARE_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+(?:/\S*)?")
 
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+
+# Reveal cap, per student and budget: (requests, seconds). In-process, so it
+# resets on restart and is per worker; it slows a stolen token, it is not a
+# lock. The web "Show" is human-paced; a fill is one request per form page.
+REVEAL_WINDOW = 600
+REVEAL_LIMITS = {"web": 30, "fill": 150}
+_reveal_hits: dict[tuple[uuid.UUID, str], deque[float]] = defaultdict(deque)
+
+
+def _spend_reveal(applicant_id: uuid.UUID, budget: str) -> None:
+    """Counts one reveal against the student's budget, or raises 429."""
+    now = time.monotonic()
+    hits = _reveal_hits[(applicant_id, budget)]
+    while hits and now - hits[0] >= REVEAL_WINDOW:
+        hits.popleft()
+    if len(hits) >= REVEAL_LIMITS[budget]:
+        wait = max(1, math.ceil(REVEAL_WINDOW - (now - hits[0])))
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many password reveals. Try again in a few minutes.",
+            headers={"Retry-After": str(wait)},
+        )
+    hits.append(now)
+
+
+def _client_kind(request: Request) -> str:
+    """Informational only (a header can be faked): the budget follows the
+    route, never this."""
+    if request.headers.get("x-workit-extension") or request.headers.get("origin", "").startswith("chrome-extension://"):
+        return "extension"
+    return "web"
+
+
+def _audit(session: AsyncSession, request: Request, applicant_id: uuid.UUID, rows, endpoint: str) -> None:
+    """Adds one audit row per account; the caller's commit saves them."""
+    client = _client_kind(request)
+    for row in rows:
+        session.add(Site_Account_Reveal(applicant_id=applicant_id, account_id=row.id, endpoint=endpoint, client=client))
 
 
 def _applicant(account: AuthenticatedAccount) -> uuid.UUID:
@@ -119,12 +167,22 @@ async def _own(session: AsyncSession, applicant_id: uuid.UUID, account_id: uuid.
 async def list_accounts(
     account: AuthenticatedAccount = Depends(get_current_account),
     session: AsyncSession = Depends(get_session),
-) -> list[Site_Account]:
+) -> list[SiteAccountSummary]:
     applicant_id = _applicant(account)
     rows = await session.scalars(
         select(Site_Account).where(Site_Account.applicant_id == applicant_id).order_by(Site_Account.site, Site_Account.login)
     )
-    return list(rows)
+    accounts = list(rows)
+    last = dict(
+        (
+            await session.execute(
+                select(Site_Account_Reveal.account_id, func.max(Site_Account_Reveal.revealed_at))
+                .where(Site_Account_Reveal.applicant_id == applicant_id)
+                .group_by(Site_Account_Reveal.account_id)
+            )
+        ).all()
+    )
+    return [SiteAccountSummary.model_validate(a).model_copy(update={"last_revealed_at": last.get(a.id)}) for a in accounts]
 
 
 @router.post("", response_model=SiteAccountMade, status_code=status.HTTP_201_CREATED)
@@ -175,6 +233,7 @@ async def add_account(
 @router.get("/{account_id}/password", response_model=SitePassword)
 async def reveal(
     account_id: uuid.UUID,
+    request: Request,
     response: Response,
     account: AuthenticatedAccount = Depends(get_current_account),
     session: AsyncSession = Depends(get_session),
@@ -182,8 +241,12 @@ async def reveal(
     applicant_id = _applicant(account)
     key = _key()
     row = await _own(session, applicant_id, account_id)
+    _spend_reveal(applicant_id, "web")
+    password = _secret(key, row).password
+    _audit(session, request, applicant_id, [row], "password")
+    await session.commit()
     response.headers.update(NO_STORE)
-    return SitePassword(password=_secret(key, row).password)
+    return SitePassword(password=password)
 
 
 @router.patch("/{account_id}", response_model=SiteAccountSummary)
@@ -231,6 +294,7 @@ async def delete(
 @router.post("/for-page", response_model=ForPageReply)
 async def for_page(
     body: ForPage,
+    request: Request,
     response: Response,
     account: AuthenticatedAccount = Depends(get_current_account),
     session: AsyncSession = Depends(get_session),
@@ -238,6 +302,7 @@ async def for_page(
     applicant_id = _applicant(account)
     key = _key()
     site = _site(body.url)
+    _spend_reveal(applicant_id, "fill")
     response.headers.update(NO_STORE)
 
     existing = list(
@@ -255,6 +320,7 @@ async def for_page(
     if existing:
         row = next((r for r in existing if r.login.lower() == login.lower()), existing[0])
         row.last_filled_at = func.now()
+        _audit(session, request, applicant_id, [row], "for-page")
         await session.commit()
         await session.refresh(row)
         return ForPageReply(account=_secret(key, row), created=False)
@@ -271,6 +337,7 @@ async def for_page(
     row.key_version = site_secrets.KEY_VERSION
     row.last_filled_at = func.now()
     session.add(row)
+    _audit(session, request, applicant_id, [row], "for-page")
     try:
         await session.commit()
     except IntegrityError:
@@ -282,6 +349,8 @@ async def for_page(
         )
         if winner is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Couldn't save the account. Try again.") from None
+        _audit(session, request, applicant_id, [winner], "for-page")
+        await session.commit()
         return ForPageReply(account=_secret(key, winner), created=False)
     await session.refresh(row)
     return ForPageReply(account=_secret(key, row), created=True)
@@ -290,6 +359,7 @@ async def for_page(
 @router.post("/sign-in", response_model=list[SiteAccountSecret])
 async def sign_in(
     body: SignInPage,
+    request: Request,
     response: Response,
     account: AuthenticatedAccount = Depends(get_current_account),
     session: AsyncSession = Depends(get_session),
@@ -297,6 +367,7 @@ async def sign_in(
     applicant_id = _applicant(account)
     key = _key()
     site = _site(body.url)
+    _spend_reveal(applicant_id, "fill")
     response.headers.update(NO_STORE)
     rows = list(
         await session.scalars(
@@ -309,6 +380,7 @@ async def sign_in(
         return []
     for row in rows:
         row.last_filled_at = func.now()
+    _audit(session, request, applicant_id, rows, "sign-in")
     await session.commit()
     for row in rows:
         await session.refresh(row)

@@ -137,7 +137,10 @@ function claudeDesktopSetup(token) {
     mcpServers: {
       hireloop: {
         command: "docker",
-        args: ["exec", "-i", "-e", `HIRELOOP_TOKEN=${token}`, CONTAINER, ".venv/bin/python", "-m", "app.connector.stdio"],
+        // "-e HIRELOOP_TOKEN" with no value passes the var from this entry's
+        // env to the container, so the token is never in the command line.
+        args: ["exec", "-i", "-e", "HIRELOOP_TOKEN", CONTAINER, ".venv/bin/python", "-m", "app.connector.stdio"],
+        env: { HIRELOOP_TOKEN: token },
       },
     },
   };

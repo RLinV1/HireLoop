@@ -291,6 +291,11 @@ function AccountRow({ account, onRemoved }: { account: SiteAccount; onRemoved: (
             )}
             {account.login}
           </p>
+          <p className="text-note text-ink-meta">
+            {account.last_revealed_at
+              ? `Password last shown ${new Date(account.last_revealed_at).toLocaleString()}`
+              : "Password never shown"}
+          </p>
           {password && (
             <p className="text-body mt-1 font-mono break-all" aria-label="Password">
               {password}

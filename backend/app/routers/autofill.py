@@ -14,9 +14,11 @@ GET  /autofill/config          public. {"service": "workit-autofill",
 POST /autofill/session         {"email", "password"} -> HelperSession. A
                                password sign-in at Supabase Auth (the
                                password grant), answered with its tokens.
-                               401 for a wrong email or password; 429 after
-                               FailedSignIns' limit of failures for one email
-                               in its window (this process's memory); 502
+                               401 for a wrong email or password; 429 with
+                               Retry-After after 5 failures for one email in
+                               15 minutes, or 30 from one client address
+                               (services/rate_limit.py, this process's
+                               memory); 502
                                when Supabase Auth can't be reached; 503 when
                                SUPABASE_URL is unset. An account signed up
                                with Google alone has no password: it sets one
@@ -52,7 +54,7 @@ import uuid
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.identity import placeholders_in
 from workit_scout.llm import LLM, ScoutUnavailable
@@ -95,7 +97,10 @@ AI = AIMessages(
 )
 
 WRONG_PASSWORD = "Wrong email or password."
-failed_sign_ins = helper.FailedSignIns()
+failed_sign_ins = helper.FailedSignIns()  # per email: 5 failures / 15 minutes
+# Per client address, so one machine can't walk through many emails. Behind a
+# reverse proxy every caller shares the proxy's address, so the cap is wide.
+failed_sign_ins_by_ip = helper.FailedSignIns(limit=30)
 
 
 class AuthUnavailable(Exception):
@@ -149,16 +154,18 @@ async def get_config() -> HelperConfig:
 
 
 @router.post("/session", response_model=HelperSession)
-async def sign_in(body: PasswordSignIn) -> HelperSession:
+async def sign_in(body: PasswordSignIn, request: Request) -> HelperSession:
     key = body.email.lower()
-    if failed_sign_ins.blocked(key):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Wait 15 minutes and try again.")
+    ip = request.client.host if request.client else ""
+    failed_sign_ins.check(key)
+    failed_sign_ins_by_ip.check(ip)
     try:
         code, data = await request_tokens("password", {"email": body.email, "password": body.password})
     except AuthUnavailable:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in is unavailable right now. Try again.")
     if code != 200:
         failed_sign_ins.failed(key)
+        failed_sign_ins_by_ip.failed(ip)
         said = str(data.get("error_code") or data.get("error") or "")
         if "not_confirmed" in said:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email first, then sign in.")

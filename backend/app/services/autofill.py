@@ -9,13 +9,12 @@ either (tests/test_autofill_helper_unit.py).
 """
 
 import re
-import time
 import uuid
-from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.schemas.bank import BankResponse, EntryResponse
+from app.services.rate_limit import FailedAttempts
 
 # The job page's text the model reads at most: a posting is rarely longer,
 # and a page's menus and footers are noise.
@@ -176,34 +175,7 @@ def pick_resume(rows: Sequence[UploadRow], default_id: uuid.UUID | None) -> tupl
     return (stored[0], False) if stored else None
 
 
-class FailedSignIns:
-    """Failed password sign-ins per key (an email) in a sliding window, kept
-    in this process's memory. A brake on guessing through this API, which
-    Supabase Auth sees as one client; Supabase's own limits still apply."""
-
-    def __init__(self, limit: int = 5, window_seconds: float = 900, clock=time.monotonic):
-        self.limit = limit
-        self.window = window_seconds
-        self._clock = clock
-        self._seen: dict[str, deque[float]] = {}
-
-    def _recent(self, key: str) -> int:
-        times = self._seen.get(key)
-        if times is None:
-            return 0
-        cutoff = self._clock() - self.window
-        while times and times[0] < cutoff:
-            times.popleft()
-        if not times:
-            del self._seen[key]
-        return len(times)
-
-    def blocked(self, key: str) -> bool:
-        return self._recent(key) >= self.limit
-
-    def failed(self, key: str) -> None:
-        self._recent(key)
-        self._seen.setdefault(key, deque()).append(self._clock())
-
-    def succeeded(self, key: str) -> None:
-        self._seen.pop(key, None)
+class FailedSignIns(FailedAttempts):
+    """Failed password sign-ins per key (an email, or a client address) in a
+    sliding window. A brake on guessing through this API, which Supabase Auth
+    sees as one client; Supabase's own limits still apply."""
