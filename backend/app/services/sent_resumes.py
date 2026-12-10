@@ -46,7 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.resume import Resume
 from app.models.sent_resume import Resume_Snapshot, Sent_Resume
-from app.services import bank_import, built_resumes, postings, stored_files
+from app.services import bank_import, built_resumes, postings, public_urls, stored_files
 from app.services.bank import NotFound
 from app.services.resume_render import (
     DEFAULT_PAGE,
@@ -391,7 +391,7 @@ async def file_url(storage: Any, row: Sent_Resume, *, download: bool = True) -> 
         FILE_URL_TTL_SECONDS,
         {"download": download_name(row)} if download else {},
     )
-    return signed.get("signedUrl")
+    return public_urls.for_browser(signed.get("signedUrl"))
 
 
 def download_name(row: Sent_Resume) -> str:

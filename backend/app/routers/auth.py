@@ -86,7 +86,8 @@ async def _verify_turnstile(token: str | None) -> None:
     """Verify a Turnstile token server-side. Skips when no secret is configured
     (local dev). Raises 400 when the token is missing or invalid."""
     secret = get_settings().turnstile_secret_key
-    if secret is None:
+    # Empty counts as unset: .env.example and selfhost/.env leave it empty.
+    if not secret:
         return
     if not token:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "CAPTCHA verification required.")
@@ -154,19 +155,22 @@ async def signup(
     await _verify_turnstile(body.captcha_token)
 
     supabase = get_supabase()
+    # AUTH_AUTOCONFIRM (self-hosting with no email): the account is confirmed
+    # as it is made, and no confirmation email is asked for.
+    autoconfirm = get_settings().auth_autoconfirm
 
     # Supabase first: each profile's id is its auth.users id, and a foreign
     # key to that table, so the auth user has to exist before any row here.
     # The admin API is synchronous; to_thread keeps it off the event loop.
+    attributes = {
+        "email": body.email,
+        "password": body.password,
+        "app_metadata": {"account_type": account_type.value},
+    }
+    if autoconfirm:
+        attributes["email_confirm"] = True
     try:
-        created = await asyncio.to_thread(
-            supabase.auth.admin.create_user,
-            {
-                "email": body.email,
-                "password": body.password,
-                "app_metadata": {"account_type": account_type.value},
-            },
-        )
+        created = await asyncio.to_thread(supabase.auth.admin.create_user, attributes)
     except AuthError as exc:
         # Taken email returns 201 silently — same shape, dummy id, no profile
         # row created. This prevents leaking whether an email is registered.
@@ -174,10 +178,11 @@ async def signup(
         # (or a send inside Supabase's 60s limit) refuses, and that refusal
         # is swallowed so the answer stays the same.
         if exc.code in ("email_exists", "user_already_exists"):
-            try:
-                await _send_confirmation(supabase, body.email)
-            except AuthError:
-                pass
+            if not autoconfirm:
+                try:
+                    await _send_confirmation(supabase, body.email)
+                except AuthError:
+                    pass
             return AuthenticatedAccount(
                 id=uuid.uuid4(),
                 email=body.email,
@@ -233,20 +238,21 @@ async def signup(
             )
         raise
 
-    try:
-        await _send_confirmation(supabase, body.email)
-    except AuthError as exc:
-        # No email means no way in: undo the account (deleting the auth user
-        # cascades to the profile row) so a retry can start clean.
-        logger.exception("Couldn't send the confirmation email for %s", user_id)
+    if not autoconfirm:
         try:
-            await asyncio.to_thread(supabase.auth.admin.delete_user, created.user.id)
-        except AuthError:
-            logger.exception("Orphaned Supabase auth user %s after a failed signup", created.user.id)
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            "Couldn't send the confirmation email. Please try again.",
-        ) from exc
+            await _send_confirmation(supabase, body.email)
+        except AuthError as exc:
+            # No email means no way in: undo the account (deleting the auth user
+            # cascades to the profile row) so a retry can start clean.
+            logger.exception("Couldn't send the confirmation email for %s", user_id)
+            try:
+                await asyncio.to_thread(supabase.auth.admin.delete_user, created.user.id)
+            except AuthError:
+                logger.exception("Orphaned Supabase auth user %s after a failed signup", created.user.id)
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY,
+                "Couldn't send the confirmation email. Please try again.",
+            ) from exc
 
     return AuthenticatedAccount(
         id=profile.id,

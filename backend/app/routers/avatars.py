@@ -18,6 +18,7 @@ from app.deps import assert_applicant_owns, get_current_account
 from app.models.profiles import Applicant_Profile
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.avatar import AvatarResponse
+from app.services import public_urls
 from app.services.avatar import (
     MAX_UPLOAD_BYTES,
     OUTPUT_EXT,
@@ -72,7 +73,7 @@ async def _signed_url(path: str) -> str | None:
         # over a photo is not.
         logger.exception("Failed to sign avatar URL", extra={"storage_path": path})
         return None
-    url = signed.get("signedUrl")
+    url = public_urls.for_browser(signed.get("signedUrl"))
     if url:
         if len(_kept) >= _KEPT_MAX:
             for old in [p for p, (_, at) in _kept.items() if now - at >= SIGNED_URL_KEEP_SECONDS]:

@@ -8,6 +8,7 @@ import { PASSWORD_MIN_LENGTH } from "@/lib/password-rules";
 import { startGoogleFlow } from "@/lib/google-oauth-start";
 import { requestOrigin } from "@/lib/request-origin";
 import { getAccessToken, getSignInProviders } from "@/lib/session";
+import { supabaseUrlForBrowser } from "@/lib/supabase/public-url";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -153,7 +154,7 @@ export async function connectProvider(provider: OAuthProvider): Promise<{ error:
         : (error?.message ?? "Couldn't start connecting. Please try again."),
     };
   }
-  redirect(data.url);
+  redirect(supabaseUrlForBrowser(data.url));
 }
 
 /** Unlinks a Google or LinkedIn sign-in. Refused when it is the account's

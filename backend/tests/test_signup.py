@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import text
 from supabase_auth.errors import AuthApiError
 
+from app.config import get_settings
 from app.main import app
 
 pytestmark = pytest.mark.anyio
@@ -32,6 +33,7 @@ class FakeSupabase:
     def __init__(self, user_id=None, taken=False, resend_error=None):
         self.user_id, self.taken, self.resend_error = user_id, taken, resend_error
         self.sent: list[dict] = []
+        self.created: list[dict] = []
         self.deleted: list[str] = []
         self.auth = SimpleNamespace(
             admin=SimpleNamespace(create_user=self._create, delete_user=self.deleted.append),
@@ -39,6 +41,7 @@ class FakeSupabase:
         )
 
     def _create(self, attributes):
+        self.created.append(attributes)
         if self.taken:
             raise AuthApiError("A user with this email address has already been registered", 422, "email_exists")
         return SimpleNamespace(user=SimpleNamespace(id=str(self.user_id)))
@@ -104,3 +107,51 @@ async def test_an_email_that_cannot_be_sent_undoes_the_account(database, monkeyp
     assert res.status_code == 502
     assert fake.deleted == [str(user_id)]
 
+
+
+async def test_by_default_the_account_is_made_unconfirmed(database, monkeypatch):
+    fake = FakeSupabase(user_id=await _auth_user(database))
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 201
+    assert "email_confirm" not in fake.created[0]
+
+
+# AUTH_AUTOCONFIRM (self-hosting with no email, selfhost/README.md)
+
+
+async def test_autoconfirm_confirms_the_account_and_sends_no_email(database, monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_autoconfirm", True)
+    user_id = await _auth_user(database)
+    fake = FakeSupabase(user_id=user_id)
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    res = await _post()
+
+    assert res.status_code == 201
+    assert res.json()["id"] == str(user_id)
+    assert fake.created[0]["email_confirm"] is True
+    assert fake.sent == []
+    assert fake.deleted == []
+
+
+async def test_autoconfirm_still_gives_a_taken_email_the_same_answer(monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_autoconfirm", True)
+    fake = FakeSupabase(taken=True)
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    res = await _post()
+
+    assert res.status_code == 201
+    assert res.json()["email"] == BODY["email"]
+    assert fake.sent == []
+
+
+async def test_an_empty_turnstile_secret_skips_the_captcha(database, monkeypatch):
+    """TURNSTILE_SECRET_KEY= (empty, as the example env files leave it) is no
+    CAPTCHA, the same as unset."""
+    monkeypatch.setattr(get_settings(), "turnstile_secret_key", "")
+    fake = FakeSupabase(user_id=await _auth_user(database))
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 201

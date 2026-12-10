@@ -76,6 +76,25 @@ class Settings(BaseSettings):
     # verifies access tokens is published.
     supabase_url: str | None = None
     supabase_service_key: str | None = None
+    # The project's public (anon) key. The browser form helper's sign-in
+    # (routers/autofill.py) sends it to Supabase Auth as `apikey`; unset, the
+    # service key goes instead, from this server only. Never a secret: the
+    # webapp ships the same key to every browser.
+    supabase_anon_key: str | None = None
+    # The same Supabase as a browser reaches it, when that differs from
+    # SUPABASE_URL: a self-hosted API reaches its Supabase inside Docker
+    # (http://supabase:8000), which no browser can open. Signed Storage links
+    # the API hands out (avatars, resumes, sent resumes) are rewritten to it
+    # (app/services/public_urls.py). Unset: links keep SUPABASE_URL, which is
+    # right for a hosted Supabase project.
+    supabase_public_url: str | None = None
+
+    # Self-hosting without email (selfhost/README.md): signup confirms the new
+    # account itself and sends no confirmation email, so password sign-in
+    # works at once. Anyone who can reach the signup form gets an account
+    # with an email they never proved is theirs, so leave it off wherever
+    # Auth can send mail.
+    auth_autoconfirm: bool = False
 
     # Cloudflare Turnstile secret key for bot protection on signup.
     # None = skip verification (local dev without Turnstile).
@@ -114,6 +133,11 @@ class Settings(BaseSettings):
     ai_scout_share: float = 0.2
     ai_parsing_share: float = 0.1
     ai_assistant_share: float = 0.1
+    # The browser form helper's drafted answers (routers/autofill.py,
+    # extension/): one use a drafted written question. On top of the pool
+    # like the assistant's share.
+    ai_autofill_cap: int = 10
+    ai_autofill_share: float = 0.1
 
     # The connector (KAN-377, app/connector/): where this API and the webapp
     # are reached from outside. The API's is the OAuth issuer and the MCP
@@ -249,11 +273,15 @@ class Settings(BaseSettings):
     # than raising, same principle every other best-effort external call
     # in this app already follows.
     aws_region: str = "us-east-1"
-    ses_from_email: str = "WorkIt <alerts@workitjobs.ai>"
-    # Where a job-alert email's links point — the production app by
-    # default, overridden in the scheduled workflow's own env for a
-    # preview or local run.
-    web_url: str = "https://workitjobs.ai"
+    # The From address. Empty (the self-host default) turns email off:
+    # send_email logs and returns False without calling SES. Upstream sets
+    # "WorkIt <alerts@workitjobs.ai>".
+    ses_from_email: str = ""
+    # Where an email's links point, and the one host a notice or alert may
+    # link to (services/notices.py check_link). Self-host default: the local
+    # webapp; set it to this deployment's own address. Upstream sets
+    # https://workitjobs.ai.
+    web_url: str = "http://localhost:3000"
 
     @property
     def app_url(self) -> str:

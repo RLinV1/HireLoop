@@ -100,6 +100,7 @@ from app.services import (
     built_resumes,
     header_fill,
     local_files,
+    public_urls,
     sent_resumes,
     skill_catalog,
     stored_files,
@@ -573,7 +574,7 @@ async def get_resume_file_url(
     except Exception:
         logger.exception("Failed to sign resume URL", extra={"storage_path": resume.storage_path})
         raise HTTPException(502, "Could not open the resume")
-    return {"url": signed.get("signedUrl")}
+    return {"url": public_urls.for_browser(signed.get("signedUrl"))}
 
 
 @router.get("/applicants/{applicant_id}/resumes/{resume_id}/bytes")

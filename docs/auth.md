@@ -67,6 +67,10 @@ request  Browser ──sb-* cookie──▶ Next (src/proxy.ts refreshes the ses
   redirects to `/signup/check-email`. The confirm link lands on
   `/auth/confirm`, which signs the user in and redirects to `/login` (and
   from there home).
+  Self-hosters with no email can set `AUTH_AUTOCONFIRM=true`
+  (`selfhost/README.md`): the API then passes `email_confirm: true` to
+  `create_user` and skips the email, for new and taken addresses alike, so
+  the answer is still the same 201 either way. Off by default.
 - **A taken email returns 201 silently** (KAN-293). Signup for an address
   that already has an account returns the same 201 response with a dummy id
   and no profile row. The frontend always redirects to check-email, so an

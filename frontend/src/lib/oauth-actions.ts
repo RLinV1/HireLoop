@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { startGoogleFlow } from "@/lib/google-oauth-start";
 import { requestOrigin } from "@/lib/request-origin";
 import { signInNext } from "@/lib/sign-in-next";
+import { supabaseUrlForBrowser } from "@/lib/supabase/public-url";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -64,5 +65,5 @@ export async function signInWithOAuth(provider: OAuthProvider, next: string | nu
     redirect("/login?error=oauth");
   }
 
-  redirect(data.url);
+  redirect(supabaseUrlForBrowser(data.url));
 }
