@@ -1,0 +1,7 @@
+EDUCATION
+Hack Reactor  Aug 2024 – Nov 2024
+Software Engineering Immersive
+Portland State University, Portland, OR  Sep 2011 – Jun 2015
+Bachelor of Science in Chemistry
+SKILLS
+JavaScript, TypeScript, React, Node.js, PostgreSQL, Git

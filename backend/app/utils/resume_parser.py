@@ -161,15 +161,23 @@ def is_degree_level(text: str | None) -> bool:
     return _DEGREE_LEVEL_RE.fullmatch(" ".join(text.split()).rstrip(".")) is not None
 
 
+# "BSc (Hons)": the UK's mark stays in the degree's name
+_HONS = r'(?:\s*\(Hons\.?\))?'
+# "Doctor of Philosophy", or one subject word or two ("Doctor of Physical Therapy")
+_DOCTOR_OF = r'Doctor\s+of\s+(?:Philosophy|(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*)?))'
+# "Certificate in Web Development" is a degree line; a bare "Certificate" is not
+_CERTIFICATE = r'(?:(?:Graduate|Professional)\s+)?Certificate(?=\s+in\s)'
+
 DEGREE_RE = re.compile(
     # A.A./A.S. need the dot, or the word "as" would count as a degree
-    r'\b(B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
+    r'\b((?:B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
     r'B\.?Sc\.?|M\.?Sc\.?|B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|'
+    r'B\.?Tech\.?|M\.?Tech\.?|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
     # the whole "Bachelor of Science" or "Bachelor of Computer Science", not
     # just "Bachelor": up to three capitalized words after "of", case
     # sensitive inside, so "in" ends it
     r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
-    r'Doctorate|(?:High\s+School\s+)?Diploma|GED)'
+    r'Doctorate|(?:High\s+School\s+)?Diploma|GED)' + _HONS + r')'
     # not \b: after "B.S." the next character is a space, and a word
     # boundary cannot fall between "." and a space, so the match backed up
     # to "B.S" and every abbreviated degree lost its last period
@@ -179,9 +187,12 @@ DEGREE_RE = re.compile(
 INSTITUTION_RE = re.compile(r'\b(?:University|College|School|Institute|Academy)\b', re.IGNORECASE)
 DEGREE_FIELD_RE = re.compile(
     r'\b(?:(?P<abbr>B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|B\.?Sc\.?|M\.?Sc\.?|'
-    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?)(?!\w)|'
-    r"(?:Bachelor|Master|Associate)(?:'?s)?)"
-    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?'
+    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|B\.?Tech\.?|M\.?Tech\.?)(?!\w)|'
+    r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
+    r'Doctor\s+of\s+Philosophy|' + _CERTIFICATE + r')'
+    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?' + _HONS +
+    # "PhD Candidate, Computer Science": the candidate is no field
+    r'(?:\s+(?:Candidate|Student))?'
     # "B.S. in X", "B.S., X", "Bachelor's in X", and after an abbreviation
     # the field with nothing between: "B.S. Computer Science"
     r'(?:\s+in\s+|,\s*|(?(abbr)\s+(?=[A-Z])|(?!)))(?P<field>[^|;,\n]+)',
@@ -853,7 +864,20 @@ def _org_below(date_line: str, below: str, markers: bool) -> bool:
     place, rest = _extract_location(below)
     if place and rest:
         return True
-    return markers and len(below) <= 60 and _is_header_line(below)
+    return (markers and len(below) <= 60 and _is_header_line(below)) or (not markers and _name_like(below))
+
+
+_NAME_SMALL_WORDS = {"of", "and", "the", "for", "in", "at", "on", "&", "de", "la", "to"}
+
+
+def _name_like(line: str) -> bool:
+    """An organization's name as a line of its own where no glyph marks the
+    bullets ("National Society of Black Engineers"): two to eight words, each
+    capitalized but the small ones, no digit and no full stop. A bullet is a
+    sentence and has lowercase words ("Organized a career fair")."""
+    words = line.split()
+    return (2 <= len(words) <= 8 and not re.search(r"\d", line)
+            and all(w[0].isupper() or w.lower() in _NAME_SMALL_WORDS for w in words))
 
 
 def _role_comma_org(text: str) -> tuple[str, str] | None:
@@ -1023,7 +1047,12 @@ def _school_on_date_line(lines: list[str]) -> bool:
     return bool(name) and not DEGREE_RE.search(name) and not GPA_RE.search(name)
 
 
-_DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+GPA\b)")
+_DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+C?GPA\b)")
+# "B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10": a field that
+# stops on "and" or "of" goes on, and its end may be a bar
+_DEGREE_WRAP_DANGLING_RE = re.compile(r"\b(?:and|of|&|for)$", re.IGNORECASE)
+_DEGREE_WRAP_AND_RE = re.compile(r"(?:and|&)\s+[A-Z][\w&' -]*")
+_DEGREE_WRAP_BAR_RE = re.compile(r"[A-Z][\w&' -]*?\s*\|")
 
 
 def _join_wrapped_degree(lines: list[str]) -> list[str]:
@@ -1033,9 +1062,16 @@ def _join_wrapped_degree(lines: list[str]) -> list[str]:
     out: list[str] = []
     for ln in lines:
         prev = out[-1] if out else ""
-        if (prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev) and not re.search(r';|GPA|\|', prev)
-                and not _has_date(prev) and _DEGREE_WRAP_NEXT_RE.match(ln.strip()) and not _has_date(ln)):
-            out[-1] = f"{prev} {ln.strip()}"
+        nxt = ln.strip()
+        field_begun = bool(prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev))
+        dangling = bool(prev and DEGREE_FIELD_RE.search(prev) and _DEGREE_WRAP_DANGLING_RE.search(prev.strip()))
+        # "... in Electrical Engineering" / "and Computer Science": the field's
+        # second half opens with a connective
+        and_next = bool(field_begun and _DEGREE_WRAP_AND_RE.fullmatch(nxt))
+        if ((and_next or field_begun and _DEGREE_WRAP_NEXT_RE.match(nxt) or dangling and
+                (_DEGREE_WRAP_NEXT_RE.match(nxt) or _DEGREE_WRAP_BAR_RE.match(nxt)))
+                and not re.search(r';|GPA|\|', prev) and not _has_date(prev) and not _has_date(ln)):
+            out[-1] = f"{prev} {nxt}"
         else:
             out.append(ln)
     return out
@@ -1055,6 +1091,24 @@ def _join_wrapped_school(lines: list[str]) -> list[str]:
             and not INSTITUTION_RE.search(lines[1]) and DEGREE_RE.search(lines[2])):
         return [f"{lines[0].strip()} {lines[1].strip()}", *lines[2:]]
     return lines
+
+
+_PROGRAM_SKIP_RE = re.compile(r"[:@]|\b(?:GPA|Dean|Honou?rs?|Cum\s+Laude|Scholarship|Coursework|Courses|Minor)\b", re.IGNORECASE)
+
+
+def _program_name(lines: list[str], school: str) -> str | None:
+    """A school entry with no degree word: the program's name ("Software
+    Engineering Immersive" at a bootcamp) is the line that is not the school,
+    a place, a date, a GPA or a label. It stands in for the field of study."""
+    for ln in lines:
+        text = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", ln))).split("|")[0].strip()
+        text = re.split(r"\s{2,}", text)[0].strip()
+        if (not text or school.casefold() in text.casefold() or text.casefold() in school.casefold()
+                or _place_alone(text) or BULLET_RE.match(text) or _PROGRAM_SKIP_RE.search(text)
+                or not text[0].isupper() or len(text.split()) > 6 or text.endswith(".")):
+            continue
+        return text
+    return None
 
 
 def _parse_education(text: str) -> list[Education]:
@@ -1151,6 +1205,10 @@ def _parse_education(text: str) -> list[Education]:
                 # ended the field, and the honors were dropped (KAN-813)
                 if field and (honor := _HONOR_AFTER_FIELD_RE.match(degree_text, m.end("field"))):
                     field = f"{field}, {honor.group(1)}"
+        # "Hack Reactor / Software Engineering Immersive": a program with no
+        # degree word names what was studied
+        if degree is None and field is None:
+            field = _program_name(lines, inst)
         # "B.S. in Computer Science | Minor in Writing & Rhetoric": the minor goes
         # after the major, since an entry has no field of its own for it, and it
         # was dropped
@@ -1551,6 +1609,17 @@ def _parse_publications(text: str) -> list[Project]:
     return results
 
 
+def _comma_issuer(text: str) -> tuple[str, str | None]:
+    """"CFA Level I, CFA Institute": a name and its issuer joined by a comma
+    and nothing else. Split at the last comma when the issuer is a short
+    capitalized name with no digit ("Certified Scrum Master, 2023" has none)."""
+    name, comma, issuer = text.rpartition(",")
+    issuer = issuer.strip()
+    if comma and name.strip() and issuer[:1].isupper() and len(issuer.split()) <= 6 and not re.search(r"\d", issuer):
+        return name.strip(), issuer
+    return text, None
+
+
 def _parse_certifications(text: str) -> list[Certification]:
     if not text.strip():
         return []
@@ -1566,6 +1635,8 @@ def _parse_certifications(text: str) -> list[Certification]:
         if len(parts) == 1:
             # a PDF gap between the name and its issuer: the dash was lost
             parts = re.split(r'\s{2,}', line, maxsplit=1)
+        if len(parts) == 1:
+            parts = [p for p in _comma_issuer(line) if p]
         cert_name = " – ".join(p.strip() for p in parts[:-1]).strip() if len(parts) > 1 else parts[0].strip()
         issuer = parts[-1].strip() if len(parts) > 1 else None
         if cert_name:
@@ -1618,6 +1689,8 @@ def _parse_awards(text: str) -> list[Award]:
         if year:
             rest = rest[:year.start()].strip().rstrip(",|–—-").strip()
         parts = [p.strip() for p in re.split(r'\s*[|–—]\s*|\s+-\s+|\s{2,}', rest, maxsplit=1)]
+        if len(parts) == 1 and parts[0]:
+            parts = [p or "" for p in _comma_issuer(parts[0])]
         if parts[0]:
             results.append(Award(title=parts[0], issuer=parts[1] if len(parts) > 1 and parts[1] else None, date=when,
                                  year_only=years))
