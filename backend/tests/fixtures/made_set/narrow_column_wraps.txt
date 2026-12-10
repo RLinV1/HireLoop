@@ -1,0 +1,27 @@
+EDUCATION
+Eastgate College Albany, NY
+B.S. in Computer
+Engineering; GPA:
+3.80/4.00
+Expected
+May 2028
+Relevant Coursework:
+Econometrics, Computer
+Architecture, Algorithms, Human-
+Computer Interaction
+SKILLS
+Languages: Swift, Python, Kotlin
+Frameworks: Flask, Node.js,
+PyTorch
+Tools: PostgreSQL, Excel, Spark,
+Snowflake, pandas, scikit-learn,
+NumPy
+AWARDS
+Undergraduate Research
+Award – College of
+Engineering
+2024
+Dean's List – Eastgate
+College
+May
+2025

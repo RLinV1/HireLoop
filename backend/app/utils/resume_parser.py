@@ -873,6 +873,15 @@ _MID_PHRASE_RE = re.compile(
     re.IGNORECASE)
 
 
+def _wrap_join(prev: str, nxt: str) -> str:
+    """A wrapped line joined to the one before: a word a hyphen broke at the
+    line's end ("cut no-" / "shows", "Human-" / "Computer") is one word again,
+    unless a conjunction follows ("front-" / "and back-end")."""
+    if re.search(r'[A-Za-z]-$', prev) and re.match(r'[A-Za-z]', nxt) and not re.match(r'(?:and|or|to)\b', nxt):
+        return prev + nxt
+    return prev + " " + nxt
+
+
 def _bullets(lines: list[str]) -> str | None:
     """Join bullet lines and their PDF-wrapped continuations."""
     # Some PDFs draw bullets as shapes, so no marker reaches the text. Then a
@@ -900,7 +909,7 @@ def _bullets(lines: list[str]) -> str | None:
             parts.append(stripped)
         elif parts:
             # Continuation of previous bullet (PDF line wrap)
-            parts[-1] += " " + stripped
+            parts[-1] = _wrap_join(parts[-1], stripped)
         else:
             # Text before the first marker has nothing to continue: keep it
             parts.append(stripped)
@@ -928,10 +937,29 @@ def _school_on_date_line(lines: list[str]) -> bool:
     return bool(name) and not DEGREE_RE.search(name) and not GPA_RE.search(name)
 
 
+_DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+GPA\b)")
+
+
+def _join_wrapped_degree(lines: list[str]) -> list[str]:
+    """A narrow column wraps "B.S. in Computer" / "Engineering; GPA:": the
+    degree line with a field begun and no ";" or GPA yet, over a line that
+    ends the field at one, is one line."""
+    out: list[str] = []
+    for ln in lines:
+        prev = out[-1] if out else ""
+        if (prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev) and not re.search(r';|GPA|\|', prev)
+                and not _has_date(prev) and _DEGREE_WRAP_NEXT_RE.match(ln.strip()) and not _has_date(ln)):
+            out[-1] = f"{prev} {ln.strip()}"
+        else:
+            out.append(ln)
+    return out
+
+
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
-    entries = [[_date_last(ln)[0] for ln in entry] for entry in _split_entries(text, school_first=True)]
+    entries = [_join_wrapped_degree([_date_last(ln)[0] for ln in entry])
+               for entry in _split_entries(text, school_first=True)]
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the
     # school's own name was lost (a real resume, 2026-11-12).
@@ -1043,11 +1071,14 @@ def _parse_education(text: str) -> list[Education]:
                 desc_parts.append(BULLET_RE.sub("", stripped).strip())
             elif desc_parts and (desc_parts[-1].endswith((",", ":")) or stripped[0].islower()
                                  or (COURSEWORK_RE.match(desc_parts[-1]) and len(desc_parts[-1]) >= 60
-                                     and not desc_parts[-1].endswith("."))):
+                                     and not desc_parts[-1].endswith("."))
+                                 # a narrow column wraps a short course list too
+                                 or (COURSEWORK_RE.match(desc_parts[-1]) and "," in stripped
+                                     and ":" not in stripped and not desc_parts[-1].endswith("."))):
                 # a PDF-wrapped coursework or bullet line, or the list
                 # under a "Relevant Coursework:" heading; a long course list
                 # wraps mid-name ("…, Artificial" / "Intelligence")
-                desc_parts[-1] += " " + stripped
+                desc_parts[-1] = _wrap_join(desc_parts[-1], stripped)
         # "Honors:" wrapped onto a course list's last line starts its own line
         desc_parts = [part for d in desc_parts for part in _EDUCATION_LABEL_RE.split(d)]
         # A major's GPA from anywhere in the entry is a line of its own
@@ -1430,11 +1461,32 @@ def _parse_certifications(text: str) -> list[Certification]:
 YEAR_ONLY_RE = re.compile(r'(?<![\d–\-])\b(\d{4})\s*$')
 
 
+_LONE_DATE_RE = re.compile(rf'(?:{_MONTH_NAME}|(?:19|20)\d{{2}})', re.IGNORECASE)
+
+
+def _join_wrapped_awards(lines: list[str]) -> list[str]:
+    """A narrow column wraps each award over lines and wraps its date alone
+    ("May" / "2025"). A date on a line of its own shows it; then an award
+    runs to the line that ends in a year."""
+    lines = [ln.strip() for ln in lines if ln.strip()]
+    if not any(_LONE_DATE_RE.fullmatch(ln) for ln in lines):
+        return lines
+    out: list[str] = []
+    open_item = False
+    for ln in lines:
+        if open_item:
+            out[-1] = _wrap_join(out[-1], ln)
+        else:
+            out.append(ln)
+        open_item = not re.search(r'(?<!\d)(?:19|20)\d{2}$', out[-1])
+    return out
+
+
 def _parse_awards(text: str) -> list[Award]:
     """One award per line: "Award – Issuer  Date" or "Award | Issuer | Date";
     the issuer and the date are optional."""
     results: list[Award] = []
-    for line in text.splitlines():
+    for line in _join_wrapped_awards(text.splitlines()):
         line = BULLET_RE.sub("", line.strip()).strip()
         if not line:
             continue

@@ -348,6 +348,58 @@ EXPECTED = {
         ],
         "certifications": [("Google Data Analytics Certificate", "Google")],
     },
+    # A sidebar column: the degree, the coursework and each award wrap over lines
+    "narrow_column_wraps.txt": {
+        "education": [
+            (
+                "Eastgate College",
+                "B.S.",
+                "Computer Engineering",
+                3.8,
+                None,
+                "2028-05-01",
+                "Albany, NY",
+            ),
+        ],
+        "awards": [
+            ("Undergraduate Research Award", "College of Engineering", "2024-01-01"),
+            ("Dean's List", "Eastgate College", "2025-05-01"),
+        ],
+        "education_text": [
+            "Relevant Coursework: Econometrics, Computer Architecture, Algorithms, Human-Computer Interaction"
+        ],
+    },
+    # the same column: a date range over three lines, and a hyphen at a line's end
+    "narrow_column_wraps_range.txt": {
+        "education": [
+            (
+                "Eastgate College",
+                "Bachelor of Science",
+                "Computer Science",
+                3.71,
+                "2023-08-01",
+                "2027-05-01",
+                "Albany, NY",
+            ),
+        ],
+        "leadership": [
+            (
+                "Harbor Food Pantry",
+                "Volunteer Coordinator",
+                "Baltimore, MD",
+                "2024-09-01",
+                None,
+                1,
+            )
+        ],
+        "awards": [
+            ("Dean's List", "Eastgate College", "2024-01-01"),
+            ("Undergraduate Research Award", "College of Engineering", "2024-12-01"),
+        ],
+        "bullets": [
+            "Scheduled 60 volunteers a month and set up a sign-up sheet that cut no-shows in half"
+        ],
+    },
 }
 
 
@@ -400,6 +452,12 @@ def test_parses_made_set_fixture(fixture):
             )
             for p in parsed.projects
         ] == expected["projects"]
+    if "education_text" in expected:
+        assert [e.description for e in parsed.education] == expected["education_text"]
+    if "bullets" in expected:
+        assert [
+            b for e in parsed.leadership for b in e.description.splitlines()
+        ] == expected["bullets"]
     if "certifications" in expected:
         assert [(c.cert_name, c.issuer) for c in parsed.certifications] == expected[
             "certifications"

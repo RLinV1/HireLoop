@@ -167,6 +167,13 @@ profile's empty fields.
 - **A project's year after its tools** ("Name | C++, Arduino  2023", a bar
   required) is its end date, year only. **A line that is only a domain**
   ("courseplanner.example.com") is the project's `url`.
+- **A narrow column wraps text over lines.** A degree begun over a line
+  ("B.S. in Computer" / "Engineering; GPA:") is joined to the line that ends
+  its field (`_join_wrapped_degree`); a coursework list's next line with a
+  comma continues it; a word a hyphen broke at a line's end is one word
+  (`_wrap_join`: "no-" / "shows", but "front-" / "and back-end" keeps its
+  hyphen); and where a date stands alone on a line ("May" / "2025"), an award
+  runs to the line that ends in a year (`_join_wrapped_awards`).
 - **Certifications** are one per line (a PDF gap also splits the issuer); the issuer follows the last dash
   ("... Architect – Professional – Amazon Web Services").
 - **Leadership** reuses `_parse_experience` (`ParsedResume.leadership` holds
