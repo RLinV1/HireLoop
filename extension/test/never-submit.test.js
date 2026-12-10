@@ -1,0 +1,83 @@
+"use strict";
+
+// A real person always presses Submit, Create Account, Next and the like.
+// The helper never does: every click goes through safeClick, which refuses
+// a control that sends or moves a form on, and cancels any submission its
+// click starts anyway. Nothing in src/ submits a form any other way.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+const { isSubmitControl, safeClick, fillAll } = require("../src/content/fill.js");
+const { scan } = require("../src/content/scan.js");
+const { buildFacts } = require("../src/content/profile.js");
+const { sampleData } = require("./helpers.js");
+
+const root = path.resolve(__dirname, "..");
+function files(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+}
+const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
+
+test("src/ never submits a form, and makes its one .click() inside safeClick", () => {
+  let clicks = 0;
+  for (const file of sources) {
+    const code = fs.readFileSync(file, "utf8");
+    const rel = path.relative(root, file);
+    assert.doesNotMatch(code, /\.submit\s*\(|requestSubmit|new\s+\w*Event\(\s*["']submit|KeyboardEvent[^\n]*Enter/, rel);
+    clicks += (code.match(/\.click\s*\(/g) || []).length;
+  }
+  assert.equal(clicks, 1);
+  const fill = fs.readFileSync(path.join(root, "src/content/fill.js"), "utf8");
+  const body = fill.slice(fill.indexOf("function safeClick"), fill.indexOf("function pointerClick"));
+  assert.match(body, /if \(isSubmitControl\(el\)\) return false;[\s\S]*el\.click\(\)/);
+});
+
+function page(html) {
+  return new JSDOM(`<!doctype html><body>${html}</body>`, { url: "https://jobs.example.test/apply" }).window.document;
+}
+
+test("isSubmitControl knows the buttons that send or move a form on", () => {
+  const doc = page(`<form>
+    <input id="s" type="submit" value="Go"><input id="img" type="image" alt="Go">
+    <button id="plain">Pick one</button>
+    <button id="typed" type="button">Submit application</button>
+    <button id="create" type="button" data-automation-id="createAccountSubmitButton">OK</button>
+    <div id="next" role="button">Save and Continue</div>
+    <a id="apply" href="#">Apply now</a>
+    <button id="yes" type="button">Yes</button>
+    <button id="list" type="button" aria-haspopup="listbox">Select One</button>
+    <label id="lab" for="s">Go</label><input id="box" type="checkbox"><label id="boxlab" for="box">I agree</label>
+  </form><button id="outside">Pick</button>`);
+  const is = (id) => isSubmitControl(doc.getElementById(id));
+  for (const id of ["s", "img", "plain", "typed", "create", "next", "apply", "lab"]) assert.equal(is(id), true, id);
+  for (const id of ["yes", "list", "box", "boxlab", "outside"]) assert.equal(is(id), false, id);
+});
+
+test("safeClick refuses a submit control and cancels a submit the page starts", () => {
+  const doc = page(`<form id="f"><input id="box" type="checkbox"><button id="go">Submit</button></form>`);
+  const sent = [];
+  doc.getElementById("f").addEventListener("submit", () => sent.push("submit"));
+  // The page's own script tries to send the form when the box is ticked.
+  doc.getElementById("box").addEventListener("click", () => doc.getElementById("f").requestSubmit());
+  assert.equal(safeClick(doc.getElementById("go")), false);
+  assert.equal(safeClick(doc.getElementById("box")), true);
+  assert.equal(doc.getElementById("box").checked, true);
+  assert.deepEqual(sent, []);
+});
+
+test("a dropdown opened by a typeless button inside a form is left for the person", async () => {
+  const doc = page(`<form id="f">
+    <label id="deg-label">Degree</label>
+    <button id="deg" aria-haspopup="listbox" aria-labelledby="deg-label">Select One</button>
+  </form>`);
+  let sent = 0;
+  doc.getElementById("f").addEventListener("submit", (e) => { sent++; e.preventDefault(); });
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  const deg = results.find((r) => r.d.el.id === "deg");
+  assert.ok(deg, "the dropdown is found");
+  assert.equal(deg.status, "needs");
+  assert.equal(sent, 0);
+});
