@@ -10,7 +10,7 @@ import { revalidatingResumes } from "@/lib/resume-revalidate";
  * Types mirror backend/app/schemas/built_resume.py. Every action returns
  * `error: string | null` and never throws. Files come back as base64, which
  * the browser turns into a download: a resume is tens of KB, far under
- * Vercel's 4.5 MB response limit.
+ * any response limit.
  *
  * A write the Resumes page shows (Rename, Delete, the star) goes through
  * `revalidatingResumes`, so a Back to a list of resumes reads it again. The

@@ -3,8 +3,8 @@ The filter row's options (GET /jobs/facets and GET /jobs/locations), kept in
 this process until the job postings change (KAN-916).
 
 WHY HERE, NOT IN NEXT. The Jobs page asked for both on every filter change
-and every search, with `revalidate` set, but production's Next keeps no
-data cache (frontend/open-next.config.ts), so each ask reached this API and
+and every search, with `revalidate` set, but Next keeps no
+data cache, so each ask reached this API and
 ran its counting queries again: facets 1.6 to 2.0 s, locations 0.8 to 6.7 s
 on 2026-11-18. They change only when the import, the scraper or a closing
 writes job_postings, so they are kept here instead.

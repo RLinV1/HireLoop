@@ -45,7 +45,7 @@ def get_engine() -> AsyncEngine:
     settings = get_settings()
 
     # A long-lived process (the container) keeps a few connections open; a
-    # short-lived one (a Vercel Function) opens one per request
+    # short-lived one (a serverless function) opens one per request
     pool = (
         {"poolclass": NullPool}
         if settings.db_pool_size == 0

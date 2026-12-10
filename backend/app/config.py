@@ -42,8 +42,8 @@ ENV_FILE = Path(__file__).parents[2] / ".env"
 def default_scraper_feed() -> Path:
     """
     scraper/feed.json when a local scraper run has written one, else the
-    committed snapshot in backend/data/. A Vercel deploy only ships backend/,
-    so it always gets the snapshot.
+    committed snapshot in backend/data/. An image that ships only backend/
+    always gets the snapshot.
     """
     local = ENV_FILE.parent / "scraper" / "feed.json"
     if local.is_file():

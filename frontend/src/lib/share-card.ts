@@ -1,8 +1,8 @@
 /**
  * The card a link to WorkIt unfurls into, in iMessage, Slack, LinkedIn and the
  * like. A plain file in `public/`, not a generated `opengraph-image`: it is
- * served as a static asset, so a crawler gets it without the Worker or the
- * proxy, and it needs no image rendering on Cloudflare.
+ * served as a static asset, so a crawler gets it without the
+ * proxy, and it needs no image rendering.
  */
 export const SHARE_IMAGE = {
   url: "/og-image.jpg",

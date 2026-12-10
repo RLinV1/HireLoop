@@ -1,6 +1,6 @@
-# The API for self-hosting (selfhost/README.md). Same as backend/Dockerfile
-# but without the private fill-engine submodule: with no Rules table the API
-# still starts and only /extension/rules answers 503.
+# The API for self-hosting (selfhost/README.md), built without the private
+# fill-engine submodule: with no Rules table the API still starts and
+# only /extension/rules answers 503.
 # Build from the REPO ROOT: docker build -f selfhost/api.Dockerfile .
 #
 # Behind a TLS-intercepting proxy, pass its CA bundle as the optional build
@@ -11,8 +11,8 @@ FROM python:3.12-slim
 # Sourced by every RUN that downloads: trusts /run/secrets/extra_ca if given.
 ENV CA_HOOK='if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca PIP_CERT=/run/secrets/extra_ca; fi'
 
-# uv from PyPI rather than ghcr.io/astral-sh/uv (same version as
-# backend/Dockerfile): some networks can't reach ghcr.io's blob host.
+# uv from PyPI rather than ghcr.io/astral-sh/uv, since
+# some networks can't reach ghcr.io's blob host.
 RUN --mount=type=secret,id=extra_ca,required=false \
     eval "$CA_HOOK" && pip install --no-cache-dir uv==0.12.19
 
