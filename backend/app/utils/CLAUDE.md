@@ -164,7 +164,7 @@ profile's empty fields.
   project's line that is only its link is the project's `url`, not a bullet.
 - **One word after a project's bar** ("Habit Garden | Swift") is its one tool; a
   phrase is a subtitle.
-- **A project's year after its tools** ("Name | C++, Arduino  2023", a bar
+- **A project's year after its tools** ("Name | C++, Arduino  2023", or glued to the last tool, a bar
   required) is its end date, year only. **A line that is only a domain**
   ("courseplanner.example.com") is the project's `url`.
 - **A narrow column wraps text over lines.** A degree begun over a line

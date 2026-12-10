@@ -1300,8 +1300,8 @@ def _parse_skills(text: str) -> list[Skill]:
     return results
 
 
-# "| C++, Arduino  2023": a year closing a project's line after its tools
-_BAR_YEAR_RE = re.compile(r'(?<=[\w)+#])\s+((?:19|20)\d{2})$')
+# "| C++, Arduino  2023" or "| MongoDB2023" (a gap with no space): a year closing a project's line after its tools
+_BAR_YEAR_RE = re.compile(r'(?:(?<=[A-Za-z)+#])|(?<=\w)\s+)((?:19|20)\d{2})$')
 # a line that is only a domain: "courseplanner.example.com", "me.dev/app"
 _BARE_LINK_RE = re.compile(r'(?:[\w-]+\.)+(?:com|org|net|io|dev|app|ai|co|edu|me|xyz|page)(?:/\S*)?', re.IGNORECASE)
 

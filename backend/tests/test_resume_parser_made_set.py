@@ -400,6 +400,19 @@ EXPECTED = {
             "Scheduled 60 volunteers a month and set up a sign-up sheet that cut no-shows in half"
         ],
     },
+    # Chrome prints the right-aligned year with no space after the last tool
+    "projects_year_glued.txt": {
+        "projects": [
+            (
+                "Campus Transit Map",
+                ["JavaScript", "Node.js", "MongoDB"],
+                None,
+                "2023-01-01",
+                None,
+            ),
+            ("Line Following Robot", ["C++", "Arduino"], None, "2024-01-01", None),
+        ],
+    },
 }
 
 
