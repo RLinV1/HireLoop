@@ -65,10 +65,23 @@
         /* keep the site name */
       }
     }
+    if (!company) {
+      // "Job Application for Backend Intern at Initech"
+      for (const t of [pageTitle, ogTitle]) {
+        const at = String(t || "").match(/^(?:job application for\s+)?.+?\s+at\s+([^|–—-]+?)\s*$/i);
+        if (at) {
+          company = at[1];
+          break;
+        }
+      }
+    }
     if (!company && url) {
       try {
-        const host = new URL(url).hostname.replace(/^(www|careers|jobs|apply)\./, "");
-        company = pretty(host.split(".")[0]);
+        const hostname = new URL(url).hostname;
+        // An address with no name in it (an IP, this computer) says nothing.
+        if (!/^[\d.]+$|^\[|^localhost$|\.local(host)?$/.test(hostname) && hostname.includes(".")) {
+          company = pretty(hostname.replace(/^(www|careers|jobs|apply)\./, "").split(".")[0]);
+        }
       } catch {
         company = "";
       }

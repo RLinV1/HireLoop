@@ -6,7 +6,7 @@ const { guessJob, titleFrom } = require("../src/content/job.js");
 const { normalizeServer } = require("../src/shared/server.js");
 
 test("company and title from job system addresses", () => {
-  assert.deepEqual(guessJob({ url: "https://boards.greenhouse.io/initech/jobs/123", pageTitle: "Job Application for Backend Intern at Initech", heading: "Backend Intern" }),
+  assert.deepEqual(guessJob({ url: "https://boards.greenhouse.io/initech/jobs/123", pageTitle: "Job Application for Backend Intern at Initech", ogTitle: "Backend Intern", heading: "Backend Intern" }),
     { company: "Initech", title: "Backend Intern", system: "Greenhouse" });
   assert.deepEqual(guessJob({ url: "https://jobs.lever.co/acme-corp/abc", pageTitle: "Acme Corp - Backend Intern" }),
     { company: "Acme Corp", title: "Backend Intern", system: "Lever" });
@@ -28,4 +28,13 @@ test("server addresses: normalized, https away from home", () => {
   assert.equal(normalizeServer("ftp://x.test").ok, false);
   assert.equal(normalizeServer("https://user:pw@x.test").ok, false);
   assert.equal(normalizeServer("").ok, false);
+});
+
+test("the company comes from the page title's 'at ...' before the address, and never from an IP", () => {
+  assert.deepEqual(guessJob({ url: "http://127.0.0.1:8080/apply", pageTitle: "Job Application for Backend Intern at Initech", ogTitle: "Backend Intern", heading: "Backend Intern" }),
+    { company: "Initech", title: "Backend Intern", system: null });
+  assert.equal(guessJob({ url: "https://careers.example-corp.com/apply/9", pageTitle: "Job Application for Analyst at Globex" }).company, "Globex");
+  assert.equal(guessJob({ url: "http://192.168.1.20/form", pageTitle: "Apply" }).company, "");
+  assert.equal(guessJob({ url: "http://localhost:3000/form", pageTitle: "Apply" }).company, "");
+  assert.equal(guessJob({ url: "https://jobs.initech.com/1", pageTitle: "Apply" }).company, "Initech");
 });
