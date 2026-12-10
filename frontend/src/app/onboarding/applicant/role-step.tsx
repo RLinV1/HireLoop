@@ -96,7 +96,7 @@ export function RolePicker({
 
 /**
  * The roles onboarding's Role page shows as tiles, in order, by `job_roles`
- * slug: picked by hand (2026-11-16), for the students WorkIt serves. Each
+ * slug: picked by hand (2026-11-16), for the students HireLoop serves. Each
  * main group of students (CS, data, product, business and finance, the
  * classic engineering majors) finds its role in one click, and each has
  * enough postings that a first feed is not empty. The eight with the most
@@ -127,7 +127,7 @@ const POPULAR_ROLES = [
  *
  * "LOOKING FOR SOMETHING ELSE?" (2026-11-16) leads into the search, not "Or
  * search all 48 roles": a count says nothing a student needs, and the search
- * also takes a role WorkIt doesn't list. Typed there, it becomes one of the
+ * also takes a role HireLoop doesn't list. Typed there, it becomes one of the
  * student's own roles (`customRoles`), found in job titles; the line says
  * so, since a search box alone reads as a list to pick from.
  */
@@ -158,7 +158,7 @@ export function PopularRoleChoices({
   );
 }
 
-/** "Looking for something else?" (2026-11-17): every other role WorkIt
+/** "Looking for something else?" (2026-11-17): every other role HireLoop
  *  lists, or one the student types, searched in a dialog (./search-dialog). */
 function MoreRoles({
   answers,
@@ -174,7 +174,7 @@ function MoreRoles({
       className="short:lg:mt-4 mt-6"
       button="Search All Roles"
       title="Find Your Role"
-      description="Search every role WorkIt lists, or type your own if you don't see it."
+      description="Search every role HireLoop lists, or type your own if you don't see it."
       label="More Roles"
       placeholder="Search or type a role"
       empty="No role by that name."
@@ -531,7 +531,7 @@ export function PlaceChoices({
         className="short:lg:mt-4 mt-6"
         button="Search All Locations"
         title="Choose Locations"
-        description="Search every state and country WorkIt has jobs in."
+        description="Search every state and country HireLoop has jobs in."
         label="Places"
         placeholder="Search a state or country"
         empty="No place by that name has jobs."

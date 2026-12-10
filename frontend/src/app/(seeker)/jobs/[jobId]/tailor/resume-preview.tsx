@@ -341,7 +341,7 @@ function DocxNote({ id, label }: { id: string; label: string }) {
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-body text-ink-meta">
-        WorkIt shows PDF resumes here. Download {label} to open it.
+        HireLoop shows PDF resumes here. Download {label} to open it.
       </p>
       <Button variant="secondary" size="sm" onClick={download}>
         <FileArrowDownIcon aria-hidden className="size-4" /> Download

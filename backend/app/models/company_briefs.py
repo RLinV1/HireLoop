@@ -2,7 +2,7 @@
 company briefs (KAN-382): what a company builds and has shipped lately, one
 row per company and one per team a posting names (KAN-369), shared by every
 student who applies there. A student's
-Claude researches it through the connector; WorkIt keeps only the facts
+Claude researches it through the connector; HireLoop keeps only the facts
 whose quote it found on the page (app/auto_apply/briefs.py, the one writer).
 ex: Acme: [{category: products, fact, url, quote, published: 2026-09}, ...]
 posting teams (KAN-369): the team each posting names ('' for none), named once

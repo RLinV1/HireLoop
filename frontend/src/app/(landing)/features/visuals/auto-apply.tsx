@@ -124,7 +124,7 @@ function Window({ children }: { children: React.ReactNode }) {
 }
 
 /** The form filled from the student's profile and saved answers; a new
- *  written question is left for the student, since WorkIt drafts none. */
+ *  written question is left for the student, since HireLoop drafts none. */
 export function FillVisual() {
   return (
     <Vignette className="px-3">
@@ -151,7 +151,7 @@ export function FillVisual() {
   );
 }
 
-/** The WorkIt panel's resume row beside the form: the attached file, and
+/** The HireLoop panel's resume row beside the form: the attached file, and
  *  Change to switch it (autofiller_extension/CLAUDE.md, the panel). */
 export function AttachVisual() {
   return (

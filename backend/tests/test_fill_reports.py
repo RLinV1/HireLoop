@@ -23,7 +23,7 @@ REPORT = {
     "posting_url": "https://job-boards.greenhouse.io/acme/jobs/123",
     "engine_version": "v0.3.2-105-gfcaaf20",
     "fields": [{"kind": "text", "label_shape": "first name", "error": "Readback"}],
-    "note": "The name box changed what WorkIt typed.",
+    "note": "The name box changed what HireLoop typed.",
 }
 
 

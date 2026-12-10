@@ -10,11 +10,11 @@ import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
  * footer: a headline, a line and the hero's sign-up pair, on a rounded panel
  * in the page's own colour. Every feature page draws it, and the home page
  * again since 2026-11-23 (the user's ask: a get started section above the
- * footer), on WorkIt's violet blend, the page's one box that stands for
- * WorkIt as a whole. The home page's first one, over a drifting row of
+ * footer), on HireLoop's violet blend, the page's one box that stands for
+ * HireLoop as a whole. The home page's first one, over a drifting row of
  * status chips, was deleted on 2026-11-19 (KAN-923); this one is the
  * feature pages' own, with nothing added: a headline, one line, the buttons.
- * A signed-in student sees one Open WorkIt in place of the sign-up pair, as
+ * A signed-in student sees one Open HireLoop in place of the sign-up pair, as
  * in the header and the home hero (`SessionSwap`).
  * Its own file, not layout-parts.tsx, so the client scenes that import the
  * frame from there do not pull the sign-up's server action in.
@@ -48,7 +48,7 @@ export function ClosingCta({
               }
               signedIn={
                 <PrimaryButton href="/go-home" prefetch={false} size="lg">
-                  Open WorkIt
+                  Open HireLoop
                 </PrimaryButton>
               }
             />

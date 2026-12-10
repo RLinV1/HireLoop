@@ -19,7 +19,7 @@ import {
  * free.
  *
  * NO ACTIONS ROW, Apply Now included: this is a picture of a posting, not an
- * interactive one, and there is nothing to apply to, save, or ask WorkIt about
+ * interactive one, and there is nothing to apply to, save, or ask HireLoop about
  * yet. Passing nothing for `actions` is what drops the footer row entirely
  * rather than showing it disabled — the previous disabled Apply Now button
  * was still a competing affordance on a screen whose one live action is

@@ -23,7 +23,7 @@ GET /admin/scrape-health  ?days=1..90 (default 14)
     failed for it, its newest time, and the newest read's board and whole
     error as an example. It holds boards `failing` lacks: a failed publish
     does not count as a board failure.
-    Admins only (WORKIT_ADMINS, 403 to anyone else), as /admin/fill-health.
+    Admins only (HIRELOOP_ADMINS, 403 to anyone else), as /admin/fill-health.
 """
 
 import datetime

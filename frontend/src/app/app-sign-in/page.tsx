@@ -9,15 +9,15 @@ import { switchAccount } from "./actions";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {
-  title: "Connect WorkIt Auto Apply",
-  description: "Connect the WorkIt Auto Apply desktop app to your WorkIt account.",
+  title: "Connect HireLoop Auto Apply",
+  description: "Connect the HireLoop Auto Apply desktop app to your HireLoop account.",
 };
 
 /** RFC 7636's S256 challenge: base64url with no padding, 43 characters. */
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
 /**
- * WorkIt Auto Apply's sign-in, worded as connecting the app to the account
+ * HireLoop Auto Apply's sign-in, worded as connecting the app to the account
  * the student already has, in as few words as the step needs: the title, the
  * account it connects, one button and one safety line (KAN-934; the app's own
  * screen says the same). In the auth screens' frame (layout.tsx). The desktop
@@ -42,28 +42,28 @@ export default async function AppSignInPage({ searchParams }: PageProps<"/app-si
   if (!challenge || !user)
     return (
       <AuthCard
-        title="Connect WorkIt Auto Apply"
+        title="Connect HireLoop Auto Apply"
         subtitle={
-          <span role="alert">This link is broken. Start again from WorkIt Auto Apply.</span>
+          <span role="alert">This link is broken. Start again from HireLoop Auto Apply.</span>
         }
       />
     );
 
   return (
     <AuthCard
-      title="Connect WorkIt Auto Apply"
+      title="Connect HireLoop Auto Apply"
       subtitle={
         user.email ? (
           <>
             as <span className="text-ink font-semibold">{user.email}</span>
           </>
         ) : (
-          "to your WorkIt account"
+          "to your HireLoop account"
         )
       }
     >
       {/* `code=1`: the app asked for the code to paste, since no link can reach it (not a Mac, `apply login`).
-          `notYou`: a browser signed in to another WorkIt account than the student meant signs this browser out
+          `notYou`: a browser signed in to another HireLoop account than the student meant signs this browser out
           and comes back here (actions.ts); the form shows it before Connect only. */}
       <SignInForm
         challenge={challenge}

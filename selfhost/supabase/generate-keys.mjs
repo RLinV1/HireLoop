@@ -39,6 +39,8 @@ const exp = iat + 10 * 365 * 24 * 3600; // 10 years; rotate by re-running with -
 const out = {
   POSTGRES_PASSWORD: crypto.randomBytes(24).toString("hex"),
   JWT_SECRET: crypto.randomBytes(32).toString("hex"),
+  // A Fernet key (32 bytes, url-safe base64 with padding) for stored Gmail secrets.
+  GMAIL_ENCRYPTION_KEY: crypto.randomBytes(32).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
   JWT_KEYS: JSON.stringify([signingJwk]),
   JWT_JWKS: JSON.stringify({ keys: [publicJwk] }),
   ANON_KEY: signES256({ role: "anon", iss: "supabase", iat, exp }),

@@ -1,7 +1,7 @@
 /**
  * `field-sizing: content` makes a text box grow with its text. Safari has it
  * only from 26.2, and a web view keeps the WebKit that came with the Mac
- * (WorkIt Auto Apply's window on macOS 14, 15 and 26.0 and 26.1), so there a
+ * (HireLoop Auto Apply's window on macOS 14, 15 and 26.0 and 26.1), so there a
  * box that relies on the class alone stays as tall as its `rows` and, with
  * `overflow-hidden`, hides every line past the first. `GrowTextarea`
  * (`@/components/grow-textarea`) grows such a box by script, only where the

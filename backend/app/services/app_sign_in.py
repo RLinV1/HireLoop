@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's sign-in (KAN-723, W5 of docs/desktop_application_auto_apply.md,
+HireLoop Auto Apply's sign-in (KAN-723, W5 of docs/desktop_application_auto_apply.md,
 D12): the app signs in through the student's own browser and gets a Supabase
 session of its own, with no port and no shared cookie.
 
@@ -165,7 +165,7 @@ async def trade_web_view(db: AsyncSession, code: str, now: datetime.datetime) ->
 
 
 async def kind(db: AsyncSession, session_id: str, applicant_id: uuid.UUID) -> str | None:
-    """Who holds this Supabase session of this account: APP, WEB_VIEW, or None for a session WorkIt never made here
+    """Who holds this Supabase session of this account: APP, WEB_VIEW, or None for a session HireLoop never made here
     (the website's, in any browser), or one of another account."""
     try:
         session = uuid.UUID(session_id)

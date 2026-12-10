@@ -24,7 +24,7 @@ import { WrittenAnswersLink } from "./written-answers-link";
 
 export const metadata: Metadata = {
   title: "Application Info",
-  description: "The answers and files WorkIt fills into your applications.",
+  description: "The answers and files HireLoop fills into your applications.",
 };
 
 /**
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
  *
  * On a phone the menu is a row above the part.
  *
- * In WorkIt Auto Apply's window (D36) the two Chrome extension cards go
+ * In HireLoop Auto Apply's window (D36) the two Chrome extension cards go
  * (`OutsideApp`): Written Answers, the extension's essays.
  */
 export default function ApplicationInfoLayout({ children }: { children: ReactNode }) {

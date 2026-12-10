@@ -29,7 +29,7 @@ export type OAuthProvider = "google" | "linkedin_oidc";
  */
 export async function signInWithOAuth(provider: OAuthProvider, next: string | null): Promise<void> {
   const back = signInNext(next);
-  // Google goes through WorkIt's own callback, so its account chooser names
+  // Google goes through HireLoop's own callback, so its account chooser names
   // workitjobs.ai rather than the Supabase project (lib/google-oauth.ts).
   // Supabase's OAuth below stays for LinkedIn, and for Google on a clone
   // with no GOOGLE_CLIENT_SECRET.

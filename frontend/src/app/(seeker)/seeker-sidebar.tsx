@@ -68,7 +68,7 @@ import { INBOX_LIVE } from "./inbox/live";
  * with cover letters joining the resumes.
  *
  * The rows themselves are `seekerRail` in ../../shared-ui/shell.tsx, so
- * WorkIt Auto Apply's window draws the same rail (KAN-944, D36).
+ * HireLoop Auto Apply's window draws the same rail (KAN-944, D36).
  *
  * One set of names (2026-11-05): Tracker, Experiences, Documents and
  * Profile on the rail and on the phone's sheet alike. They were the rail's

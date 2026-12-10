@@ -42,7 +42,7 @@ async def people(database, monkeypatch):
         for account_id in ids.values():
             await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": account_id})
         await session.commit()
-    monkeypatch.setattr(get_settings(), "workit_admins", "dev@example.com")
+    monkeypatch.setattr(get_settings(), "hireloop_admins", "dev@example.com")
     yield ids
     app.dependency_overrides.pop(get_current_account, None)
 

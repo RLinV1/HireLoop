@@ -62,14 +62,14 @@ async def student(database):
 
 async def test_an_entry_with_only_a_section_and_title_is_read_back(student):
     client, bank = student
-    res = await client.post(f"{bank}/entries", json={"section": "projects", "title": "WorkIt"})
+    res = await client.post(f"{bank}/entries", json={"section": "projects", "title": "HireLoop"})
     assert res.status_code == 201
-    assert res.json()["title"] == "WorkIt"
+    assert res.json()["title"] == "HireLoop"
 
     res = await client.get(bank)
     assert res.status_code == 200
     entries = res.json()["entries"]
-    assert [(e["section"], e["title"], e["bullets"]) for e in entries] == [("projects", "WorkIt", [])]
+    assert [(e["section"], e["title"], e["bullets"]) for e in entries] == [("projects", "HireLoop", [])]
     assert res.json()["skills"] == []
 
 
@@ -201,7 +201,7 @@ async def test_every_bank_change_marks_the_vector_stale_and_keeps_it(student, da
     created = {}
 
     async def create_entry():
-        res = await client.post(f"{bank}/entries", json={"section": "projects", "title": "WorkIt", "bullets": ["Built it"]})
+        res = await client.post(f"{bank}/entries", json={"section": "projects", "title": "HireLoop", "bullets": ["Built it"]})
         created["entry"] = res.json()["id"]
         return res
 
@@ -237,7 +237,7 @@ async def test_every_bank_change_marks_the_vector_stale_and_keeps_it(student, da
 async def test_a_refused_change_keeps_the_vector_fresh(student, database):
     client, bank = student
     applicant_id = uuid.UUID(bank.split("/")[2])
-    entry = {"section": "projects", "title": "WorkIt"}
+    entry = {"section": "projects", "title": "HireLoop"}
     assert (await client.post(f"{bank}/entries", json=entry)).status_code == 201
     await _mark_embedded(database, applicant_id)
 
@@ -284,7 +284,7 @@ async def test_each_section_keeps_its_own_fields(student):
         "coursework": ["Data Structures", "Operating Systems"],
         "honors": "Dean's List",
     }
-    project = {"section": "projects", "title": "WorkIt", "link": "https://github.com/x/workit"}
+    project = {"section": "projects", "title": "HireLoop", "link": "https://github.com/x/workit"}
     cert = {"section": "certifications", "title": "AWS Cloud Practitioner", "issuer": "Amazon"}
     award = {"section": "awards", "title": "Hackathon Winner", "award_date": "2025-04"}
     for body in (education, project, cert, award):
@@ -300,10 +300,10 @@ async def test_each_section_keeps_its_own_fields(student):
 async def test_a_field_from_another_section_is_refused(student):
     client, bank = student
     for body in (
-        {"section": "projects", "title": "WorkIt", "gpa": 3.5},
+        {"section": "projects", "title": "HireLoop", "gpa": 3.5},
         {"section": "experience", "title": "Intern", "link": "https://x.dev"},
         {"section": "education", "title": "SBU", "issuer": "Amazon"},
-        {"section": "projects", "title": "WorkIt", "coursework": ["Algorithms"]},
+        {"section": "projects", "title": "HireLoop", "coursework": ["Algorithms"]},
         {"section": "skills", "title": "Python"},
     ):
         res = await client.post(f"{bank}/entries", json=body)
@@ -364,7 +364,7 @@ async def test_an_edit_is_checked_against_the_whole_entry(student):
 
 async def test_deleting_an_entry_deletes_its_bullets(student):
     client, bank = student
-    entry = (await client.post(f"{bank}/entries", json={"section": "projects", "title": "WorkIt", "bullets": ["a", "b"]})).json()
+    entry = (await client.post(f"{bank}/entries", json={"section": "projects", "title": "HireLoop", "bullets": ["a", "b"]})).json()
     assert (await client.delete(f"{bank}/entries/{entry['id']}")).status_code == 204
     assert (await client.get(bank)).json()["entries"] == []
     assert (await client.patch(f"{bank}/bullets/{entry['bullets'][0]['id']}", json={"text": "x"})).status_code == 404
@@ -378,7 +378,7 @@ async def _bullet_texts(client, bank) -> list[str]:
 
 async def test_bullets_keep_their_order_through_adds_moves_and_deletes(student):
     client, bank = student
-    entry = (await client.post(f"{bank}/entries", json={"section": "projects", "title": "WorkIt", "bullets": ["a", "b"]})).json()
+    entry = (await client.post(f"{bank}/entries", json={"section": "projects", "title": "HireLoop", "bullets": ["a", "b"]})).json()
     res = await client.post(f"{bank}/entries/{entry['id']}/bullets", json={"text": "c"})
     assert res.status_code == 201
     c = res.json()["id"]
@@ -431,7 +431,7 @@ async def test_clear_all_deletes_the_entries_sent_and_their_choice_rows(student,
     client, bank = student
     applicant_id = uuid.UUID(bank.split("/")[2])
     ids = []
-    for title in ("WorkIt", "PennyWise", "Micromouse"):
+    for title in ("HireLoop", "PennyWise", "Micromouse"):
         res = await client.post(f"{bank}/entries", json={"section": "projects", "title": title, "bullets": ["Built it"]})
         ids.append(res.json()["id"])
     assert (await client.post(f"/applicants/{applicant_id}/built-resumes", json={"name": "General SWE"})).status_code == 201

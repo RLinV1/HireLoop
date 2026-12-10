@@ -50,7 +50,7 @@ import {
  *
  * WHY THE DAY CELLS NEED A COLOUR PASSED IN. shadcn's Calendar styles every day
  * with the `ghost` Button variant, meaning "no chrome, inherit the text
- * colour". WorkIt's `ghost` does not mean that: it is brand-coloured text, on
+ * colour". HireLoop's `ghost` does not mean that: it is brand-coloured text, on
  * purpose, because four measured call sites draw a section action that way —
  * see the variant table in ./../../../docs/shadcn.md. The two readings collide
  * here and every unselected day rendered brand blue, which made a calendar of
@@ -165,7 +165,7 @@ export function RangePicker() {
             disabled={{ before: toDate(SERIES_START), after: toDate(SERIES_END) }}
             numberOfMonths={1}
             /* The weekday row is stock shadcn's 12.8px (text-[0.8rem]), the
-               one size in the picker that is not on WorkIt's scale. Its
+               one size in the picker that is not on HireLoop's scale. Its
                react-day-picker class, rdp-weekday, is stable, so the root
                reaches it as --text-note rather than forking calendar.tsx. */
             className="[&_.rdp-weekday]:text-note p-3"

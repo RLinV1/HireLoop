@@ -488,7 +488,7 @@ const TYPE_TONE: Record<ResumeType, BadgeTone> = {
  *
  * 1. **The name on one line**, cut with "…" and whole on hover, with ⋮.
  *    It is the card's title, so it is `text-subtitle` at 600, as the
- *    Tracker's cards and WorkIt Auto Apply's Grid View name theirs.
+ *    Tracker's cards and HireLoop Auto Apply's Grid View name theirs.
  * 2. **A tailored resume's job, as the table's Target Job draws it**
  *    (`TargetJob`: the company's logo, then the role over the company). A
  *    resume made for no job has no line here.
@@ -708,7 +708,7 @@ export function fileType(file: string): string {
  * the Type column says what each resume is, and Target Job holds the logo.
  *
  * - `FileTypeTile`: an upload, as its file type on a neutral tile.
- * - `BuiltPageTile`: a resume WorkIt built from the student's experiences,
+ * - `BuiltPageTile`: a resume HireLoop built from the student's experiences,
  *   as a small page in the brand tint, the drawing Generate's dialog uses.
  */
 export function FileTypeTile({ file }: { file: string }) {

@@ -13,7 +13,7 @@ import { SparkleIcon } from "@/components/sparkle-icon";
 import { cn } from "@/lib/cn";
 
 /**
- * The drawings of WorkIt Auto Apply, the Mac app: its window, the Chrome
+ * The drawings of HireLoop Auto Apply, the Mac app: its window, the Chrome
  * windows it fills forms in, a question it asks and a form's last page.
  * Two pages draw them (KAN-922): the public download page
  * (app/(landing)/download/) and the signed-in setup page
@@ -149,7 +149,7 @@ function FilledField({ label, value, file }: { label: string; value: string; fil
 }
 
 /**
- * The hero's drawing: WorkIt Auto Apply's window on a run, in front of one
+ * The hero's drawing: HireLoop Auto Apply's window on a run, in front of one
  * of the Chrome windows it fills forms in. The window is the app's board
  * (app.tsx's Home): today's usage, the to-do on top (a form ready to
  * submit, cards.tsx's Submit) and the jobs it is still working on.
@@ -175,7 +175,7 @@ export function AppWindowScene() {
         </div>
       </ChromeWindow>
 
-      {/* WorkIt Auto Apply's own window, in front. */}
+      {/* HireLoop Auto Apply's own window, in front. */}
       <div className="bg-app border-border-surface shadow-lift relative z-10 w-full overflow-hidden rounded-xl border sm:w-[88%]">
         <div className="border-border-subtle bg-panel flex h-11 items-center gap-3 border-b px-3.5">
           <TrafficLights />
@@ -183,7 +183,7 @@ export function AppWindowScene() {
             <span className="bg-brand text-on-brand text-meta grid size-5 place-items-center rounded-md">
               W
             </span>
-            WorkIt Auto Apply
+            HireLoop Auto Apply
           </span>
           <span className="text-note text-ink-meta ml-auto hidden items-center gap-3 sm:flex">
             <span className="flex items-center gap-1">
@@ -218,7 +218,7 @@ export function AppWindowScene() {
             <p className="text-subtitle text-ink mt-3.5">Take a quick look</p>
             <ul className="text-body mt-2 grid gap-1.5">
               <Check>All 14 questions answered</Check>
-              <Check>Checked against your WorkIt profile</Check>
+              <Check>Checked against your HireLoop profile</Check>
               <Check>Resume attached</Check>
             </ul>
             <span className="bg-brand text-on-brand text-note rounded-control mt-3.5 inline-flex h-9 items-center gap-1.5 px-3.5 font-medium">

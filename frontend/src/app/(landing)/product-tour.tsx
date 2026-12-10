@@ -74,7 +74,7 @@ export function ProductTour() {
     // reducedMotion="user": the animations' transforms are instant for
     // visitors who prefer reduced motion.
     <MotionConfig reducedMotion="user">
-      <section id="features" aria-label="What WorkIt does">
+      <section id="features" aria-label="What HireLoop does">
         {isDesktop !== false && <PinnedTour />}
         {isDesktop !== true && <StackedTour />}
       </section>

@@ -94,7 +94,7 @@ def _as(email: str | None) -> None:
 
 @pytest.fixture
 async def api(database, monkeypatch):
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         yield client
     _as(None)
@@ -116,7 +116,7 @@ async def test_an_admin_turns_a_job_system_off_and_on_and_the_config_says_so(api
     assert res.status_code == 200, res.text
     (off,) = await _config(api)
     assert (off["job_system"], off["name"]) == ("workday", "Workday")
-    # What WorkIt Auto Apply tells a Workday posting by, holding only its link.
+    # What HireLoop Auto Apply tells a Workday posting by, holding only its link.
     assert re.match(off["link_pattern"], WORKDAY) and not re.match(off["link_pattern"], GREENHOUSE)
 
     _as(ADMIN)
@@ -161,14 +161,14 @@ async def _switch(on: bool, system: str = "workday") -> None:
 
 @pytest.mark.anyio
 async def test_an_auto_apply_click_on_a_job_system_turned_off_is_refused_until_it_is_on(student, database, monkeypatch):
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     client, me = student
     workday, greenhouse = await _seed(database, WORKDAY), await _seed(database, GREENHOUSE)
     await _switch(on=False)
 
     res = await client.post(f"{me}/applications", json={"job_id": workday})
     assert res.status_code == 404
-    assert res.json()["detail"] == "WorkIt can't fill Workday right now. Try this job again later."
+    assert res.json()["detail"] == "HireLoop can't fill Workday right now. Try this job again later."
     assert (await client.post(f"{me}/applications", json={"job_id": greenhouse})).json()["stage"] == "queued"
 
     await _switch(on=True)

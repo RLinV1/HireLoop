@@ -1,5 +1,5 @@
 '''
-The truth-rule check (KAN-217): WorkIt's model may only rephrase facts the
+The truth-rule check (KAN-217): HireLoop's model may only rephrase facts the
 student gave. One pure function, tested directly (tests/test_truth_rule.py):
 
     invented(variant, original, skills, tools=()) -> the invented facts

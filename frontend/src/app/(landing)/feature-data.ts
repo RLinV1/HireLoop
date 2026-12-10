@@ -30,21 +30,21 @@ export const features: {
     id: "resumes",
     title: "A resume for every job",
     description:
-      "Put everything you’ve done in one experience bank, or upload the resume you have. Pick a template and WorkIt writes the resume, then tailors it to each job posting.",
+      "Put everything you’ve done in one experience bank, or upload the resume you have. Pick a template and HireLoop writes the resume, then tailors it to each job posting.",
     seconds: 10,
   },
   {
     id: "matching",
     title: "Matched on your skills",
     description:
-      "WorkIt scores every job posting against your experience bank, on your skills, past titles and experience, and puts the best fits first.",
+      "HireLoop scores every job posting against your experience bank, on your skills, past titles and experience, and puts the best fits first.",
     seconds: 7,
   },
   {
     id: "auto-apply",
     title: "Auto apply to your best matches",
     description:
-      "WorkIt queues the jobs that fit you best, fills in every field of each application and attaches the resume tailored to it. You check each one and click Submit.",
+      "HireLoop queues the jobs that fit you best, fills in every field of each application and attaches the resume tailored to it. You check each one and click Submit.",
     seconds: 7,
   },
   {
@@ -322,7 +322,7 @@ export interface ResumeSuggestion {
 
 // --- Auto Apply: one application filled field by field, then a whole queue ---
 
-/** One field on the sample application, in the order WorkIt fills it. */
+/** One field on the sample application, in the order HireLoop fills it. */
 export interface ApplicationField {
   id: string;
   label: string;

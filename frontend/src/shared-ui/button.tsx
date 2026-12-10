@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./cn.ts";
 
 /**
- * The one place button styling lives — for WorkIt's screens and for the
+ * The one place button styling lives — for HireLoop's screens and for the
  * shadcn components in src/components/shadcn alike.
  *
  * Variants and sizes are separate because the codebase already needed every
@@ -91,8 +91,8 @@ import { cn } from "./cn.ts";
  * broken every screen — or hand-patching each component we pull in.
  *
  * Instead there is now one Button that answers to shadcn's vocabulary while
- * painting WorkIt's measured design. A component pasted from the shadcn docs
- * composes without edits; it simply renders in WorkIt's palette and proportions
+ * painting HireLoop's measured design. A component pasted from the shadcn docs
+ * composes without edits; it simply renders in HireLoop's palette and proportions
  * rather than stock shadcn's.
  *
  *   shadcn name    was          renders as
@@ -102,7 +102,7 @@ import { cn } from "./cn.ts";
  *   ghost          quiet        brand text, no chrome
  *
  * `positive`, `section` and `inline` have no shadcn equivalent and are kept
- * as WorkIt roles. `destructive`, `link`, `xs` and the `icon-*` sizes are the
+ * as HireLoop roles. `destructive`, `link`, `xs` and the `icon-*` sizes are the
  * reverse: shadcn expects them, no mockup draws them, so they are marked
  * UNMEASURED below and are extrapolations rather than sampled values.
  *
@@ -157,7 +157,7 @@ export const buttonVariants = cva(
          *  Add Question or a table's Clear Selection. A section heading's
          *  action is `section` instead.
          *  shadcn calls this `ghost` and means a neutral glyph with a hover
-         *  fill; WorkIt's is brand-coloured, which is the reading kept here
+         *  fill; HireLoop's is brand-coloured, which is the reading kept here
          *  because four call sites were drawn that way. */
         ghost:
           "text-brand hover:text-brand-hover focus-visible:ring-brand-ring rounded-xs border-transparent focus-visible:ring-2",
@@ -206,7 +206,7 @@ export const buttonVariants = cva(
         /** 48px, with 20px body type. */
         lg: "text-body gap-2 border px-5 py-3.25",
         /** UNMEASURED — square glyph buttons, for shadcn components that ask
-         *  for them. A bare glyph in WorkIt's own chrome is <IconButton>. */
+         *  for them. A bare glyph in HireLoop's own chrome is <IconButton>. */
         "icon-xs": "size-6",
         "icon-sm": "size-7",
         icon: "size-8",

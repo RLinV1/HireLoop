@@ -1,5 +1,5 @@
 """
-Bringing a student's Apply files into WorkIt (scripts/import_apply_profile.py),
+Bringing a student's Apply files into HireLoop (scripts/import_apply_profile.py),
 spec seam 2: the import against this run's throwaway test database (never
 Supabase), then the API the extension reads as it reads it: the Fill engine's
 profile and policies, the answer bank, and the resume's bytes. Every value
@@ -222,7 +222,7 @@ async def test_the_fill_profile_holds_the_engine_s_facts_and_only_its_policies(r
     assert fill["profile"]["voluntary_self_id"] == {"gender": "Female", "veteran": "I am not a protected veteran"}
     assert fill["profile"]["screeners"] == {"previously_employed_by": ["Initech"]}
     assert fill["profile"]["answered_questions"] == {"Which role are you applying to?": "Software Engineering Intern"}
-    # Files are WorkIt's own (its resume); a transcript's path never comes over.
+    # Files are HireLoop's own (its resume); a transcript's path never comes over.
     assert "files" not in fill["profile"]
     # Apply's run settings (live runs, caps, limits) are not answers.
     assert fill["policies"] == {
@@ -465,7 +465,7 @@ async def test_a_brought_draft_that_names_a_company_workit_knows_stays_out_of_th
     running, applicant, database, apply_dir, local_files,
 ):
     """W11: their Claude's text names no company in the bank, which fills every
-    form. The rule reads the companies WorkIt knows when the answer is saved."""
+    form. The rule reads the companies HireLoop knows when the answer is saved."""
     from sqlalchemy import text
 
     from tests.test_connector import _student_queues

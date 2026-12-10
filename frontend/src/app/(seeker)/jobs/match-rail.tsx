@@ -8,7 +8,7 @@ import type { Highlight } from "./data";
  * The scored rail down the right of a recommendation.
  *
  * WHY IT IS NOT DARK. The reference layout paints this panel near-black, which
- * is what makes the score the loudest thing on the row. WorkIt has no dark
+ * is what makes the score the loudest thing on the row. HireLoop has no dark
  * surface role — `deep` exists only as a tint under a company glyph — so a
  * 200px black block would be the only dark thing in the signed-in app and would
  * read as an advert pinned to every card. On a card the score sits on a tile

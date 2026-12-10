@@ -4,7 +4,7 @@ import type { FactValue, SavedAnswer, SavedFact } from "@/lib/app-answers";
 import { appCall } from "@/lib/applicant-call";
 
 /**
- * What WorkIt Auto Apply kept from the student's Needs You answers (W11's
+ * What HireLoop Auto Apply kept from the student's Needs You answers (W11's
  * GET /apply-app/answered and PATCH /apply-app/profile, the app's own
  * routes): Application Info reads and edits them. Through appCall: identity
  * from the session, never an argument.

@@ -1,6 +1,6 @@
 """
 The checks every written answer passes before it reaches a form (KAN-380):
-pure functions, no database, no model. WorkIt runs them in code on each
+pure functions, no database, no model. HireLoop runs them in code on each
 answer the student's Claude saves through the connector; a failing answer
 is refused with its reasons, for Claude to fix, and is never filled.
 Ported from Apply's writing checks (apply/src/apply/writing.py), with the

@@ -32,7 +32,7 @@ export function applicantCall<T>(
 }
 
 /** The same call to a route under `/apply-app` that is the student's own
- *  (W11: what WorkIt Auto Apply kept from their Needs You answers), whose
+ *  (W11: what HireLoop Auto Apply kept from their Needs You answers), whose
  *  path names no applicant: the token says who. */
 export function appCall<T>(
   path: string,

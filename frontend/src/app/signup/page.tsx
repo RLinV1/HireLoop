@@ -12,7 +12,7 @@ import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = {
   title: "Create Account",
-  description: "Join WorkIt to find your next role or your next hire.",
+  description: "Join HireLoop to find your next role or your next hire.",
 };
 
 /** Ties the switcher's hidden input (inside SignupForm) to the form below it. */
@@ -40,7 +40,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
   // which CI's build has none of (the seeker layout's rule).
   await connection();
   // Where a sign-in goes back to, as on /login (lib/sign-in-next.ts): the
-  // desktop app's Create a WorkIt Account sends its sign-in page (KAN-934).
+  // desktop app's Create a HireLoop Account sends its sign-in page (KAN-934).
   // Google and LinkedIn take it to the callback, which follows it for an
   // account that already exists; a new account goes to onboarding first, and
   // the student then signs in from the app again. Email sign-up drops it: the
@@ -53,7 +53,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
   return (
     <AuthCard
       title="Create Your Account"
-      subtitle="Join WorkIt to find your next role or your next hire"
+      subtitle="Join HireLoop to find your next role or your next hire"
       footer={
         <>
           Already have an account? <TextLink href={withNext("/login", back)}>Sign In</TextLink>

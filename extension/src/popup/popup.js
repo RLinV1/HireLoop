@@ -121,7 +121,7 @@ async function forget() {
 // Connect Claude: a personal token for the HireLoop MCP server, and the two
 // setups that use it (docs/claude-mcp.md). The token is shown once, here
 // only; the service worker refuses these requests from a page.
-const CONTAINER = "workit-api-1";
+const CONTAINER = "hireloop-api-1";
 
 function claudeCodeSetup(mcpUrl, token) {
   return `claude mcp add --transport http hireloop ${mcpUrl} --header "Authorization: Bearer ${token}"`;

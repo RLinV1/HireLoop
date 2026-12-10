@@ -204,7 +204,7 @@ async def test_save_is_for_applicants_only(database):
 
 
 async def test_save_by_link_saves_the_listed_job_whose_apply_link_the_page_is(student, database):
-    # The toolbar popup's Save to WorkIt on a site WorkIt can't fill (KAN-401): the page's link, not a job id.
+    # The toolbar popup's Save to HireLoop on a site HireLoop can't fill (KAN-401): the page's link, not a job id.
     client, me = student
     link = f"https://careers.example.com/jobs/{uuid.uuid4().hex}"
     async with database() as session:
@@ -224,11 +224,11 @@ async def test_save_by_link_saves_the_listed_job_whose_apply_link_the_page_is(st
 
     res = await client.post("/jobs/saved-by-link", json={"url": "https://careers.example.com/jobs/unknown"})
     assert res.status_code == 404
-    assert res.json()["detail"] == "WorkIt doesn't list this job yet."
+    assert res.json()["detail"] == "HireLoop doesn't list this job yet."
 
 
 async def test_listed_by_link_names_the_job_and_stage_and_saves_nothing(student, database):
-    # The panel's Track on WorkIt asks before it offers (KAN-424): the job the page is, and the student's stage.
+    # The panel's Track on HireLoop asks before it offers (KAN-424): the job the page is, and the student's stage.
     client, me = student
     link = f"https://careers.example.com/jobs/{uuid.uuid4().hex}"
     async with database() as session:
@@ -304,7 +304,7 @@ FIGMA = "https://boards.greenhouse.io/figma/jobs/6143238004?gh_jid=6143238004"
 
 
 @pytest.mark.parametrize("page", [
-    # Where WorkIt's link redirects: Greenhouse's other host.
+    # Where HireLoop's link redirects: Greenhouse's other host.
     "https://job-boards.greenhouse.io/figma/jobs/6143238004?gh_jid=6143238004",
     "https://job-boards.greenhouse.io/figma/jobs/6143238004",
     "https://job-boards.greenhouse.io/figma/jobs/6143238004/",
@@ -315,7 +315,7 @@ FIGMA = "https://boards.greenhouse.io/figma/jobs/6143238004?gh_jid=6143238004"
     "https://www.figma.com/careers/job/?gh_jid=6143238004",
 ])
 async def test_any_greenhouse_link_to_the_same_job_finds_the_listed_job(student, database, page):
-    # Figma's intern form (KAN-526): WorkIt keeps boards.greenhouse.io, the student's tab is job-boards.
+    # Figma's intern form (KAN-526): HireLoop keeps boards.greenhouse.io, the student's tab is job-boards.
     client, _ = student
     async with database() as session:
         job = await session.scalar(

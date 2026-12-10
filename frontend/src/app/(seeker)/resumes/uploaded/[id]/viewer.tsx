@@ -125,7 +125,7 @@ export function UploadedViewer({ resume, pdf }: { resume: ResumeItem; pdf: strin
               </Button>
             }
           >
-            WorkIt shows PDF resumes on this page. Download {name} to open it.
+            HireLoop shows PDF resumes on this page. Download {name} to open it.
           </EmptyState>
         )}
       </div>

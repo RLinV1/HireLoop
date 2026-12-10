@@ -72,7 +72,7 @@ type SelectFieldProps = {
  * id, so the two agree if a Field wrapper is ever added around this.
  *
  * The vendored trigger's own classes are stock shadcn — 32px tall, text-sm,
- * rounded-lg — which is a different control from WorkIt's input. They are
+ * rounded-lg — which is a different control from HireLoop's input. They are
  * overridden here rather than in src/components/shadcn/select.tsx, which
  * `shadcn add` regenerates.
  */

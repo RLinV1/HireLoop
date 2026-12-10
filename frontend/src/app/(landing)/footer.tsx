@@ -82,7 +82,7 @@ export function Footer() {
 
         {/* The signature: the word's top, the panel's foot cutting through
             its lower letters (`WORD_SHOWN`). Decorative: the logo above
-            names WorkIt. */}
+            names HireLoop. */}
         <div
           aria-hidden="true"
           className="mx-auto mt-4 w-full max-w-6xl overflow-hidden px-6 sm:mt-8 sm:px-10 lg:px-8"

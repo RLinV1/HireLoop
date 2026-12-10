@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's Send report (D26, KAN-837, routers/apply_reports.py), the window's support form: a student's
+HireLoop Auto Apply's Send report (D26, KAN-837, routers/apply_reports.py), the window's support form: a student's
 report is stored, with or without an Application, only an admin reads it, with the student's email for a reply,
 and deleting it once its problem is fixed removes it, since a report has no retention period. A report outside the
 shape is refused before anything is stored.
@@ -45,7 +45,7 @@ async def people(database, monkeypatch):
             await session.execute(text("INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, :email, :name)"),
                                   {"id": account_id, "email": f"{name}@example.com", "name": name})
         await session.commit()
-    monkeypatch.setattr(get_settings(), "workit_admins", "admin@example.com")
+    monkeypatch.setattr(get_settings(), "hireloop_admins", "admin@example.com")
     yield ids
     app.dependency_overrides.pop(get_current_account, None)
 

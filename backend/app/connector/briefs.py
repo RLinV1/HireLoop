@@ -15,7 +15,7 @@ app/auto_apply/briefs.py:
 
 How to research lives in the prompt (app/connector/prompt.py), never here.
 Both say openWorldHint=False, as every tool does (KAN-383): Claude does the
-web research itself; the save only checks pages inside WorkIt's own step.
+web research itself; the save only checks pages inside HireLoop's own step.
 """
 
 import uuid
@@ -91,7 +91,7 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Get a company to research",
         description=(
-            "The first company in the student's open WorkIt applications whose shared company brief is "
+            "The first company in the student's open HireLoop applications whose shared company brief is "
             "missing, over 30 days old or weak: the company, the job, why, the brief's score, the "
             "categories it lacks, and the news sites a brief may cite. Then (scope team) the first job "
             "whose posting's team isn't named yet, or whose team's brief is missing or stale, with the "
@@ -119,8 +119,8 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Save a company brief",
         description=(
-            "Saves facts about a company the student applies to, shared with every WorkIt student "
-            "applying there. WorkIt reads each fact's page and keeps the fact only if its quote is on "
+            "Saves facts about a company the student applies to, shared with every HireLoop student "
+            "applying there. HireLoop reads each fact's page and keeps the fact only if its quote is on "
             "the page word for word, the page is the company's own site or a listed news site, and "
             "every number in the fact is in its quote; a news site's fact only while too few own-site facts "
             "pass, and never one with a number. The brief is kept only with at least min_facts "

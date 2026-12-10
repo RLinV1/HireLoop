@@ -48,7 +48,7 @@ async def _task(session, schedule_id, status, *, seconds=10, error=None, at=NOW)
 
 
 async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(database, monkeypatch):
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     scrape_health.forget()
     async with database() as s:
         good = await _board(s, "greenhouse", "acme")
@@ -98,7 +98,7 @@ async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(da
 
 
 async def test_scrape_health_groups_failed_reads_by_reason(database, monkeypatch):
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     scrape_health.forget()
     minute = datetime.timedelta(minutes=1)
     async with database() as s:

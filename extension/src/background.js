@@ -311,11 +311,11 @@ async function handle(message, sender) {
         config = await raw("/autofill/config");
       } catch (err) {
         await local.set({ apiUrl: previous || "" });
-        throw new ApiError(`That address didn't answer like a WorkIt API: ${err.message}`, 0);
+        throw new ApiError(`That address didn't answer like a HireLoop API: ${err.message}`, 0);
       }
       if (!config || config.service !== "workit-autofill") {
         await local.set({ apiUrl: previous || "" });
-        throw new ApiError("That address isn't a WorkIt API with the form helper routes.", 0);
+        throw new ApiError("That address isn't a HireLoop API with the form helper routes.", 0);
       }
       if (previous && previous !== s.base) await clearSession();
       await local.set({ webUrl: config.web_url || "" });

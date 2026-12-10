@@ -3,13 +3,13 @@
  * against the Applications page as built (frontend/docs/screens.md,
  * Applications): the five stages, set by hand from an application's stage
  * menu; "Did You Apply?" after Apply Now; Interviews & Dates on an
- * application's page; the sent resume (docs/sent_resume.md). WorkIt reads
+ * application's page; the sent resume (docs/sent_resume.md). HireLoop reads
  * no email (the Inbox is archived, docs/email_tracker.md), so no line says
  * an employer's reply moves an application.
  *
  * The headline is "The spreadsheet that fills itself in" (2026-11-21, from
  * the home page's product tiles when that section went; it was "Every
- * application, in one place", which repeated What is WorkIt's "finally in
+ * application, in one place", which repeated What is HireLoop's "finally in
  * one place"). It answers the problems' card about the spreadsheet a
  * student gives up on. "Fills itself in", never "updates itself": a saved
  * job lands on its own, Auto Apply marks a job applied when the student
@@ -54,7 +54,7 @@ const content: FeatureContent = {
     {
       title: "No more updating a spreadsheet",
       icon: ArrowsClockwiseIcon,
-      body: "Save a job and it is in your list. Come back from a company’s site and WorkIt asks if you applied. One yes, and it is marked.",
+      body: "Save a job and it is in your list. Come back from a company’s site and HireLoop asks if you applied. One yes, and it is marked.",
       visual: AskedVisual,
     },
     {
@@ -67,7 +67,7 @@ const content: FeatureContent = {
     },
     {
       // Dated events added on an application's page fill the Calendar
-      // (KAN-413). WorkIt shows the dates; it sends no reminder, so "never
+      // (KAN-413). HireLoop shows the dates; it sends no reminder, so "never
       // miss" means they are all in one place, the user's pick knowing it.
       title: "Never miss an interview",
       icon: CalendarCheckIcon,
@@ -85,21 +85,21 @@ const content: FeatureContent = {
     title: "From saved to offer",
     steps: [
       { title: "Save jobs you like", body: "One click on any job posting." },
-      { title: "Apply", body: "Apply on the company’s site, then tell WorkIt you did." },
+      { title: "Apply", body: "Apply on the company’s site, then tell HireLoop you did." },
       { title: "Keep track", body: "Move each application along as you hear back." },
     ],
   },
   faqs: [
     {
       question: "How do jobs get on my tracker?",
-      answer: "Save a job, tell WorkIt you applied to it, or submit it through Auto Apply.",
+      answer: "Save a job, tell HireLoop you applied to it, or submit it through Auto Apply.",
     },
     {
       question: "Can I see which resume I sent?",
       answer: "Yes. Each application keeps the resume it went out with.",
     },
     {
-      question: "Does WorkIt read my email for replies?",
+      question: "Does HireLoop read my email for replies?",
       answer: "Not yet. For now, you set each application’s stage yourself.",
     },
   ],

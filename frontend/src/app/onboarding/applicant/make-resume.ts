@@ -29,7 +29,7 @@ export async function makeResume(): Promise<{
     return {
       name: null,
       id: null,
-      error: typeof detail === "string" ? detail : "WorkIt couldn't make your resume. Try again.",
+      error: typeof detail === "string" ? detail : "HireLoop couldn't make your resume. Try again.",
     };
   }
   for await (const event of readEvents<GenerateStreamEvent>(res.body)) {
@@ -39,5 +39,5 @@ export async function makeResume(): Promise<{
     }
     if (event.type === "error") return { name: null, id: null, error: event.message };
   }
-  return { name: null, id: null, error: "WorkIt stopped before your resume was ready. Try again." };
+  return { name: null, id: null, error: "HireLoop stopped before your resume was ready. Try again." };
 }

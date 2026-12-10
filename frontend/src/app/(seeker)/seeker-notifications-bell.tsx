@@ -20,7 +20,7 @@ import { NotificationsBell } from "../../shared-ui/notifications-bell.tsx";
  * change at once rather than waiting on the round trip.
  */
 export function SeekerNotificationsBell({ className }: { className?: string }) {
-  // Its rows and their marking are the shared bell's (../../shared-ui/notifications-bell.tsx), which WorkIt Auto
+  // Its rows and their marking are the shared bell's (../../shared-ui/notifications-bell.tsx), which HireLoop Auto
   // Apply's window draws too; here it reads through the server actions and links with IntentLink (KAN-1015).
   return (
     <NotificationsBell

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* WorkIt's design tokens, shared with WorkIt Auto Apply's window (../shared-ui/CLAUDE.md). */
+/* HireLoop's design tokens, shared with HireLoop Auto Apply's window (../shared-ui/CLAUDE.md). */
 @import "../shared-ui/tokens.css";
 @import "../shared-ui/shadcn-roles.css";
 @import "../shared-ui/base.css";
@@ -10,7 +10,7 @@
  * The landing page's colour scale (app/(landing)/, the page at /). The page
  * came from the team's marketing site, whose components are written against
  * a numbered blue scale (brand-50 to brand-950). This is the same scale in
- * WorkIt's violet, so those components keep their exact classes and only the
+ * HireLoop's violet, so those components keep their exact classes and only the
  * colour changes. Steps the app already has point at its tokens; 300, 400,
  * 500, 900 and 950 are new steps on the same hue. App screens never use
  * these, and they have no /design-kit row.
@@ -214,7 +214,7 @@ body {
   font-weight: var(--font-weight-normal);
 }
 
-/* NO SCROLL BOUNCES: in ../shared-ui/base.css (2026-12-03), so WorkIt Auto
+/* NO SCROLL BOUNCES: in ../shared-ui/base.css (2026-12-03), so HireLoop Auto
  * Apply's window has them too. */
 
 /* The canvas — the strip a rubber-band scroll exposes past the top or bottom of

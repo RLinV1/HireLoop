@@ -87,8 +87,8 @@ export const config = {
   // Every request that renders session-dependent content: everything except
   // build output and static images, which carry no session, and the static
   // marketing pages. Those are prerendered (app/not-found.tsx says why) and
-  // read no session, so the proxy would only add a function call, one that
-  // can start cold on Vercel, in front of a page the CDN could serve alone.
+  // read no session, so the proxy would only add a function call, in front
+  // of a page that needs no session.
   // The pattern ends in `.+` rather than `.*` so the bare "/" (the landing
   // page) is left out too, and each marketing name must be followed by "/"
   // or the end, so /docs/mcp is left out but a seeker path that merely

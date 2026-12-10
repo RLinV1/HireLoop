@@ -499,7 +499,7 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
         // At the limit: which upload the new file replaces.
         <>
           <p className="text-note text-ink-muted">
-            You have {MAX_UPLOADS} uploaded resumes, the most WorkIt keeps. Pick the one{" "}
+            You have {MAX_UPLOADS} uploaded resumes, the most HireLoop keeps. Pick the one{" "}
             {waiting.name} replaces. Applications sent with it keep a copy.
           </p>
           <ResumeChoices

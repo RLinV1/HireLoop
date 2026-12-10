@@ -9,7 +9,7 @@ const ROWS = [
   { Icon: CheckCircleIcon, text: DESKTOP_NEEDS.price },
 ];
 
-/** What WorkIt Auto Apply needs and costs, one glyph and line each: under
+/** What HireLoop Auto Apply needs and costs, one glyph and line each: under
  *  Download for Mac on the public download page and the signed-in one. The
  *  page sets the type and colour through `className`. */
 export function DesktopNeeds({ className }: { className?: string }) {

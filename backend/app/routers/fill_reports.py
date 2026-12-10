@@ -1,7 +1,7 @@
 """
 Report a problem (KAN-403) and fix reports (KAN-369): the extension's panel
 sends a report the student previewed and pressed Send for; the student
-lists their own; WorkIt's admins list, triage and export them as a fix brief
+lists their own; HireLoop's admins list, triage and export them as a fix brief
 for a coding agent. docs/fill-reports.md describes the brief.
 
 POST /fill-reports  FillReportRequest (app/schemas/fill_reports.py)

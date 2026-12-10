@@ -6,7 +6,7 @@ import { ChooseAccountTypeForm } from "./choose-account-type-form";
 
 export const metadata: Metadata = {
   title: "Choose Account Type",
-  description: "One more step: tell us which side of WorkIt you're on.",
+  description: "One more step: tell us which side of HireLoop you're on.",
 };
 
 /**

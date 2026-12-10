@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The WorkIt Chrome extension's id, which autofiller_extension/manifest.json's
+ * The HireLoop Chrome extension's id, which autofiller_extension/manifest.json's
  * `key` (a public key, safe to check in) decides for the dev build and the
  * Store item alike. Not edited by hand: after changing that key, run
  * `node autofiller_extension/store/extension-id.mjs --write`
@@ -14,8 +14,8 @@ const EXTENSION_ID = "nejadaaigpkenldhafhhogbmhlfhabda";
 /** Where a student adds the extension: `NEXT_PUBLIC_EXTENSION_INSTALL_URL`
  *  where it is set, else this site's own setup page. Self-host: the Chrome
  *  Web Store's listing (`https://chromewebstore.google.com/detail/<id>`,
- *  upstream's default) installs WorkIt's published extension, which talks
- *  to WorkIt's own servers, so it is offered only when the env names it. */
+ *  upstream's default) installs HireLoop's published extension, which talks
+ *  to HireLoop's own servers, so it is offered only when the env names it. */
 export const EXTENSION_INSTALL_URL =
   process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL || "/extension-setup";
 
@@ -148,7 +148,7 @@ export type BatchTabState = "filling" | "ready" | "needs_you" | "failed" | "appl
  * server). It changes only on the extension's answer (run/open,
  * run/status), never on a failed one.
  *
- * Beside it, the jobs whose batch tab was closed before WorkIt saw their
+ * Beside it, the jobs whose batch tab was closed before HireLoop saw their
  * submit (run/status `closed`, KAN-512): not applied, and shown in Up Next
  * as Tab Closed, Not Submitted (`useClosedTabs`).
  */
@@ -285,7 +285,7 @@ export type PracticeStart =
 
 /**
  * Starts onboarding's practice batch (KAN-378): the extension opens `urls`,
- * WorkIt's own practice forms (lib/practice-form), as a batch's background
+ * HireLoop's own practice forms (lib/practice-form), as a batch's background
  * tabs and sorts them into Ready and Needs you. It takes only practice forms
  * on this page's own site. Never throws.
  */

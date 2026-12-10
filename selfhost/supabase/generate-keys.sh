@@ -51,7 +51,7 @@ set_var() {
 
 # SITE_ACCOUNTS_KEY seals saved job-site passwords: never replaced, even by
 # --rotate-jwt, since a new key can't open what the old one sealed.
-for name in POSTGRES_PASSWORD JWT_SECRET SITE_ACCOUNTS_KEY; do
+for name in POSTGRES_PASSWORD JWT_SECRET GMAIL_ENCRYPTION_KEY SITE_ACCOUNTS_KEY; do
     [ -n "$(current $name)" ] || set_var "$name" "$(value_of $name)"
 done
 

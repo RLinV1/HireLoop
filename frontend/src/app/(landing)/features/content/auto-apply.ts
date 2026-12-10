@@ -4,8 +4,8 @@
  * the student queues jobs; the extension fills up to five applications at
  * once, each in its own tab, from the profile, the bank and the saved
  * answers; it attaches the default resume, which the student can change in
- * its panel; WorkIt writes no answer to a new written question; and it never
- * submits. Never say WorkIt submits, sends or applies.
+ * its panel; HireLoop writes no answer to a new written question; and it never
+ * submits. Never say HireLoop submits, sends or applies.
  *
  * The profile row is "The basics, from your profile" (2026-11-21): it was
  * "Every field", more than Auto Apply does, since a new written question
@@ -15,7 +15,7 @@
  * (2026-11-21, the user's own words; it was "Applications filled in. You
  * click Submit."). Two ideas: the details are filled for the student, and
  * several forms fill at the same time. "Apply" is the student applying;
- * the user chose it knowing the rule that no line says WorkIt applies or
+ * the user chose it knowing the rule that no line says HireLoop applies or
  * submits, so the row "You click Submit, every time" must stay under it.
  * No count of forms on the site (the user's call): "five" read as a limit.
  */
@@ -37,12 +37,12 @@ const content: FeatureContent = {
   meta: {
     title: "Auto Apply",
     description:
-      "Queue the jobs you want and the WorkIt Chrome extension fills in each application. You check every one and click Submit.",
+      "Queue the jobs you want and the HireLoop Chrome extension fills in each application. You check every one and click Submit.",
   },
   hero: {
     title: "Type your details once. Apply in parallel.",
     subtitle:
-      "Queue the jobs you want. The WorkIt Chrome extension opens each application on the company’s site and fills it in from your profile, and you check every one before you submit it.",
+      "Queue the jobs you want. The HireLoop Chrome extension opens each application on the company’s site and fills it in from your profile, and you check every one before you submit it.",
   },
   animation: AutoApplyAnimation,
   sections: [
@@ -79,18 +79,18 @@ const content: FeatureContent = {
       // The answer to the problems' card on written questions. A student's
       // own Claude drafts essay answers through the connector, or the
       // student writes them on Written Answers; Check and Save runs
-      // WorkIt's checks on each; a saved answer fills later forms
+      // HireLoop's checks on each; a saved answer fills later forms
       // (frontend/docs/screens.md, Auto Apply). Its icon is a pencil on a line, for
       // writing (the user's pick, 2026-11-21). An article two deep was
       // drawn for it first and went the same day: beside the browser
       // windows of the point above, both read as a box behind a box.
       icon: PencilLineIcon,
-      body: "WorkIt keeps your written answers and reuses them on later forms. Your own Claude can draft them, and each one is checked first.",
+      body: "HireLoop keeps your written answers and reuses them on later forms. Your own Claude can draft them, and each one is checked first.",
       visual: AttachVisual,
     },
     {
-      title: "Submit it yourself, or let WorkIt",
-      // AHEAD OF THE APP (the user's call, 2026-11-21): letting WorkIt
+      title: "Submit it yourself, or let HireLoop",
+      // AHEAD OF THE APP (the user's call, 2026-11-21): letting HireLoop
       // submit is being built by a teammate while this page is written, and
       // the extension does not submit today (autofiller_extension/CLAUDE.md:
       // the student always clicks the real Submit). Do not ship this line
@@ -99,14 +99,14 @@ const content: FeatureContent = {
       // every time", with "Up to five applications fill at once" in its
       // body: no count of forms on the site now.
       icon: CursorClickIcon,
-      body: "Review each form and click Submit yourself, or let WorkIt submit for you.",
+      body: "Review each form and click Submit yourself, or let HireLoop submit for you.",
       visual: SubmitVisual,
     },
   ],
   howItWorks: {
     title: "From your matches to filled applications",
     steps: [
-      { title: "Add the extension", body: "Add WorkIt to Chrome from the Chrome Web Store." },
+      { title: "Add the extension", body: "Add HireLoop to Chrome from the Chrome Web Store." },
       { title: "Queue your jobs", body: "Add jobs to Up Next, then pick the ones to fill." },
       { title: "Check each one", body: "The extension fills each application in its own tab." },
       { title: "Click Submit", body: "You send every application yourself." },
@@ -114,9 +114,9 @@ const content: FeatureContent = {
   },
   faqs: [
     {
-      question: "Does WorkIt submit applications for me?",
+      question: "Does HireLoop submit applications for me?",
       answer:
-        "No. WorkIt fills in each application, and you check it and click Submit yourself, every time.",
+        "No. HireLoop fills in each application, and you check it and click Submit yourself, every time.",
     },
     {
       question: "How many applications does it fill at once?",
@@ -132,12 +132,12 @@ const content: FeatureContent = {
       // The Mac app's answer only once there is a build to download
       // (lib/auto-apply-desktop.ts, KAN-922).
       answer: DESKTOP_DOWNLOAD_URL
-        ? "Not on a Mac. The WorkIt extension fills applications in your own Chrome. WorkIt Auto Apply for Mac, on the Download page, fills several at once in its own Chrome windows."
-        : "Yes. Auto Apply fills applications in your own Chrome, through the WorkIt extension.",
+        ? "Not on a Mac. The HireLoop extension fills applications in your own Chrome. HireLoop Auto Apply for Mac, on the Download page, fills several at once in its own Chrome windows."
+        : "Yes. Auto Apply fills applications in your own Chrome, through the HireLoop extension.",
     },
   ],
   cta: {
-    title: "Let WorkIt do the typing",
+    title: "Let HireLoop do the typing",
     subtitle: "Sign up free and queue your first best matches.",
   },
 };

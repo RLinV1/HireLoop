@@ -13,7 +13,7 @@ import { useSyncExternalStore } from "react";
  * phone's bar ("Good Evening, And…"). The full line stays the title, so a
  * pointer can still read it, and screen readers read the line that shows.
  *
- * Shared (KAN-944, D36): WorkIt Auto Apply's window draws its own top bar
+ * Shared (KAN-944, D36): HireLoop Auto Apply's window draws its own top bar
  * over the website's Home, and greets with this, from the app's sign-in.
  */
 const noSubscription = () => () => {};

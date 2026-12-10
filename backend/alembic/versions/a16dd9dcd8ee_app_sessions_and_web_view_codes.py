@@ -1,11 +1,11 @@
-"""app_sessions and web_view_codes: the sessions WorkIt made, and the web view's hand-over codes (KAN-723, D36)
+"""app_sessions and web_view_codes: the sessions HireLoop made, and the web view's hand-over codes (KAN-723, D36)
 
 Revision ID: a16dd9dcd8ee
 Revises: 4c07869c8bf9
 Create Date: 2026-12-02 12:00:00.000000
 
-`app_sessions` keeps the Supabase session id of each session WorkIt made,
-with who holds it: WorkIt Auto Apply itself (`app`) or the app's web view
+`app_sessions` keeps the Supabase session id of each session HireLoop made,
+with who holds it: HireLoop Auto Apply itself (`app`) or the app's web view
 (`web_view`). The Fill engine's routes take only an `app` session (D28), so
 the web view's session, and every browser's, downloads nothing.
 `web_view_codes` holds the sha256 of each one-time code the app asks for to

@@ -100,7 +100,7 @@ export function AdminShell({
           <SidebarHeader className="group/head relative h-16 flex-row items-center gap-2 pr-2.5 pl-3.5">
             <Link
               href="/admin/scrape-health"
-              aria-label="WorkIt Admin"
+              aria-label="HireLoop Admin"
               className={cn(
                 "rounded-control focus-visible:ring-brand-ring flex min-w-0 items-center gap-2 overflow-hidden transition-opacity focus-visible:ring-2 focus-visible:outline-none",
                 // Collapsed, the expand icon takes the mark's place under the pointer.
@@ -144,12 +144,12 @@ export function AdminShell({
             <SidebarMenu className="gap-1">
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  tooltip="Back to WorkIt"
+                  tooltip="Back to HireLoop"
                   render={<Link href="/go-home" />}
                   className={cn(ROW, QUIET)}
                 >
                   <ArrowLeftIcon aria-hidden className={ICON} />
-                  <span className={WORDS}>Back to WorkIt</span>
+                  <span className={WORDS}>Back to HireLoop</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

@@ -19,7 +19,7 @@ export function signInNext(next: unknown): string | null {
 
 /**
  * The link between /login and /signup that keeps where the visitor is going
- * back to (KAN-934): the desktop app's Create a WorkIt Account opens /signup
+ * back to (KAN-934): the desktop app's Create a HireLoop Account opens /signup
  * with its sign-in page as `next`, and a visitor who switches to the other
  * card keeps it. Only a `next` that `signInNext` allows rides along.
  */

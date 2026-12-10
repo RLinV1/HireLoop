@@ -1,7 +1,7 @@
 """
 The connector's consent page (KAN-377): the webapp's /connect/claude calls
 these with the student's Supabase session, while Claude waits on its sign-in
-to WorkIt (app/connector/oauth.py). `id` is the request id /authorize put in
+to HireLoop (app/connector/oauth.py). `id` is the request id /authorize put in
 the page's link.
 
 GET  /connector/requests/{id}
@@ -20,7 +20,7 @@ student's applications.
 
 GET  /applicants/{applicant_id}/connector
      {"added": bool}: whether the student's Claude holds a live sign-in to
-     WorkIt (a refresh token not expired or revoked). The extension asks
+     HireLoop (a refresh token not expired or revoked). The extension asks
      before it shows the add-Claude step on a batch's first essay question
      (KAN-387), so a student who added it never sees it.
 """

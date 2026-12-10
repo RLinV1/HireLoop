@@ -8,12 +8,12 @@ from app.db import Base
 
 class Disabled_Job_System(Base):
     """
-    A job system WorkIt has turned off (KAN-467): its handler broke on the
+    A job system HireLoop has turned off (KAN-467): its handler broke on the
     job system's new markup, and a fix waits on a Chrome Web Store review.
     One row per job system, by the Fill engine's id ("workday"; hosts.py
     JOB_SYSTEMS); no row, it is on. The extension stops filling it (GET
     /extension/config) and no batch or Auto Apply click queues its postings.
-    Only WorkIt's admins add or remove a row (routers/extension_config.py).
+    Only HireLoop's admins add or remove a row (routers/extension_config.py).
     """
 
     __tablename__ = "disabled_job_systems"

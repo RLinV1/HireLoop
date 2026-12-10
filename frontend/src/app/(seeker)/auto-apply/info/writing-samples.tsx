@@ -30,8 +30,8 @@ const WRITING_SAMPLES_ID = "writing-samples";
 /**
  * Writing Samples (KAN-384, KAN-387): up to three pieces of the student's own
  * writing, a class essay or a cover letter, so the answers written for them
- * read the way they write: WorkIt Auto Apply's essays read them in its Story
- * bank (W11), through WorkIt's AI, and the connector hands them to the
+ * read the way they write: HireLoop Auto Apply's essays read them in its Story
+ * bank (W11), through HireLoop's AI, and the connector hands them to the
  * student's own Claude, which builds a style card from them. Optional. The
  * page's one promise is that the student's name and contact details are
  * hidden before an AI reads them (2026-11-26, the team's call; it said only
@@ -109,7 +109,7 @@ export function WritingSamples() {
     try {
       const { sample, error: err } = await addWritingSample(text.trim());
       if (err || !sample) {
-        setError(err ?? "WorkIt couldn't save it. Try again.");
+        setError(err ?? "HireLoop couldn't save it. Try again.");
         return;
       }
       setSamples((s) => [...(s ?? []), sample]);

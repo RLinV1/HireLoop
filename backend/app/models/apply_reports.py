@@ -21,8 +21,8 @@ from app.db import Base
 
 class Apply_Report(Base):
     """
-    A report a student sent from WorkIt Auto Apply's support form (D26, KAN-837, app/routers/apply_reports.py): its
-    category, their own words and whether WorkIt may email them, and, when they included one Application, its
+    A report a student sent from HireLoop Auto Apply's support form (D26, KAN-837, app/routers/apply_reports.py): its
+    category, their own words and whether HireLoop may email them, and, when they included one Application, its
     Record as the app keeps it (the answers, the essays, the form's screenshots) and its Trace with the student's
     private values masked in the app. Only ever sent on a press, never automatically. It has no retention period: the team deletes it once its problem is fixed, as the privacy
     policy says (DELETE /admin/apply-reports/{id}). It goes with the account.

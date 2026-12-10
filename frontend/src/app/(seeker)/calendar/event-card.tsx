@@ -109,7 +109,7 @@ const MEANING: Partial<Record<EventKind, string>> = {
 /** The card's second line: what the entry is and where it came from. A
  *  tracker date says what it means; any other is its kind and who made it,
  *  the student (Create Event) or an email, so no entry's title, time or
- *  note reads as if WorkIt made it up. */
+ *  note reads as if HireLoop made it up. */
 function whatOf(event: TrackerEvent) {
   const meaning = MEANING[event.kind];
   if (meaning) return meaning;

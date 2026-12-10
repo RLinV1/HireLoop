@@ -22,7 +22,7 @@ import "./globals.css";
  * Mac's own smoothing, which draws strokes a touch heavier, and every
  * word read thinner for it: the user found Jobright's text, Inter at 400
  * with the Mac's smoothing (measured on its job page: no element sets
- * `antialiased`), more solid than WorkIt's Inter at 450 with it. Windows
+ * `antialiased`), more solid than HireLoop's Inter at 450 with it. Windows
  * ignores the property, so only Mac screens change.
  */
 const inter = Inter({
@@ -43,10 +43,10 @@ export const metadata: Metadata = {
   /**
    * Pages set only their own name; the template appends the brand. Tabs get
    * truncated from the right, so the distinguishing word has to come first —
-   * "Applications · WorkIt" survives a narrow tab, "WorkIt — Applications"
+   * "Applications · HireLoop" survives a narrow tab, "HireLoop — Applications"
    * would not. `default` is what a page without its own title inherits.
    */
-  title: { default: "WorkIt", template: "%s · WorkIt" },
+  title: { default: "HireLoop", template: "%s · HireLoop" },
   description: hero.subtitle,
   // No title or description here: a page's own carry over to its link
   // preview. Set here, every page would have unfurled as this one.
@@ -67,7 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* Before the first paint, so the marketing header shows "Open
-            WorkIt" at once for a signed-in visitor (KAN-743): it reads the
+            HireLoop" at once for a signed-in visitor (KAN-743): it reads the
             signed-in hint (lib/supabase/cookies.ts), never the session, and
             the server reads nothing, so every page stays static. Here, not
             in the (landing) layout, so it runs only on a full load: React

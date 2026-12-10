@@ -1,6 +1,6 @@
 """
 The student's Answer bank (W11, app/auto_apply/answer_bank.py): GET
-.../answer-bank as the extension and WorkIt Auto Apply read it (the whole
+.../answer-bank as the extension and HireLoop Auto Apply read it (the whole
 bank, its version as the ETag, 304 when nothing changed), PATCH
 .../answer-bank as the app's Answers view and Apply's drafts write it, and
 what enters it from an application (one-off questions only, never one about
@@ -120,13 +120,13 @@ async def test_an_answer_about_one_company_is_kept_out_and_says_why(running, app
     res = await _change(applicant, {"set": [
         {"question": "Why do you want to work here?", "answer": "To build search."},
         {"question": "What do you want to work on?", "answer": "Search, as at Hooli."},
-        # The form's company comes from WorkIt's own record of the application its job_id names.
+        # The form's company comes from HireLoop's own record of the application its job_id names.
         {"question": "Will you need them to sponsor a visa?", "answer": "No, not at Initech.", "job_id": initech},
         {"question": "If yes, please explain.", "answer": "I interned there."},
         {"question": "How did you hear about us?", "answer": "Hooli's careers page", "choice": True},
-        # A form WorkIt has no job for (a pasted link): its company as the app holds it.
+        # A form HireLoop has no job for (a pasted link): its company as the app holds it.
         {"question": "Do you know anyone who works there?", "answer": "Yes, two engineers at Plaid.", "company": "Plaid"},
-        # Both: WorkIt's own record wins over the name sent.
+        # Both: HireLoop's own record wins over the name sent.
         {"question": "Have you worked there before?", "answer": "No, never at Initech.", "job_id": initech,
          "company": "Globex"},
     ]})
@@ -281,5 +281,5 @@ RULE = Rule(companies=("Hooli", "Acme"), places=("Acme",), known=frozenset({"ini
 def test_the_company_rule(kept, why):
     """A follow-up never enters; the form's own company always counts; the
     places the student worked or studied count only as another company; a
-    model's text names no company WorkIt knows, while their own words may."""
+    model's text names no company HireLoop knows, while their own words may."""
     assert RULE.kept_out(kept) == why

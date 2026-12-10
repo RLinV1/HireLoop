@@ -28,7 +28,7 @@ import { cn } from "./cn.ts";
 
 /**
  * The left panel both shells hang their sections off: shadcn's Sidebar, with
- * WorkIt's row spacing and current-item marking. It started as the company
+ * HireLoop's row spacing and current-item marking. It started as the company
  * shell's panel and moved here when the seeker shell took the same layout, so
  * the two panels cannot drift apart one fix at a time. What goes in it is
  * each shell's call; see company/company-sidebar.tsx and
@@ -67,7 +67,7 @@ import { cn } from "./cn.ts";
  * the sheet would otherwise sit open over the page the row just opened.
  *
  * THE LINKS COME IN AS PROPS (KAN-944, D36): the panel is shared with
- * WorkIt Auto Apply's window, which has no Next.js. The website passes
+ * HireLoop Auto Apply's window, which has no Next.js. The website passes
  * next/link's `Link` as `linkAs`, the pathname, and `PendingMark` (Next's
  * useLinkStatus) in components/app-sidebar.tsx; the window passes an anchor
  * that changes its own page, and no PendingMark. `brand` puts something else
@@ -436,7 +436,7 @@ export function AppSidebar({
 }
 
 /**
- * The rail's logo: WorkIt's mark alone, centred in a 64px header, the top
+ * The rail's logo: HireLoop's mark alone, centred in a 64px header, the top
  * bar's height, with no rule under it: the rail's edge runs the window's full
  * height and the bar's rule stops at it. A rule here ran on as one line with
  * the bar's and crossed the rail's edge in a "+" by the logo (2026-11-03).
@@ -464,7 +464,7 @@ export function RailMark({
   return (
     <LinkAs
       href={href}
-      aria-label="WorkIt Home"
+      aria-label="HireLoop Home"
       className={cn(
         "focus-visible:ring-brand-ring flex shrink-0 items-center rounded-xs transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97]",
         className,

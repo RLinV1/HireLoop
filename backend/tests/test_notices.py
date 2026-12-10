@@ -268,7 +268,7 @@ def test_the_closure_notice_names_the_date_and_the_reason():
 
     notice = notices.closure_notice(datetime.date(2026, 12, 1), "it has been inactive for two years")
 
-    assert notice.subject == "Your WorkIt account will be closed on December 1, 2026"
+    assert notice.subject == "Your HireLoop account will be closed on December 1, 2026"
     body = notices.notice_html(notice)
     assert "December 1, 2026 because it has been inactive for two years" in body
     assert notice.link.startswith("https://workitjobs.ai/")

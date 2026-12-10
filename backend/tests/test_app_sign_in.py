@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's sign-in (KAN-723, W5; app/services/app_sign_in.py) on the
+HireLoop Auto Apply's sign-in (KAN-723, W5; app/services/app_sign_in.py) on the
 real-Postgres test database, with a fake Supabase: the website's page gets a
 code for the app's PKCE challenge, the app trades it with its verifier for a
 new session of the student's own, and a code is good once, for 5 minutes, and

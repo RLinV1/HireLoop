@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { itemClass, SIZES, type Size, Thumb, TRACK } from "../../shared-ui/segmented-control.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../shared-ui/tooltip.tsx";
 
-// The shared segmented control (KAN-944, ../../shared-ui/segmented-control.tsx, which WorkIt Auto Apply's window draws too), and here
+// The shared segmented control (KAN-944, ../../shared-ui/segmented-control.tsx, which HireLoop Auto Apply's window draws too), and here
 // its Next.js link: a shared part takes nothing of Next's (../../shared-ui/CLAUDE.md).
 export * from "../../shared-ui/segmented-control.tsx";
 

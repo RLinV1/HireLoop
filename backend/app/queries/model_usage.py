@@ -1,7 +1,7 @@
 """
 The Model route's counts (KAN-723, routers/apply_app.py): each student's
 tokens a day (UTC) for the Usage cap, and their calls a minute. A day, not
-a month: the providers' free tiers limit WorkIt's one key a day, shared by
+a month: the providers' free tiers limit HireLoop's one key a day, shared by
 every student, so a monthly cap let one student spend a whole day's share.
 
 A call takes a place in the student's minute (`take_call`) before it goes to

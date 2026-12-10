@@ -1,248 +1,131 @@
 # Logos
 
-How a company's logo is found and which hosts are allowed. Reached from `../CLAUDE.md`, "Logos".
+How a company's logo is found, and which hosts are allowed. Reached from
+`../CLAUDE.md`, "Logos".
 
 ## Read once per board
 
-A live run reads the board page -- the listing API carries no logo -- of every board
-with a job on the page that `Store.logos` has not seen (plus, for a Greenhouse board
-with no logo, its job descriptions), and keeps the answer: a URL, or
-`null` for a page with no logo. Logos almost never change, so nothing re-reads a
-logo found, except once for an upload stored with no website (below, "The
-company domain"); delete `logos` from `jobs.json` to read them all again. A page that failed
-to load records nothing, so the next run retries it; a 404 is a page with no logo,
-which still goes on to the descriptions below.
+A live run reads the board page of every board with a posting on the page that
+`Store.logos` has not seen (the listing API carries no logo) and keeps the answer: a
+URL, or `null` for a page with no logo. Nothing re-reads a logo found, except once
+for an upload stored with no website. A page that failed to load records nothing, so
+the next run retries; a 404 is a page with no logo. Delete `logos` from `jobs.json`
+to read them all again. `internships.html` shows no logos (it renders offline).
 
 **Raise `logos.VERSION` whenever the reader learns a new place to look.** The next
-live run then forgets every stored `null` and reads those boards again, once
-(`store.reread_missing_logos`); `jobs.json` keeps the version in `logos_version`.
-Without it a new rule never reaches a board already read: on 2026-10-19 True
-Anomaly's descriptions named trueanomaly.space, but its `null` from before the
-descriptions were read was still in the store. Version 2 added BambooHR, the
-Greenhouse logo link and Lever's footer, descriptions and dash host. `internships.html` shows no logos -- it
-must render with the network off.
+live run then forgets every stored `null` and reads those boards once more
+(`store.reread_missing_logos`). Without it a new rule never reaches a board already
+read.
 
-No uploaded logo -- or an Ashby one under 64px, which blurs in the 80px tile (Bedrock
-uploaded 50px) -- and the logo is the company website's favicon via Google's favicon
-service, which answers 404 (so the card's initials) for a site without one. The website
-must come from the board: Ashby's `publicWebsite`, a Workable account's `url`, a
-Workday careers site's `homePageURL`, a Lever board's footer link ("Zoox Home Page"),
-a Greenhouse board's logo link (`boardConfiguration.logo.href`, set even with no
-image: BGE, AccuWeather), a Greenhouse or Lever board's job descriptions (Scale AI,
-Vercel, Aircall), or where the board redirects (Stripe). Lever's descriptions come
-from its postings API (`logos.LEVER_JOBS`), which stays public when a company hides
-every jobs.lever.co page (Aircall, Latitude: 404). The logo link, descriptions and
-redirects only count when the domain's name is in the board token or company name
-(`logos.stated_site`) -- descriptions also link eeoc.gov and TikTok, Accenture's
-board redirects to a Salesforce host, and OH.io's logo links a wallpaper on
-files.slack.com. Never a website guessed from the company name:
-"Workshop" is not workshop.com. A board that gives us nothing usable (Moment Energy: a
-banner and no links; Waymo: a 32px careers-site icon) can be listed in
-`checked_websites.csv` (`logos.CHECKED_WEBSITES`), which wins over everything --
-but only after the checks under "Checked websites" below.
+With no uploaded logo (or an Ashby one under 64px, which blurs), the logo is the
+company website's favicon through Google's favicon service. The website must come
+from the board: Ashby's `publicWebsite`, a Workable account's `url`, a Workday
+careers site's `homePageURL`, a Lever board's footer link, a Greenhouse board's logo
+link (`boardConfiguration.logo.href`), a Greenhouse or Lever board's job
+descriptions, or where the board redirects. The logo link, descriptions and
+redirects count only when the domain's name is in the board token or company name
+(`logos.stated_site`): descriptions also link eeoc.gov and social sites, and a
+board can redirect to a vendor. **Never a website guessed from a company name.**
 
-**`Provider.logo_pattern` only accepts each ATS's own image host, `favicon` only Google's, and
-those hosts must match `frontend/next.config.ts`'s `images.remotePatterns` exactly.** `next/image` throws on
-any other host, which fails the whole Jobs page, not one card. Greenhouse is read from
-`job-boards.greenhouse.io` because `boards.` redirects there cross-origin; Lever's
-`og:image` is a 1200x630 banner, so its header `<img>` is used instead, from either
-form of its bucket's host (older uploads use `s3-us-west-2`, Daniels Health). Workable's
-board page is a script shell, so its logo is read from the account JSON
-(`/api/v1/accounts/{slug}`): `logo` on `workablehr.s3.amazonaws.com` under
-`/uploads/account/logo/`, never its `open_graph_logo`. It is 120px tall, a square or
-a wordmark up to 720 wide (17 of the first 25), which the card letterboxes like any
-other wordmark. Recruitee has no `logo_page` at all (`providers.md`).
+**`Provider.logo_pattern` accepts only each hiring system's own image host, and
+those hosts must match `frontend/next.config.ts`'s `images.remotePatterns`
+exactly.** `next/image` throws on any other host, which fails the whole Jobs page,
+not one card.
 
-**BambooHR's logo is in its careers page's JSON** (`"logo":{"url":...}` in
-`poData`, slashes escaped), read from `{slug}.bamboohr.com/careers`. On 2026-10-19,
-41 of the 42 boards had one (ConeTec's is `false`): 36 to 120px tall, mostly
-wordmarks, some as small as 30x36 (BinSentry), which blurs but beats initials. They
-come from `images3`/`4`/`7.bamboohr.com`, a company's own subdomain
-(`/manage/logo/`) or `pandabox.bamboohr.com`, so next.config.ts allows
-`*.bamboohr.com`. All are PNGs served as `application/octet-stream`; next/image
-sniffs the bytes, not the header (checked against Next 16.3.3's optimizer). Its
-careers JSON names no website.
+Per system:
 
-## Still initials
+- Greenhouse is read from `job-boards.greenhouse.io` (`boards.` redirects there
+  cross-origin).
+- Lever's `og:image` is a banner, so its header `<img>` is used, from either form
+  of its bucket's host. Lever's descriptions come from its postings API
+  (`logos.LEVER_JOBS`), which stays public when a company hides its pages.
+- Workable's board page is a script shell, so the logo is read from the account JSON.
+- BambooHR's logo is in the careers page's JSON (`"logo":{"url":...}`), PNGs served
+  as `application/octet-stream`, so `*.bamboohr.com` is allowed.
+- Rippling's is a signed, expiring URL, and iCIMS, Oracle and Recruitee's are not
+  read: those cards show initials.
+- **Workday gives only a website.** Its logo is a wide banner, so it has no
+  `logo_pattern`. The reader takes the settings JSON's `homePageURL`
+  (`/wday/cxs/{tenant}/{site}/approot`), unless it points back at Workday, else the
+  JSON through `stated_site` (which finds a privacy policy on the company's site and
+  skips one on a vendor). It matches on the tenant, not the token.
 
-On 2026-10-19 the production API had 296 Greenhouse, Lever and BambooHR jobs
-with no logo (185, 37 and all 74); version 2 finds one for 157 of them, every
-BambooHR job among them. What is left gives nothing usable:
-Greenhouse boards with no image, no logo link and no matching site in the
-descriptions (Arc, MEMX, Muon Space), or a site whose name does not match
-(Graviton's logo links gravitontrading.com, AgWest's descriptions agwestfc.com, VAST
-redirects to vastspace.com), and Latitude on Lever. Those go in
-`checked_websites.csv` only after the checks under "Checked websites" below.
+## The company domain
 
-**Workday gives only a website.** Its logo is a wide banner (`workday.md`), so
-Workday has no `logo_pattern`, and no Workday image host is allowed. The
-page read is the careers site's settings JSON
-(`/wday/cxs/{tenant}/{site}/approot`). Its header's `homePageURL` is the "Home"
-link the employer set: trusted like Ashby's `publicWebsite`, unless it points back
-at Workday (Arlo's, Intel's), whose icon is not the company's. With none, the
-whole JSON goes through `stated_site`, which finds a privacy policy on the
-company's site (kbr.com) and skips one on a vendor (Barclays' on talentbrew.com).
-It matches on the tenant, not the token: a site named `careers` must not make
-careers.com the company's site. On 120 boards sampled on 2026-10-19, 112 answered
-and 80 gave a website (57 a home page, 23 a privacy policy or other link). A home
-page is often a careers site (careers.mars.com, hntb.jobs), whose icon is the
-company's, though some are only 16px. Each tenant's robots.txt is read when a
-worker reaches it, not up front, as in the scrape itself.
+**The card draws its logo from Brandfetch by the company's own domain** when the
+frontend has `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`; without it the card falls back to
+the board's own image or favicon, then initials. The feed row's `company_domain`
+(`logos.company_domain`) is the checked website if the board has one, else the
+website the board named (`Store.websites`, kept beside an uploaded logo too), else
+the website the favicon came from, cut to the registered domain
+(`careers.gevernova.com` becomes `gevernova.com`). A hiring vendor's site gives none
+(`VENDOR_DOMAINS`): a vendor's logo would be drawn for the company. The value must
+pass the backend's CHECK (`DOMAIN`).
 
-## The company domain, for the Jobs page's logo
-
-**The card draws its logo from Brandfetch by the company's own domain**
-(KAN-442): the feed row's `company_domain`, written by `logos.company_domain`
-when the feed is written. It is the checked website when the board has one, else
-the website the board named (`Store.websites`), else the website the board's
-favicon came from, cut to the registered domain (`logos.registered_domain`:
-`careers.gevernova.com` becomes `gevernova.com`). A hiring vendor's site gives
-none (`VENDOR_DOMAINS`): Micron's home page is `micron.eightfold.ai`, and
-Brandfetch drew Eightfold's logo for it. The value must pass the backend's
-CHECK (`DOMAIN`, migration `d9b579e66623`).
-
-**The reader keeps a board's website beside an uploaded logo too**
-(`Store.websites`, `logos.website`). Until 2026-11-03 it kept only the image, so
-an upload gave no domain and its card kept the upload: on that day 4,238 jobs at
-865 companies, mostly Lever, Ashby and Greenhouse. For a board with an upload it
-now also looks where it looks for a board with none: the website the page names,
-then (Greenhouse, Lever) the logo link and descriptions, or where the board
-redirects. **A board read for an upload before websites were kept is read once
-more** (`logos.needs_read`: an upload and no `websites` entry), with no `VERSION`
-bump; that re-read also picks up a logo the employer uploaded again. Beside an
-upload, a 404 for the descriptions records no website, so the board is not read
-on every run; a failed read leaves it for the next run. On 15 real boards with
-an upload, 12 gave a domain: every Ashby and Lever board, 2 of 5 on Greenhouse.
-
-In a test on 2026-10-29, Brandfetch drew 98 of 100 of our companies at 180 to
-400px (the favicons were 16 to 128px). Its misses were careers-site domains
-(`amentumcareers.com`, `highmarkhealth.org`), and a careers site's logo can be
-its careers banner (`uline.jobs`): the checked list fixes those.
+A board read for an upload before websites were kept is read once more
+(`logos.needs_read`), with no `VERSION` bump. Brandfetch misses careers-site domains
+(`amentumcareers.com`) and a careers site's logo can be a careers banner; the
+checked list fixes those.
 
 ## Checked websites
 
-`checked_websites.csv` holds each board's company website where the board names
-none, or the wrong one (a careers site, a hiring vendor), keyed by board
-(`ats/token`; an iCIMS token is the host's first label, `careers-kimley-horn`).
-It reaches boards the reader never reads for a logo (iCIMS, Oracle) through
-`company_domain`. **A row goes in only after the checks** (KAN-442, in place
-of "a person opens every site"): a script
-checks that the site loads and that its name matches the company or the board
-(`goldmansachs.com` for Goldman Sachs, `ti.com` for Texas Instruments' initials;
-or the page's title names the company), and a person opens every row that fails.
-Never a website guessed from a name with no check: in the first batch, the
-guess for "Global Infrastructure" was an investment firm, and its jobs were a
-Canadian design firm's. The first batch was the 100 companies with the most
-jobs showing initials: 95 passed, 5 went to a person (renamed firms, a typo in
-our data, a board host that names another company). The second batch
-(2026-11-04) was the 20 employers with the most jobs and no `company_domain`
-(10,498 of 17,577 such jobs, H&R Block alone 5,789), plus Garmin: 17 passed.
-H&R Block, Keysight and Nestle refuse scripts (403, or a Cloudflare
-challenge) and Gallagher's home page is empty to one, so each was checked in a
-browser and by the logo Brandfetch draws for it, and its row's note says so.
-A site that refuses scripts is no reason to leave a row out: Brandfetch's own
-logo for the domain is a second check that the domain is the company's.
-On 2026-11-09 three more went in this way, each a kind the address check
-cannot pass: SPA's board is on Jibe's own `jibeapply.com` (no address), CMS
-Energy's careers site is its subsidiary's (`consumersenergy.com`, whose name
-is not CMS's), and Simon Property Group's `simon.com` is a one-word Workday
-guess. All three home pages refuse scripts; `simon.com` refuses a browser
-too, so its own `investors.simon.com` was the page checked.
+`checked_websites.csv` holds each board's company website where the board names none
+or the wrong one, keyed by board (`ats/token`; an iCIMS token is the host's first
+label). It wins over everything and reaches boards the reader never reads (iCIMS,
+Oracle). **A row goes in only after checks**: a script checks that the site loads
+and that its name matches the company or the board, and a person opens every row
+that fails. Never a website guessed from a name with no check: "Global
+Infrastructure" once resolved to an investment firm. A site that refuses scripts is
+no reason to leave a row out: Brandfetch's logo for the domain is a second check.
 
 ## The board's own address, checked by the scraper
 
-After the batches, 7,089 jobs at 811 companies still had no domain, most on
-Workday (2,266), Jibe (1,305), Oracle (1,049) and SuccessFactors (1,044), whose
-boards name no website. Rows by hand did not scale, so **the scraper now runs
-the script check itself, once per board, on the domain the board's own address
-gives** (`logos.board_address`, `logos.check_addresses`, kept in
-`Store.addresses`):
+For boards that name no website, the scraper runs the script check itself, once per
+board (`logos.board_address`, `logos.check_addresses`, `Store.addresses`):
 
 - **A Jibe or SuccessFactors board** lives on the company's careers site
-  (`careers.garmin.com`, `jobs.mcdonalds.com`), so its host's registered domain
-  is the company's: evidence, not a guess. It passes when the domain's name is
-  in the company's name or starts with it (`chsinc.com` for CHS), the company's
-  initials start it (`gxo.com`), or the home page's title names the company's
-  first word. A host on Jibe's own `jibeapply.com` gives none (`VENDOR_DOMAINS`).
-- **A Workday tenant** is the name the company chose for its Workday account,
-  so `{tenant}.com` is only a guess. It passes only when the home page's title
-  holds the company's whole name, of two words or more: `sbdinc.com` is
-  "Stanley Black & Decker", `cbrands.com` "Constellation Brands". A one-word
-  name is in too many titles: in the first run `denver.com` was Denver Media,
-  not the City of Denver, and `nexstar.com` a web host, not Nexstar Media.
-  `yale.com` sells locks; Yale University's tenant is `yale`.
-- **The home page is read at `www.` first.** Most bare domains redirect there,
-  their robots.txt too, and `web.get` refuses a redirect to another host, so
-  the bare domain read as robots.txt refusing us: on 2026-11-04 that failed 21
-  of 30 sampled boards (viasat.com). A redirect between hosts of the same
-  domain is followed; any other is not.
-- **A board is checked once.** A pass or a fail is kept; a site that did not
-  answer at all is asked again the next run. A person's row in
-  `checked_websites.csv` wins over either.
+  (`careers.garmin.com`), so its host's registered domain is evidence. It passes when
+  the domain's name is in the company's name or starts with it, the company's
+  initials start it, or the home page's title names the company's first word. A host
+  on Jibe's own `jibeapply.com` gives none.
+- **A Workday tenant** is only a guess (`{tenant}.com`). It passes only when the home
+  page's title holds the company's whole name, two words or more. A one-word name is
+  in too many titles (`denver.com` is a media company, not the city).
+- **The home page is read at `www.` first**: most bare domains redirect there, and
+  `web.get` refuses a redirect to another host, which otherwise read as robots.txt
+  refusing us. A redirect between hosts of the same domain is followed.
+- A pass or a fail is kept; a site that did not answer is asked again next run. A
+  person's row wins.
 
-On 2026-11-04 the check proved 133 of the 404 boards with an address to try:
-58 Jibe, 38 SuccessFactors and 37 Workday, 1,941 of the 7,089 jobs. Most fails
-are a site that refuses scripts or a Workday tenant that is not the company's
-`.com`. A few that passed are careers-only domains (`osfcareers.org`,
-`cakecareers.com`), whose Brandfetch logo can be a careers banner; a checked
-row fixes one.
-
-**Everything left is flagged each run**: `metrics.json`'s
-`boards_without_domain` (and the run's log, top ten) lists each board whose
-roles go out with no domain, most roles first, with `tried` true when its
-address failed the check. A person takes the top of that list, finds and
-checks the website as above, and adds a row to `checked_websites.csv`; never a
-change in the database, which the next import overwrites from the feed.
-Oracle, Greenhouse and iCIMS boards have no address to try, so they reach a
-logo only that way.
+**What is left is flagged every run**: `metrics.json`'s `boards_without_domain` and
+the log list each board whose roles go out with no domain, most roles first. Work
+down it into `checked_websites.csv`, never into the database, which the next import
+overwrites.
 
 ## Wikidata proposals
 
-**Rows for `boards_without_domain` are proposed from Wikidata, in one PR a
-person reviews** (`domain_pr.py`, `workit_scraper/wikidata.py`, the daily
-`.github/workflows/company-domains.yml`). A board's own page and address give
-no domain for most Workday, Oracle and iCIMS boards: 755 boards (6,001 jobs)
-on 2026-11-09. Wikidata keeps a company's official website (P856) under its
-name, and its data is CC0, so an answer may be stored.
+`domain_pr.py` and `workit_scraper/wikidata.py` can propose rows for that list from
+Wikidata's official-website property (CC0 data). The old setup ran it daily and
+opened a pull request; here run it by hand and review the rows yourself. A name is
+not a key, so an answer counts only when `wikidata.pick`'s rules all pass:
 
-**Why not Brandfetch's own name search:** its terms want it embedded in a
-user-facing autocomplete, called from the user's browser, with nothing stored
-(checked 2026-11-10). A batch job that saves domains breaks both.
+- the item's English label or an alias is the company's name (ignoring case,
+  punctuation, a parenthesis and trailing legal words);
+- it names one official website on one registered domain, not a vendor's, and is
+  not dissolved;
+- it is not a kind of thing that never hires (`NOT_EMPLOYERS`: a racehorse, a band, a
+  town, a TV channel);
+- no other item of that name names another domain;
+- a one-word name's domain is its own name, or its name and a company word
+  (`own_domain`).
 
-**A name is not a key**, so an answer counts only when it passes every rule
-(`wikidata.pick`):
+Each row's note names the item and its description, so a reviewer sees at a glance
+whether it is the employer. Remove a wrong row before keeping the file: a wrong row
+is another company's logo on real cards. `company-domains.json` records every board
+looked up, so a removed row is never proposed again; a board with no answer is asked
+again after `RETRY_DAYS` (60), up to `LIMIT` (150) boards a run.
 
-- The item's English label or an alias is the company's name, compared
-  without case, punctuation, a parenthesis or trailing legal words ("CMS
-  Energy Corporation" is "CMS Energy"; "CMS", a law firm, is not).
-- It names an official website on one registered domain, not a hiring
-  vendor's, and is not dissolved (P576).
-- It is not a kind of thing that never hires (`NOT_EMPLOYERS`, matched on its
-  own "instance of"): a racehorse, a band, a town, a TV channel.
-- No other item of that name names another domain: two answers give none.
-- A one-word name's domain is its own name, or its name and a company word
-  (`own_domain`: `paccar.com`, `safran-group.com`, `thecloroxcompany.com`).
-
-**The trial behind the rules** (2026-11-10, the 200 boards with the most jobs
-and no domain): the first rules found a domain for 108 (2,450 of 4,461 jobs),
-and 7 were another thing of the same name, all but one a one-word name:
-Secretariat (a racehorse), Arc (a French commune), Black Box (a band),
-Freeform (a TV channel), Kroll (a German publisher), Chubb (`chubbfs.com`, a
-fire-systems maker) and Teledyne (`teledyne-e2v.com`, one of its parts).
-`NOT_EMPLOYERS` and `own_domain` drop those 7 and keep the other 101. They were
-written from that same trial, so the review stays: a wrong row is another
-company's logo on real cards.
-
-**Each row's note names the item and its description** ("Thoroughbred
-racehorse", "American bank holding company"), which tells a reviewer at a
-glance whether it is the employer. Remove a wrong row before merging.
-`company-domains.json` records every board looked up, answer or not, so a
-removed row is never proposed again; a board with no answer is asked again
-after `RETRY_DAYS` (60). Up to `LIMIT` (150) boards a run, most jobs first.
-
-**It is the one part of the scraper that bypasses `polite.Robots`.**
-Wikidata's robots.txt disallows `/w/` (and the query service's `/sparql`) to
-crawlers, because its dynamic pages are costly to index; Wikimedia's API
-etiquette welcomes a script that names itself (our User-Agent), asks one thing
-at a time (`PACE_S`) and backs off (`maxlag=5`, `Retry-After` capped at a
-minute). It never runs inside the scrape, and it reads only the API.
+**It is the one part of the scraper that bypasses `polite.Robots`.** Wikidata's
+robots.txt disallows `/w/` to crawlers, while its API etiquette welcomes a named
+script that asks one thing at a time (`PACE_S`) and honours `maxlag`. It reads only
+the API and never runs inside a scrape.

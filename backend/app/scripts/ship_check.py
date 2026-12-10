@@ -21,7 +21,7 @@ login: its message is the connector's prompt (app/connector/prompt.py) and
 its only tools are the connector's own (app/connector/tools.py, briefs.py
 and style.py, unchanged), served over stdio with the chat's applications,
 in the chat's order, and the student's samples in place of the database;
-save_answers runs WorkIt's own checks (KAN-380). It saves connector.json (each answer with
+save_answers runs HireLoop's own checks (KAN-380). It saves connector.json (each answer with
 its review (KAN-369), its chat and its place in it) and each chat's transcript in
 <folder>/connector/. A chat already written is kept; delete its files to
 write it again.
@@ -65,7 +65,7 @@ BACKEND = Path(__file__).resolve().parents[2]
 CONNECTOR = "connector"
 # The chat's system prompt: Claude Code's own is for writing code, and a
 # student's Claude app has no WorkIt-specific one.
-SYSTEM = "You are Claude, an AI assistant made by Anthropic. The user has connected the WorkIt connector."
+SYSTEM = "You are Claude, an AI assistant made by Anthropic. The user has connected the HireLoop connector."
 
 
 def _load(path: Path) -> dict:
@@ -100,7 +100,7 @@ def stub(folder: Path, chat: int) -> Iterator[tools.MCPServer]:
     <folder>/connector/chat-<n>.json at once. No company has a brief or
     needs research, so both writers work from the same posting and facts.
     The style card a chat builds from the samples is kept for the next
-    chat, as WorkIt keeps it, in <folder>/connector/style-card.txt."""
+    chat, as HireLoop keeps it, in <folder>/connector/style-card.txt."""
     data = _load(folder / "applications.json")
     apps = {a["id"]: a for a in data["applications"]}
     order = data["chats"][chat]
@@ -227,7 +227,7 @@ def stub(folder: Path, chat: int) -> Iterator[tools.MCPServer]:
             (tools, "bank_context", lambda bank: (data["experience"], data["skills"])),
         ]:
             patches.enter_context(mock.patch.object(module, name, value))
-        server = tools.MCPServer("WorkIt")
+        server = tools.MCPServer("HireLoop")
         tools.register(server)
         brief_tools.register(server)
         style.register(server)

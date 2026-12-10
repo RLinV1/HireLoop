@@ -1,8 +1,8 @@
 /**
- * WorkIt Auto Apply, the Mac app (KAN-723), as the website offers it
+ * HireLoop Auto Apply, the Mac app (KAN-723), as the website offers it
  * (KAN-922).
  *
- * Where `WorkIt Auto Apply.dmg` downloads from, or null while there is no
+ * Where `HireLoop Auto Apply.dmg` downloads from, or null while there is no
  * build to download. W8 of docs/desktop_application_auto_apply.md makes the
  * signed, notarized DMG and puts it on Cloudflare R2; set its address here
  * then, and nothing else.

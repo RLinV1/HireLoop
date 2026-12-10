@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 
 import { DeleteResumeConfirm } from "../delete-confirm";
 
-/** A resume WorkIt built (the editor's) or an upload (its own page). */
+/** A resume HireLoop built (the editor's) or an upload (its own page). */
 export type ResumeKind = "built" | "uploaded";
 
 /**

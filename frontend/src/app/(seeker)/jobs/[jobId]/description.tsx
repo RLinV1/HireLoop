@@ -120,13 +120,13 @@ const CORE = new Set(["Overview", "Responsibilities", "Requirements", "Pay"]);
 
 /**
  * The blocks with every core section in its place: a missing one gets its
- * heading and a line saying why (KAN-229 fix 5). Why is what WorkIt can know:
+ * heading and a line saying why (KAN-229 fix 5). Why is what HireLoop can know:
  *
  * - Pay the hiring system sent as a field (Ashby, Lever) is the card's, and it
  *   shows here as the employer's listing: 79 postings had pay on the card and
  *   no "$" in their text at all.
  * - A description cut at 8,000 characters may hold the section past the cut,
- *   which is WorkIt's limit, not the posting's.
+ *   which is HireLoop's limit, not the posting's.
  * - Otherwise the posting has no heading for it. That is said as such rather
  *   than "the posting doesn't say": the facts may still be in a paragraph the
  *   scraper could not place.

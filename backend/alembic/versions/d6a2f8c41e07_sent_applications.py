@@ -1,6 +1,6 @@
 """sent_applications
 
-W11: what each application WorkIt Auto Apply filled sent, kept on WorkIt so
+W11: what each application HireLoop Auto Apply filled sent, kept on HireLoop so
 nothing of it stays on the student's Mac (models/applications.py,
 Sent_Application), with each question's words once in form_questions
 (Form_Question). Only new tables, which the code before it never reads,

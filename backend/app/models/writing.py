@@ -1,7 +1,7 @@
 '''
 a student's own writing (KAN-384): up to three samples they gave, and the
 style card their Claude built from them through the connector. The card
-tells their Claude how they write; the samples stay WorkIt's, for the
+tells their Claude how they write; the samples stay HireLoop's, for the
 check that an answer copies none of them (KAN-380).
 ex: Sam gave an essay and a cover letter; Sam's Claude read both and saved
 a card that says Sam writes short sentences and opens with the result
@@ -20,7 +20,7 @@ class Writing_Sample(BaseModel):
     a student's samples deletes their style card (queries/writing.py), so a
     card is always built from the samples they have now. `imported`: the
     Apply import brought it (scripts/import_apply_writing.py), which replaces
-    only these; one the student adds or edits in WorkIt is false.
+    only these; one the student adds or edits in HireLoop is false.
     '''
     __tablename__ = "writing_samples"
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

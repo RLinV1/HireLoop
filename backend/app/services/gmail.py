@@ -1,0 +1,388 @@
+"""
+Gmail notifications (docs/gmail-notifications.md): each applicant connects
+their own Gmail, and HireLoop emails them, from that account to that account,
+when an application is submitted, needs their input, or fails.
+
+Two ways to connect, both straight to Google and nowhere else:
+
+- **App password (method smtp).** The applicant makes a Google app password
+  (2-Step Verification must be on) and pastes it in Settings. HireLoop logs in
+  to smtp.gmail.com:465 over TLS with it. Works with no Google Cloud setup.
+- **OAuth (method oauth).** Offered only when the self-hoster set
+  GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET (their own Google
+  Cloud client). Scope `gmail.send` only, so the token can send mail but
+  never read it; `openid email` names the address. HireLoop keeps the
+  refresh token and sends through the Gmail API.
+
+**Secrets at rest.** The app password or refresh token is stored only as a
+Fernet token under GMAIL_ENCRYPTION_KEY (`encrypt`/`decrypt`). No route
+answers it and nothing here logs it: a failure is logged as the exception's
+class, and `last_error` keeps a short line meant for the applicant.
+
+**Never raises into a caller.** `notify` is best effort: a send that fails
+records `last_error` and returns False, so an application's own write never
+fails because Gmail did.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import datetime
+import hashlib
+import logging
+import smtplib
+import ssl
+import uuid
+from dataclasses import dataclass
+from email.message import EmailMessage
+from typing import Literal
+from urllib.parse import urlencode
+
+import httpx
+import jwt
+from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.models.gmail_connection import GmailConnection
+
+logger = logging.getLogger(__name__)
+
+Kind = Literal["submitted", "needs_input", "error", "test"]
+
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = 465
+SMTP_TIMEOUT = 20
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+OAUTH_SCOPES = "openid email https://www.googleapis.com/auth/gmail.send"
+STATE_MINUTES = 10
+ERROR_MAX = 300
+
+# Which setting gates each kind. "test" is always sent: the applicant asked.
+_FLAG = {"submitted": "notify_submitted", "needs_input": "notify_needs_input", "error": "notify_errors"}
+
+
+class GmailNotConfigured(Exception):
+    """GMAIL_ENCRYPTION_KEY is missing or not a Fernet key (or, for OAuth,
+    the Google client is not set). The route answers 503 with the message."""
+
+
+class GmailRefused(Exception):
+    """Google refused the credentials or the send. The message is safe to
+    show the applicant: it never holds a secret."""
+
+
+# ---------------------------------------------------------------- secrets
+
+
+def _fernet() -> Fernet:
+    key = get_settings().gmail_encryption_key
+    if not key:
+        raise GmailNotConfigured(
+            "Gmail is not set up on this server: GMAIL_ENCRYPTION_KEY is empty. "
+            "Run selfhost/supabase/generate-keys.sh, then restart the API."
+        )
+    try:
+        return Fernet(key.encode())
+    except (ValueError, TypeError) as exc:
+        raise GmailNotConfigured("GMAIL_ENCRYPTION_KEY is not a valid Fernet key.") from exc
+
+
+def encrypt(secret: str) -> str:
+    return _fernet().encrypt(secret.encode()).decode()
+
+
+def decrypt(token: str) -> str:
+    """Raises GmailRefused when the key changed since the secret was stored:
+    the applicant has to connect again."""
+    try:
+        return _fernet().decrypt(token.encode()).decode()
+    except InvalidToken as exc:
+        raise GmailRefused(
+            "The saved Gmail sign-in can't be read (the server's key changed). Connect Gmail again."
+        ) from exc
+
+
+def oauth_available() -> bool:
+    s = get_settings()
+    return bool(s.google_oauth_client_id and s.google_oauth_client_secret)
+
+
+def redirect_uri() -> str:
+    return get_settings().connector_api_url.rstrip("/") + "/gmail/oauth/callback"
+
+
+def _short(text: str) -> str:
+    return " ".join(text.split())[:ERROR_MAX]
+
+
+# ---------------------------------------------------------------- messages
+
+
+@dataclass(frozen=True)
+class Notice:
+    kind: Kind
+    subject: str
+    body: str
+    link: str | None = None
+
+
+def build_notice(
+    kind: Kind,
+    *,
+    title: str | None = None,
+    company: str | None = None,
+    detail: str | None = None,
+    link: str | None = None,
+) -> Notice:
+    """The subject and text for one notification. Plain text only: no HTML,
+    no tracking pixel, no remote image."""
+    job = " at ".join(p for p in (title, company) if p) or "a job"
+    if kind == "submitted":
+        subject, line = f"Application submitted: {job}", f"Your application for {job} was submitted."
+    elif kind == "needs_input":
+        subject = f"Needs your input: {job}"
+        line = f"Your application for {job} needs your input before it can be submitted."
+    elif kind == "error":
+        subject, line = f"Application problem: {job}", f"HireLoop could not finish your application for {job}."
+    else:
+        subject, line = "HireLoop test email", "Gmail notifications work. HireLoop will email you here."
+    parts = [line]
+    if detail:
+        parts.append(detail)
+    if link:
+        parts.append(link)
+    parts.append("You get this because you connected Gmail in HireLoop's Settings > Notifications.")
+    # Folded to one line: a title with a line break must never add a header.
+    subject = " ".join(f"HireLoop: {subject}".split())[:200]
+    return Notice(kind=kind, subject=subject, body="\n\n".join(parts), link=link)
+
+
+def _message(address: str, notice: Notice) -> EmailMessage:
+    msg = EmailMessage()
+    msg["From"] = f"HireLoop <{address}>"
+    msg["To"] = address
+    msg["Subject"] = notice.subject
+    msg.set_content(notice.body)
+    return msg
+
+
+# ---------------------------------------------------------------- SMTP
+
+
+def _smtp_send(address: str, app_password: str, msg: EmailMessage | None) -> None:
+    """Logs in to Gmail's SMTP over TLS; sends `msg` when given. Blocking:
+    callers run it through asyncio.to_thread."""
+    try:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT, context=ssl.create_default_context()) as smtp:
+            smtp.login(address, app_password)
+            if msg is not None:
+                smtp.send_message(msg)
+    except smtplib.SMTPAuthenticationError as exc:
+        raise GmailRefused(
+            "Gmail refused the sign-in. Check the address and use an app password, not your Google password."
+        ) from exc
+    except (smtplib.SMTPException, OSError) as exc:
+        raise GmailRefused(f"Gmail could not be reached ({type(exc).__name__}).") from exc
+
+
+async def check_app_password(address: str, app_password: str) -> None:
+    """Raises GmailRefused unless Gmail takes the login. Sends nothing."""
+    await asyncio.to_thread(_smtp_send, address, app_password, None)
+
+
+# ---------------------------------------------------------------- OAuth
+
+
+def _state_key() -> bytes:
+    # A key of its own, derived from the Fernet key, so a state token can never
+    # be read as a stored secret or the other way round.
+    return hashlib.sha256(b"hireloop-gmail-oauth-state:" + get_settings().gmail_encryption_key.encode()).digest()
+
+
+def oauth_url(applicant_id: uuid.UUID) -> str:
+    """Google's consent page for this applicant. `state` is signed and lasts
+    STATE_MINUTES, so the callback, which has no sign-in, knows whose Gmail it is."""
+    if not oauth_available():
+        raise GmailNotConfigured("Google sign-in is not set up on this server. Use an app password instead.")
+    _fernet()  # refuse before Google if the token could not be stored
+    now = datetime.datetime.now(datetime.UTC)
+    state = jwt.encode(
+        {"sub": str(applicant_id), "purpose": "gmail", "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
+        _state_key(),
+        algorithm="HS256",
+    )
+    query = {
+        "client_id": get_settings().google_oauth_client_id,
+        "redirect_uri": redirect_uri(),
+        "response_type": "code",
+        "scope": OAUTH_SCOPES,
+        "access_type": "offline",
+        # Always ask, so Google sends a refresh token even on a second connect.
+        "prompt": "consent",
+        "include_granted_scopes": "false",
+        "state": state,
+    }
+    return f"{GOOGLE_AUTH_URL}?{urlencode(query)}"
+
+
+def read_state(state: str) -> uuid.UUID:
+    try:
+        claims = jwt.decode(state, _state_key(), algorithms=["HS256"])
+    except jwt.PyJWTError as exc:
+        raise GmailRefused("The Google sign-in link expired. Try Connect again.") from exc
+    if claims.get("purpose") != "gmail":
+        raise GmailRefused("The Google sign-in link is not valid. Try Connect again.")
+    return uuid.UUID(claims["sub"])
+
+
+def _http() -> httpx.AsyncClient:
+    """One client per call; tests replace this with a MockTransport client."""
+    return httpx.AsyncClient(timeout=20)
+
+
+async def exchange_code(code: str) -> tuple[str, str]:
+    """Trades the callback's code for (refresh_token, address). The id token
+    comes straight from Google's token endpoint over TLS, so its claims are
+    read without a signature check (OpenID Connect Core 3.1.3.7)."""
+    s = get_settings()
+    async with _http() as client:
+        resp = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": s.google_oauth_client_id,
+                "client_secret": s.google_oauth_client_secret,
+                "redirect_uri": redirect_uri(),
+                "grant_type": "authorization_code",
+            },
+        )
+    if resp.status_code != 200:
+        raise GmailRefused(f"Google refused the sign-in ({resp.status_code}). Try Connect again.")
+    data = resp.json()
+    refresh, id_token = data.get("refresh_token"), data.get("id_token")
+    if not refresh or not id_token:
+        raise GmailRefused("Google sent no lasting sign-in. Remove HireLoop at myaccount.google.com/permissions and connect again.")
+    if "gmail.send" not in data.get("scope", ""):
+        raise GmailRefused("Allow HireLoop to send email when Google asks, then try again.")
+    claims = jwt.decode(id_token, options={"verify_signature": False})
+    address = claims.get("email")
+    if not address or not claims.get("email_verified", False):
+        raise GmailRefused("Google did not confirm the account's email address.")
+    return refresh, address
+
+
+async def _access_token(refresh_token: str) -> str:
+    s = get_settings()
+    async with _http() as client:
+        resp = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "client_id": s.google_oauth_client_id,
+                "client_secret": s.google_oauth_client_secret,
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            },
+        )
+    if resp.status_code != 200:
+        raise GmailRefused("Google no longer accepts HireLoop's sign-in. Connect Gmail again.")
+    return resp.json()["access_token"]
+
+
+async def _api_send(refresh_token: str, msg: EmailMessage) -> None:
+    access = await _access_token(refresh_token)
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    async with _http() as client:
+        resp = await client.post(GMAIL_SEND_URL, json={"raw": raw}, headers={"Authorization": f"Bearer {access}"})
+    if resp.status_code != 200:
+        raise GmailRefused(f"Gmail refused the email ({resp.status_code}).")
+
+
+async def revoke(refresh_token: str) -> None:
+    """Best effort: Disconnect works even when Google can't be reached."""
+    try:
+        async with _http() as client:
+            await client.post(GOOGLE_REVOKE_URL, data={"token": refresh_token})
+    except httpx.HTTPError as exc:
+        logger.info("gmail revoke failed: %s", type(exc).__name__)
+
+
+# ---------------------------------------------------------------- sending
+
+
+async def send(row: GmailConnection, notice: Notice) -> None:
+    """Sends one notice through the row's method. Raises GmailRefused or
+    GmailNotConfigured; `notify` and the test route catch them."""
+    secret = decrypt(row.secret)
+    msg = _message(row.address, notice)
+    if row.method == "oauth":
+        if not oauth_available():
+            raise GmailNotConfigured("Google sign-in was turned off on this server. Connect with an app password.")
+        await _api_send(secret, msg)
+    else:
+        await asyncio.to_thread(_smtp_send, row.address, secret, msg)
+
+
+async def send_and_record(session: AsyncSession, row: GmailConnection, notice: Notice) -> str | None:
+    """Sends, stamps last_sent_at or last_error, commits. Answers the error
+    line, or None on success."""
+    error: str | None = None
+    try:
+        await send(row, notice)
+    except (GmailRefused, GmailNotConfigured) as exc:
+        error = _short(str(exc))
+    except Exception as exc:
+        error = f"Sending failed ({type(exc).__name__})."
+    if error:
+        logger.warning("gmail %s notice for %s failed: %s", notice.kind, row.applicant_id, error)
+        row.last_error = error
+    else:
+        row.last_sent_at = datetime.datetime.now(datetime.UTC)
+        row.last_error = None
+    await session.commit()
+    return error
+
+
+async def notify(applicant_id: uuid.UUID, notice: Notice) -> bool:
+    """Emails the applicant when they connected Gmail and left this kind on.
+    Opens its own session, so it runs after the request's response (a
+    BackgroundTask) or anywhere else. True when an email went out."""
+    from app.db import get_sessionmaker
+
+    try:
+        async with get_sessionmaker()() as session:
+            row = await session.get(GmailConnection, applicant_id)
+            if row is None:
+                return False
+            flag = _FLAG.get(notice.kind)
+            if flag and not getattr(row, flag):
+                return False
+            return await send_and_record(session, row, notice) is None
+    except Exception as exc:
+        logger.warning("gmail notify for %s failed: %s", applicant_id, type(exc).__name__)
+        return False
+
+
+async def notify_job(applicant_id: uuid.UUID, kind: Kind, job_id: uuid.UUID, detail: str | None = None) -> bool:
+    """`notify` for one application, with the posting's title and company and
+    a link to the application in HireLoop."""
+    from app.db import get_sessionmaker
+    from app.models.jobs import Job_Post
+
+    title = company = None
+    try:
+        async with get_sessionmaker()() as session:
+            row = (
+                await session.execute(select(Job_Post.title, Job_Post.company_name).where(Job_Post.id == job_id))
+            ).first()
+            if row:
+                title, company = row
+    except Exception as exc:
+        logger.info("gmail notice: posting %s not read (%s)", job_id, type(exc).__name__)
+    link = f"{get_settings().web_url.rstrip('/')}/applications"
+    return await notify(applicant_id, build_notice(kind, title=title, company=company, detail=detail, link=link))

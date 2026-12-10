@@ -1,7 +1,7 @@
 """
-The connector (KAN-377): WorkIt's remote MCP server, which a student adds to
+The connector (KAN-377): HireLoop's remote MCP server, which a student adds to
 their own Claude. It runs inside this API on the official MCP Python SDK
-(MCPServer, Streamable HTTP), at <api>/mcp, with WorkIt as its own OAuth
+(MCPServer, Streamable HTTP), at <api>/mcp, with HireLoop as its own OAuth
 authorization server (app/connector/oauth.py). backend/CLAUDE.md, "The
 connector", has the design.
 
@@ -46,7 +46,7 @@ def build_server() -> MCPServer:
         auth=AuthSettings(
             issuer_url=api,
             resource_server_url=f"{api}/mcp",
-            # Tokens are WorkIt's own and reach /mcp only; nothing else
+            # Tokens are HireLoop's own and reach /mcp only; nothing else
             # accepts them, so there is no other resource to keep them from.
             validate_token_resource=False,
             required_scopes=[SCOPE],

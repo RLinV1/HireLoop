@@ -1,7 +1,7 @@
 """
-WorkIt Auto Apply's Model route (KAN-723, W1 of
+HireLoop Auto Apply's Model route (KAN-723, W1 of
 docs/desktop_application_auto_apply.md; ADR 0005 in apply-agent/docs/adr/):
-the desktop app makes every model call here, and WorkIt holds the provider
+the desktop app makes every model call here, and HireLoop holds the provider
 keys, builds the prompts (D5), counts each student's tokens and stops them
 at the daily Usage cap. A developer (DESKTOP_APP_DEVELOPERS) has no cap
 (KAN-1048): their tokens are counted all the same, so the team can see what
@@ -68,7 +68,7 @@ The student's data (W11): the app keeps no profile, Story bank or voice file.
 GET  /apply-app/profile  AppProfile {profile, policies, files, writing}: the
      Fill engine's profile and policies, built as the extension builds them,
      where each file it names is read, and `writing` {story_bank, voice}:
-     the Story bank built from what WorkIt holds (services/story_bank.py) and
+     the Story bank built from what HireLoop holds (services/story_bank.py) and
      the style card. Read at each Start.
 PATCH /apply-app/profile  AnsweredChange {answered, facts, remove_answered,
      remove_facts} -> 204: Needs you answers by question and facts by
@@ -78,16 +78,16 @@ PATCH /apply-app/profile  AnsweredChange {answered, facts, remove_answered,
      link) is saved in that field instead, as the website saves it
      (services/workit_fields.py), unless the student answered it there. An Essay fact's answer never comes:
      the app keeps it for that one form's essay. A fill adds nothing
-     to the Story bank on WorkIt: its prompts carry only the website's.
-GET  /apply-app/answered  SavedAnswers {answered, facts}: what WorkIt fills
-     from fill_profile and from no WorkIt field, for Application Info to
+     to the Story bank on HireLoop: its prompts carry only the website's.
+GET  /apply-app/answered  SavedAnswers {answered, facts}: what HireLoop fills
+     from fill_profile and from no HireLoop field, for Application Info to
      show and edit (the student's own call, from the website): the Needs
-     you answers, and each fact no WorkIt field holds. A fact a WorkIt
+     you answers, and each fact no HireLoop field holds. A fact a HireLoop
      field holds is left out: that field wins on every form, and it is
      edited where the website shows the field.
 POST /apply-app/profile/upload  ProfileUpload {profile, story_bank, voice}
      -> UploadTaken: a Developer checkout's own files (`apply upload`), only
-     what WorkIt lacks: the counts, and (2026-11-28) the facts it took and
+     what HireLoop lacks: the counts, and (2026-11-28) the facts it took and
      kept by dotted key, the answers it kept, and why it took no writing
      samples or style card, for `apply upload` to say.
 
@@ -95,7 +95,7 @@ The app's sign-in (W5, D12; app/services/app_sign_in.py has the flow):
 POST /apply-app/sign-in  SignInStart {challenge} -> 201 SignInCode {code, expires_in, paste}
      The website's /app-sign-in page, signed in as the student: a one-time
      code bound to the app's PKCE challenge, for 5 minutes. `paste` is true
-     only for WorkIt's admins, whose page may show the code to copy.
+     only for HireLoop's admins, whose page may show the code to copy.
        403  not a student's account, or a token of the app's web view (a
             stolen web view session must not become an app session).
        429  with Retry-After: 10 sign-ins this hour already.
@@ -107,11 +107,11 @@ POST /apply-app/session  SessionTrade {code, verifier} -> AppSession
             not the challenge's. The app starts again.
        503  Supabase did not make the session.
 
-The app's web view (D36; docs/auth.md, "WorkIt Auto Apply's web view"):
+The app's web view (D36; docs/auth.md, "HireLoop Auto Apply's web view"):
 POST /apply-app/web-view-code  -> 201 WebViewCode {code, expires_in}
      The app, with its own session: a one-time code, for 60 seconds, that
      signs its web view in to the website (/app-session#code=...).
-       401  the token's session is not one WorkIt made for the app (a web
+       401  the token's session is not one HireLoop made for the app (a web
             view's, a browser's, or an app's from before app_sessions):
             the app asks the student to sign in again.
        403  not a student's account.
@@ -129,7 +129,7 @@ GET  /apply-app/engine?app_version=0.1.0 -> EngineDownload
      The newest published build that fits the app's version, encrypted with
      AES-GCM under a key made for this account, this Supabase session and
      this download, for KEY_TTL (2 minutes). The app checks the signature;
-     the server never does. Only for a session WorkIt made for the app
+     the server never does. Only for a session HireLoop made for the app
      (D28): the web view's traffic is not pinned, so its session, and any
      browser's, gets nothing.
        401  the token's session is not the app's (as /web-view-code).
@@ -219,7 +219,7 @@ router = APIRouter(prefix="/apply-app", tags=["apply-app"])
 
 def _student(account: AuthenticatedAccount = Depends(get_current_account)) -> AuthenticatedAccount:
     if account.account_type is not AccountType.APPLICANT:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "WorkIt Auto Apply is for job seekers.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "HireLoop Auto Apply is for job seekers.")
     return account
 
 
@@ -229,7 +229,7 @@ def _now() -> datetime.datetime:
 
 def _usage(used: int, now: datetime.datetime, account: AuthenticatedAccount) -> Usage:
     """Today's use as the app reads it. A developer's reads 0: their tokens count in model_usage, but they have no
-    Usage cap (KAN-1048), and their real count would make the app warn that WorkIt AI is off while it answers."""
+    Usage cap (KAN-1048), and their real count would make the app warn that HireLoop AI is off while it answers."""
     settings = get_settings()
     shown = 0 if listed(account, settings.developers) else used
     return Usage(used=shown, cap=settings.apply_app_daily_tokens, resets_at=model_usage.resets_at(now))
@@ -259,8 +259,8 @@ async def profile(
     account: AuthenticatedAccount = Depends(_student),
     db: AsyncSession = Depends(get_session),
 ) -> AppProfile:
-    """The student's Fill engine profile and policies, built from what WorkIt holds as the extension builds them
-    (W11: WorkIt Auto Apply keeps no profile file), read at each Start, with the Story bank and voice its essays
+    """The student's Fill engine profile and policies, built from what HireLoop holds as the extension builds them
+    (W11: HireLoop Auto Apply keeps no profile file), read at each Start, with the Story bank and voice its essays
     read."""
     student = await engine_student(db, account.id, account.email, account.full_name or "")
     if student is None:
@@ -279,7 +279,7 @@ async def save_answered(
     db: AsyncSession = Depends(get_session),
 ) -> None:
     """What the student answered in Needs you, kept in the engine profile the student brought (fill_profile), under
-    WorkIt's own fields, which the extension's fills read too: answers by question (`answered_questions`) and facts
+    HireLoop's own fields, which the extension's fills read too: answers by question (`answered_questions`) and facts
     by dotted key."""
     row = await db.get(Applicant_Profile, account.id)
     if row is None:
@@ -328,9 +328,9 @@ async def answered(
     account: AuthenticatedAccount = Depends(_student),
     db: AsyncSession = Depends(get_session),
 ) -> SavedAnswers:
-    """What WorkIt fills from the student's own Fill engine profile and from no field of WorkIt's, for the website's
-    Application Info to show and edit through PATCH /apply-app/profile: the Needs you answers, and each fact no WorkIt
-    field holds. A fact a WorkIt field holds is left out: that field wins on every form (engine_profile.layered)."""
+    """What HireLoop fills from the student's own Fill engine profile and from no field of HireLoop's, for the website's
+    Application Info to show and edit through PATCH /apply-app/profile: the Needs you answers, and each fact no HireLoop
+    field holds. A fact a HireLoop field holds is left out: that field wins on every form (engine_profile.layered)."""
     student = await engine_student(db, account.id, account.email, account.full_name or "")
     if student is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
@@ -371,7 +371,7 @@ async def upload_profile(
     account: AuthenticatedAccount = Depends(_student),
     db: AsyncSession = Depends(get_session),
 ) -> UploadTaken:
-    """A Developer checkout's own files, sent by hand (`apply upload`): only what WorkIt lacks, never over what it
+    """A Developer checkout's own files, sent by hand (`apply upload`): only what HireLoop lacks, never over what it
     holds, so a second upload changes nothing the student has since edited. A profile fact the student's Fill engine
     profile has no value for (never a file, which only the Mac has), a Needs you answer not kept yet, their own
     writing from the Story bank as writing samples when they have none (the import's rule), and
@@ -385,7 +385,7 @@ async def upload_profile(
     held = engine_profile(student, _now().date())
     facts = json.loads(json.dumps(row.fill_profile or {}))
     took: list[str] = []
-    kept: list[str] = []  # a fact WorkIt holds a value for, never written over: named so the developer knows
+    kept: list[str] = []  # a fact HireLoop holds a value for, never written over: named so the developer knows
     for path, value in _leaves(body.profile):
         if path[0] in ("files", "answered_questions", "sample_data"):
             continue
@@ -443,7 +443,7 @@ def _lacks(tree: dict, path: tuple) -> bool:
         if tree in (None, "", [], {}):
             return True
         if not isinstance(tree, dict):
-            return False  # a value sits where the path's section would: WorkIt holds something there
+            return False  # a value sits where the path's section would: HireLoop holds something there
         tree = tree.get(key)
     return tree in (None, "", [], {})
 
@@ -477,7 +477,7 @@ async def _session_id(credentials: HTTPAuthorizationCredentials | None = Depends
     """The Supabase session the token belongs to, which an engine key is made for."""
     session = await _token_session(credentials)
     if session is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign in from WorkIt Auto Apply.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign in from HireLoop Auto Apply.")
     return session
 
 
@@ -486,11 +486,11 @@ async def _app_session(
     session_id: str = Depends(_session_id),
     db: AsyncSession = Depends(get_session),
 ) -> str:
-    """The token's session, when WorkIt made it for the app itself (D28, app_sessions). The web view's session and
+    """The token's session, when HireLoop made it for the app itself (D28, app_sessions). The web view's session and
     every browser's are refused: their traffic is not pinned. A 401, not a 403: the cure is a new sign-in from the
     app (an app signed in before app_sessions existed is on no row), and the app reads a 401 as a login to redo."""
     if await app_sign_in.kind(db, session_id, account.id) != app_sign_in.APP:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again from WorkIt Auto Apply.",
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again from HireLoop Auto Apply.",
                             headers={"WWW-Authenticate": "Bearer"})
     return session_id
 
@@ -506,7 +506,7 @@ async def sign_in(
     # read off its unpinned traffic must not become an app session, which downloads the engine.
     session = await _token_session(credentials)
     if session is not None and await app_sign_in.kind(db, session, account.id) == app_sign_in.WEB_VIEW:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Connect WorkIt Auto Apply from your web browser.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Connect HireLoop Auto Apply from your web browser.")
     try:
         code = await app_sign_in.start(db, account.id, body.challenge, _now())
     except app_sign_in.TooMany as e:
@@ -521,9 +521,9 @@ async def app_session(body: SessionTrade, db: AsyncSession = Depends(get_session
         return AppSession(**await app_sign_in.trade(db, body.code, body.verifier, _now()))
     except app_sign_in.Over:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "That sign-in is over. Sign in again from WorkIt Auto Apply.") from None
+                            "That sign-in is over. Sign in again from HireLoop Auto Apply.") from None
     except app_sign_in.NoSession:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "WorkIt could not sign the app in. Try again.") from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "HireLoop could not sign the app in. Try again.") from None
 
 
 @router.post("/web-view-code", status_code=status.HTTP_201_CREATED)
@@ -535,7 +535,7 @@ async def web_view_code(
     try:
         code = await app_sign_in.start_web_view(db, account.id, _now())
     except app_sign_in.TooMany as e:
-        raise _refused(status.HTTP_429_TOO_MANY_REQUESTS, "WorkIt Auto Apply opened WorkIt too many times this hour. "
+        raise _refused(status.HTTP_429_TOO_MANY_REQUESTS, "HireLoop Auto Apply opened HireLoop too many times this hour. "
                        "Try again later.", e.wait) from None
     return WebViewCode(code=code, expires_in=int(app_sign_in.WEB_VIEW_CODE_TTL.total_seconds()))
 
@@ -546,16 +546,16 @@ async def web_view_session(body: WebViewTrade, db: AsyncSession = Depends(get_se
         return AppSession(**await app_sign_in.trade_web_view(db, body.code, _now()))
     except app_sign_in.Over:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "That link to WorkIt is over. Open WorkIt again from WorkIt Auto Apply.") from None
+                            "That link to HireLoop is over. Open HireLoop again from HireLoop Auto Apply.") from None
     except app_sign_in.NoSession:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "WorkIt could not sign you in. Try again.") from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "HireLoop could not sign you in. Try again.") from None
 
 
 def _engine_secret() -> str:
     """What every engine key is made from: the service key, which only the API holds."""
     secret = get_settings().supabase_service_key
     if not secret:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "WorkIt can't send the Fill engine right now.")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "HireLoop can't send the Fill engine right now.")
     return secret
 
 
@@ -570,11 +570,11 @@ async def engine(
         data = await engine_builds.bundle(get_supabase, build["sha256"])
     except engine_builds.NoBuild:
         raise HTTPException(status.HTTP_404_NOT_FOUND,
-                            "No Fill engine fits this version of WorkIt Auto Apply. Update the app.") from None
+                            "No Fill engine fits this version of HireLoop Auto Apply. Update the app.") from None
     except Exception:
         logger.exception("Couldn't read the Fill engine's builds")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                            "WorkIt can't send the Fill engine right now. Try again soon.") from None
+                            "HireLoop can't send the Fill engine right now. Try again soon.") from None
     download = engine_builds.encrypt(build, data, _engine_secret(), str(account.id), session_id, _now())
     return EngineDownload(**dataclasses.asdict(download))
 
@@ -622,7 +622,7 @@ async def _hung_up(request: Request, stopped: asyncio.Event) -> None:
 
 def _developer(account: AuthenticatedAccount = Depends(_student)) -> AuthenticatedAccount:
     if not listed(account, get_settings().developers):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only WorkIt's developers can fetch a prompt.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only HireLoop's developers can fetch a prompt.")
     return account
 
 
@@ -684,7 +684,7 @@ async def _call(request: Request, db: AsyncSession, account: AuthenticatedAccoun
     logger.info("Model route: student %s, %s on %s, %d tokens in, %d out%s", account.id, kind, model,
                 spent.input_tokens, spent.output_tokens, f", failed: {type(failure).__name__}" if failure else "")
     if isinstance(failure, Stopped):
-        raise HTTPException(499, "The app hung up.")  # no one reads it; not a 503, which says WorkIt failed
+        raise HTTPException(499, "The app hung up.")  # no one reads it; not a 503, which says HireLoop failed
     if isinstance(failure, RequestTooLarge):
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, str(failure))
     if isinstance(failure, InvalidReply):

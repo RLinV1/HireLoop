@@ -8,14 +8,14 @@ import type { ComponentType } from "react";
  * Every claim here is a claim about the product: keep it true to what the
  * app does today. Auto apply fills up to five applications at once and the
  * student clicks Submit on every one (autofiller_extension/CLAUDE.md), so
- * no page says WorkIt submits, sends or applies.
+ * no page says HireLoop submits, sends or applies.
  */
 export type FeatureContent = {
   /** One line under the name in the Features menu and on the other pages'
    *  related-feature cards. Short: the menu gives it about 30 characters
    *  a line, two lines at most. */
   line: string;
-  /** The tab title (" · WorkIt" is added) and the search description. */
+  /** The tab title (" · HireLoop" is added) and the search description. */
   meta: { title: string; description: string };
   hero: { title: string; subtitle: string };
   /** The animation shown large under the hero: a client component, drawn

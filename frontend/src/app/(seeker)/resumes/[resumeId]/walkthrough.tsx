@@ -297,7 +297,7 @@ function beatsOf(
         {
           target: { tour: "download" },
           title: "Download it",
-          body: <p>Get a PDF or Word file. WorkIt saves as you go.</p>,
+          body: <p>Get a PDF or Word file. HireLoop saves as you go.</p>,
           actions: [onward],
         },
       ];

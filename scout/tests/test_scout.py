@@ -443,7 +443,7 @@ OUTSIDE = '{"choice": "two"}'
     (([OUTSIDE],), len(OUTSIDE)),  # the last endpoint's reply, out at the stop, failed: still a stop
 ])
 def test_a_stopped_schema_call_waits_for_the_reply_out_and_asks_no_more(scripts, cost):
-    """Fault: a request goes out after the stop (the next endpoint, or a busy one asked again), so WorkIt pays for
+    """Fault: a request goes out after the stop (the next endpoint, or a busy one asked again), so HireLoop pays for
     an answer no one reads; or the reply that was out at the stop goes uncounted, though the provider charged it;
     or a stop during the last request is reported as that reply's failure (a 502 the route logs as InvalidReply)."""
     fake = StoppedDuring(*scripts)
@@ -596,7 +596,7 @@ def test_bank_facts_carry_every_section_and_the_original_bullets():
                 bullets=[{"id": "b1", "position": 0, "text": "Wrote   ROS nodes\nfor arms."},
                          {"id": "b2", "position": 1, "text": "Cut latency 40%."}],
             ),
-            _entry("projects", "WorkIt", link="https://github.com/x/y",
+            _entry("projects", "HireLoop", link="https://github.com/x/y",
                    bullets=[{"id": "b3", "position": 0, "text": "Job board."}]),
             _entry("leadership", "President", organization="Robotics Club",
                    start_month="2024-09", end_month="2025-05", end_kind="month"),
@@ -611,7 +611,7 @@ def test_bank_facts_carry_every_section_and_the_original_bullets():
         "Robotics Intern at Acme (2025–present): Wrote ROS nodes for arms. Cut latency 40%."
     ]
     # A project's link is identity data: it never crosses.
-    assert facts.projects == ["WorkIt: Job board."]
+    assert facts.projects == ["HireLoop: Job board."]
     assert facts.leadership == ["President at Robotics Club (2024–2025)"]
     assert facts.awards == ["Dean's List at Stony Brook (2024)"]
     assert facts.certifications == ["AWS Cloud Practitioner from Amazon (2025)"]
@@ -622,12 +622,12 @@ def test_bank_facts_ignore_which_resumes_hold_an_entry():
     # GET /bank's KAN-343 fields: resume names are the student's file names,
     # and they never become facts.
     bank = {
-        "entries": [_entry("projects", "WorkIt", resume_ids=["r1"])],
+        "entries": [_entry("projects", "HireLoop", resume_ids=["r1"])],
         "skills": [{"name": "Python", "resume_ids": ["r1"]}],
         "resumes": [{"id": "r1", "kind": "uploaded", "name": "jane-doe-resume.pdf", "primary": True}],
     }
     facts = bank_facts(bank, has_upload=True)
-    assert (facts.projects, facts.skills) == (["WorkIt"], ["Python"])
+    assert (facts.projects, facts.skills) == (["HireLoop"], ["Python"])
     assert "jane-doe" not in facts.model_dump_json()
 
 

@@ -1,5 +1,5 @@
 """
-Emails WorkIt's admins (the emails on WORKIT_ADMINS) the fix report groups
+Emails HireLoop's admins (the emails on HIRELOOP_ADMINS) the fix report groups
 that are new since the last alert, at most once an hour
 (app/services/fill_report_alerts.py, KAN-478). Run hourly from the same EC2
 crontab as the job alerts, whose IAM role lets services/email.py send

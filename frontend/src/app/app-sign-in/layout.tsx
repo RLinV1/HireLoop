@@ -1,6 +1,6 @@
 import { AuthFrame } from "@/components/auth-frame";
 
-/** The auth screens' frame (components/auth-frame.tsx) round WorkIt Auto
+/** The auth screens' frame (components/auth-frame.tsx) round HireLoop Auto
  *  Apply's Connect page, a sign-in step, with no scene: the step in the
  *  grid's middle cell, since the app's window beside it draws the same four
  *  cells (KAN-934). */

@@ -53,7 +53,7 @@ function tailorFirst(choices: Choice[]): Choice | undefined {
  * Each pick step's own title, under its top row, which asks for what the step
  * needs. Both steps read "Tailor Your Resume to {title}" over one line about
  * the whole flow until 2026-10-26. Each then had a line under its title, on
- * what WorkIt saves and what a run does; the user had both taken out on
+ * what HireLoop saves and what a run does; the user had both taken out on
  * 2026-11-01, since the step's own controls say enough.
  */
 const HEADINGS = {
@@ -168,7 +168,7 @@ export function TailorScreen({
     setReading(false);
     if (!data) {
       setStep("pick");
-      return setError({ message: error ?? "WorkIt couldn't read that resume.", status });
+      return setError({ message: error ?? "HireLoop couldn't read that resume.", status });
     }
     setSource(next);
     setMatch(data);
@@ -212,7 +212,7 @@ export function TailorScreen({
         else result = event.result;
       }
     } catch {
-      return failed("Tailor couldn't reach WorkIt. Try again in a minute.", null);
+      return failed("Tailor couldn't reach HireLoop. Try again in a minute.", null);
     }
     // A stream that ends with no last line lost its connection mid-run.
     if (!result) return failed("Tailor stopped before it finished. Try again.", null);
@@ -504,7 +504,7 @@ function MatchPanel({
       </div>
       {weak && (
         <p role="note" className="text-note text-ink-muted">
-          Weak match: this posting has no description, so WorkIt read only its title.
+          Weak match: this posting has no description, so HireLoop read only its title.
         </p>
       )}
       {matched.length > 0 && (
@@ -533,7 +533,7 @@ const toSource = (choice: Choice): TailorSource =>
 
 /**
  * Choose Keywords while the match is read: the step's own two columns, with
- * what WorkIt is doing in one sentence where the note will be. The read has no
+ * what HireLoop is doing in one sentence where the note will be. The read has no
  * phases to report (one server action: the posting's keywords, extracted once
  * and cached, then the match), so it names the work, not a made-up stage. It
  * was "Reading..." on the button alone for the 15 to 20 seconds a first
@@ -614,7 +614,7 @@ function MissingKeywords({
   return (
     <>
       <p className="text-body text-ink-muted">
-        Pick only skills you have used. WorkIt adds them to this resume and may name them in your
+        Pick only skills you have used. HireLoop adds them to this resume and may name them in your
         bullets, and an interviewer can ask about each one.
       </p>
       {groups.map((group) => (

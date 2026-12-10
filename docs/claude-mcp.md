@@ -72,14 +72,14 @@ Developer → Edit Config** and add the JSON from the popup to
   "mcpServers": {
     "hireloop": {
       "command": "docker",
-      "args": ["exec", "-i", "-e", "HIRELOOP_TOKEN=hl_...", "workit-api-1",
+      "args": ["exec", "-i", "-e", "HIRELOOP_TOKEN=hl_...", "hireloop-api-1",
                ".venv/bin/python", "-m", "app.connector.stdio"]
     }
   }
 }
 ```
 
-Restart Claude Desktop. `workit-api-1` is the API container's name in the
+Restart Claude Desktop. `hireloop-api-1` is the API container's name in the
 compose stack; check yours with `docker ps` and change it if it differs.
 The bridge (`backend/app/connector/stdio.py`) only reads Claude's messages
 on stdin, sends each to the MCP server with your token, and writes the

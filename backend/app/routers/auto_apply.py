@@ -73,10 +73,10 @@ GET  /applicants/{id}/applications/{job_id}/questions
      404 with no application.
 PUT  /applicants/{id}/applications/{job_id}/answers  {"name", "label", "answer", "own"}
      The student's words for one of the tab's questions that need writing
-     (KAN-379). `own`: written into a field WorkIt didn't fill, or
+     (KAN-379). `own`: written into a field HireLoop didn't fill, or
      replacing what it filled; it replaces the application's answer (their
      Claude is not asked for it, and its later save never replaces it), and
-     later forms reuse it first. Not own: an edit of an answer WorkIt filled,
+     later forms reuse it first. Not own: an edit of an answer HireLoop filled,
      kept as that answer's and checked as their Claude's (422 with the
      reasons when it fails). Answers {"answer", "own"}. 404 with no
      application.
@@ -117,10 +117,10 @@ GET  /applicants/{id}/applications/{job_id}/answer-bank
      The same bank, for that application's form (older extensions ask
      this). 404 with no application.
 PATCH /applicants/{id}/answer-bank  {"set": [...], "delete": [...]}
-     Saves and deletes entries (WorkIt Auto Apply's Answers view, its
+     Saves and deletes entries (HireLoop Auto Apply's Answers view, its
      model's drafts), at most 100 entries and 500 deletes: each entry
      {question, answer, review, choice, job_id | company}, the rest read by
-     the rule and not kept. The form's company is WorkIt's own for a
+     the rule and not kept. The form's company is HireLoop's own for a
      job_id (a job from the student's queue), else `company` as the app
      holds it (a pasted link, a Request); job_id wins when both come. A
      model's answer (`review`) never replaces the student's own. Answers
@@ -147,11 +147,20 @@ import re
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auto_apply import pipeline
-from app.auto_apply.queries import ResumeChoice
+from app.auto_apply.queries import ResumeChoice, fetch_stage
 from app.db import get_session, get_supabase
 from app.deps import assert_applicant_owns, get_current_account
 from app.models.dto import application_stage
@@ -177,6 +186,7 @@ from app.schemas.applications import (
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import ScoredJob
 from app.schemas.sent_resume import SentResumeDownload, SentResumeResponse
+from app.services import gmail
 from app.services.resume_render import TectonicUnavailable
 
 router = APIRouter(prefix="/applicants/{applicant_id}", tags=["auto-apply"])
@@ -325,17 +335,28 @@ async def choose_resume(
         ) from exc
 
 
+# The finishes that email the applicant (services/gmail.py). A skip, a closed
+# posting and an undo are the applicant's own doing, so they send nothing.
+_NOTICE_OF_OUTCOME: dict[str, gmail.Kind] = {"submitted": "submitted", "failed": "error"}
+
+
 @router.post("/applications/{job_id}/finish", response_model=ApplicationStage)
 async def finish_application(
     applicant_id: uuid.UUID,
     job_id: uuid.UUID,
     body: FinishRequest,
+    tasks: BackgroundTasks,
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> ApplicationStage:
-    """Records how one application's fill ended."""
+    """Records how one application's fill ended, and emails the applicant
+    about a submit or a failure when they connected Gmail (services/gmail.py,
+    after the response, so Gmail never slows or fails this write)."""
     assert_applicant_owns(account, applicant_id)
     stage = await pipeline.finish_application(db, applicant_id, job_id, body.outcome, body.state)
+    kind = _NOTICE_OF_OUTCOME.get(body.outcome)
+    if kind:
+        tasks.add_task(gmail.notify_job, applicant_id, kind, job_id)
     return ApplicationStage(job_id=job_id, stage=stage)
 
 
@@ -496,10 +517,16 @@ async def record_fill(
     applicant_id: uuid.UUID,
     job_id: uuid.UUID,
     body: FillRequest,
+    tasks: BackgroundTasks,
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> ApplicationStage:
-    """Records how a batch tab's fill left one application's form."""
+    """Records how a batch tab's fill left one application's form, and
+    emails the applicant when it now needs them (services/gmail.py)."""
     assert_applicant_owns(account, applicant_id)
+    before = await fetch_stage(db, applicant_id, job_id)
     stage = await pipeline.record_fill(db, applicant_id, job_id, body.state)
+    # Only on the move into needs_you: a tab that reports again sends no second email.
+    if stage == application_stage.needs_you and before != application_stage.needs_you:
+        tasks.add_task(gmail.notify_job, applicant_id, "needs_input", job_id)
     return ApplicationStage(job_id=job_id, stage=stage)

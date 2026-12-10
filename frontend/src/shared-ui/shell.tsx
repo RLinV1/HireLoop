@@ -16,7 +16,7 @@ import { LightningRoundedIcon } from "./custom-icons.tsx";
 import { UserIcon } from "./icons.tsx";
 
 /**
- * The seeker shell's frame, one copy for the website and WorkIt Auto Apply's
+ * The seeker shell's frame, one copy for the website and HireLoop Auto Apply's
  * window (KAN-944, D36: the app draws the rail and the top bar, and the
  * website's pages fill the area under the bar). The website's
  * (seeker)/layout.tsx builds its shell from these, and the window's app.tsx

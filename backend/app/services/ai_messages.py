@@ -15,9 +15,9 @@ from workit_scout.llm import (
     ScoutUnavailable,
 )
 
-BUSY = "WorkIt has hit today's AI limit. Try again tomorrow."
-TOO_LARGE = "This is too long for WorkIt's AI to read at once. Try something shorter."
-TOO_LONG = "WorkIt's AI ran out of room before it finished. Try again."
+BUSY = "HireLoop has hit today's AI limit. Try again tomorrow."
+TOO_LARGE = "This is too long for HireLoop's AI to read at once. Try something shorter."
+TOO_LONG = "HireLoop's AI ran out of room before it finished. Try again."
 
 
 @dataclass(frozen=True)

@@ -122,7 +122,7 @@ await check("connect: the web app's address is refused as not a HireLoop API", a
   await popup.fill("#api-url", WEB);
   await popup.click("#connect-form button[type=submit]");
   await popup.waitForFunction(() => document.getElementById("message").textContent.length > 0, null, { timeout: 15000 });
-  assert.match(await message(), /didn't answer like a WorkIt API|isn't a WorkIt API/);
+  assert.match(await message(), /didn't answer like a HireLoop API|isn't a HireLoop API/);
   assert.equal(await popup.isVisible("#sign-in"), false);
 });
 

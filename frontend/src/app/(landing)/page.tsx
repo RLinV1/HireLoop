@@ -41,9 +41,9 @@ export const metadata: Metadata = {
  * The page at /, redesigned in KAN-923 after Calendly's home page
  * (frontend/docs/home-page-review.md) and being redrawn section by section
  * since (frontend/docs/home-page-makeover-brief.md says what was tried):
- * the hero says what WorkIt is, then each section leads into the next:
+ * the hero says what HireLoop is, then each section leads into the next:
  * proof the jobs are real (the logo strip), where applications get lost
- * (the problems), why WorkIt exists over the whole pipeline as four cells
+ * (the problems), why HireLoop exists over the whole pipeline as four cells
  * of the drafting grid, each product in depth, and get started
  * (closing-cta.tsx), which runs into the footer. The FAQ went on 2026-11-19 (the
  * user's call); its questions are on the Help Center's page. Every
@@ -64,7 +64,7 @@ export default function LandingPage() {
           sign-up pair are centred. The frame hangs from the header: its top
           edge is the header's foot line (header.tsx draws it), so the
           section has no padding above. It is as tall as its words for now:
-          the four pipeline cells under them moved to That's why WorkIt
+          the four pipeline cells under them moved to That's why HireLoop
           exists, beside the product sections they link to (the team's
           call), and the hero waits for a visual of its own. */}
       <section
@@ -113,12 +113,12 @@ export default function LandingPage() {
               >
                 {hero.subtitle}
               </p>
-              {/* The sign-up pair for a visitor, or one Open WorkIt for a
+              {/* The sign-up pair for a visitor, or one Open HireLoop for a
                   signed-in student, as the header does (`SessionSwap`:
                   both are drawn, and landing.css shows one by <html
                   data-signed-in>, so the page stays prerendered). The hero
                   offered "Sign up" to a student the header already greeted
-                  with Open WorkIt (2026-11-21). Then Download for Mac
+                  with Open HireLoop (2026-11-21). Then Download for Mac
                   (KAN-922) as a `SecondaryButton`, only while there is a
                   build. The row wraps, so a third button needs no other
                   change. */}
@@ -136,7 +136,7 @@ export default function LandingPage() {
                   }
                   signedIn={
                     <PrimaryButton href="/go-home" prefetch={false} size="lg">
-                      Open WorkIt
+                      Open HireLoop
                     </PrimaryButton>
                   }
                 />
@@ -172,8 +172,8 @@ export default function LandingPage() {
           said it again and went (the team's call, 2026-11-23). */}
       <LogoStrip />
 
-      {/* Applying as it is, before how WorkIt works: problems.tsx. It
-          follows the logo strip straight on: What is WorkIt stood between
+      {/* Applying as it is, before how HireLoop works: problems.tsx. It
+          follows the logo strip straight on: What is HireLoop stood between
           them and said the hero's line again, so its line became the hero's
           headline (the team's call, 2026-11-23). */}
       <Problems />
@@ -190,7 +190,7 @@ export default function LandingPage() {
       <ProductSections />
 
       {/* Get started, the page's last word before the footer
-          (closing-cta.tsx), on WorkIt's violet blend at half a box's
+          (closing-cta.tsx), on HireLoop's violet blend at half a box's
           strength, since its words sit straight on it (the user's catch,
           2026-11-23: at full strength the ink text was hard to look at). "You stay in control"
           (control.tsx) stood here until the user archived it (2026-11-23):

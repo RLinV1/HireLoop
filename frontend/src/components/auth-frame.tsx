@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 // The home page's styles (app/(landing)/), for the parts this frame shares
 // with it: the primary button, the sign-in pair's face, the entrance's
-// keyframes and the pipeline of "That's why WorkIt exists". Every rule
+// keyframes and the pipeline of "That's why HireLoop exists". Every rule
 // there is scoped to `.landing` or to a class only those parts use.
 import "@/app/(landing)/landing.css";
 import "./auth-frame.css";
@@ -52,7 +52,7 @@ import { cn } from "@/lib/cn";
  *
  * **`scene={false}` leaves the scene out** (KAN-934): the step stands in
  * the grid frame's one middle cell, as /uninstalled does, with the same
- * entrance. WorkIt Auto Apply's Connect page takes it: the app's own
+ * entrance. HireLoop Auto Apply's Connect page takes it: the app's own
  * window shows the same four cells beside its connect screen, so the
  * browser page beside it read as a copy of the app (the user's call,
  * 2026-11-23). A step a student meets on the website alone keeps the scene.

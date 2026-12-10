@@ -1,5 +1,5 @@
 # The Supabase gateway: one origin (SUPABASE_URL) in front of Auth and
-# Storage, the two Supabase services WorkIt uses. Same paths as a hosted
+# Storage, the two Supabase services HireLoop uses. Same paths as a hosted
 # project: /auth/v1/* and /storage/v1/*.
 #
 # Neither service trusts the gateway: Auth checks the service-role key on

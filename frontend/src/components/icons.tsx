@@ -15,7 +15,7 @@ import {
   type IconProps,
 } from "../shared-ui/icons.tsx";
 
-// The icons, shared with WorkIt Auto Apply's window (KAN-944, ../shared-ui/icons.tsx), and here the website's own map
+// The icons, shared with HireLoop Auto Apply's window (KAN-944, ../shared-ui/icons.tsx), and here the website's own map
 // from an answer bank question to its glyph, which reads the website's question keys (docs/shared_ui.md, 2.5).
 export * from "../shared-ui/icons.tsx";
 

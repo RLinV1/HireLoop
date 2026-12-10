@@ -11,7 +11,7 @@ import { ConsentForm } from "./consent-form";
 
 export const metadata: Metadata = {
   title: "Connect Claude",
-  description: "Let your Claude write your WorkIt answers.",
+  description: "Let your Claude write your HireLoop answers.",
 };
 
 /** Claude's own sign-in hosts (the API registers only these, and loopback in
@@ -20,7 +20,7 @@ const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
 
 /**
  * The connector's consent page (KAN-377; backend/CLAUDE.md, "The connector").
- * Claude's sign-in to WorkIt sends the student's browser here from the
+ * Claude's sign-in to HireLoop sends the student's browser here from the
  * API's /authorize with `?request=<id>`. Signed out, the student signs in
  * first and comes back (/login's `next`). Allow or Deny answers the API,
  * which says where the browser goes: back to Claude, whose host the page
@@ -64,14 +64,14 @@ export default async function ConnectClaudePage({
   }
 
   return (
-    <AuthCard title="Connect Claude" subtitle={`${clientName} wants to use your WorkIt account`}>
+    <AuthCard title="Connect Claude" subtitle={`${clientName} wants to use your HireLoop account`}>
       <p className="text-note text-ink-meta mt-4">
         Allow sends you back to <span className="text-ink font-semibold">{redirectHost}</span>
       </p>
       {!CLAUDE_HOSTS.has(redirectHost) && (
         <p role="alert" className="text-note text-warning mt-2">
           This is a program on your own computer, not Claude&apos;s website. Allow only if you just
-          connected WorkIt from Claude Code.
+          connected HireLoop from Claude Code.
         </p>
       )}
       <ul className="text-body text-ink mt-5 flex flex-col gap-2.5">
@@ -81,16 +81,16 @@ export default async function ConnectClaudePage({
         </li>
         <li className="flex items-start gap-2">
           <CheckIcon className="text-positive-ink mt-0.5 size-4 shrink-0" />
-          Save answers, which WorkIt fills into your open application tabs
+          Save answers, which HireLoop fills into your open application tabs
         </li>
       </ul>
       <p className="text-note text-ink-meta mt-4">
-        Back in Claude, when it first asks to use each of WorkIt&apos;s tools, choose{" "}
+        Back in Claude, when it first asks to use each of HireLoop&apos;s tools, choose{" "}
         <span className="text-ink font-semibold">Always allow</span>, so it doesn&apos;t stop to ask
         at every answer.
       </p>
       <p className="text-note text-ink-meta mt-2">
-        Claude writes with your own Claude plan. WorkIt never submits an application: you review
+        Claude writes with your own Claude plan. HireLoop never submits an application: you review
         each one and submit it yourself.
       </p>
       <ConsentForm requestId={requestId} />

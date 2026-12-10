@@ -14,7 +14,7 @@ const NOTICES: Record<string, string> = {
 /** The same, for a link that failed: Google's own callback
  *  (app/auth/google/callback) comes back here either way. */
 const FAILURES: Record<string, string> = {
-  "link-failed": "Couldn't connect Google. It may already sign in to another WorkIt account.",
+  "link-failed": "Couldn't connect Google. It may already sign in to another HireLoop account.",
 };
 
 export function SecurityNotice() {

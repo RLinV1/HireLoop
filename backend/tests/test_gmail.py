@@ -1,0 +1,314 @@
+"""
+Gmail notifications (services/gmail.py, routers/gmail.py). Nothing here
+reaches Google: SMTP is swapped for a recorder and HTTP for a MockTransport.
+Route tests use the `database` fixture (real Postgres, tests/conftest.py).
+"""
+
+import base64
+import email
+import json
+import uuid
+
+import httpx
+import jwt
+import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import text
+
+from app.config import get_settings
+from app.deps import get_current_account
+from app.main import app
+from app.models.gmail_connection import GmailConnection
+from app.routers import auto_apply as auto_apply_router
+from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.services import gmail
+
+pytestmark = pytest.mark.anyio
+
+PASSWORD = "abcd efgh ijkl mnop"
+
+
+@pytest.fixture
+def key(monkeypatch):
+    value = Fernet.generate_key().decode()
+    monkeypatch.setattr(get_settings(), "gmail_encryption_key", value)
+    return value
+
+
+@pytest.fixture
+def oauth(monkeypatch, key):
+    monkeypatch.setattr(get_settings(), "google_oauth_client_id", "client-id")
+    monkeypatch.setattr(get_settings(), "google_oauth_client_secret", "client-secret")
+
+
+@pytest.fixture
+def smtp(monkeypatch):
+    """Records every SMTP login and message instead of reaching Gmail."""
+    calls: list[dict] = []
+
+    def fake(address, password, msg):
+        calls.append({"address": address, "password": password, "msg": msg})
+        if password == "wrongwrongwrongw":
+            raise gmail.GmailRefused("Gmail refused the sign-in.")
+
+    monkeypatch.setattr(gmail, "_smtp_send", fake)
+    return calls
+
+
+@pytest.fixture
+def google(monkeypatch):
+    """A fake Google: token endpoint, Gmail send and revoke."""
+    seen: list[httpx.Request] = []
+    id_token = jwt.encode({"email": "Sam@Gmail.com", "email_verified": True}, "a-test-key-long-enough-for-hs256-x", algorithm="HS256")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url == gmail.GOOGLE_TOKEN_URL:
+            form = dict(x.split("=", 1) for x in request.content.decode().split("&"))
+            if form["grant_type"] == "authorization_code":
+                return httpx.Response(200, json={
+                    "access_token": "at", "refresh_token": "rt-secret", "id_token": id_token,
+                    "scope": "openid email https://www.googleapis.com/auth/gmail.send",
+                })
+            return httpx.Response(200, json={"access_token": "at2"})
+        if request.url == gmail.GMAIL_SEND_URL:
+            return httpx.Response(200, json={"id": "m1"})
+        if request.url == gmail.GOOGLE_REVOKE_URL:
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    return seen
+
+
+# ---------------------------------------------------------------- pure
+
+
+def test_secret_round_trip_is_not_plain_text(key):
+    token = gmail.encrypt("my-app-password")
+    assert "my-app-password" not in token
+    assert gmail.decrypt(token) == "my-app-password"
+
+
+def test_no_key_refuses(monkeypatch):
+    monkeypatch.setattr(get_settings(), "gmail_encryption_key", "")
+    with pytest.raises(gmail.GmailNotConfigured):
+        gmail.encrypt("x")
+
+
+def test_a_changed_key_asks_to_connect_again(monkeypatch, key):
+    token = gmail.encrypt("secret")
+    monkeypatch.setattr(get_settings(), "gmail_encryption_key", Fernet.generate_key().decode())
+    with pytest.raises(gmail.GmailRefused, match="Connect Gmail again"):
+        gmail.decrypt(token)
+
+
+def test_notice_names_the_job():
+    n = gmail.build_notice("needs_input", title="Data Intern", company="Acme", link="http://localhost:3000/applications")
+    assert n.subject == "HireLoop: Needs your input: Data Intern at Acme"
+    assert "http://localhost:3000/applications" in n.body
+
+
+def test_a_line_break_in_a_title_adds_no_header():
+    n = gmail.build_notice("submitted", title="Intern\r\nBcc: someone@example.com")
+    assert "\n" not in n.subject and "\r" not in n.subject
+
+
+def test_state_round_trip_and_tamper(oauth):
+    applicant = uuid.uuid4()
+    url = gmail.oauth_url(applicant)
+    assert "gmail.send" in url and "access_type=offline" in url
+    state = httpx.URL(url).params["state"]
+    assert gmail.read_state(state) == applicant
+    forged = jwt.encode({"sub": str(uuid.uuid4()), "purpose": "gmail", "exp": 9999999999}, "a-guessed-key-long-enough-for-hs256", algorithm="HS256")
+    with pytest.raises(gmail.GmailRefused):
+        gmail.read_state(forged)
+
+
+def test_oauth_needs_a_client(key):
+    assert not gmail.oauth_available()
+    with pytest.raises(gmail.GmailNotConfigured):
+        gmail.oauth_url(uuid.uuid4())
+
+
+# ---------------------------------------------------------------- routes
+
+
+async def _seed(database) -> uuid.UUID:
+    applicant_id = uuid.uuid4()
+    async with database() as s:
+        await s.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": applicant_id})
+        await s.execute(
+            text("INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, :email, 'Sam')"),
+            {"id": applicant_id, "email": f"{applicant_id}@example.com"},
+        )
+        await s.commit()
+    return applicant_id
+
+
+def _client(applicant_id: uuid.UUID) -> httpx.AsyncClient:
+    app.dependency_overrides[get_current_account] = lambda: AuthenticatedAccount(
+        id=applicant_id, email="sam@example.com", full_name="Sam",
+        account_type=AccountType.APPLICANT, onboarding_completed=True,
+    )
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+@pytest.fixture(autouse=True)
+def _clear_overrides():
+    yield
+    app.dependency_overrides.clear()
+
+
+async def test_app_password_is_checked_stored_encrypted_and_never_answered(database, key, smtp):
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        assert (await c.get(f"/applicants/{applicant_id}/gmail")).json()["connected"] is False
+        r = await c.put(
+            f"/applicants/{applicant_id}/gmail/app-password",
+            json={"address": "Sam@Gmail.com", "app_password": PASSWORD},
+        )
+        assert r.status_code == 200, r.text
+        assert "abcdefghijklmnop" not in r.text
+        assert r.json() | {"last_sent_at": None} == r.json()
+        assert r.json()["address"] == "sam@gmail.com" and r.json()["method"] == "smtp"
+        assert (await c.get(f"/applicants/{applicant_id}/gmail")).text.find("abcd") == -1
+    # The login was checked with the spaces removed, and nothing was sent.
+    assert smtp == [{"address": "sam@gmail.com", "password": "abcdefghijklmnop", "msg": None}]
+    async with database() as s:
+        row = await s.get(GmailConnection, applicant_id)
+        assert "abcdefghijklmnop" not in row.secret
+        assert gmail.decrypt(row.secret) == "abcdefghijklmnop"
+
+
+async def test_a_refused_login_stores_nothing(database, key, smtp):
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        r = await c.put(
+            f"/applicants/{applicant_id}/gmail/app-password",
+            json={"address": "sam@gmail.com", "app_password": "wrongwrongwrongw"},
+        )
+    assert r.status_code == 400
+    async with database() as s:
+        assert await s.get(GmailConnection, applicant_id) is None
+
+
+async def test_no_key_answers_503(database, smtp, monkeypatch):
+    monkeypatch.setattr(get_settings(), "gmail_encryption_key", "")
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        r = await c.put(
+            f"/applicants/{applicant_id}/gmail/app-password",
+            json={"address": "sam@gmail.com", "app_password": PASSWORD},
+        )
+    assert r.status_code == 503 and "GMAIL_ENCRYPTION_KEY" in r.json()["detail"]
+    assert smtp == []
+
+
+async def test_another_applicant_is_refused(database, key, smtp):
+    applicant_id = await _seed(database)
+    other = await _seed(database)
+    async with _client(applicant_id) as c:
+        assert (await c.get(f"/applicants/{other}/gmail")).status_code == 403
+
+
+async def test_prefs_test_email_and_notify(database, key, smtp):
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        await c.put(f"/applicants/{applicant_id}/gmail/app-password", json={"address": "sam@gmail.com", "app_password": PASSWORD})
+        r = await c.post(f"/applicants/{applicant_id}/gmail/test")
+        assert r.json() == {"sent": True, "error": None}
+        msg = smtp[-1]["msg"]
+        assert msg["To"] == "sam@gmail.com" and msg["Subject"] == "HireLoop: HireLoop test email"
+
+        r = await c.patch(f"/applicants/{applicant_id}/gmail", json={"notify_submitted": False})
+        assert r.json()["notify_submitted"] is False and r.json()["last_sent_at"]
+        r = await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "submitted", "title": "Intern"})
+        assert r.json()["sent"] is False
+        r = await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error", "title": "Intern", "company": "Acme"})
+        assert r.json()["sent"] is True
+        assert smtp[-1]["msg"]["Subject"] == "HireLoop: Application problem: Intern at Acme"
+        bad = await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error", "link": "javascript:alert(1)"})
+        assert bad.status_code == 422
+
+        assert (await c.delete(f"/applicants/{applicant_id}/gmail")).status_code == 204
+        assert (await c.get(f"/applicants/{applicant_id}/gmail")).json()["connected"] is False
+        r = await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error"})
+        assert r.json()["sent"] is False
+
+
+async def test_a_failed_send_is_recorded_not_raised(database, key, monkeypatch, smtp):
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        await c.put(f"/applicants/{applicant_id}/gmail/app-password", json={"address": "sam@gmail.com", "app_password": PASSWORD})
+
+    def boom(address, password, msg):
+        raise gmail.GmailRefused("Gmail could not be reached (TimeoutError).")
+
+    monkeypatch.setattr(gmail, "_smtp_send", boom)
+    assert await gmail.notify(applicant_id, gmail.build_notice("error")) is False
+    async with _client(applicant_id) as c:
+        body = (await c.get(f"/applicants/{applicant_id}/gmail")).json()
+    assert body["last_error"] == "Gmail could not be reached (TimeoutError)."
+
+
+async def test_oauth_connect_sends_through_the_gmail_api_and_revokes_on_disconnect(database, oauth, google):
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        url = (await c.get(f"/applicants/{applicant_id}/gmail/oauth/start")).json()["url"]
+        state = httpx.URL(url).params["state"]
+        r = await c.get("/gmail/oauth/callback", params={"state": state, "code": "the-code"})
+        assert r.status_code == 303
+        assert r.headers["location"].endswith("/settings/notifications?gmail=connected")
+        status_ = (await c.get(f"/applicants/{applicant_id}/gmail")).json()
+        assert status_["method"] == "oauth" and status_["address"] == "sam@gmail.com"
+        assert "rt-secret" not in json.dumps(status_)
+
+        assert (await c.post(f"/applicants/{applicant_id}/gmail/test")).json()["sent"] is True
+        send = next(r for r in google if r.url == gmail.GMAIL_SEND_URL)
+        assert send.headers["authorization"] == "Bearer at2"
+        raw = base64.urlsafe_b64decode(json.loads(send.content)["raw"])
+        assert email.message_from_bytes(raw)["To"] == "sam@gmail.com"
+
+        await c.delete(f"/applicants/{applicant_id}/gmail")
+    assert any(r.url == gmail.GOOGLE_REVOKE_URL and b"rt-secret" in r.content for r in google)
+    async with database() as s:
+        assert await s.get(GmailConnection, applicant_id) is None
+
+
+async def test_oauth_callback_refuses_a_bad_state(database, oauth, google):
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/gmail/oauth/callback", params={"state": "nope", "code": "x"})
+    assert r.status_code == 303 and "gmail=error" in r.headers["location"]
+    assert google == []
+
+
+async def test_finish_and_fill_schedule_the_right_notices(database, monkeypatch):
+    applicant_id, job_id = await _seed(database), uuid.uuid4()
+    sent: list[tuple] = []
+
+    async def record(*args, **kwargs):
+        sent.append(args)
+
+    async def finish(db, a, j, outcome, state=None):
+        return "applied" if outcome == "submitted" else "skipped"
+
+    stages = iter(["queued", "needs_you"])
+
+    async def stage(db, a, j):
+        return next(stages)
+
+    async def fill(db, a, j, state):
+        return "needs_you"
+
+    monkeypatch.setattr(auto_apply_router.gmail, "notify_job", record)
+    monkeypatch.setattr(auto_apply_router.pipeline, "finish_application", finish)
+    monkeypatch.setattr(auto_apply_router.pipeline, "record_fill", fill)
+    monkeypatch.setattr(auto_apply_router, "fetch_stage", stage)
+    base = f"/applicants/{applicant_id}/applications/{job_id}"
+    async with _client(applicant_id) as c:
+        for outcome in ("submitted", "failed", "skipped", "closed"):
+            assert (await c.post(f"{base}/finish", json={"outcome": outcome})).status_code == 200
+        await c.put(f"{base}/fill", json={"state": "needs_you"})  # queued -> needs_you: email
+        await c.put(f"{base}/fill", json={"state": "needs_you"})  # already needs_you: none
+    assert sent == [(applicant_id, "submitted", job_id), (applicant_id, "error", job_id), (applicant_id, "needs_input", job_id)]

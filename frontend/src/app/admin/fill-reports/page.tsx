@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Fill Reports" };
 
 /**
  * Fix reports (KAN-369), the admins' list, drawn by `./view.tsx`. Only
- * WorkIt's admins (the API's WORKIT_ADMINS) see it; anyone else gets the
+ * HireLoop's admins (the API's HIRELOOP_ADMINS) see it; anyone else gets the
  * 404, so the page doesn't say it exists.
  */
 export default async function FillReportsPage({ searchParams }: PageProps<"/admin/fill-reports">) {

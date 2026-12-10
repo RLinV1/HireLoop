@@ -1,224 +1,192 @@
 # Architecture
 
-A snapshot of how the two halves of WorkIt actually fit together today —
-what calls what, which libraries are doing the real work, and what shape the
-data is in on each side. This is a point-in-time picture, not a design doc:
-`frontend/CLAUDE.md` and `backend/CLAUDE.md` own the rules and rationale,
-the schema notes beside this file (`job_posting.md`, `resume.md`,
-`avatar.md`) own schema decisions. Update this file when the shape of the
-system changes, not when a screen gets a new field.
+How HireLoop's parts fit together, for a reader new to the repo. This is the
+shape of the system, not a rulebook. Each folder's `CLAUDE.md` holds its rules,
+and the design docs in this folder hold schema and feature rationale. Update
+this file when the shape changes, not when a screen gets a new field.
 
-## The two halves
+HireLoop is self-hosted, open source (MIT) and non-commercial. It runs on the
+user's own machine or server, either from source or with Docker Compose. It was
+built from the MIT-licensed code of WorkIt.
 
-```
-  ┌───────────┐  HTML, sb-* cookies  ┌──────────────────────────┐  JSON + Bearer   ┌──────────────────────────┐
-  │  Browser  │◀────────────────────▶│  Next.js app (frontend/)  │─────────────────▶│  FastAPI app (backend/)  │
-  └───────────┘                      │  App Router · :3000       │                  │  Uvicorn · :8000          │
-                                     └──────────────────────────┘                  └──────────────────────────┘
-                                                  │ sign in, refresh                    │ admin API    │ asyncpg
-                                                  ▼                                     ▼ (signup),    ▼
-                                     ┌──────────────────────────┐◀──────────────────── JWKS  ┌──────────────────────┐
-                                     │  Supabase Auth            │──── auth.users ──────────▶ │  Postgres (Supabase)  │
-                                     └──────────────────────────┘                            └──────────────────────┘
-```
-
-Two self-contained projects, each with its own dependency tree, that talk
-over HTTP and share no code (`backend/CLAUDE.md`, "Where this folder sits"). The backend is the only thing
-that queries Postgres, directly over `asyncpg` — no PostgREST. **Supabase
-Auth** owns credentials and sessions: it stores users in `auth.users`,
-issues access/refresh tokens, and the API only verifies them
-(`backend/CLAUDE.md`'s Auth section).
-
-**How a request reaches the API today:** Next Server Actions call it
-server-side (`frontend/src/lib/auth.ts`), never a Client Component — so the
-diagram's left arrow is a Node process calling a Python process directly,
-not the browser calling it. That's why there's no CORS configuration on the
-FastAPI side yet: the browser never talks to `:8000` directly. The browser
-holds Supabase's `sb-*` session cookies on the Next origin; Next reads the
-access token out of the session and forwards it as `Authorization: Bearer`.
-
-**Where it runs:** the ports above are local dev. Deployed, both run on
-Cloudflare (`docs/adr/0004-host-on-cloudflare.md`): the Next app on Workers
-through OpenNext at `workitjobs.ai`, the FastAPI app in a Container at
-`api.workitjobs.ai`, and Next's `API_URL` names the API's URL instead of
-`:8000`. Supabase is the same hosted project in
-both. Still no CORS: the hop is still server to server. Details in each half's
-Deployment section (`frontend/CLAUDE.md`, `backend/CLAUDE.md`).
-
-## Backend (`backend/`)
-
-FastAPI · SQLAlchemy 2.0 (async) · Alembic · Postgres via `asyncpg`. Routes
-are `async def`; one DB session per request via `get_session`
-(`app/db.py`).
-
-### Clients / libraries doing the real work
-
-| Concern | Library | Notes |
-| --- | --- | --- |
-| HTTP framework | `fastapi` | Routers under `app/routers/` |
-| ASGI server | `uvicorn[standard]` | `uv run uvicorn app.main:app` |
-| DB driver | `asyncpg` | Never `psycopg`; async end to end |
-| ORM / Core | `sqlalchemy[asyncio]` | `NullPool` — Supavisor already pools |
-| Migrations | `alembic` | `backend/alembic/`, schema filtered to `public` |
-| Settings | `pydantic-settings` | Reads root `.env`; `DATABASE_URL` (app, pooled) vs `DIRECT_URL` (Alembic, session pooler) |
-| Token verification | `pyjwt[crypto]` | `app/security.py` — Supabase JWKS (ES256/RS256) only |
-| Supabase admin + Storage | `supabase` | `get_supabase()` — signup's `create_user`, resume uploads |
-| Email validation | `email-validator` | Backs Pydantic's `EmailStr` |
-
-### API surface
-
-Everything under `/auth` lives in `app/routers/auth.py`. This is the entire
-routed API today — no other domain (jobs, applications, resumes) has an
-endpoint yet, even though some of them have models (see Data layer below).
-
-| Method | Path | Auth | Request | Response |
-| --- | --- | --- | --- | --- |
-| GET | `/health` | none | — | `{status}` — liveness, works with no `.env` |
-| GET | `/health/db` | none | — | `{status, database}` or 503 — needs `.env` |
-| POST | `/auth/signup` | none | `SignupRequest` | `201` + `AuthenticatedAccount`, or `409`/`422`/`501`/`502` |
-| GET | `/auth/me` | Bearer token | — | `200` + `AuthenticatedAccount`, or `401` |
-
-- `SignupRequest` — `accountType` (`applicant`\|`company`), `name`, `email`,
-  `password`. The API creates the Supabase auth user (admin API,
-  `app_metadata.account_type`, already confirmed) and the profile row with
-  the same id. Company accounts get `501`: `company_profiles` has two
-  `NOT NULL` columns (`company_name`, `size_range`) nothing collects yet.
-- There is no login endpoint. The Next server signs in against Supabase Auth
-  directly and calls `/auth/me` with the resulting access token.
-- `AuthenticatedAccount` — `id`, `email`, `full_name`, `account_type`,
-  `onboarding_completed` (bool, not the raw timestamp), `company_id`
-  (`null` for an applicant). No token in any response body.
-- `get_current_account` (`app/deps.py`) is the one place a token becomes an
-  identity: verify signature, audience, issuer and expiry; read `sub` and
-  `app_metadata.account_type`; load the profile row. Every protected route
-  is meant to depend on this rather than trusting anything client-supplied.
-
-### Data layer
-
-Three states a table can be in right now: migrated and reachable through
-`/auth` (real), modeled but not yet migrated (defined, dormant), or not
-modeled at all (doesn't exist as code).
-
-| Table | Model | Migrated? | Reachable via API? |
-| --- | --- | --- | --- |
-| `applicant_profiles` | `app/models/profiles.py` | Yes | Yes — signup, me. `id` → `auth.users.id` |
-| `company_profiles` | `app/models/profiles.py` | Yes | No — no company signup yet |
-| `company_memberships` | `app/models/profiles.py` | Yes | `/auth/me`, for an account created some other way. `id` → `auth.users.id` |
-| `auth.users` | `app/models/auth_users.py` (stub) | Owned by Supabase | Only as the account tables' FK target |
-| `resumes` | `app/models/resume.py` | Yes | No — no resume endpoint exists yet |
-| `experience_banks`, `bank_entries`, `bank_bullets`, `bank_skills` | `app/models/bank.py` | Yes | `/applicants/{id}/bank` (`app/routers/bank.py`); the experience bank, `docs/resume.md` |
-| `built_resumes`, `built_resume_entries`, `built_resume_bullets`, `built_resume_skills` | `app/models/built_resume.py` | Yes | `/applicants/{id}/built-resumes` (`app/routers/built_resumes.py`): Generate, PDF and Word; `docs/resume.md` |
-| `sent_resumes` | `app/models/sent_resume.py` | Yes | `/applicants/{id}/sent-resumes` (`app/routers/sent_resumes.py`): each PDF download, kept; `docs/resume.md` |
-| `job_postings` | `app/models/jobs.py` | **No** | No |
-| `countries` / `states` | `app/models/locations.py` | **No** | No |
-| `ai_usage_counters` | `app/models/ai_usage.py` | Yes | Indirectly — every model feature checks and counts daily uses (`app/services/usage.py`) |
-
-`app/models/__init__.py` auto-imports every module in the folder via
-`pkgutil`, so a new model file registers itself with `Base.metadata` without
-being listed anywhere — `alembic check` is what would catch a model added
-without its migration (it currently reports exactly the two "No"s above as
-pending, which is expected, not a bug).
-
-**Wire vs. row shape:** Pydantic schemas (`app/schemas/`) and SQLAlchemy
-models (`app/models/`) are deliberately separate layers — a schema decides
-what a request/response looks like on the wire, a model decides what a
-Postgres row looks like, and the translation between them (aliasing
-`name` → `full_name`) happens by hand in
-each router function. Nothing auto-derives one from the other.
-
-## Frontend (`frontend/`)
-
-Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind v4.
-
-### Clients / libraries doing the real work
-
-| Concern | Library | Notes |
-| --- | --- | --- |
-| Framework | `next` | App Router, Server Components + Server Actions |
-| UI primitives | `@base-ui/react` | Headless components under `src/components/shadcn/` |
-| Data table | `@tanstack/react-table` (**v9**) | Company list screens; v8 examples online don't apply |
-| Charts | `recharts` | Company dashboard stat tiles/trends |
-| Class merging | `clsx` + `tailwind-merge` (via `cn()`) | `src/lib/cn.ts` — every dynamic className goes through this |
-| Dates | `date-fns`, `react-day-picker` | Composer/calendar UI |
-| Icons | `@phosphor-icons/react` | Every glyph, imported from its `/ssr` entry; wrappers in `src/components/icons.tsx` |
-| Server-only guard | `server-only` | Marks `src/lib/auth.ts` as never bundled to the client |
-| Auth session | `@supabase/ssr`, `@supabase/supabase-js` | `src/lib/supabase/server.ts`, `src/proxy.ts` — sign-in, cookies, refresh |
-
-### How a screen gets its data today
-
-Almost every screen still renders from a fixture, not a live call:
+## The parts
 
 ```
-page.tsx  →  imports ./data.ts  →  hand-written TypeScript literals
+ Browser ---HTML, sb-* cookies---> web (Next.js, :3000)
+    |                                   | JSON + Bearer token (server to server)
+    |  signed file links, OAuth         v
+    +--------------------------> api (FastAPI, :8000) --asyncpg--> Postgres + pgvector
+    |        |                        |   |      \
+    |   supabase gateway (:54321)     |   |       +--> Scout (model seam) --> Ollama or any
+    |    auth (GoTrue) . storage      |   |                                   OpenAI-compatible API
+    |    mailpit (mail catcher)       |   +--> Storage (resume files, photos)
+    |                                 +--> scraper readers --> company job boards
+ Chrome extension (extension/) ----> api (/autofill/*, /applicants/*)
+ Claude app (the user's own) -------> api (/mcp, OAuth)
 ```
 
-That's true for `(seeker)/jobs`, `/applications`, `/profile`, `/search`,
-`company/*`, `onboarding/applicant`, and `design-kit`. That is on purpose
-(`frontend/CLAUDE.md`, Architecture): a screen's `data.ts` is meant to become
-the real fetch later without `page.tsx` itself changing shape.
+| Folder | What it is |
+|---|---|
+| `frontend/` | The Next.js web app. Holds no ORM, connection string or schema. |
+| `backend/` | The Python API (FastAPI, SQLAlchemy async, Alembic). The only code that touches the database. |
+| `scout/` | `workit_scout`: the model layer. No database, no HTTP. |
+| `scraper/` | `workit_scraper`: readers for hiring systems' company job boards. Standard library only. |
+| `extension/` | HireLoop's Chrome extension (Manifest V3, no build step). Fills job applications. |
+| `selfhost/` | The Compose stack, key generation and the no-phone-home notes. |
+| `docs/` | Design rationale. |
 
-**The one exception is auth.** `/signup` and `/login` are wired to the real
-API (see Auth flow) — no `data.ts`, no fixture, an actual `fetch()` through
-`src/lib/auth.ts` on every submit.
+Each half has its own manifest, lockfile and toolchain. Python tooling stays in
+its package, and the repo root holds none. `frontend/` and `backend/` share no
+code and talk over HTTP. The package names keep their old `workit` prefix
+(`workit_scout`, `workit_scraper`). Leave them.
 
-### Current fixture data types (frontend-only, not backed by any endpoint)
+## The self-hosted stack
 
-A sample of what's flowing through the UI as static data right now — real
-TypeScript shapes, zero persistence behind them:
+`selfhost/docker-compose.yml` starts, in dependency order:
 
-| Screen | Key types (from that screen's `data.ts`) |
-| --- | --- |
-| `(seeker)/jobs` | `JobType`, `ExperienceLevel`, `WorkStyle`, `SalaryPeriod`, `JobPostStatus`, `Recommendation`, `Highlight` |
-| `(seeker)/applications` | `Application`, `Column`, `Stage`, `StagedApplication` |
-| `company/jobs` | `JobStatus`, `Posting` |
-| `company/applicants`, `company/profile` | Their own local fixture shapes, same pattern |
+1. `db`: Postgres with pgvector.
+2. `auth`: GoTrue, the Supabase auth service. It signs ES256 access tokens
+   (`auth.md`).
+3. `migrate`: runs `alembic upgrade head` and exits.
+4. `storage`, then `supabase-buckets`: file storage and the private `Resume`,
+   `Avatar` and `ApplyEngine` buckets (the last is an inherited, unused name).
+5. `supabase`: a Caddy gateway at `:54321` in front of auth and storage. It
+   replaces Kong, which sends usage reports.
+6. `mailpit`: catches confirmation and reset emails at `:8025` until SMTP is
+   configured.
+7. `api`, then `web`.
+8. `ollama`, only with the `local-llm` profile.
 
-Most of these already line up with `backend/app/models/dto.py`'s enums
-backing `job_postings` — `JobType`, `WorkStyle`, `SalaryPeriod`,
-`JobPostStatus` match their backend counterparts value-for-value, and since
-KAN-233 `ExperienceLevel` does too (`student`, `new_grad`, `experienced`;
-the backend's `"other"` became `"experienced"`). `job_postings` isn't migrated or exposed yet
-(see Data layer above), so none of this is actually connected — it's
-coincidental alignment (and one drift) between two hand-written shapes, not
-a shared contract.
+`selfhost/supabase/generate-keys.sh` writes `selfhost/.env` with fresh secrets.
+Ports bind to 127.0.0.1 only. `selfhost/NO-PHONE-HOME.md` lists what the app
+never calls, and `selfhost/README.md` is the install guide.
 
-### Auth flow — the one real end-to-end path
+For development without Compose, run the backend with `uv run` and the frontend
+with `npm run dev`, against the stack's database and auth.
 
-```
-Browser          Next server (:3000)             Supabase Auth          FastAPI (:8000)
-  │ submit /signup  │                                  │                       │
-  │────────────────▶│ apiFetch("/auth/signup") ────────┼──────────────────────▶│
-  │                 │                                  │◀─ admin.create_user ──│
-  │                 │                                  │   (app_metadata)      │ INSERT profile
-  │                 │◀──────────────────────────────── 201 ────────────────────│ (id = auth id)
-  │                 │ signInWithPassword() ───────────▶│                       │
-  │                 │◀── session (set as sb-* cookies) │                       │
-  │◀─ redirect ─────│                                  │                       │
+## A request, end to end
 
-  │ submit /login   │ signInWithPassword() ───────────▶│                       │
-  │                 │◀── session                       │                       │
-  │                 │ apiFetch("/auth/me", Bearer) ────┼──────────────────────▶│ verify via JWKS
-  │                 │◀──────────────────── account ────┼───────────────────────│ load profile
-  │◀─ redirect ─────│ (wrong account type → signOut, same error as bad password)
-```
+Next **Server Actions and route handlers** call the API server-side, never a
+Client Component. So the browser never talks to `:8000`, and the API needs no
+CORS for the web app. The browser holds Supabase's `sb-*` cookies on the web
+origin. Next reads the access token from the session and forwards it as
+`Authorization: Bearer`. `src/proxy.ts` refreshes the session on each request
+and is not an auth guard.
 
-- Applicant accounts only end to end. Company signup round-trips to the same
-  endpoint and shows whatever the API says back (currently `501`).
-- `src/proxy.ts` refreshes the Supabase session on every request; it is not
-  an auth guard.
-- `signup-form.tsx` / `login-form.tsx` are Client Components (`useActionState`)
-  so a rejected request shows inline instead of failing silently —
-  everything else on these two pages stays server-rendered.
+The API verifies the token against GoTrue's public JWKS (`app/security.py`),
+loads the profile row, and decides what the account may do
+(`app/deps.py`, `get_current_account`). Authorization lives in Python, because
+SQLAlchemy connects as a privileged role and bypasses RLS. Every table has RLS
+on with no policies as a backstop. Signup goes through the API so the account
+type lands in `app_metadata` (`auth.md`).
 
-## What's real vs. what's scaffolding, right now
+Browsers do reach the Supabase gateway directly for signed file links (profile
+photos, resume files) and OAuth. `SUPABASE_PUBLIC_URL` is the address the
+browser uses. The API reaches the same services on the internal network.
 
-- **Real, persisted, reachable:** applicant signup, applicant login,
-  token verification (`/auth/me`), company login (for an auth user and
-  membership row created some other way — there's no company signup path
-  yet), all through Supabase Auth.
-- **Modeled but dormant:** resumes, job postings, countries/states — tables
-  and SQLAlchemy models exist, no migration, no endpoint, no UI wired to
-  them.
-- **Fixture-only:** every non-auth screen in the app — job search,
-  applications board, company dashboard, profiles, onboarding. Real-looking
-  UI over hand-written data, by design, until each screen's endpoint lands.
+Other callers use the same API with their own token: the extension signs in
+through `/autofill/session`, and the user's Claude app signs in through the
+OAuth server the API runs at its root.
+
+## The backend
+
+`backend/app/` layers:
+
+- `routers/`: thin HTTP handlers, one folder of routes per area (jobs, bank,
+  built resumes, sent resumes, tailor, tracker, auto apply, autofill, scout,
+  connector, and so on).
+- `schemas/`: Pydantic request and response shapes. They are separate from
+  models: a schema decides the wire, a model decides the row.
+- `services/` and `queries/`: the logic and the SQL. Every bank write goes
+  through `services/bank.py`.
+- `models/`: SQLAlchemy models. `app/models/__init__.py` imports every module,
+  so a new model registers itself.
+- `connector/`: the MCP server and its OAuth, mounted in the same API.
+- `scraper/`: the scrape cycle that publishes into `job_postings`.
+- `auto_apply/`: batch apply, which queues applications and prepares the
+  resume and answers for each.
+
+**Alembic is the single source of truth for schema.** Every change is a
+migration. No one edits the schema through a dashboard, and Claude never runs
+`alembic upgrade`, `downgrade` or `stamp`: write the migration, check it with
+`--sql`, and tell the user to run it (`backend/alembic/CLAUDE.md`).
+
+## Jobs
+
+The Jobs page feeds on job postings read from **company job boards**, which a
+**hiring system** (Greenhouse, Lever, Ashby, Workday and others) hosts. The
+catalog of boards is `scraper/boards.csv`. A scrape cycle reads each board,
+skips boards whose content fingerprint has not changed, and publishes through
+`import_feed` into `job_postings` and `job_locations`. A second phase fetches
+description pages. A posting gone from every board for two complete reads is
+closed. The Compose `jobs` service (`backend/app/scripts/job_refresh.py`)
+runs one cycle when the stack starts and one every `JOBS_REFRESH_HOURS`
+after, with keywords from the local Ollama only. No outside scheduler exists.
+
+Search is Postgres full text plus role and location filters, and Best Match
+uses a vector of the user's bank against each posting's vector. See
+`job-pipeline.md`, `search.md` and `job_posting.md`.
+
+## Resumes
+
+Resume facts live once, in the **experience bank** (`bank_by_resume.md`). A
+**built resume** is a live choice over the bank (`adr/0001`), compiled to a PDF
+by Tectonic from Jake's Resume template (`adr/0002`). An **uploaded resume** is
+read into the bank by a model first and the parser behind it (`adr/0006`). A
+**sent resume** is a frozen record of what an employer got
+(`sent_resume.md`). Tailor rewrites a copy for a job (`tailor_resume.md`), Fit
+to One Page cuts it to a page (`cut_to_one_page.md`), and the editor shows edits
+as the user types (`live_page.md`). Cover letters are stored and listed
+(`cover_letters.md`). Applications and their stages are tracked from the Jobs
+page and the Applications Tracker. Each user can connect their own Gmail to
+get notification emails (`gmail-notifications.md`); reading Gmail to track
+applications is planned (`email_tracker.md`).
+
+## Models: Scout and Ollama
+
+`scout/` is the one seam to a language model. Scout's chat, Tailor, keyword
+extraction, resume reading, intake, the editor assistant and the extension's
+drafted answers all call `workit_scout.llm.LLM`. It speaks the OpenAI protocol,
+so the user picks the model:
+
+- **Ollama**, the built-in local option. Compose starts it under the
+  `local-llm` profile, and `SCOUT_BASE_URL` defaults to its address.
+- **Any OpenAI-compatible endpoint** (Groq, OpenAI, Gemini, OpenRouter, vLLM)
+  through `SCOUT_BASE_URL`, `SCOUT_MODEL` and `SCOUT_API_KEY`, or a chain of
+  endpoints in `SCOUT_ENDPOINTS`.
+- **The user's own Claude app**, through the connector (below).
+
+`scout/` never imports `app.*`. The API checks the user's daily AI limits
+(`services/usage.py`) and hands Scout the model, the identity fields and the
+conversation. **The identity seam** removes a user's name, email, phone and
+links from every model call. Vectors come from the embedding provider
+(`EMBEDDING_PROVIDER`, `none`, `ollama` or `gemini`). With `none`, nothing is
+embedded and Best Match is off.
+
+## The extension
+
+`extension/` is HireLoop's own Manifest V3 Chrome extension. It fills job
+applications on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and generic
+forms from the user's saved data, and attaches their resume. It talks only to
+the user's own API (`/autofill/config`, `/autofill/session`, `/autofill/me`,
+`/autofill/draft`, and the application routes). It never submits, never touches
+CAPTCHAs, and shows a review panel. A drafted answer comes from the configured
+model with the identity removed and no invented facts. See `extension/README.md`.
+
+## The connector
+
+`app/connector/` is an MCP server inside the API at `<CONNECTOR_API_URL>/mcp`,
+with OAuth, so the user's own Claude app can connect and write applications
+for them. The user approves at the web app's `/connect/claude`, or makes a
+personal token in the extension's popup. Claude Desktop reaches it through a
+stdio bridge started with `docker exec`. The extension's **Ask Claude** hands
+a form's questions over, and Claude saves answers and cover letters back.
+HireLoop calls no model for this: Claude is the user's (`claude-mcp.md`,
+`auth.md`).
+
+## Inherited and inert
+
+The code came from WorkIt's MIT release. Some of its parts remain and do
+nothing in HireLoop: the `/apply-app` routes, extension rule and fill report
+routes, the `/admin` pages and the desktop download page. Do not build on them
+without a decision.

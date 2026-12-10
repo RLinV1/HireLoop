@@ -55,7 +55,7 @@ def test_build_digest_leaves_out_every_job_with_an_application(monkeypatch):
     (kwargs,) = calls
     assert kwargs["filters"].no_application_by == APPLICANT
     # Never Greenhouse-only, unlike auto apply's own batch: a digest links
-    # to WorkIt's own job page, not apply_url.
+    # to HireLoop's own job page, not apply_url.
     assert not kwargs["filters"].auto_apply_only
     assert kwargs["min_match"] == MIN_MATCH
 
@@ -268,7 +268,7 @@ async def test_a_suppression_list_ses_cannot_give_does_not_stop_the_run(database
 
 
 def test_web_url_defaults_to_the_local_webapp(monkeypatch):
-    # Self-host: no link points at WorkIt's own site unless WEB_URL says so.
+    # Self-host: no link points at HireLoop's own site unless WEB_URL says so.
     monkeypatch.delenv("WEB_URL", raising=False)
     from app.config import Settings
 

@@ -92,7 +92,7 @@ export default function FormsPage() {
             <Stepper size="lg" steps={["Role", "Resume", "Profile", "Extension"]} current={1} />
           </div>
         </Row>
-        <Row name="<SelectField>" role="Label wired by aria-labelledby, WorkIt's field height">
+        <Row name="<SelectField>" role="Label wired by aria-labelledby, HireLoop's field height">
           <SelectFieldSpecimen />
         </Row>
         <Row
@@ -119,7 +119,7 @@ export default function FormsPage() {
         >
           <MultiSelectSpecimen />
         </Row>
-        <Row name="<DateField>" role="WorkIt's calendar in a popover, never the browser's picker">
+        <Row name="<DateField>" role="HireLoop's calendar in a popover, never the browser's picker">
           <DateFieldSpecimen />
         </Row>
         <Row name="<TextAreaField>" role="A multi-line box drawn as <TextField> is">

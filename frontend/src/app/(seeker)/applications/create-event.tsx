@@ -48,14 +48,14 @@ import { Tip } from "@/components/ui/tip";
  * application in hand, so the form asks which one (`applications`).
  *
  * EVERY CONTROL IS ONE OF WORKIT'S OWN, never the browser's: the date is
- * <DateField> (WorkIt's calendar), the times are <SelectField>s of
+ * <DateField> (HireLoop's calendar), the times are <SelectField>s of
  * quarter hours, as Google Calendar's are, the End list naming each
  * choice's length, Type wears each kind's glyph and colour (`OptionLabel`),
  * and the application is picked in Choose Application, the Tracker's rows
  * as a step of this dialog, never a dropdown and never a second dialog over
  * this one (./pick-application.tsx). The first version
  * used native date and time inputs, which open the OS's own picker in none
- * of WorkIt's type or colours, a plain text list for Type, and a dropdown
+ * of HireLoop's type or colours, a plain text list for Type, and a dropdown
  * of "Company · Role" lines for the application.
  *
  * WIDE, NOT TALL, as Google Calendar's editor: the title first, then the

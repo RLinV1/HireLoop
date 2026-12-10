@@ -16,7 +16,7 @@ import { delay, Panel } from "./scene-parts";
 /**
  * The promises behind the product (KAN-923), after the product sections:
  * the worry any tool that writes for you raises (will it make things up,
- * will it write over me?) answered as what WorkIt does, each promise a
+ * will it write over me?) answered as what HireLoop does, each promise a
  * scene from the app's own screens: a centred chapter heading, then two
  * `.surface-card`s side by side, each scene over its copy. They play once
  * as their card arrives (`Arrive`, the `.journey-*` classes), finished
@@ -25,8 +25,8 @@ import { delay, Panel } from "./scene-parts";
  * with the web review (2026-11-20), since Auto Apply's product section
  * says them just above.
  *
- * The scenes' sky is WorkIt's violet, where the problems' above are slate:
- * the search as it is, then WorkIt's answer. It replaced four cards of an
+ * The scenes' sky is HireLoop's violet, where the problems' above are slate:
+ * the search as it is, then HireLoop's answer. It replaced four cards of an
  * icon and two lines, which the user found undesigned. Copy and sources:
  * `control` in data.ts.
  */

@@ -46,7 +46,7 @@ import { STAGE_COLOR, STAGE_LABEL, type StageKey } from "../stage-colors";
 
 /**
  * Documents' Cover Letters tab (KAN-766, step 1 of `docs/cover_letters.md`):
- * every cover letter WorkIt wrote, as a written answer on an application
+ * every cover letter HireLoop wrote, as a written answer on an application
  * whose form asked for one, last saved first. Read-only.
  *
  * **It is the Resumes table** (`resumes/resume-list.tsx`), so the two tabs
@@ -89,7 +89,7 @@ export function CoverLetters({ letters }: { letters: CoverLetter[] }) {
         // A signed letter, not the envelope: that is Email's (the design
         // kit's Icons page, KAN-826).
         <EmptyState Icon={SignatureIcon} title="No Cover Letters Yet" className="mt-4">
-          When a job form asks for a cover letter, WorkIt writes it with your answers, and it shows
+          When a job form asks for a cover letter, HireLoop writes it with your answers, and it shows
           here with the job it went to.
         </EmptyState>
       ) : shown.length === 0 ? (

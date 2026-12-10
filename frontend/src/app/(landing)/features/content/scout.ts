@@ -19,7 +19,7 @@ const content: FeatureContent = {
   meta: {
     title: "Scout",
     description:
-      "Scout is WorkIt’s assistant. It asks about your school, jobs and projects and writes each answer up as an entry in your experience bank.",
+      "Scout is HireLoop’s assistant. It asks about your school, jobs and projects and writes each answer up as an entry in your experience bank.",
   },
   hero: {
     title: "Tell Scout what you did. It writes the entries.",
@@ -47,7 +47,7 @@ const content: FeatureContent = {
     {
       title: "Your identity stays out of it",
       icon: LockSimpleIcon,
-      body: "WorkIt swaps your name, email, phone number and links for placeholders before anything reaches the model that answers.",
+      body: "HireLoop swaps your name, email, phone number and links for placeholders before anything reaches the model that answers.",
       visual: PrivacyVisual,
     },
   ],
@@ -62,7 +62,7 @@ const content: FeatureContent = {
   faqs: [
     {
       question: "Is Scout free?",
-      answer: "Yes. Every WorkIt account can use Scout, up to a daily limit.",
+      answer: "Yes. Every HireLoop account can use Scout, up to a daily limit.",
     },
     {
       question: "What does Scout know about me?",

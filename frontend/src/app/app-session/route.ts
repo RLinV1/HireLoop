@@ -15,8 +15,8 @@ import {
 } from "./hand-over";
 
 /**
- * /app-session: WorkIt Auto Apply's web view gets a website session of its
- * own (D36 of docs/desktop_application_auto_apply.md; docs/auth.md, "WorkIt
+ * /app-session: HireLoop Auto Apply's web view gets a website session of its
+ * own (D36 of docs/desktop_application_auto_apply.md; docs/auth.md, "HireLoop
  * Auto Apply's web view"). The web view never shows /login, since Google
  * refuses its sign-in in a web view, and can't share the app's session,
  * since Supabase rotates refresh tokens and two holders sign each other out.
@@ -42,7 +42,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET(request: NextRequest) {
   if (!loadNoPageStarted(request.headers)) {
-    return new NextResponse("Open WorkIt from WorkIt Auto Apply.", {
+    return new NextResponse("Open HireLoop from HireLoop Auto Apply.", {
       status: 403,
       headers: { ...NO_STORE, "Content-Type": "text/plain; charset=utf-8" },
     });

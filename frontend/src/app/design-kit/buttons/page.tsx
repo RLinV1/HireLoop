@@ -287,7 +287,7 @@ export default function ButtonsPage() {
 
       <Group
         title="Icon Sizes"
-        note="Square, for shadcn components that ask for them. A bare glyph in WorkIt's own chrome is IconButton, under Display."
+        note="Square, for shadcn components that ask for them. A bare glyph in HireLoop's own chrome is IconButton, under Display."
       >
         {BUTTON_ICON_SIZES.map((size) => (
           <Row key={size} name={`size="${size}"`}>

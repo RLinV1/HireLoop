@@ -30,7 +30,7 @@ CARD = "Short sentences, 10 to 20 words. Opens with the result, then how. Plain 
 
 
 async def _gives_samples(applicant, *texts: str) -> list[str]:
-    """The student adds samples on WorkIt (the webapp's call); answers their ids."""
+    """The student adds samples on HireLoop (the webapp's call); answers their ids."""
     _signed_in_as(applicant)
     async with _api() as webapp:
         ids = []
@@ -80,7 +80,7 @@ async def test_claude_reads_the_samples_saves_a_card_and_gets_it_with_each_appli
     assert samples == {"samples": [ESSAY, COVER], "style_card": None}
     assert saved == {"saved": True}
     assert (after["style_card"], after["style_card_needed"]) == (CARD, False)
-    # The student sees the card on WorkIt too.
+    # The student sees the card on HireLoop too.
     _signed_in_as(applicant)
     async with _api() as webapp:
         assert (await webapp.get(f"/applicants/{applicant}/writing-samples")).json()["style_card"] == CARD

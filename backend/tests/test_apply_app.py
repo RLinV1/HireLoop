@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's Model route (KAN-723, routers/apply_app.py) on the
+HireLoop Auto Apply's Model route (KAN-723, routers/apply_app.py) on the
 real-Postgres test database, with ScriptedLLM as the model: a call answers
 through the size its tier names and counts its tokens, the student's
 identity never reaches the model, the per-minute limit and the daily Usage
@@ -135,7 +135,7 @@ async def test_at_the_cap_nothing_reaches_the_model_until_midnight(student, monk
 
 async def test_a_developer_has_no_usage_cap_and_every_token_still_counts(student, database, monkeypatch):
     """Fault: a developer (DESKTOP_APP_DEVELOPERS) is refused at the Usage cap; their app reads their real use, and
-    warns that WorkIt AI is off while it answers; or their tokens go uncounted, so the team can't see what developers
+    warns that HireLoop AI is off while it answers; or their tokens go uncounted, so the team can't see what developers
     spend (KAN-1048)."""
     monkeypatch.setattr(get_settings(), "apply_app_daily_tokens", COST)
     monkeypatch.setattr(get_settings(), "desktop_app_developers", student.email)
@@ -281,8 +281,8 @@ async def test_a_developer_gets_the_prompt_ask_would_send_and_nothing_counts(stu
 
 
 async def test_a_student_not_on_the_developer_list_gets_no_prompt(student, monkeypatch):
-    # Fault: a student, or an admin who isn't a developer, reading WorkIt's prompts (D5).
-    monkeypatch.setattr(get_settings(), "workit_admins", student.email)
+    # Fault: a student, or an admin who isn't a developer, reading HireLoop's prompts (D5).
+    monkeypatch.setattr(get_settings(), "hireloop_admins", student.email)
     async with _api() as api:
         refused = await api.post("/apply-app/prompt", json=CHECK)
     assert refused.status_code == 403
@@ -317,7 +317,7 @@ async def test_the_question_types_are_served_as_data_never_as_guidance(student):
 
 
 async def test_the_usage_reply_carries_the_answer_bank_s_version(student):
-    """WorkIt Auto Apply asks for its usage before each Application: the bank's
+    """HireLoop Auto Apply asks for its usage before each Application: the bank's
     version rides along, so it reads the bank again only when it changed (W11)."""
     async with _api() as api:
         before = (await api.get("/apply-app/usage")).json()["bank_version"]
@@ -330,7 +330,7 @@ async def test_the_usage_reply_carries_the_answer_bank_s_version(student):
 
 
 async def test_the_app_reads_its_profile_from_workit_and_keeps_the_students_answers_there(student, database):
-    """W11: WorkIt Auto Apply keeps no profile file. Its profile is WorkIt's, built as the extension builds it
+    """W11: HireLoop Auto Apply keeps no profile file. Its profile is HireLoop's, built as the extension builds it
     (tests/test_engine_profile.py holds the mapping), and a Needs you answer goes into it, beside the earlier ones,
     so the next Start and the extension's fills both take it."""
     async with database() as session:
@@ -350,13 +350,13 @@ async def test_the_app_reads_its_profile_from_workit_and_keeps_the_students_answ
     assert profile["identity"]["current_location"] == {"city": "Stony Brook", "state": "NY", "country": "United States"}
     assert profile["answered_questions"] == {"Why us?": "Boats.", "Which shift?": "Nights", "Skipped?": ""}
     assert profile["identity"]["preferred_first_name"] == "Sammy"  # a fact the engine read from an answer
-    assert refused.status_code == 422  # a file's path is the Mac's, never WorkIt's
-    assert got.json()["policies"]["how_heard"]["text"] == "WorkIt" and got.json()["files"] == {}
+    assert refused.status_code == 422  # a file's path is the Mac's, never HireLoop's
+    assert got.json()["policies"]["how_heard"]["text"] == "HireLoop" and got.json()["files"] == {}
 
 
 async def test_the_app_reads_its_story_bank_and_voice_from_workit_and_an_essay_facts_answer_stays_out_of_it(
         student, database):
-    """W11: the Story bank and voice are WorkIt's too. Fault: the Story bank missed the student's writing samples,
+    """W11: the Story bank and voice are HireLoop's too. Fault: the Story bank missed the student's writing samples,
     the voice wasn't the style card, an Essay fact's answer joined the Story bank, which every essay's prompt carries,
     or a PATCH could still add a Story bank line."""
     async with database() as session:
@@ -376,7 +376,7 @@ async def test_the_app_reads_its_story_bank_and_voice_from_workit_and_an_essay_f
 
 
 async def test_a_developer_upload_takes_only_what_workit_lacks(student, database):
-    """`apply upload`. Fault: it wrote over what WorkIt holds (its phone, an answer the student gave since), took a
+    """`apply upload`. Fault: it wrote over what HireLoop holds (its phone, an answer the student gave since), took a
     file's path, or a second upload added the same samples or answers again."""
     async with database() as session:
         await session.execute(text("UPDATE applicant_profiles SET fill_profile = '{\"answered_questions\":"
@@ -426,7 +426,7 @@ async def test_a_developer_upload_says_why_it_made_no_sample_or_style_card(stude
 
 
 async def test_application_info_lists_what_fills_from_the_apps_answers_and_removes_one(student, database):
-    """The website shows and edits what WorkIt Auto Apply kept in fill_profile. Fault: a fact a WorkIt field holds was
+    """The website shows and edits what HireLoop Auto Apply kept in fill_profile. Fault: a fact a HireLoop field holds was
     listed (editing it changes no form, since that field wins), a file's path was listed, or Remove left the answer
     or the fact (or the section it emptied) in place."""
     async with database() as session:
@@ -444,7 +444,7 @@ async def test_application_info_lists_what_fills_from_the_apps_answers_and_remov
 
     assert listed["answered"] == [{"question": "Skipped?", "answer": ""},
                                   {"question": "Which shift?", "answer": "Nights"}]
-    # WorkIt's own first name wins over "Old", so only the pronouns and the screener fill from fill_profile.
+    # HireLoop's own first name wins over "Old", so only the pronouns and the screener fill from fill_profile.
     assert listed["facts"] == [{"key": "identity.pronouns", "value": "he/him"},
                                {"key": "screeners.willing_to_travel", "value": True}]
     assert removed.status_code == 204, removed.text

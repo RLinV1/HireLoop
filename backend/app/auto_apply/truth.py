@@ -40,7 +40,7 @@ answer is flagged for the student to read before Submit, never refused or
 rewritten.
 
 Stdlib only, on purpose: this file is in two places, byte for byte, so
-WorkIt and Apply run one check: `backend/app/auto_apply/truth.py`, the
+HireLoop and Apply run one check: `backend/app/auto_apply/truth.py`, the
 original, and `apply-agent/src/apply/truth.py`, its copy (Apply's tests
 compare the two). Change the backend's, then copy it to Apply.
 """

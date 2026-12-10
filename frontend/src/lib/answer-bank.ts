@@ -1,8 +1,8 @@
 /**
  * The student's Answer bank (W11, backend/app/auto_apply/answer_bank.py):
  * one answer to each one-off question a form asks, which the extension and
- * WorkIt Auto Apply fill into every later form that asks it. Shared by
- * Application Info's Answer Bank and, with the same design, WorkIt Auto
+ * HireLoop Auto Apply fill into every later form that asks it. Shared by
+ * Application Info's Answer Bank and, with the same design, HireLoop Auto
  * Apply's window. `own` is false on a draft the AI wrote that waits for the
  * student's review; `none` is a multi-select's "none of these" (answer []).
  */

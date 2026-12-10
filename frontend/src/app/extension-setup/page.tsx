@@ -9,31 +9,31 @@ import { EXTENSION_STEP_PATH } from "@/app/onboarding/applicant/steps";
 
 export const metadata: Metadata = {
   title: "Set Up the Extension",
-  description: "How to set up WorkIt's extension and account before your first autofill.",
+  description: "How to set up HireLoop's extension and account before your first autofill.",
 };
 
 const STEPS: { title: string; body: ReactNode }[] = [
   {
-    title: "Turn off other autofillers, and pin WorkIt",
-    body: "Turn off Simplify, Jobright, and similar tools — two autofillers can fight over the same field. Then pin WorkIt from the puzzle-piece icon beside your address bar.",
+    title: "Turn off other autofillers, and pin HireLoop",
+    body: "Turn off Simplify, Jobright, and similar tools — two autofillers can fight over the same field. Then pin HireLoop from the puzzle-piece icon beside your address bar.",
   },
   {
     title: "Create your free account and finish onboarding",
-    body: "Sign up with Google, LinkedIn, or email (confirm your email first if you used one), then WorkIt walks you through your résumé, school, and job preferences.",
+    body: "Sign up with Google, LinkedIn, or email (confirm your email first if you used one), then HireLoop walks you through your résumé, school, and job preferences.",
   },
   {
     title: "Add your experience",
-    body: "Open the Resumes page and add your work history and skills, so WorkIt has real detail to write into each application.",
+    body: "Open the Resumes page and add your work history and skills, so HireLoop has real detail to write into each application.",
   },
   {
     title: "Try the practice application, then go live",
-    body: "Onboarding ends with a safe practice run first. After that, open a real posting, click the WorkIt icon, press Autofill This Page, review every field, then press the hiring site's own Submit yourself.",
+    body: "Onboarding ends with a safe practice run first. After that, open a real posting, click the HireLoop icon, press Autofill This Page, review every field, then press the hiring site's own Submit yourself.",
   },
 ];
 
 /**
  * Reached right after a Chrome Web Store install (install.js's `installed`,
- * KAN-471/KAN-495) or on demand from the popup's "Set Up WorkIt" button,
+ * KAN-471/KAN-495) or on demand from the popup's "Set Up HireLoop" button,
  * signed in or not. Outside both the (seeker) and (landing) groups — same
  * tier as /connect/claude — since a just-installed student may not be
  * signed in yet, and this is instructional product UI, not a marketing
@@ -68,9 +68,9 @@ export default function ExtensionSetupPage() {
       <div className="w-full max-w-2xl">
         <Logo size="card" className="mx-auto" />
 
-        <h1 className="text-title text-ink mt-4 text-center">Thanks for Choosing WorkIt</h1>
+        <h1 className="text-title text-ink mt-4 text-center">Thanks for Choosing HireLoop</h1>
         <p className="text-body text-ink-muted mt-2 text-center">
-          We help make your job search easier and less stressful. Before WorkIt can start filling
+          We help make your job search easier and less stressful. Before HireLoop can start filling
           out applications for you, set up your browser with the steps below.
         </p>
 

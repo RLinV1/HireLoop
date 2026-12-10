@@ -274,7 +274,7 @@ async def _job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
 async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     '''
     the feed's job whose apply link is the page at `url` (the toolbar popup's
-    Save to WorkIt, KAN-401; the panel's Track on WorkIt, KAN-424), the same
+    Save to HireLoop, KAN-401; the panel's Track on HireLoop, KAN-424), the same
     link first, else the same Greenhouse job in any link form (KAN-526), else
     the same page without its scheme, www., query, fragment or trailing slash, in any
     case (KAN-542), but only when exactly one listed job has it; None otherwise

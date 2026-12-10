@@ -3,10 +3,10 @@
 import { applicantCall } from "@/lib/applicant-call";
 
 /**
- * The student's Claude as WorkIt sees it (GET and DELETE
+ * The student's Claude as HireLoop sees it (GET and DELETE
  * /applicants/{id}/connector): whether their Claude holds a live sign-in
- * to WorkIt, and Settings' Disconnect, which revokes every connector token
- * of theirs, so their Claude is refused at once until they add WorkIt
+ * to HireLoop, and Settings' Disconnect, which revokes every connector token
+ * of theirs, so their Claude is refused at once until they add HireLoop
  * again. Through applicantCall: identity from the session, never an
  * argument.
  */

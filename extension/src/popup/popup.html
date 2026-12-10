@@ -10,7 +10,7 @@
     <h1>Job Application Helper</h1>
 
     <section id="connect" hidden>
-      <p class="hint">Your self-hosted WorkIt API address (not the web app's).</p>
+      <p class="hint">Your self-hosted HireLoop API address (not the web app's).</p>
       <form id="connect-form">
         <label for="api-url">API address</label>
         <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
@@ -58,7 +58,7 @@
           <label for="claude-desktop">Claude Desktop: add to claude_desktop_config.json</label>
           <textarea id="claude-desktop" readonly rows="9"></textarea>
           <button type="button" data-copy="claude-desktop">Copy</button>
-          <p class="hint">Claude Desktop runs the bridge in your API container. Check its name with <kbd>docker ps</kbd> and change <kbd>workit-api-1</kbd> if it differs.</p>
+          <p class="hint">Claude Desktop runs the bridge in your API container. Check its name with <kbd>docker ps</kbd> and change <kbd>hireloop-api-1</kbd> if it differs.</p>
         </div>
       </details>
     </section>

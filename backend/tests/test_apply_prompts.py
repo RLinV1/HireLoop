@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's prompts built on the server (KAN-723, app/apply_prompts/):
+HireLoop Auto Apply's prompts built on the server (KAN-723, app/apply_prompts/):
 every kind builds a valid schema from sample data, a build reads only its
 own data, and each call is said as the applicant. No test checks a
 prompt's wording: the team reads a prompt when it changes it. The route
@@ -207,11 +207,11 @@ def test_a_generic_fill_option_cant_close_its_block():
 
 
 def test_the_plan_the_draft_and_the_editor_never_name_workit_or_its_tools():
-    # Twitch, 2026-11-26: its essays told of WorkIt's Fill engine, which says the application was automated.
+    # Twitch, 2026-11-26: its essays told of HireLoop's Fill engine, which says the application was automated.
     for key in (("essays.plan", 1), ("essays.write", 1), ("writing.edit", 1)):
-        assert "Never name WorkIt or any tool of it" in _built(key).system, key
-    assert "Also list every mention of WorkIt" in _built(("writing.check", 1)).system
-    assert _built(("essays.plan", 1)).system.index("Never name WorkIt") < _built(("essays.plan", 1)).system.index(
+        assert "Never name HireLoop or any tool of it" in _built(key).system, key
+    assert "Also list every mention of HireLoop" in _built(("writing.check", 1)).system
+    assert _built(("essays.plan", 1)).system.index("Never name HireLoop") < _built(("essays.plan", 1)).system.index(
         essays.TYPES_HEAD)
 
 

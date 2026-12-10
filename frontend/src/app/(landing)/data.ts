@@ -13,10 +13,10 @@ import { followedJob } from "./feature-data";
 import { PRICING_LIVE } from "./pricing/live";
 
 export const site = {
-  name: "WorkIt",
+  name: "HireLoop",
   // The footer's sign-off and the title on a link's preview. For students:
   // the site's two-sided pitch to recruiters went while the business side is
-  // hidden. **WorkIt sells quality, never volume** (the user's call,
+  // hidden. **HireLoop sells quality, never volume** (the user's call,
   // 2026-11-20): it takes the busywork of applying off the student so their
   // time goes into making each application better, since applying to more
   // jobs does not get anyone hired. Competitors sell mass "spam" applying;
@@ -60,10 +60,10 @@ export const site = {
 };
 
 export const hero = {
-  // The home hero's headline (2026-11-23, the team's call): what WorkIt
+  // The home hero's headline (2026-11-23, the team's call): what HireLoop
   // is, in a few seconds. It was `site.tagline`, "Your job search, without
-  // the busywork.", a feeling that left a new visitor asking whether WorkIt
-  // is an app, a job board or a service; What is WorkIt's "Your resume, your
+  // the busywork.", a feeling that left a new visitor asking whether HireLoop
+  // is an app, a job board or a service; What is HireLoop's "Your resume, your
   // job matches and every application, finally in one place." said what it
   // is, one section later, so the two merged here (the user's pick of three
   // options). Short, so it takes one or two lines at the display size; the
@@ -76,7 +76,7 @@ export const hero = {
   // through the pipeline in the tour's order, one chore a student knows per
   // step, starting on `rest`, auto apply, which with matching matters most;
   // with reduced motion it shows only `rest`. "By hand" carries the pain;
-  // each phrase is a step WorkIt takes over.
+  // each phrase is a step HireLoop takes over.
   lead: "Stop",
   phrases: [
     "rewriting resumes",
@@ -88,16 +88,16 @@ export const hero = {
   tail: "by hand.",
   // The promise, step by step, starting from what the student does first.
   // Auto apply fills the form and the student clicks Submit
-  // (autofiller_extension/CLAUDE.md), so it never says WorkIt applies or sends.
-  // It ends on why: the time WorkIt saves goes into each application's
+  // (autofiller_extension/CLAUDE.md), so it never says HireLoop applies or sends.
+  // It ends on why: the time HireLoop saves goes into each application's
   // quality, the headline's promise (the user's call, 2026-11-20). It opened
-  // "WorkIt learns your experience", which was vague and sounded like a
+  // "HireLoop learns your experience", which was vague and sounded like a
   // model training on the student (the copy review, 2026-11-20).
   // Since 2026-11-23 it names the steps and carries "busywork", the
   // tagline's word, once; "You click Submit." went with it, to keep the
   // first screen short: Auto Apply's section says who submits.
   subtitle:
-    "Tailor your resume, find the jobs that fit you and fill in applications, all in one app. WorkIt handles the busywork, so your time goes into making each application better.",
+    "Tailor your resume, find the jobs that fit you and fill in applications, all in one app. HireLoop handles the busywork, so your time goes into making each application better.",
 };
 
 /**
@@ -107,7 +107,7 @@ export const hero = {
  * volume (the rule on `site.tagline`), as the hero's line ends: time goes
  * into making each application better. The line is the user's pick of
  * three (2026-11-23); "Create a free account and add your experience once.
- * WorkIt takes the retyping from there." was here first and did not sound
+ * HireLoop takes the retyping from there." was here first and did not sound
  * right to them ("takes the retyping from there" is not a thing people
  * say). Its claims: an account is free (every account is on Free:
  * pricing/data.ts), and the experience and profile a student sets up are
@@ -119,24 +119,24 @@ export const getStarted = {
   subtitle: "Free to start. Set up once, then spend your time on the applications that matter.",
 };
 
-/** "That's why WorkIt exists" over the four pipeline cells (why-exists.tsx).
+/** "That's why HireLoop exists" over the four pipeline cells (why-exists.tsx).
  *  The product demo's placeholder line went with the placeholder
  *  (2026-11-23). The subtitle is the user's pick of three (2026-11-23): why
  *  one app and not four. It is a claim: the resumes, the matches and the
  *  filled forms all read the one experience bank and profile (What is
- *  WorkIt said "connected" for it, until that section went). */
+ *  HireLoop said "connected" for it, until that section went). */
 export const whyExists = {
-  title: "That’s why WorkIt exists",
+  title: "That’s why HireLoop exists",
   subtitle:
-    "Tell WorkIt about yourself once. Every step after that uses it, so nothing gets typed twice.",
+    "Tell HireLoop about yourself once. Every step after that uses it, so nothing gets typed twice.",
 };
 
 /**
  * The home page's description for search results and link previews
- * (page.tsx, the root layout): what WorkIt is, in other words than the
+ * (page.tsx, the root layout): what HireLoop is, in other words than the
  * hero's line, which a preview showed beside the hero's own words (the web
  * review, 2026-11-20). Each clause is a claim the app keeps; no promise of
- * replies or interviews. It opened "WorkIt is one place for your whole job
+ * replies or interviews. It opened "HireLoop is one place for your whole job
  * search", the features heading the user found off (2026-11-20).
  */
 export const homeDescription =
@@ -160,10 +160,10 @@ export const hiringSystemsSection = {
   // two it read as two words.
   title: "Straight from the hiring\u00a0systems companies use",
   subtitle:
-    "WorkIt reads each company’s own job board on these hiring systems, so every posting is fresh and links to the company’s own application.",
+    "HireLoop reads each company’s own job board on these hiring systems, so every posting is fresh and links to the company’s own application.",
   intake: "Company job boards",
   output: "Your Jobs page",
-  /** What WorkIt does to the stream, one line at a time under its mark. */
+  /** What HireLoop does to the stream, one line at a time under its mark. */
   steps: [
     "Sorting roles by level",
     "Reading pay, work style and visa",
@@ -175,7 +175,7 @@ export const hiringSystemsSection = {
 /**
  * The hiring systems the scraper reads company job boards from
  * (scraper/workit_scraper/providers/, PROVIDERS). Keep the two lists
- * the same: a name here is a claim that WorkIt reads it. Rippling, iCIMS,
+ * the same: a name here is a claim that HireLoop reads it. Rippling, iCIMS,
  * Oracle, SmartRecruiters, Eightfold, Pinpoint, JazzHR and Jobvite are read
  * but not listed yet: each needs its logo file and a stream below. `logo` is a file in public/hiring-systems/, from the
  * company's own site or its GitHub organization: Google's favicon host had only 16-32px copies of
@@ -221,7 +221,7 @@ export interface StreamPosting {
  * job board is on that hiring system in scraper/boards.csv. A posting with
  * a `card` is an internship, co-op or new-grad role in one of the
  * scraper's categories, so it is kept (docs/job-pipeline.md, 3.1); one
- * without is a senior role, dropped at WorkIt. The postings, facts and
+ * without is a senior role, dropped at HireLoop. The postings, facts and
  * scores are made up.
  */
 export const streams: Record<HiringSystemName, StreamPosting[]> = {
@@ -337,14 +337,14 @@ export const testimonial = {
  */
 export const faqs = [
   {
-    question: "What is WorkIt?",
+    question: "What is HireLoop?",
     // "On one board" went: the Applications board is archived and the list
     // is the default view (KAN-256).
     answer:
-      "WorkIt is a job search app for college students. It finds the internships and new-grad jobs that fit you, tailors your resume to each one, fills in the application, and keeps track of every job you save or apply to.",
+      "HireLoop is a job search app for college students. It finds the internships and new-grad jobs that fit you, tailors your resume to each one, fills in the application, and keeps track of every job you save or apply to.",
   },
   {
-    question: "Who is WorkIt for?",
+    question: "Who is HireLoop for?",
     answer:
       "Students and recent graduates applying for internships and entry-level roles, especially anyone sending a lot of applications and losing track of them.",
   },
@@ -354,9 +354,9 @@ export const faqs = [
       "Straight from company job boards on the hiring systems companies use, such as Greenhouse, Lever, Ashby and Workday. Every job posting links to the company's own application.",
   },
   {
-    question: "Does WorkIt apply without me?",
+    question: "Does HireLoop apply without me?",
     answer:
-      "No. WorkIt tailors your resume and the Chrome extension fills in the company's form, but you check every application and press Submit yourself.",
+      "No. HireLoop tailors your resume and the Chrome extension fills in the company's form, but you check every application and press Submit yourself.",
   },
   {
     question: "How much does it cost?",
@@ -365,7 +365,7 @@ export const faqs = [
   {
     question: "How do I get started?",
     answer:
-      "Sign up and upload a resume. WorkIt reads it into your experience bank and starts ranking jobs by how well you fit.",
+      "Sign up and upload a resume. HireLoop reads it into your experience bank and starts ranking jobs by how well you fit.",
   },
 ];
 
@@ -389,7 +389,7 @@ export const applicationsSection = {
  * two Good Matches, so the hero shows the range rather than one label
  * seven times; a percentage alone does not tell a student whether to apply
  * (the user's call). Intern, new-grad and co-op titles only, the roles
- * WorkIt keeps, at real employers whose company job boards the scraper
+ * HireLoop keeps, at real employers whose company job boards the scraper
  * reads (scraper/boards.csv; the names the stories and the hiring-systems
  * stream use). The scores are made up, as the stories' are; Stripe's is
  * the followed job's. A phone shows turns 0 and 4, so keep those Excellent.
@@ -411,7 +411,7 @@ export const heroFits: { title: string; company: string; domain: string; score: 
 
 /**
  * Applying as it is (problems.tsx, KAN-923), the page's why before its
- * how: what a job seeker goes through day to day, before WorkIt. The user
+ * how: what a job seeker goes through day to day, before HireLoop. The user
  * asked for the whole job application process, not one problem (an earlier
  * headline, "Many applications stop before a person reads them", sold
  * screening alone), with no numbers in the headline, and for any fact to
@@ -492,7 +492,7 @@ export const problems = {
       scene: "question",
       // The user's picks of five titles and six lines (2026-11-21): the
       // feeling, then the trade of time against quality, which is the
-      // site's own pitch (WorkIt sells quality, never volume). The line
+      // site's own pitch (HireLoop sells quality, never volume). The line
       // makes no claim about what an employer does with a rushed answer.
       // It was "Short answers that take forever" over "A few sentences
       // each, and you rewrite them for every company."
@@ -534,8 +534,8 @@ export const problems = {
 
 /**
  * The promises behind the product (control.tsx, KAN-923), the worry any
- * auto apply tool raises, answered as what WorkIt does rather than as a
- * warning. Each is a claim, tied to its source: WorkIt never submits and
+ * auto apply tool raises, answered as what HireLoop does rather than as a
+ * warning. Each is a claim, tied to its source: HireLoop never submits and
  * fills up to five forms at once, each in its own tab, from jobs the
  * student picked (Auto Apply's content file; autofiller_extension/CLAUDE.md);
  * Tailor drops any wording with a number or tool the student has not given
@@ -547,7 +547,7 @@ export const problems = {
  */
 export const control = {
   title: "You stay in control",
-  subtitle: "WorkIt works from what you’ve done and what you’ve written, never past it.",
+  subtitle: "HireLoop works from what you’ve done and what you’ve written, never past it.",
   /** The two promises no other section makes. "You click Submit, every
    *  time" and "Five at a time" went (the web review, 2026-11-20): Auto
    *  Apply's product section says both, and here they made a second pass at
@@ -561,7 +561,7 @@ export const control = {
     {
       scene: "words",
       title: "Your words win",
-      body: "Rewrite an answer in a form and WorkIt keeps your version for next time. It never writes over it.",
+      body: "Rewrite an answer in a form and HireLoop keeps your version for next time. It never writes over it.",
     },
   ],
 } as const;
@@ -628,7 +628,7 @@ export const journey = {
     {
       id: "resumes",
       title: "Build your resume",
-      body: "Start from the resume you have. WorkIt reads it into your experience bank.",
+      body: "Start from the resume you have. HireLoop reads it into your experience bank.",
       points: [
         "Upload your resume",
         "Generate a clean resume in one click",
@@ -661,7 +661,7 @@ export const journey = {
       body: "Every application on one tracker, with the resume you sent.",
       points: [
         "Mark it applied",
-        "WorkIt keeps the resume you sent",
+        "HireLoop keeps the resume you sent",
         "Move it along as you hear back",
       ],
     },

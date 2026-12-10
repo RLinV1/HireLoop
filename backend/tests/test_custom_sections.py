@@ -500,7 +500,7 @@ async def test_a_built_resume_prints_a_custom_section(student, database):
     section = (await client.post(f"{bank}/sections", json={"name": "Languages", "layout": "lines"})).json()
     await client.post(f"{bank}/entries", json={
         "section": "custom", "custom_section_id": section["id"], "title": "Languages", "bullets": ["Spanish"]})
-    await client.post(f"{bank}/entries", json={"section": "projects", "title": "WorkIt"})
+    await client.post(f"{bank}/entries", json={"section": "projects", "title": "HireLoop"})
 
     async with database() as session:
         resume = await built_resumes.generate(session, applicant_id)

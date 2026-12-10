@@ -1,4 +1,4 @@
-# Self-hosted WorkIt: the app and a minimal Supabase, no hosted services.
+# Self-hosted HireLoop: the app and a minimal Supabase, no hosted services.
 #
 #   sh selfhost/supabase/generate-keys.sh        # once: writes selfhost/.env
 #   docker compose -f selfhost/docker-compose.yml up -d --build
@@ -7,7 +7,7 @@
 # Sections:
 #   1. Supabase  (db, auth, storage, supabase gateway, mailpit, supabase-buckets)
 #                selfhost/supabase/README.md
-#   2. WorkIt    (migrate, api, web; ollama with --profile local-llm)
+#   2. HireLoop    (migrate, api, web; ollama with --profile local-llm)
 #                selfhost/README.md
 #
 # Inside this compose network the app reaches Supabase at
@@ -17,7 +17,7 @@
 # which is what the API checks (backend/app/security.py), so the API must use
 # exactly SUPABASE_URL=http://supabase:8000.
 
-name: workit
+name: hireloop
 
 services:
   ##########################################################################
@@ -98,7 +98,7 @@ services:
       GOTRUE_SMTP_USER: ${SMTP_USER:-}
       GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-noreply@localhost}
-      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-WorkIt}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-HireLoop}
       # Links to the web app's /auth/confirm (docs/auth.md, "Email templates")
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://supabase:8000/email-templates/confirmation.html
       GOTRUE_MAILER_TEMPLATES_RECOVERY: http://supabase:8000/email-templates/recovery.html
@@ -196,7 +196,7 @@ services:
       - 127.0.0.1:8025:8025
 
   ##########################################################################
-  # 2. WorkIt (migrate, api, web) and the optional local model (ollama)
+  # 2. HireLoop (migrate, api, web) and the optional local model (ollama)
   #
   # Settings come from selfhost/.env through the `environment:` lists below;
   # the repo root's .env is not read (none is in the images). Every app
@@ -208,7 +208,7 @@ services:
   # api starts only once it has succeeded; it runs again on every `up`, which
   # is how an upgrade migrates.
   migrate:
-    image: workit-api:${WORKIT_VERSION:-local}
+    image: hireloop-api:${HIRELOOP_VERSION:-local}
     build: &api-build
       context: ..
       dockerfile: selfhost/api.Dockerfile
@@ -232,7 +232,7 @@ services:
   # does, server-side, at API_URL. The host port is for debugging and the
   # browser extension (selfhost/README.md).
   api:
-    image: workit-api:${WORKIT_VERSION:-local}
+    image: hireloop-api:${HIRELOOP_VERSION:-local}
     build: *api-build
     restart: unless-stopped
     depends_on:
@@ -263,9 +263,13 @@ services:
       # if the API is reachable by people you don't trust.
       CONNECTOR_LOOPBACK_REDIRECTS: ${CONNECTOR_LOOPBACK_REDIRECTS:-true}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
-      WORKIT_ADMINS: ${WORKIT_ADMINS:-}
+      HIRELOOP_ADMINS: ${HIRELOOP_ADMINS:-}
       SES_FROM_EMAIL: ${SES_FROM_EMAIL:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
+      # Gmail notifications (docs/gmail-notifications.md). Empty key: off.
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       # The model (selfhost/README.md, "The AI model"). Unset: the bundled
       # Ollama (profile local-llm) with qwen3.5:4b.
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}
@@ -300,7 +304,7 @@ services:
   # skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
   # `docker compose ... stop jobs` stops refreshing.
   jobs:
-    image: workit-api:${WORKIT_VERSION:-local}
+    image: hireloop-api:${HIRELOOP_VERSION:-local}
     build: *api-build
     restart: unless-stopped
     command: [".venv/bin/python", "-m", "app.scripts.job_refresh"]
@@ -323,7 +327,7 @@ services:
   # The web app (frontend/, Next.js). NEXT_PUBLIC_* are build arguments:
   # change one in .env, then `docker compose ... up -d --build web`.
   web:
-    image: workit-web:${WORKIT_VERSION:-local}
+    image: hireloop-web:${HIRELOOP_VERSION:-local}
     build:
       context: ..
       dockerfile: selfhost/web.Dockerfile

@@ -64,7 +64,7 @@ export type NotificationItem = {
  * The time is worked out in render, which is safe because the seeker bell
  * fetches its items in an effect, after hydration.
  *
- * Shared with WorkIt Auto Apply's window (KAN-944, D36): a row's link is
+ * Shared with HireLoop Auto Apply's window (KAN-944, D36): a row's link is
  * `linkAs`, next/link's `Link` on the website
  * (components/notifications-menu.tsx), an anchor that opens the page in the
  * window.

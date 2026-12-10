@@ -109,7 +109,7 @@ async def test_a_style_card_built_in_one_chat_is_kept_for_the_next(folder):
     with ship_check.stub(folder, 1) as server:
         async with Client(server) as client:
             first = (await client.call_tool("get_next_application", {})).structured_content
-            # The copying check reads the samples, as WorkIt's save does.
+            # The copying check reads the samples, as HireLoop's save does.
             copied = await client.call_tool("save_answers", {"job_id": first["job_id"], "answers": [
                 {"name": "why", "answer": "I like building robots that find their own way through a maze.", "unsupported": [], "plan": PLAN}]})
 

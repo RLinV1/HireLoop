@@ -53,7 +53,7 @@ const SHOWN: Record<PracticeState, { label: string; tone: BadgeTone }> = {
 };
 
 /**
- * Onboarding's last step (KAN-378): a practice batch on two of WorkIt's own
+ * Onboarding's last step (KAN-378): a practice batch on two of HireLoop's own
  * practice forms (lib/practice-form), so the student sees batch apply's
  * whole flow before a real job posting. Start Practice (the footer's, in
  * ./onboarding-form) asks the extension to open them; each row then shows
@@ -74,7 +74,7 @@ export function PracticeStep({ states }: { states: Record<string, PracticeState>
         </span>
         <h2 className="text-title text-ink">You&apos;re Ready</h2>
         <p className="text-body text-ink-muted max-w-prose">
-          Real batches work the same way. Queue jobs from the Jobs page and start Auto Apply: WorkIt
+          Real batches work the same way. Queue jobs from the Jobs page and start Auto Apply: HireLoop
           fills the facts on each form, and you answer the written questions, review each tab and
           press Submit yourself.
         </p>
@@ -84,7 +84,7 @@ export function PracticeStep({ states }: { states: Record<string, PracticeState>
   return (
     <div className="flex flex-col gap-6">
       <ol className="text-body text-ink-muted flex list-decimal flex-col gap-2 pl-5">
-        <li>WorkIt opens each practice form in a tab beside this one and fills it.</li>
+        <li>HireLoop opens each practice form in a tab beside this one and fills it.</li>
         <li>
           A filled tab goes into the tab group named{" "}
           <strong className="text-ink font-semibold">Ready</strong>, or{" "}
@@ -94,7 +94,7 @@ export function PracticeStep({ states }: { states: Record<string, PracticeState>
         <li>Check each tab, answer what is left, and press the form&apos;s Submit.</li>
       </ol>
       <p className="text-body text-ink-meta">
-        These forms are WorkIt&apos;s own. Nothing you submit on them reaches an employer.
+        These forms are HireLoop&apos;s own. Nothing you submit on them reaches an employer.
       </p>
       <ul className="flex flex-col gap-3">
         {PRACTICE_JOBS.map((job) => {

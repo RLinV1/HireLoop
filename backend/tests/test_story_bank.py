@@ -1,4 +1,4 @@
-"""WorkIt Auto Apply's Story bank (W11, services/story_bank.py): built from what WorkIt holds, in the layout Apply's
+"""HireLoop Auto Apply's Story bank (W11, services/story_bank.py): built from what HireLoop holds, in the layout Apply's
 essays read (apply-agent/sample/story-bank.md). Apply's readers find the student's own writing by its "'s own essays"
 heading and a story by its section's heading and bullet."""
 

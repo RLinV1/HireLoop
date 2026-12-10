@@ -11,7 +11,7 @@
  *
  * The first point leads with making a resume (the user's picks,
  * 2026-11-21): "Start from scratch, or from your resume", then "Add what
- * you have done and WorkIt builds the resume. Already have one? Upload it
+ * you have done and HireLoop builds the resume. Already have one? Upload it
  * and skip the typing." A student with no resume starts on Experiences,
  * whose intake asks about their experience one thing at a time, and
  * Generate builds the first resume from it; an upload is read into the
@@ -45,7 +45,7 @@ const content: FeatureContent = {
   hero: {
     title: "The easiest way to make a resume for every job",
     subtitle:
-      "Put everything you have done in one experience bank, or upload the resume you have. WorkIt builds your resume from it and tailors a copy to each job posting you pick.",
+      "Put everything you have done in one experience bank, or upload the resume you have. HireLoop builds your resume from it and tailors a copy to each job posting you pick.",
   },
   animation: ResumeAnimation,
   sections: [
@@ -54,7 +54,7 @@ const content: FeatureContent = {
       // A page with a plus: making a resume (the user's pick from eight
       // icons of creation, 2026-11-21). It was a database, a technical mark.
       icon: FilePlusIcon,
-      body: "Add what you have done and WorkIt builds the resume. Already have one? Upload it and skip the typing.",
+      body: "Add what you have done and HireLoop builds the resume. Already have one? Upload it and skip the typing.",
       points: [
         "Start from the resume you already have",
         "Edit every entry in one place",
@@ -118,16 +118,16 @@ const content: FeatureContent = {
     title: "From your experience to a tailored resume",
     steps: [
       { title: "Fill your bank", body: "Upload a resume or add your experience yourself." },
-      { title: "Generate a resume", body: "WorkIt lays it out from your bank." },
+      { title: "Generate a resume", body: "HireLoop lays it out from your bank." },
       { title: "Tailor it", body: "Pick the keywords you have used for a job posting." },
-      { title: "Apply with it", body: "WorkIt keeps the resume you sent." },
+      { title: "Apply with it", body: "HireLoop keeps the resume you sent." },
     ],
   },
   faqs: [
     {
       question: "Do I need a resume to start?",
       answer:
-        "No. Add your entries yourself. If you upload a resume, WorkIt reads it into your bank.",
+        "No. Add your entries yourself. If you upload a resume, HireLoop reads it into your bank.",
     },
     {
       question: "Does tailoring make things up?",

@@ -17,8 +17,8 @@ import { useSpeechInput } from "./use-speech-input";
  * names itself through the props (who is thinking, what the box is for).
  *
  * ALL THREE ARE SCOUT. Intake and the editor assistant used to call
- * themselves "WorkIt", so a student met the same sparkle under two names;
- * WorkIt is the product and Scout its one assistant (KAN-259).
+ * themselves "HireLoop", so a student met the same sparkle under two names;
+ * HireLoop is the product and Scout its one assistant (KAN-259).
  */
 
 /** A bubble rises in as it arrives. The sender's corner is squared, the way

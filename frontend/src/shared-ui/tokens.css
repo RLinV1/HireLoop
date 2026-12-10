@@ -1,6 +1,6 @@
 /*
- * WorkIt's design tokens, one copy for both front ends (KAN-944, ./CLAUDE.md, ../../../docs/shared_ui.md step 1):
- * the website (src/app/globals.css) and WorkIt Auto Apply's window (apply-agent/window/src/theme.css) each @import
+ * HireLoop's design tokens, one copy for both front ends (KAN-944, ./CLAUDE.md, ../../../docs/shared_ui.md step 1):
+ * the website (src/app/globals.css) and HireLoop Auto Apply's window (apply-agent/window/src/theme.css) each @import
  * this file, so a colour, a radius, a shadow or a text size changes in both from this one line. It was the design
  * kit's block in globals.css, moved here whole with its notes; the window held a hand copy of 62 of its values.
  *
@@ -9,7 +9,7 @@
  */
 
 /* ---------------------------------------------------------------------------
- * WorkIt design kit
+ * HireLoop design kit
  *
  * Extracted from the KAN-43 login mockup. The source PNG renders 1:1 (rules and
  * borders land on exact single pixels, fills are flat), so mockup px == CSS px.
@@ -420,7 +420,7 @@
   --color-warning-deep: #a16207;
   /* A solid amber BUTTON with ink words (Tailwind's amber-400; ink on it is
    * about 10.5:1, ink on its hover, amber-500, about 8:1): the act a student
-   * must take to go on, WorkIt Auto Apply's Fix, Answer and Solve the Captcha
+   * must take to go on, HireLoop Auto Apply's Fix, Answer and Solve the Captcha
    * (2026-12-03). Ink on --color-warning-fill read as odd, white on
    * --color-warning-deep read as brown, a soft tint was the one button in a
    * row of filled ones that wasn't, and #facc15 was louder than the kit. */
@@ -540,7 +540,7 @@
    * white on the panel's white and read as one more line of the chat. Its
    * fill is the brand tint, the deepest lavender that keeps --color-ink-meta
    * ("Step 1 of 6") at AA: 4.76:1, where --color-rail-selected drops it to
-   * 4.47:1. The draft is a white card in the chat, under WorkIt's newest
+   * 4.47:1. The draft is a white card in the chat, under HireLoop's newest
    * line.
    *
    * A step chip is white with a --color-step-outline edge, dashed when its

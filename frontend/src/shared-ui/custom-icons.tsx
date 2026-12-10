@@ -2,7 +2,7 @@ import type { Icon, IconProps, IconWeight } from "@phosphor-icons/react";
 import { forwardRef, useId, type ReactNode } from "react";
 
 /**
- * Glyphs Phosphor does not have, drawn for WorkIt (KAN-350).
+ * Glyphs Phosphor does not have, drawn for HireLoop (KAN-350).
  *
  * Each one is a drop-in Phosphor icon: it takes Phosphor's props (`weight`,
  * `size`, `color`, `mirrored`, `alt`) and types as its `Icon`, so a list of

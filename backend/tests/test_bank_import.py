@@ -523,8 +523,8 @@ async def test_import_again_writes_into_the_bank_and_replaces_on_a_second_run(st
     assert first.isdisjoint(e["id"] for e in saved["entries"])
 
 
-GLUED = "Projects\nWorkIt  Jan 2026 - Present\n• Builtthe editor\n"
-SPACED = "Projects\nWorkIt  Jan 2026 - Present\n• Built the editor\n"
+GLUED = "Projects\nHireLoop  Jan 2026 - Present\n• Builtthe editor\n"
+SPACED = "Projects\nHireLoop  Jan 2026 - Present\n• Built the editor\n"
 
 
 def _file_says(monkeypatch, applicant_id, resume_id, said: str) -> None:
@@ -587,11 +587,11 @@ async def test_a_text_read_again_that_another_upload_has_keeps_no_hash(student, 
 async def test_without_a_resume_id_import_reads_the_default_resume_else_the_newest(student, database):
     client, applicant_id, bank = student
     older = await _seed_resume(database, applicant_id, RESUME_TEXT, minutes_ago=10)
-    newest = await _seed_resume(database, applicant_id, "Projects\nWorkIt  Jan 2026 - Present\n• Built it")
+    newest = await _seed_resume(database, applicant_id, "Projects\nHireLoop  Jan 2026 - Present\n• Built it")
 
     res = await client.post(f"{bank}/import", json={})
     assert res.json()["resume_id"] == str(newest)
-    assert [e["title"] for e in (await client.get(bank)).json()["entries"]] == ["WorkIt"]
+    assert [e["title"] for e in (await client.get(bank)).json()["entries"]] == ["HireLoop"]
 
     await _set_default(database, applicant_id, older)
     assert (await client.post(f"{bank}/import", json={})).json()["resume_id"] == str(older)
@@ -2019,7 +2019,7 @@ def test_real_resumes_keep_each_projects_stack_on_the_project():
     # The stack after a "|" and the stack on its own line under the name
     # (2026-11-09), both in the resume's spelling and order
     entries, _ = read(_fixture_text("word_pipe_layout.txt"))
-    assert _project(entries, "WorkIt").tools == [
+    assert _project(entries, "HireLoop").tools == [
         "Next.js", "Python", "FastAPI", "Supabase", "SQLAlchemy", "Alembic"]
     entries, _ = read(_fixture_text("google_docs_single_column.txt"))
     assert _project(entries, "pulp101.com (Pulp)").tools == [

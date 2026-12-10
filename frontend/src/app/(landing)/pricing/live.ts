@@ -1,6 +1,6 @@
 /**
  * Whether the Pricing page is shown (KAN-1044). Hidden for now (the user's
- * call, 2026-12-08): WorkIt has no billing yet, so every account is on Free,
+ * call, 2026-12-08): HireLoop has no billing yet, so every account is on Free,
  * and the page sold plans nobody could buy (./data.ts, `PAID_PLANS_ON_SALE`).
  *
  * Off, it hides every way to the page: the header's Pricing link, in the bar

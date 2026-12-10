@@ -8,7 +8,7 @@ import { AXES } from "./city-model";
 /**
  * The sorting line's drawing, on the hero city's isometric axes (`AXES`), so
  * the section reads as part of that city: a raised belt runs up to the right,
- * from the hiring systems' docks, through WorkIt's gate, to the Jobs page
+ * from the hiring systems' docks, through HireLoop's gate, to the Jobs page
  * cards. A point on it is (u, d, z): `u` along the belt, `d` across it towards
  * the viewer and `z` up, all in px.
  *
@@ -92,7 +92,7 @@ export function lineFor(w: number, h: number, docks: number) {
     ring: { x: w * 0.76, y: h * 0.45, r: Math.min(w * 0.2, h * 0.31, 190) },
     /** Where each coin rests: stood on its dock. */
     coins: dockU.map((u) => at(u, -DOCK_D, DOCK_TOP + (COIN * coinScale) / 2)),
-    /** The gate's beam, where WorkIt's mark sits. */
+    /** The gate's beam, where HireLoop's mark sits. */
     mark: at(gateU, 0, GATE_H + 46),
     /** By the belt, left of the gate: the status sign's top middle. */
     sign: { x: at(gateU).x - 100, y: at(gateU).y + 93 },
@@ -368,7 +368,7 @@ const PARCEL_H = 15;
 
 /**
  * A posting on the belt, as a box. Its lid takes the gate's verdict: violet
- * for a role WorkIt keeps, red for one it drops (`kept`, `dropped`, each 0 to
+ * for a role HireLoop keeps, red for one it drops (`kept`, `dropped`, each 0 to
  * 1).
  */
 export function Parcel({

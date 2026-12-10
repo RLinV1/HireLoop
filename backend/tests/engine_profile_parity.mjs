@@ -1,4 +1,4 @@
-// The WorkIt extension's own engineProfile and enginePolicies (src/background/engine.js) for each student in a JSON
+// The HireLoop extension's own engineProfile and enginePolicies (src/background/engine.js) for each student in a JSON
 // file, printed as JSON, for tests/test_engine_profile.py to compare with services/engine_profile.py.
 // node engine_profile_parity.mjs <autofiller_extension folder> <students.json> <today, YYYY-MM-DD>
 import { readFileSync } from "node:fs";

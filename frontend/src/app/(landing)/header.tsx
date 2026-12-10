@@ -35,7 +35,7 @@ import { SessionSwap } from "./session-swap";
  * since 2026-12-08), Download (the Mac app's
  * page, KAN-922, public before the build too: it says Coming soon until
  * then), then Log in and Get started,
- * or one "Open WorkIt" for a signed-in visitor (KAN-581), from the first
+ * or one "Open HireLoop" for a signed-in visitor (KAN-581), from the first
  * paint (session-swap.tsx, KAN-743).
  *
  * The site's Applicant / Company switcher is left out while the business side
@@ -129,7 +129,7 @@ export function Header() {
                   </div>
                 </>
               }
-              signedIn={<OpenWorkIt className="pl-3 sm:pl-4" />}
+              signedIn={<OpenHireLoop className="pl-3 sm:pl-4" />}
             />
             <button
               type="button"
@@ -193,7 +193,7 @@ export function Header() {
               </SecondaryButton>
             </>
           }
-          signedIn={<OpenWorkIt size="lg" className="mt-4 w-full" />}
+          signedIn={<OpenHireLoop size="lg" className="mt-4 w-full" />}
         />
       </MobileMenu>
     </FloatingHeader>
@@ -211,10 +211,10 @@ type MenuItem = Pick<Feature, "href" | "name" | "icon" | "glow"> &
  * started: /go-home sends each account to its own home. No prefetch, since
  * that route reads the session.
  */
-function OpenWorkIt({ size, className }: { size?: "lg"; className: string }) {
+function OpenHireLoop({ size, className }: { size?: "lg"; className: string }) {
   return (
     <PrimaryButton href="/go-home" prefetch={false} size={size} className={className}>
-      Open WorkIt
+      Open HireLoop
     </PrimaryButton>
   );
 }

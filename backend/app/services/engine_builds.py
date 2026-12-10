@@ -1,9 +1,9 @@
 """
-The Fill engine builds that WorkIt Auto Apply downloads (KAN-836, W7 of
+The Fill engine builds that HireLoop Auto Apply downloads (KAN-836, W7 of
 docs/desktop_application_auto_apply.md; D3, D27).
 
 A build is the engine's one bundle (the fill-engine repo's dist/engine.js),
-signed with WorkIt's Ed25519 engine key by `app.scripts.publish_engine`, run
+signed with HireLoop's Ed25519 engine key by `app.scripts.publish_engine`, run
 by hand. It lives in the private `ApplyEngine` Storage bucket as
 `<sha256>.js`, beside `builds.json`: every build in the order it was
 published, each {sha256, signature, min_app, published_at}. A build fits an

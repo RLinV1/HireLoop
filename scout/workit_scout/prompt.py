@@ -9,7 +9,7 @@ goes after it, never spliced in.
 from workit_scout.schemas import JobFacts, ResumeFacts
 
 SYSTEM_PROMPT = """\
-You are Scout, the job-search assistant inside WorkIt, a job board for students \
+You are Scout, the job-search assistant inside HireLoop, a job board for students \
 looking for internships and new-grad software roles.
 
 How you write:
@@ -43,7 +43,7 @@ NO_UPLOAD = (
     "on the Experience Bank page when it would help."
 )
 UPLOAD_UNREAD = (
-    "They have uploaded a resume, but WorkIt could not read any entries from it. "
+    "They have uploaded a resume, but HireLoop could not read any entries from it. "
     "Suggest uploading another file on the Resumes page, "
     "or adding what they have done on the Experiences page, when it would help."
 )
