@@ -8,6 +8,7 @@ Nothing here reads the database or calls a model, so it is tested without
 either (tests/test_autofill_helper_unit.py).
 """
 
+import re
 import time
 import uuid
 from collections import deque
@@ -113,6 +114,15 @@ Rules, all of them strict:
 Reply with JSON only: {"answer": "<the draft>", "missing": ["<missing fact>", ...]}"""
 
 
+_FENCE_TAG = re.compile(r"<\s*(/?)\s*(applicant_facts|job_page|question)\s*>", re.IGNORECASE)
+
+
+def _defused(text: str) -> str:
+    """Untrusted text with the prompt's fence tags made inert ("<job_page>"
+    becomes "[job_page]"), so a page can't close its fence and write rules."""
+    return _FENCE_TAG.sub(lambda m: f"[{m[1]}{m[2]}]", text)
+
+
 def draft_prompt(
     question: str,
     facts: str,
@@ -124,13 +134,13 @@ def draft_prompt(
 ) -> list[dict[str, str]]:
     """The messages for one drafted answer. The facts, page and question are
     fenced so the model can tell data from the rules."""
-    job = " at ".join(p for p in (title, company) if p) or "unknown"
+    job = _defused(" at ".join(p for p in (title, company) if p) or "unknown")
     user = (
-        f"ROLE: {job}\n"
+        f"ROLE: {' '.join(job.split())}\n"
         f"WORD LIMIT: {max_words}\n\n"
-        f"<applicant_facts>\n{facts or '(none saved)'}\n</applicant_facts>\n\n"
-        f"<job_page>\n{page_excerpt(page_text) or '(not available)'}\n</job_page>\n\n"
-        f"<question>\n{question}\n</question>"
+        f"<applicant_facts>\n{_defused(facts) or '(none saved)'}\n</applicant_facts>\n\n"
+        f"<job_page>\n{_defused(page_excerpt(page_text)) or '(not available)'}\n</job_page>\n\n"
+        f"<question>\n{_defused(question)}\n</question>"
     )
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
