@@ -20,10 +20,9 @@ from mcp.shared.auth import OAuthClientInformationFull
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.connector.oauth import SCOPE, _hash, _now
+from app.connector.oauth import PERSONAL_CLIENT, SCOPE, _hash, _now
 from app.models.connector import Connector_Client, Connector_Token
 
-PERSONAL_CLIENT = "hireloop-personal-token"
 PERSONAL_TTL = datetime.timedelta(days=365)
 PREFIX = "hl_"
 

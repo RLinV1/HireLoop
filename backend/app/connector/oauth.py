@@ -26,13 +26,14 @@ from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
     AuthorizationParams,
+    AuthorizeError,
     RefreshToken,
     RegistrationError,
     TokenError,
     construct_redirect_uri,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -45,6 +46,11 @@ REQUEST_TTL = datetime.timedelta(minutes=10)
 ACCESS_TTL = datetime.timedelta(hours=1)
 # A student connects once; Claude refreshes, rotating both tokens.
 REFRESH_TTL = datetime.timedelta(days=90)
+# The client that owns personal hl_ tokens (connector/personal.py). It is
+# never part of the OAuth sign-in: /authorize refuses it.
+PERSONAL_CLIENT = "hireloop-personal-token"
+# /register is open, so it is capped: one row per call is otherwise unbounded.
+MAX_CLIENTS = 200
 
 
 # Where Claude's apps take the code back (claude.com/docs/connectors/building/
@@ -87,6 +93,8 @@ class Provider:
     """The MCP SDK's OAuthAuthorizationServerProvider, on Postgres."""
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
+        if client_id == PERSONAL_CLIENT:
+            return None
         async with get_sessionmaker()() as db:
             info = await db.scalar(select(Connector_Client.info).where(Connector_Client.client_id == client_id))
         return OAuthClientInformationFull.model_validate(info) if info else None
@@ -99,11 +107,21 @@ class Provider:
                 error_description=f"HireLoop signs in Claude only; not a Claude callback: {', '.join(bad) or 'none'}.",
             )
         async with get_sessionmaker()() as db:
+            count = await db.scalar(
+                select(func.count()).select_from(Connector_Client).where(Connector_Client.client_id != PERSONAL_CLIENT)
+            )
+            if (count or 0) >= MAX_CLIENTS:
+                raise RegistrationError(
+                    error="invalid_client_metadata",
+                    error_description="Too many clients are registered with this HireLoop server.",
+                )
             db.add(Connector_Client(client_id=client_info.client_id, info=client_info.model_dump(mode="json")))
             await db.commit()
 
     async def authorize(self, client: OAuthClientInformationFull, params: AuthorizationParams) -> str:
         """Keeps the sign-in and sends the browser to the consent page."""
+        if client.client_id == PERSONAL_CLIENT:
+            raise AuthorizeError(error="unauthorized_client", error_description="This client only owns personal tokens.")
         async with get_sessionmaker()() as db:
             # Sign-ins nobody finished go here, rather than on a schedule.
             await db.execute(delete(Connector_Request).where(Connector_Request.expires_at < _now()))
@@ -272,7 +290,12 @@ async def asker(db: AsyncSession, request_id: uuid.UUID) -> tuple[str, str]:
     request = await _pending(db, request_id)
     info = await db.scalar(select(Connector_Client.info).where(Connector_Client.client_id == request.client_id))
     params = AuthorizationParams.model_validate(request.params)
-    return (info or {}).get("client_name") or "An MCP client", urlsplit(str(params.redirect_uri)).hostname or ""
+    host = urlsplit(str(params.redirect_uri)).hostname or ""
+    name = (info or {}).get("client_name") or "An MCP client"
+    if host not in ("claude.ai", "claude.com"):
+        # Anyone can register any name; only Claude's own hosts are trusted.
+        name += " (name chosen by the app)"
+    return name, host
 
 
 async def approve(db: AsyncSession, request_id: uuid.UUID, applicant_id: uuid.UUID) -> str:
