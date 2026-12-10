@@ -146,6 +146,8 @@ of its files. When you learn something the hard way, write it into the nearest
   the experience bank, the resume builder and what each application sent.
   Read the matching one before you change that feature.
 - `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
+- `docs/ai-models.md`: Settings > AI Models, the local model picker and the
+  shared model setting every AI feature reads.
 - `docs/gmail-notifications.md`: notification emails from each user's own
   Gmail.
 - `docs/email_tracker.md`: application stages, events and the planned Gmail

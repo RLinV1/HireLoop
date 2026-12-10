@@ -208,13 +208,13 @@ A short numbered guide to load and pin HireLoop's Chrome extension (`extension/`
 
 ## Settings (`/settings`)
 
-- **Settings is always a modal** with five sections, each with its own address: `/settings/personal`, `preferences`, `notifications`, `integrations`, `security`. Bare `/settings` opens Personal Details.
+- **Settings is always a modal** with six sections, each with its own address: `/settings/personal`, `preferences`, `notifications`, `integrations`, `ai`, `security`. Bare `/settings` opens Personal Details.
 - From the account menu it opens over the current page (`(seeker)/@modal/(.)settings`, an intercepting route) and closing goes back. A hard load opens it over Home. Escape, the close button and a click outside close it.
 - The modal opens before its sections have read: Personal Details and Job Preferences stream in their own `<Suspense>`. There is no `loading.tsx` for the modal, since one drew a second modal and backdrop.
 - **Every section is drawn when the modal opens and stays mounted** (`settings/sections.tsx`), so switching is instant and an unsaved edit survives a visit to another section. The nav moves the address with `history.replaceState`, so one Back leaves the modal.
 - Unsaved edits are guarded. **Save and Discard** sit in a bar pinned to the foot of what scrolls.
 - The dialog's title, Settings, is the h2 and each card's title is an h3.
-- **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection. **Security**: password and account.
+- **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection. **AI Models** (`settings/ai/`, actions in `lib/ai-actions.ts`, design `../../docs/ai-models.md`): who writes answers and cover letters (Local Model or My Claude), short suggestions on which to use, Ollama's state, installed models with Use, the recommended list by hardware tier with Download and live progress, any other Ollama model by name, and Claude's MCP token with the Claude Code and Claude Desktop setups. The extension popup links here. **Security**: password and account.
 
 ## Company screens (`/company/*`)
 

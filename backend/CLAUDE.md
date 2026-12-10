@@ -76,7 +76,8 @@ docstring of each field says what breaks without it. Rules:
   In Compose the API reaches Supabase at `http://supabase:8000`, which no
   browser can open, so `app/services/public_urls.py` rewrites every signed
   Storage link (avatars, resumes) to this address.
-- **The model:** `SCOUT_*` settings, read by `workit_scout` (below).
+- **The model:** `SCOUT_*` settings, read by `workit_scout` (below), and
+  `OLLAMA_URL` (Ollama's own address for Settings > AI Models).
 - **AI limits:** `AI_*` settings (below).
 - **Admins:** `HIRELOOP_ADMINS` (the old name `WORKIT_ADMINS` still works), a comma-separated list of emails or account
   ids. Unset means nobody is an admin. There is no admin role in the
@@ -272,6 +273,16 @@ what the account may do. It never hashes a password or signs a token. Read
   chain in `SCOUT_ENDPOINTS` (and `_LARGE`, `_SMALL`) as one line of JSON.
   The Compose default is the bundled Ollama (`--profile local-llm`). Format
   and fallback rules: `../scout/CLAUDE.md`.
+- **The local model is one stack-wide setting** (`services/local_models.py`,
+  table `ai_settings`, migration `a7c3e9f1b2d4`, `../docs/ai-models.md`).
+  Settings > AI Models saves it; `models.py` puts it on every endpoint that
+  is the stack's Ollama (`OLLAMA_URL`, else the chain's port-11434
+  endpoint), so it takes effect on the next request with no restart. A
+  hosted endpoint is never changed. The `jobs` service reads the same row
+  unless `JOBS_OLLAMA_MODEL` is set. **A feature never hardcodes a model
+  name**: to suggest one, read `local_models.RECOMMENDED` / `recommended_for`.
+  The chosen model and download progress live in the one uvicorn worker's
+  memory; more workers would each need a restart to see a change.
 - **Daily caps** go through `app/services/usage.py`. A route calls `uses_left`
   before the model call (429 at 0) and `count_use` only after it succeeds, so
   a failed call costs nothing. `count_use` flushes and never commits; the

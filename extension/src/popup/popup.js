@@ -50,11 +50,16 @@ function draw(status) {
     } catch {
       web = null;
     }
+    const ai = $("ai-link");
     if (web && (web.protocol === "https:" || web.protocol === "http:")) {
       link.href = new URL("/profile", web).href;
       link.hidden = false;
+      // Settings > AI Models: the local model and the Claude setup.
+      ai.href = new URL("/settings/ai", web).href;
+      ai.hidden = false;
     } else {
       link.hidden = true;
+      ai.hidden = true;
     }
     show("ready");
   }

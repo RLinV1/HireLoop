@@ -1,0 +1,550 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { RadioRow } from "@/components/ui/radio-row";
+import { TextField } from "@/components/ui/text-field";
+import {
+  chooseLocalModel,
+  getAISettings,
+  getModelDownloads,
+  makeClaudeToken,
+  revokeClaudeToken,
+  setWriter,
+  startModelDownload,
+  type AISettings,
+  type PullStatus,
+  type RecommendedModel,
+  type Writer,
+} from "@/lib/ai-actions";
+
+import { formatBytes, needsLine, suggestModel } from "./suggest";
+
+const TIERS = [
+  { key: "light", title: "Light", line: "Any laptop with 8 GB of memory." },
+  { key: "standard", title: "Standard", line: "16 GB of memory, or a graphics card with 8 GB." },
+  { key: "strong", title: "Strong", line: "A 24 GB graphics card or a Mac with 32 GB or more." },
+] as const;
+
+const USES: Record<string, string> = {
+  keywords: "job keywords",
+  resume_reading: "resume reading",
+  ats_score: "ATS score",
+  answers: "written answers",
+  cover_letters: "cover letters",
+  scout: "Scout",
+};
+
+// The API container's name in the Compose stack (project `hireloop`); the
+// extension popup uses the same one (extension/src/popup/popup.js).
+const CONTAINER = "hireloop-api-1";
+
+/**
+ * Settings > AI Models, the part that changes: the writer choice, the local
+ * model list with downloads, and the Claude token. Downloads run in Ollama;
+ * this polls their progress every 1.5 s while one is running and reads the
+ * whole page again when one finishes, so a new model shows as installed.
+ */
+export function AICard({ initial }: { initial: AISettings }) {
+  const [state, setState] = useState(initial);
+  const [pulls, setPulls] = useState<PullStatus[]>(initial.pulls);
+  const [error, setError] = useState<string | null>(null);
+  const [custom, setCustom] = useState("");
+  const [token, setToken] = useState<{ token: string; mcp_url: string } | null>(null);
+  const [pending, start] = useTransition();
+
+  const running = pulls.some((p) => !p.done);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(async () => {
+      const { data } = await getModelDownloads();
+      if (!data) return;
+      setPulls(data);
+      if (data.every((p) => p.done)) {
+        const fresh = await getAISettings();
+        if (fresh.data) setState(fresh.data);
+      }
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  const { local, claude } = state;
+  const suggested = suggestModel(state.recommended, local.server_memory_gb);
+
+  function refresh() {
+    return getAISettings().then(({ data, error }) => {
+      if (data) {
+        setState(data);
+        setPulls(data.pulls);
+      } else setError(error);
+    });
+  }
+
+  function pickWriter(writer: Writer) {
+    setError(null);
+    const before = state.writer;
+    setState({ ...state, writer });
+    start(async () => {
+      const { error } = await setWriter(writer);
+      if (error) {
+        setState((s) => ({ ...s, writer: before }));
+        setError(error);
+      }
+    });
+  }
+
+  function use(model: string | null) {
+    setError(null);
+    start(async () => {
+      const { error } = await chooseLocalModel(model);
+      if (error) return setError(error);
+      await refresh();
+    });
+  }
+
+  function download(model: string) {
+    setError(null);
+    start(async () => {
+      const { data, error } = await startModelDownload(model);
+      if (error || !data) return setError(error ?? "The download did not start.");
+      setPulls((list) => [...list.filter((p) => p.model !== model), data]);
+    });
+  }
+
+  function newToken() {
+    setError(null);
+    start(async () => {
+      const { data, error } = await makeClaudeToken();
+      if (error || !data) return setError(error ?? "Could not make a token.");
+      setToken({ token: data.token, mcp_url: data.mcp_url });
+      setState((s) => ({
+        ...s,
+        claude: { ...s.claude, has_token: true, expires_at: data.expires_at },
+      }));
+    });
+  }
+
+  function revoke() {
+    setError(null);
+    start(async () => {
+      const { error } = await revokeClaudeToken();
+      if (error) return setError(error);
+      setToken(null);
+      setState((s) => ({ ...s, claude: { ...s.claude, has_token: false, expires_at: null } }));
+    });
+  }
+
+  const installedNames = local.installed.map((m) => m.name);
+  const isActive = (name: string) => sameModel(local.active_model, name);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {error && (
+        <p role="alert" className="bg-danger-tint text-ink rounded-control text-body px-4 py-3">
+          {error}
+        </p>
+      )}
+
+      {/* Who writes */}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-label text-ink mb-2 font-semibold">
+          Who Writes Your Answers and Cover Letters
+        </legend>
+        <RadioRow
+          name="writer"
+          checked={state.writer === "local"}
+          onChange={() => pickWriter("local")}
+          disabled={pending}
+        >
+          <span className="font-semibold">Local Model (Ollama)</span>
+          <span className="text-note text-ink-meta block">
+            Private and automatic: nothing leaves your computer. Quality depends on your hardware.
+          </span>
+        </RadioRow>
+        <RadioRow
+          name="writer"
+          checked={state.writer === "claude"}
+          onChange={() => pickWriter("claude")}
+          disabled={pending}
+        >
+          <span className="font-semibold">My Claude (MCP)</span>
+          <span className="text-note text-ink-meta block">
+            The best writing, on your own Claude plan. Claude Desktop or Claude Code must be open,
+            and you press Ask Claude in the extension.
+          </span>
+        </RadioRow>
+        <div className="bg-brand-tint/60 rounded-control text-body text-ink px-4 py-3">
+          <p className="font-semibold">Which should I use?</p>
+          <ul className="text-note mt-1 list-disc pl-5">
+            <li>
+              Have a Claude plan? Use <b>My Claude</b> for answers and cover letters, and keep a
+              small local model for everything else.
+            </li>
+            <li>
+              Want it all private and hands-off? Use the <b>Local Model</b>
+              {suggested ? (
+                <>
+                  : <b>{suggested.label}</b> suits{" "}
+                  {local.server_memory_gb
+                    ? `this computer (${Math.round(local.server_memory_gb)} GB)`
+                    : "most laptops"}
+                </>
+              ) : null}
+              .
+            </li>
+            <li>
+              Resume reading, job keywords, the ATS score and Scout run on your server, so they
+              always use the local model.
+            </li>
+          </ul>
+        </div>
+      </fieldset>
+
+      {/* Local model */}
+      <section aria-labelledby="ai-local" className="flex flex-col gap-3">
+        <div>
+          <h4 id="ai-local" className="text-label text-ink font-semibold">
+            Local Model
+          </h4>
+          <p className="text-note text-ink-meta">
+            {local.reachable ? (
+              <>
+                Ollama {local.version ? `${local.version} ` : ""}is running at {local.ollama_url}.
+                {local.active_model ? (
+                  <>
+                    {" "}
+                    In use: <b className="text-ink">{local.active_model}</b>
+                    {local.chosen_model ? "" : " (the stack's default)"}.
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <>
+                Ollama is not running at {local.ollama_url}. Start it with{" "}
+                <code>docker compose -f selfhost/docker-compose.yml --profile local-llm up -d</code>
+                , or install it from ollama.com and set OLLAMA_URL.
+              </>
+            )}
+          </p>
+          {!local.in_use && (
+            <p className="text-note text-warning mt-1">
+              Your stack sends AI features to {local.hosted.join(", ") || "a hosted model"}, so a
+              local model picked here is not used. Clear SCOUT_BASE_URL and SCOUT_ENDPOINTS in
+              selfhost/.env to use Ollama.
+            </p>
+          )}
+        </div>
+
+        {local.installed.length > 0 && (
+          <div>
+            <p className="text-label text-ink mb-1 font-semibold">Installed</p>
+            <ul className="divide-border-subtle flex flex-col divide-y">
+              {local.installed.map((m) => (
+                <li key={m.name} className="flex items-center gap-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-body text-ink font-semibold">{m.name}</p>
+                    <p className="text-note text-ink-meta">
+                      {[m.parameter_size, m.quantization, formatBytes(m.size_bytes)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  {isActive(m.name) ? (
+                    <Badge tone="positive">In Use</Badge>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={pending || !local.in_use}
+                      onClick={() => use(m.name)}
+                    >
+                      Use
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {local.chosen_model && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-1"
+                disabled={pending}
+                onClick={() => use(null)}
+              >
+                Go Back to the Stack&apos;s Default
+              </Button>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-4">
+          <p className="text-label text-ink font-semibold">Recommended</p>
+          {TIERS.map((tier) => (
+            <div key={tier.key}>
+              <p className="text-note text-ink-meta mb-1">
+                <b className="text-ink">{tier.title}</b>: {tier.line}
+              </p>
+              <ul className="divide-border-subtle flex flex-col divide-y">
+                {state.recommended
+                  .filter((m) => m.tier === tier.key)
+                  .map((m) => (
+                    <ModelRow
+                      key={m.name}
+                      model={m}
+                      installed={installedNames.some((n) => sameModel(n, m.name))}
+                      active={isActive(m.name)}
+                      suggested={suggested?.name === m.name}
+                      fits={
+                        local.server_memory_gb == null
+                          ? null
+                          : m.min_ram_gb <= local.server_memory_gb
+                      }
+                      pull={pulls.find((p) => p.model === m.name)}
+                      disabled={pending || !local.reachable}
+                      canUse={local.in_use}
+                      onDownload={() => download(m.name)}
+                      onUse={() => use(m.name)}
+                    />
+                  ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (custom.trim()) download(custom.trim());
+            setCustom("");
+          }}
+        >
+          <div className="flex-1">
+            <TextField
+              id="ai-custom-model"
+              label="Another Model"
+              placeholder="Any name from ollama.com/library, like phi4:14b"
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            size="sm"
+            disabled={pending || !local.reachable || !custom.trim()}
+          >
+            Download
+          </Button>
+        </form>
+        {pulls
+          .filter((p) => !state.recommended.some((m) => m.name === p.model))
+          .map((p) => (
+            <PullLine key={p.model} pull={p} />
+          ))}
+      </section>
+
+      {/* Claude */}
+      <section aria-labelledby="ai-claude" className="flex flex-col gap-3">
+        <div>
+          <h4 id="ai-claude" className="text-label text-ink flex items-center gap-2 font-semibold">
+            Claude Through MCP
+            {claude.has_token && <Badge tone="positive">Token Active</Badge>}
+          </h4>
+          <p className="text-note text-ink-meta">
+            Your own Claude app connects to HireLoop&apos;s MCP server at {claude.mcp_url}. It reads
+            your profile and the questions you send with Ask Claude, then saves answers and cover
+            letters back. No API key: it uses your Claude plan.
+          </p>
+        </div>
+        <ol className="text-note text-ink list-decimal pl-5">
+          <li>Make a token below. It is shown once.</li>
+          <li>
+            Claude Code: run the command in a terminal. Claude Desktop: paste the config into
+            claude_desktop_config.json and restart it.
+          </li>
+          <li>
+            On an application, press <b>Ask Claude</b> in the extension&apos;s panel, then tell
+            Claude &quot;Answer my HireLoop questions&quot;.
+          </li>
+        </ol>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" disabled={pending} onClick={newToken}>
+            {claude.has_token ? "Make a New Token" : "Make a Token"}
+          </Button>
+          {claude.has_token && (
+            <Button variant="ghost" size="sm" disabled={pending} onClick={revoke}>
+              Revoke Token
+            </Button>
+          )}
+        </div>
+        {claude.has_token && claude.expires_at && !token && (
+          <p className="text-note text-ink-meta">
+            A token is active until {new Date(claude.expires_at).toLocaleDateString()}.
+          </p>
+        )}
+        {token && (
+          <div className="flex flex-col gap-3">
+            <p className="text-note text-warning">
+              Copy what you need now. Making a new token stops this one.
+            </p>
+            <CopyBlock
+              label="Claude Code: run in a terminal"
+              text={`claude mcp add --transport http hireloop ${token.mcp_url} --header "Authorization: Bearer ${token.token}"`}
+            />
+            <CopyBlock
+              label="Claude Desktop: add to claude_desktop_config.json"
+              text={JSON.stringify(
+                {
+                  mcpServers: {
+                    hireloop: {
+                      command: "docker",
+                      args: [
+                        "exec",
+                        "-i",
+                        "-e",
+                        `HIRELOOP_TOKEN=${token.token}`,
+                        CONTAINER,
+                        ".venv/bin/python",
+                        "-m",
+                        "app.connector.stdio",
+                      ],
+                    },
+                  },
+                },
+                null,
+                2,
+              )}
+            />
+            <p className="text-note text-ink-meta">
+              Claude Desktop runs a bridge in your API container. Check its name with docker ps and
+              change {CONTAINER} if it differs.
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function sameModel(a: string | null, b: string): boolean {
+  if (!a) return false;
+  const norm = (n: string) => (n.includes(":") ? n : `${n}:latest`);
+  return norm(a) === norm(b);
+}
+
+function ModelRow({
+  model,
+  installed,
+  active,
+  suggested,
+  fits,
+  pull,
+  disabled,
+  canUse,
+  onDownload,
+  onUse,
+}: {
+  model: RecommendedModel;
+  installed: boolean;
+  active: boolean;
+  suggested: boolean;
+  fits: boolean | null;
+  pull: PullStatus | undefined;
+  disabled: boolean;
+  canUse: boolean;
+  onDownload: () => void;
+  onUse: () => void;
+}) {
+  const downloading = pull != null && !pull.done;
+  return (
+    <li className="flex flex-col gap-1 py-2">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-body text-ink flex flex-wrap items-center gap-2 font-semibold">
+            {model.label}
+            <span className="text-note text-ink-meta font-normal">{model.name}</span>
+            {suggested && <Badge tone="brand">Suggested</Badge>}
+            {fits === false && <Badge tone="warning">Needs More Memory</Badge>}
+          </p>
+          <p className="text-note text-ink-meta">
+            {model.note} {model.download_gb} GB download; {needsLine(model)}. Good for{" "}
+            {model.good_for.map((u) => USES[u] ?? u).join(", ")}.
+          </p>
+        </div>
+        {active ? (
+          <Badge tone="positive">In Use</Badge>
+        ) : installed ? (
+          <Button variant="secondary" size="sm" disabled={disabled || !canUse} onClick={onUse}>
+            Use
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disabled || downloading}
+            onClick={onDownload}
+          >
+            {downloading ? "Downloading" : "Download"}
+          </Button>
+        )}
+      </div>
+      {pull && <PullLine pull={pull} />}
+    </li>
+  );
+}
+
+function PullLine({ pull }: { pull: PullStatus }) {
+  if (pull.error) {
+    return (
+      <p role="alert" className="text-note text-danger">
+        {pull.model}: {pull.error}
+      </p>
+    );
+  }
+  if (pull.done) {
+    return <p className="text-note text-positive-ink">{pull.model} is downloaded.</p>;
+  }
+  const percent = pull.total ? Math.floor((pull.completed / pull.total) * 100) : 0;
+  return (
+    <div className="flex items-center gap-2" role="status">
+      <progress
+        className="accent-brand h-2 flex-1"
+        max={100}
+        value={pull.total ? percent : undefined}
+        aria-label={`Downloading ${pull.model}`}
+      />
+      <span className="text-note text-ink-meta w-40 shrink-0 text-right">
+        {pull.total ? `${formatBytes(pull.completed)} of ${formatBytes(pull.total)}` : pull.status}
+      </span>
+    </div>
+  );
+}
+
+function CopyBlock({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-note text-ink font-semibold">{label}</p>
+      <pre className="bg-surface rounded-control text-note text-ink overflow-x-auto p-3 break-all whitespace-pre-wrap">
+        {text}
+      </pre>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        onClick={async () => {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        }}
+      >
+        {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
+  );
+}

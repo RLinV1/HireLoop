@@ -38,7 +38,9 @@ submits. **Stop waiting** takes the form back from Claude.
 ## Make a token
 
 Open the extension's popup, sign in, open **Connect Claude** and press
-**Make a Claude token**. The popup shows the token once, inside ready-to-copy
+**Make a Claude token** (or press **Make a Token** in the web app's
+Settings > AI Models, which shows the same setups; both make the same
+token, and a new one stops the old). The popup shows the token once, inside ready-to-copy
 setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
 one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
 hash of it.

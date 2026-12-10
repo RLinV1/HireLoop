@@ -2,6 +2,7 @@
 main file for the backend app
 '''
 
+import asyncio
 import contextlib
 import logging
 import math
@@ -19,6 +20,7 @@ from app.config import get_settings
 from app.connector.server import ROUTES as CONNECTOR_ROUTES
 from app.connector.server import connector
 from app.db import get_sessionmaker
+from app.routers.ai_settings import router as ai_settings_router
 from app.routers.applications import router as applications_router
 from app.routers.apply_app import router as apply_app_router
 from app.routers.apply_reports import router as apply_reports_router
@@ -61,15 +63,30 @@ from app.routers.tracker import router as tracker_router
 from app.routers.uninstall_answers import router as uninstall_answers_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
-from app.services import daily_caps, rules_table
+from app.services import daily_caps, local_models, rules_table
 
 logger = logging.getLogger(__name__)
+
+
+async def _load_local_model() -> None:
+    async def load() -> None:
+        async with get_sessionmaker()() as session:
+            await local_models.load_chosen(session)
+
+    try:
+        # Bounded: a database that is not up yet must not hold the start.
+        await asyncio.wait_for(load(), timeout=5)
+    except Exception:
+        logger.warning("Could not read the chosen local model", exc_info=True)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # The Fill engine's Rules table, read once (KAN-756); without the submodule the app still starts.
     rules_table.load()
+    # The local model picked in Settings > AI Models; a database that is
+    # down leaves SCOUT_MODEL in use.
+    await _load_local_model()
     # The connector's MCP server (KAN-377) answers only while this runs.
     async with connector.running():
         yield
@@ -135,6 +152,7 @@ app.include_router(site_accounts_router)
 app.include_router(claude_requests_router)
 app.include_router(notifications_router)
 app.include_router(gmail_router)
+app.include_router(ai_settings_router)
 app.include_router(connector_router)
 app.include_router(connector_added_router)
 app.include_router(writing_samples_router)

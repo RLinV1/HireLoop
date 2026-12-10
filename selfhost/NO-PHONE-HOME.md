@@ -23,6 +23,7 @@ script.
 |---|---|---|---|---|
 | Your own Supabase services (in the stack) | backend, web server, browser | Auth, Storage, Postgres | `SUPABASE_URL`, `DATABASE_URL` | Required. They run in your Compose stack. |
 | Your LLM endpoint | backend | Scout, Tailor, resume reading | `SCOUT_BASE_URL`, `SCOUT_ENDPOINTS*` | Yes. The default is local Ollama (`ollama` service, profile `local-llm`). |
+| `registry.ollama.ai` and its download hosts | your Ollama | A model download a user starts with **Download** in Settings > AI Models (or `ollama pull`) | Only when a user clicks Download | Yes. Nothing is fetched until someone asks. |
 | `generativelanguage.googleapis.com` | backend | Embeddings | `EMBEDDING_PROVIDER=gemini` | Yes (`none`). |
 | `challenges.cloudflare.com` | browser, servers | Turnstile captcha on sign-up | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Yes (empty). |
 | `cdn.brandfetch.io` | browser | Company logos | `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | Yes (empty). |
