@@ -157,6 +157,7 @@ uv run python -m app.scripts.import_apply_profile <applicant_id> [<apply_dir>]  
 uv run python -m app.scripts.label_resume_headings  label data/resume_heading_candidates.txt's resume headings once with Groq into app/utils/learned_headings.json (--dry-run lists them; review the diff; app/utils/CLAUDE.md, Learned headings)
 uv run python -m app.scripts.purge_old_data  delete rows past app/services/retention.py's periods, KAN-482 (--dry-run counts, deletes nothing; daily in CI)
 uv run python -m app.scripts.clock_check     how far production's API clock is from this computer's, from /health's server_time, KAN-1027 (--url for another API, --samples; reads only)
+uv run python -m app.scripts.job_refresh     the stack's `jobs` service: a scrape worker cycle plus local-Ollama keywords now, then every JOBS_REFRESH_HOURS (--once for one round; keywords never use SCOUT_*; selfhost/README.md, "Job listings")
 uv run python -m app.scripts.scrape_worker   one scraper worker cycle: sync catalog, take lease, read boards, batch-write results (--dry-run shows what it would do; --full bypasses quiet board stagger and fingerprint rest; --workers N overrides the 4 parallel reader tasks)
 uv run python -m app.scripts.publish_engine publish --key <file> [--min-app <version>]  minify a Fill engine build (needs `npm ci --prefix autofiller_extension/store` once), put its copyright notice first, sign it and put it last in the ApplyEngine bucket for WorkIt Auto Apply, KAN-836 (`publish-engine.yml` runs it on each merge that moves the engine pointer; --min-app defaults to app/scripts/engine_min_app.txt; --dry-run uploads nothing; `make-key <file>` makes the signing key once; writes Storage: CI or the user runs it, never Claude)
 uv run python -m app.scripts.embed_banks     the bank job, KAN-726: listen and embed stale banks until stopped (--once sweeps once); the team computer only, with EMBEDDING_PROVIDER=ollama (app/services/matching/CLAUDE.md); it runs from its own checkout there, so a merge reaches it only after "After a merge to main" in docs/scraper_gh_action/plan.md
@@ -819,9 +820,8 @@ Find files with a directory listing; these are the rules for where code goes.
   many opens cost one read: `job_postings` is costly to read whole. Every
   admin read added later is kept the same way, and gets no Refresh.
   `last_import_at` is the newest `job_postings.updated_at`, the trace of
-  the scheduled feed import (`scrape.yml`), which the worker has not
-  replaced yet: **delete it and the page's line when the worker takes
-  over.**
+  the last import (in HireLoop, the stack's `jobs` service and its worker
+  cycle; upstream, the scheduled `scrape.yml`).
   **Still open:** `scraper_tasks` has no retention rule, so the days it
   can show are as many as the table holds. Tests:
   `tests/test_scrape_health.py`.

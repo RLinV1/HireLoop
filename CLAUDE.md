@@ -288,7 +288,9 @@ with the failure it prevents.
   `POST /apply-app/prompt`, for the accounts on `DESKTOP_APP_DEVELOPERS`).
   Read it before changing how a Developer checkout reaches a model or how
   developers test the app.
-- `docs/scraper_gh_action/plan.md` — KAN-726, built: the scheduled
+- `docs/scraper_gh_action/plan.md` — upstream WorkIt's plan, superseded in
+  HireLoop by the stack's `jobs` service (`selfhost/README.md`, "Job
+  listings"); kept for its reasons. KAN-726, built: the scheduled
   scrape runs on a team computer as a self-hosted runner (PR runs stay on
   GitHub's), with keywords from a local Qwen and every vector, jobs and
   banks, from a local Qwen3 embedding model that only that computer runs

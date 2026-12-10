@@ -479,11 +479,11 @@ them, once each:
   any postings' JSON. In plain text only a title ("Role Purpose") or a label ending
   ":" counts: every short list item is heading-shaped too. A line the HTML marks
   as a heading always counts, and a list item never does.
-- It asks Groq for one label each, 50 a request, from `sections.LEARNED_LABELS`:
+- It asks the local Ollama model for one label each, 50 a request, from `sections.LEARNED_LABELS`:
   a section `SECTIONS` names, or "none". The prompt says to answer "none" when
   unsure, since a list item labeled as a heading splits its list. An invented
-  label or a renamed line is dropped and asked again on the next run, and a 429
-  (8,000 tokens a minute) is waited out as Groq's retry-after says.
+  label or a renamed line is dropped and asked again on the next run, and a busy
+  server (429 or 503) is waited out.
 - The answers go to `workit_scraper/learned_headings.json`, sorted, in git.
   `_named` reads them after the patterns, so a pattern always wins. A run asks
   only about headings with no answer, and one that stops keeps what it saved.

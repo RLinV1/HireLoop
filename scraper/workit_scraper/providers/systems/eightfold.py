@@ -3,9 +3,9 @@ record.
 
 Eightfold hosts company boards at ``{tenant}.eightfold.ai``. Its JSON API at
 ``/api/pcsx/search`` and ``/api/pcsx/position_details`` is explicitly allowed by
-every tenant's robots.txt (``Allow: /api/pcsx``), so no ``skip_robots`` is
-needed. The search API returns 10 postings per page with no descriptions; each
-kept posting's detail is read once (``describe_eightfold``).
+every tenant's robots.txt (``Allow: /api/pcsx``), which every read checks.
+The search API returns 10 postings per page with no descriptions;
+each kept posting's detail is read once (``describe_eightfold``).
 
 Token format: ``tenant/domain`` (compound, like Oracle's ``host/site``). Each
 tenant needs its company's domain for the API's ``domain=`` parameter (e.g.

@@ -1,0 +1,113 @@
+"""The self-hosted stack's job refresh loop (app/scripts/job_refresh.py): a
+round at start, a failed round never ends the loop, and the keyword step
+asks only the local Ollama, never Scout's SCOUT_* chain."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from app.scripts import job_refresh
+
+pytestmark = pytest.mark.anyio
+
+
+def test_the_keyword_model_is_the_local_ollama_alone(monkeypatch) -> None:
+    # A hosted chain set up for Scout must not reach the keyword step.
+    monkeypatch.setenv("SCOUT_BASE_URL", "https://api.example-hosted.com/v1")
+    monkeypatch.setenv("SCOUT_API_KEY", "secret")
+    monkeypatch.setenv(
+        "SCOUT_ENDPOINTS", '[{"base_url": "https://hosted.example/v1", "model": "m"}]'
+    )
+    monkeypatch.delenv("JOBS_OLLAMA_URL", raising=False)
+    monkeypatch.delenv("JOBS_OLLAMA_MODEL", raising=False)
+    only = job_refresh.local_endpoint()
+    assert only.base_url == "http://ollama:11434/v1"
+    assert only.model == "qwen3.5:4b"
+    assert only.api_key is None
+    # The chain is that endpoint alone.
+    assert [e for e, _ in job_refresh.local_llm()._endpoints] == [only]
+
+
+def test_the_ollama_address_and_model_can_change(monkeypatch) -> None:
+    monkeypatch.setenv("JOBS_OLLAMA_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("JOBS_OLLAMA_MODEL", "qwen3:8b")
+    only = job_refresh.local_endpoint()
+    assert (only.base_url, only.model) == ("http://localhost:11434/v1", "qwen3:8b")
+
+
+async def test_a_failed_round_does_not_end_the_loop(monkeypatch) -> None:
+    calls: list[bool] = []
+
+    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+        calls.append(full)
+        if len(calls) == 1:
+            raise RuntimeError("database restarting")
+        return {"boards_read": 1}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    # A tiny interval: about 3.6 ms between rounds.
+    monkeypatch.setenv("JOBS_REFRESH_HOURS", "0.000001")
+    monkeypatch.setenv("JOBS_REFRESH_FULL_FIRST", "1")
+    task = asyncio.create_task(job_refresh.main(once=False))
+    for _ in range(200):
+        await asyncio.sleep(0.01)
+        if len(calls) >= 3:
+            break
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len(calls) >= 3
+    # Only the first round is a full read.
+    assert calls[0] is True and not any(calls[1:])
+
+
+async def test_once_runs_one_round(monkeypatch) -> None:
+    calls: list[int] = []
+
+    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+        calls.append(keywords_limit)
+        return {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setenv("JOBS_KEYWORDS_PER_ROUND", "7")
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert calls == [7]
+
+
+async def test_zero_hours_runs_one_round_then_idles(monkeypatch) -> None:
+    # Exiting would let Compose restart the container straight into another round.
+    calls: list[bool] = []
+
+    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+        calls.append(full)
+        return {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setenv("JOBS_REFRESH_HOURS", "0")
+    task = asyncio.create_task(job_refresh.main(once=False))
+    await asyncio.sleep(0.1)
+    assert not task.done()
+    assert len(calls) == 1
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+async def test_a_held_lease_skips_keywords(monkeypatch) -> None:
+    async def fake_cycle(engine, *, full: bool) -> dict:
+        return {"lease_held": True}
+
+    async def no_keywords(*args, **kwargs) -> int:
+        raise AssertionError("keywords read while another cycle holds the lease")
+
+    class FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
+    monkeypatch.setattr(job_refresh, "_extract_keywords", no_keywords)
+    summary = await job_refresh.one_round(full=False, keywords_limit=100)
+    assert summary == {"lease_held": True, "keywords": 0}

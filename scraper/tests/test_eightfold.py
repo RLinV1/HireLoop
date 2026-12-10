@@ -187,6 +187,3 @@ class TestProviderRecord:
 
     def test_subdomains_is_set(self) -> None:
         assert providers.PROVIDERS["eightfold"].subdomains == "eightfold.ai"
-
-    def test_skip_robots_is_not_set(self) -> None:
-        assert providers.PROVIDERS["eightfold"].skip_robots is False

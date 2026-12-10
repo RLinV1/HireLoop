@@ -1,5 +1,5 @@
 """The learned headings: what is asked about, how an answer is read, and how the
-parser uses it (label_headings.py, sections.LEARNED_PATH). No test calls Groq."""
+parser uses it (label_headings.py, sections.LEARNED_PATH). No test calls a model."""
 
 import io
 import json
@@ -96,7 +96,8 @@ def test_an_invented_label_or_a_renamed_line_is_dropped(monkeypatch) -> None:
         label_headings.urllib.request, "urlopen", lambda *a, **k: _reply({"labels": labels})
     )
 
-    assert label_headings.ask(["Role Purpose", "Onsite gym"], "key", "model") == {
+    endpoint = "http://localhost:11434/v1/chat/completions"
+    assert label_headings.ask(["Role Purpose", "Onsite gym"], endpoint, "model") == {
         "Role Purpose": "role"
     }
 
@@ -111,7 +112,6 @@ def test_a_run_saves_what_it_learned_and_asks_only_the_rest(tmp_path, monkeypatc
     learned({"USA Hiring Timelines": "logistics"})
     monkeypatch.setattr(sections, "LEARNED_PATH", path)
     monkeypatch.setattr(label_headings, "PAUSE_S", 0)
-    monkeypatch.setenv("GROQ_API_KEY", "key")
     asked = []
 
     def ask(names, key, model):
