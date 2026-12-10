@@ -217,3 +217,27 @@ async def test_refresh_answers_new_tokens_or_401(client, auth):
 async def test_me_and_draft_need_a_token(client):
     assert (await client.get("/autofill/me")).status_code == 401
     assert (await client.post("/autofill/draft", json={"question": "Why us?"})).status_code == 401
+
+
+async def test_sign_out_revokes_the_session_at_auth(client, monkeypatch):
+    seen: list[str] = []
+
+    async def fake(token):
+        seen.append(token)
+        return 204
+
+    monkeypatch.setattr(routes, "revoke_session", fake)
+    res = await client.post("/autofill/session/logout", headers={"Authorization": "Bearer access-1"})
+    assert res.status_code == 204
+    assert seen == ["access-1"]
+    assert (await client.post("/autofill/session/logout")).status_code == 401
+    assert seen == ["access-1"]
+
+
+async def test_sign_out_with_auth_down_is_a_502(client, monkeypatch):
+    async def down(token):
+        raise routes.AuthUnavailable()
+
+    monkeypatch.setattr(routes, "revoke_session", down)
+    res = await client.post("/autofill/session/logout", headers={"Authorization": "Bearer access-1"})
+    assert res.status_code == 502

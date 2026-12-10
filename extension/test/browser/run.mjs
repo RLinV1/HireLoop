@@ -49,6 +49,10 @@ const api = http.createServer((req, res) => {
       return json(res, 401, { detail: "Wrong email or password." });
     }
     if (!signedIn) return json(res, 401, { detail: "Not authenticated." });
+    if (req.url === "/autofill/session/logout" && req.method === "POST") {
+      res.writeHead(204);
+      return res.end();
+    }
     if (req.url === "/autofill/me") return json(res, 200, data);
     if (req.url === `/applicants/${data.applicant_id}/resumes/${data.resume.id}/bytes`) {
       res.writeHead(200, { "Content-Type": "application/pdf" });
@@ -209,6 +213,9 @@ try {
     await popup.waitForSelector("#sign-in:not([hidden])");
     const stored = await worker.evaluate(() => chrome.storage.local.get(null));
     assert.equal(stored.refreshToken, undefined);
+    const logout = seen.find((s) => s.url === "/autofill/session/logout");
+    assert.ok(logout, "the server is told, so the refresh token is spent");
+    assert.equal(logout.auth, "Bearer access-1");
   });
 } finally {
   await context.close();

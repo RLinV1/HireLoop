@@ -23,6 +23,10 @@ POST /autofill/session         {"email", "password"} -> HelperSession. A
                                on the web app first.
 POST /autofill/session/refresh {"refresh_token"} -> HelperSession, the
                                refresh grant; 401 when the token is spent.
+POST /autofill/session/logout  Bearer access token -> 204: signs the session
+                               out at Supabase Auth, so its refresh token is
+                               spent (the extension's Sign out). 502 when
+                               Auth can't be reached.
 GET  /autofill/me              HelperData: the profile, the Application
                                answers, the experience bank and the resume a
                                form gets (`services/autofill.pick_resume`;
@@ -48,7 +52,7 @@ import uuid
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.identity import placeholders_in
 from workit_scout.llm import LLM, ScoutUnavailable
@@ -172,6 +176,40 @@ async def refresh(body: RefreshSignIn) -> HelperSession:
     if code != 200:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Signed out. Sign in again.")
     return _session(data)
+
+
+async def revoke_session(access_token: str) -> int:
+    """Signs this session out at Supabase Auth (`/logout`, scope local), so
+    its refresh token can't be used again. Answers Auth's status."""
+    settings = get_settings()
+    if not settings.supabase_url:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sign-in isn't set up on this server.")
+    key = settings.supabase_anon_key or settings.supabase_service_key or ""
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            res = await client.post(
+                f"{settings.supabase_auth_url}/logout",
+                params={"scope": "local"},
+                headers={"apikey": key, "Authorization": f"Bearer {access_token}"},
+            )
+    except httpx.HTTPError as exc:
+        raise AuthUnavailable() from exc
+    if res.status_code >= 500:
+        raise AuthUnavailable()
+    return res.status_code
+
+
+@router.post("/session/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def sign_out(authorization: str | None = Header(None)) -> Response:
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in.")
+    try:
+        # A token Auth no longer knows (401/403/404) is signed out already.
+        await revoke_session(token.strip())
+    except AuthUnavailable:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-out couldn't reach the server's sign-in service.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def _applicant(account: AuthenticatedAccount) -> uuid.UUID:

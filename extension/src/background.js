@@ -145,6 +145,24 @@ async function api(path, options = {}) {
   }
 }
 
+/**
+ * Signs out at the server too, so the refresh token kept on this computer
+ * can't be used again, then forgets the tokens. Best effort: a server that
+ * can't be reached still leaves this browser signed out.
+ */
+async function signOut() {
+  try {
+    const { refreshToken } = await settings();
+    if (refreshToken) {
+      const token = await accessToken();
+      await raw("/autofill/session/logout", { method: "POST", token });
+    }
+  } catch {
+    /* signed out locally either way */
+  }
+  await clearSession();
+}
+
 async function bundle({ fresh = false } = {}) {
   const cached = await session.get(["bundle", "bundleAt"]);
   if (!fresh && cached.bundle && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
@@ -233,10 +251,10 @@ async function handle(message, sender) {
       return status();
     }
     case "signOut":
-      await clearSession();
+      await signOut();
       return status();
     case "disconnect":
-      await clearSession();
+      await signOut();
       await local.remove(["apiUrl", "webUrl"]);
       return status();
     case "fillTab":
