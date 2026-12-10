@@ -1,0 +1,27 @@
+EDUCATION
+University of New South
+Wales
+Bachelor of Commerce in
+Finance
+Sydney NSW
+Feb 2019  Nov 2022
+SKILLS
+Excel
+VBA
+Financial Modelling
+Bloomberg
+SQL
+SUMMARY
+Finance graduate working as a credit analyst, studying towards the
+CFA exams.
+EXPERIENCE
+Credit Analyst Feb 2023  Present
+Harbour Bank Sydney NSW
+Reviewed 60 commercial loan applications a quarter
+Built the bank's covenant tracker in Excel and VBA
+Graduate Intern Nov 2022  Jan 2023
+Westpac Sydney NSW
+Cleaned a 200,000-row loan book for the risk team
+CERTIFICATIONS
+CFA Level I, CFA Institute
+

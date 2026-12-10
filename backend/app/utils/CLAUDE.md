@@ -27,7 +27,8 @@ so they measure no accuracy. The reading score (below) does.
 section, into `ParsedResume`.
 
 1. **`_clean_text`**: `ftfy.fix_text`, bullet glyphs normalized to `*`, blank
-   lines collapsed, a numeric month ("06/2024") turned into its name, a
+   lines collapsed, two dates side by side with no dash ("Aug 2025  Current";
+   a PDF font with no dash code loses it) joined with one, a numeric month ("06/2024") turned into its name, a
    one-year range ("Jun-Aug 2026") written out in full, and a range a narrow
    column wrapped ("Sep 2021 – Expected" / "Jun 2027") joined again.
 2. **`_split_sections`**: `section_of` reads each line; a header starts a
@@ -43,6 +44,9 @@ section, into `ParsedResume`.
   section (Employment History and Internships are Experience; Volunteer
   Experience and Affiliations are Leadership; Core Competencies and Tools are
   Skills; Papers and Patents are publications).
+- **A line ending in a full stop after a letter is no heading** (`heading_form`): a
+  summary that wraps onto "internship." read as the Internships heading and lost
+  its last word.
 - **A header is a whole line** that `SECTION_RE` matches in full: terms joined
   by "&" or "and", maybe ending in one word. A bullet line is never a header.
 - **Two words side by side with no "&" are one term only when `_TERM` lists
@@ -94,6 +98,18 @@ profile's empty fields.
 - A line splits at "|", "•", "·", a tab, a PDF gap or a spaced dash. Email,
   links and phone come out by pattern; the rest is a "City, ST" place or free
   text. The first line is the name and is skipped.
+- **Phones and places are not US-only.** A phone is "+" and a country code with
+  2-5 digit groups (8-15 digits), or the US forms. A PDF icon font draws "+" as
+  a private-use glyph glued to the number; it is read as "+" only when 11+
+  digits follow (a US number after an icon is never given a country code). A
+  place outside the US is "City, Country", "City, Region" (both checked
+  against `data/places.tsv` through `location_resolver.load_gazetteer`, so
+  "Senior Engineer, Platform" is no place), "City, ON" (Canadian province) or
+  "City NSW" (Australian state, no comma). It is kept as written.
+- **A link cut at a hyphen by a line wrap** ("linkedin.com/in/x-" then "dev") is
+  joined (`_join_wrapped_links`). A bare domain counts as a link on the usual
+  endings and on a country ending ("name.example.ca"). A lone "in" (the LinkedIn
+  icon's letters) is no free text.
 - Links: linkedin.com is LinkedIn, github.com is GitHub, any other is `links`.
 - **Free text is a short phrase, never a sentence** (8 words, 60 characters, no
   final full stop). "U.S. Citizen" is never taken: Application Questions owns it.
@@ -122,18 +138,51 @@ profile's empty fields.
   alone on a line (`Title / Company / Location / Dates` from a Word table, or
   under a `Company | Title | Dates` line) is the location; `Title, Company —
   City, ST` over a dates line splits at the comma (`_title_comma_company`,
-  only with the place, so "Software Engineer, Backend" stays whole); default
-  is Company / Title+Date / bullets. `ROLE_KEYWORDS` holds job title words, a
+  only with the place, so "Software Engineer, Backend" stays whole; the employer
+  is the last part, so "Intern, Firmware, Siemens AG, Munich, Germany" is title
+  "Intern, Firmware"); default
+  is Company / Title+Date / bullets. **A date line that says the entry on its own
+  has no header above it** (`_entry_in_one_line`): "Company, City  Dates" over a
+  short role line, or "Treasurer, Robotics Club  Dates" (`_role_comma_org`: a role,
+  then a group of two words or more, no place). Where the section's bullets carry
+  no glyph, the line above such a date line is the last bullet of the entry before;
+  it used to become the company. "Remote" after a comma is a location. `ROLE_KEYWORDS` holds job title words, a
   club's roles (Treasurer, Captain, Founder, Volunteer) and roles outside tech
   (Teacher, Nurse, Professor, Accountant).
+- **Dates on the left** ("Aug. 2025 - Current  Title, Company"; a range, an
+  Expected range or a year at a line's start after a PDF gap) are moved to the
+  line's end (`_date_last`) in roles, schools, projects and awards, and the
+  line holds its whole header, so the line above is the last bullet of the
+  entry before (`_split_entries`). Only on those lines, `Title, Company`
+  splits at the comma with no place needed (`_lead_title_company`; the role
+  keyword says which side is the title). A place and the first bullet on one
+  line ("Boston, MA  Built a ...") are the location and the bullet. A date
+  column too narrow for "Sept. 2024 – Expected May  School" wraps the year to
+  the next line; `_clean_text` puts it back.
+- **`Title, Company` left of the dates** ("Machine Learning Intern, Northwind
+  Analytics – Seattle, WA  Jun 2026 - Aug 2026", "Captain, Club Soccer  Dates")
+  splits at the comma when the line held a place or the company is more than
+  one word and has no role keyword (`_title_comma_org`); "Software Engineer,
+  Backend" stays whole.
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
-  also works. Remote and Hybrid after a gap are a location.
+  also works. Remote and Hybrid after a gap are a location, and so on a date
+  line ("Remote | May 2026 – Aug 2026": a bar between place and dates is no
+  text). A "Title — Company" line over such a date line splits like
+  `_split_dash_title_company`.
   Without a gap, a two-word city whose first word follows "of" or is in
   capitals keeps that word in the name ("Institute of Technology Cambridge,
   MA", "MIT CSAIL Cambridge, MA").
-  Ceilings: without a gap US codes only; a short country list; city names over two
+  A first city word that ends an organization's name (`_ORG_END_WORDS`: College,
+  Robotics, Lab, Pantry...) stays in the name too ("Eastgate College Albany, NY"),
+  except a listed city ("College Station").
+  **Without a gap, a one-word city before a country, a Canadian province, an
+  Indian state or an Australian code also counts** ("Atlantic Retail Group Lisbon,
+  Portugal", "Flipkart Bengaluru, Karnataka", "Harbour Bank Sydney NSW"; pass 3 of
+  `_extract_location`): the designer-template and Google Docs exports join the
+  company and its place with one space. A two-word city there stays in the name.
+  Ceilings: without a gap US codes and the lists above only; a short country list; city names over two
   words ("New York City, NY") or with apostrophes ("O'Fallon") are missed.
 - **Bullets** (`_bullets`): marked bullets join their PDF continuation lines; a
   line before the first marker becomes its own item. With no markers (the PDF drew
@@ -143,10 +192,29 @@ profile's empty fields.
   `_MID_PHRASE_RE`): Chrome and Google Docs print an HTML list with no glyph
   and no full stops. A line starting with a digit still continues. A hyphen before a digit is a minus sign, not a marker. A
   project's line that is only its link is the project's `url`, not a bullet.
-- **Certifications** are one per line; the issuer follows the last dash
-  ("... Architect – Professional – Amazon Web Services").
+- **One word after a project's bar** ("Habit Garden | Swift") is its one tool; a
+  phrase is a subtitle.
+- **A project's year after its tools** ("Name | C++, Arduino  2023", or glued to the last tool, a bar
+  required) is its end date, year only. **A line that is only a domain**
+  ("courseplanner.example.com") is the project's `url`.
+- **A narrow column wraps text over lines.** A degree begun over a line
+  ("B.S. in Computer" / "Engineering; GPA:") is joined to the line that ends
+  its field (`_join_wrapped_degree`); a coursework list's next line with a
+  comma continues it; a word a hyphen broke at a line's end is one word
+  (`_wrap_join`: "no-" / "shows", but "front-" / "and back-end" keeps its
+  hyphen); and where a date stands alone on a line ("May" / "2025"), an award
+  runs to the line that ends in a year (`_join_wrapped_awards`).
+- **Certifications** are one per line (a PDF gap also splits the issuer); the issuer follows the last dash
+  ("... Architect – Professional – Amazon Web Services"). With no dash or gap, the
+  last comma splits when what follows is a short capitalized name with no digit
+  (`_comma_issuer`: "CFA Level I, CFA Institute"). Awards split the same way
+  ("NSF Graduate Research Fellowship, National Science Foundation").
+- **A role's organization on its own line** under "Title  Dates", where the
+  section's bullets carry no glyph, is read by its shape (`_name_like`): two to
+  eight words, each capitalized but "of/and/the...", no digit. A bullet is a
+  sentence and has lowercase words.
 - **Leadership** reuses `_parse_experience` (`ParsedResume.leadership` holds
-  `Experience`). **Awards** are one per line ("Award - Issuer  Date"); a lone year
+  `Experience`). **Awards** are one per line ("Award - Issuer  Date"; a PDF gap also splits the issuer); a lone year
   is January of it.
 - **Research** (a lab role) is Experience. **Publications** are Projects, one per
   citation named by the whole citation (`_parse_publications`), with its link as
@@ -164,6 +232,17 @@ start, last as an end) only where a date goes (a range, after "Expected", or alo
 after a PDF gap at a line's end), never inside a sentence. A date given as a year
 alone is January of it and marked `year_only`.
 
+**Numeric and unusual dates are written out first, in `_clean_text`** (varied set,
+2026-12-10), so every date rule above sees "Mar 2021": "03/2021" and "03.2021"; ISO
+"2021-03" and "2021-03-15"; "01.02.2019" (day.month.year, the day dropped); a
+private-use glyph (U+E000-F8FF) between two dates is a dash, since a designer
+template's font has none ("Jul 2023 \ue089 Present"); "to date", "till date",
+"heute", "bis heute", "today" and "ongoing" after a dash or "to" are Present. Every
+pattern refuses a neighbouring digit, dot or hyphen, so "Python 3.10" and a phone
+number stay. A narrow date column that wraps the end of a range after the line's own
+text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
+(`_TAIL_RANGE_WRAP_RE`). Tests: `tests/test_resume_parser_varied_dates.py`.
+
 ## Education
 
 - **A degree said only by its level is no degree name** (`is_degree_level`:
@@ -173,6 +252,23 @@ alone is January of it and marked `year_only`.
   ("B.S."). **`DEGREE_RE` ends in `(?!\w)`, never `\b`**, since no word boundary
   falls between "." and a following space, and abbreviated degrees lost their
   period. Read the degree with each "City, ST" out of the way.
+- **Degrees read beyond "B.S."**: "(Hons)" stays in the degree ("BSc (Hons)";
+  the honors line after the field is no field), "B.Tech"/"M.Tech", "Doctor of
+  Philosophy" (or "Doctor of X", up to two words), "Certificate in X" (only
+  with "in"; a bare "Certificate" is no degree) and "PhD Candidate, X"
+  (`Candidate` and `Student` after a degree are skipped, not the field).
+  Tests: `tests/test_resume_parser_degrees.py`, fixtures in
+  `tests/fixtures/varied_degrees/`.
+- **A school with no degree word** (a bootcamp: "Hack Reactor" over "Software
+  Engineering Immersive") takes the first line that is not the school, a place,
+  a date, a GPA, a bullet or a label as its field of study (`_program_name`).
+- **A wrapped field is joined** when the line above ends in "and", "of", "&" or
+  "for" ("B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10"), or the
+  next line opens with "and" ("... in Electrical Engineering" / "and Computer
+  Science"). When a sidebar column put the dates on the degree line first
+  ("... in Engineering  Sep 2017 – May 2021" / "Science"), the wrapped end goes
+  in before the dates: an "and" phrase, or one capitalized word that is the
+  entry's last line. A one-word wrap anywhere else is not joined.
 - **The field after the degree** in every common form (`DEGREE_FIELD_RE`:
   "B.S. in X", "B.S., X", "B.S. Computer Science"). A date after a degree is no
   field. A specialization (`SPECIALIZATION_RE`), a minor (`MINOR_RE`) and honors
@@ -180,6 +276,9 @@ alone is January of it and marked `year_only`.
   at a PDF gap or "GPA".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
   its own. `GPA_RE` reads the scale too.
+- **A school's name a narrow column wrapped** ("University of New South" /
+  "Wales") is one name: the school's first line with no place or date, a line of one
+  or two capitalized words, then a degree line (`_join_wrapped_school`).
 - **A school's entry starts at its name**: the lines above its dates run
   back to the nearest line naming a school (`_split_entries(school_first=True)`),
   so a degree wrapped over two lines keeps its school.
@@ -197,6 +296,18 @@ alone is January of it and marked `year_only`.
 - **Undated projects** split in `_split_undated_projects`: where bullets carry
   markers, a plain line is a new project when it holds a "|" or opens a new
   sentence after a finished bullet.
+- **With no bullet markers a "Name | tools" line still opens a project**
+  (`_split_undated_projects`; an HTML export has no glyphs and no full
+  stops), and a dated "Name | tools  Dates" line holds its whole header, so the
+  line above it stays the last bullet of the entry before (`_header_start`).
+- **A project's date line names it** (`_split_entries(named_on_date_line=True)`):
+  "Name | Subtitle  Dates" starts its entry, so the line above (the last bullet of
+  the project before) is no header. With no bullet glyphs, a plain line holding a
+  "|" starts the next undated project. A "Tech Stack:" line is tools even with one
+  tool.
+- **A project's year alone** after a PDF gap ("Name | Course Project  2023") is its
+  end date, marked year only. **A line that is only a domain**
+  ("courseplanner.example.com", `_BARE_LINK_RE`) is the project's `url`.
 - **A project's tools** follow the last "|" as a comma list, sit in parentheses,
   or stand on their own line (`is_tools_line`: three short comma items or more, no
   full stop). They go to `Project.technologies`, which import saves as the
@@ -243,12 +354,14 @@ alone is January of it and marked `year_only`.
 - Entry boundaries depend on dates; a dateless entry merges into the previous one
   (except in Projects).
 - A company line with no place, under a `Title  Dates` line, in a section
-  whose bullets carry no glyph reads as a bullet: nothing tells them apart.
+  whose bullets carry no glyph reads as a bullet unless it is title-case
+  (`_name_like`); "Acme" alone (one word) or "Lakeside labs" still reads as one.
 - Plain mode loses PDF gaps, so a sidebar resume's "Institute of Technology
   Cambridge, MA" keeps "Technology" with the place.
 - `_is_header_line` needs an uppercase start, so lowercase company names (eBay)
   are missed as the second or later entry.
-- Single-column assumption: multi-column PDFs may interleave.
+- Three columns, or a sidebar with no heading of its own, read across the page as before
+  (`pdf_columns.by_columns` splits two columns only).
 - No OCR: scanned images give no text.
 - A PDF edited in a PDF editor reads out of order in plain mode (edited lines sit
   at the end of the content stream). Signs: an empty label or "•" line and lines
@@ -334,6 +447,24 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
 - **`extract_pdf_text`** uses pypdf in two modes: layout (glyph positions) and
   plain (content-stream order). It picks the winner by comparing section header
   counts, with a median-words-per-line guard against fragmented output.
+- **Two columns are read one after the other** (`services/pdf_columns.py`).
+  Layout mode reads straight across, so a sidebar's lines joined the main
+  column's ("Mercia Digital   Leeds, UK   SKILLS") and plain mode, which kept
+  the columns apart, lost the gap that tells a location from a name. `by_columns`
+  finds the gutter in the layout text itself: the widest run of grid columns that
+  at most a quarter of the lines cross, narrowed to the columns the fewest cross
+  (a right-aligned date reaches into the rest). It splits only when four lines
+  hold text on both sides, each side holds four lines and a section heading, and
+  the right column starts at one edge (a bullet's indent aside). A date column
+  or right-aligned dates fail the heading test, so a one-column page is
+  untouched. The left column's lines come first, then the right's; a line that
+  crosses the gutter (the name and contact line) stays where it was. Two
+  repairs follow only on a split page: a date range the narrow date column
+  wrapped goes back on one line ("Sep 2021 – Expected" over "Jun 2027" in the
+  same column), and a school name that is plainly cut ("University of New
+  South" over "Wales"; "Humboldt-Universität zu" over "Berlin") is joined.
+  Plain mode is not split. A page whose gutter differs from the next page's is
+  split on its own.
 - **A visible gap between two words is a space** (`services/pdf_spaces.py`).
   `gapped_words` walks each page's runs and finds chains of whole words a gap of
   `GAP_EM` (0.08 em) or more separates; `restore_spaces` splits a glued token only
@@ -345,6 +476,9 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
   runs ("i mproving"), so a run of pieces is joined when plain mode holds it as one
   word. Letters only, plus a few listed shapes (closing mark, hyphen, apostrophe,
   a number at a hyphen).
+- **Plain mode is joined too**: it splits a word at a kerning pair ("T utor",
+  "F alls"), and `join_split_words(plain, layout)` joins what layout mode holds
+  whole.
 - **`repair_codes`** puts back characters a Word PDF stores under the wrong code
   (Calibri glyph numbers as rare letters; shifted punctuation; C1-control and
   Wingdings bullets), each only on a text with enough of the table's codes. Match
@@ -374,7 +508,14 @@ check against the text), and the combined reading an upload saves.
 `data/reading_set_personas/` is eight working people (a senior engineer, a
 nurse, a PhD, a bootcamp graduate...) in layouts the others lack (a sidebar, a
 Google Docs export, Word page headers, Word tables) with their contact details;
-`make_reading_set`, `make_hard_reading_set` and `make_persona_set` build them.
+`data/reading_set_varied/` is thirteen more: true two-column pages, Word, Google Docs
+and designer-template PDF exports, UK, India, Germany, Canada and Australia formats
+(numeric, ISO and DD.MM.YYYY dates, "BSc (Hons)", "B.Tech" with CGPA), Ph.D., MBA,
+associate and bootcamp degrees, one Word two-column table. Rules-only offline score at
+its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78. Scores since are in
+the newest `docs/sessions/` note.
+`make_reading_set`, `make_hard_reading_set`, `make_persona_set` and `make_varied_set`
+build them.
 A key whose `person` gives a place or links is also scored on the **header**
 (`read_header`: email, phone, place, LinkedIn, GitHub, other site), the rules
 alone, since the model never sees it. Run it by hand, never in

@@ -1,0 +1,67 @@
+{
+ "file": "10_phd_candidate_gdocs.pdf",
+ "layout": "gdocs",
+ "person": {
+  "name": "Ben Carter",
+  "email": "ben.carter@example.com",
+  "phone": "+44 7700 900557",
+  "location": "Edinburgh, UK",
+  "linkedin": "linkedin.com/in/bencarter-nlp",
+  "github": "github.com/bcarter-nlp",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/bencarter-nlp",
+   "github.com/bcarter-nlp"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "University of Edinburgh",
+   "location": "Edinburgh, UK",
+   "degree": "PhD",
+   "field_of_study": "Computer Science",
+   "start": "2023-09",
+   "end": "2027-06",
+   "expected": true
+  },
+  {
+   "section": "education",
+   "title": "University of Bristol",
+   "location": "Bristol, UK",
+   "degree": "MEng",
+   "field_of_study": "Computer Science",
+   "start": "2018-09",
+   "end": "2022-06"
+  },
+  {
+   "section": "experience",
+   "title": "Graduate Teaching Assistant",
+   "organization": "University of Edinburgh",
+   "location": "Edinburgh, UK",
+   "start": "2023-09",
+   "end": "present",
+   "bullets": [
+    "Teach two weekly tutorials of 25 students in Informatics 2"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Software Engineer",
+   "organization": "Skyscanner",
+   "location": "Edinburgh, UK",
+   "start": "2022-07",
+   "end": "2023-08",
+   "bullets": [
+    "Shipped the price alert emails sent to 1.4 million travellers"
+   ]
+  }
+ ],
+ "skills": [
+  "Python",
+  "PyTorch",
+  "Java",
+  "SQL",
+  "LaTeX"
+ ]
+}

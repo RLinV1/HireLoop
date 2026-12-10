@@ -161,15 +161,23 @@ def is_degree_level(text: str | None) -> bool:
     return _DEGREE_LEVEL_RE.fullmatch(" ".join(text.split()).rstrip(".")) is not None
 
 
+# "BSc (Hons)": the UK's mark stays in the degree's name
+_HONS = r'(?:\s*\(Hons\.?\))?'
+# "Doctor of Philosophy", or one subject word or two ("Doctor of Physical Therapy")
+_DOCTOR_OF = r'Doctor\s+of\s+(?:Philosophy|(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*)?))'
+# "Certificate in Web Development" is a degree line; a bare "Certificate" is not
+_CERTIFICATE = r'(?:(?:Graduate|Professional)\s+)?Certificate(?=\s+in\s)'
+
 DEGREE_RE = re.compile(
     # A.A./A.S. need the dot, or the word "as" would count as a degree
-    r'\b(B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
+    r'\b((?:B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
     r'B\.?Sc\.?|M\.?Sc\.?|B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|'
+    r'B\.?Tech\.?|M\.?Tech\.?|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
     # the whole "Bachelor of Science" or "Bachelor of Computer Science", not
     # just "Bachelor": up to three capitalized words after "of", case
     # sensitive inside, so "in" ends it
     r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
-    r'Doctorate|(?:High\s+School\s+)?Diploma|GED)'
+    r'Doctorate|(?:High\s+School\s+)?Diploma|GED)' + _HONS + r')'
     # not \b: after "B.S." the next character is a space, and a word
     # boundary cannot fall between "." and a space, so the match backed up
     # to "B.S" and every abbreviated degree lost its last period
@@ -179,9 +187,12 @@ DEGREE_RE = re.compile(
 INSTITUTION_RE = re.compile(r'\b(?:University|College|School|Institute|Academy)\b', re.IGNORECASE)
 DEGREE_FIELD_RE = re.compile(
     r'\b(?:(?P<abbr>B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|B\.?Sc\.?|M\.?Sc\.?|'
-    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?)(?!\w)|'
-    r"(?:Bachelor|Master|Associate)(?:'?s)?)"
-    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?'
+    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|B\.?Tech\.?|M\.?Tech\.?)(?!\w)|'
+    r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
+    r'Doctor\s+of\s+Philosophy|' + _CERTIFICATE + r')'
+    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?' + _HONS +
+    # "PhD Candidate, Computer Science": the candidate is no field
+    r'(?:\s+(?:Candidate|Student))?'
     # "B.S. in X", "B.S., X", "Bachelor's in X", and after an abbreviation
     # the field with nothing between: "B.S. Computer Science"
     r'(?:\s+in\s+|,\s*|(?(abbr)\s+(?=[A-Z])|(?!)))(?P<field>[^|;,\n]+)',
@@ -196,10 +207,12 @@ SPECIALIZATION_RE = re.compile(
 # catch bullet points; a hyphen before a digit is a minus sign ("-20%"), not one
 BULLET_RE = re.compile(r'^\s*(?:[•▪●◦·]|-(?!\d))\s*')
 URL_RE = re.compile(r'https?://\S+|github\.com/\S+', re.IGNORECASE)
+# a line that is only a domain and path: "courseplanner.example.com"
+_BARE_LINK_RE = re.compile(r'(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|ai|edu|me|co)(?:/\S*)?', re.IGNORECASE)
 
 # ponytail: keyword list — add words as real resumes expose gaps
 ROLE_KEYWORDS = re.compile(
-    r'\b(?:Engineer|Developer|Intern|Manager|Director|Analyst|Designer|Architect|'
+    r'\b(?:Engineer|Developer|Intern|Co-?op|Manager|Director|Analyst|Designer|Architect|'
     r'Researcher|Fellow|Assistant|Associate|Lead|Senior|Junior|'
     r'Coordinator|Specialist|Consultant|Administrator|Scientist|'
     r'Officer|President|Head|Chief|Technician|Scribe|Support|'
@@ -210,7 +223,7 @@ ROLE_KEYWORDS = re.compile(
     # roles outside tech: "Roosevelt High School | Science Teacher" put the
     # school in the title (persona set, 2026-12-10)
     r'Teacher|Professor|Lecturer|Nurse|Accountant|Recruiter|Programmer|Writer|Paralegal|'
-    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer)\b',
+    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer|Co-op)\b',
     re.IGNORECASE,
 )
 
@@ -247,6 +260,19 @@ COUNTRIES = {
     "Singapore", "Malaysia", "Indonesia", "Philippines", "Thailand", "Vietnam", "Australia",
     "New Zealand",
 }
+# Where a place has no PDF gap before it ("Atlantic Retail Group Lisbon,
+# Portugal", "Flipkart Bengaluru, Karnataka", "Harbour Bank Sydney NSW"),
+# `_extract_location` reads a one-word city only before one of these
+INDIAN_STATES = {
+    "Andhra Pradesh", "Assam", "Bihar", "Delhi", "Goa", "Gujarat", "Haryana", "Karnataka", "Kerala",
+    "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana",
+    "Uttar Pradesh", "West Bengal",
+}
+AU_STATES = {"NSW", "VIC", "QLD", "SA", "TAS", "ACT", "NT"}
+_PLACE_TAIL = "|".join(sorted(
+    (re.escape(n) for n in INDIAN_STATES | COUNTRIES | CA_PROVINCES), key=len, reverse=True))
+_GAPLESS_PLACE_RE = re.compile(
+    rf"(?:^|\s)([A-Z][\w.'’-]*,\s*(?:{_PLACE_TAIL})|[A-Z][\w.'’-]*\s+(?:{'|'.join(sorted(AU_STATES))}))\s*$")
 # City is 1-2 words (caps-initial, may contain periods/hyphens), then ", ST"
 LOCATION_RE = re.compile(r'([A-Z][\w.\-]*(?:\s+[A-Z][\w.\-]*){0,1},\s*([A-Z]{2}))\s*$')
 
@@ -285,6 +311,18 @@ def parse_resume(raw_text: str) -> ParsedResume | None:
 _READ = {"education", "experience", "skills", "projects", "publications", "certifications", "leadership", "awards"}
 _NOT_KEPT = "reference"
 # Words a heading keeps in lower case once it is put in title case
+# The last word of an organization's name: with no PDF gap, "Eastgate College
+# Albany, NY" must not read "College Albany" as the city. A city that starts
+# with one of these ("College Station") is listed in _ORG_CITIES.
+_ORG_END_WORDS = {
+    "college", "university", "institute", "school", "academy", "lab", "labs", "laboratory", "center", "centre",
+    "robotics", "logistics", "systems", "analytics", "technologies", "solutions", "services", "health",
+    "healthcare", "hospital", "clinic", "bank", "capital", "partners", "group", "company", "corporation",
+    "corp", "inc", "llc", "ltd", "foundation", "pantry", "club", "society", "association", "agency",
+    "studio", "studios", "software", "energy", "pumps", "motors", "airlines", "pharmaceuticals",
+    "department", "office", "network", "networks", "consulting", "media", "design", "industries", "works",
+}
+_ORG_CITIES = {"college station", "university park", "center valley", "school house"}
 _SMALL_WORDS = {"of", "and", "&", "in", "the", "for", "to", "a", "an", "on"}
 
 
@@ -350,6 +388,9 @@ def heading_form(line: str) -> str:
     # a bullet is a body line, whatever it says
     if not s or s.startswith("•"):
         return ""
+    # a sentence's last word ("... a summer software" / "internship.") is no heading
+    if re.search(r"[A-Za-z]\.$", s):
+        return ""
     if _SPACED_RE.fullmatch(s):
         s = " ".join(word.replace(" ", "") for word in re.split(r"\s{2,}", s))
     # "Education:", "EXPERIENCE ____", "— Experience —", "■ Experience", "01 Experience"
@@ -413,6 +454,16 @@ _SEASON_STARTS = {"spring": "Jan", "summer": "Jun", "fall": "Sep", "autumn": "Se
 _SEASON_ENDS = {"spring": "May", "summer": "Aug", "fall": "Dec", "autumn": "Dec", "winter": "Feb"}
 # "06/2024": a month and year in numbers
 _NUMERIC_MONTH_RE = re.compile(r'\b(0?[1-9]|1[0-2])/(\d{4})\b')
+# "01.02.2019" (day.month.year), "2021-03" and "2021-03-15" (ISO), "03.2021":
+# a numeric date is its month and year; the day is dropped, as everywhere
+_DMY_DATE_RE = re.compile(r'(?<![\d.])(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.((?:19|20)\d{2})(?![\d.])')
+_ISO_MONTH_RE = re.compile(r'(?<![\d-])((?:19|20)\d{2})-(0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?(?![\d-])')
+_DOT_MONTH_RE = re.compile(r'(?<![\d.])(0[1-9]|1[0-2])\.((?:19|20)\d{2})(?![\d.])')
+# "– to date", "– heute": today, said as the end of a range
+_TO_DATE_RE = re.compile(
+    r'((?:[–\-—]|\bto\b)[ \t]*)(?:to date|till date|until date|bis heute|heute|today|ongoing)\b',
+    re.IGNORECASE)
+_PUA_DASH_RE = re.compile(r'(?<=[\d)])[ \t]*[\ue000-\uf8ff][ \t]*(?=(?:[A-Za-z]{3,9}\.?\s+)?\d{4}|Present|Current|Now)')
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 # Bullet glyphs from Word's and Docs' symbol fonts (U+F0B7 is Word's
 # Symbol-font bullet). Not "■" or "❖", which also mark section headings.
@@ -427,7 +478,14 @@ def _clean_text(text: str) -> str:
     text = _BULLET_GLYPHS_RE.sub('•', text)
     # "* Built a ..." (a plain-text resume's bullet)
     text = re.sub(r'^(\s*)\*\s+', r'\1• ', text, flags=re.MULTILINE)
+    # a private-use glyph between two dates is the dash a designer template's
+    # font draws with no code of its own
+    text = _PUA_DASH_RE.sub(' – ', text)
+    text = _DMY_DATE_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[3]}", text)
+    text = _ISO_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[1]}", text)
     text = _NUMERIC_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[1]) - 1]} {m[2]}", text)
+    text = _DOT_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[1]) - 1]} {m[2]}", text)
+    text = _TO_DATE_RE.sub(r'\1Present', text)
     text = _SEASON_START_RE.sub(lambda m: f"{_SEASON_STARTS[m[1].lower()]} {m[2]}", text)
     text = _SEASON_END_RE.sub(lambda m: f"{m[1]}{_SEASON_ENDS[m[2].lower()]} {m[3]}", text)
     # "Jun-Aug 2026" is "Jun 2026 - Aug 2026": a range in one year names it
@@ -436,9 +494,30 @@ def _clean_text(text: str) -> str:
     # A range a narrow column wrapped ("Sep 2021 – Expected" / "Jun 2026",
     # "Sep 2017 – May" / "2021") is one line again (persona set, 2026-12-10)
     text = _WRAPPED_RANGE_RE.sub(r'\1 \2', text)
+    # "Aug 2025  Current": a PDF font with no code for the dash drops it, and
+    # two dates side by side are a range (made-up set, 2026-12-10)
+    text = _DASHLESS_RANGE_RE.sub(r'\1 – ', text)
+    # a narrow date column wraps the year of "Sept. 2024 – Expected May  School"
+    # onto the next line: "2028  B.S. in ..."
+    text = _DATE_COLUMN_WRAP_RE.sub(r'\1 \3\2\n', text)
+    # the same column wraps the end of a range after the line's own text:
+    # "... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027" (varied set)
+    text = _TAIL_RANGE_WRAP_RE.sub(r'\1 \3  \2 \4', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
 
+
+_DASHLESS_RANGE_RE = re.compile(
+    rf'\b({MONTH}\s+\d{{4}})[ \t]+(?=(?:{MONTH}\s+\d{{4}}|Present|Current)\b)', re.IGNORECASE)
+
+_DATE_COLUMN_WRAP_RE = re.compile(
+    rf'^([ \t]*{MONTH}\s+\d{{4}}\s*[–\-—]\s*(?:(?:Expected|Anticipated)\s+)?{MONTH})([ \t]{{2,}}\S[^\n]*)\n(\d{{4}})[ \t]+(?=\S)',
+    re.IGNORECASE | re.MULTILINE)
+
+_TAIL_RANGE_WRAP_RE = re.compile(
+    rf'^([^\n]*?)[ \t]{{2,}}({MONTH}\s+\d{{4}}\s*[–\-—]\s*(?:(?:Expected|Anticipated)\s+)?{MONTH})[ \t]*\n'
+    rf'([^\n]*?)[ \t]{{2,}}(\d{{4}})[ \t]*$',
+    re.IGNORECASE | re.MULTILINE)
 
 _WRAPPED_RANGE_RE = re.compile(
     rf'({MONTH}\s+\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)|{MONTH})?)[ \t]*\n[ \t]*'
@@ -550,12 +629,12 @@ def _extract_location(text: str) -> tuple[str | None, str]:
     # City words are single-space separated so the match starts at the last gap.
     ms = re.search(r"\s{2,}([\w.'’-]+(?: [\w.'’-]+)*,\s*([A-Z][A-Za-z]*(?: (?:of )?[A-Z][A-Za-z]*)*))\s*$", text)
     if ms and (ms.group(2) in US_STATES or ms.group(2) in US_STATE_NAMES
-               or ms.group(2) in CA_PROVINCES or ms.group(2) in COUNTRIES):
+               or ms.group(2) in CA_PROVINCES or ms.group(2) in COUNTRIES or ms.group(2) in INDIAN_STATES):
         location = ms.group(1).strip()
         remainder = text[:ms.start()].strip().rstrip(",|–—-").strip()
         return location, remainder
     # "Remote" after a PDF gap is the location too
-    ms = re.search(r'\s{2,}(Remote|Hybrid)\s*$', text, re.IGNORECASE)
+    ms = re.search(r'(?:\s{2,}|,\s*)(Remote|Hybrid)\s*$', text, re.IGNORECASE)
     if ms:
         return ms.group(1), text[:ms.start()].strip().rstrip(",|–—-").strip()
     # Pass 2: constrained end-of-line match (1-2 word city). Without a gap
@@ -567,11 +646,19 @@ def _extract_location(text: str) -> tuple[str | None, str]:
         start = m.start()
         first, _, rest = m.group(1).partition(" ")
         before = text[:start].split()
-        if rest and "," in rest and ((before and before[-1].lower() in _SMALL_WORDS) or (first.isupper() and len(first) > 1)):
+        if rest and "," in rest and (
+                (before and before[-1].lower() in _SMALL_WORDS) or (first.isupper() and len(first) > 1)
+                or (before and first.lower() in _ORG_END_WORDS
+                    and m.group(1).lower().split(",")[0] not in _ORG_CITIES)):
             start += len(first) + 1
         location = text[start:].strip()
         remainder = text[:start].strip().rstrip(",|–—-").strip()
         return location, remainder
+    # Pass 3: no gap, a one-word city before a country, province or Indian
+    # state, or "Sydney NSW"
+    m = _GAPLESS_PLACE_RE.search(text)
+    if m:
+        return m.group(1), text[:m.start(1)].strip().rstrip(",|–—-").strip()
     return None, text
 
 
@@ -593,6 +680,27 @@ def _strip_dates(line: str) -> str:
     return BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", line)).strip().rstrip(",|–—-").strip()
 
 
+_LEAD_RANGE = (rf'(?:{MONTH}\s+)?\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)\s+)?'
+               rf'(?:Present|Current|Now|(?:{MONTH}\s+)?\d{{4}})')
+_LEAD_DATE_RE = re.compile(rf'^\s*({_LEAD_RANGE})\s+(?=\S)', re.IGNORECASE)
+# "2023  Budget Buddy | React": a year, a PDF gap, then a project's name and tools
+_LEAD_YEAR_RE = re.compile(r'^\s*((?:19|20)\d{2})[ \t]{2,}(?=\S.*\|)')
+# "Boston, MA  Built a service...": the place and the first bullet share a line
+_PLACE_TEXT_RE = re.compile(r"^([A-Z][\w.'’-]*(?: [A-Z][\w.'’-]*)?,\s*([A-Z]{2}))[ \t]{2,}(?=[A-Z])")
+
+
+def _date_last(line: str) -> tuple[str, bool]:
+    """A line that opens with its dates ("Aug 2025 - Current  Peer Tutor,
+    Academic Success Center", a layout with the dates on the left) written
+    the way every other layout has it, dates last; and whether it did open
+    with them (made-up set, 2026-12-10)."""
+    m = _LEAD_DATE_RE.match(line)
+    rest = line[m.end():].strip() if m else ""
+    if not rest or _has_date(rest) or _place_alone(rest):
+        return line, False
+    return f"{rest}  {m.group(1)}", True
+
+
 def split_tools(text: str) -> tuple[str, list[str]]:
     """"Name | C++, Python": a list after the last bar is the tools, and the
     name keeps what comes before it ("Robot | Club| C++, Go" keeps "Robot |
@@ -610,10 +718,41 @@ def _title_comma_company(text: str) -> tuple[str, str] | None:
     The place is required, so "Software Engineer, Backend" stays one title."""
     place, rest = _extract_location(text.strip())
     parts = [p.strip() for p in rest.split(",")]
-    if not place or len(parts) != 2 or not all(parts):
+    if not place or len(parts) < 2 or not all(parts):
         return None
-    if ROLE_KEYWORDS.search(parts[0]) and not ROLE_KEYWORDS.search(parts[1]):
+    # the employer is the last part; "Intern, Firmware, Siemens AG" has a
+    # title of two parts
+    title = ", ".join(parts[:-1])
+    if ROLE_KEYWORDS.search(title) and not ROLE_KEYWORDS.search(parts[-1]):
+        return title, parts[-1]
+    return None
+
+
+def _title_comma_org(text: str, placed: bool) -> tuple[str, str] | None:
+    """"Captain, Club Soccer" or "Machine Learning Intern, Northwind Analytics –
+    Seattle, WA" left of the dates: a role, a comma and an organization. The
+    organization is more than one word, or the line held a place, so
+    "Software Engineer, Backend" stays one title."""
+    parts = [p.strip() for p in text.split(",", 1)]
+    if len(parts) != 2 or not all(parts) or "," in parts[1] or not parts[1][0].isupper():
+        return None
+    if ROLE_KEYWORDS.search(parts[0]) and not ROLE_KEYWORDS.search(parts[1]) and (placed or len(parts[1].split()) > 1):
         return parts[0], parts[1]
+    return None
+
+
+def _lead_title_company(text: str) -> tuple[str, str] | None:
+    """"Peer Tutor, Academic Success Center" after dates on the left: the side
+    with the role keyword is the title. Only a line that opened with its
+    dates, so "Software Engineer, Backend" elsewhere stays whole."""
+    parts = [p.strip() for p in text.split(",", 1)]
+    if len(parts) != 2 or not all(parts):
+        return None
+    roles = [bool(ROLE_KEYWORDS.search(p)) for p in parts]
+    if roles == [True, False]:
+        return parts[0], parts[1]
+    if roles == [False, True]:
+        return parts[1], parts[0]
     return None
 
 
@@ -643,6 +782,9 @@ def is_tools_line(text: str) -> bool:
     TypeScript, Tailwind CSS"), none over four words, and no full stop at the
     end. A bullet's sentence fails on its longer clauses."""
     items = tool_items(text)
+    # a "Tech Stack:" label says it: one tool is enough ("Tech Stack: Swift")
+    if _TOOLS_LABEL_RE.match(text.strip()) and items and not text.rstrip().endswith("."):
+        return all(len(t) <= 40 and len(t.split()) <= 4 for t in items)
     return (len(items) >= 3 and not text.rstrip().endswith(".")
             and all(len(t) <= 40 and len(t.split()) <= 4 for t in items))
 
@@ -681,6 +823,10 @@ def _header_start(lines: list[str], anchor: int) -> int:
     lines that lack a bullet marker — looking further back risks pulling
     those fragments in as the company name."""
     start = anchor
+    # "Name | C++, Python  Jan 2025 - Apr 2025" holds the whole header: the
+    # line above is the last bullet of the entry before, not a header
+    if split_tools(_strip_dates(lines[anchor]))[1]:
+        return anchor
     # a place alone above a bare date line is part of the header
     # (Title / Company / Location / Dates)
     if (anchor > 1 and _is_bare_date_line(lines[anchor])
@@ -718,10 +864,55 @@ def _org_below(date_line: str, below: str, markers: bool) -> bool:
     place, rest = _extract_location(below)
     if place and rest:
         return True
-    return markers and len(below) <= 60 and _is_header_line(below)
+    return (markers and len(below) <= 60 and _is_header_line(below)) or (not markers and _name_like(below))
 
 
-def _split_entries(text: str, org_below: bool = False, school_first: bool = False) -> list[list[str]]:
+_NAME_SMALL_WORDS = {"of", "and", "the", "for", "in", "at", "on", "&", "de", "la", "to"}
+
+
+def _name_like(line: str) -> bool:
+    """An organization's name as a line of its own where no glyph marks the
+    bullets ("National Society of Black Engineers"): two to eight words, each
+    capitalized but the small ones, no digit and no full stop. A bullet is a
+    sentence and has lowercase words ("Organized a career fair")."""
+    words = line.split()
+    return (2 <= len(words) <= 8 and not re.search(r"\d", line)
+            and all(w[0].isupper() or w.lower() in _NAME_SMALL_WORDS for w in words))
+
+
+def _role_comma_org(text: str) -> tuple[str, str] | None:
+    """"Treasurer, Robotics Club": a role, a comma and a group of two words or
+    more, with no place (a club or office on a "Title, Group  Dates" line). One
+    word after the comma ("Software Engineer, Backend") is a team, not a
+    group: the title stays whole."""
+    head, comma, rest = text.strip().partition(",")
+    rest = rest.strip()
+    if not comma or "," in rest or len(rest.split()) < 2 or _extract_location(rest)[0]:
+        return None
+    if ROLE_KEYWORDS.search(head) and not ROLE_KEYWORDS.search(rest):
+        return head.strip(), rest
+    return None
+
+
+def _entry_in_one_line(lines: list[str], anchor: int) -> bool:
+    """Whether the date line says what the entry is on its own, so the line
+    above it is the last bullet of the entry before and no header. Where a
+    section's bullets carry no glyph, that last bullet read as the company
+    (hard set, 2026-12-10). Two layouts: "Company  Dates" over a short role
+    line ("Peer Tutor"), and "Role, Group  Dates"."""
+    text = _extract_location(_strip_dates(lines[anchor]))[1]
+    if not text:
+        return False
+    if _role_comma_org(text):
+        return True
+    below = lines[anchor + 1].strip() if anchor + 1 < len(lines) else ""
+    return bool(below and not BULLET_RE.match(below) and not _has_date(below) and not below.endswith(".")
+                and len(below.split()) <= 8
+                and ROLE_KEYWORDS.search(below) and not ROLE_KEYWORDS.search(text))
+
+
+def _split_entries(text: str, org_below: bool = False, school_first: bool = False,
+                   named_on_date_line: bool = False) -> list[list[str]]:
     """
     Split a section into entries. Each date-bearing non-bullet line anchors an entry.
     Non-bullet, non-date lines immediately before a date line are that entry's header.
@@ -755,7 +946,9 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
         for a in anchors)
 
     def start_of(anchor: int) -> int:
-        if below_first:
+        if (below_first or _date_last(lines[anchor])[1]
+                or (org_below and anchor > 0 and _entry_in_one_line(lines, anchor))
+                or (named_on_date_line and not _is_bare_date_line(lines[anchor]))):
             return anchor
         start = _header_start(lines, anchor)
         if school_first:
@@ -790,6 +983,15 @@ _MID_PHRASE_RE = re.compile(
     re.IGNORECASE)
 
 
+def _wrap_join(prev: str, nxt: str) -> str:
+    """A wrapped line joined to the one before: a word a hyphen broke at the
+    line's end ("cut no-" / "shows", "Human-" / "Computer") is one word again,
+    unless a conjunction follows ("front-" / "and back-end")."""
+    if re.search(r'[A-Za-z]-$', prev) and re.match(r'[A-Za-z]', nxt) and not re.match(r'(?:and|or|to)\b', nxt):
+        return prev + nxt
+    return prev + " " + nxt
+
+
 def _bullets(lines: list[str]) -> str | None:
     """Join bullet lines and their PDF-wrapped continuations."""
     # Some PDFs draw bullets as shapes, so no marker reaches the text. Then a
@@ -817,7 +1019,7 @@ def _bullets(lines: list[str]) -> str | None:
             parts.append(stripped)
         elif parts:
             # Continuation of previous bullet (PDF line wrap)
-            parts[-1] += " " + stripped
+            parts[-1] = _wrap_join(parts[-1], stripped)
         else:
             # Text before the first marker has nothing to continue: keep it
             parts.append(stripped)
@@ -845,10 +1047,85 @@ def _school_on_date_line(lines: list[str]) -> bool:
     return bool(name) and not DEGREE_RE.search(name) and not GPA_RE.search(name)
 
 
+_DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+C?GPA\b)")
+# "B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10": a field that
+# stops on "and" or "of" goes on, and its end may be a bar
+_DEGREE_WRAP_DANGLING_RE = re.compile(r"\b(?:and|of|&|for)$", re.IGNORECASE)
+_DEGREE_WRAP_AND_RE = re.compile(r"(?:and|&)\s+[A-Z][\w&' -]*")
+_DEGREE_WRAP_BAR_RE = re.compile(r"[A-Z][\w&' -]*?\s*\|")
+
+
+def _join_wrapped_degree(lines: list[str]) -> list[str]:
+    """A narrow column wraps "B.S. in Computer" / "Engineering; GPA:": the
+    degree line with a field begun and no ";" or GPA yet, over a line that
+    ends the field at one, is one line."""
+    out: list[str] = []
+    for ln in lines:
+        prev = out[-1] if out else ""
+        nxt = ln.strip()
+        field_begun = bool(prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev))
+        dangling = bool(prev and DEGREE_FIELD_RE.search(prev) and _DEGREE_WRAP_DANGLING_RE.search(prev.strip()))
+        # "... in Electrical Engineering" / "and Computer Science": the field's
+        # second half opens with a connective
+        and_next = bool(field_begun and _DEGREE_WRAP_AND_RE.fullmatch(nxt))
+        # "... in Engineering  Sep 2017 – May 2021" / "Science": a sidebar
+        # column puts the dates on the degree line before the field's wrapped
+        # end, a connective phrase or one last word ending the entry (persona
+        # set, 2026-12-10); the end goes in before the dates
+        dated = re.match(r'(.*?\S)(\s{2,}.*)$', prev) if field_begun and _has_date(prev) else None
+        if (dated and not _has_date(dated.group(1)) and not _has_date(ln)
+                and (_DEGREE_WRAP_AND_RE.fullmatch(nxt)
+                     or (ln is lines[-1] and re.fullmatch(r"[A-Z][a-z]+", nxt)))):
+            out[-1] = f"{dated.group(1)} {nxt}{dated.group(2)}"
+            continue
+        if ((and_next or field_begun and _DEGREE_WRAP_NEXT_RE.match(nxt) or dangling and
+                (_DEGREE_WRAP_NEXT_RE.match(nxt) or _DEGREE_WRAP_BAR_RE.match(nxt)))
+                and not re.search(r';|GPA|\|', prev) and not _has_date(prev) and not _has_date(ln)):
+            out[-1] = f"{prev} {nxt}"
+        else:
+            out.append(ln)
+    return out
+
+
+_SCHOOL_WRAP_RE = re.compile(r"[A-Z][\w'’-]*(?: [A-Z][\w'’-]*)?")
+
+
+def _join_wrapped_school(lines: list[str]) -> list[str]:
+    """A narrow column wraps a school's name ("University of New South" /
+    "Wales"): a school's first line with no place or date, over a line of one
+    or two capitalized words with no comma, over a degree line, is one name
+    (varied set, 2026-12-10)."""
+    if (len(lines) > 2 and INSTITUTION_RE.search(lines[0]) and not DEGREE_RE.search(lines[0])
+            and not _has_date(lines[0]) and not _extract_location(lines[0])[0]
+            and _SCHOOL_WRAP_RE.fullmatch(lines[1].strip()) and not DEGREE_RE.search(lines[1])
+            and not INSTITUTION_RE.search(lines[1]) and DEGREE_RE.search(lines[2])):
+        return [f"{lines[0].strip()} {lines[1].strip()}", *lines[2:]]
+    return lines
+
+
+_PROGRAM_SKIP_RE = re.compile(r"[:@]|\b(?:GPA|Dean|Honou?rs?|Cum\s+Laude|Scholarship|Coursework|Courses|Minor)\b", re.IGNORECASE)
+
+
+def _program_name(lines: list[str], school: str) -> str | None:
+    """A school entry with no degree word: the program's name ("Software
+    Engineering Immersive" at a bootcamp) is the line that is not the school,
+    a place, a date, a GPA or a label. It stands in for the field of study."""
+    for ln in lines:
+        text = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", ln))).split("|")[0].strip()
+        text = re.split(r"\s{2,}", text)[0].strip()
+        if (not text or school.casefold() in text.casefold() or text.casefold() in school.casefold()
+                or _place_alone(text) or BULLET_RE.match(text) or _PROGRAM_SKIP_RE.search(text)
+                or not text[0].isupper() or len(text.split()) > 6 or text.endswith(".")):
+            continue
+        return text
+    return None
+
+
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
-    entries = _split_entries(text, school_first=True)
+    entries = [_join_wrapped_school(_join_wrapped_degree([_date_last(ln)[0] for ln in entry]))
+               for entry in _split_entries(text, school_first=True)]
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the
     # school's own name was lost (a real resume, 2026-11-12).
@@ -872,7 +1149,7 @@ def _parse_education(text: str) -> list[Education]:
         fields = [f.strip() for ln in lines[:anchor + 1] for f in ln.split("|")]
         named = next((f for f in fields if INSTITUTION_RE.search(f) and not DEGREE_RE.search(f)), None)
         inst_field = named or first.split("|")[0]
-        inst = _strip_dates(EXPECTED_RE.sub("", inst_field)) or inst_field.strip()
+        inst = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", inst_field))) or inst_field.strip()
         # The school's place: after a gap or as its own "|" field. It stayed
         # in the name ("Stony Brook University Stony Brook, NY"), or was lost
         location, rest = _extract_location(inst)
@@ -938,6 +1215,10 @@ def _parse_education(text: str) -> list[Education]:
                 # ended the field, and the honors were dropped (KAN-813)
                 if field and (honor := _HONOR_AFTER_FIELD_RE.match(degree_text, m.end("field"))):
                     field = f"{field}, {honor.group(1)}"
+        # "Hack Reactor / Software Engineering Immersive": a program with no
+        # degree word names what was studied
+        if degree is None and field is None:
+            field = _program_name(lines, inst)
         # "B.S. in Computer Science | Minor in Writing & Rhetoric": the minor goes
         # after the major, since an entry has no field of its own for it, and it
         # was dropped
@@ -960,11 +1241,14 @@ def _parse_education(text: str) -> list[Education]:
                 desc_parts.append(BULLET_RE.sub("", stripped).strip())
             elif desc_parts and (desc_parts[-1].endswith((",", ":")) or stripped[0].islower()
                                  or (COURSEWORK_RE.match(desc_parts[-1]) and len(desc_parts[-1]) >= 60
-                                     and not desc_parts[-1].endswith("."))):
+                                     and not desc_parts[-1].endswith("."))
+                                 # a narrow column wraps a short course list too
+                                 or (COURSEWORK_RE.match(desc_parts[-1]) and "," in stripped
+                                     and ":" not in stripped and not desc_parts[-1].endswith("."))):
                 # a PDF-wrapped coursework or bullet line, or the list
                 # under a "Relevant Coursework:" heading; a long course list
                 # wraps mid-name ("…, Artificial" / "Intelligence")
-                desc_parts[-1] += " " + stripped
+                desc_parts[-1] = _wrap_join(desc_parts[-1], stripped)
         # "Honors:" wrapped onto a course list's last line starts its own line
         desc_parts = [part for d in desc_parts for part in _EDUCATION_LABEL_RE.split(d)]
         # A major's GPA from anywhere in the entry is a line of its own
@@ -998,7 +1282,7 @@ def _parse_experience(text: str) -> list[Experience]:
         if date_idx is None:
             continue
 
-        date_line = lines[date_idx]
+        date_line, dates_left = _date_last(lines[date_idx])
         start, end = _parse_date_range(date_line)
         years = _years_only(date_line)
 
@@ -1010,7 +1294,11 @@ def _parse_experience(text: str) -> list[Experience]:
         title_below = bool(next_line
                            and not BULLET_RE.match(next_line)
                            and ROLE_KEYWORDS.search(next_line))
-        date_location, date_rest = _extract_location(_strip_dates(date_line))
+        # "Remote | May 2026 – Aug 2026": a bar between the place and the
+        # dates is no text of its own
+        date_location, date_rest = _extract_location(_strip_dates(date_line).strip().strip("|").strip())
+        if not date_location and re.fullmatch(r'(?i)remote|hybrid', date_rest):
+            date_location, date_rest = date_rest, ""
 
         if not date_rest and date_idx > 0:
             bullet_start = date_idx + 1
@@ -1023,7 +1311,7 @@ def _parse_experience(text: str) -> list[Experience]:
                 date_idx -= 1
                 above_location, above = _extract_location(lines[date_idx - 1].strip())
             two_above = lines[date_idx - 2].strip() if date_idx > 1 else above
-            pair = _split_title_company(above)
+            pair = _split_title_company(above) or _split_dash_title_company(above)
             if (comma := _title_comma_company(lines[date_idx - 1])) and not pair:
                 pair, above_location = comma, _extract_location(lines[date_idx - 1].strip())[0]
             if pair:
@@ -1051,16 +1339,35 @@ def _parse_experience(text: str) -> list[Experience]:
             title, company = pair
             location = date_location
             bullet_start = date_idx + 1
+        elif (date_idx == 0 and date_rest and not _org_below(date_line, next_line, markers)
+                and (pair := _title_comma_org(date_rest, bool(date_location)))):
+            # Layout: Title, Company [– Place]  Dates / bullets (Latex, compact)
+            title, company = pair
+            location = date_location
+            bullet_start = date_idx + 1
+        elif date_idx == 0 and (pair := _role_comma_org(date_rest)) and not title_below:
+            # Layout: Role, Group  Dates / bullets (a club's office)
+            title, company = pair
+            location = date_location
+            bullet_start = date_idx + 1
         elif date_idx == 0 and date_rest and _org_below(date_line, next_line, markers):
             # Layout: Title  Dates / Company  Location / bullets
             title = date_rest
             location, company = _extract_location(next_line)
             location = location or date_location
             bullet_start = next_idx + 1
+        elif dates_left and date_idx == 0 and (pair := _lead_title_company(date_rest)):
+            # Layout: Dates  Title, Company / [Place  first bullet]
+            title, company = pair
+            location = date_location
+            bullet_start = date_idx + 1
         elif title_below:
             # Layout: Company+Date / Title+Location / bullets
             company = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", date_line)).strip().rstrip(",").rstrip("–—-").strip()
+            # "Torrent Pumps, Milwaukee, WI  Jun 2024 – Aug 2024": the place is the company's
+            company_place, company = _extract_location(company)
             location, title = _extract_location(next_line)
+            location = location or company_place
             title = title.strip() or next_line.strip()
             bullet_start = next_idx + 1
         else:
@@ -1086,6 +1393,11 @@ def _parse_experience(text: str) -> list[Experience]:
                 elif not title or title == company:
                     title = company
             bullet_start = date_idx + 1
+
+        # "Boston, MA  Built a ...": the place shares a line with the first bullet
+        if bullet_start < len(lines) and not location and (pm := _PLACE_TEXT_RE.match(lines[bullet_start].strip())):
+            location = pm.group(1)
+            lines[bullet_start] = lines[bullet_start].strip()[pm.end():]
 
         # A place on its own line under the entry's header ("Company | Title
         # | Dates" / "Portland, OR"): the entry's location, not a bullet
@@ -1170,22 +1482,47 @@ def _parse_skills(text: str) -> list[Skill]:
     return results
 
 
+# "| C++, Arduino  2023" or "| MongoDB2023" (a gap with no space): a year closing a project's line after its tools
+_BAR_YEAR_RE = re.compile(r'(?:(?<=[A-Za-z)+#])|(?<=\w)\s+)((?:19|20)\d{2})$')
+# a line that is only a domain: "courseplanner.example.com", "me.dev/app"
+_BARE_LINK_RE = re.compile(r'(?:[\w-]+\.)+(?:com|org|net|io|dev|app|ai|co|edu|me|xyz|page)(?:/\S*)?', re.IGNORECASE)
+
+
 def _parse_projects(text: str) -> list[Project]:
     if not text.strip():
         return []
-    entries = [part for entry in _split_entries(text) for part in _split_undated_projects(entry)]
+    entries = [part for entry in _split_entries(text, named_on_date_line=True)
+               for part in _split_undated_projects(entry)]
     results: list[Project] = []
     for lines in entries:
         if not lines:
             continue
 
         # First line has project name + optional tech parens + date
-        first = lines[0]
+        first = _date_last(lines[0])[0]
+        if ym := _LEAD_YEAR_RE.match(first):
+            first = f"{first[ym.end():].strip()}  {ym.group(1)}"
+        lines = [first, *lines[1:]]
         start, end = _parse_date_range(first)
         years = _years_only(first)
+        # "Course Planner | Course Project  2023": a year alone after a PDF gap
+        # is the project's year (January of it, marked year only)
+        if not start and not end and (ym := re.search(r'\s{2,}((?:19|20)\d{2})\s*$', first)):
+            end, years = date(int(ym.group(1)), 1, 1), ["end_date"]
+            first = first[:ym.start()]
         name = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", first)).strip().rstrip(",").rstrip("–—-").strip()
+        # "Name | C++, Arduino  2023": a year alone after the tools is its end
+        # (made-up set, 2026-12-10); a name like "Hackathon 2023" has no bar
+        year_m = _BAR_YEAR_RE.search(name)
+        if year_m and "|" in name and not (start or end):
+            end, years = date(int(year_m.group(1)), 1, 1), ["end_date"]
+            name = name[:year_m.start()].rstrip()
         technologies: list[str] = []
         name, technologies = split_tools(name)
+        # "Habit Garden | Swift": one word after the bar is one tool, not a
+        # subtitle (a subtitle is a phrase)
+        if not technologies and (one := re.fullmatch(r'(.+?)\s*\|\s*([A-Za-z][\w.+#-]{0,24})', name)):
+            name, technologies = one.group(1), [one.group(2)]
         # "Name (C++, Python)"
         paren = re.search(r'\s*\((.*?)\)\s*$', name)
         if paren:
@@ -1203,9 +1540,12 @@ def _parse_projects(text: str) -> list[Project]:
             if url_m:
                 url = url_m.group(0)
                 break
+        if not url:
+            url = next((ln.strip() for ln in lines[1:] if _BARE_LINK_RE.fullmatch(ln.strip())), None)
 
         # a line that is only the link is the url above, not a bullet
-        body = [ln for ln in lines[1:] if not URL_RE.fullmatch(ln.strip())]
+        body = [ln for ln in lines[1:]
+                if not URL_RE.fullmatch(ln.strip()) and not _BARE_LINK_RE.fullmatch(ln.strip())]
         # "Next.js, TypeScript, FastAPI" on its own line under the name is the
         # project's tools, as after a "|": before the first bullet, it was saved
         # as one, and its tools never reached the skills
@@ -1221,6 +1561,10 @@ def _parse_projects(text: str) -> list[Project]:
     return results
 
 
+# "Habit Garden | Swift": a short name, one bar, a short phrase or one tool
+_PROJECT_BAR_RE = re.compile(r'(?:\d{4}\s+)?[^|.]{2,50}\s\|\s[^|.,]{1,40}')
+
+
 def _split_undated_projects(lines: list[str]) -> list[list[str]]:
     """Undated projects give `_split_entries` no date to split on, so one
     entry can hold several. Where bullets carry markers, a plain line is a
@@ -1228,12 +1572,24 @@ def _split_undated_projects(lines: list[str]) -> list[list[str]]:
     a new sentence after a finished bullet; a PDF-wrapped bullet line does
     neither."""
     if not any(BULLET_RE.match(ln) for ln in lines):
-        return [lines]
+        # no markers: "Name | C++, Python" still opens a project (HTML export)
+        out = []
+        for i, ln in enumerate(lines):
+            if (out and i > 0 and (_is_header_line(ln) or _LEAD_YEAR_RE.match(ln)) and len(ln) <= 90
+                    and (split_tools(_strip_dates(ln))[1]
+                         or (_PROJECT_BAR_RE.fullmatch(_strip_dates(ln)) and not ln.rstrip().endswith(".")))):
+                out.append([ln])
+            elif out:
+                out[-1].append(ln)
+            else:
+                out.append([ln])
+        return out
+    marked = True
     out: list[list[str]] = []
     for i, ln in enumerate(lines):
         starts = i > 0 and not BULLET_RE.match(ln) and _is_header_line(ln) and (
-            "|" in ln or lines[i - 1].rstrip().endswith("."))
-        if starts and out and any(BULLET_RE.match(x) for x in out[-1]):
+            "|" in ln or (marked and lines[i - 1].rstrip().endswith(".")))
+        if starts and out and (any(BULLET_RE.match(x) for x in out[-1]) or (not marked and len(out[-1]) > 1)):
             out.append([ln])
         elif out:
             out[-1].append(ln)
@@ -1267,6 +1623,17 @@ def _parse_publications(text: str) -> list[Project]:
     return results
 
 
+def _comma_issuer(text: str) -> tuple[str, str | None]:
+    """"CFA Level I, CFA Institute": a name and its issuer joined by a comma
+    and nothing else. Split at the last comma when the issuer is a short
+    capitalized name with no digit ("Certified Scrum Master, 2023" has none)."""
+    name, comma, issuer = text.rpartition(",")
+    issuer = issuer.strip()
+    if comma and name.strip() and issuer[:1].isupper() and len(issuer.split()) <= 6 and not re.search(r"\d", issuer):
+        return name.strip(), issuer
+    return text, None
+
+
 def _parse_certifications(text: str) -> list[Certification]:
     if not text.strip():
         return []
@@ -1279,6 +1646,11 @@ def _parse_certifications(text: str) -> list[Certification]:
         # "AWS Certified Solutions Architect – Professional – Amazon Web
         # Services" keeps "Professional" in its name.
         parts = re.split(r'\s*[–—]\s*|\s+-\s+', line)
+        if len(parts) == 1:
+            # a PDF gap between the name and its issuer: the dash was lost
+            parts = re.split(r'\s{2,}', line, maxsplit=1)
+        if len(parts) == 1:
+            parts = [p for p in _comma_issuer(line) if p]
         cert_name = " – ".join(p.strip() for p in parts[:-1]).strip() if len(parts) > 1 else parts[0].strip()
         issuer = parts[-1].strip() if len(parts) > 1 else None
         if cert_name:
@@ -1290,14 +1662,38 @@ def _parse_certifications(text: str) -> list[Certification]:
 YEAR_ONLY_RE = re.compile(r'(?<![\d–\-])\b(\d{4})\s*$')
 
 
+_LONE_DATE_RE = re.compile(rf'(?:{_MONTH_NAME}|(?:19|20)\d{{2}})', re.IGNORECASE)
+
+
+def _join_wrapped_awards(lines: list[str]) -> list[str]:
+    """A narrow column wraps each award over lines and wraps its date alone
+    ("May" / "2025"). A date on a line of its own shows it; then an award
+    runs to the line that ends in a year."""
+    lines = [ln.strip() for ln in lines if ln.strip()]
+    if not any(_LONE_DATE_RE.fullmatch(ln) for ln in lines):
+        return lines
+    out: list[str] = []
+    open_item = False
+    for ln in lines:
+        if open_item:
+            out[-1] = _wrap_join(out[-1], ln)
+        else:
+            out.append(ln)
+        open_item = not re.search(r'(?<!\d)(?:19|20)\d{2}$', out[-1])
+    return out
+
+
 def _parse_awards(text: str) -> list[Award]:
     """One award per line: "Award – Issuer  Date" or "Award | Issuer | Date";
     the issuer and the date are optional."""
     results: list[Award] = []
-    for line in text.splitlines():
+    for line in _join_wrapped_awards(text.splitlines()):
         line = BULLET_RE.sub("", line.strip()).strip()
         if not line:
             continue
+        # "2025  Dean's List – College": a year or month on the left, after a PDF gap
+        if lead := re.match(rf'((?:{MONTH}\s+)?(?:19|20)\d{{2}})[ \t]{{2,}}(?=\S)', line):
+            line = f"{line[lead.end():]}  {lead.group(1)}"
         _, when = _parse_date_range(line)
         years = ["date"] if "end_date" in _years_only(line) else []
         rest = _strip_dates(line)
@@ -1306,7 +1702,9 @@ def _parse_awards(text: str) -> list[Award]:
             when, years = date(int(year.group(1)), 1, 1), ["date"]
         if year:
             rest = rest[:year.start()].strip().rstrip(",|–—-").strip()
-        parts = [p.strip() for p in re.split(r'\s*[|–—]\s*|\s+-\s+', rest, maxsplit=1)]
+        parts = [p.strip() for p in re.split(r'\s*[|–—]\s*|\s+-\s+|\s{2,}', rest, maxsplit=1)]
+        if len(parts) == 1 and parts[0]:
+            parts = [p or "" for p in _comma_issuer(parts[0])]
         if parts[0]:
             results.append(Award(title=parts[0], issuer=parts[1] if len(parts) > 1 and parts[1] else None, date=when,
                                  year_only=years))
@@ -1330,12 +1728,25 @@ _HEADER_EMAIL_RE = re.compile(r'(?:mailto:)?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)', re.
 _HEADER_URL_RE = re.compile(
     r'(?:https?://|www\.)[^\s|,;]+'
     r'|(?<![\w@.])[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/[^\s|,;]*'
-    r'|(?<![\w@.])[\w-]+(?:\.[\w-]+)*\.(?:com|dev|io|me|net|org|edu|co|ai|app|site|tech|xyz|page|info)\b(?!\.\w)',
+    r'|(?<![\w@.])[\w-]+(?:\.[\w-]+)*\.(?:com|dev|io|me|net|org|edu|co|ai|app|site|tech|xyz|page|info'
+    # a country ending, for a portfolio on one ("sophietremblay.example.ca")
+    r'|uk|ca|au|de|fr|nl|se|es|ie|nz|sg|pt|ch|dk|fi|pl|jp|kr|cn|za|mx|br|in)\b(?!\.\w)',
     re.IGNORECASE,
 )
-# A phone: ten digits in the usual groups, with an optional country code
+# A phone: "+" and a country code with two to five groups of digits (8 to 15
+# digits in all, checked by the caller), or ten digits in the US groups
 _HEADER_PHONE_RE = re.compile(
-    r'(?<![\w+])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\w)')
+    r'(?<![\w+])(?:\+\d{1,3}(?:[\s.-]?\(?\d{1,5}\)?){2,5}(?!\w)'
+    r'|(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\w))')
+# A PDF icon font draws "+" as a private-use glyph glued to a long number
+_HEADER_GLYPH_PLUS_RE = re.compile(r'[\ue000-\uf8ff](?=(?:\d[\s.-]?){11})')
+# A place outside the US: "City, Country", "City, Region", "City, ON" (a
+# Canadian province) or "City NSW" (an Australian state); the second part
+# must be one the gazetteer (data/places.tsv) knows
+_HEADER_WORLD_PLACE_RE = re.compile(
+    r"([A-ZÀ-Ý][\w.'’\-]*(?:\s+[A-ZÀ-Ý][\w.'’\-]*){0,3}?)(,\s*|\s+)([A-ZÀ-Ý][\w.'’\- ]*)")
+_CA_PROVINCES = frozenset({"ON", "BC", "AB", "QC", "MB", "SK", "NS", "NB", "NL", "PE", "YT", "NU"})
+_AU_STATES = frozenset({"NSW", "VIC", "QLD", "TAS", "ACT"})
 # "City, ST" or "City, ST 11790", the whole piece; a street before it is
 # taken off first, since an address is never kept
 _HEADER_PLACE_RE = re.compile(
@@ -1381,6 +1792,36 @@ def header_lines(raw_text: str) -> list[str]:
     return []
 
 
+def _world_place(piece: str) -> str | None:
+    """A place the US rule skipped, when its last part is a province, a
+    state, or a country or region the gazetteer knows."""
+    m = _HEADER_WORLD_PLACE_RE.fullmatch(piece)
+    if not m:
+        return None
+    last = m.group(3).strip()
+    if m.group(2).strip():  # "City, Last"
+        if last in _CA_PROVINCES or last in _AU_STATES:
+            return piece
+        from app.services.location_resolver import load_gazetteer, normalize
+        gaz = load_gazetteer()
+        key = normalize(last)
+        return piece if key in gaz.countries or key in gaz.regions else None
+    return piece if last in _AU_STATES else None
+
+
+def _join_wrapped_links(lines: list[str]) -> list[str]:
+    """A link cut at a hyphen by a line wrap ("linkedin.com/in/arjunmehta-"
+    then "dev") is joined to its tail."""
+    out: list[str] = []
+    for line in lines:
+        if out and out[-1].endswith("-") and re.fullmatch(r'[\w.]+', line) and not section_of(line) \
+                and (m := list(_HEADER_URL_RE.finditer(out[-1]))) and m[-1].end() == len(out[-1]):
+            out[-1] += line
+        else:
+            out.append(line)
+    return out
+
+
 def _link(url: str) -> str:
     url = url.rstrip(".)")
     return url if re.match(r'https?://', url, re.IGNORECASE) else f"https://{url}"
@@ -1391,7 +1832,8 @@ def _phrase(piece: str) -> str | None:
     citizenship (Application Questions prints it)."""
     piece = piece.strip(" ,;:-–—|()[]")
     words = piece.split()
-    if not words or not re.search(r'[A-Za-z]', piece) or _HEADER_CITIZEN_RE.match(piece):
+    # a lone "in" is the LinkedIn icon's letters, drawn as text
+    if not words or not re.search(r'[A-Za-z]', piece) or _HEADER_CITIZEN_RE.match(piece) or piece == "in":
         return None
     # "Authorized to work in the U.S." ends in an abbreviation, not a sentence
     ends = piece.endswith(("!", "?")) or (piece.endswith(".") and not re.search(r'\b(?:[A-Za-z]\.){1,3}$', piece))
@@ -1410,7 +1852,8 @@ def read_header(raw_text: str) -> HeaderReading:
     found: dict[str, str] = {}
     links: list[str] = []
     text: list[str] = []
-    for at, line in enumerate(header_lines(raw_text)):
+    for at, line in enumerate(_join_wrapped_links(header_lines(raw_text))):
+        line = _HEADER_GLYPH_PLUS_RE.sub("+", line)
         # A line that reads as a sentence is an objective or a summary
         if len(line.split()) > 2 * _HEADER_TEXT_WORDS and not _HEADER_SPLIT_RE.search(line):
             continue
@@ -1433,12 +1876,16 @@ def read_header(raw_text: str) -> HeaderReading:
                 name_line = False
             piece = _HEADER_URL_RE.sub(" ", piece)
             for match in _HEADER_PHONE_RE.finditer(piece):
-                found.setdefault("phone", match.group(0).strip())
-                name_line = False
+                if 8 <= len(re.sub(r'\D', '', match.group(0))) <= 15:
+                    found.setdefault("phone", match.group(0).strip())
+                    name_line = False
             piece = " ".join(_HEADER_PHONE_RE.sub(" ", piece).split())
             place = _HEADER_PLACE_RE.fullmatch(_HEADER_STREET_RE.sub("", piece))
             if place and place.group(2) in US_STATES:
                 found.setdefault("location", f"{place.group(1)}, {place.group(2)}")
+                continue
+            if world := _world_place(piece):
+                found.setdefault("location", world)
                 continue
             if name_line or _HEADER_STREET_RE.match(piece):
                 continue

@@ -1,0 +1,66 @@
+{
+ "file": "11_bootcamp_immersive_word.pdf",
+ "layout": "word",
+ "person": {
+  "name": "Aaliyah Brooks",
+  "email": "aaliyah.brooks@example.com",
+  "phone": "(555) 828-4410",
+  "location": "Chicago, IL",
+  "linkedin": "linkedin.com/in/aaliyahbrooks-swe",
+  "github": "github.com/abrooks-dev",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/aaliyahbrooks-swe",
+   "github.com/abrooks-dev"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "Flatiron School",
+   "field_of_study": "Software Engineering Immersive",
+   "start": "2025-01",
+   "end": "2025-06"
+  },
+  {
+   "section": "projects",
+   "title": "ShiftSwap",
+   "tools": [
+    "React",
+    "Rails",
+    "PostgreSQL"
+   ],
+   "bullets": [
+    "Built a shift trading app for restaurant staff with 300 beta users"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "General Manager",
+   "organization": "Lakeside Grill",
+   "location": "Chicago, IL",
+   "start": "2018-03",
+   "end": "2024-12",
+   "bullets": [
+    "Managed 35 staff and a $2.4M annual budget",
+    "Cut food waste 18% by tracking prep in a spreadsheet"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "DePaul University",
+   "location": "Chicago, IL",
+   "degree": "Bachelor of Arts",
+   "field_of_study": "Hospitality Management",
+   "start": "2012-09",
+   "end": "2016-06"
+  }
+ ],
+ "skills": [
+  "JavaScript",
+  "React",
+  "Ruby on Rails",
+  "PostgreSQL",
+  "Git"
+ ]
+}

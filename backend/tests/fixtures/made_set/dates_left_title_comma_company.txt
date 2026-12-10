@@ -1,0 +1,42 @@
+Education
+Aug. 2023 - Expected May 2027  University of Cedar Falls, Cedar Falls, IA
+Bachelor of Science in Computer Engineering
+Relevant Coursework: Probability and Statistics, Machine Learning,
+Thermodynamics
+Relevant Experience
+Aug. 2025 - Current  Peer Tutor, Academic Success Center
+Tutored 15 students a week in calculus, statistics and introductory economics
+Created practice sets that the center now gives every new tutor
+June 2024 - Aug. 2024  Cloud Infrastructure Intern, Stratus Bank
+Charlotte, NC  Wrote Terraform modules for 30 internal services on Azure
+Cut monthly cloud spend by $11,000 by right-sizing idle virtual machines
+May 2023 - Aug. 2023  Software Engineering Intern, Acme Robotics
+Boston, MA  Built a Python service that schedules charging for 40 warehouse robots, cutting
+idle time by 18%
+Wrote integration tests in pytest for the ﬂeet  API, raising coverage from 52% to
+81%
+
+Projects
+Jan. 2025 - Apr. 2025  Election Data Explorer | R, SQL
+Joined 30 years of county election results with census data in SQL
+Built interactive maps in R Shiny for a political science class
+Line Following Robot | C++, Arduino
+Programmed a PID controller that ﬁnished a 10 meter track in 14 seconds
+Placed second of 22 teams at the spring robotics showcase
+2023  Budget Buddy | React, Firebase
+github.com/lahmadi/budget-buddy
+Built a shared budgeting app for roommates with real-time expense splitting
+Reached 300 users across three campuses in its ﬁrst semester
+
+Leadership & Activities
+Sept. 2024 - Current  Volunteer Coordinator, Harbor Food Pantry
+Baltimore, MD  Scheduled 60 volunteers a month and set up a sign-up sheet that cut no-shows
+in half
+
+Honors
+2025  National Merit Finalist
+May 2025  Merit Scholarship – University of Cedar Falls
+Skills
+Languages: Python, R, SQL, C++, TypeScript, Java
+Frameworks: React, Flask
+Tools: Docker, AWS, Figma, Jira, Kubernetes, Terraform, Azure, Arduino, Firebase

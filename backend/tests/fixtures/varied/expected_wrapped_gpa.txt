@@ -1,0 +1,19 @@
+EDUCATION
+University of Waterloo  Waterloo, ON
+Bachelor of Applied Science in Mechatronics Engineering | GPA  Sep 2022 – Expected Apr
+3.8/4.0  2027
+
+EXPERIENCE
+Software Developer (Co-op)  Jan 2025 – Apr 2025
+Shopify  Ottawa, ON
+Added a rate limiter to the storefront API that blocked 2 million bot requests a day
+Embedded Developer (Co-op)  May 2024 – Aug 2024
+Bombardier  Montreal, QC
+Wrote test rigs in Python for cabin pressure sensors
+QA Analyst (Co-op)  May 2023 – Aug 2023
+Wealthsimple  Toronto, ON
+Automated 120 regression checks in Cypress
+
+SKILLS
+Python, C++, TypeScript, Cypress, ROS, Git
+

@@ -1,0 +1,7 @@
+Personal Projects
+Wind Turbine Blade Study | MATLAB, SolidWorks January 2025 - April 2025
+Modeled three blade shapes and tested scale versions in the school wind
+tunnel
+Found a shape that raised power output by 6% at low wind speeds
+Study Room Finder | Kotlin, Firebase January 2025 - April 2025
+Made an Android app that shows open library study rooms in real time

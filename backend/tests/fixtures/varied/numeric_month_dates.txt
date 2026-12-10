@@ -1,0 +1,23 @@
+EXPERIENCE
+Data Engineer  03/2021 – 08/2023
+Spree Mobility GmbH  Berlin, Germany
+Moved 40 nightly batch jobs from cron to Airflow
+Cut the warehouse bill by 22% by partitioning the event tables
+Working Student, Data  10/2019 – 02/2021
+Zalando SE  Berlin, Germany
+Built a returns dashboard in Looker used by 25 analysts
+
+EDUCATION
+Humboldt-Universität zu Berlin
+M.Sc., Computer Science
+Berlin, Germany
+10/2018 – 02/2021
+Universität Potsdam
+B.Sc., Computer Science
+Potsdam, Germany
+10/2015 – 09/2018
+
+SKILLS
+Python
+SQL
+Airflow

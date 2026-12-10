@@ -1,0 +1,14 @@
+Experience
+Embedded Software Engineer, Elbe Robotics GmbH, Hamburg, Germany
+2021-03 - heute
+Wrote the motor control firmware for a warehouse shuttle in C++
+Brought unit-test coverage of the firmware from 12% to 68%
+Intern, Firmware, Siemens AG, Munich, Germany
+2020-04 - 2020-09
+Ported a CAN bus driver to a new microcontroller
+Education
+Technische Universität Hamburg  Hamburg, Germany
+B.Sc., Electrical Engineering  2017-10 – 2021-02
+Skills
+C++, C, RTOS, CAN bus, Python, Git
+

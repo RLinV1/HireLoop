@@ -1,0 +1,34 @@
+Education
+Sept. 2024 – Expected May  Westbrook University, Austin, TX
+2028  B.S. in Computer Science
+Experience
+Aug. 2025 – Present  Peer Tutor, Academic Success Center
+Tutored 15 students a week in calculus, statistics and introductory economics
+Created practice sets that the center now gives every new tutor
+June 2024 – Aug. 2024  Mechanical Engineering Co-op, Torrent Pumps
+Milwaukee, WI  Redesigned a pump housing in SolidWorks, cutting its weight by 14%
+Ran tolerance stack-ups and wrote test plans for two new impellers
+
+Projects
+Jan. 2025 – Apr. 2025  Campus Transit Map | JavaScript, Node.js, MongoDB
+Mapped live shuttle positions from the transit API for 6,000 daily riders
+Added arrival alerts that cut average wait time reported in a survey by 4 minutes
+Habit Garden | Swift
+Designed and built an iOS habit tracker that grows a garden as streaks continue
+Wrote 40 unit tests and published it to TestFlight for 60 testers
+Wind Turbine Blade Study | MATLAB, SolidWorks
+Modeled three blade shapes and tested scale versions in the school wind tunnel
+Found a shape that raised power output by 6% at low wind speeds
+
+Leadership & Activities
+Sept. 2024 – Present  Volunteer Coordinator, Harbor Food Pantry
+Baltimore, MD  Scheduled 60 volunteers a month and set up a sign-up sheet that cut no-shows
+in half
+
+Honors & Awards
+2025  Dean's List – Westbrook University
+2025  Merit Scholarship – Westbrook University
+Certiﬁcations
+AWS Certiﬁed Cloud Practitioner –  Amazon Web Services
+Technical Skills
+MATLAB | JavaScript | Swift | R | Node.js | Next.js | TensorFlow | React | Figma | Git | SolidWorks | MongoDB

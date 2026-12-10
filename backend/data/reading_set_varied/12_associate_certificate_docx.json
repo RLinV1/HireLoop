@@ -1,0 +1,68 @@
+{
+ "file": "12_associate_certificate_docx.docx",
+ "layout": "docx_twocol",
+ "person": {
+  "name": "Marcus Ellis",
+  "email": "marcus.ellis@example.com",
+  "phone": "(555) 702-1196",
+  "location": "Las Vegas, NV",
+  "linkedin": "linkedin.com/in/marcusellis-web",
+  "github": "github.com/mellis-web",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/marcusellis-web",
+   "github.com/mellis-web"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Web Developer",
+   "organization": "Silver State Credit Union",
+   "location": "Las Vegas, NV",
+   "start": "2023-03",
+   "end": "present",
+   "bullets": [
+    "Rebuilt the member portal's loan forms in React",
+    "Fixed 60 accessibility issues found in an audit"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "IT Support Technician",
+   "organization": "Clark County Library District",
+   "location": "Las Vegas, NV",
+   "start": "2019-06",
+   "end": "2023-02",
+   "bullets": [
+    "Supported 400 public computers across 25 branches"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "UCLA Extension",
+   "location": "Los Angeles, CA",
+   "degree": "Certificate",
+   "field_of_study": "Full-Stack Web Development",
+   "start": "2022-09",
+   "end": "2023-02"
+  },
+  {
+   "section": "education",
+   "title": "College of Southern Nevada",
+   "location": "Las Vegas, NV",
+   "degree": "Associate of Applied Science",
+   "field_of_study": "Information Technology",
+   "start": "2017-08",
+   "end": "2019-05"
+  }
+ ],
+ "skills": [
+  "JavaScript",
+  "React",
+  "HTML",
+  "CSS",
+  "Windows Server",
+  "Active Directory"
+ ]
+}

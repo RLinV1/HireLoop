@@ -1,0 +1,42 @@
+
+Skills
+Languages:  Swift, JavaScript, Python, Kotlin, TypeScript
+Frameworks:  Node.js, Spring Boot, React
+Tools:  Linux, Tableau, Figma, scikit-learn, Airﬂow, pandas, MongoDB, NumPy
+
+Relevant Experience
+Machine Learning Intern, Northwind Analytics – Seattle, WA  Jun 2026 - Aug 2026
+•  Built a demand forecasting model in scikit-learn that beat the old baseline by 9% MAPE
+•  Set up Airﬂow jobs to retrain the model weekly on fresh sales data
+iOS Developer Intern, Pocketwise – Los Angeles, CA  May 2025 - Aug 2025
+•  Shipped a budgeting widget in Swift and SwiftUI used by 20,000 people in its ﬁrst month
+•  Fixed memory leaks that caused crashes on older iPhones
+
+Education
+Riverside State University, Riverside, CA  Sep 2023 - Expected May 2027
+Bachelor of Arts in Cognitive Science
+Relevant Coursework:  Human-Computer Interaction, Thermodynamics, Computer Networks, Computer Architecture,
+Probability and Statistics, Linear Algebra
+
+Projects
+Campus Transit Map  | JavaScript, Node.js, MongoDB  Jan 2025 - Apr 2025
+•  Mapped live shuttle positions from the transit API for 6,000 daily riders
+•  Added arrival alerts that cut average wait time reported in a survey by 4 minutes
+Portfolio Optimizer  | Python, NumPy  Jan 2025 - Apr 2025
+•  Built a mean-variance optimizer that rebalances a 20-stock portfolio monthly
+•  Back-tested the strategy over ten years of daily prices
+Habit Garden  | Swift
+•  Designed and built an iOS habit tracker that grows a garden as streaks continue
+•  Wrote 40 unit tests and published it to TestFlight for 60 testers
+
+Activities
+Mentor, First-Gen Scholars Program  Sep 2024 - Current
+•  Met weekly with three ﬁrst-year students to plan courses and internships
+Captain, Club Soccer  Sep 2024 - Current
+•  Led practices for 25 players and organized travel to six away games
+
+Licenses & Certifications
+Google Data Analytics Certiﬁcate  Google
+
+Interests
+Distance running, jazz piano and cooking

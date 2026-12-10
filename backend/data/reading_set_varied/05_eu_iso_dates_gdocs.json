@@ -1,0 +1,58 @@
+{
+ "file": "05_eu_iso_dates_gdocs.pdf",
+ "layout": "gdocs",
+ "person": {
+  "name": "Jonas Weber",
+  "email": "jonas.weber@example.com",
+  "phone": "+49 555 0142 7790",
+  "location": "Hamburg, Germany",
+  "linkedin": "linkedin.com/in/jonasweber-hh",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/jonasweber-hh"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Embedded Software Engineer",
+   "organization": "Elbe Robotics GmbH",
+   "location": "Hamburg, Germany",
+   "start": "2021-03",
+   "end": "present",
+   "bullets": [
+    "Wrote the motor control firmware for a warehouse shuttle in C++",
+    "Brought unit-test coverage of the firmware from 12% to 68%"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Intern, Firmware",
+   "organization": "Siemens AG",
+   "location": "Munich, Germany",
+   "start": "2020-04",
+   "end": "2020-09",
+   "bullets": [
+    "Ported a CAN bus driver to a new microcontroller"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Technische Universität Hamburg",
+   "location": "Hamburg, Germany",
+   "degree": "B.Sc.",
+   "field_of_study": "Electrical Engineering",
+   "start": "2017-10",
+   "end": "2021-02"
+  }
+ ],
+ "skills": [
+  "C++",
+  "C",
+  "RTOS",
+  "CAN bus",
+  "Python",
+  "Git"
+ ]
+}

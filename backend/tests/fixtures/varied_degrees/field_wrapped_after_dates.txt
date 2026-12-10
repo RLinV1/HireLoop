@@ -1,0 +1,11 @@
+EDUCATION
+Massachusetts Institute of Technology  Cambridge, MA
+Doctor of Philosophy in Electrical Engineering  Sep 2021 – Expected Jun 2027
+and Computer Science
+University of Toronto  Toronto, ON
+Bachelor of Applied Science in Engineering  Sep 2017 – May 2021
+Science
+EXPERIENCE
+Research Assistant  Sep 2021 – Present
+MIT CSAIL  Cambridge, MA
+* Built a sparse attention method for long-context transformers

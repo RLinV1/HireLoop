@@ -1,0 +1,7 @@
+Technical Projects
+Campus Transit Map | JavaScript, Node.js, MongoDB2023
+Mapped live shuttle positions from the transit API for 6,000 daily riders
+Added arrival alerts that cut average wait time reported in a survey by 4 minutes
+Line Following Robot | C++, Arduino2024
+Programmed a PID controller that finished a 10 meter track in 14 seconds
+Placed second of 22 teams at the spring robotics showcase

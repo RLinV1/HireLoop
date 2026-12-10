@@ -1,0 +1,37 @@
+SUMMARY
+
+Computer science student who likes building tools people use every day, looking for a summer 2027 software
+internship.
+
+EDUCATION
+Eastgate College  Albany, NY
+B.S. in Computer Engineering; GPA: 3.80/4.00  Expected May 2028
+WORK EXPERIENCE
+Blueﬁn Logistics  , Miami, FL  Jun 2010 – Aug 2010
+Data Engineering Intern
+Built Spark jobs that load 40 GB of shipment events into Snowﬂake each night
+Wrote data quality checks that caught a broken vendor feed within an hour
+Pocketwise, Los Angeles, CA  Jun 2009 – Aug 2009
+iOS Developer Intern
+Shipped a budgeting widget in Swift and SwiftUI used by 20,000 people in its ﬁrst month
+Fixed memory leaks that caused crashes on older iPhones
+Fernway, Remote  Jun 2015 – Aug 2015
+Product Design Intern
+Ran 12 user interviews and turned ﬁndings into three journey maps
+PROJECTS
+Line Following Robot | Robotics Club Build  Jan 2025 – Apr 2025
+Tech Stack: C++, Arduino
+Programmed a PID controller that ﬁnished a 10 meter track in 14 seconds
+Course Planner | Course Project  2023
+Tech Stack: TypeScript, Next.js, PostgreSQL
+courseplanner.example.com
+Built a planner that checks prerequisites and suggests a four-year course plan
+Used by 450 students during registration week
+LEADERSHIP
+Treasurer, Robotics Club  Sep 2024 – Current
+Managed a $12,000 annual budget and wrote two successful grant requests
+President, Women in Computing  Sep 2023 – May 2024
+Grew membership from 40 to 110 and organized a hackathon for 200 students
+Ran weekly interview prep sessions with alumni from four companies
+SKILLS
+Programming: C++, TypeScript

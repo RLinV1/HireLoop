@@ -121,3 +121,17 @@ def test_a_sidebar_of_one_word_lines_still_reads_column_by_column():
     pdf = Path(__file__).parents[1] / "data" / "reading_set_personas" / "04_phd_researcher.pdf"
     lines = extract_pdf_text(pdf.read_bytes()).splitlines()
     assert {"EDUCATION", "EXPERIENCE", "SKILLS", "AWARDS"} <= set(lines)
+
+
+def test_plain_mode_joins_a_word_split_at_a_kerning_pair():
+    # a two-column Latex resume: plain mode wins and reads "T utor", "F alls";
+    # layout mode holds them whole (made-up set, 2026-12-10)
+    from pathlib import Path
+
+    from app.services.text_extraction import extract_pdf_text
+
+    pdf = Path(__file__).parents[1] / "data" / "reading_set" / "03_latex_twocol.pdf"
+    text = extract_pdf_text(pdf.read_bytes())
+    assert "Peer Tutor" in text
+    assert "Wind Turbine Blade Study" in text
+    assert "T utor" not in text

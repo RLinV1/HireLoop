@@ -1,0 +1,68 @@
+{
+ "file": "04_germany_msc_numeric.pdf",
+ "layout": "twocol_left",
+ "person": {
+  "name": "Katja Brandt",
+  "email": "katja.brandt@example.com",
+  "phone": "+49 555 0198 3321",
+  "location": "Berlin, Germany",
+  "linkedin": "linkedin.com/in/katjabrandt",
+  "github": "github.com/kbrandt",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/katjabrandt",
+   "github.com/kbrandt"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Data Engineer",
+   "organization": "Spree Mobility GmbH",
+   "location": "Berlin, Germany",
+   "start": "2021-03",
+   "end": "2023-08",
+   "bullets": [
+    "Moved 40 nightly batch jobs from cron to Airflow",
+    "Cut the warehouse bill by 22% by partitioning the event tables"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Working Student, Data",
+   "organization": "Zalando SE",
+   "location": "Berlin, Germany",
+   "start": "2019-10",
+   "end": "2021-02",
+   "bullets": [
+    "Built a returns dashboard in Looker used by 25 analysts"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Humboldt-Universität zu Berlin",
+   "location": "Berlin, Germany",
+   "degree": "M.Sc.",
+   "field_of_study": "Computer Science",
+   "start": "2018-10",
+   "end": "2021-02"
+  },
+  {
+   "section": "education",
+   "title": "Universität Potsdam",
+   "location": "Potsdam, Germany",
+   "degree": "B.Sc.",
+   "field_of_study": "Computer Science",
+   "start": "2015-10",
+   "end": "2018-09"
+  }
+ ],
+ "skills": [
+  "Python",
+  "SQL",
+  "Airflow",
+  "dbt",
+  "Snowflake",
+  "Terraform"
+ ]
+}
