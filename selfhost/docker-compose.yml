@@ -301,7 +301,7 @@ services:
   # skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
   # `docker compose ... stop jobs` stops refreshing.
   jobs:
-    image: workit-api:${WORKIT_VERSION:-local}
+    image: hireloop-api:${HIRELOOP_VERSION:-local}
     build: *api-build
     restart: unless-stopped
     command: [".venv/bin/python", "-m", "app.scripts.job_refresh"]
