@@ -123,3 +123,15 @@ test("race as 'select all that apply' checkboxes: the race and, when saved, Hisp
   assert.deepEqual(many("declined", "yes"), ["I prefer not to say"]);
   assert.deepEqual(chooseMany("gender", "female", opts("Man", "Woman")).map((i) => ["Man", "Woman"][i]), ["Woman"]);
 });
+
+test("a place picks the suggestion that names its city and state", () => {
+  const labels = ["Stony Brook, New York, United States", "Stony Point, New York, United States", "Stonybrook, Ontario, Canada", "Brooklyn, New York, United States"];
+  const at = (key, value, facts = {}) => {
+    const i = choose(key, value, opts(...labels), facts);
+    return i < 0 ? null : labels[i];
+  };
+  assert.equal(at("location", "Stony Brook, NY"), "Stony Brook, New York, United States");
+  assert.equal(at("city", "Stony Brook", { state: "NY" }), "Stony Brook, New York, United States");
+  assert.equal(at("location", "Stony Brook, CA"), null, "same city, other state: nothing");
+  assert.equal(at("location", "Austin, TX"), null);
+});

@@ -183,39 +183,85 @@
     return text.cleanLabel(o.getAttribute("aria-label") || o.innerText || o.textContent || "");
   }
 
-  async function pickFromList(d, key, value, ctx) {
-    const el = d.el;
-    const typed = !profile.CHOICE_KEYS.has(key) && key !== "degree" && key !== "graduation" && typeof value === "string" ? value : "";
-    el.focus && el.focus();
-    if (d.kind === "listbox") {
-      pointerClick(el);
-    } else if (typed) {
-      setNativeValue(el, typed);
-      fire(el, "input", "InputEvent", { inputType: "insertText", data: typed });
-    } else {
-      fire(el, "mousedown", "MouseEvent");
-      fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
-    }
+  function typeInto(el, value) {
+    setNativeValue(el, value);
+    fire(el, "input", "InputEvent", { inputType: "insertText", data: value });
+  }
+
+  async function waitForOptions(el, ctx) {
     let found = [];
     for (let tries = 0; tries < 6 && !found.length; tries++) {
       await (ctx.wait || wait)(tries ? 250 : 150);
       found = openOptions(el);
     }
+    return found;
+  }
+
+  /** What to type to search a list for `value`: the whole of it, then for a place its city alone. */
+  function searchesFor(key, value) {
+    const out = [value];
+    if ((key === "location" || key === "city") && value.includes(",")) {
+      const city = value.split(",")[0].trim();
+      if (city.length >= 3) out.push(city);
+    }
+    return out;
+  }
+
+  async function pickFromList(d, key, value, ctx) {
+    const el = d.el;
+    const facts = ctx.facts || {};
+    const searchable = d.kind === "combobox" && el.tagName === "INPUT";
+    const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && key !== "graduation" && typeof value === "string" ? value : "";
     const close = () => fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+    const pick = async (found) => {
+      const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts);
+      if (index < 0) return null;
+      const label = optionText(found[index]);
+      pointerClick(found[index]);
+      await (ctx.wait || wait)(100);
+      return { status: "filled", value: label };
+    };
+    el.focus && el.focus();
+
+    if (typed) {
+      // A search box: type, pick the option that says the saved answer.
+      let sawOptions = false;
+      for (const search of searchesFor(key, typed)) {
+        typeInto(el, search);
+        const found = await waitForOptions(el, ctx);
+        sawOptions = sawOptions || found.length > 0;
+        const done = found.length ? await pick(found) : null;
+        if (done) return done;
+      }
+      // No option to pick. Some boxes keep free text; others (react-select)
+      // drop it when they lose focus. Leave the words only where they stay.
+      typeInto(el, typed);
+      close();
+      fire(el, "blur", "FocusEvent", { bubbles: false });
+      fire(el, "focusout", "FocusEvent");
+      await (ctx.wait || wait)(150);
+      if (el.value === typed) {
+        return { status: "review", value: typed, reason: sawOptions ? "Typed in; no suggestion matched, so check it" : "Typed in; check the suggestion list" };
+      }
+      if (el.value) typeInto(el, "");
+      return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)}); pick it yourself` };
+    }
+
+    if (d.kind === "listbox") {
+      pointerClick(el);
+    } else {
+      fire(el, "mousedown", "MouseEvent");
+      fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
+    }
+    const found = await waitForOptions(el, ctx);
     if (!found.length) {
-      if (typed) return { status: "review", value: typed, reason: "Typed in; check the suggestion list" };
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
     }
-    const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), ctx.facts || {});
-    if (index < 0) {
-      close();
-      return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
-    }
-    const label = optionText(found[index]);
-    pointerClick(found[index]);
-    await (ctx.wait || wait)(100);
-    return { status: "filled", value: label };
+    const done = await pick(found);
+    if (done) return done;
+    close();
+    return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
   }
 
   function display(key, value) {
@@ -284,6 +330,9 @@
 
     if (TEXT_KINDS.has(d.kind)) {
       const words = options.textFor(key, facts, d);
+      if (words == null && key === "expected_pay") {
+        return { status: "needs", reason: "You saved an hourly rate; this asks for a salary. Type it yourself" };
+      }
       if (words == null) return { status: "needs", reason: "Your saved answer doesn't fit a text box; type it yourself" };
       if (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(words)) return { status: "needs", reason: "Expects a number" };
       setText(d.el, words);

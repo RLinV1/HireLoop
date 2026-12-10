@@ -159,6 +159,23 @@
     return only(labels, (w) => w.startsWith(full + " ") || (abbr && (w.startsWith(abbr + " ") || w.endsWith(" " + abbr))));
   }
 
+  /**
+   * A place ("Stony Brook, NY") among options such as "Stony Brook, New
+   * York, United States": the option must start with the city and, when
+   * the state is known, name it (in full or abbreviated).
+   */
+  function chooseLocation(labels, value, facts) {
+    const parts = String(value).split(",").map((p) => p.trim()).filter(Boolean);
+    const city = words(parts[0] || "");
+    if (!city) return -1;
+    const stateWords = words(parts[1] || facts.state || "");
+    const full = STATES[stateWords] || stateWords;
+    const abbr = Object.keys(STATES).find((k) => STATES[k] === full) || "";
+    const names = [full, abbr].filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const state = names.length ? new RegExp(`\\b(${names.join("|")})\\b`) : null;
+    return only(labels, (w) => (w === city || w.startsWith(city + " ")) && (!state || state.test(w.slice(city.length))));
+  }
+
   function chooseDegree(labels, value) {
     const have = words(value);
     for (const [mine, theirs] of DEGREES) {
@@ -221,6 +238,10 @@
     if (CHOICES[key]) return byPattern(real, CHOICES[key][value] || { any: /$^/ });
 
     if (key === "state") return chooseState(real, value);
+    if (key === "location" || key === "city") {
+      const place = chooseLocation(real, value, facts);
+      if (place >= 0) return place;
+    }
     if (key === "degree") return chooseDegree(real, value);
     if (key === "graduation") {
       const year = String(value).slice(0, 4);
