@@ -288,7 +288,9 @@ with the failure it prevents.
   `POST /apply-app/prompt`, for the accounts on `DESKTOP_APP_DEVELOPERS`).
   Read it before changing how a Developer checkout reaches a model or how
   developers test the app.
-- `docs/scraper_gh_action/plan.md` — KAN-726, built: the scheduled
+- `docs/scraper_gh_action/plan.md` — upstream WorkIt's plan, superseded in
+  HireLoop by the stack's `jobs` service (`selfhost/README.md`, "Job
+  listings"); kept for its reasons. KAN-726, built: the scheduled
   scrape runs on a team computer as a self-hosted runner (PR runs stay on
   GitHub's), with keywords from a local Qwen and every vector, jobs and
   banks, from a local Qwen3 embedding model that only that computer runs
@@ -311,6 +313,12 @@ with the failure it prevents.
   member an Admin of all three), and GitHub and Cloudflare hold copies a sync or a workflow
   writes; how to pull a `.env`, change a value and load the first values.
   Read it before adding, changing or sharing any secret.
+- `docs/claude-mcp.md` — HireLoop's MCP server, built: the applicant's own
+  Claude (Desktop, Code) connects with a personal token or OAuth, reads the
+  profile and the questions the extension sends with Ask Claude, and saves
+  answers and cover letters the panel shows to insert. No API key, no model
+  call on the server. Read it before changing `backend/app/connector/`,
+  the `/autofill/claude` routes or the panel's Ask Claude box.
 - `docs/search.md` — how the Jobs page's search reads a query.
 - `docs/architecture.md` — how the halves fit together, for a reader new to
   the repo.

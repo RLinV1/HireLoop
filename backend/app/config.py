@@ -162,6 +162,12 @@ class Settings(BaseSettings):
     # any program on the student's computer can listen there. Claude's web,
     # desktop and mobile apps use https://claude.ai (or .com) callbacks only.
     connector_loopback_redirects: bool = False
+    # Whether the MCP server also offers the upstream batch-apply tools
+    # (connector/tools.py, briefs.py, style.py). They read the queue that
+    # only the upstream extension fed, so HireLoop's MCP server leaves them
+    # out and offers connector/hireloop.py's tools alone (docs/claude-mcp.md).
+    # The test suite turns them on to keep their tests running.
+    connector_legacy_tools: bool = False
 
     # WorkIt's admins (fix reports, KAN-369): emails or account ids, comma-separated. They read every
     # fill report and its fix brief (routers/fill_reports.py's /admin routes); no one else does. Unset,

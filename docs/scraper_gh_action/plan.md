@@ -1,5 +1,12 @@
 # Moving the scheduled scrape to our own computer
 
+> **Superseded in HireLoop (2026-12-10).** HireLoop has no GitHub Actions
+> scrape and no team computer. The self-hosted stack's `jobs` service runs
+> the scrape and import on start and every `JOBS_REFRESH_HOURS`, with
+> keywords from the local Ollama only (`selfhost/README.md`, "Job listings";
+> `backend/app/scripts/job_refresh.py`). This upstream plan is kept for its
+> reasons only.
+
 KAN-726. Agreed on 2026-11-08; Decisions 1 to 4 are built. The computer's
 setup and the cutover are by hand (Setting up the computer, The cutover,
 below). Not built: the shorter PR run.

@@ -42,6 +42,25 @@
         <button type="button" class="link" id="disconnect">Forget server</button>
       </p>
       <p class="hint">Server: <span id="server-b"></span></p>
+      <details id="claude">
+        <summary>Connect Claude</summary>
+        <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer the questions you send with Ask Claude. No API key needed.</p>
+        <p class="hint" id="claude-state"></p>
+        <p class="row">
+          <button type="button" id="claude-new">Make a Claude token</button>
+          <button type="button" class="link" id="claude-revoke" hidden>Revoke token</button>
+        </p>
+        <div id="claude-setup" hidden>
+          <p class="hint">Shown once. Copy what you need now; making a new token stops this one.</p>
+          <label for="claude-code">Claude Code: run in a terminal</label>
+          <textarea id="claude-code" readonly rows="4"></textarea>
+          <button type="button" data-copy="claude-code">Copy</button>
+          <label for="claude-desktop">Claude Desktop: add to claude_desktop_config.json</label>
+          <textarea id="claude-desktop" readonly rows="9"></textarea>
+          <button type="button" data-copy="claude-desktop">Copy</button>
+          <p class="hint">Claude Desktop runs the bridge in your API container. Check its name with <kbd>docker ps</kbd> and change <kbd>workit-api-1</kbd> if it differs.</p>
+        </div>
+      </details>
     </section>
 
     <p id="message" role="status" aria-live="polite"></p>

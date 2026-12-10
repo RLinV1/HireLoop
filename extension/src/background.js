@@ -258,7 +258,18 @@ async function status() {
   };
 }
 
-const POPUP_ONLY = new Set(["status", "connect", "signIn", "signOut", "disconnect", "fillTab"]);
+const POPUP_ONLY = new Set([
+  "status", "connect", "signIn", "signOut", "disconnect", "fillTab",
+  // The personal Claude token is shown and made only in the popup, never to a page.
+  "claudeToken", "claudeNewToken", "claudeRevokeToken",
+]);
+
+const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function requestPath(id) {
+  if (!REQUEST_ID.test(String(id || ""))) throw new ApiError("Not a request id.", 0);
+  return `/autofill/claude/requests/${id}`;
+}
 
 /**
  * The address of the page (or frame) a content script runs in, from Chrome,
@@ -354,6 +365,33 @@ async function handle(message, sender) {
     }
     case "siteAccountsForSignIn":
       return api("/site-accounts/sign-in", { method: "POST", body: { url: senderPage(sender) } });
+    case "claudeAsk":
+      return api("/autofill/claude/requests", {
+        method: "POST",
+        body: {
+          page_url: String(message.pageUrl || "").slice(0, 2000),
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          posting: String(message.posting || "").slice(0, 60000),
+          cover_letter: Boolean(message.coverLetter),
+          questions: (Array.isArray(message.questions) ? message.questions : []).slice(0, 40).map((q) => ({
+            id: String(q.id).slice(0, 100),
+            question: String(q.question || "").slice(0, 2000),
+            max_length: Number(q.max_length) > 0 ? Math.floor(Number(q.max_length)) : null,
+            required: Boolean(q.required),
+          })),
+        },
+      });
+    case "claudeAnswers":
+      return api(requestPath(message.id));
+    case "claudeCancel":
+      return api(requestPath(message.id), { method: "DELETE", accept: "bytes" }).then(() => true);
+    case "claudeToken":
+      return api("/autofill/claude/token");
+    case "claudeNewToken":
+      return api("/autofill/claude/token", { method: "POST" });
+    case "claudeRevokeToken":
+      return api("/autofill/claude/token", { method: "DELETE", accept: "bytes" }).then(() => true);
     case "track":
       return api("/jobs/added-by-link", {
         method: "POST",

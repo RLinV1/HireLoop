@@ -127,20 +127,21 @@ added, the full description, and a reliable signal when a job posting closes.
 
 ## 3. Scraping
 
-`.github/workflows/scrape.yml` runs the scraper and then the import **every 3
-hours, at 17 minutes past** (off the hour, since GitHub delays runs scheduled
-on it). A run takes about 15 minutes: 12 of them are Workday's share, and the
-other hiring systems finish inside it (about 3 minutes without Workday).
+**In HireLoop, the self-hosted stack runs the scrape itself** (2026-12-10).
+The `jobs` service in `selfhost/docker-compose.yml` runs
+`backend/app/scripts/job_refresh.py`: one round each time the stack starts,
+then one every `JOBS_REFRESH_HOURS` (3 by default) while it runs. A round is
+the backend's scrape worker cycle (`app/scraper/worker.py`), which reads the
+boards and imports straight into Postgres, then Tailor's keywords for up to
+`JOBS_KEYWORDS_PER_ROUND` new postings from the local Ollama only, never a
+hosted model. There is no GitHub Actions workflow and no team computer; the
+text below about WorkIt's `scrape.yml` describes the upstream setup and how
+long a run takes. Embeddings stay off (`EMBEDDING_PROVIDER=none`).
 
-Scheduled and manual runs run on a team computer, not on GitHub's servers
-(KAN-726, `docs/scraper_gh_action/plan.md`). GitHub keeps the schedule and
-the logs; the computer does the work, and reads each job posting's keywords
-with a model of its own. A pull request's test run stays on GitHub's
-servers. The computer also embeds each new job posting, and every
-experience bank, with one model of its own, the only machine that does.
-A run reads keywords and embeds only the job postings it added or changed;
-older ones missing either are filled by one-time backfills a person runs
-on the computer.
+Upstream, `.github/workflows/scrape.yml` ran the scraper and then the import
+every 3 hours. A run takes about 15 minutes: 12 of them are Workday's share,
+and the other hiring systems finish inside it (about 3 minutes without
+Workday).
 
 ### What one run does
 

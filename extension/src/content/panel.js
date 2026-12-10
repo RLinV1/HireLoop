@@ -51,6 +51,8 @@
     .track { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
     .track input { font: inherit; padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; min-width: 0; }
     a { color: #1d4ed8; }
+    .claude { margin-top: 8px; padding: 8px; border: 1px dashed #c7d2fe; border-radius: 8px; background: #f8faff; }
+    .claude label { display: block; margin-top: 4px; }
   `;
 
   function h(doc, tag, attrs = {}, ...children) {
@@ -99,7 +101,11 @@
    * Draws the panel. `view`: {results, job, webUrl, error, notice, embedded,
    * onDraft(r) -> Promise<{answer, missing, placeholders, uses_left}>,
    * onInsert(r, text), onTrack({company, title}) -> Promise<string>,
-   * onRefill(), onClose(), targetOf(d)}.
+   * onRefill(), onClose(), targetOf(d),
+   * onAskClaude({questions: [{id, r}], coverLetter}) -> Promise<{id}>,
+   * onClaudeAnswers(id) -> Promise<{answers, cover_letter, done}>,
+   * onCancelClaude(id) -> Promise}. The three Claude hooks are optional:
+   * without them the panel offers no Ask Claude box.
    */
   function render(doc, view) {
     let host = doc.getElementById(HOST_ID);
@@ -163,7 +169,17 @@
         h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot needs" }), label(doc, view, r)),
         h(doc, "div", { class: "reason" }, r.reason || ""),
       ]));
-      body.appendChild(section(doc, view, "Written questions", questions, true, (r) => questionRow(doc, view, r)));
+      // Each written question's row registers how to show an answer from
+      // Claude in it, by the id the Ask Claude box gives the question.
+      const claudeSlots = new Map();
+      const asked = questions.map((r, i) => ({ id: `q${i + 1}`, r }));
+      const slotOf = new Map(asked.map((q) => [q.r, q.id]));
+      const writtenSection = section(doc, view, "Written questions", questions, true,
+        (r) => questionRow(doc, view, r, (show) => claudeSlots.set(slotOf.get(r), show)));
+      if (view.onAskClaude && writtenSection.nodeType === 1) {
+        writtenSection.appendChild(claudeBox(doc, view, host, asked.filter((q) => canWrite(q.r)), claudeSlots));
+      }
+      body.appendChild(writtenSection);
       body.appendChild(section(doc, view, "Filled — check each one", filled, needs.length + questions.length === 0, (r) => [
         h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r), h(doc, "span", { class: "value", title: r.value || "" }, r.value || "")),
         r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
@@ -237,7 +253,111 @@
       h(doc, "ul", {}, items.map((r) => h(doc, "li", {}, row(r)))));
   }
 
-  function questionRow(doc, view, r) {
+  function canWrite(r) {
+    return ["textarea", "editable", "text"].includes(r.d.kind);
+  }
+
+  const POLL_MS = 4000;
+  const POLL_FOR_MS = 30 * 60 * 1000;
+
+  /**
+   * Ask Claude: hands this form's written questions (and, if ticked, a cover
+   * letter) to the applicant's own Claude through their HireLoop server's
+   * MCP server, then waits for the answers and shows each one in its
+   * question's box to edit and insert. Nothing goes into the page without
+   * the applicant pressing Insert. Polling stops when the panel is redrawn
+   * or closed, after POLL_FOR_MS, or when every answer is in.
+   */
+  function claudeBox(doc, view, host, asked, slots) {
+    const status = h(doc, "div", { class: "note" });
+    const letterBox = h(doc, "input", { type: "checkbox", "aria-label": "Also write a cover letter" });
+    const letterArea = h(doc, "textarea", { "aria-label": "Cover letter from Claude", hidden: true });
+    const copy = h(doc, "button", { hidden: true, onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(letterArea.value);
+        status.textContent = "Cover letter copied.";
+      } catch {
+        letterArea.select();
+        status.textContent = "Select the letter and copy it yourself.";
+      }
+    } }, "Copy cover letter");
+    let current = null;
+    const cancel = h(doc, "button", { hidden: true, onclick: async () => {
+      const id = current;
+      current = null;
+      cancel.hidden = true;
+      ask.disabled = false;
+      status.textContent = "Stopped waiting. Claude won't see this form.";
+      if (id) await view.onCancelClaude(id).catch(() => {});
+    } }, "Stop waiting");
+    const ask = h(doc, "button", { class: "primary", onclick: async () => {
+      if (!asked.length && !letterBox.checked) {
+        status.textContent = "No written question here to send. Tick the cover letter box to ask for one.";
+        return;
+      }
+      ask.disabled = true;
+      status.textContent = "Sending to your HireLoop...";
+      try {
+        const { id } = await view.onAskClaude({ questions: asked, coverLetter: letterBox.checked });
+        current = id;
+        cancel.hidden = false;
+        status.textContent = 'Sent. In Claude, say "Answer my HireLoop questions". Answers show up here as Claude saves them.';
+        poll(id, Date.now());
+      } catch (err) {
+        ask.disabled = false;
+        status.textContent = String((err && err.message) || err);
+      }
+    } }, "Ask Claude");
+    const shown = new Set();
+
+    async function poll(id, started) {
+      if (current !== id || !host.isConnected) return;
+      if (Date.now() - started > POLL_FOR_MS) {
+        current = null;
+        cancel.hidden = true;
+        ask.disabled = false;
+        status.textContent = "Stopped waiting after 30 minutes. Press Ask Claude again when you're ready.";
+        return;
+      }
+      let res = null;
+      try {
+        res = await view.onClaudeAnswers(id);
+      } catch (err) {
+        status.textContent = `${String((err && err.message) || err)} Trying again...`;
+      }
+      if (current !== id || !host.isConnected) return;
+      if (res) {
+        for (const [qid, answer] of Object.entries(res.answers || {})) {
+          if (shown.has(qid) || !slots.has(qid)) continue;
+          shown.add(qid);
+          slots.get(qid)(String(answer));
+        }
+        if (res.cover_letter && letterArea.hidden) {
+          letterArea.value = String(res.cover_letter);
+          letterArea.hidden = false;
+          copy.hidden = false;
+        }
+        if (res.done) {
+          current = null;
+          cancel.hidden = true;
+          ask.disabled = false;
+          ask.textContent = "Ask Claude again";
+          status.textContent = `Claude answered ${shown.size} of ${asked.length} question${asked.length === 1 ? "" : "s"}. Review each one, then insert it.`;
+          return;
+        }
+        if (shown.size) status.textContent = `Claude answered ${shown.size} of ${asked.length} so far. Still waiting...`;
+      }
+      setTimeout(() => poll(id, started), POLL_MS);
+    }
+
+    return h(doc, "div", { class: "claude" },
+      h(doc, "div", { class: "note" }, "Let your own Claude write these answers from your HireLoop profile (Connect Claude in the extension's popup)."),
+      h(doc, "label", { class: "note" }, letterBox, " Also write a cover letter for this job"),
+      h(doc, "div", { class: "actions" }, ask, cancel),
+      status, letterArea, h(doc, "div", { class: "actions" }, copy));
+  }
+
+  function questionRow(doc, view, r, onSlot) {
     const box = h(doc, "div", {});
     const status = h(doc, "div", { class: "note" });
     const area = h(doc, "textarea", { "aria-label": `Draft for: ${fieldName(r)}`, hidden: true });
@@ -269,7 +389,16 @@
         draft.disabled = false;
       }
     } }, "Draft answer");
-    const canDraft = ["textarea", "editable", "text"].includes(r.d.kind);
+    const canDraft = canWrite(r);
+    if (canDraft && onSlot) {
+      onSlot((answer) => {
+        area.hidden = false;
+        insert.hidden = false;
+        area.value = answer;
+        warn.textContent = "";
+        status.textContent = "Written by your Claude. Edit it, then insert it.";
+      });
+    }
     box.append(
       h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot question" }), label(doc, view, r)),
       canDraft ? h(doc, "div", { class: "actions" }, draft, insert) : h(doc, "div", { class: "reason" }, "Answer this one yourself."),

@@ -54,6 +54,8 @@ The server side lives in `backend/app/routers/autofill.py`:
 | `POST /autofill/session/logout` | Sign out: ends the session at Supabase Auth, so the stored refresh token stops working |
 | `GET /autofill/me` | your profile, Application answers, experience bank and the resume to attach |
 | `POST /autofill/draft` | a drafted answer to one written question (counts one AI use a day, `AI_AUTOFILL_CAP`) |
+| `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting |
+| `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code |
 
 It also uses `GET /applicants/{id}/resumes/{id}/bytes` (resume file) and
 `POST /jobs/added-by-link` with `track_only` (Track this application).
@@ -74,7 +76,11 @@ server-side only.
    - **Needs you**: required fields your data doesn't answer, and why.
    - **Written questions**: press **Draft answer**, edit the draft, then
      **Insert into form**. Placeholders such as `[name]` mean the AI never saw
-     that detail: replace them.
+     that detail: replace them. Or press **Ask Claude** to have your own
+     Claude write them (and a cover letter, if ticked): say "Answer my
+     HireLoop questions" in Claude, and each answer appears in its box to
+     edit and insert. Set it up once under **Connect Claude** in the popup
+     (`docs/claude-mcp.md`).
    - **Filled**: everything it filled, outlined green on the page. Click a row
      to scroll to the field. Check each one.
    - **Track this application**: adds the job to your applications tracker.

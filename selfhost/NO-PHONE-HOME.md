@@ -16,7 +16,7 @@ upstream GitHub Actions workflows (see the end).
 | `workitjobs.ai` (links in emails) | `backend` `WEB_URL` default | Default `http://localhost:3000` | `WEB_URL` (backend) |
 | `alerts@workitjobs.ai` (From address) | `backend` `SES_FROM_EMAIL` default | Default empty: no email is sent at all | `SES_FROM_EMAIL` (backend) |
 | `workitjobs.ai` (notice / alert link allow-list) | `services/notices.py` `check_link` | Allowed host is `WEB_URL`'s host | `WEB_URL` (backend) |
-| `workitjobs.ai` (page-fetch User-Agent) | `services/page_fetch.py` | Removed from the UA string (`WorkIt-BriefCheck/1.0`) | none |
+| `workitjobs.ai` (page-fetch User-Agent) | `services/page_fetch.py` | Removed; the UA is now `HireLoop-BriefCheck/1.0` | none |
 | `api.workitjobs.ai` | `scripts/clock_check.py` default | Default `http://localhost:8000/health` | `--url` flag |
 | `workitjobs.ai` (share-card `metadataBase`) | `frontend/src/app/layout.tsx` | Default `http://localhost:3000` | `NEXT_PUBLIC_SITE_URL` (build time) |
 | `downloads.workitjobs.ai` (Mac app DMG) | Auto Apply > Desktop App tab | Default unset: button disabled | `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL` (build time) |
