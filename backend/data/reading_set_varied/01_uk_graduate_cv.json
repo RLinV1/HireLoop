@@ -1,0 +1,59 @@
+{
+ "file": "01_uk_graduate_cv.pdf",
+ "layout": "twocol_right",
+ "person": {
+  "name": "Oliver Hartley",
+  "email": "oliver.hartley@example.com",
+  "phone": "+44 7700 900555",
+  "location": "Manchester, UK",
+  "linkedin": "linkedin.com/in/oliverhartley",
+  "github": "github.com/ohartley",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/oliverhartley",
+   "github.com/ohartley"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Junior Software Developer",
+   "organization": "Mercia Digital",
+   "location": "Leeds, UK",
+   "start": "2022-08",
+   "end": "present",
+   "bullets": [
+    "Built a booking API in C# that handles 5,000 requests a day",
+    "Wrote the team's first end-to-end tests with Playwright"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Placement Student Developer",
+   "organization": "Pennine Insurance",
+   "location": "Manchester, UK",
+   "start": "2020-07",
+   "end": "2021-06",
+   "bullets": [
+    "Moved a claims form from jQuery to React, cutting load time by half"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Manchester",
+   "location": "Manchester, UK",
+   "degree": "BSc (Hons)",
+   "field_of_study": "Computer Science",
+   "start": "2019-09",
+   "end": "2022-06"
+  }
+ ],
+ "skills": [
+  "C#",
+  "TypeScript",
+  "React",
+  "SQL",
+  "Azure",
+  "Git"
+ ]
+}

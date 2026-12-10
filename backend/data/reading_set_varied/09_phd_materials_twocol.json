@@ -1,0 +1,66 @@
+{
+ "file": "09_phd_materials_twocol.pdf",
+ "layout": "twocol_right",
+ "person": {
+  "name": "Neha Kapoor",
+  "email": "neha.kapoor@example.com",
+  "phone": "+61 555 010 377",
+  "location": "Melbourne VIC",
+  "linkedin": "linkedin.com/in/nehakapoor-phd",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/nehakapoor-phd"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Postdoctoral Research Fellow",
+   "organization": "Monash University",
+   "location": "Clayton VIC",
+   "start": "2024-03",
+   "end": "present",
+   "bullets": [
+    "Raised the ionic conductivity of a sulfide electrolyte by 40%",
+    "Supervise two PhD students"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Research Assistant",
+   "organization": "CSIRO",
+   "location": "Clayton VIC",
+   "start": "2019-02",
+   "end": "2020-02",
+   "bullets": [
+    "Ran X-ray diffraction on 300 battery samples"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Melbourne",
+   "location": "Melbourne VIC",
+   "degree": "Ph.D.",
+   "field_of_study": "Materials Science",
+   "start": "2020-03",
+   "end": "2023-12"
+  },
+  {
+   "section": "education",
+   "title": "IIT Bombay",
+   "location": "Mumbai, India",
+   "degree": "M.Sc.",
+   "field_of_study": "Chemistry",
+   "start": "2016-07",
+   "end": "2018-05"
+  }
+ ],
+ "skills": [
+  "XRD",
+  "SEM",
+  "Python",
+  "Origin",
+  "Electrochemistry"
+ ]
+}

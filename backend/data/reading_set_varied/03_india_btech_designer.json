@@ -1,0 +1,60 @@
+{
+ "file": "03_india_btech_designer.pdf",
+ "layout": "canva",
+ "person": {
+  "name": "Arjun Mehta",
+  "email": "arjun.mehta@example.com",
+  "phone": "+91 555 010 2234",
+  "location": "Bengaluru, Karnataka",
+  "linkedin": "linkedin.com/in/arjunmehta-dev",
+  "github": "github.com/arjunm",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/arjunmehta-dev",
+   "github.com/arjunm"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Software Engineer",
+   "organization": "Flipkart",
+   "location": "Bengaluru, Karnataka",
+   "start": "2023-07",
+   "end": "present",
+   "bullets": [
+    "Rebuilt the seller onboarding flow in React, raising completion from 61% to 79%",
+    "Cut checkout API latency by 35% with Redis caching"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Software Intern",
+   "organization": "Zoho",
+   "location": "Chennai, Tamil Nadu",
+   "start": "2022-05",
+   "end": "2022-07",
+   "bullets": [
+    "Added audit logs to the CRM's export module"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "RV College of Engineering",
+   "location": "Bengaluru, Karnataka",
+   "degree": "B.Tech",
+   "field_of_study": "Computer Science and Engineering",
+   "gpa": 8.7,
+   "start": "2019",
+   "end": "2023"
+  }
+ ],
+ "skills": [
+  "Java",
+  "Spring Boot",
+  "React",
+  "MySQL",
+  "Redis",
+  "Docker"
+ ]
+}

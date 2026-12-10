@@ -1,0 +1,55 @@
+{
+ "file": "13_phd_comma_word.pdf",
+ "layout": "word",
+ "person": {
+  "name": "Wei Zhang",
+  "email": "wei.zhang@example.com",
+  "phone": "(604) 555-0173",
+  "location": "Vancouver, BC",
+  "linkedin": "linkedin.com/in/weizhang-chemeng",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/weizhang-chemeng"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Process Engineer",
+   "organization": "Pacific Hydrogen Corp.",
+   "location": "Burnaby, BC",
+   "start": "2023-09",
+   "end": "present",
+   "bullets": [
+    "Scaled an electrolyzer stack from a 5 kW pilot to a 250 kW plant",
+    "Cut the stack's start-up time from 40 to 12 minutes"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of British Columbia",
+   "location": "Vancouver, BC",
+   "degree": "Doctor of Philosophy",
+   "field_of_study": "Chemical Engineering",
+   "start": "2018-09",
+   "end": "2023-08"
+  },
+  {
+   "section": "education",
+   "title": "Zhejiang University",
+   "location": "Hangzhou, China",
+   "degree": "Bachelor of Engineering",
+   "field_of_study": "Chemical Engineering",
+   "start": "2014-09",
+   "end": "2018-06"
+  }
+ ],
+ "skills": [
+  "Aspen Plus",
+  "MATLAB",
+  "COMSOL",
+  "Python",
+  "Process Control"
+ ]
+}

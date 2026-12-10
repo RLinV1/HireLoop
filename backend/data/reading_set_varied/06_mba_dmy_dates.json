@@ -1,0 +1,66 @@
+{
+ "file": "06_mba_dmy_dates.pdf",
+ "layout": "spaced",
+ "person": {
+  "name": "Maria Santos",
+  "email": "maria.santos@example.com",
+  "phone": "+351 555 010 442",
+  "location": "Lisbon, Portugal",
+  "linkedin": "linkedin.com/in/mariasantos-ops",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/mariasantos-ops"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Operations Manager",
+   "organization": "Atlantic Retail Group",
+   "location": "Lisbon, Portugal",
+   "start": "2019-02",
+   "end": "present",
+   "bullets": [
+    "Cut stock-outs by 30% across 42 stores by rebuilding the reorder rules",
+    "Led a team of 18 across two distribution centres"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Supply Chain Analyst",
+   "organization": "Sonae",
+   "location": "Porto, Portugal",
+   "start": "2016-09",
+   "end": "2019-01",
+   "bullets": [
+    "Forecast demand for 3,000 products in Excel and Power BI"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Nova School of Business and Economics",
+   "location": "Lisbon, Portugal",
+   "degree": "MBA",
+   "field_of_study": "Business Administration",
+   "start": "2017-09",
+   "end": "2019-01"
+  },
+  {
+   "section": "education",
+   "title": "Universidade do Porto",
+   "location": "Porto, Portugal",
+   "degree": "Bachelor of Science",
+   "field_of_study": "Industrial Engineering",
+   "start": "2012-09",
+   "end": "2016-07"
+  }
+ ],
+ "skills": [
+  "Excel",
+  "Power BI",
+  "SAP",
+  "Lean Six Sigma",
+  "SQL"
+ ]
+}
