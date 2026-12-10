@@ -293,7 +293,7 @@ _ORG_END_WORDS = {
     "robotics", "logistics", "systems", "analytics", "technologies", "solutions", "services", "health",
     "healthcare", "hospital", "clinic", "bank", "capital", "partners", "group", "company", "corporation",
     "corp", "inc", "llc", "ltd", "foundation", "pantry", "club", "society", "association", "agency",
-    "studio", "studios", "software", "energy", "pumps", "motors", "airlines", "pharmaceuticals", "labs",
+    "studio", "studios", "software", "energy", "pumps", "motors", "airlines", "pharmaceuticals",
     "department", "office", "network", "networks", "consulting", "media", "design", "industries", "works",
 }
 _ORG_CITIES = {"college station", "university park", "center valley", "school house"}
