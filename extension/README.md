@@ -46,15 +46,18 @@ The server side lives in `backend/app/routers/autofill.py`:
 | --- | --- |
 | `GET /autofill/config` | public check that the address is a WorkIt API |
 | `POST /autofill/session`, `POST /autofill/session/refresh` | email + password sign-in and token refresh, through the API to Supabase Auth |
+| `POST /autofill/session/logout` | Sign out: ends the session at Supabase Auth, so the stored refresh token stops working |
 | `GET /autofill/me` | your profile, Application answers, experience bank and the resume to attach |
 | `POST /autofill/draft` | a drafted answer to one written question (counts one AI use a day, `AI_AUTOFILL_CAP`) |
 
 It also uses `GET /applicants/{id}/resumes/{id}/bytes` (resume file) and
 `POST /jobs/added-by-link` with `track_only` (Track this application).
 
-Server settings (root `.env`): `SUPABASE_ANON_KEY` (optional; the key sent to
-Supabase Auth on sign-in, else the service key is used server-side),
-`AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE` (daily drafted answers).
+Server settings (`selfhost/.env` with Docker Compose, else the backend's
+`.env`): `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE` (daily drafted answers).
+Compose passes the stack's `ANON_KEY` as `SUPABASE_ANON_KEY`, the key the API
+sends to Supabase Auth on sign-in; without it the service key is used,
+server-side only.
 
 ## Use
 
@@ -84,9 +87,12 @@ you, blue written question.
 - It has no access to any site until you press the button or the shortcut on
   that tab (`activeTab`); there is no always-on content script.
 - Your access token is kept in `chrome.storage.session` (memory, cleared when
-  the browser closes); your refresh token in `chrome.storage.local` so you stay
-  signed in. **Sign out** removes both; **Forget server** also removes the host
-  permission.
+  the browser closes); your refresh token in the extension's own IndexedDB so
+  you stay signed in. Neither is readable by the scripts it injects into web
+  pages (`chrome.storage.local`, which they can read, holds only the server's
+  address and your email). **Sign out** ends the session on your server too, so
+  the refresh token stops working, then removes both; **Forget server** also
+  removes the host permission.
 - Your data is fetched when you fill a page and cached in session storage for
   two minutes. Nothing from the page is sent anywhere except, when you press
   **Draft answer**, the question and the page's text to your own server, which
@@ -103,6 +109,10 @@ you, blue written question.
   clearly matches your saved answer, the field is left for you.
 - Work history with several entries (Workday's "My Experience") is not filled
   entry by entry; only current company, title and school-level facts are.
+  Dates split into separate month, day and year boxes are left for you.
+- Fields inside closed shadow roots can't be reached. A form in a frame from
+  another site isn't filled (see above); a frame from the same site is, and
+  gets its own panel.
 - Accounts without a password (Google-only sign-in) must set one first.
 
 ## Develop and test
@@ -113,6 +123,7 @@ npm install          # jsdom (unit tests) and playwright-core (browser check)
 npm test             # node --test: matcher, options, profile, filler, panel on HTML fixtures
 npm run lint         # syntax check of every script
 CHROME_PATH=/path/to/chromium npm run test:browser
+CHROME_PATH=/path/to/chromium npm run test:e2e   # against a running stack, below
 ```
 
 `test:browser` loads the unpacked extension in Chromium (branded Chrome no
@@ -121,6 +132,27 @@ for Testing), points it at a stand-in API, signs in through the popup and fills
 the fixture pages in `test/fixtures/` (hand-written forms in the style of each
 job system). Its copy of the manifest grants the two local hosts up front,
 since a test can't answer Chrome's permission prompt or click the toolbar.
+
+`test:e2e` (`test/browser/real.mjs`) runs against a real stack started with
+`docker compose -f selfhost/docker-compose.yml up -d --wait`: it makes an
+applicant through the API (profile, Application answers, experience bank,
+resume PDF), signs in through the popup and fills every fixture, including
+`react-app.html` (React 18 and react-select, bundled on the fly with
+esbuild), `workday-multistep.html`, `hard-generic.html` and
+`iframe-host.html`. It checks each field, React's state, the resume's bytes,
+that nothing is submitted and that unknowns are flagged, then tracking in
+the web app, token refresh, sign-out, the sign-in brake and a stopped API.
+Optional settings:
+
+- `STUB_LLM_HOST=172.18.0.1` (the compose network's gateway: `docker network
+  inspect workit_default`) with `SCOUT_BASE_URL=http://172.18.0.1:18901/v1`,
+  `SCOUT_MODEL=stub-model` and a small `AI_AUTOFILL_CAP` (8) in
+  `selfhost/.env`: drafted answers through a stand-in model that records the
+  prompts (`test/browser/stub-llm.mjs`), to check no identity reaches it.
+- `JWT_EXPIRY=90` (also in `selfhost/.env`): waits for a token to expire and
+  checks the extension refreshes it.
+- `HIRELOOP_COMPOSE=selfhost/docker-compose.yml` (absolute path): stops and
+  restarts the API to check the "can't reach your server" path.
 
 Layout:
 
