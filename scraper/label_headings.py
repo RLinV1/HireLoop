@@ -1,7 +1,7 @@
 """Label the description headings no rule names, with a model, once each.
 
-    GROQ_API_KEY=... python3 label_headings.py                   # gold set and feed snapshot
-    GROQ_API_KEY=... python3 label_headings.py path/to/jobs.json # or any postings' JSON
+    python3 label_headings.py                   # gold set and feed snapshot
+    python3 label_headings.py path/to/jobs.json # or any postings' JSON
     python3 label_headings.py --dry-run                          # list them, ask nothing
 
 `workit_scraper/sections.py` names a section by its heading's words. A heading no
@@ -13,16 +13,14 @@ reads after its patterns. Review the diff before committing it: a list item
 labeled as a heading splits its list.
 
 Only headings with no answer yet are asked, so a run after the first asks about
-new ones alone. The file is in git rather than asked for during the scrape: Groq
-answers about 30 requests a minute, a scrape reads thousands of pages, and each
-page is stored once, so a label that missed the run would miss that posting for
-good.
+new ones alone. The file is in git rather than asked for during the scrape: a
+scrape reads thousands of pages and each page is stored once, so a label that
+missed the run would miss that posting for good.
 
-Groq's OpenAI-style API, `openai/gpt-oss-20b` by default (`HEADINGS_MODEL`): a
-production model, run with low reasoning effort. Groq's model page lists
-`llama-3.1-8b-instant`, but a new free account had no access to it (2026-10-18).
-Use a key of its own, not one Scout's chain uses, so a first run never spends
-Scout's daily quota.
+The model is a local Ollama only (HireLoop sends nothing to a hosted model):
+`qwen3.5:4b` by default (`HEADINGS_MODEL`) at http://localhost:11434
+(`OLLAMA_URL`; the stack's own is http://ollama:11434). Pull it once with
+`ollama pull qwen3.5:4b`. No key, no hosted fallback.
 The standard library only, as the rest of this folder.
 """
 
@@ -45,13 +43,13 @@ DEFAULT_SOURCES = (
     HERE / "tests" / "fixtures" / "sections_gold.json",
     HERE.parent / "backend" / "data" / "feed.json",
 )
-ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-oss-20b"
+DEFAULT_OLLAMA = "http://localhost:11434"
+DEFAULT_MODEL = "qwen3.5:4b"
 BATCH = 50
-# Groq's free tier allows about 30 requests a minute.
-PAUSE_S = 2.5
-# A 429 is the per-minute token limit (8,000 on gpt-oss-20b, about three batches):
-# wait as Groq's retry-after says, this many times, before stopping the run.
+# A local model has no rate limit; a short pause keeps the machine responsive.
+PAUSE_S = 0.5
+# A 429 or 503 means the local server is busy: wait, this many times, before
+# stopping the run.
 RETRIES = 6
 
 #: What each label means, as the model is told. The keys are `sections.SECTIONS`'.
@@ -112,14 +110,15 @@ def candidates(paths: list[Path]) -> Counter[str]:
     return counts
 
 
-def ask(names: list[str], key: str, model: str) -> dict[str, str]:
+def ask(names: list[str], endpoint: str, model: str) -> dict[str, str]:
     """One batch's labels from the model; a label it invents or a line it renames is
     dropped, so the batch's rest is asked again on the next run."""
     meanings = "\n".join(f"- {label}: {meaning}" for label, meaning in MEANINGS.items())
     body = {
         "model": model,
         "temperature": 0,
-        "reasoning_effort": "low",
+        # Qwen's thinking off, so the reply is the JSON alone.
+        "reasoning_effort": "none",
         "response_format": {"type": "json_object"},
         "messages": [
             {
@@ -129,15 +128,12 @@ def ask(names: list[str], key: str, model: str) -> dict[str, str]:
         ],
     }
     request = urllib.request.Request(
-        ENDPOINT,
+        endpoint,
         data=json.dumps(body).encode(),
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "User-Agent": "workit-scraper",
-        },
+        headers={"Content-Type": "application/json", "User-Agent": "hireloop-scraper"},
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
+    # A small local model on a laptop can take minutes for a batch of 50.
+    with urllib.request.urlopen(request, timeout=600) as response:
         reply = json.load(response)
     labels = json.loads(reply["choices"][0]["message"]["content"]).get("labels", {})
     asked = set(names)
@@ -148,16 +144,16 @@ def ask(names: list[str], key: str, model: str) -> dict[str, str]:
     }
 
 
-def _patiently(names: list[str], key: str, model: str) -> dict[str, str]:
-    """`ask`, waiting out Groq's per-minute limit rather than stopping at it."""
+def _patiently(names: list[str], endpoint: str, model: str) -> dict[str, str]:
+    """`ask`, waiting out a busy server rather than stopping at it."""
     for attempt in range(RETRIES + 1):
         try:
-            return ask(names, key, model)
+            return ask(names, endpoint, model)
         except urllib.error.HTTPError as error:
-            if error.code != 429 or attempt == RETRIES:
+            if error.code not in (429, 503) or attempt == RETRIES:
                 raise
             wait = float(error.headers.get("retry-after") or 30)
-            print(f"  rate limited; waiting {wait:.0f}s")
+            print(f"  server busy; waiting {wait:.0f}s")
             time.sleep(wait)
     raise AssertionError("unreachable")
 
@@ -192,17 +188,14 @@ def main(argv: list[str] | None = None) -> int:
         for name, count in counts.most_common(args.limit):
             print(f"{count:5}  {name}")
         return 0
-    key = os.environ.get("GROQ_API_KEY")
-    if not key:
-        print("Set GROQ_API_KEY.", file=sys.stderr)
-        return 1
+    endpoint = os.environ.get("OLLAMA_URL", DEFAULT_OLLAMA).rstrip("/") + "/v1/chat/completions"
     model = os.environ.get("HEADINGS_MODEL", DEFAULT_MODEL)
 
     labels = existing(sections.LEARNED_PATH)
     for start in range(0, len(names), BATCH):
         batch = names[start : start + BATCH]
         try:
-            answered = _patiently(batch, key, model)
+            answered = _patiently(batch, endpoint, model)
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as error:
             # Keep what came back: a run that stops at its quota resumes where it left.
             print(f"stopped after {start} of {len(names)}: {error}", file=sys.stderr)

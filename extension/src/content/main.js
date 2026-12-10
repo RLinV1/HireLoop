@@ -117,6 +117,32 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't draft an answer.");
         return reply.data;
       },
+      onAskClaude: async ({ questions, coverLetter }) => {
+        const reply = await ask({
+          type: "claudeAsk",
+          pageUrl: location.href,
+          company: job.company || null,
+          title: job.title || null,
+          posting: pageText(),
+          coverLetter: Boolean(coverLetter),
+          questions: questions.map(({ id, r }) => ({
+            id,
+            question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || "") || "Written question",
+            max_length: r.d.maxLength || null,
+            required: Boolean(r.d.required),
+          })),
+        });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't send the questions to your HireLoop.");
+        return reply.data;
+      },
+      onClaudeAnswers: async (id) => {
+        const reply = await ask({ type: "claudeAnswers", id });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't read Claude's answers.");
+        return reply.data;
+      },
+      onCancelClaude: async (id) => {
+        await ask({ type: "claudeCancel", id });
+      },
       onInsert: (r, value) => {
         ns.fill.setText(r.d.el, value);
         ns.fill.mark(r.d, "review");

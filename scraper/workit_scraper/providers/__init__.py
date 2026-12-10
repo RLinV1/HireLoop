@@ -25,7 +25,7 @@ TikTok, iCIMS's Jibe sites (`jibe`) and SuccessFactors were added in KAN-369:
 TikTok and Jibe page their lists, descriptions included; SuccessFactors pages a
 list of titles and reads each kept posting's page (docs/providers.md).
 SmartRecruiters pages its list 100 at a time; its robots.txt disallows all bots,
-so it sets ``skip_robots=True`` (accepted for this educational project).
+and no provider may skip the robots.txt check, so its boards are skipped.
 Eightfold pages 10 at a time; its robots.txt explicitly allows ``/api/pcsx``.
 Pinpoint returns every posting in one JSON response with descriptions.
 JazzHR lists titles and locations in HTML; each kept posting's JSON-LD has the

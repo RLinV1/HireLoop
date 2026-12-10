@@ -30,6 +30,7 @@ from app.routers.autofill_answers import router as autofill_answers_router
 from app.routers.avatars import router as avatar_router
 from app.routers.bank import router as bank_router
 from app.routers.built_resumes import router as built_resumes_router
+from app.routers.claude_requests import router as claude_requests_router
 from app.routers.company_jobs import router as company_jobs_router
 from app.routers.connector import added_router as connector_added_router
 from app.routers.connector import router as connector_router
@@ -129,6 +130,7 @@ app.include_router(assistant_router)
 app.include_router(preferences_router)
 app.include_router(autofill_answers_router)
 app.include_router(autofill_router)
+app.include_router(claude_requests_router)
 app.include_router(notifications_router)
 app.include_router(gmail_router)
 app.include_router(connector_router)

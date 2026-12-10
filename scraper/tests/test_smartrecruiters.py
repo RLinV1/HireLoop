@@ -180,8 +180,27 @@ class TestProviderRecord:
         m = pattern.search("https://careers.smartrecruiters.com/MyCompany/456")
         assert m and m.group(1) == "MyCompany"
 
-    def test_skip_robots_is_set(self) -> None:
-        assert providers.PROVIDERS["smartrecruiters"].skip_robots is True
+    def test_robots_txt_that_disallows_all_bots_skips_the_board(self, swap_provider) -> None:
+        # SmartRecruiters' robots.txt disallows every bot: the board is skipped,
+        # never read (no provider may bypass robots.txt).
+        from urllib.robotparser import RobotFileParser
+
+        from workit_scraper.board_read import ReadStatus, read_board
+        from workit_scraper.polite import Robots
+
+        parser = RobotFileParser()
+        parser.parse(["User-agent: *", "Disallow: /"])
+        robots = Robots()
+        robots._parsers["https://api.smartrecruiters.com"] = parser
+
+        def must_not_read(*args, **kwargs):
+            raise AssertionError("read a board robots.txt disallows")
+
+        swap_provider("smartrecruiters", read=must_not_read)
+        board = providers.Board("smartrecruiters", "ExampleCorp", "Example Corp")
+        result = read_board(board, robots)
+        assert result.status is ReadStatus.SKIPPED
+        assert result.reason == "robots.txt"
 
     def test_paged_is_set(self) -> None:
         assert providers.PROVIDERS["smartrecruiters"].paged is True

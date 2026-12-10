@@ -59,7 +59,7 @@ until you add a reverse proxy.
 |---|---|---|
 | 3000 | web app | people (through your proxy) |
 | 54321 | Supabase gateway | browsers: signed file links (photos, resumes), OAuth (through your proxy) |
-| 8000 | API | the browser extension and the Claude connector, if you use them; debugging |
+| 8000 | API | the browser extension and the Claude MCP server (`docs/claude-mcp.md`), if you use them; debugging |
 | 8025 | Mailpit | you, while you have no SMTP |
 | 54322 | Postgres | you: debugging, backups |
 
@@ -271,16 +271,36 @@ $C down -v                  # stop and DELETE all data
 
 - The browser extension is built and loaded separately (`extension/`). Point
   it at your API's public address (`API_PUBLIC_URL`).
-- Job listings come from the scraper (`scraper/`). A fresh install has no
-  jobs; load the snapshot bundled in the image (safe to re-run, it updates
-  in place):
+- Job-alert emails use AWS SES (`SES_FROM_EMAIL`); off by default.
+
+## Job listings
+
+The `jobs` service fills the Jobs page by itself. Each time the stack starts
+it scrapes the company job boards in `scraper/boards.csv` and imports what it
+keeps into Postgres, then does it again every `JOBS_REFRESH_HOURS` (3 by
+default) while the stack runs. There is no scheduled job anywhere else.
+
+- The first round takes a while (thousands of boards, read politely). Jobs
+  appear in batches as it goes. Follow it with
+  `docker compose -f selfhost/docker-compose.yml logs -f jobs`.
+- It reads each hiring system's public API over plain HTTP as
+  `hireloop-scraper/0.1`, honours every robots.txt and paces each host. A
+  board whose robots.txt disallows bots (all of SmartRecruiters') is skipped.
+- Tailor's keywords for new postings come from the bundled Ollama only
+  (`--profile local-llm`, model `JOBS_OLLAMA_MODEL`). Your `SCOUT_*` model
+  is never used for this, and there is no hosted fallback: without Ollama
+  the step is skipped and Tailor reads keywords when a student asks.
+- `JOBS_REFRESH_HOURS=0` runs one round at start and stops. To refresh now,
+  `docker compose -f selfhost/docker-compose.yml restart jobs`. To stop
+  refreshing, `docker compose -f selfhost/docker-compose.yml stop jobs`.
+- Offline, or to fill the page at once, load the snapshot bundled in the
+  image instead (safe to re-run, it updates in place):
 
   ```sh
   docker compose -f selfhost/docker-compose.yml exec api .venv/bin/python -m app.scripts.import_jobs
   ```
-- Job-alert emails use AWS SES (`SES_FROM_EMAIL`); off by default.
-  Application emails (submitted, needs your input, errors) go from each
-  user's own Gmail instead: see `docs/gmail-notifications.md`.
+- Application emails (submitted, needs your input, errors) go from each
+  user's own Gmail: see `docs/gmail-notifications.md`.
 
 ## Credits and license
 

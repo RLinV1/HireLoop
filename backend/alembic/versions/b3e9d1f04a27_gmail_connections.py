@@ -1,7 +1,7 @@
 """gmail_connections: each applicant's own Gmail for notifications
 
 Revision ID: b3e9d1f04a27
-Revises: a16dd9dcd8ee
+Revises: c1a7e5d3b902
 Create Date: 2026-12-10 06:30:00.000000
 
 One row per applicant who connected Gmail in Settings > Notifications
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 
 revision: str = 'b3e9d1f04a27'
-down_revision: Union[str, Sequence[str], None] = 'a16dd9dcd8ee'
+down_revision: Union[str, Sequence[str], None] = 'c1a7e5d3b902'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

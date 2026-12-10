@@ -74,3 +74,53 @@ test("embedded form links are only real http(s) job-system addresses", () => {
     "https://jobs.lever.co/acme/123/apply",
   ]);
 });
+
+test("Ask Claude sends the written questions and shows Claude's answers to insert", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  let sent = null;
+  let polls = 0;
+  let cancelled = null;
+  const inserted = [];
+  const shadow = panel.render(doc, {
+    results,
+    job: { company: "Initech", title: "Backend Intern" },
+    onDraft: async () => ({}),
+    onInsert: (r, value) => inserted.push([r.d.el.id, value]),
+    onTrack: async () => "",
+    onAskClaude: async (req) => { sent = req; return { id: "11111111-2222-3333-4444-555555555555" }; },
+    onClaudeAnswers: async () => {
+      polls += 1;
+      return { answers: { q1: "I want to build payments at Initech." }, cover_letter: "Dear Initech,", done: true };
+    },
+    onCancelClaude: async (id) => { cancelled = id; },
+  });
+  const button = (label) => Array.from(shadow.querySelectorAll("button")).find((b) => b.textContent === label);
+  shadow.querySelector('input[type="checkbox"]').checked = true;
+  button("Ask Claude").click();
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(sent.coverLetter, true);
+  assert.deepEqual(sent.questions.map((q) => q.id), ["q1"]);
+  assert.equal(sent.questions[0].r.d.el.id, "q_why");
+  assert.equal(polls, 1);
+  const areas = shadow.querySelectorAll("textarea");
+  assert.equal(areas[0].value, "I want to build payments at Initech.");
+  assert.equal(areas[1].value, "Dear Initech,");
+  assert.match(shadow.textContent, /Claude answered 1 of 1 question/);
+  assert.equal(doc.getElementById("q_why").value, "", "Claude's answer goes in only when the applicant inserts it");
+  button("Insert into form").click();
+  assert.deepEqual(inserted, [["q_why", "I want to build payments at Initech."]]);
+  assert.equal(cancelled, null);
+  panel.remove(doc);
+});
+
+test("the panel offers no Ask Claude box without the Claude hooks", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  const shadow = panel.render(doc, { results, onDraft: async () => ({}), onInsert: () => {}, onTrack: async () => "" });
+  assert.equal(Array.from(shadow.querySelectorAll("button")).some((b) => b.textContent === "Ask Claude"), false);
+  panel.remove(doc);
+});
