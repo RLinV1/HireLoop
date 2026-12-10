@@ -169,3 +169,12 @@ test("someone else's details are never the applicant's, however the label words 
   assert.equal(match(d("Name")).key, "full_name");
   assert.equal(match(d("Legal name")).key, "full_name");
 });
+
+test("one part of a date (month, day or year boxes) is never filled from the field's id", () => {
+  const d = (label, extra = {}) => ({ kind: "text", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "", ...extra });
+  // Workday's work history "From" date: its id says startDate, its label only "Month".
+  assert.equal(match(d("Month", { id: "workExperience-1--startDate-dateSectionMonth-input", automation: "dateSectionMonth-input", placeholder: "MM" })).key, null);
+  assert.equal(match(d("Year", { id: "startDate-Year", placeholder: "YYYY" })).key, null);
+  assert.equal(match(d("Day", { id: "graduationDate-Day", placeholder: "DD" })).key, null);
+  assert.equal(match(d("Earliest start date", { placeholder: "MM/DD/YYYY" })).key, "earliest_start");
+});

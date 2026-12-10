@@ -20,6 +20,8 @@
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|search|coupon|promo)\b/;
 
+  const DATE_PART = /^(month|day|year|mm|dd|yy|yyyy)$/;
+
   // autocomplete tokens (HTML spec) that name a fact outright.
   const AUTOCOMPLETE = {
     "given-name": "first_name",
@@ -171,6 +173,11 @@
       }
       return { key: null, via: "none" };
     }
+
+    // One box of a date split in parts ("Month", "Year"): which date it is
+    // lives in a heading this field doesn't carry, and an id such as
+    // "startDate" is as often a past job's start as the applicant's.
+    if (DATE_PART.test(h.primary)) return { key: null, via: "date-part" };
 
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request
