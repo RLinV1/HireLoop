@@ -54,7 +54,7 @@ scripts with `npm --prefix frontend run <script>`.
 | `npm run format` / `format:check` | Prettier |
 | `npm test` | Node's test runner, pure modules only |
 | `npm run clean` | Removes build output (`scripts/clean.mjs`) |
-| `npm run favicon` | Rebuilds the favicon (`scripts/make-favicon.mjs`) |
+| `npm run favicon` | Rebuilds the favicon and the extension icons from `public/hireloop-icon.svg` (`scripts/make-favicon.mjs`) |
 
 Notes the scripts do not say:
 

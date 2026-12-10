@@ -107,7 +107,7 @@ The seeker shell is flat: a section panel (the rail) flush with the window's lef
 
 ## Brand and icons
 
-- The mark is `components/logo.tsx`. The favicon is built by `npm run favicon`.
+- The logo is `shared-ui/logo.tsx` (re-exported as `components/logo.tsx`): a loop arrow around a check, beside "hireloop" in Figtree Bold outlines. The app icon is `public/hireloop-icon.svg`; `npm run favicon` rasterises it into `src/app/favicon.ico` and `../extension/icons/*.png`. Change the mark in `logo.tsx`, `hireloop-icon.svg` and `hireloop-logo.svg` together, then rerun `npm run favicon`.
 - **Icons are Phosphor's**, from `@phosphor-icons/react/ssr`. Never import the main entry and never add `lucide-react`. The weights the app draws are listed in `components/icon-weights.ts`. A new weight goes in that list first.
 - **One mark for Scout and AI:** `SparkleIcon`. Custom glyphs live in `custom-icons.tsx`.
 - **The icon colour rule:** a glyph beside a heading or label only informs, so it is `ink-meta`. It is `brand` only when it acts or is on. Experiences' group marks follow the same rule.
