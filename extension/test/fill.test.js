@@ -174,3 +174,17 @@ test("with nothing saved, nothing is filled and required fields are flagged", as
   assert.equal(doc.getElementById("first_name").value, "");
   assert.equal(doc.getElementById("gender").value, "");
 });
+
+test("a question that appears after an answer is filled in the same run", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  // The page shows the sponsorship question only once authorization is answered.
+  const sponsor = doc.getElementById("q_sponsor").closest(".field");
+  sponsor.hidden = true;
+  doc.getElementById("q_auth").addEventListener("change", () => { sponsor.hidden = false; });
+  const { fillPage } = require("../src/content/fill.js");
+  const results = await fillPage(() => scan(doc), buildFacts(sampleData()), quick);
+  assert.equal(doc.getElementById("q_auth").value, "1");
+  assert.equal(doc.getElementById("q_sponsor").value, "0", "the revealed question is answered");
+  assert.equal(results.filter((r) => r.d.el.id === "q_auth").length, 1, "each field is reported once");
+});

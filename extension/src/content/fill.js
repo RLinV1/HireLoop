@@ -320,5 +320,25 @@
     return results;
   }
 
-  return { fillAll, fillOne, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
+  /**
+   * Fills the page, then looks again: answering one question often shows
+   * another (sponsorship after authorization, race after "not Hispanic"),
+   * and that one is filled in the same run. `scanFn` answers the page's
+   * fields; each later pass fills only fields it hasn't seen and that are
+   * still empty. Answers every pass's results in order.
+   */
+  async function fillPage(scanFn, facts, ctx = {}, passes = 3) {
+    const seen = new Set();
+    const results = [];
+    for (let pass = 0; pass < passes; pass++) {
+      if (pass) await (ctx.wait || wait)(300);
+      const fresh = scanFn().filter((d) => !seen.has(d.el) && !(pass && d.filled));
+      if (!fresh.length) break;
+      fresh.forEach((d) => seen.add(d.el));
+      results.push(...(await fillAll(fresh, facts, ctx)));
+    }
+    return results;
+  }
+
+  return { fillAll, fillPage, fillOne, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
 });

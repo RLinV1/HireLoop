@@ -99,7 +99,7 @@
     } catch {
       profileUrl = null;
     }
-    const results = await ns.fill.fillAll(fields, facts, { getResume });
+    const results = await ns.fill.fillPage(() => ns.scan.scan(document), facts, { getResume });
 
     ns.panel.render(document, {
       ...base,
