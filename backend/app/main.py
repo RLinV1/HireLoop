@@ -25,6 +25,7 @@ from app.routers.applications import router as applications_router
 from app.routers.apply_app import router as apply_app_router
 from app.routers.apply_reports import router as apply_reports_router
 from app.routers.assistant import router as assistant_router
+from app.routers.ats_score import router as ats_score_router
 from app.routers.auth import router as auth_router
 from app.routers.auto_apply import router as auto_apply_router
 from app.routers.autofill import router as autofill_router
@@ -142,6 +143,7 @@ app.include_router(profile_router)
 app.include_router(bank_router)
 app.include_router(intake_router)
 app.include_router(built_resumes_router)
+app.include_router(ats_score_router)
 app.include_router(sent_resumes_router)
 app.include_router(tailor_router)
 app.include_router(assistant_router)

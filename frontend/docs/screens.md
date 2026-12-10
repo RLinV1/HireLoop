@@ -48,6 +48,7 @@ Inherited and inert: the landing pages (`(landing)`: home, features, pricing, bl
 - Tabs are **Overview** and **Company**. Benefits, How to Apply and About the Company come last, folded. Section headings are 20px at weight 600.
 - The page shows the match once (the rail's tile), the facts, the description, Tailor My Resume (reads "Tailored Resume" once one exists), Auto Apply, Ask Scout (hidden by its flag) and **Apply Now**.
 - **Every Apply Now opens one dialog** that explains the next step and then opens the posting's own apply page. Below md, Apply Now comes first.
+- **ATS Score** sits under Key Requirements: pick a resume (the primary one by default), press **Check ATS Score**, then **Get AI Suggestions** for the model's advice (`components/ats-score/ats-score-panel.tsx`, `../../docs/ats_score.md`). The number never comes from the model.
 - **Marking a job applied** moves it to Applied on the Tracker with an Undo toast.
 - In the Split view only, the rail of jobs sits on the left (`jobs/layout.tsx`, `jobs/jobs-rail.tsx`). It stays mounted and scrolled while the user opens one job after another. A job opened from the Cards view or Home is the page alone, with Back. Tailor draws no rail.
 
@@ -149,13 +150,15 @@ Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, u
 
 ### Uploaded resume page (`/resumes/uploaded/[id]`)
 
-An upload's own page. Back, then the editor's title row: the file name (renamed in place), a star (primary), Uploaded date, **Download** (the page's one filled button) and a trash that asks first. Under it the PDF shows in the browser.
+An upload's own page. Back, then the editor's title row: the file name (renamed in place), a star (primary), Uploaded date, **Download** (the page's one filled button) and a trash that asks first. Under it the PDF shows in the browser, and under that the **ATS Score** card, scored against a job posting the user pastes.
 
 ### Cover Letters
 
 Lists the cover letters HireLoop wrote as written answers, in the Resumes table's frame: Job, Status, Date Written, Copy, with a search. A row opens the letter read-only in a dialog with Copy and Open Application. Uploading letters and writing one in the app are designed in `../../docs/cover_letters.md` and not built.
 
 ## Resume editor (`/resumes/[resumeId]`)
+
+- **The ATS Score card** sits under the editor: a tailored resume is scored against its own posting, any other against a posting the user pastes (`../../docs/ats_score.md`).
 
 - **The page is the PDF itself** (ADR 0002). The render response's PDF is drawn with pdf.js on one canvas per page, never an HTML copy. Each box in the response is a button laid over its line in percent of the page, so targets follow the canvas at any width. The editor draws before the PDF compiles, so edits never wait for the compile. `../../docs/live_page.md` has the plan for the live page.
 - **The page is its own outline.** Hover a section heading, an entry or a bullet to get its controls. Click a line to type in it: Enter saves, arrows move, Undo reverts. The Sections panel is optional. Edit and Add share one entry form, drawn beside both layouts, so they work whichever panel is open.

@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Job Application Helper</title>
+  <title>HireLoop</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <main>
-    <h1>Job Application Helper</h1>
+    <h1>HireLoop</h1>
 
     <section id="connect" hidden>
       <p class="hint">Your self-hosted HireLoop API address (not the web app's).</p>
@@ -43,6 +43,20 @@
         <button type="button" class="link" id="disconnect">Forget server</button>
       </p>
       <p class="hint">Server: <span id="server-b"></span></p>
+      <details id="ats">
+        <summary>ATS score for this job</summary>
+        <p class="hint">How a hiring system's resume screen reads your primary resume for the job on this page. Scored on your own server.</p>
+        <p class="row">
+          <button type="button" id="ats-check">Check this page</button>
+          <button type="button" id="ats-refine" hidden>Get AI suggestions</button>
+        </p>
+        <div id="ats-result" hidden>
+          <p class="ats-score"><strong id="ats-number"></strong>/100 <span id="ats-band"></span></p>
+          <p class="hint" id="ats-for"></p>
+          <p class="hint" id="ats-keywords"></p>
+          <ul id="ats-tips"></ul>
+        </div>
+      </details>
       <details id="claude">
         <summary>Connect Claude</summary>
         <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer the questions you send with Ask Claude. No API key needed. To pick a local model instead, open AI settings.</p>
@@ -67,6 +81,8 @@
     <p id="message" role="status" aria-live="polite"></p>
   </main>
   <script src="../shared/server.js"></script>
+  <script src="../shared/ats.js"></script>
+  <script src="../content/job.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

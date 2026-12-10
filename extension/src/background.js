@@ -262,6 +262,8 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab",
   // The personal Claude token is shown and made only in the popup, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
+  // The ATS score reads the user's resume; only the popup asks for it.
+  "atsScore",
 ]);
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -392,6 +394,19 @@ async function handle(message, sender) {
       return api("/autofill/claude/token", { method: "POST" });
     case "claudeRevokeToken":
       return api("/autofill/claude/token", { method: "DELETE", accept: "bytes" }).then(() => true);
+    case "atsScore": {
+      // The default resume against the posting the popup read from the tab
+      // (docs/ats_score.md); `refine` asks the server's model too.
+      const { applicant_id: applicantId } = await bundle();
+      return api(`/applicants/${applicantId}/ats-score`, {
+        method: "POST",
+        body: {
+          title: String(message.title || ""),
+          description: String(message.description || ""),
+          refine: Boolean(message.refine),
+        },
+      });
+    }
     case "track":
       return api("/jobs/added-by-link", {
         method: "POST",
