@@ -74,11 +74,51 @@
     fire(el, "focusout", "FocusEvent");
   }
 
+  // A real person always presses Submit, Create Account, Next and the like:
+  // the helper never clicks a control that sends or moves a form on. Every
+  // click it makes goes through safeClick, which refuses such a control and
+  // cancels any form submission its click would start anyway.
+  const SEND_WORDS = /\b(submit|apply|send|create\s+(an\s+)?account|sign\s*(up|in)|log\s*in|register|next|continue|finish|done|save|review)\b/i;
+
+  function isSubmitControl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = el.tagName;
+    if (tag === "LABEL") return isSubmitControl(el.control);
+    const type = String(el.type || el.getAttribute("type") || "").toLowerCase();
+    if (tag === "INPUT") return type === "submit" || type === "image";
+    if (tag === "BUTTON" && el.form && type === "submit") return true;
+    const role = (el.getAttribute("role") || "").toLowerCase();
+    if (/option|radio|checkbox|menuitem|tab|combobox|listbox/.test(role) || el.hasAttribute("aria-haspopup")) return false;
+    if (tag === "BUTTON" || tag === "A" || role === "button") {
+      const words = [el.textContent, el.getAttribute("aria-label"), el.getAttribute("value"), el.getAttribute("data-automation-id")].filter(Boolean).join(" ");
+      return SEND_WORDS.test(words.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]/g, " "));
+    }
+    return false;
+  }
+
+  /** Clicks `el` unless it would send the form; answers whether it clicked. */
+  function safeClick(el) {
+    if (isSubmitControl(el)) return false;
+    const W = win(el);
+    const stop = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    W.addEventListener("submit", stop, true);
+    try {
+      el.click();
+    } finally {
+      W.removeEventListener("submit", stop, true);
+    }
+    return true;
+  }
+
   function pointerClick(el) {
+    if (isSubmitControl(el)) return false;
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
       fire(el, type, type.startsWith("pointer") ? "PointerEvent" : "MouseEvent");
     }
-    el.click();
+    return safeClick(el);
   }
 
   function selectOption(select, option) {
@@ -92,8 +132,8 @@
 
   function check(input) {
     if (input.checked) return true;
-    input.click();
-    if (!input.checked && input.labels && input.labels[0]) input.labels[0].click();
+    safeClick(input);
+    if (!input.checked && input.labels && input.labels[0]) safeClick(input.labels[0]);
     return input.checked;
   }
 
@@ -217,7 +257,7 @@
       const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts);
       if (index < 0) return null;
       const label = optionText(found[index]);
-      pointerClick(found[index]);
+      if (!pointerClick(found[index])) return null;
       await (ctx.wait || wait)(100);
       return { status: "filled", value: label };
     };
@@ -248,7 +288,7 @@
     }
 
     if (d.kind === "listbox") {
-      pointerClick(el);
+      if (!pointerClick(el)) return { status: "needs", reason: "Its list opens with a button that could send the form; pick it yourself" };
     } else {
       fire(el, "mousedown", "MouseEvent");
       fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
@@ -311,8 +351,9 @@
       if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
       const opt = d.options[index];
       if (d.kind === "select") selectOption(d.el, opt.el);
-      else if (d.kind === "buttons") pointerClick(opt.el);
-      else if (!check(opt.el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
+      else if (d.kind === "buttons") {
+        if (!pointerClick(opt.el)) return { status: "needs", reason: "That choice is a button that could send the form; pick it yourself" };
+      } else if (!check(opt.el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
       return { status: "filled", value: opt.label };
     }
 
@@ -389,5 +430,5 @@
     return results;
   }
 
-  return { fillAll, fillPage, fillOne, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
+  return { fillAll, fillPage, fillOne, isSubmitControl, safeClick, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
 });

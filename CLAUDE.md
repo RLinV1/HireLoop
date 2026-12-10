@@ -62,7 +62,7 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review. It
-  never submits, never touches a CAPTCHA, and talks only to the server the
+  never submits (a real person always presses Submit; `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA, and talks only to the server the
   user configured. `extension/README.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
