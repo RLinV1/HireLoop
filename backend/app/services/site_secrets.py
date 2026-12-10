@@ -57,7 +57,8 @@ def load_key(raw: str | None) -> bytes:
             key = base64.b64decode(padded, validate=True)
     except (binascii.Error, ValueError):
         raise KeyMissing() from None
-    if len(key) != 32:
+    if len(key) != 32 or len(set(key)) < 8:
+        # Wrong size, or an obviously weak key (all zeros, a repeated byte).
         raise KeyMissing()
     return key
 
@@ -114,3 +115,21 @@ def site_of(url: str) -> str | None:
     if parts.scheme == "http" and (host in {"localhost", "127.0.0.1"} or host.endswith(".localhost")):
         return host
     return None
+
+
+def clean_sign_in_url(url: str) -> str:
+    """The page address to keep: scheme://host[:port]/path, at most 2000
+    characters. Query, fragment and user:pass@ are dropped: they can carry
+    tokens and are stored unsealed."""
+    try:
+        parts = urlsplit(url.strip())
+        host = parts.hostname or ""
+        port = parts.port
+    except ValueError:
+        return ""
+    if not parts.scheme or not host:
+        return ""
+    if ":" in host:
+        host = f"[{host}]"
+    netloc = f"{host}:{port}" if port else host
+    return f"{parts.scheme}://{netloc}{parts.path}"[:2000]

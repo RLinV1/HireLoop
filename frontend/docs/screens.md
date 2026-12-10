@@ -48,6 +48,7 @@ Inherited and inert: the landing pages (`(landing)`: home, features, pricing, bl
 - Tabs are **Overview** and **Company**. Benefits, How to Apply and About the Company come last, folded. Section headings are 20px at weight 600.
 - The page shows the match once (the rail's tile), the facts, the description, Tailor My Resume (reads "Tailored Resume" once one exists), Auto Apply, Ask Scout (hidden by its flag) and **Apply Now**.
 - **Every Apply Now opens one dialog** that explains the next step and then opens the posting's own apply page. Below md, Apply Now comes first.
+- **ATS Score** sits under Key Requirements: pick a resume (the primary one by default), press **Check ATS Score**, then **Get AI Suggestions** for the model's advice (`components/ats-score/ats-score-panel.tsx`, `../../docs/ats_score.md`). The number never comes from the model.
 - **Marking a job applied** moves it to Applied on the Tracker with an Undo toast.
 - In the Split view only, the rail of jobs sits on the left (`jobs/layout.tsx`, `jobs/jobs-rail.tsx`). It stays mounted and scrolled while the user opens one job after another. A job opened from the Cards view or Home is the page alone, with Back. Tailor draws no rail.
 
@@ -149,13 +150,15 @@ Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, u
 
 ### Uploaded resume page (`/resumes/uploaded/[id]`)
 
-An upload's own page. Back, then the editor's title row: the file name (renamed in place), a star (primary), Uploaded date, **Download** (the page's one filled button) and a trash that asks first. Under it the PDF shows in the browser.
+An upload's own page. Back, then the editor's title row: the file name (renamed in place), a star (primary), Uploaded date, **Download** (the page's one filled button) and a trash that asks first. Under it the PDF shows in the browser, and under that the **ATS Score** card, scored against a job posting the user pastes.
 
 ### Cover Letters
 
 Lists the cover letters HireLoop wrote as written answers, in the Resumes table's frame: Job, Status, Date Written, Copy, with a search. A row opens the letter read-only in a dialog with Copy and Open Application. Uploading letters and writing one in the app are designed in `../../docs/cover_letters.md` and not built.
 
 ## Resume editor (`/resumes/[resumeId]`)
+
+- **The ATS Score card** sits under the editor: a tailored resume is scored against its own posting, any other against a posting the user pastes (`../../docs/ats_score.md`).
 
 - **The page is the PDF itself** (ADR 0002). The render response's PDF is drawn with pdf.js on one canvas per page, never an HTML copy. Each box in the response is a button laid over its line in percent of the page, so targets follow the canvas at any width. The editor draws before the PDF compiles, so edits never wait for the compile. `../../docs/live_page.md` has the plan for the live page.
 - **The page is its own outline.** Hover a section heading, an entry or a bullet to get its controls. Click a line to type in it: Enter saves, arrows move, Undo reverts. The Sections panel is optional. Edit and Add share one entry form, drawn beside both layouts, so they work whichever panel is open.
@@ -208,13 +211,13 @@ A short numbered guide to load and pin HireLoop's Chrome extension (`extension/`
 
 ## Settings (`/settings`)
 
-- **Settings is always a modal** with five sections, each with its own address: `/settings/personal`, `preferences`, `notifications`, `integrations`, `security`. Bare `/settings` opens Personal Details.
+- **Settings is always a modal** with six sections, each with its own address: `/settings/personal`, `preferences`, `notifications`, `integrations`, `ai`, `security`. Bare `/settings` opens Personal Details.
 - From the account menu it opens over the current page (`(seeker)/@modal/(.)settings`, an intercepting route) and closing goes back. A hard load opens it over Home. Escape, the close button and a click outside close it.
 - The modal opens before its sections have read: Personal Details and Job Preferences stream in their own `<Suspense>`. There is no `loading.tsx` for the modal, since one drew a second modal and backdrop.
 - **Every section is drawn when the modal opens and stays mounted** (`settings/sections.tsx`), so switching is instant and an unsaved edit survives a visit to another section. The nav moves the address with `history.replaceState`, so one Back leaves the modal.
 - Unsaved edits are guarded. **Save and Discard** sit in a bar pinned to the foot of what scrolls.
 - The dialog's title, Settings, is the h2 and each card's title is an h3.
-- **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection. **Security**: password and account.
+- **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection. **AI Models** (`settings/ai/`, actions in `lib/ai-actions.ts`, design `../../docs/ai-models.md`): who writes answers and cover letters (Local Model or My Claude), short suggestions on which to use, Ollama's state, installed models with Use, the recommended list by hardware tier with Download and live progress, any other Ollama model by name, and Claude's MCP token with the Claude Code and Claude Desktop setups. The extension popup links here. **Security**: password and account.
 
 ## Company screens (`/company/*`)
 

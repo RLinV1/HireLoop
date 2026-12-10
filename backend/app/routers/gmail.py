@@ -19,6 +19,7 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
 503 when GMAIL_ENCRYPTION_KEY (or, for OAuth, the Google client) is not set.
 """
 
+import logging
 import uuid
 from urllib.parse import urlencode
 
@@ -39,6 +40,8 @@ from app.schemas.gmail import (
     TestResult,
 )
 from app.services import gmail
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["gmail"])
 
@@ -143,6 +146,9 @@ async def oauth_callback(
         await _save(session, applicant_id, "oauth", address.lower(), refresh)
     except (gmail.GmailRefused, gmail.GmailNotConfigured) as exc:
         return _back_to_settings("error", str(exc)[:200])
+    except Exception as exc:
+        log.warning("Gmail OAuth callback failed: %s", type(exc).__name__)
+        return _back_to_settings("error", "Gmail sign-in failed. Try Connect again.")
     return _back_to_settings("connected")
 
 

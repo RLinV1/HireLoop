@@ -60,7 +60,10 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 OAUTH_SCOPES = "openid email https://www.googleapis.com/auth/gmail.send"
-STATE_MINUTES = 10
+STATE_MINUTES = 5
+_GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
+_GOOGLE_UNREACHABLE = "Google could not be reached. Try Connect again."
+_GOOGLE_BAD_REPLY = "Google sent an unexpected reply. Try Connect again."
 ERROR_MAX = 300
 
 # Which setting gates each kind. "test" is always sent: the applicant asked.
@@ -251,26 +254,39 @@ async def exchange_code(code: str) -> tuple[str, str]:
     comes straight from Google's token endpoint over TLS, so its claims are
     read without a signature check (OpenID Connect Core 3.1.3.7)."""
     s = get_settings()
-    async with _http() as client:
-        resp = await client.post(
-            GOOGLE_TOKEN_URL,
-            data={
-                "code": code,
-                "client_id": s.google_oauth_client_id,
-                "client_secret": s.google_oauth_client_secret,
-                "redirect_uri": redirect_uri(),
-                "grant_type": "authorization_code",
-            },
-        )
+    try:
+        async with _http() as client:
+            resp = await client.post(
+                GOOGLE_TOKEN_URL,
+                data={
+                    "code": code,
+                    "client_id": s.google_oauth_client_id,
+                    "client_secret": s.google_oauth_client_secret,
+                    "redirect_uri": redirect_uri(),
+                    "grant_type": "authorization_code",
+                },
+            )
+    except httpx.HTTPError:
+        raise GmailRefused(_GOOGLE_UNREACHABLE) from None
     if resp.status_code != 200:
         raise GmailRefused(f"Google refused the sign-in ({resp.status_code}). Try Connect again.")
-    data = resp.json()
+    try:
+        data = resp.json()
+    except ValueError:
+        raise GmailRefused(_GOOGLE_BAD_REPLY) from None
+    if not isinstance(data, dict):
+        raise GmailRefused(_GOOGLE_BAD_REPLY)
     refresh, id_token = data.get("refresh_token"), data.get("id_token")
     if not refresh or not id_token:
         raise GmailRefused("Google sent no lasting sign-in. Remove HireLoop at myaccount.google.com/permissions and connect again.")
     if "gmail.send" not in data.get("scope", ""):
         raise GmailRefused("Allow HireLoop to send email when Google asks, then try again.")
-    claims = jwt.decode(id_token, options={"verify_signature": False})
+    try:
+        claims = jwt.decode(id_token, options={"verify_signature": False, "verify_aud": False, "verify_exp": False})
+    except jwt.PyJWTError:
+        raise GmailRefused(_GOOGLE_BAD_REPLY) from None
+    if claims.get("aud") != s.google_oauth_client_id or claims.get("iss") not in _GOOGLE_ISSUERS:
+        raise GmailRefused(_GOOGLE_BAD_REPLY)
     address = claims.get("email")
     if not address or not claims.get("email_verified", False):
         raise GmailRefused("Google did not confirm the account's email address.")
@@ -279,19 +295,28 @@ async def exchange_code(code: str) -> tuple[str, str]:
 
 async def _access_token(refresh_token: str) -> str:
     s = get_settings()
-    async with _http() as client:
-        resp = await client.post(
-            GOOGLE_TOKEN_URL,
-            data={
-                "client_id": s.google_oauth_client_id,
-                "client_secret": s.google_oauth_client_secret,
-                "refresh_token": refresh_token,
-                "grant_type": "refresh_token",
-            },
-        )
+    try:
+        async with _http() as client:
+            resp = await client.post(
+                GOOGLE_TOKEN_URL,
+                data={
+                    "client_id": s.google_oauth_client_id,
+                    "client_secret": s.google_oauth_client_secret,
+                    "refresh_token": refresh_token,
+                    "grant_type": "refresh_token",
+                },
+            )
+    except httpx.HTTPError:
+        raise GmailRefused(_GOOGLE_UNREACHABLE) from None
     if resp.status_code != 200:
         raise GmailRefused("Google no longer accepts HireLoop's sign-in. Connect Gmail again.")
-    return resp.json()["access_token"]
+    try:
+        token = resp.json()["access_token"]
+    except (ValueError, KeyError, TypeError):
+        raise GmailRefused(_GOOGLE_BAD_REPLY) from None
+    if not isinstance(token, str) or not token:
+        raise GmailRefused(_GOOGLE_BAD_REPLY)
+    return token
 
 
 async def _api_send(refresh_token: str, msg: EmailMessage) -> None:

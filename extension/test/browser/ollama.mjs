@@ -15,6 +15,10 @@
 // with too short a wait the parser's reading is saved and the run says
 // "read by parser". CHROME_PATH as for personas.mjs. Nothing leaves your
 // machine but Ollama's own model download.
+//
+// A model chosen in the web app (Settings > AI Models, docs/ai-models.md)
+// wins over MODEL for uploads and drafts; the reading score uses MODEL.
+// Choose the same one there, or none, so both parts test one model.
 import { execFileSync, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";

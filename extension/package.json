@@ -7,10 +7,11 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:browser": "node test/browser/run.mjs",
-    "lint": "node --check src/background.js && node --check src/popup/popup.js && for f in src/content/*.js src/shared/*.js test/browser/*.mjs; do node --check \"$f\" || exit 1; done",
+    "lint": "node --check src/background.js && node --check src/popup/popup.js && for f in src/content/*.js src/shared/*.js test/browser/*.mjs scripts/*.mjs; do node --check \"$f\" || exit 1; done",
     "test:e2e": "node test/browser/real.mjs",
     "test:personas": "node test/browser/personas.mjs",
-    "test:ollama": "node test/browser/ollama.mjs"
+    "test:ollama": "node test/browser/ollama.mjs",
+    "package": "node scripts/package.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

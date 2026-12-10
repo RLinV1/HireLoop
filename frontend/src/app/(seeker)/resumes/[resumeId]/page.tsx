@@ -2,7 +2,9 @@ import { CloudSlashIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
+import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getBank } from "@/lib/bank-actions";
 import { getChoices, listBuiltResumes, renderResumePdf } from "@/lib/built-resume-actions";
@@ -76,6 +78,14 @@ export default async function ResumeEditorPage({ params }: PageProps<"/resumes/[
             initialHeader={profile}
             heading={title}
           />
+          {/* The ATS score (docs/ats_score.md): a tailored resume against
+              its own posting, any other against a posting the user pastes. */}
+          <Card padding="lg" className="mt-6">
+            <AtsScorePanel
+              resume={{ kind: "built", id: resumeId }}
+              jobPostingId={resume?.job_posting_id}
+            />
+          </Card>
         </TitleRowProvider>
       ) : (
         <>

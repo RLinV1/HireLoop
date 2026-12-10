@@ -87,6 +87,16 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
 
+## ATS score for the job you have open
+
+Open a job posting, click the toolbar icon and open **ATS score for this
+job**, then **Check this page**. The popup reads the page's title and text
+and your HireLoop server scores your primary resume against it: a number out
+of 100, the missing keywords and the top things to fix. **Get AI
+suggestions** asks your server's model (Ollama by default) for more advice;
+it uses one Tailor run. Nothing goes anywhere but your own server
+(`../docs/ats_score.md`).
+
 ## Job site accounts and the Password Manager
 
 Some job sites ask you to create an account before you apply. When you
@@ -152,6 +162,16 @@ Routes (`backend/app/routers/site_accounts.py`):
   identity details. **Track this application** sends the page address,
   company and title to your server.
 - "Open form" links in the panel accept only `http` and `https` addresses.
+- **A real person always presses Submit.** The helper never clicks Submit,
+  Apply, Next, Continue, Save, Create Account, Sign In or any button that
+  would send the form. Every click it makes (opening a dropdown, picking an
+  option, ticking a box) goes through `safeClick` in `src/content/fill.js`,
+  which refuses such a button (a submit-type button or input, or a button
+  whose words say it sends or moves on) and cancels any form submission that
+  the page's own scripts start during the click. A dropdown opened by such a
+  button is left for you. Nothing in `src/` calls `form.submit()` or
+  `requestSubmit()`. `test/never-submit.test.js` checks all of this; do not
+  weaken it.
 
 ## Limits
 
@@ -183,6 +203,25 @@ The content scripts read a page's fields (`scan`), match each to your data
 (`matcher`, `options`, `profile`), fill what is safe (`fill`) and draw the
 review panel (`panel`). `job` finds the company and title for tracking.
 
+## Publish to the Chrome Web Store
+
+`npm run package` checks the manifest (name, description and version
+limits, every file it names, no remote code) and writes
+`dist/hireloop-extension-<version>.zip`, holding only `manifest.json`,
+`LICENSE`, `icons/` and `src/`. Upload that zip in the developer dashboard.
+Every field to paste (listing text, single purpose, permission reasons, data
+use, reviewer test steps) is in `store/LISTING.md`. The graphics are in
+`store/assets/`, rebuilt by `node extension/store/make-assets.mjs`
+(`store/README.md`). The privacy policy is `PRIVACY.md`; the listing links to
+it on GitHub. A new release raises `version` in `manifest.json` and
+`package.json` together, or the package script stops.
+
+Keep the permissions as they are: `activeTab`, `scripting` and `storage`,
+plus the optional host permission asked for one server address at run time.
+A new permission, a content script declared in the manifest or a host
+permission that is not optional makes the Store review slower and needs a
+new line in `store/LISTING.md`.
+
 ## Test
 
 ```sh
@@ -212,6 +251,7 @@ CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real loc
   submitted, tracking, token refresh, sign-out, the sign-in brake and a
   stopped API.
 
+<<<<<<< HEAD
 - `test:personas` (`test/browser/personas.mjs`) runs against a running stack
   too. It uploads each resume of `backend/data/reading_set_personas/` (eight
   made-up people, PDF and Word) so the stack reads it, saves each person's
@@ -230,6 +270,13 @@ CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real loc
   `test:personas` with `DRAFTS=1`, which also drafts one written answer per
   person and checks it names something from the resume and none of their
   contact details.
+=======
+- `test/browser/live.mjs <https URL>` fills one live job page with a fresh
+  test applicant on a running stack and prints each field and the panel. It
+  never presses anything on the page and blocks every request to the job
+  site that is not a GET, so nothing is sent. Use it only on a posting's
+  public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
+>>>>>>> origin/main
 
 Optional settings for `test:e2e`: `STUB_LLM_HOST` with `SCOUT_BASE_URL`,
 `SCOUT_MODEL` and a small `AI_AUTOFILL_CAP` in `selfhost/.env` route drafts

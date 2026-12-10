@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { CompanyLogo } from "@/components/company-logo";
 import { TailorIcon } from "@/components/icons";
 import { JOB_CARD_IN_PANEL, JobDetailHeader } from "@/components/job-detail/job-detail-header";
@@ -411,6 +412,10 @@ export function JobViewBody({
           minYearsExperience={job.min_years_experience}
         />
       )}
+      {/* The ATS score of the user's resume for this posting
+          (docs/ats_score.md), scored on their own server. Applicants only:
+          `applied` is null for a signed-out viewer or a company. */}
+      {!descriptionOnly && view.applied && <AtsScorePanel jobPostingId={job.id} />}
 
       {/* Its title is for screen readers: the Overview tab names it, and
           the description's own 20px section headings (description.tsx)

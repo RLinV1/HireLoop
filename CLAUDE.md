@@ -62,7 +62,7 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review. It
-  never submits, never touches a CAPTCHA, and talks only to the server the
+  never submits (a real person always presses Submit; `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA, and talks only to the server the
   user configured. `extension/README.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
@@ -145,7 +145,11 @@ of its files. When you learn something the hard way, write it into the nearest
   `cut_to_one_page.md`, `live_page.md`, `sent_resume.md`, `cover_letters.md`:
   the experience bank, the resume builder and what each application sent.
   Read the matching one before you change that feature.
+- `docs/ats_score.md`: the ATS score of a resume for a job posting, its
+  rules, its optional model pass and how to pick a local model.
 - `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
+- `docs/ai-models.md`: Settings > AI Models, the local model picker and the
+  shared model setting every AI feature reads.
 - `docs/gmail-notifications.md`: notification emails from each user's own
   Gmail.
 - `docs/email_tracker.md`: application stages, events and the planned Gmail

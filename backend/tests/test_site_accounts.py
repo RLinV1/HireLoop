@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.deps import get_current_account
 from app.main import app
 from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.services import site_secrets
 
 pytestmark = pytest.mark.anyio
 
@@ -185,3 +186,51 @@ async def test_add_by_hand_without_a_password_makes_one(student):
 async def test_add_by_hand_refuses_a_bad_site(student, site):
     res = await student.post("/site-accounts", json={"site": site, "login": "me@example.com"})
     assert res.status_code in (400, 422)
+
+
+def test_clean_sign_in_url_drops_query_fragment_userinfo_keeps_port():
+    got = site_secrets.clean_sign_in_url("https://bob:pw@Acme.example.com:8443/en/login?token=abc#frag")
+    assert got == "https://acme.example.com:8443/en/login"
+    assert site_secrets.clean_sign_in_url("https://a.example.com/x?y=1") == "https://a.example.com/x"
+    assert len(site_secrets.clean_sign_in_url("https://a.example.com/" + "p" * 5000)) == 2000
+    assert site_secrets.clean_sign_in_url("nonsense") == ""
+
+
+async def test_stored_sign_in_url_has_no_query_or_userinfo(student):
+    await student.post("/site-accounts/for-page", json={"url": "https://u:p@acme.wd5.myworkdayjobs.com/login?t=secret#x"})
+    listed = (await student.get("/site-accounts")).json()
+    assert listed[0]["sign_in_url"] == "https://acme.wd5.myworkdayjobs.com/login"
+
+
+async def test_duplicate_commit_race_is_409_not_500(student, monkeypatch):
+    from app.routers import site_accounts as router
+
+    body = {"site": "acme.example.com", "login": "a@example.com", "password": "pw-123456789"}
+    assert (await student.post("/site-accounts", json=body)).status_code == 201
+    # Hide the existing row from the check so the unique constraint is what fires.
+    async def none(self, *a, **k):
+        return None
+
+    monkeypatch.setattr(router.AsyncSession, "scalar", none)
+    res = await student.post("/site-accounts", json=body)
+    assert res.status_code == 409
+
+
+async def test_sign_in_skips_a_row_that_wont_open(student):
+    good = (await student.post("/site-accounts/for-page", json={"url": WORKDAY})).json()["account"]
+    other = (await student.post("/site-accounts", json={"site": "acme.wd5.myworkdayjobs.com", "login": "z@example.com", "password": "pw-123456789"})).json()["account"]
+    async with student.database() as session:
+        await session.execute(
+            text("update site_accounts set password_sealed = :b where id = :i"),
+            {"b": b"x" * 40, "i": uuid.UUID(other["id"])},
+        )
+        await session.commit()
+    res = await student.post("/site-accounts/sign-in", json={"url": WORKDAY})
+    assert res.status_code == 200
+    assert [a["id"] for a in res.json()] == [good["id"]]
+
+
+def test_load_key_rejects_weak_keys():
+    with pytest.raises(site_secrets.KeyMissing):
+        site_secrets.load_key(base64.b64encode(bytes(32)).decode())
+    assert site_secrets.load_key(base64.b64encode(os.urandom(32)).decode())

@@ -17,3 +17,7 @@ kbd { border: 1px solid #d1d5db; border-radius: 4px; padding: 0 4px; background:
 details { margin-top: 10px; border-top: 1px solid #e5e7eb; padding-top: 8px; }
 summary { cursor: pointer; font-weight: 600; }
 textarea { width: 100%; box-sizing: border-box; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid #d1d5db; border-radius: 6px; padding: 6px; resize: vertical; }
+.ats-score { font-size: 14px; margin: 8px 0 0; }
+.ats-score strong { font-size: 22px; }
+#ats-tips { margin: 6px 0 0; padding-left: 18px; }
+#ats-tips li { margin: 3px 0; }
