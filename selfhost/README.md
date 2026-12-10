@@ -233,6 +233,12 @@ docker compose -f selfhost/docker-compose.yml up -d --wait
 Store backups off the server, and keep them as private as the database:
 they contain people's resumes.
 
+**Keep `SITE_ACCOUNTS_KEY` with the database backup.** The passwords the
+extension makes for job sites (Workday, iCIMS...) are stored encrypted with
+it; a database restored without the same key can't open them. The
+`cp selfhost/.env` line above keeps it. `generate-keys.sh` never replaces
+it, `--rotate-jwt` included.
+
 ## Upgrading
 
 ```sh

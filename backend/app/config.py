@@ -139,6 +139,13 @@ class Settings(BaseSettings):
     ai_autofill_cap: int = 10
     ai_autofill_share: float = 0.1
 
+    # Seals the passwords the extension makes for hiring systems' sites
+    # (routers/site_accounts.py, services/site_secrets.py): 32 random bytes,
+    # base64. selfhost/supabase/generate-keys.sh writes it once and never
+    # replaces it; losing it loses every saved site password, so back it up
+    # with the database. Unset: the site-account routes answer 503.
+    site_accounts_key: str | None = None
+
     # The connector (KAN-377, app/connector/): where this API and the webapp
     # are reached from outside. The API's is the OAuth issuer and the MCP
     # server's address Claude is given (<api>/mcp); the webapp's has the

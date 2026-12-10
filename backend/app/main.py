@@ -53,6 +53,7 @@ from app.routers.scout import router as scout_router
 from app.routers.scrape_health import router as scrape_health_router
 from app.routers.sent_applications import router as sent_applications_router
 from app.routers.sent_resumes import router as sent_resumes_router
+from app.routers.site_accounts import router as site_accounts_router
 from app.routers.tailor import router as tailor_router
 from app.routers.tracker import router as tracker_router
 from app.routers.uninstall_answers import router as uninstall_answers_router
@@ -128,6 +129,7 @@ app.include_router(assistant_router)
 app.include_router(preferences_router)
 app.include_router(autofill_answers_router)
 app.include_router(autofill_router)
+app.include_router(site_accounts_router)
 app.include_router(notifications_router)
 app.include_router(connector_router)
 app.include_router(connector_added_router)

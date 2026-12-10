@@ -995,6 +995,35 @@ so WorkIt fills forms as completely as Apply does.
   it never goes to a model. The import refuses a database not on this
   computer.
 
+## Job-site sign-ins — `site_accounts.py`
+
+The accounts the extension makes on a hiring system's own site (a Workday
+tenant, an iCIMS or Taleo career site) when it asks for one before the
+application. Routes: `routers/site_accounts.py`; sealing:
+`services/site_secrets.py`.
+
+- **The password is never stored in the clear.** `password_sealed` is
+  AES-256-GCM under `SITE_ACCOUNTS_KEY`: a 12-byte nonce, then ciphertext
+  and tag. The associated data is the row's id and its owner, so a sealed
+  value copied to another row or student fails to open. The model sets
+  `id` in Python (`uuid.uuid4`) because sealing needs it before the insert.
+- **The key is never rotated.** A new key opens none of the old rows, so
+  `generate-keys.sh` writes it once and keeps it, and the self-hosting
+  README's Backups says to keep it with the database. `key_version` is 1
+  and exists for a rotation tool that is not built (decrypt with the old
+  key, seal with the new, bump the version).
+- **One account per site, reused, never replaced.** `site` is the page's
+  host, lower case (Workday accounts are per tenant host). A Create Account
+  form on a site that already has a row gets that row's password back, so
+  a form shown twice can't overwrite a password that may already be in use.
+  The student deletes the row in Application Info to get a new one.
+- **The server makes the password** (`new_password`: 20 characters, or the
+  password box's maxlength down to 12, with upper, lower, digit and one of
+  `!@#$%*-_+=?`, never a symbol first or last) and saves it before the
+  extension types it, so a filled password is never lost.
+- **Never log or echo a password.** Errors name the row id only; every
+  answer that holds one is sent `Cache-Control: no-store`.
+
 ## The Answer bank — `answer_banks.py` (W11)
 
 The one-off questions a student or their Claude answered once, which
