@@ -231,6 +231,8 @@ npm test             # node --test: matcher, options, profile, job, fill, panel,
 npm run lint         # syntax check of every script
 CHROME_PATH=/path/to/chromium npm run test:browser
 CHROME_PATH=/path/to/chromium npm run test:e2e
+CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
+CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
 ```
 
 - `test/*.test.js` are unit tests that run in jsdom against the HTML in
@@ -249,11 +251,32 @@ CHROME_PATH=/path/to/chromium npm run test:e2e
   submitted, tracking, token refresh, sign-out, the sign-in brake and a
   stopped API.
 
+<<<<<<< HEAD
+- `test:personas` (`test/browser/personas.mjs`) runs against a running stack
+  too. It uploads each resume of `backend/data/reading_set_personas/` (eight
+  made-up people, PDF and Word) so the stack reads it, saves each person's
+  Application answers, signs the extension in as them and fills mock
+  hiring-system pages: Greenhouse (plain and React with an education block),
+  Lever, Ashby, a multi-step Workday, a Taleo-style table form, an iCIMS form
+  in a frame, and a page built from web components (shadow roots, a
+  controlled box, a formatting phone box, a state combobox, a date input, a
+  contenteditable cover letter). Every field is checked against what the
+  resume and answers say, so a miss is the reading's (its "saved" line) or
+  the fill's. `PERSONAS`, `SITES`, `REPORT` narrow it or save the results.
+- `test:ollama` (`test/browser/ollama.mjs`) is for your own computer: it
+  starts the stack's Ollama, pulls `MODEL` (default `qwen3.5:4b`), restarts
+  the API on it with `RESUME_MODEL_WAIT_SCALE=WAIT_SCALE` (default 6), scores
+  the model's resume readings against the answer keys, then runs
+  `test:personas` with `DRAFTS=1`, which also drafts one written answer per
+  person and checks it names something from the resume and none of their
+  contact details.
+=======
 - `test/browser/live.mjs <https URL>` fills one live job page with a fresh
   test applicant on a running stack and prints each field and the panel. It
   never presses anything on the page and blocks every request to the job
   site that is not a GET, so nothing is sent. Use it only on a posting's
   public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
+>>>>>>> origin/main
 
 Optional settings for `test:e2e`: `STUB_LLM_HOST` with `SCOUT_BASE_URL`,
 `SCOUT_MODEL` and a small `AI_AUTOFILL_CAP` in `selfhost/.env` route drafts

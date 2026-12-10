@@ -27,8 +27,9 @@ so they measure no accuracy. The reading score (below) does.
 section, into `ParsedResume`.
 
 1. **`_clean_text`**: `ftfy.fix_text`, bullet glyphs normalized to `*`, blank
-   lines collapsed, a numeric month ("06/2024") turned into its name, and a
-   one-year range ("Jun-Aug 2026") written out in full.
+   lines collapsed, a numeric month ("06/2024") turned into its name, a
+   one-year range ("Jun-Aug 2026") written out in full, and a range a narrow
+   column wrapped ("Sep 2021 – Expected" / "Jun 2027") joined again.
 2. **`_split_sections`**: `section_of` reads each line; a header starts a
    section that runs to the next header. No headers means `parse_resume`
    returns `None`. Two headers naming one section (Experience, then Research
@@ -114,20 +115,36 @@ profile's empty fields.
   line means Title / Company / Dates above; a pipe means `Title | Company` or
   reverse (`ROLE_KEYWORDS` decides); a role keyword on the line after the date
   means Company+Date / Title+Location; a one-line `Company - Title - Dates` needs
-  the role keyword on exactly one side (`_split_dash_title_company`); default is
-  Company / Title+Date / bullets. `ROLE_KEYWORDS` holds job title words and a
-  club's roles (Treasurer, Captain, Founder, Volunteer).
+  the role keyword on exactly one side (`_split_dash_title_company`); a
+  `Title  Dates` line over a `Company  City, ST` line (Jake's template, most
+  HTML and Word resumes) is Title+Date / Company+Location (`_org_below`; the
+  section's entries then have no header lines above their dates); a place
+  alone on a line (`Title / Company / Location / Dates` from a Word table, or
+  under a `Company | Title | Dates` line) is the location; `Title, Company —
+  City, ST` over a dates line splits at the comma (`_title_comma_company`,
+  only with the place, so "Software Engineer, Backend" stays whole); default
+  is Company / Title+Date / bullets. `ROLE_KEYWORDS` holds job title words, a
+  club's roles (Treasurer, Captain, Founder, Volunteer) and roles outside tech
+  (Teacher, Nurse, Professor, Accountant).
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
   also works. Remote and Hybrid after a gap are a location.
+  Without a gap, a two-word city whose first word follows "of" or is in
+  capitals keeps that word in the name ("Institute of Technology Cambridge,
+  MA", "MIT CSAIL Cambridge, MA").
   Ceilings: without a gap US codes only; a short country list; city names over two
   words ("New York City, NY") or with apostrophes ("O'Fallon") are missed.
 - **Bullets** (`_bullets`): marked bullets join their PDF continuation lines; a
   line before the first marker becomes its own item. With no markers (the PDF drew
   shapes), a line that does not start lowercase after a line ending in a period
-  starts a new item. A hyphen before a digit is a minus sign, not a marker. A
+  starts a new item, and so does a line starting with a capital letter after a
+  line that does not end mid-phrase (a comma, "and", "of", "to"...;
+  `_MID_PHRASE_RE`): Chrome and Google Docs print an HTML list with no glyph
+  and no full stops. A line starting with a digit still continues. A hyphen before a digit is a minus sign, not a marker. A
   project's line that is only its link is the project's `url`, not a bullet.
+- **Certifications** are one per line; the issuer follows the last dash
+  ("... Architect – Professional – Amazon Web Services").
 - **Leadership** reuses `_parse_experience` (`ParsedResume.leadership` holds
   `Experience`). **Awards** are one per line ("Award - Issuer  Date"); a lone year
   is January of it.
@@ -138,7 +155,8 @@ profile's empty fields.
 ## Dates
 
 Checked in priority order: `Expected Month Year` (also "Expected Graduation:",
-"Anticipated Grad Date"), then `Month Year - Month Year` (or Present, Current,
+"Anticipated Grad Date"), with a start before it ("Aug 2023 – Expected May 2027",
+`EXPECTED_START_RE`), then `Month Year - Month Year` (or Present, Current,
 Now), then a bare `Month Year` at a line's end, treated as an end date. The day
 is always 1. Present, Current and Now store as `None`. Also read: a month ending
 in a period ("Aug."), "to" as a range joiner, and a season (first month as a
@@ -162,6 +180,9 @@ alone is January of it and marked `year_only`.
   at a PDF gap or "GPA".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
   its own. `GPA_RE` reads the scale too.
+- **A school's entry starts at its name**: the lines above its dates run
+  back to the nearest line naming a school (`_split_entries(school_first=True)`),
+  so a degree wrapped over two lines keeps its school.
 - **The school's place comes off its name** (`Education.location`). A dated
   degree line with no school under a school's entry takes that school's name. A
   school named on its own date line keeps its name (`_school_on_date_line`). A
@@ -221,6 +242,10 @@ alone is January of it and marked `year_only`.
 - Section headers must be standalone lines. Inline bold headers do not split.
 - Entry boundaries depend on dates; a dateless entry merges into the previous one
   (except in Projects).
+- A company line with no place, under a `Title  Dates` line, in a section
+  whose bullets carry no glyph reads as a bullet: nothing tells them apart.
+- Plain mode loses PDF gaps, so a sidebar resume's "Institute of Technology
+  Cambridge, MA" keeps "Technology" with the place.
 - `_is_header_line` needs an uppercase start, so lowercase company names (eBay)
   are missed as the second or later entry.
 - Single-column assumption: multi-column PDFs may interleave.
@@ -246,8 +271,9 @@ endpoint, `../scout/CLAUDE.md`).
   stalled model gives way to the next, not to the parser. **A long resume gets more
   time** (`extra_seconds`): 3.5 s per thousand characters sent per model, at least
   10 s and at most 30 s, and the whole reading the same time more (at most 40 s).
-  Local models are slower than hosted ones: with Ollama, expect to raise
-  these and the reading to fall back to the parser.
+  **`RESUME_MODEL_WAIT_SCALE`** (setting, default 1, at most 30) multiplies
+  every one of these waits: a local Ollama on a CPU needs minutes, and at 1
+  each of its readings ran out of time and saved the parser's.
 - **The model's reading is checked, never trusted.** `ModelReading` is loose so
   one odd field does not drop the reply (a `null` list is an empty one); each entry
   then passes the entry schema on its own (`model_drafts`), which clips text, drops
@@ -327,8 +353,14 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
   text, only when the page also shows 200 characters or more, since a scanned
   page's OCR text is invisible too and is all it has. Sideways section labels are
   not fixed.
+- **Plain mode wins** when it shows more headings and its median line holds 3
+  words or more, or 2 and it shows two more headings: a sidebar of one-word
+  skills lines pulled the median to 2 and the whole resume read as nothing.
 - **`extract_docx_text`** uses python-docx, in document order, restores bullet
-  markers Word stores as numbering, and deduplicates merged table cells.
+  markers Word stores as numbering, and deduplicates merged table cells. The
+  first page's **header part** comes first (`_docx_header_lines`): many Word
+  templates put the name, email and phone there, and without it an upload
+  filled no contact details.
 - A change to extraction or the text hash makes stored `text_hash` values stale; a
   re-upload then gets through the duplicate check once.
 
@@ -339,7 +371,13 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
 resume's answer key, field by field: this parser alone, the model alone (after the
 check against the text), and the combined reading an upload saves.
 `data/reading_set_hard/` is a harder made-up set (`--set data/reading_set_hard`);
-`make_reading_set` and `make_hard_reading_set` build them. Run it by hand, never in
+`data/reading_set_personas/` is eight working people (a senior engineer, a
+nurse, a PhD, a bootcamp graduate...) in layouts the others lack (a sidebar, a
+Google Docs export, Word page headers, Word tables) with their contact details;
+`make_reading_set`, `make_hard_reading_set` and `make_persona_set` build them.
+A key whose `person` gives a place or links is also scored on the **header**
+(`read_header`: email, phone, place, LinkedIn, GitHub, other site), the rules
+alone, since the model never sees it. Run it by hand, never in
 CI, before and after a change to this parser, the merge or the prompt, and before
 changing the model. It asks the model, so it needs `SCOUT_*` set.
 

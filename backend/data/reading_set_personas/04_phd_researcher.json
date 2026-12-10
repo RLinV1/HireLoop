@@ -1,0 +1,75 @@
+{
+ "file": "04_phd_researcher.pdf",
+ "layout": "html_sidebar",
+ "person": {
+  "name": "Aisha Rahman",
+  "email": "aisha.rahman@example.com",
+  "phone": "(555) 617-2203",
+  "location": "Cambridge, MA",
+  "linkedin": "linkedin.com/in/aisharahman",
+  "github": "github.com/arahman-ml",
+  "portfolio": "aisharahman.example.org",
+  "links": [
+   "linkedin.com/in/aisharahman",
+   "github.com/arahman-ml",
+   "aisharahman.example.org"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "Massachusetts Institute of Technology",
+   "location": "Cambridge, MA",
+   "degree": "Doctor of Philosophy",
+   "field_of_study": "Electrical Engineering and Computer Science",
+   "start": "2021-09",
+   "end": "2027-06",
+   "expected": true
+  },
+  {
+   "section": "education",
+   "title": "University of Toronto",
+   "location": "Toronto, ON",
+   "degree": "Bachelor of Applied Science",
+   "field_of_study": "Engineering Science",
+   "start": "2017-09",
+   "end": "2021-05"
+  },
+  {
+   "section": "experience",
+   "title": "Research Assistant",
+   "organization": "MIT CSAIL",
+   "location": "Cambridge, MA",
+   "start": "2021-09",
+   "end": "present",
+   "bullets": [
+    "Built a sparse attention method that halves memory use for long-context transformers",
+    "Released the code, which has 1,200 GitHub stars"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Research Intern",
+   "organization": "Google DeepMind",
+   "location": "London, UK",
+   "start": "2024-06",
+   "end": "2024-09",
+   "bullets": [
+    "Evaluated retrieval-augmented models on 12 question-answering benchmarks"
+   ]
+  },
+  {
+   "section": "awards",
+   "title": "NSF Graduate Research Fellowship",
+   "organization": "National Science Foundation",
+   "date": "2022"
+  }
+ ],
+ "skills": [
+  "Python",
+  "PyTorch",
+  "JAX",
+  "CUDA",
+  "C++"
+ ]
+}

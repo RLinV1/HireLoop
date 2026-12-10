@@ -78,3 +78,46 @@ def test_words_wingdings_bullet_read_as_x_is_a_bullet():
     text = "Intern\nx  Taught math.\nx  Graded tests.\no  Led a club.\nx-ray tech\n"
     assert repair_codes(text) == "Intern\n•  Taught math.\n•  Graded tests.\n•  Led a club.\nx-ray tech\n"
     assert repair_codes("x  Only one line") == "x  Only one line"
+
+
+def test_a_word_files_page_header_holds_the_contact_details():
+    from io import BytesIO
+
+    from docx import Document
+
+    from app.services.text_extraction import extract_docx_text
+
+    doc = Document()
+    doc.sections[0].header.paragraphs[0].text = "Hannah Kim"
+    doc.sections[0].header.add_paragraph("hannah.kim@example.com  •  (555) 212-7788")
+    doc.add_paragraph("EXPERIENCE")
+    out = BytesIO()
+    doc.save(out)
+    assert extract_docx_text(out.getvalue()).splitlines()[:3] == [
+        "Hannah Kim", "hannah.kim@example.com  •  (555) 212-7788", "EXPERIENCE"]
+
+
+def test_a_word_file_with_no_page_header_reads_its_body_only():
+    from io import BytesIO
+
+    from docx import Document
+
+    from app.services.text_extraction import extract_docx_text
+
+    doc = Document()
+    doc.add_paragraph("Hannah Kim")
+    out = BytesIO()
+    doc.save(out)
+    assert extract_docx_text(out.getvalue()) == "Hannah Kim"
+
+
+def test_a_sidebar_of_one_word_lines_still_reads_column_by_column():
+    # Contact and skills in a narrow left column, one word a line: layout
+    # mode buried every heading mid-line and the resume read as empty.
+    from pathlib import Path
+
+    from app.services.text_extraction import extract_pdf_text
+
+    pdf = Path(__file__).parents[1] / "data" / "reading_set_personas" / "04_phd_researcher.pdf"
+    lines = extract_pdf_text(pdf.read_bytes()).splitlines()
+    assert {"EDUCATION", "EXPERIENCE", "SKILLS", "AWARDS"} <= set(lines)

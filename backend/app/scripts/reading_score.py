@@ -69,6 +69,7 @@ from app.config import ENV_FILE
 from app.schemas.bank import DraftEntry
 from app.services import bank_import, skill_catalog
 from app.services.text_extraction import extract
+from app.utils.resume_parser import read_header
 
 BACKEND = Path(__file__).resolve().parents[2]
 DEFAULT_SET = BACKEND / "data" / "reading_set"
@@ -429,6 +430,37 @@ def score(answer: dict, entries: list[DraftEntry], skills: list[str]) -> Score:
 # --- Running ----------------------------------------------------------------
 
 
+# The header's fields a key can give (make_persona_set's keys do), scored
+# against `read_header`, the rules alone: the model never sees the header.
+HEADER_FIELDS = ("email", "phone", "location", "linkedin", "github", "portfolio")
+
+
+def _plain_link(value: str | None) -> str | None:
+    if not value:
+        return None
+    return re.sub(r"^(?:https?://)?(?:www\.)?", "", value.strip().lower()).rstrip("/")
+
+
+def header_score(person: dict, raw_text: str | None) -> list[tuple[str, bool, str]]:
+    """One (field, right, what it read) per header field the key gives."""
+    if not raw_text or not any(name in person for name in HEADER_FIELDS[2:]):
+        return []
+    got = read_header(raw_text)
+    read = {"email": got.email, "phone": got.phone, "location": got.location, "linkedin": got.linkedin,
+            "github": got.github, "portfolio": got.links[0] if got.links else None}
+    out = []
+    for name in HEADER_FIELDS:
+        want, have = person.get(name), read[name]
+        if name == "phone":
+            ok = re.sub(r"\D", "", want or "")[-10:] == re.sub(r"\D", "", have or "")[-10:]
+        elif name in ("linkedin", "github", "portfolio"):
+            ok = _plain_link(want) == _plain_link(have)
+        else:
+            ok = fold(want or "") == fold(have or "")
+        out.append((name, ok, have or ""))
+    return out
+
+
 def _resume_file(key_path: Path, answer: dict) -> Path:
     path = key_path.parent / answer["file"]
     if not path.exists():
@@ -508,6 +540,8 @@ async def main(args: argparse.Namespace) -> int:
     times: dict[str, list[float]] = defaultdict(list)
     tokens: dict[str, list[int]] = defaultdict(list)
     errors: dict[str, int] = defaultdict(int)
+    header: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    header_misses: list[str] = []
     for key_path in keys:
         answer = json.loads(key_path.read_text(encoding="utf-8"))
         person = answer.get("person", {})
@@ -541,6 +575,11 @@ async def main(args: argparse.Namespace) -> int:
             total[reader].add(s)
             row[reader] = s
         rows.append(row)
+        for name, ok, have in header_score(person, raw_text):
+            header[name][0] += ok
+            header[name][1] += 1
+            if not ok:
+                header_misses.append(f"{key_path.stem} header {name}: {have!r}, not {person.get(name)!r}")
 
     print(f"\nResume reading score: {len(keys)} resumes, model {models or 'none'}"
           f"{' (saved replies only)' if args.offline else ''}; {llm.calls} new model calls\n")
@@ -572,12 +611,23 @@ async def main(args: argparse.Namespace) -> int:
         cells = "".join(f"{_pct(*total[r].by_field[name]):>12}" for r in READERS)
         print(f"  {name:22}{cells}{total['combined'].by_field[name][1]:>8}")
 
+    if header:
+        right, total_units = sum(v[0] for v in header.values()), sum(v[1] for v in header.values())
+        print(f"\nHeader (contact details; rules only, as an upload fills My Profile): "
+              f"{right}/{total_units} {_pct(right, total_units)}")
+        for name, (r, t) in header.items():
+            print(f"  {name:22}{_pct(r, t):>12}{t:>8}")
+
     print(f"\n{'By resume':36}" + "".join(f"{r:>12}" for r in READERS))
     for row in rows:
         cells = "".join(f"{_pct(row[r].right, row[r].total):>12}" for r in READERS)
         print(f"  {row['resume'][:22]:22}{row['layout'][:12]:12}{cells}")
 
     if args.misses:
+        if header_misses:
+            print("\nMisses, header:")
+            for miss in header_misses:
+                print(f"  {miss}")
         for reader in READERS:
             print(f"\nMisses, {reader}:")
             for miss in total[reader].misses:

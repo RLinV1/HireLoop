@@ -1,0 +1,63 @@
+{
+ "file": "06_mechanical_engineer.docx",
+ "layout": "docx_table",
+ "person": {
+  "name": "Luis Hernández",
+  "email": "luis.hernandez@example.com",
+  "phone": "(555) 480-3316",
+  "location": "Phoenix, AZ",
+  "linkedin": "linkedin.com/in/luis-hernandez-pe",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/luis-hernandez-pe"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Mechanical Engineer II",
+   "organization": "Desert Sun Solar",
+   "location": "Phoenix, AZ",
+   "start": "2022-01",
+   "end": "present",
+   "bullets": [
+    "Designed tracker brackets in SolidWorks that cut steel use 12% per row",
+    "Ran FEA in ANSYS for wind loads up to 130 mph"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Mechanical Engineer",
+   "organization": "Honeywell Aerospace",
+   "location": "Tempe, AZ",
+   "start": "2019-06",
+   "end": "2021-12",
+   "bullets": [
+    "Owned drawings and tolerance stacks for three valve assemblies"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Arizona State University",
+   "location": "Tempe, AZ",
+   "degree": "Bachelor of Science",
+   "field_of_study": "Mechanical Engineering",
+   "gpa": 3.52,
+   "start": "2015-08",
+   "end": "2019-05"
+  },
+  {
+   "section": "certifications",
+   "title": "Professional Engineer (PE)",
+   "issuer": "Arizona Board of Technical Registration"
+  }
+ ],
+ "skills": [
+  "SolidWorks",
+  "ANSYS",
+  "MATLAB",
+  "AutoCAD",
+  "GD&T"
+ ]
+}

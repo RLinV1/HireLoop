@@ -1,0 +1,80 @@
+{
+ "file": "07_bootcamp_grad.docx",
+ "layout": "docx_pipes",
+ "person": {
+  "name": "Tom O'Brien",
+  "email": "tom.obrien@example.com",
+  "phone": "555.733.0192",
+  "location": "Portland, OR",
+  "linkedin": "linkedin.com/in/tomobrien-dev",
+  "github": "github.com/tobrien",
+  "portfolio": "tomobrien.example.dev",
+  "links": [
+   "linkedin.com/in/tomobrien-dev",
+   "github.com/tobrien",
+   "tomobrien.example.dev"
+  ]
+ },
+ "entries": [
+  {
+   "section": "projects",
+   "title": "PantryPal",
+   "tools": [
+    "React",
+    "Node.js",
+    "PostgreSQL"
+   ],
+   "bullets": [
+    "Built a meal planner that suggests recipes from what is in your pantry",
+    "Deployed on Render with GitHub Actions running 85 tests on each push"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Gradebook Lite",
+   "tools": [
+    "TypeScript",
+    "Express"
+   ],
+   "bullets": [
+    "Wrote a gradebook for teachers that imports Google Classroom rosters"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Science Teacher",
+   "organization": "Roosevelt High School",
+   "location": "Portland, OR",
+   "start": "2016-08",
+   "end": "2024-06",
+   "bullets": [
+    "Taught chemistry and physics to 150 students a year",
+    "Built the school's first robotics elective"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Hack Reactor",
+   "field_of_study": "Software Engineering Immersive",
+   "start": "2024-08",
+   "end": "2024-11"
+  },
+  {
+   "section": "education",
+   "title": "Portland State University",
+   "location": "Portland, OR",
+   "degree": "Bachelor of Science",
+   "field_of_study": "Chemistry",
+   "start": "2011-09",
+   "end": "2015-06"
+  }
+ ],
+ "skills": [
+  "JavaScript",
+  "TypeScript",
+  "React",
+  "Node.js",
+  "PostgreSQL",
+  "Git"
+ ]
+}

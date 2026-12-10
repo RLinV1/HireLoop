@@ -41,6 +41,12 @@ EXPECTED_RE = re.compile(
     rf'(?:Expected|Anticipated)(?:\s+(?:Graduation|Grad\.?)(?:\s+Date)?)?\s*:?\s*({MONTH})\s+{YEAR}',
     re.IGNORECASE,
 )
+# "Aug 2022 – Expected May 2026": a start before an Expected end. Before,
+# the Expected end alone was read and the school lost its start date.
+EXPECTED_START_RE = re.compile(
+    rf'(?:({MONTH})\s+)?{YEAR}\s*(?:[–\-—]|\bto\b)\s*(?=(?:Expected|Anticipated)\b)',
+    re.IGNORECASE,
+)
 # Bare "Month Year" ending a line or a "|" field — no range, no "Expected"
 BARE_DATE_RE = re.compile(rf'({MONTH})\s+{YEAR}\s*(?=\||$)', re.IGNORECASE | re.MULTILINE)
 # "Jun-Aug 2026": two months, one year. Whole month names only, so
@@ -200,7 +206,11 @@ ROLE_KEYWORDS = re.compile(
     r'Advisor|Tutor|Representative|Operator|Strategist|'
     # a club's roles: "Chess Club – Treasurer" splits as "Company - Title"
     r'Treasurer|Secretary|Captain|Chair|Chairperson|Founder|Co-Founder|Mentor|'
-    r'Volunteer|Organizer|Ambassador|Editor|Coach|Instructor)\b',
+    r'Volunteer|Organizer|Ambassador|Editor|Coach|Instructor|'
+    # roles outside tech: "Roosevelt High School | Science Teacher" put the
+    # school in the title (persona set, 2026-12-10)
+    r'Teacher|Professor|Lecturer|Nurse|Accountant|Recruiter|Programmer|Writer|Paralegal|'
+    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer)\b',
     re.IGNORECASE,
 )
 
@@ -423,8 +433,17 @@ def _clean_text(text: str) -> str:
     # "Jun-Aug 2026" is "Jun 2026 - Aug 2026": a range in one year names it
     # once, and only "Aug 2026" was read, as the end
     text = _SAME_YEAR_RANGE_RE.sub(r'\1 \3 - \2 \3', text)
+    # A range a narrow column wrapped ("Sep 2021 – Expected" / "Jun 2026",
+    # "Sep 2017 – May" / "2021") is one line again (persona set, 2026-12-10)
+    text = _WRAPPED_RANGE_RE.sub(r'\1 \2', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
+
+
+_WRAPPED_RANGE_RE = re.compile(
+    rf'({MONTH}\s+\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)|{MONTH})?)[ \t]*\n[ \t]*'
+    rf'((?:{MONTH}\s+)?\d{{4}}|Present|Current)\b',
+    re.IGNORECASE)
 
 
 # Split sections so each category is parsed individually by its own parser
@@ -489,7 +508,8 @@ def _to_date(year: str, month: str | None) -> date | None:
 def _parse_date_range(text: str) -> tuple[date | None, date | None]:
     m = EXPECTED_RE.search(text)
     if m:
-        return None, _to_date(m.group(2), m.group(1))
+        s = EXPECTED_START_RE.search(text[:m.end()])
+        return (_to_date(s.group(2), s.group(1)) if s else None), _to_date(m.group(2), m.group(1))
     m = DATE_RANGE_RE.search(text)
     if not m:
         # Bare "Month Year" with no range — treat as end date only
@@ -510,7 +530,8 @@ def _years_only(text: str) -> list[str]:
     January of each, which a resume printed as "Jan. 2019"."""
     m = EXPECTED_RE.search(text)
     if m:
-        return [] if m.group(1) else ["end_date"]
+        s = EXPECTED_START_RE.search(text[:m.end()])
+        return (["start_date"] if s and not s.group(1) else []) + ([] if m.group(1) else ["end_date"])
     m = DATE_RANGE_RE.search(text)
     if not m:
         b = BARE_DATE_RE.search(text)
@@ -531,17 +552,25 @@ def _extract_location(text: str) -> tuple[str | None, str]:
     if ms and (ms.group(2) in US_STATES or ms.group(2) in US_STATE_NAMES
                or ms.group(2) in CA_PROVINCES or ms.group(2) in COUNTRIES):
         location = ms.group(1).strip()
-        remainder = text[:ms.start()].strip().rstrip("|–—-").strip()
+        remainder = text[:ms.start()].strip().rstrip(",|–—-").strip()
         return location, remainder
     # "Remote" after a PDF gap is the location too
     ms = re.search(r'\s{2,}(Remote|Hybrid)\s*$', text, re.IGNORECASE)
     if ms:
-        return ms.group(1), text[:ms.start()].strip().rstrip("|–—-").strip()
-    # Pass 2: constrained end-of-line match (1-2 word city)
+        return ms.group(1), text[:ms.start()].strip().rstrip(",|–—-").strip()
+    # Pass 2: constrained end-of-line match (1-2 word city). Without a gap
+    # (plain-mode PDF text), "Institute of Technology Cambridge, MA" and "MIT
+    # CSAIL Cambridge, MA" keep their last word: a city word after "of" or
+    # in capitals is the name's.
     m = LOCATION_RE.search(text)
     if m and m.group(2) in US_STATES:
-        location = m.group(1).strip()
-        remainder = text[:m.start()].strip().rstrip("|–—-").strip()
+        start = m.start()
+        first, _, rest = m.group(1).partition(" ")
+        before = text[:start].split()
+        if rest and "," in rest and ((before and before[-1].lower() in _SMALL_WORDS) or (first.isupper() and len(first) > 1)):
+            start += len(first) + 1
+        location = text[start:].strip()
+        remainder = text[:start].strip().rstrip(",|–—-").strip()
         return location, remainder
     return None, text
 
@@ -573,6 +602,19 @@ def split_tools(text: str) -> tuple[str, list[str]]:
     if bar and "," in re.sub(r'\(.*?\)', '', tools) and not URL_RE.search(tools):
         return head.strip(), [t.strip() for t in tools.split(",") if t.strip()]
     return text, []
+
+
+def _title_comma_company(text: str) -> tuple[str, str] | None:
+    """"Clinical Nurse, Riverside Hospital — Columbus, OH": a role, a comma
+    and its employer on a line that ends in a place (Google Docs layouts).
+    The place is required, so "Software Engineer, Backend" stays one title."""
+    place, rest = _extract_location(text.strip())
+    parts = [p.strip() for p in rest.split(",")]
+    if not place or len(parts) != 2 or not all(parts):
+        return None
+    if ROLE_KEYWORDS.search(parts[0]) and not ROLE_KEYWORDS.search(parts[1]):
+        return parts[0], parts[1]
+    return None
 
 
 def _split_title_company(text: str) -> tuple[str, str] | None:
@@ -626,6 +668,12 @@ def _is_bare_date_line(line: str) -> bool:
     return not _extract_location(_strip_dates(line))[1]
 
 
+def _place_alone(line: str) -> bool:
+    """A line that is only a place ("Portland, OR")."""
+    place, rest = _extract_location(line.strip())
+    return bool(place) and not rest
+
+
 def _header_start(lines: list[str], anchor: int) -> int:
     """First line of the entry whose date line is lines[anchor]. Usually one
     header line (company/org); two when the date line is bare (Title /
@@ -633,22 +681,52 @@ def _header_start(lines: list[str], anchor: int) -> int:
     lines that lack a bullet marker — looking further back risks pulling
     those fragments in as the company name."""
     start = anchor
+    # a place alone above a bare date line is part of the header
+    # (Title / Company / Location / Dates)
+    if (anchor > 1 and _is_bare_date_line(lines[anchor])
+            and _place_alone(lines[anchor - 1])):
+        anchor -= 1
+        start = anchor
     # a dated line above is its own entry, not this one's header
     if anchor > 0 and _is_header_line(lines[anchor - 1]) and not _has_date(lines[anchor - 1]):
         start -= 1
         # a "Title | Company" line already holds both
         if (_is_bare_date_line(lines[anchor]) and start > 0
                 and not _split_title_company(lines[start])
+                and not _title_comma_company(lines[start])
                 and _is_header_line(lines[start - 1])
                 and not lines[start - 1].rstrip().endswith(".")):
             start -= 1
     return start
 
 
-def _split_entries(text: str) -> list[list[str]]:
+def _org_below(date_line: str, below: str, markers: bool) -> bool:
+    """Whether `below` is the organization line of a "Title  Dates" /
+    "Company  Location" entry (Jake's template and most HTML and Word
+    resumes). Before, the company line became the first bullet and the next
+    entry's last bullet its company (persona set, 2026-12-10). The line holds
+    no date and is no bullet; it ends in a place after a gap, or, where the
+    section marks its bullets, it is any short unmarked line. A role on the
+    line below and none on the date line is the other layout ("Company
+    Dates" / "Title  Location")."""
+    below = below.strip()
+    title = _extract_location(_strip_dates(date_line))[1]
+    if not below or not title or BULLET_RE.match(below) or _has_date(below) or below.endswith("."):
+        return False
+    if ROLE_KEYWORDS.search(below) and not ROLE_KEYWORDS.search(title):
+        return False
+    place, rest = _extract_location(below)
+    if place and rest:
+        return True
+    return markers and len(below) <= 60 and _is_header_line(below)
+
+
+def _split_entries(text: str, org_below: bool = False, school_first: bool = False) -> list[list[str]]:
     """
     Split a section into entries. Each date-bearing non-bullet line anchors an entry.
     Non-bullet, non-date lines immediately before a date line are that entry's header.
+    With `org_below` (roles), a section whose entries put the organization
+    under the "Title  Dates" line has no header lines above its anchors.
     """
     lines = [ln for ln in text.splitlines() if ln.strip()]
     if not lines:
@@ -670,13 +748,34 @@ def _split_entries(text: str) -> list[list[str]]:
         # No dates found — return everything as one entry
         return [lines]
 
+    markers = any(BULLET_RE.match(ln) for ln in lines)
+    below_first = org_below and any(
+        a + 1 < len(lines) and _org_below(lines[a], lines[a + 1], markers)
+        and all(_extract_location(lines[a + 1].strip()))
+        for a in anchors)
+
+    def start_of(anchor: int) -> int:
+        if below_first:
+            return anchor
+        start = _header_start(lines, anchor)
+        if school_first:
+            # A school's lines above its dates run back to its name: a
+            # narrow column wraps the degree over two lines, and the school
+            # went to the entry before (persona set, 2026-12-10)
+            for i in range(anchor - 1, max(start - 3, 0) - 1, -1):
+                if i < start and (_has_date(lines[i]) or BULLET_RE.match(lines[i])):
+                    break
+                if INSTITUTION_RE.search(lines[i]) and not DEGREE_RE.search(lines[i]):
+                    return min(start, i)
+        return start
+
     entries: list[list[str]] = []
     for ai, anchor in enumerate(anchors):
         # everything before the first anchor is its header
-        header_start = 0 if ai == 0 else _header_start(lines, anchor)
+        header_start = 0 if ai == 0 else start_of(anchor)
         # Content: everything after this anchor up to the next entry's header
         if ai + 1 < len(anchors):
-            content_end = _header_start(lines, anchors[ai + 1])
+            content_end = start_of(anchors[ai + 1])
         else:
             content_end = len(lines)
 
@@ -685,20 +784,36 @@ def _split_entries(text: str) -> list[list[str]]:
     return entries
 
 
+# A line that ends mid-phrase: the next line continues it
+_MID_PHRASE_RE = re.compile(
+    r'(?:[,;:&/(–—-]|\b(?:and|or|of|to|the|a|an|in|on|for|with|by|from|at|as|into|than|that|via|per|across))\s*$',
+    re.IGNORECASE)
+
+
 def _bullets(lines: list[str]) -> str | None:
     """Join bullet lines and their PDF-wrapped continuations."""
     # Some PDFs draw bullets as shapes, so no marker reaches the text. Then a
     # line that opens a new sentence after a full stop starts a new item: any
     # line not starting lowercase, so "-20% churn" or "3 launches" counts.
+    # Bullets with no full stop (Chrome and Google Docs PDFs of an HTML list)
+    # split too: a line opening with a capital letter, after a line that
+    # does not end mid-phrase, starts an item. Before, a role's bullets ran
+    # together into one (persona set, 2026-12-10). A line opening with a
+    # number still continues ("... leading to a" / "17% increase").
     has_markers = any(BULLET_RE.match(ln.strip()) for ln in lines if ln.strip())
     parts: list[str] = []
+    above = ""
     for ln in lines:
         stripped = ln.strip()
         if not stripped:
             continue
+        new_item = parts and (
+            (parts[-1].endswith(".") and not stripped[0].islower())
+            or (stripped[0].isupper() and not _MID_PHRASE_RE.search(above)))
+        above = stripped
         if BULLET_RE.match(stripped):
             parts.append(BULLET_RE.sub("", stripped).strip())
-        elif not has_markers and (not parts or (parts[-1].endswith(".") and not stripped[0].islower())):
+        elif not has_markers and (not parts or new_item):
             parts.append(stripped)
         elif parts:
             # Continuation of previous bullet (PDF line wrap)
@@ -733,7 +848,7 @@ def _school_on_date_line(lines: list[str]) -> bool:
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
-    entries = _split_entries(text)
+    entries = _split_entries(text, school_first=True)
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the
     # school's own name was lost (a real resume, 2026-11-12).
@@ -867,7 +982,8 @@ def _parse_education(text: str) -> list[Education]:
 def _parse_experience(text: str) -> list[Experience]:
     if not text.strip():
         return []
-    entries = _split_entries(text)
+    entries = _split_entries(text, org_below=True)
+    markers = any(BULLET_RE.match(ln.strip()) for ln in text.splitlines() if ln.strip())
     results: list[Experience] = []
     for lines in entries:
         if not lines:
@@ -897,9 +1013,19 @@ def _parse_experience(text: str) -> list[Experience]:
         date_location, date_rest = _extract_location(_strip_dates(date_line))
 
         if not date_rest and date_idx > 0:
+            bullet_start = date_idx + 1
             above_location, above = _extract_location(lines[date_idx - 1].strip())
+            if _place_alone(lines[date_idx - 1]) and date_idx > 1:
+                # Title / Company / Location / Dates (a Word table's cells,
+                # one a line): the place has a line of its own. Before, the
+                # company became the title and the role was lost.
+                date_location = date_location or above_location
+                date_idx -= 1
+                above_location, above = _extract_location(lines[date_idx - 1].strip())
             two_above = lines[date_idx - 2].strip() if date_idx > 1 else above
             pair = _split_title_company(above)
+            if (comma := _title_comma_company(lines[date_idx - 1])) and not pair:
+                pair, above_location = comma, _extract_location(lines[date_idx - 1].strip())[0]
             if pair:
                 # Layout: Title | Company [| Location] / [Location |] Dates / bullets
                 title, company = pair
@@ -910,8 +1036,9 @@ def _parse_experience(text: str) -> list[Experience]:
                 # Company / Title order instead: the role keyword gives it away
                 if ROLE_KEYWORDS.search(above) and not ROLE_KEYWORDS.search(two_above):
                     title, company = above, two_above
+                # "Company  City, ST" over the dates: the company's place
+                date_location = date_location or above_location
             location = date_location
-            bullet_start = date_idx + 1
         elif _split_title_company(date_rest):
             # Layout: Title | Company  Location | Dates / bullets
             title, company = _split_title_company(date_rest)
@@ -924,6 +1051,12 @@ def _parse_experience(text: str) -> list[Experience]:
             title, company = pair
             location = date_location
             bullet_start = date_idx + 1
+        elif date_idx == 0 and date_rest and _org_below(date_line, next_line, markers):
+            # Layout: Title  Dates / Company  Location / bullets
+            title = date_rest
+            location, company = _extract_location(next_line)
+            location = location or date_location
+            bullet_start = next_idx + 1
         elif title_below:
             # Layout: Company+Date / Title+Location / bullets
             company = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", date_line)).strip().rstrip(",").rstrip("–—-").strip()
@@ -953,6 +1086,12 @@ def _parse_experience(text: str) -> list[Experience]:
                 elif not title or title == company:
                     title = company
             bullet_start = date_idx + 1
+
+        # A place on its own line under the entry's header ("Company | Title
+        # | Dates" / "Portland, OR"): the entry's location, not a bullet
+        if bullet_start < len(lines) and not location and _place_alone(lines[bullet_start]):
+            location = _extract_location(lines[bullet_start].strip())[0]
+            bullet_start += 1
 
         # "Role| C++, Python": the role is the title, the tools its skills
         title, technologies = split_tools(title)
@@ -1136,10 +1275,12 @@ def _parse_certifications(text: str) -> list[Certification]:
         line = line.strip()
         if not line:
             continue
-        # Split on em-dash, en-dash, or " - "
-        parts = re.split(r'\s*[–—]\s*|\s+-\s+', line, maxsplit=1)
-        cert_name = parts[0].strip()
-        issuer = parts[1].strip() if len(parts) > 1 else None
+        # Split on em-dash, en-dash, or " - ". The issuer is the last part:
+        # "AWS Certified Solutions Architect – Professional – Amazon Web
+        # Services" keeps "Professional" in its name.
+        parts = re.split(r'\s*[–—]\s*|\s+-\s+', line)
+        cert_name = " – ".join(p.strip() for p in parts[:-1]).strip() if len(parts) > 1 else parts[0].strip()
+        issuer = parts[-1].strip() if len(parts) > 1 else None
         if cert_name:
             results.append(Certification(cert_name=cert_name, issuer=issuer))
     return results

@@ -1,0 +1,77 @@
+{
+ "file": "03_international_masters.pdf",
+ "layout": "html_classic",
+ "person": {
+  "name": "Priya Natarajan",
+  "email": "priya.n@example.com",
+  "phone": "+1 555 402 1290",
+  "location": "Pittsburgh, PA",
+  "linkedin": "linkedin.com/in/priya-natarajan",
+  "github": "github.com/priyan",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/priya-natarajan",
+   "github.com/priyan"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "Carnegie Mellon University",
+   "location": "Pittsburgh, PA",
+   "degree": "Master of Science",
+   "field_of_study": "Data Science",
+   "gpa": 3.86,
+   "start": "2025-08",
+   "end": "2027-05",
+   "expected": true
+  },
+  {
+   "section": "education",
+   "title": "Anna University",
+   "location": "Chennai, India",
+   "degree": "Bachelor of Engineering",
+   "field_of_study": "Computer Science",
+   "start": "2018-07",
+   "end": "2022-05"
+  },
+  {
+   "section": "experience",
+   "title": "Data Analyst",
+   "organization": "Infosys",
+   "location": "Bengaluru, India",
+   "start": "2022-07",
+   "end": "2025-06",
+   "bullets": [
+    "Built Power BI dashboards that 200 sales managers used each week",
+    "Automated a monthly forecast in Python, saving 30 hours of manual work a month"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Machine Learning Intern",
+   "organization": "Freshworks",
+   "location": "Chennai, India",
+   "start": "2021-05",
+   "end": "2021-08",
+   "bullets": [
+    "Trained a ticket classifier in scikit-learn with 91% accuracy"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Transit Delay Predictor",
+   "bullets": [
+    "Predicted bus delays from 2 years of Port Authority data with gradient boosting"
+   ]
+  }
+ ],
+ "skills": [
+  "Python",
+  "SQL",
+  "Power BI",
+  "scikit-learn",
+  "pandas",
+  "Spark"
+ ]
+}

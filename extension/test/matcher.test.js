@@ -178,3 +178,19 @@ test("one part of a date (month, day or year boxes) is never filled from the fie
   assert.equal(match(d("Day", { id: "graduationDate-Day", placeholder: "DD" })).key, null);
   assert.equal(match(d("Earliest start date", { placeholder: "MM/DD/YYYY" })).key, "earliest_start");
 });
+
+test("taleo-style table form: labels in the cell to the left, entitled to work, Program, Job Function", () => {
+  const keys = keysOf("ats-taleo.html");
+  assert.equal(keys["First Name"], "first_name");
+  assert.equal(keys["State/Province"], "state");
+  assert.equal(keys["Are you legally entitled to work in the United States?"], "work_authorized_us");
+  assert.equal(keys["Job Function"], "current_title");
+  assert.equal(keys["Program"], "field_of_study");
+  assert.equal(keys["Have you ever been employed by Globex or any of its subsidiaries?"], null);
+});
+
+test("a request to list things is no state or other fact", () => {
+  const keys = keysOf("ats-icims-frame.html");
+  assert.notEqual(keys["Please list your active nursing license number(s) and state(s)."], "state");
+  assert.equal(keys["State"], "state");
+});

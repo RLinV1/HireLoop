@@ -279,6 +279,9 @@ services:
       SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
       SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}
       SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
+      # A local model reads a resume slowly: its readings may take this many
+      # times a hosted model's wait (10 to 40 s) before the parser's is saved.
+      RESUME_MODEL_WAIT_SCALE: ${RESUME_MODEL_WAIT_SCALE:-1}
       # Ollama's own address for Settings > AI Models (installed models,
       # downloads, the model every AI feature uses). docs/ai-models.md.
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}

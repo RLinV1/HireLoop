@@ -1,0 +1,82 @@
+{
+ "file": "08_new_grad.pdf",
+ "layout": "html_classic",
+ "person": {
+  "name": "Daniel Okafor",
+  "email": "dokafor@example.com",
+  "phone": "(555) 919-6604",
+  "location": "Raleigh, NC",
+  "linkedin": "linkedin.com/in/daniel-okafor",
+  "github": "github.com/dokafor",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/daniel-okafor",
+   "github.com/dokafor"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "North Carolina State University",
+   "location": "Raleigh, NC",
+   "degree": "B.S.",
+   "field_of_study": "Computer Science",
+   "gpa": 3.71,
+   "start": "2023-08",
+   "end": "2027-05",
+   "expected": true
+  },
+  {
+   "section": "experience",
+   "title": "Software Engineering Intern",
+   "organization": "SAS Institute",
+   "location": "Cary, NC",
+   "start": "2025-05",
+   "end": "2025-08",
+   "bullets": [
+    "Added streaming export to a Java reporting service used by 300 customers",
+    "Cut the service's cold start from 40 s to 9 s"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Undergraduate Teaching Assistant",
+   "organization": "NC State Computer Science",
+   "location": "Raleigh, NC",
+   "start": "2024-01",
+   "end": "2025-05",
+   "bullets": [
+    "Held office hours for 90 students in Data Structures"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "WolfBus",
+   "tools": [
+    "Kotlin",
+    "Firebase"
+   ],
+   "bullets": [
+    "Built a campus bus tracker app with 2,000 monthly users"
+   ]
+  },
+  {
+   "section": "leadership",
+   "title": "President",
+   "organization": "National Society of Black Engineers",
+   "start": "2024-08",
+   "end": "present",
+   "bullets": [
+    "Organized a career fair with 25 employers"
+   ]
+  }
+ ],
+ "skills": [
+  "Java",
+  "Python",
+  "Kotlin",
+  "Firebase",
+  "SQL",
+  "Git"
+ ]
+}

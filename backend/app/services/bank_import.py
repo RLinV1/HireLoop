@@ -679,7 +679,7 @@ async def read_with_model(
         {"role": "user", "content": raw_text[:MAX_RESUME_CHARS]},
     ]
     return await llm.complete_json(
-        prompt, ModelReading, identity=identity, wait=MODEL_TRY_SECONDS + extra_seconds(raw_text),
+        prompt, ModelReading, identity=identity, wait=(MODEL_TRY_SECONDS + extra_seconds(raw_text)) * wait_scale(),
         answered=answered,
     )
 
@@ -845,6 +845,14 @@ MODEL_SECONDS_PER_CHAR = 0.0035
 MODEL_TRY_MOST = 30
 
 
+def wait_scale() -> float:
+    """RESUME_MODEL_WAIT_SCALE: a slow local model's readings get this many
+    times the waits above (1 for a hosted model)."""
+    from app.config import get_settings
+
+    return get_settings().resume_model_wait_scale
+
+
 def extra_seconds(sent: str) -> float:
     """The time past MODEL_TRY_SECONDS and MODEL_WAIT_SECONDS that reading
     `sent`, the text the model is sent, gets for its length."""
@@ -934,7 +942,7 @@ async def read_resume(raw_text: str | None, llm: LLM | None = None, identity: Id
     answered = Answered()
     sent = _from_first_heading(text)
     try:
-        async with asyncio.timeout(MODEL_WAIT_SECONDS + extra_seconds(sent)):
+        async with asyncio.timeout((MODEL_WAIT_SECONDS + extra_seconds(sent)) * wait_scale()):
             reading = await read_with_model(sent, llm, identity=identity, answered=answered)
     except Exception as exc:
         # ScoutUnavailable (down, out of quota, the wrong shape), the wait

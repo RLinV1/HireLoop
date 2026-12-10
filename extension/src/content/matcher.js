@@ -79,7 +79,7 @@
     { key: "address_line1", any: /\b(street|address (line )?1|mailing address|home address|street address)\b|^address$|\baddress line\b/, not: /\be ?mail\b|\bip\b|\bweb\b/, kinds: TEXTUAL },
     { key: "postal_code", any: /\b(zip|postal|post ?code|zip ?code|postcode)\b/ },
     { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational/ },
-    { key: "state", any: /\b(state|province|region)\b/, not: /\b(united states|statement|city)\b/ },
+    { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city)\b/ },
     {
       key: "location",
       strict: true,
@@ -88,7 +88,7 @@
     },
     { key: "city", strict: true, any: /\bcity\b|\btown\b/, not: /\b(state|country)\b/, kinds: TEXTUAL },
 
-    { key: "work_authorized_us", any: /\b(legally )?(authori[sz]ed|eligible|permitted|able) to work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/, not: /\b(canada|canadian|united kingdom|uk|britain|europe|eu|australia|india|germany|france|singapore|mexico|brazil|ireland|israel|japan)\b|\bsponsor/, kinds: CHOICE },
+    { key: "work_authorized_us", any: /\b(legally )?(authori[sz]ed|eligible|entitled|permitted|able) to work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/, not: /\b(canada|canadian|united kingdom|uk|britain|europe|eu|australia|india|germany|france|singapore|mexico|brazil|ireland|israel|japan)\b|\bsponsor/, kinds: CHOICE },
     { key: "needs_sponsorship", any: /\bsponsor(ship)?\b|\b(require|need)\b.*\bvisa\b|\bvisa\b.*\b(require|need)\b/, kinds: CHOICE },
     { key: "work_authorization_status", any: /\b(citizenship|visa|immigration|work authori[sz]ation|residency) status\b|\bcitizenship\b/, not: /\bcountr(y|ies)\b/, kinds: ["select", "radio", "combobox", "listbox", "buttons"] },
     { key: "citizenship_countries", any: /\bcountr(y|ies) of citizenship\b|\bcitizen of which\b|\bnationality\b/ },
@@ -106,10 +106,10 @@
     { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/ },
 
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
-    { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|\bheadline\b/, kinds: TEXTUAL },
+    { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, kinds: TEXTUAL },
     { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\bhigh school diploma\b/, kinds: TEXTUAL },
     { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of )?education\b/, not: /\bdegree of\b/ },
-    { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study)\b/ },
+    { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study|program of study|degree program)\b|^program$/ },
     { key: "gpa", any: /\bgpa\b|\bgrade point\b/, kinds: TEXTUAL },
     { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b/, kinds: DATE },
     { key: "earliest_start", any: /\b(start date|available (to )?start|earliest (start|available)|when can you start|availability date)\b/, kinds: DATE },
@@ -138,7 +138,9 @@
   // employer?") mentions nouns that name facts without asking for them; the
   // `strict` rules don't read such a label.
   function questiony(primary) {
-    return primary.includes("?") && primary.length > 40;
+    // "Please list your active license number(s) and state(s)." asks for
+    // words, not the applicant's state (persona run, 2026-12-10).
+    return (primary.includes("?") && primary.length > 40) || /^(please )?(list|describe|explain|provide|tell us|share)\b/.test(primary);
   }
 
   function firstRule(textToTest, d, all) {

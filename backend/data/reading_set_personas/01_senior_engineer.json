@@ -1,0 +1,78 @@
+{
+ "file": "01_senior_engineer.pdf",
+ "layout": "html_senior",
+ "person": {
+  "name": "Marcus Bell",
+  "email": "marcus.bell@example.com",
+  "phone": "(555) 201-4477",
+  "location": "Austin, TX",
+  "linkedin": "linkedin.com/in/marcusbell-dev",
+  "github": "github.com/mbell",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/marcusbell-dev",
+   "github.com/mbell"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Staff Software Engineer",
+   "organization": "Northwind Payments",
+   "location": "Austin, TX",
+   "start": "2022-03",
+   "end": "present",
+   "bullets": [
+    "Led a team of six that moved card authorization to Go, cutting p99 latency from 480 ms to 120 ms",
+    "Designed the ledger service that now records 30 million transactions a day"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Senior Software Engineer",
+   "organization": "Northwind Payments",
+   "location": "Austin, TX",
+   "start": "2019-06",
+   "end": "2022-02",
+   "bullets": [
+    "Built the fraud rules engine in Python and Kafka, saving $2.1M a year in chargebacks"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Software Engineer",
+   "organization": "Blue Harbor Analytics",
+   "location": "Denver, CO",
+   "start": "2016-07",
+   "end": "2019-05",
+   "bullets": [
+    "Wrote ETL pipelines in Airflow that loaded 4 TB a day into Redshift",
+    "Mentored four new engineers through their first year"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Colorado Boulder",
+   "location": "Boulder, CO",
+   "degree": "Bachelor of Science",
+   "field_of_study": "Computer Science",
+   "start": "2012-08",
+   "end": "2016-05"
+  },
+  {
+   "section": "certifications",
+   "title": "AWS Certified Solutions Architect – Professional",
+   "issuer": "Amazon Web Services"
+  }
+ ],
+ "skills": [
+  "Go",
+  "Python",
+  "Kafka",
+  "PostgreSQL",
+  "Kubernetes",
+  "AWS",
+  "Terraform",
+  "Airflow"
+ ]
+}
