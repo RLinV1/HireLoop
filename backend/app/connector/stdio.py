@@ -11,8 +11,13 @@ the Streamable HTTP endpoint (stateless, JSON answers: server.py) with the
 personal token as a Bearer header, and writes each answer on stdout. Standard
 library only, so it runs anywhere the API's image or a bare Python 3 does:
 
-    docker exec -i -e HIRELOOP_TOKEN=hl_... <api container> \\
+    docker exec -i -e HIRELOOP_TOKEN <api container> \\
         .venv/bin/python -m app.connector.stdio
+
+Keep the token out of argv (shell history, `ps`): set HIRELOOP_TOKEN in the
+calling process's env (a Claude Desktop "env" entry) so the bare
+`-e HIRELOOP_TOKEN` inherits it, or use `docker exec --env-file <chmod 600
+file>`. Never write `-e HIRELOOP_TOKEN=hl_...`.
 
 HIRELOOP_TOKEN    a personal token (the extension's popup, Connect Claude)
 HIRELOOP_MCP_URL  the server, default http://localhost:8080/mcp (inside the
