@@ -327,10 +327,11 @@ await check("hard page: several files, revealed and nested-shadow fields, race c
   assert.equal(await mark(page, "#certify"), "needs");
   assert.equal(await mark(page, "#why"), "question");
   assert.equal(await page.$("#zip"), null, "the lazy section isn't drawn until it is scrolled to");
-  // The applicant scrolls down; the page draws the rest; Fill again.
+  // The applicant scrolls down; the page draws the rest; the panel's Fill again.
   await page.$eval("#lazy-zone", (el) => el.scrollIntoView());
   await page.waitForSelector("#zip");
-  await fill(page);
+  await page.locator("#jfh-panel-host button", { hasText: "Fill again" }).click();
+  await page.waitForFunction(() => document.getElementById("relocate").value === "Yes", null, { timeout: 15000 });
   await assertValues(page, { "#zip": "11790", "#relocate": "Yes", "#fname": "Jordan" });
   await page.click("#submit");
   assert.equal(await page.evaluate(() => window.__submitted), false, "the page's required checks stop a submit");
