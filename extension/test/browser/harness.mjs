@@ -90,11 +90,11 @@ export function testCopy(hosts, { openPanel = false } = {}) {
   return { work, copy };
 }
 
-export async function launch(copy, work) {
+export async function launch(copy, work, { args = [] } = {}) {
   const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
     executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
     headless: true,
-    args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`, "--no-sandbox"],
+    args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`, "--no-sandbox", ...args],
   });
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });

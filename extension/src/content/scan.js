@@ -365,10 +365,20 @@
   }
 
   /** Frames on the page that look like an embedded application form. */
+  const JOB_SYSTEM_HOSTS = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|smartrecruiters\.com|jobvite\.com|icims\.com|workable\.com)$/;
+
+  /** Frames on the page that look like an embedded application form: http(s) only, by host name. */
   function embeddedForms(doc) {
     return Array.from(doc.querySelectorAll("iframe[src]"))
       .map((f) => f.src)
-      .filter((src) => /greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|smartrecruiters\.com|jobvite\.com|icims\.com|workable\.com/.test(src));
+      .filter((src) => {
+        try {
+          const u = new URL(src);
+          return (u.protocol === "https:" || u.protocol === "http:") && JOB_SYSTEM_HOSTS.test(u.hostname);
+        } catch {
+          return false;
+        }
+      });
   }
 
   return { scan, labelFor, precedingText, embeddedForms, visible, PANEL_HOST_ID };

@@ -30,7 +30,10 @@ const API = process.env.HIRELOOP_API || "http://localhost:8000";
 const WEB = process.env.HIRELOOP_WEB || "http://localhost:3000";
 const PAGE_PORT = 18910;
 const PAGES = `http://127.0.0.1:${PAGE_PORT}`;
-const CROSS = `http://127.0.0.2:${PAGE_PORT}`;
+// "Another site" in a frame: a job system's host name, which this browser
+// resolves to 127.0.0.2 (a local page server; nothing leaves the machine).
+const CROSS_HOST = "job-boards.greenhouse.io";
+const CROSS = `http://${CROSS_HOST}:${PAGE_PORT}`;
 const JWT_EXPIRY = Number(process.env.JWT_EXPIRY || 3600);
 
 const { check, results, failures } = checker();
@@ -41,10 +44,12 @@ console.log(`# applicant ${seeded.id} (${PERSON.email}), resume ${seeded.pdf.len
 
 const stub = process.env.STUB_LLM_HOST ? await startStubLlm({ host: process.env.STUB_LLM_HOST, port: 18901 }) : null;
 const pages = await servePages({ port: PAGE_PORT, hosts: ["127.0.0.1", "127.0.0.2"], crossOrigin: CROSS });
-// The API on localhost and the pages on 127.0.0.1 are granted; 127.0.0.2
-// (the "other site" in a frame) is not, as activeTab wouldn't grant it.
+// The API on localhost and the pages on 127.0.0.1 are granted; the job
+// system's host in a frame is not, as activeTab wouldn't grant it.
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work);
+const { context, worker, extensionId } = await launch(copy, work, {
+  args: [`--host-resolver-rules=MAP ${CROSS_HOST} 127.0.0.2`, "--no-proxy-server"],
+});
 console.log(`# extension ${extensionId}`);
 
 const popupUrl = `chrome-extension://${extensionId}/src/popup/popup.html`;
@@ -335,7 +340,7 @@ await check("hard page: several files, revealed and nested-shadow fields, race c
 await check("frames: a same-site frame is filled, another site's frame is untouched and linked", async () => {
   const page = await open("iframe-host.html", { wait: 500 });
   const same = page.frame({ url: /127\.0\.0\.1.*iframe-form/ });
-  const cross = page.frame({ url: /127\.0\.0\.2/ });
+  const cross = page.frame({ url: /greenhouse\.io/ });
   await fill(page, { frame: same });
   await page.waitForSelector("#jfh-panel-host", { state: "attached" });
   await assertValues(same, { "#ff-first": "Jordan", "#ff-last": "Rivera", "#ff-email": PERSON.email, "#ff-sponsor": "No" });

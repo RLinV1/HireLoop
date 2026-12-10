@@ -58,3 +58,19 @@ test("a second injection (the shortcut pressed again) redraws the panel it finds
   again.remove(doc);
   assert.equal(doc.getElementById(panel.HOST_ID), null);
 });
+
+test("embedded form links are only real http(s) job-system addresses", () => {
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM(`<body>
+    <iframe src="https://job-boards.greenhouse.io/embed/job_app?for=initech"></iframe>
+    <iframe src="javascript:alert(1)//greenhouse.io"></iframe>
+    <iframe src="https://evil.example/?u=greenhouse.io"></iframe>
+    <iframe src="https://greenhouse.io.evil.example/apply"></iframe>
+    <iframe src="https://jobs.lever.co/acme/123/apply"></iframe>
+  </body>`, { url: "https://careers.initech.example/" });
+  const { embeddedForms } = require("../src/content/scan.js");
+  assert.deepEqual(embeddedForms(dom.window.document), [
+    "https://job-boards.greenhouse.io/embed/job_app?for=initech",
+    "https://jobs.lever.co/acme/123/apply",
+  ]);
+});
