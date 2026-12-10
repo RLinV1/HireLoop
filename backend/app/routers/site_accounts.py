@@ -9,6 +9,11 @@ app lists the accounts and shows a password on request, so the student can
 always sign back in.
 
 GET    /site-accounts                 [SiteAccountSummary], no passwords.
+POST   /site-accounts                 SiteAccountNew -> 201 SiteAccountMade: one
+                                      saved by hand (the web app's password
+                                      manager). With no password the server
+                                      makes one and answers it once. 409 when
+                                      that site already has that email.
 GET    /site-accounts/{id}/password   {"password"}: one, on request.
 PATCH  /site-accounts/{id}            SiteAccountEdit -> SiteAccountSummary
                                       (the student changed it on the site).
@@ -30,6 +35,7 @@ an address that isn't https (http only for this computer).
 """
 
 import logging
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -47,6 +53,8 @@ from app.schemas.site_accounts import (
     ForPageReply,
     SignInPage,
     SiteAccountEdit,
+    SiteAccountMade,
+    SiteAccountNew,
     SiteAccountSecret,
     SiteAccountSummary,
     SitePassword,
@@ -56,6 +64,9 @@ from app.services import site_secrets
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/site-accounts", tags=["site-accounts"])
+
+# A site typed without https://: a host name, then any path.
+BARE_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+(?:/\S*)?")
 
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
@@ -113,6 +124,44 @@ async def list_accounts(
         select(Site_Account).where(Site_Account.applicant_id == applicant_id).order_by(Site_Account.site, Site_Account.login)
     )
     return list(rows)
+
+
+@router.post("", response_model=SiteAccountMade, status_code=status.HTTP_201_CREATED)
+async def add_account(
+    body: SiteAccountNew,
+    response: Response,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> SiteAccountMade:
+    applicant_id = _applicant(account)
+    key = _key()
+    if "://" not in body.site and not BARE_HOST.fullmatch(body.site):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter the site's address, like careers.example.com.")
+    raw = body.site if "://" in body.site else f"https://{body.site}"
+    site = _site(raw)
+    taken = await session.scalar(
+        select(Site_Account.id).where(
+            Site_Account.applicant_id == applicant_id, Site_Account.site == site, Site_Account.login == body.login
+        )
+    )
+    if taken is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already saved an account with that email for this site.")
+    made = None if body.password else site_secrets.new_password(body.max_length)
+    row = Site_Account(
+        id=uuid.uuid4(),
+        applicant_id=applicant_id,
+        site=site,
+        label=body.label or site,
+        login=body.login,
+        sign_in_url=raw[:2000] if "://" in body.site else "",
+    )
+    row.password_sealed = site_secrets.seal(key, body.password or made, row.id, applicant_id)
+    row.key_version = site_secrets.KEY_VERSION
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    response.headers.update(NO_STORE)
+    return SiteAccountMade(account=SiteAccountSummary.model_validate(row), password=made)
 
 
 @router.get("/{account_id}/password", response_model=SitePassword)

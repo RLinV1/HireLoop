@@ -134,7 +134,7 @@
         // The site's saved password is longer than this box takes: typing it
         // would cut it, and the site would keep a password nobody saved.
         results.push({ d, key: "account_password", status: "needs",
-          reason: `Your saved password for this site is longer than this box allows (${d.el.maxLength}); see Job Site Accounts in HireLoop` });
+          reason: `Your saved password for this site is longer than this box allows (${d.el.maxLength}); see the Password Manager in HireLoop` });
         continue;
       }
       setText(d.el, account.password);

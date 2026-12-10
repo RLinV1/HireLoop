@@ -206,13 +206,13 @@
     } else if (a.mode === "signup") {
       title = "Create account";
       lines.push(a.created
-        ? `Filled your email (${a.login}) and a new strong password. The password is saved in HireLoop under Job site accounts, so you can sign in again later.`
+        ? `Filled your email (${a.login}) and a new strong password. The password is saved in HireLoop in the Password Manager, so you can sign in again later.`
         : `You already have a saved account for ${a.site}: filled its email (${a.login}) and saved password. If the site says the account exists, use its Sign In page instead.`);
       lines.push("Tick the terms box yourself if you agree, then press the site's Create Account button. If it shows a CAPTCHA or emails you a code, do that step yourself.");
     } else if (a.count) {
       title = "Sign in";
       lines.push(`Filled your saved account for ${a.site} (${a.login}). Press the site's Sign In button yourself.`
-        + (a.count > 1 ? ` You have ${a.count} saved accounts here; see Job site accounts in HireLoop for the others.` : ""));
+        + (a.count > 1 ? ` You have ${a.count} saved accounts here; see the Password Manager in HireLoop for the others.` : ""));
     } else {
       title = "Sign in";
       lines.push(`No saved account for ${a.site}. If you made one yourself, sign in by hand. If you need a new one, open the site's Create Account page and press Fill again there.`);

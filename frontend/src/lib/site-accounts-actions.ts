@@ -62,3 +62,33 @@ export async function deleteSiteAccount(id: string): Promise<{ error: string | n
   const { error } = await siteAccountsCall<null>(`/${encodeId(id)}`, { method: "DELETE" });
   return { error };
 }
+
+/**
+ * Saves an account the student typed in (the Password Manager's Add).
+ * With no password the server makes a strong one and answers it once.
+ */
+export async function addSiteAccount(input: {
+  site: string;
+  label: string;
+  login: string;
+  password: string;
+}): Promise<{ account: SiteAccount | null; made: string | null; error: string | null }> {
+  const site = input.site.trim();
+  const login = input.login.trim();
+  if (!site || !login)
+    return { account: null, made: null, error: "Enter the site and your email or user name." };
+  const { data, error } = await siteAccountsCall<{ account: SiteAccount; password: string | null }>(
+    "",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        site,
+        label: input.label.trim(),
+        login,
+        password: input.password ? input.password : null,
+      }),
+    },
+  );
+  return { account: data?.account ?? null, made: data?.password ?? null, error };
+}

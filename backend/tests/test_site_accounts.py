@@ -156,3 +156,32 @@ async def test_no_key_is_503(student, monkeypatch):
 async def test_company_accounts_are_refused(student):
     app.dependency_overrides[get_current_account] = lambda: _account(student.applicant_id, AccountType.COMPANY)
     assert (await student.get("/site-accounts")).status_code == 403
+
+
+async def test_add_by_hand_with_own_password_then_sign_in_fills_it(student):
+    res = await student.post("/site-accounts", json={"site": "careers-globex.icims.com", "label": "Globex", "login": "me@example.com", "password": "Mine-123!"})
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["password"] is None, "a password the student typed is never echoed"
+    assert body["account"]["site"] == "careers-globex.icims.com"
+    assert body["account"]["sign_in_url"] == ""
+    filled = (await student.post("/site-accounts/sign-in", json={"url": "https://careers-globex.icims.com/jobs/login"})).json()
+    assert [(a["login"], a["password"]) for a in filled] == [("me@example.com", "Mine-123!")]
+    again = await student.post("/site-accounts", json={"site": "https://careers-globex.icims.com/x", "login": "me@example.com"})
+    assert again.status_code == 409
+
+
+async def test_add_by_hand_without_a_password_makes_one(student):
+    res = await student.post("/site-accounts", json={"site": "https://acme.taleo.net/careersection/login", "login": "me@example.com", "max_length": 14})
+    assert res.status_code == 201
+    made = res.json()["password"]
+    assert len(made) == 14
+    assert res.json()["account"]["sign_in_url"] == "https://acme.taleo.net/careersection/login"
+    shown = await student.get(f"/site-accounts/{res.json()['account']['id']}/password")
+    assert shown.json()["password"] == made
+
+
+@pytest.mark.parametrize("site", ["http://acme.taleo.net", "javascript:alert(1)", " "])
+async def test_add_by_hand_refuses_a_bad_site(student, site):
+    res = await student.post("/site-accounts", json={"site": site, "login": "me@example.com"})
+    assert res.status_code in (400, 422)

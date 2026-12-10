@@ -9,6 +9,7 @@ import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { TextInput } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 import {
+  addSiteAccount,
   deleteSiteAccount,
   getSiteAccounts,
   revealSitePassword,
@@ -19,12 +20,16 @@ import {
 import { INFO_CARD, InfoCardHead } from "./card-head";
 
 /**
- * Job Site Accounts: the sign-ins the HireLoop extension made on hiring
+ * Password Manager: the sign-ins the HireLoop extension made on hiring
  * systems' own sites (a Workday tenant, an iCIMS or Taleo career site),
  * which make a student create an account before they apply. On a site's
  * Create Account form the extension fills the student's email and a strong
  * password the server makes and saves first (backend
  * routers/site_accounts.py), and on its Sign In form what it saved.
+ *
+ * Add Account saves one the student made themselves (a blank password
+ * asks the server for a strong one); the extension fills it on that site's
+ * Sign In form all the same.
  *
  * One row a site: its name, its address and the email. Show reads the
  * password on request (never with the list), Copy puts it on the
@@ -35,6 +40,7 @@ import { INFO_CARD, InfoCardHead } from "./card-head";
 export function SiteAccounts() {
   const [accounts, setAccounts] = useState<SiteAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const read = useCallback(
     () =>
@@ -61,9 +67,25 @@ export function SiteAccounts() {
       <InfoCardHead
         part="site-accounts"
         id="site-accounts-heading"
-        title="Job Site Accounts"
-        description="The email and password the extension made for each hiring system's site, so you can always sign back in. Passwords are encrypted on your own server."
+        title="Password Manager"
+        description="Your sign-ins for job sites such as Workday, iCIMS and Taleo. The extension saves the ones it makes and fills them on each site's sign-in page. Passwords are encrypted on your own server."
+        actions={
+          !adding && (
+            <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+              Add Account
+            </Button>
+          )
+        }
       />
+      {adding && (
+        <AddAccount
+          onCancel={() => setAdding(false)}
+          onAdded={(account) => {
+            setAccounts((list) => [...(list ?? []), account]);
+            setAdding(false);
+          }}
+        />
+      )}
       <div className="mt-4">
         {error ? (
           <p role="alert" className="text-note text-danger">
@@ -77,7 +99,8 @@ export function SiteAccounts() {
         ) : accounts.length === 0 ? (
           <p className="text-body text-ink-meta">
             None yet. When a site asks you to create an account, press Fill in the extension: it
-            fills your email and a new strong password, and saves them here.
+            fills your email and a new strong password, and saves them here. Or press Add Account to
+            save one you already have.
           </p>
         ) : (
           <ul className="divide-border-subtle flex flex-col divide-y">
@@ -94,6 +117,86 @@ export function SiteAccounts() {
         )}
       </div>
     </Card>
+  );
+}
+
+/** Add Account: a sign-in the student saves by hand. A blank password asks
+ *  the server for a strong one, shown once here for the student to copy. */
+function AddAccount({
+  onCancel,
+  onAdded,
+}: {
+  onCancel: () => void;
+  onAdded: (account: SiteAccount) => void;
+}) {
+  const toast = useToast();
+  const [site, setSite] = useState("");
+  const [label, setLabel] = useState("");
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const res = await addSiteAccount({ site, label, login, password });
+    setBusy(false);
+    if (res.error || !res.account) {
+      setError(res.error ?? "Couldn't save it.");
+      return;
+    }
+    onAdded(res.account);
+    toast.show({
+      message: res.made ? "Saved, with a new strong password. Press Show to see it." : "Saved.",
+    });
+  }
+
+  return (
+    <div className="mt-4 flex flex-col gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextInput
+          aria-label="Site address"
+          placeholder="Site address, like acme.wd5.myworkdayjobs.com"
+          value={site}
+          onChange={(e) => setSite(e.target.value)}
+        />
+        <TextInput
+          aria-label="Name (optional)"
+          placeholder="Name, like Acme (optional)"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+        <TextInput
+          aria-label="Email or user name"
+          placeholder="Email or user name"
+          autoComplete="off"
+          value={login}
+          onChange={(e) => setLogin(e.target.value)}
+        />
+        <TextInput
+          type="password"
+          aria-label="Password"
+          placeholder="Password (blank: make a strong one)"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" disabled={busy || !site.trim() || !login.trim()} onClick={save}>
+          {busy ? "Saving…" : "Save"}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-note text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -65,3 +65,21 @@ class SiteAccountEdit(BaseModel):
     label: Label | None = None
     login: Login | None = None
     password: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+class SiteAccountNew(BaseModel):
+    """POST /site-accounts: an account the student saves by hand, as in a
+    password manager. `site` is the site's address or bare host name
+    ("acme.wd5.myworkdayjobs.com"). No password: the server makes one."""
+
+    site: Url
+    label: Label = ""
+    login: Login
+    password: str | None = Field(default=None, min_length=1, max_length=500)
+    max_length: int | None = Field(default=None, ge=1, le=1000)
+
+
+class SiteAccountMade(BaseModel):
+    account: SiteAccountSummary
+    # The password the server made, once, when the request had none.
+    password: str | None = None

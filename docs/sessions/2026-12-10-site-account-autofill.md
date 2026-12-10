@@ -27,11 +27,14 @@
   box, never touches a CAPTCHA or emailed code. The panel's new "Create
   account" / "Sign in" box says what it did and what the user does next.
   A saved password longer than a box's maxlength is flagged, never cut.
-- **Web app:** Application Info → Files & Sign-Up → **Job Site Accounts**
-  (`frontend/src/app/(seeker)/auto-apply/info/site-accounts.tsx`) replaces
-  the old Workday Sign-Up card, which only opened WorkIt's own extension
-  (not part of HireLoop). Show reads one password on request; Copy, Change
-  (after the user changes it on the site) and Remove.
+- **Web app: Password Manager**, its own part of Application Info
+  (`/auto-apply/info/passwords`,
+  `frontend/src/app/(seeker)/auto-apply/info/site-accounts.tsx`). It
+  replaces the old Workday Sign-Up card, which only opened WorkIt's own
+  extension (not part of HireLoop). Add Account saves one by hand
+  (`POST /site-accounts`; a blank password makes a strong one), Show reads
+  one password on request, Copy, Change (after the user changes it on the
+  site) and Remove. Raymond asked for the password manager on 2026-12-10.
 
 ## Results
 | Check | Result |

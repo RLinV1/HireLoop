@@ -65,7 +65,7 @@ export const INFO_SECTIONS = [
   // The sign-ins the extension made on hiring systems' sites (./site-accounts.tsx).
   {
     key: "site-accounts",
-    label: "Job Site Accounts",
+    label: "Password Manager",
     Icon: KeyIcon,
     hash: "#section-site-accounts",
   },
@@ -88,8 +88,8 @@ export const INFO_ROOT = "/auto-apply/info";
  * first. Keep the pair: a part goes back to the one page only if its card
  * goes back to reading first.
  *
- * FILES & SIGN-UP HOLDS THREE CARDS: Transcript, Writing Samples and
- * Job Site Accounts are each about 150px tall, and a page each was a card
+ * FILES HOLDS TWO CARDS: Transcript and Writing Samples (Workday Sign-Up
+ * gave way to the Password Manager, a part of its own) are each about 150px tall, and a page each was a card
  * over an empty screen, which Settings hides in a modal and a full page
  * does not. Their old addresses (`TRANSCRIPT`...) forward here
  * (`MOVED_PARTS`).
@@ -100,7 +100,9 @@ export const INFO_PARTS = [
   { key: "application-answers", label: "Application Answers", Icon: ChatCenteredTextIcon },
   // W11: the one-off answers every later form takes, a list the student edits one answer at a time.
   { key: "answer-bank", label: "Answer Bank", Icon: NotebookIcon },
-  { key: "files", label: "Files & Sign-Up", Icon: FolderSimpleIcon },
+  { key: "files", label: "Files", Icon: FolderSimpleIcon },
+  // The job-site sign-ins the extension made or the student saved (./site-accounts.tsx).
+  { key: "passwords", label: "Password Manager", Icon: KeyIcon },
 ] as const;
 
 export type InfoPartKey = (typeof INFO_PARTS)[number]["key"];
@@ -121,9 +123,9 @@ export function partOf(pathname: string): InfoPartKey | null {
 export const MOVED_PARTS: Record<string, string> = {
   transcript: `${partHref("files")}#section-transcript`,
   "writing-samples": `${partHref("files")}#writing-samples`,
-  "site-accounts": `${partHref("files")}#section-site-accounts`,
-  // Workday Sign-Up's old address: Job Site Accounts took its place.
-  workday: `${partHref("files")}#section-site-accounts`,
+  // Workday Sign-Up's old address: the Password Manager took its place.
+  workday: partHref("passwords"),
+  "site-accounts": partHref("passwords"),
 };
 
 /** Where an old hash on the bare root leads (./page.tsx): the WorkIt

@@ -617,7 +617,7 @@ await check("change password form: left alone", async () => {
   for (const id of ["cp-old", "cp-new", "cp-new2"]) assert.equal(await val(page, `#${id}`), "", id);
 });
 
-await check("web app: Job Site Accounts lists the site and shows the password on request", async () => {
+await check("web app: the Password Manager lists the site, shows the password on request, and adds one by hand", async () => {
   const web = await context.newPage();
   await web.goto(`${WEB}/login`);
   if (web.url().includes("/login")) {
@@ -626,12 +626,23 @@ await check("web app: Job Site Accounts lists the site and shows the password on
     await web.press("#password", "Enter");
     await web.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
   }
-  await web.goto(`${WEB}/auto-apply/info/files`);
+  await web.goto(`${WEB}/auto-apply/info/passwords`);
   const card = web.locator("#section-site-accounts");
   await card.getByText("127.0.0.1").first().waitFor({ timeout: 30000 });
   assert.ok(!(await card.textContent()).includes(siteAccount.password), "hidden until Show");
   await card.getByRole("button", { name: "Show" }).click();
   await card.getByText(siteAccount.password).waitFor({ timeout: 15000 });
+  await card.getByRole("button", { name: "Add Account" }).click();
+  await card.getByLabel("Site address").fill("careers-globex.icims.com");
+  await card.getByLabel("Name (optional)").fill("Globex");
+  await card.getByLabel("Email or user name").fill(PERSON.email);
+  await card.getByRole("button", { name: "Save" }).click();
+  await card.getByText("Globex").waitFor({ timeout: 15000 });
+  const { data: list } = await api.call("/site-accounts");
+  const globex = list.find((a) => a.site === "careers-globex.icims.com");
+  assert.ok(globex, "saved on the server");
+  const { data: made } = await api.call(`/site-accounts/${globex.id}/password`);
+  assert.equal(made.password.length, 20, "a blank password got a strong one");
   await web.screenshot({ path: `${work}/web-site-accounts.png` });
   console.log(`# screenshot: ${work}/web-site-accounts.png`);
 });

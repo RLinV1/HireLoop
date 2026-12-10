@@ -18,7 +18,7 @@ You stay in charge of every application:
 - When a job site makes you **create an account** first (Workday, iCIMS,
   Taleo, SuccessFactors), it fills your email and a strong password your
   server makes and saves first. On that site's **sign-in** page it fills
-  the saved one. See "Job site accounts" below.
+  the saved one. See "Job site accounts and the Password Manager" below.
 
 This is original work written for this repository. It talks to the WorkIt
 backend's API (the MIT-licensed `backend/` here, originally from the WorkIt
@@ -85,7 +85,7 @@ server-side only.
 Outline colors: green filled, amber typed but check the suggestion, red needs
 you, blue written question.
 
-## Job site accounts
+## Job site accounts and the Password Manager
 
 Some job sites ask you to create an account before you apply. When you
 press **Fill this page** on such a page:
@@ -104,8 +104,11 @@ press **Fill this page** on such a page:
 
 You press Create Account or Sign In yourself, tick the terms box yourself,
 and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
-web app under **Application Info → Files & Sign-Up → Job Site Accounts**:
-show, copy, change (after you change it on the site) or remove each one.
+web app's **Password Manager** (Application Info → Password Manager):
+show, copy, change (after you change it on the site) or remove each one, or
+**Add Account** to save one you made yourself (leave the password blank and
+the server makes a strong one). The extension fills those on the site's
+Sign In form too.
 
 Safety rules:
 
@@ -123,7 +126,7 @@ Routes (`backend/app/routers/site_accounts.py`):
 | --- | --- |
 | `POST /site-accounts/for-page` | the account for a Create Account form (made and saved first, or the site's existing one) |
 | `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
-| `GET /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the web app's list, Show, Change and Remove |
+| `GET /site-accounts`, `POST /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the Password Manager's list, Add, Show, Change and Remove |
 
 ## Privacy
 

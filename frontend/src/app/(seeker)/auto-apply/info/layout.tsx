@@ -52,8 +52,8 @@ export const metadata: Metadata = {
  * School Year (a failed bank read leaves School Year unknown, not the
  * page). They stream in their own boundary, so the menu and the files
  * never wait on them. Transcript (./transcript.tsx), Writing Samples
- * (./writing-samples.tsx) and Job Site Accounts (./site-accounts.tsx, the
- * sign-ins the extension made on hiring systems' sites) read their own, as Answer Bank
+ * (./writing-samples.tsx) and the Password Manager (./site-accounts.tsx,
+ * the sign-ins for hiring systems' sites) read their own, as Answer Bank
  * (./answer-bank.tsx, W11) does. A failed answers read
  * shows the failed read's card with Try Again (KAN-819), never a form of
  * "Not Answered" that would pass for the student's real answers.
@@ -85,6 +85,8 @@ export default function ApplicationInfoLayout({ children }: { children: ReactNod
           <InfoPart name="files">
             <Transcript />
             <WritingSamples />
+          </InfoPart>
+          <InfoPart name="passwords">
             <SiteAccounts />
           </InfoPart>
           {/* The part's page: nothing, or the 404 of an unknown part. */}
