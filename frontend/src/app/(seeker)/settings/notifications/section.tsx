@@ -1,9 +1,13 @@
+import { Suspense } from "react";
+
 import { Switch } from "@/components/shadcn/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { getGmailStatus } from "@/lib/gmail-actions";
 import { getProfile } from "@/lib/profile-actions";
 
+import { GmailCard } from "./gmail-card";
 import { JobAlertsSwitch } from "./job-alerts-switch";
 
 /** The alerts still waiting on their own feature, disabled and marked Coming
@@ -27,7 +31,7 @@ const COMING_SOON = [
  * switch was removed for on 2026-10-18 (docs/screens.md, My Profile).
  */
 export async function NotificationsSection() {
-  const { profile } = await getProfile();
+  const [{ profile }, { status: gmail }] = await Promise.all([getProfile(), getGmailStatus()]);
 
   return (
     <Card as="section" aria-labelledby="notifications" className="flex flex-col gap-4">
@@ -70,6 +74,11 @@ export async function NotificationsSection() {
           </li>
         ))}
       </ul>
+      <div className="border-border-subtle border-t pt-4">
+        <Suspense fallback={null}>
+          <GmailCard initial={gmail} />
+        </Suspense>
+      </div>
     </Card>
   );
 }

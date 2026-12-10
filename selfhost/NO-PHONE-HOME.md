@@ -31,6 +31,7 @@ upstream GitHub Actions workflows (see the end).
 | `cdn.brandfetch.io` | browser | Company logos on the Jobs feed | `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | Yes (empty) |
 | `email.*.amazonaws.com` (AWS SES) | backend | Job alert, notice and fix-report emails | `SES_FROM_EMAIL`, `AWS_REGION` | Yes (empty `SES_FROM_EMAIL`) |
 | `accounts.google.com`, `oauth2.googleapis.com` | browser, frontend server | Google sign-in via WorkIt's own callback | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes (unset; falls back to Supabase's provider) |
+| `smtp.gmail.com:465`, or `oauth2.googleapis.com` + `gmail.googleapis.com` | backend (browser visits `accounts.google.com` for OAuth) | Gmail notifications from each user's own Gmail (`docs/gmail-notifications.md`) | `GMAIL_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and each user's own Connect | Yes (nothing is sent until a user connects Gmail) |
 | Your LLM endpoint (Groq, Gemini, ...) | backend / scout | Scout, tailoring, resume reading | `SCOUT_BASE_URL`, `SCOUT_ENDPOINTS*` | Yes: default is local Ollama (`http://localhost:11434/v1`; in `selfhost/docker-compose.yml` the `ollama` service, profile `local-llm`) |
 | `generativelanguage.googleapis.com` | backend | Embeddings | `EMBEDDING_PROVIDER=gemini` | Yes (`none`) |
 | `www.google.com/s2/favicons` | browser | Favicon logos for companies whose job board names only a website (stored by the scraper), and decorative logos on the marketing home page | none | No. Leaks the company domain and the visitor's IP to Google when such a logo is drawn |

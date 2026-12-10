@@ -39,6 +39,7 @@ from app.routers.extension_config import router as extension_config_router
 from app.routers.extension_rules import router as extension_rules_router
 from app.routers.fill_events import router as fill_events_router
 from app.routers.fill_reports import router as fill_reports_router
+from app.routers.gmail import router as gmail_router
 from app.routers.intake import router as intake_router
 from app.routers.job_system_requests import router as job_system_requests_router
 from app.routers.jobs import router as jobs_router
@@ -129,6 +130,7 @@ app.include_router(preferences_router)
 app.include_router(autofill_answers_router)
 app.include_router(autofill_router)
 app.include_router(notifications_router)
+app.include_router(gmail_router)
 app.include_router(connector_router)
 app.include_router(connector_added_router)
 app.include_router(writing_samples_router)

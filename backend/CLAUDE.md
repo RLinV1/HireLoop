@@ -1916,6 +1916,19 @@ Find files with a directory listing; these are the rules for where code goes.
   on top of the spec's four shares, which already fill the pool, so a busy
   day can overshoot the pool by that much). Tests:
   `tests/test_editor_assistant.py`.
+- **Gmail notifications** (`../docs/gmail-notifications.md`;
+  `routers/gmail.py` over `services/gmail.py`, table `gmail_connections`,
+  migration `b3e9d1f04a27`): each applicant connects their own Gmail (an app
+  password over `smtp.gmail.com:465`, or OAuth with `gmail.send` only through
+  the self-hoster's own Google client) and gets emails from it to it when an
+  application is submitted, fails (`POST .../finish`) or moves into
+  `needs_you` (`PUT .../fill`). **The secret is stored only as a Fernet token
+  under `GMAIL_ENCRYPTION_KEY`**: no schema carries it out, and failures log
+  the exception's class, never its text or the secret. **A send never fails
+  its caller**: the routes add `gmail.notify_job` as a background task, which
+  opens its own session and records `last_error` instead of raising. Talks to
+  Google only, never another mail service. Tests: `tests/test_gmail.py` (SMTP
+  and HTTP faked; nothing reaches Google).
 - **The daily job-alert digest** (KAN-298) is
   `app/scripts/send_job_alerts.py`, run daily from a crontab on a
   user-managed EC2 instance, not GitHub Actions
