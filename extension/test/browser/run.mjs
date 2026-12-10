@@ -270,9 +270,9 @@ try {
   });
 
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
-    const paths = new Set(seen.map((s) => s.url.replace(/[0-9a-f-]{36}/g, ":id")));
+    const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/applicants/:id/resumes/:id/bytes", "/autofill/config", "/autofill/draft", "/autofill/me",
+      "/applicants/:id/resumes/:id/bytes", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me",
       "/autofill/session", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {

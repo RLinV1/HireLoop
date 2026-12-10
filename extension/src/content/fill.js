@@ -115,8 +115,13 @@
 
   function pointerClick(el) {
     if (isSubmitControl(el)) return false;
+    // A whole press: Greenhouse's react-select (job-boards.greenhouse.io,
+    // 2026-12-10) opens only on the full sequence with the button held and a
+    // view, never on a lone mousedown or ArrowDown.
+    const view = win(el);
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
-      fire(el, type, type.startsWith("pointer") ? "PointerEvent" : "MouseEvent");
+      const down = type.endsWith("down");
+      fire(el, type, type.startsWith("pointer") ? "PointerEvent" : "MouseEvent", { button: 0, buttons: down ? 1 : 0, view, isPrimary: true, pointerType: "mouse" });
     }
     return safeClick(el);
   }
@@ -228,10 +233,10 @@
     fire(el, "input", "InputEvent", { inputType: "insertText", data: value });
   }
 
-  async function waitForOptions(el, ctx) {
+  async function waitForOptions(el, ctx, tries = 6) {
     let found = [];
-    for (let tries = 0; tries < 6 && !found.length; tries++) {
-      await (ctx.wait || wait)(tries ? 250 : 150);
+    for (let n = 0; n < tries && !found.length; n++) {
+      await (ctx.wait || wait)(n ? 250 : 150);
       found = openOptions(el);
     }
     return found;
@@ -270,9 +275,14 @@
     if (typed) {
       // A search box: type, pick the option that says the saved answer.
       let sawOptions = false;
+      // Greenhouse's react-select searches its server only once the list is
+      // open, so press it first, as a person would click into it.
+      if (d.kind === "combobox") pointerClick(el);
       for (const search of searchesFor(key, typed)) {
         typeInto(el, search);
-        const found = await waitForOptions(el, ctx);
+        // A list that searches the hiring system's server (Greenhouse's schools
+        // and disciplines) takes a second or two to answer.
+        const found = await waitForOptions(el, ctx, 14);
         sawOptions = sawOptions || found.length > 0;
         const done = found.length ? await pick(found) : null;
         if (done) return done;
@@ -297,7 +307,8 @@
       fire(el, "mousedown", "MouseEvent");
       fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
     }
-    const found = await waitForOptions(el, ctx);
+    let found = await waitForOptions(el, ctx);
+    if (!found.length && d.kind === "combobox" && pointerClick(el)) found = await waitForOptions(el, ctx);
     if (!found.length) {
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };

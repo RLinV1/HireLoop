@@ -196,7 +196,18 @@ Routes (`backend/app/routers/site_accounts.py`):
   panel links the embedded form so you can open it in its own tab. A frame
   from the same site is filled and gets its own panel.
 - Custom dropdowns are best effort. If a list does not open or no option
-  clearly matches, the field is left for you.
+  clearly matches, the field is left for you. Lists are opened with a whole
+  press (pointer and mouse down and up, then click), because Greenhouse's
+  live forms ignore a lone mousedown or ArrowDown, and a searching list is
+  pressed open before typing, because Greenhouse searches its schools and
+  disciplines only while the list is open.
+- Checked on a live Greenhouse posting (2026-12-10): names, email, phone,
+  resume, school, degree, discipline, links, yes/no questions and the
+  voluntary self-identification lists fill. Left for you: the phone country,
+  "Are you currently located in the US?", the consent box and the city
+  (Greenhouse's location search was unreachable from the test machine).
+  Attaching the resume uploads it to Greenhouse's storage right away, as it
+  does when you attach it yourself; that is not a submission.
 - Work history with several entries (Workday's "My Experience") is not filled
   entry by entry. Dates split into month, day and year boxes are left for you.
 - Fields inside closed shadow roots cannot be reached.

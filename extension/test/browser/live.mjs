@@ -62,7 +62,7 @@ await worker.evaluate((id) => self.inject(id), tabId);
 await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 60000 });
 await page.waitForTimeout(2000);
 
-const panel = await page.$eval("#jfh-panel-host", (host) => host.shadowRoot.textContent.replace(/\s+/g, " ").trim());
+const panel = await page.$eval("#jfh-panel-host", (host) => (host.shadowRoot.querySelector(".panel") || host.shadowRoot).textContent.replace(/\s+/g, " ").trim());
 console.log(`# panel: ${panel.slice(0, 3000)}`);
 
 // Every visible form field and what it holds now (passwords as a length).

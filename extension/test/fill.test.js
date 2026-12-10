@@ -203,3 +203,29 @@ test("a required date split in boxes is flagged, not filled", async () => {
   assert.equal(of("from-m").status, "needs");
   assert.equal(of("from-y").status, "needs");
 });
+
+// Live Greenhouse (job-boards.greenhouse.io, 2026-12-10): react-select opens
+// only on a whole press, searches its server only once open, and keeps a
+// hidden required stand-in input next to each list.
+test("greenhouse live: a list that opens only on a press is filled, its stand-in input skipped", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <label id="deg-l" for="deg">Degree</label>
+    <div class="select-shell"><input id="deg" role="combobox" aria-labelledby="deg-l" aria-expanded="false" aria-haspopup="true">
+    <input required tabindex="-1" aria-hidden="true" value=""></div>
+    <div id="menu"></div>
+  </form></body>`, { url: "https://job-boards.greenhouse.io/acme/jobs/1", pretendToBeVisual: true }).window.document;
+  const el = doc.getElementById("deg");
+  el.addEventListener("click", () => {
+    el.setAttribute("aria-expanded", "true");
+    doc.getElementById("menu").innerHTML = ["High School", "Bachelor's Degree", "Master's Degree"]
+      .map((t, i) => `<div role="option" id="o${i}">${t}</div>`).join("");
+    doc.querySelectorAll("[role=option]").forEach((o) => o.addEventListener("click", () => { el.dataset.picked = o.textContent; }));
+  });
+  const fields = scan(doc);
+  assert.equal(fields.filter((d) => !d.label).length, 0, "the hidden stand-in is not a field");
+  const results = await fillAll(fields, buildFacts(sampleData()), quick);
+  const deg = results.find((r) => r.d.el === el);
+  assert.equal(deg.status, "filled");
+  assert.equal(el.dataset.picked, "Bachelor's Degree");
+});

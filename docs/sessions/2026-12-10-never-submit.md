@@ -49,3 +49,28 @@ button.
 
 - Retest Greenhouse dropdowns once the CDN hosts are allowed.
 - Real Workday Create Account page on Raymond's machine.
+
+## Later the same day: Greenhouse dropdowns (PR after #12)
+
+With `job-boards.cdn.greenhouse.io` and `s2-recruiting.cdn.greenhouse.io`
+allowed, the live Discord posting hydrated and showed three bugs, now fixed:
+
+- react-select lists did not open: Greenhouse's react-select opens only on
+  the whole press (pointerdown/mousedown with `buttons: 1` and a `view`,
+  then up events and click). `pointerClick` now sends that, and a combobox
+  that a mousedown + ArrowDown didn't open gets a press.
+- School and discipline searches found nothing: Greenhouse fetches
+  `boards.greenhouse.io/v1/boards/<board>/education/schools?term=` only
+  while the list is open, so a searching combobox is pressed before typing,
+  and a typed search waits up to about 3.4 s for the answer.
+- "Unlabelled field" entries: react-select's hidden `requiredInput`
+  (`aria-hidden="true"`, `tabindex="-1"`) is no longer scanned as a field.
+
+Result: 18 fields filled (was 10), 4 left for the person, nothing pressed,
+no data sent to the site except the resume upload the test blocks.
+`test:browser`'s list of API paths now includes `/autofill/cover-letter`
+(added by another PR; the check ignores query strings).
+
+Still open: the city field (Greenhouse's geocode host is blocked here),
+"located in the US?" has no saved answer to map from, and Workday's real
+Create Account page.
