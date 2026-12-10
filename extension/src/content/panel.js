@@ -106,6 +106,12 @@
    * onClaudeAnswers(id) -> Promise<{answers, cover_letter, done}>,
    * onCancelClaude(id) -> Promise}. The three Claude hooks are optional:
    * without them the panel offers no Ask Claude box.
+   * Cover letter hooks, also optional: onWriteLetter() -> Promise<Letter>
+   * (a letter with status "ready", or "pending" while the applicant's Claude
+   * writes it), onLetterLookup(id) -> Promise<Letter|null>, onUseLetter(letter)
+   * -> Promise<string> (fills or attaches it; answers what happened). With
+   * them, a form whose cover letter field found no saved letter shows a
+   * "Write a cover letter" box. `view.letterPollMs` sets the poll gap.
    */
   function render(doc, view) {
     let host = doc.getElementById(HOST_ID);
@@ -180,6 +186,9 @@
         writtenSection.appendChild(claudeBox(doc, view, host, asked.filter((q) => canWrite(q.r)), claudeSlots));
       }
       body.appendChild(writtenSection);
+      if (view.onWriteLetter && results.some((r) => r.coverLetter && (r.status === "needs" || r.status === "question" || r.status === "unmatched"))) {
+        body.appendChild(letterBox(doc, view, host));
+      }
       body.appendChild(section(doc, view, "Filled — check each one", filled, needs.length + questions.length === 0, (r) => [
         h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r), h(doc, "span", { class: "value", title: r.value || "" }, r.value || "")),
         r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
@@ -355,6 +364,91 @@
       h(doc, "label", { class: "note" }, letterBox, " Also write a cover letter for this job"),
       h(doc, "div", { class: "actions" }, ask, cancel),
       status, letterArea, h(doc, "div", { class: "actions" }, copy));
+  }
+
+  const LETTER_POLL_MS = 4000;
+  const LETTER_POLL_FOR_MS = 10 * 60 * 1000;
+
+  /**
+   * Write a cover letter: asks the server to write one for this job with the
+   * applicant's chosen writer. A local model answers at once and the letter
+   * goes straight into the form's field. The applicant's own Claude is asked
+   * through HireLoop's MCP server, so the box waits (bounded) for that
+   * letter to appear and then offers to use it. The applicant reviews it.
+   */
+  function letterBox(doc, view, host) {
+    const status = h(doc, "div", { class: "note" });
+    const gap = view.letterPollMs || LETTER_POLL_MS;
+    let waiting = null;
+    const use = h(doc, "button", { class: "primary", hidden: true }, "Use this cover letter");
+    const stop = h(doc, "button", { hidden: true, onclick: () => {
+      waiting = null;
+      stop.hidden = true;
+      write.disabled = false;
+      status.textContent = "Stopped waiting. The request stays with Claude; press Write a cover letter again to look for it.";
+    } }, "Stop waiting");
+    const finish = async (letter) => {
+      try {
+        status.textContent = await view.onUseLetter(letter);
+      } catch (err) {
+        status.textContent = String((err && err.message) || err);
+      }
+    };
+    async function poll(id, started) {
+      if (waiting !== id || !host.isConnected) return;
+      if (Date.now() - started > LETTER_POLL_FOR_MS) {
+        waiting = null;
+        stop.hidden = true;
+        write.disabled = false;
+        status.textContent = "Stopped waiting after 10 minutes. Press Write a cover letter when your Claude has answered.";
+        return;
+      }
+      let letter = null;
+      try {
+        letter = await view.onLetterLookup(id);
+      } catch (err) {
+        status.textContent = `${String((err && err.message) || err)} Trying again...`;
+      }
+      if (waiting !== id || !host.isConnected) return;
+      if (letter) {
+        waiting = null;
+        stop.hidden = true;
+        write.disabled = false;
+        use.hidden = false;
+        use.onclick = () => finish(letter);
+        status.textContent = "Your Claude wrote a cover letter. Use it to put it in the form, then read it through.";
+        return;
+      }
+      setTimeout(() => poll(id, started), gap);
+    }
+    const write = h(doc, "button", { class: "primary", onclick: async () => {
+      write.disabled = true;
+      use.hidden = true;
+      status.textContent = "Asking your HireLoop to write a cover letter...";
+      try {
+        const letter = await view.onWriteLetter();
+        if (letter.status === "pending") {
+          waiting = letter.id;
+          stop.hidden = false;
+          status.textContent = 'Waiting for your Claude. In Claude, say "Answer my HireLoop questions". The letter shows up here when it is saved.';
+          poll(letter.id, Date.now());
+          return;
+        }
+        write.disabled = false;
+        if (letter.status === "failed") {
+          status.textContent = letter.error || "The letter couldn't be written.";
+          return;
+        }
+        await finish(letter);
+      } catch (err) {
+        write.disabled = false;
+        status.textContent = String((err && err.message) || err);
+      }
+    } }, "Write a cover letter");
+    return h(doc, "details", { open: true }, h(doc, "summary", {}, "Cover letter"),
+      h(doc, "div", { class: "claude" },
+        h(doc, "div", { class: "note" }, "No cover letter is saved for this job. Have HireLoop write one from your experience and this posting."),
+        h(doc, "div", { class: "actions" }, write, stop, use), status));
   }
 
   function questionRow(doc, view, r, onSlot) {

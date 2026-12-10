@@ -37,6 +37,7 @@ from app.routers.claude_requests import router as claude_requests_router
 from app.routers.company_jobs import router as company_jobs_router
 from app.routers.connector import added_router as connector_added_router
 from app.routers.connector import router as connector_router
+from app.routers.cover_letters import router as cover_letters_router
 from app.routers.documents import router as documents_router
 from app.routers.education import router as education_router
 from app.routers.extension_config import router as extension_config_router
@@ -136,6 +137,7 @@ app.include_router(applications_router)
 app.include_router(auto_apply_router)
 app.include_router(resume_router)
 app.include_router(documents_router)
+app.include_router(cover_letters_router)
 app.include_router(avatar_router)
 app.include_router(company_jobs_router)
 app.include_router(scout_router)

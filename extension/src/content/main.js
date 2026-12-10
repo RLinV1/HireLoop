@@ -60,6 +60,43 @@
     return resumeCache;
   }
 
+  // Cover letters: the lookup is asked once per fill, and again after one is
+  // written. Every call goes through the service worker.
+  let letterLookup = null;
+
+  function findLetter(fresh) {
+    if (!letterLookup || fresh) {
+      const job = currentJob();
+      letterLookup = ask({ type: "coverLetter", pageUrl: location.href, company: job.company || null, title: job.title || null })
+        .then((reply) => (reply.ok && reply.data && reply.data.letter ? reply.data : null));
+    }
+    return letterLookup;
+  }
+
+  const getLetterFile = (letter) => ns.fill.letterFile(letter, ask, fromBase64);
+
+  /**
+   * Fills or attaches `found` ({letter, match}) in every cover letter field
+   * the fill left open. Answers one line for the panel.
+   */
+  async function useLetter(found, results) {
+    const open = results.filter((r) => (r.key === "cover_letter" || r.key === "cover_letter_file") && ["needs", "question", "unmatched"].includes(r.status));
+    if (!open.length) return "This form has no empty cover letter field to fill.";
+    const label = ns.fill.describeLetter(found.letter, found.match);
+    let done = 0;
+    for (const r of open) {
+      const out = await ns.fill.applyLetter(r.d, r.key, found, { getCoverLetterFile: getLetterFile });
+      if (out.status === "filled" || out.status === "review") {
+        done++;
+        Object.assign(r, out);
+        ns.fill.mark(r.d, out.status);
+      }
+    }
+    return done
+      ? `Added ${label} to ${done} field${done === 1 ? "" : "s"}. Read it through before you submit.`
+      : "This page wouldn't take the letter; copy it from your HireLoop letters.";
+  }
+
   /**
    * Fills a Create Account or Sign In form with the applicant's saved account
    * for this site (the service worker names the site from this frame's own
@@ -135,7 +172,7 @@
     // and left out of the general fill below.
     const account = await fillAccount(job);
     const accountEls = new Set(account ? account.results.map((r) => r.d.el) : []);
-    const results = (await ns.fill.fillPage(() => ns.scan.scan(document), facts, { getResume }))
+    const results = (await ns.fill.fillPage(() => ns.scan.scan(document), facts, { getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile }))
       .filter((r) => !accountEls.has(r.d.el));
 
     ns.panel.render(document, {
@@ -180,6 +217,22 @@
       },
       onCancelClaude: async (id) => {
         await ask({ type: "claudeCancel", id });
+      },
+      onWriteLetter: async () => {
+        const reply = await ask({ type: "coverLetterWrite", pageUrl: location.href, company: job.company || null, title: job.title || null, posting: pageText() });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't write a cover letter.");
+        return reply.data;
+      },
+      onLetterLookup: async (id) => {
+        const reply = await ask({ type: "coverLetter", pageUrl: location.href, company: job.company || null, title: job.title || null });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't look for the letter.");
+        const found = reply.data && reply.data.letter;
+        return found && found.id === id && found.status === "ready" ? reply.data : null;
+      },
+      onUseLetter: async (found) => {
+        // A written letter is always {id, ...}; the lookup hands {letter, match}.
+        const wrapped = found.letter ? found : { letter: found, match: "job" };
+        return useLetter(wrapped, results);
       },
       onInsert: (r, value) => {
         ns.fill.setText(r.d.el, value);

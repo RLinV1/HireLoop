@@ -47,6 +47,9 @@ FEATURES = [
     ("assistant", "ask", {"large"}),
     # The browser form helper's drafted answers to written questions.
     ("autofill", "draft", {"large"}),
+    # A cover letter the local model writes: from the library and from the extension.
+    ("cover_letters", "generate_letter", {"large"}),
+    ("autofill", "write_cover_letter", {"large"}),
     ("built_resumes", "keyword_match", {"small"}),
     # The ATS score's refine: posting keywords and suggestions.
     ("ats_score", "score", {"small"}),

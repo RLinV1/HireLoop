@@ -17,7 +17,11 @@ data and keeps what it writes.
   The extension's panel shows them under each question to edit and insert;
   nothing is typed into the page without the applicant.
 - `save_cover_letter` (write): a cover letter tailored to that job, kept
-  with the form and shown in the panel to copy.
+  with the form and shown in the panel to copy. It is also saved to the
+  applicant's cover-letter library (`services/letter_writer.py`,
+  `save_claude_letter`): one letter per request, filling the pending one
+  when the applicant asked for it from the library. A request with no
+  questions and `wants_cover_letter` is a letter-only request.
 - The prompt "Answer my HireLoop questions": the loop and the rules. Tool
   descriptions say what a tool does; how to write lives in the prompt.
 
@@ -43,6 +47,7 @@ from app.queries.autofill_answers import fetch_bank
 from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.profile import ApplicantProfileResponse
 from app.services import autofill as helper
+from app.services import letter_writer
 from app.services.bank import bank_response, load_bank
 
 # A form waits this long for Claude; older ones are no longer handed out.
@@ -74,7 +79,8 @@ salary, a reference, anything only I know), don't guess: leave it out and \
 tell me which one and why.
    - If wants_cover_letter is true, write a cover letter for this job: three \
 or four short paragraphs, under 350 words, from the same facts, and save it \
-with save_cover_letter.
+with save_cover_letter. A form with no questions and wants_cover_letter true \
+is a letter-only request: write just the letter.
    - Save the answers with save_question_answers, using each question's id.
 3. When no form is left, tell me in a few lines what you saved and what you \
 left for me. I review every answer in the extension's panel before it goes \
@@ -263,7 +269,7 @@ def register(server: MCPServer) -> None:
         title="Save a cover letter for a form",
         description=(
             "Saves a cover letter tailored to one pending form's job. Saved again, it replaces the earlier one. The "
-            "applicant sees it in the browser extension's panel."
+            "applicant sees it in the browser extension's panel and in their HireLoop cover-letter library."
         ),
         annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
                                     openWorldHint=False),
@@ -277,6 +283,7 @@ def register(server: MCPServer) -> None:
             row.cover_letter = cover_letter.strip()
             if _done(row):
                 row.answered_at = datetime.datetime.now(datetime.UTC)
+            await letter_writer.save_claude_letter(db, student.id, row)
             left = [q["id"] for q in row.questions if q["id"] not in row.answers]
             await db.commit()
         return Saved(saved=1, still_unanswered=left)

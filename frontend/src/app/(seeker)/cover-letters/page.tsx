@@ -1,59 +1,74 @@
-import { CloudSlashIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { buttonClasses } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { LoadFailed } from "@/components/ui/load-failed";
 import { cn } from "@/lib/cn";
 import { listCoverLetters } from "@/lib/cover-letter-actions";
+import { listLetters } from "@/lib/letter-actions";
 
 import { SEEKER_GUTTER } from "../gutter";
 import { ResumesHeader } from "../resumes/header";
 import { CoverLetters } from "./cover-letters";
+import { LetterLibrary } from "./letter-library";
 
 export const metadata: Metadata = {
   title: "Cover Letters",
-  description: "The cover letters HireLoop writes for your applications.",
+  description: "Your cover letters, uploaded, typed or written by HireLoop.",
 };
 
 /**
- * /cover-letters, Documents' second tab (KAN-766), beside Resumes: every
- * cover letter HireLoop wrote, as written answers on the applications whose
- * forms asked for one (`GET /applicants/{id}/cover-letters`, step 1 of
- * `docs/cover_letters.md`), in ./cover-letters.tsx. Uploads, the letter
- * each application sent and writing one in HireLoop are the design's later
- * steps. Live from the API; when it fails the page says so and offers a
- * retry, under the same tabs.
+ * /cover-letters, Documents' second tab (KAN-766), beside Resumes: the
+ * library (`GET /applicants/{id}/letters`, ./letter-library.tsx: upload,
+ * type, write for a job, edit, download) over the older list of letters
+ * HireLoop wrote as written answers (`GET .../cover-letters`,
+ * ./cover-letters.tsx). The two read in parallel and fail apart: when one
+ * fails, that part says so with Try Again and the other still draws.
+ * `?letter=<id>` opens a letter on arrival (a job page's Write Cover Letter).
  */
-export default async function CoverLettersPage() {
+export default async function CoverLettersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ letter?: string | string[] }>;
+}) {
   await connection();
-  const { letters, error } = await listCoverLetters();
+  const [{ letter }, library, answers] = await Promise.all([
+    searchParams,
+    listLetters(),
+    listCoverLetters(),
+  ]);
+  const openId = typeof letter === "string" ? letter : undefined;
+  const dev = process.env.NODE_ENV === "development";
+
+  const written = answers.letters ? (
+    <CoverLetters letters={answers.letters} />
+  ) : (
+    <LoadFailed
+      title="Your Written Answers Aren't Loading Right Now"
+      detail={dev ? answers.error : undefined}
+      compact
+      className="mt-8"
+    >
+      We couldn&apos;t reach the cover letters HireLoop wrote with your answers.
+    </LoadFailed>
+  );
 
   return (
     <div className={cn("max-w-dashboard mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
-      {letters ? (
-        <CoverLetters letters={letters} />
+      {library.data ? (
+        <LetterLibrary initial={library.data} openId={openId}>
+          {written}
+        </LetterLibrary>
       ) : (
         <>
           <ResumesHeader view="cover-letters" />
-          <EmptyState
-            Icon={CloudSlashIcon}
+          <LoadFailed
             title="Your Cover Letters Aren't Loading Right Now"
+            detail={dev ? library.error : undefined}
             className="mt-4"
-            action={
-              // A plain link, not <Link>: a full reload is what re-runs the fetch.
-              // eslint-disable-next-line @next/next/no-html-link-for-pages
-              <a
-                href="/cover-letters"
-                className={buttonClasses({ variant: "secondary", size: "sm" })}
-              >
-                Try Again
-              </a>
-            }
-            detail={process.env.NODE_ENV === "development" ? error : undefined}
           >
-            We couldn&apos;t reach your cover letters. Try again in a few minutes.
-          </EmptyState>
+            We couldn&apos;t reach your cover letters.
+          </LoadFailed>
+          {written}
         </>
       )}
     </div>

@@ -14,7 +14,7 @@ extension's one-click **Draft answer**.
 | `get_my_profile` | read | Your name, contact details, links, saved Application answers, experience bank (each entry with dates and bullets, then skills) and uploaded resumes. |
 | `get_pending_questions` | read | The forms you sent with **Ask Claude** that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
 | `save_question_answers` | write | Answers to one form's questions, by question id. |
-| `save_cover_letter` | write | A cover letter for that form's job. |
+| `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
 
 The prompt **Answer my HireLoop questions** (`answer_my_hireloop_questions`)
 tells Claude how to work through them: facts only from your profile, the

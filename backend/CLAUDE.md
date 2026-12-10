@@ -305,7 +305,8 @@ what the account may do. It never hashes a password or signs a token. Read
   concurrent requests, on purpose. Days are UTC.
 - **The limits are settings:** `AI_DAILY_POOL` (default 1000), a per-user cap
   `AI_<FEATURE>_CAP` and a pool share `AI_<FEATURE>_SHARE` for scout,
-  intake, tailor, parsing, assistant and autofill. On your own machine raise
+  intake, tailor, parsing, assistant, autofill and cover_letter (a letter the
+  local model writes, `AI_COVER_LETTER_CAP` 5). On your own machine raise
   them as you like.
 - **One failure message per route** comes from `services/ai_messages.py`
   (`AIMessages`). `tests/test_model_sizes.py` lists every route that asks for a
@@ -435,6 +436,20 @@ applications for them. The consent page is in the web app
 - **A tool name must not repeat a legacy one.** The SDK keeps the first tool
   registered under a name: a HireLoop `save_answers` once shadowed the legacy
   one and broke 41 tests.
+- **Cover letters** (`../docs/cover_letters.md`, table `cover_letters`,
+  `routers/cover_letters.py`, `services/letter_writer.py`). A letter is made
+  by upload, by the user, by the local model (`generate`, writer `local`) or
+  by the user's Claude: writer `claude` leaves a `claude_requests` row with no
+  questions and a `pending` letter, and `save_cover_letter` fills that letter
+  (one letter per request, `cover_letters_claude_request_key`). A route that
+  makes a request for Claude must also make its letter, or Claude's answer
+  lands only on the form; deleting a pending letter deletes its request, or
+  Claude's save would make a ghost. Uploads keep `text_hash` (an edit never
+  changes it); at most 20 uploads, one default letter
+  (`cover_letters_one_default`): clear the old default first, and leave its
+  `updated_at` alone (`queries.clear_default`). PDF goes through the resume
+  renderer's Tectonic and is a 501 without it. The model sees placeholders;
+  `fill_placeholders` puts the user's own details back into the saved letter.
 - **Ask Claude.** The extension hands a form's questions over through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
   on that row, and the panel reads them back.

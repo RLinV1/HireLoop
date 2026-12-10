@@ -33,6 +33,7 @@ import { getRequirements, KeyRequirementsCard, type Requirement } from "./key-re
 import { AppliedNote } from "./page-actions";
 import { SentNote } from "./sent-note";
 import { TailorLabel } from "./tailor-label";
+import { WriteLetterButton } from "./write-letter-button";
 import { jobLogo } from "@/lib/job-logo";
 
 /**
@@ -150,7 +151,7 @@ export async function loadJobView(
 }
 
 /** The job's actions, for JobActionBar: Auto Apply where it
- *  can fill the form, Tailor My Resume and Apply Now. What only keeps or sets
+ *  can fill the form, Tailor My Resume, Write Cover Letter and Apply Now. What only keeps or sets
  *  the job aside sits on its card (JobCardActions), after Simplify, so the bar
  *  holds one row beside the tabs.
  *
@@ -178,6 +179,7 @@ export function JobViewActions({ view, job }: { view: JobView; job: JobListing }
           <TailorIcon className="size-4" />
           <TailorLabel jobId={job.id} tailored={tailored} />
         </IntentLink>
+        <WriteLetterButton jobId={job.id} />
       </div>
       {/* One Apply where auto apply can fill the form (Greenhouse for now):
           Auto Apply, with Apply Manually under its arrow

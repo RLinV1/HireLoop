@@ -1,0 +1,210 @@
+"""
+Writing a cover letter, and the library's rows (docs/cover_letters.md).
+
+`generate` is one entry for POST /letters/generate and POST /autofill/cover-letter.
+The applicant's writer setting (Settings > AI Models) picks who writes:
+`local` calls the stack's model now (counted as one `cover_letter` AI use,
+only when it answers); `claude` leaves a `claude_requests` row and a
+`pending` letter that the applicant's own Claude fills over the MCP server
+(`save_claude_letter`). Services flush and never commit; the router commits.
+"""
+
+import datetime
+import logging
+import uuid
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from workit_scout.llm import LLM, ScoutUnavailable
+
+from app.models.ai_settings import AI_Preference
+from app.models.claude_requests import Claude_Request
+from app.models.cover_letters import Cover_Letter
+from app.models.jobs import Job_Post
+from app.models.profiles import Applicant_Profile
+from app.queries import cover_letters as queries
+from app.schemas.auth import AuthenticatedAccount
+from app.schemas.cover_letters import GenerateIn, Letter, LetterJob, LetterReading
+from app.services import autofill as helper
+from app.services import cover_letters as letters
+from app.services import postings
+from app.services.ai_messages import AIMessages
+from app.services.bank import bank_response, load_bank
+from app.services.identity import load_identity
+from app.services.usage import Feature, count_use, uses_left
+
+logger = logging.getLogger(__name__)
+
+AI = AIMessages(
+    spent="You've used today's written cover letters. They reset at midnight UTC.",
+    offline="The AI can't be reached right now. Check that Ollama is running, then try again.",
+    lost="The AI's answer came back in the wrong shape. Try again.",
+)
+# The same cap routers/claude_requests.py puts on forms waiting for Claude.
+MAX_OPEN_REQUESTS = 20
+# A request Claude has not answered in this long is given up (connector WAIT).
+WAIT = datetime.timedelta(hours=24)
+
+
+class LetterError(Exception):
+    """A refusal the router turns into an HTTP error."""
+
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+def _job_view(job: Job_Post | None) -> LetterJob | None:
+    if job is None:
+        return None
+    return LetterJob(id=job.id, company=job.company_name, title=job.title, url=job.apply_url,
+                     logo_url=job.company_logo_url)
+
+
+async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
+    """The `Letter` shape of each row, with its job's company, title, link and logo."""
+    jobs = await queries.jobs_by_id(db, {r.job_id for r in rows if r.job_id})
+    return [
+        Letter(
+            id=r.id, name=r.name, source=r.source, status=r.status, error=r.error, text=r.text, job_id=r.job_id,
+            company=r.company, title=r.title, page_url=r.page_url, filename=r.filename,
+            has_file=bool(r.storage_path), is_default=r.is_default, edited=r.edited,
+            created_at=r.created_at, updated_at=r.updated_at, job=_job_view(jobs.get(r.job_id)),
+        )
+        for r in rows
+    ]
+
+
+async def view(db: AsyncSession, row: Cover_Letter) -> Letter:
+    return (await views(db, [row]))[0]
+
+
+async def expire_pending(db: AsyncSession, applicant_id: uuid.UUID) -> None:
+    """A pending letter whose Claude request is gone (the applicant took the
+    form back, or it passed a day) will never be filled: mark it failed so
+    the screen says so and the applicant can try again."""
+    cutoff = datetime.datetime.now(datetime.UTC) - WAIT
+    await db.execute(
+        update(Cover_Letter)
+        .where(
+            Cover_Letter.applicant_id == applicant_id, Cover_Letter.status == "pending",
+            (Cover_Letter.claude_request_id.is_(None)) | (Cover_Letter.created_at < cutoff),
+        )
+        .values(status="failed", error="Claude didn't write this letter. Ask again.")
+    )
+
+
+async def generate(
+    db: AsyncSession, account: AuthenticatedAccount, body: GenerateIn, llm: LLM
+) -> Cover_Letter:
+    """One new letter for a job. Raises LetterError."""
+    applicant_id = account.id
+    job = None
+    if body.job_id is not None:
+        job = await postings.reachable(db, body.job_id, applicant_id)
+        if job is None:
+            raise LetterError(404, "No such job.")
+    posting = (body.posting or (job.description if job else None) or "").strip()
+    if job is None and not posting:
+        raise LetterError(422, "Send a job or the posting's text.")
+    base = None
+    if body.base_letter_id is not None:
+        base = await queries.get_letter(db, applicant_id, body.base_letter_id)
+        if base is None or base.status != "ready":
+            raise LetterError(404, "No such letter to start from.")
+    company = body.company or (job.company_name if job else None)
+    title = body.title or (job.title if job else None)
+    page_url = body.page_url or (job.apply_url if job else None)
+
+    writer = body.writer
+    if writer is None:
+        pref = await db.get(AI_Preference, applicant_id)
+        writer = pref.writer if pref else "local"
+    if writer == "claude":
+        return await _ask_claude(db, applicant_id, job, posting, company, title, page_url)
+    return await _write_local(db, account, llm, job, posting, company, title, page_url, base, body.notes)
+
+
+async def _write_local(
+    db: AsyncSession, account: AuthenticatedAccount, llm: LLM, job: Job_Post | None, posting: str,
+    company: str | None, title: str | None, page_url: str | None, base: Cover_Letter | None, notes: str | None,
+) -> Cover_Letter:
+    applicant_id = account.id
+    if await uses_left(db, applicant_id, Feature.COVER_LETTER) <= 0:
+        raise LetterError(429, AI.spent)
+    profile = await db.get(Applicant_Profile, applicant_id)
+    facts = helper.facts_text(bank_response(await load_bank(db, applicant_id)), profile.headline if profile else None)
+    messages = letters.letter_prompt(
+        facts, posting, company=company, title=title, base=base.text if base else None, notes=notes)
+    identity = await load_identity(db, account)
+    try:
+        reading = await llm.complete_json(messages, LetterReading, identity=identity, max_tokens=4000)
+    except ScoutUnavailable as exc:
+        raise LetterError(502, AI.failure(exc)) from exc
+    text = letters.fill_placeholders(reading.letter.strip(), identity)
+    if not text:
+        need = "; ".join(m.strip() for m in reading.missing if m.strip())
+        raise LetterError(502, "The AI could not write a letter from what your experience bank holds."
+                          + (f" It needs: {need}." if need else ""))
+    await count_use(db, applicant_id, Feature.COVER_LETTER)
+    row = Cover_Letter(
+        id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(company, title), source="ollama",
+        job_id=job.id if job else None, company=company, title=title, page_url=page_url, text=text,
+        status="ready",
+    )
+    db.add(row)
+    await db.flush()
+    return row
+
+
+async def _ask_claude(
+    db: AsyncSession, applicant_id: uuid.UUID, job: Job_Post | None, posting: str,
+    company: str | None, title: str | None, page_url: str | None,
+) -> Cover_Letter:
+    since = datetime.datetime.now(datetime.UTC) - WAIT
+    await db.execute(delete(Claude_Request).where(
+        Claude_Request.applicant_id == applicant_id, Claude_Request.created_at < since))
+    await expire_pending(db, applicant_id)
+    waiting = await db.scalar(select(func.count()).select_from(Claude_Request).where(
+        Claude_Request.applicant_id == applicant_id, Claude_Request.answered_at.is_(None)))
+    if waiting >= MAX_OPEN_REQUESTS:
+        raise LetterError(429, f"{MAX_OPEN_REQUESTS} forms already wait for Claude. Ask Claude to answer them, "
+                               "or wait a day.")
+    request = Claude_Request(
+        id=uuid.uuid4(), applicant_id=applicant_id, page_url=page_url or "", company=company, title=title,
+        posting=posting, questions=[], answers={}, wants_cover_letter=True,
+    )
+    db.add(request)
+    await db.flush()
+    row = Cover_Letter(
+        id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(company, title), source="claude",
+        job_id=job.id if job else None, company=company, title=title, page_url=page_url or None, text="",
+        status="pending", claude_request_id=request.id,
+    )
+    db.add(row)
+    await db.flush()
+    return row
+
+
+async def save_claude_letter(db: AsyncSession, applicant_id: uuid.UUID, request: Claude_Request) -> Cover_Letter:
+    """The MCP tool `save_cover_letter` also lands the letter in the library:
+    one row per request. A pending row made by `generate` is filled; a form
+    sent from the extension's Ask Claude gets a new row, linked to the listed
+    posting at its page address when there is one."""
+    text = (request.cover_letter or "").strip()
+    row = await queries.by_request(db, applicant_id, request.id)
+    if row is None:
+        job_id = None
+        if request.page_url:
+            job_id = await db.scalar(select(Job_Post.id).where(
+                Job_Post.apply_url == request.page_url, postings.LISTED))
+        row = Cover_Letter(
+            id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(request.company, request.title),
+            source="claude", job_id=job_id, company=request.company, title=request.title,
+            page_url=request.page_url or None, claude_request_id=request.id,
+        )
+        db.add(row)
+    row.text, row.status, row.error, row.edited = text, "ready", None, False
+    await db.flush()
+    return row

@@ -154,7 +154,13 @@ An upload's own page. Back, then the editor's title row: the file name (renamed 
 
 ### Cover Letters
 
-Lists the cover letters HireLoop wrote as written answers, in the Resumes table's frame: Job, Status, Date Written, Copy, with a search. A row opens the letter read-only in a dialog with Copy and Open Application. Uploading letters and writing one in the app are designed in `../../docs/cover_letters.md` and not built.
+Two parts, read in parallel (`cover-letters/page.tsx`) and failed apart: if one read fails that part shows Try Again and the other still draws.
+
+- **The library** (`letter-library.tsx`, calls in `lib/letter-actions.ts`, rules in `lib/letters.ts`; API `/applicants/{id}/letters`). Header actions: **Upload** (.pdf, .docx, .txt), **New Letter** (type or paste, kept as Your Own) and **Write for a Job**. Filter: All, Uploaded, Written by HireLoop (Local Model or Your Claude), Your Own; plus a search. A row opens `LetterDialog`: view, **Edit** (name and text), **Set as Default**, **Copy**, **Delete** (asks first) and Download as PDF, Word, Text, or Original File (uploads only). Downloads go through a server action as base64 into `saveFile`.
+- **Write for a Job** (`write-letter-dialog.tsx`): pick a saved or applied job (`listLetterJobs`, the tracker's own read), or paste a company, title and posting text; pick the writer (Local Model or My Claude, starting as Settings > AI Models says) and optionally a letter to start from. A local model answers with the letter; My Claude makes a **pending** letter.
+- **Pending and failed.** A pending letter shows "Waiting for your Claude. Open Claude and run 'Answer my HireLoop questions'." and, while any letter is pending, the list reads again every 4 seconds (`POLL_MS`). A failed letter shows the API's error. Neither can be edited or downloaded. If a refresh fails the list keeps what it had and the notice says it could not refresh.
+- **Written Answers** (`cover-letters.tsx`) is the older list under the library: the cover letters HireLoop wrote as written answers on applications, in the Resumes table's frame (Job, Status, Date Written, Copy), with a search. A row opens the letter read-only with Copy and Open Application.
+- **A job page's Write Cover Letter** (`jobs/[jobId]/write-letter-button.tsx`) calls generate with the job's id and the user's own writer setting, then a toast offers View, which opens `/cover-letters?letter=<id>` (the page opens that letter on arrival).
 
 ## Resume editor (`/resumes/[resumeId]`)
 

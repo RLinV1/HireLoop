@@ -266,6 +266,26 @@ const POPUP_ONLY = new Set([
   "atsScore",
 ]);
 
+const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
+
+/** The query for a cover letter lookup: what the page says about the job. */
+function letterQuery(message) {
+  const q = new URLSearchParams();
+  q.set("page_url", String(message.pageUrl || "").slice(0, 2000));
+  if (message.company) q.set("company", String(message.company).slice(0, 300));
+  if (message.title) q.set("title", String(message.title).slice(0, 300));
+  return q.toString();
+}
+
+/** One format of a saved cover letter, as base64 for the content script to attach. */
+async function coverLetterFile(message) {
+  if (!REQUEST_ID.test(String(message.id || ""))) throw new ApiError("Not a letter id.", 0);
+  if (!LETTER_FORMATS.has(message.format)) throw new ApiError("Not a letter format.", 0);
+  const res = await api(`/autofill/cover-letter/${message.id}/file?format=${message.format}`, { accept: "bytes" });
+  const type = (res.headers.get("content-type") || "").split(";")[0];
+  return { type, base64: toBase64(await res.arrayBuffer()) };
+}
+
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requestPath(id) {
@@ -384,6 +404,20 @@ async function handle(message, sender) {
           })),
         },
       });
+    case "coverLetter":
+      return api(`/autofill/cover-letter?${letterQuery(message)}`);
+    case "coverLetterWrite":
+      return api("/autofill/cover-letter", {
+        method: "POST",
+        body: {
+          page_url: String(message.pageUrl || "").slice(0, 2000),
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          posting: String(message.posting || "").slice(0, 60000),
+        },
+      });
+    case "coverLetterFile":
+      return coverLetterFile(message);
     case "claudeAnswers":
       return api(requestPath(message.id));
     case "claudeCancel":

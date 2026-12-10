@@ -32,6 +32,8 @@ class Feature(StrEnum):
     ASSISTANT = "assistant"
     # The browser form helper's drafted answers (routers/autofill.py).
     AUTOFILL = "autofill"
+    # A cover letter the stack's local model writes (services/letter_writer.py).
+    COVER_LETTER = "cover_letter"
 
 
 def _today() -> datetime.date:
