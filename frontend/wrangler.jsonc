@@ -1,0 +1,44 @@
+// The app's Worker (KAN-294, ADR 0004). `opennextjs-cloudflare build` writes
+// .open-next/; `opennextjs-cloudflare deploy` uploads it with this config.
+// account_id is left out on purpose: CI passes CLOUDFLARE_ACCOUNT_ID.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "workit-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Minify the script wrangler uploads (KAN-782, 2026-11-10). OpenNext's own
+  // output is minified, but wrangler bundles it again and, without this, writes
+  // it out unminified: 22.5 MB, against 15.5 MB with it (frontend/CLAUDE.md,
+  // Deployment, "The Worker's size is its cold start"). A new copy of the
+  // Worker parses the whole script before it answers, and on workitjobs.ai
+  // about half of the requests a second apart met a new copy and took 0.75 to
+  // 1.35 s, against 0.06 s. Function names are kept (wrangler's keep_names).
+  "minify": true,
+  // Workers Logs: without it a failed request leaves no trace to read
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      // OpenNext's self-reference binding; the service must match "name".
+      // See https://opennext.js.org/cloudflare/caching
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "workit-web",
+    },
+  ],
+  "routes": [{ "pattern": "workitjobs.ai", "custom_domain": true }],
+  // Served on the custom domain only. The account has no workers.dev
+  // subdomain yet, and the CI token cannot read one.
+  "workers_dev": false,
+  // Server-only and not secret. NEXT_PUBLIC_* do not belong here: Next
+  // inlines them at build time, so they must be set where the build runs.
+  "vars": {
+    "API_URL": "https://api.workitjobs.ai",
+    // Google sign-in's own callback (docs/auth.md). Its secret,
+    // GOOGLE_CLIENT_SECRET, is a Worker secret.
+    "GOOGLE_CLIENT_ID": "1030955690819-dva3oj360k372qmk3g4kvpmo9ooslcks.apps.googleusercontent.com",
+  },
+}

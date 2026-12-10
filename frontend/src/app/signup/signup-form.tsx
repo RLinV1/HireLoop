@@ -1,0 +1,265 @@
+/*
+/signup
+different form for applicant, company, and company_membership sign up
+*/
+"use client";
+
+import { BuildingOfficeIcon, UserPlusIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
+import { useActionState, useState } from "react";
+
+import { AuthSubmit } from "@/components/auth-submit";
+import { AccountTypeSwitcher, type AccountTypeValue } from "@/components/account-type-switcher";
+import { CompanyFields } from "@/components/company-fields";
+import { SoonBadge } from "@/components/auth-alternatives";
+import { ToggleGroup, ToggleGroupItem } from "@/components/shadcn/toggle-group";
+import { TextField } from "@/components/ui/text-field";
+import { cn } from "@/lib/cn";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-rules";
+import { Turnstile } from "@/components/turnstile";
+
+import { createAccount, type SignupState } from "./actions";
+
+const INITIAL_STATE: SignupState = {
+  error: null,
+  firstName: "",
+  lastName: "",
+  email: "",
+  companyName: "",
+  websiteUrl: "",
+  contactEmail: "",
+  contactPhone: "",
+};
+
+/**
+ * The two doors behind the Company tab. Only "create" has a form so far, so
+ * "join" is drawn disabled and marked Soon rather than offered as an equal
+ * choice that leads nowhere. Building2 is the company glyph the company shell
+ * uses. UserRoundPlus is you joining a team; UsersRound already means
+ * Applicants in the company shell.
+ */
+const COMPANY_PATHS = [
+  {
+    value: "create",
+    label: "Create Company",
+    hint: "Set up a new company page",
+    icon: BuildingOfficeIcon,
+  },
+  {
+    value: "join",
+    label: "Join a Company",
+    hint: "Join your team on WorkIt",
+    icon: UserPlusIcon,
+  },
+] as const;
+
+type CompanyPath = (typeof COMPANY_PATHS)[number]["value"];
+
+/** Caption over each group of the company form — same type as "Or continue with". */
+const SECTION = "text-caption text-ink-muted uppercase";
+
+/**
+ * The interactive half of /signup — logo and heading stay server-rendered in
+ * page.tsx. The account-type switcher lives here rather than there because
+ * the fields below it depend on its value: Applicant goes straight to the
+ * form, Company opens on Create with its fields already showing (Join is
+ * disabled until it has a form). useActionState needs a Client Component
+ * anyway.
+ *
+ * The switcher still sits outside <form> and reaches it through its hidden
+ * input's `form` attribute, same as on /login.
+ */
+export function SignupForm({ formId }: { formId: string }) {
+  const [state, formAction, pending] = useActionState(createAccount, INITIAL_STATE);
+
+  const [accountType, setAccountType] = useState<AccountTypeValue>("applicant");
+  const [companyPath, setCompanyPath] = useState<CompanyPath | null>("create");
+  // Controlled, unlike the text fields: React's post-action form reset only
+  // clears uncontrolled inputs, so a picked size survives a failed submit
+  // without a round-trip through SignupState.
+  const [companySize, setCompanySize] = useState("");
+  const [sizeAttempted, setSizeAttempted] = useState(false);
+
+  // Controlled, so a failed submit (a taken email) keeps what was typed:
+  // React resets a form's uncontrolled fields after the action, and a
+  // password is never echoed back from the server.
+  const [password, setPassword] = useState("");
+
+  const isCompany = accountType === "company";
+  const showForm = !isCompany || companyPath === "create";
+
+  return (
+    <>
+      <AccountTypeSwitcher form={formId} value={accountType} onValueChange={setAccountType} />
+
+      {isCompany && (
+        <ToggleGroup
+          value={companyPath ? [companyPath] : []}
+          /* Same rule as the account switcher: re-pressing the chosen tile
+           * would empty the group, so an empty change is dropped. */
+          onValueChange={([next]) => {
+            if (next) setCompanyPath(next as CompanyPath);
+          }}
+          aria-label="Create or Join a Company"
+          /* One column at every width: in the 360px card (AuthCard) a
+           * half-width tile wrapped each label onto two lines and pushed
+           * Join's Soon pill out past its edge. */
+          className="mt-2.5 grid w-full grid-cols-1 gap-2.5"
+        >
+          {COMPANY_PATHS.map(({ value, label, hint, icon: Icon }) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              disabled={value === "join"}
+              /* A tile, not a segment: it is a choice between two flows, and
+               * the hint line says what each one leads to. Pressed state uses
+               * the switcher's brand tint so the two controls read as one
+               * family. Disabled dims the tile's icon, label and hint but not
+               * its Soon pill, so the pill reads the same as the one on the
+               * divider below; disabled:opacity-100 cancels the vendored
+               * toggle's whole-tile disabled:opacity-50. */
+              className="rounded-control border-border-surface text-ink-muted hover:bg-hover hover:text-ink aria-pressed:border-brand aria-pressed:bg-brand-tint aria-pressed:text-brand-ink flex h-auto flex-col items-start gap-0.5 border px-3.5 py-2.5 text-left whitespace-normal disabled:opacity-100"
+            >
+              <span className="text-label flex items-center gap-2">
+                <Icon aria-hidden className="size-4 group-disabled/toggle:opacity-50" />
+                <span className="group-disabled/toggle:opacity-50">{label}</span>
+                {value === "join" && <SoonBadge />}
+              </span>
+              <span className="text-note text-ink-meta font-normal group-disabled/toggle:opacity-50">
+                {hint}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+
+      {showForm && (
+        <form
+          id={formId}
+          action={formAction}
+          onSubmit={(event) => {
+            // The size picker is a button, not a <select>, so the browser's
+            // own required check never sees it — this is that check.
+            if (isCompany && !companySize) {
+              event.preventDefault();
+              setSizeAttempted(true);
+            }
+          }}
+          className="mt-5 flex flex-col"
+        >
+          <div className="auth-rows flex flex-col gap-2.5">
+            {isCompany && (
+              <>
+                <CompanyFields
+                  defaults={{
+                    companyName: state.companyName,
+                    websiteUrl: state.websiteUrl,
+                    contactEmail: state.contactEmail,
+                    contactPhone: state.contactPhone,
+                  }}
+                  companySize={companySize}
+                  onCompanySizeChange={(next) => {
+                    setCompanySize(next);
+                    setSizeAttempted(false);
+                  }}
+                  sizeAttempted={sizeAttempted}
+                />
+
+                {/* The fields below are the same as an applicant's, but they
+                    describe the company's owner — the person signing in. */}
+                <p className={cn(SECTION, "mt-2")}>Owner Account</p>
+              </>
+            )}
+
+            {/* SIGN-UP ASKS THE MINIMUM (KAN-372): a name, an email and a
+                password. Middle Name and Confirm Password went: a middle name
+                is added in Settings' Personal Details, and sign-up signs the
+                student in at once, so a mistyped password is changed in
+                Settings' Sign-In & Security. Everything else waits for the
+                onboarding step that needs it. */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <TextField
+                id="first-name"
+                name="firstName"
+                type="text"
+                label="First Name"
+                autoComplete="given-name"
+                maxLength={100}
+                required
+                defaultValue={state.firstName}
+              />
+
+              <TextField
+                id="last-name"
+                name="lastName"
+                type="text"
+                label="Last Name"
+                autoComplete="family-name"
+                maxLength={100}
+                required
+                defaultValue={state.lastName}
+              />
+            </div>
+
+            <TextField
+              id="email"
+              name="email"
+              type="email"
+              /* On the company path this is the owner's own sign-in, which is
+               * not necessarily the company's public contact address above. */
+              label={isCompany ? "Sign-In Email" : "Email Address"}
+              autoComplete="email"
+              maxLength={100}
+              required
+              defaultValue={state.email}
+            />
+
+            {/* No maxLength: the API sets none, and a 20-character cap here
+                cut a pasted password short without a word. */}
+            <div className="flex flex-col gap-1">
+              <TextField
+                id="password"
+                name="password"
+                type="password"
+                label="Password"
+                autoComplete="new-password"
+                required
+                minLength={PASSWORD_MIN_LENGTH}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-describedby="password-hint"
+              />
+              <p id="password-hint" className="text-note text-ink-meta">
+                At least {PASSWORD_MIN_LENGTH} characters
+              </p>
+            </div>
+          </div>
+
+          <Turnstile form={formId} resetKey={state} />
+
+          {/* Same banner as /login's. It names no single field, so it marks
+              none; the field-level messages above do that. */}
+          {state.error && (
+            <p
+              id="signup-error"
+              role="alert"
+              className="text-label text-danger bg-danger-tint rounded-control mt-2.5 flex items-start gap-2 px-3 py-2"
+            >
+              <WarningCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
+              {state.error}
+            </p>
+          )}
+
+          <AuthSubmit pending={pending} className="mt-4">
+            {pending
+              ? isCompany
+                ? "Creating Company…"
+                : "Creating Account…"
+              : isCompany
+                ? "Create Company"
+                : "Create Account"}
+          </AuthSubmit>
+        </form>
+      )}
+    </>
+  );
+}

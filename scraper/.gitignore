@@ -1,0 +1,15 @@
+# The rendered page is generated from jobs.json on every run, so it is output, not
+# source. Python caches and .venv are already ignored by the repo root's .gitignore
+# (unanchored, so they match here too) -- do not repeat them.
+internships.html
+# The store. Each machine that runs the scraper keeps its own; at a few megabytes a
+# run it was too heavy to commit for a tool few people on the team run.
+jobs.json
+# The Jobs feed the backend serves, written beside the page from the same roles.
+feed.json
+# Why each stored posting is not in the feed, beside it (`feed.closings`).
+closings.json
+# Each provider's share of the last live run (`__main__.write_metrics`).
+metrics.json
+# On-demand board discovery evidence and validation results.
+discovery-report.json

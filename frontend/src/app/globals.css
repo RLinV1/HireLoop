@@ -1,0 +1,301 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* WorkIt's design tokens, shared with WorkIt Auto Apply's window (../shared-ui/CLAUDE.md). */
+@import "../shared-ui/tokens.css";
+@import "../shared-ui/shadcn-roles.css";
+@import "../shared-ui/base.css";
+
+/*
+ * The landing page's colour scale (app/(landing)/, the page at /). The page
+ * came from the team's marketing site, whose components are written against
+ * a numbered blue scale (brand-50 to brand-950). This is the same scale in
+ * WorkIt's violet, so those components keep their exact classes and only the
+ * colour changes. Steps the app already has point at its tokens; 300, 400,
+ * 500, 900 and 950 are new steps on the same hue. App screens never use
+ * these, and they have no /design-kit row.
+ *   - landing-brand-50 to 400: fills and tints. Text on them is
+ *     landing-brand-950, never white (white fails contrast).
+ *   - landing-brand-700 and up: text-level accents on a light background.
+ */
+@theme static {
+  --color-landing-brand-50: var(--color-rail);
+  --color-landing-brand-100: var(--color-brand-tint);
+  --color-landing-brand-200: var(--color-brand-pale);
+  --color-landing-brand-300: #c2adf7;
+  --color-landing-brand-400: #a084ee;
+  --color-landing-brand-500: #8460e3;
+  --color-landing-brand-600: var(--color-brand);
+  --color-landing-brand-700: var(--color-brand-hover);
+  --color-landing-brand-800: var(--color-brand-active);
+  --color-landing-brand-900: #3a1e7c;
+  --color-landing-brand-950: #22114b;
+}
+
+/* Scout opening and closing beside a seeker page ((seeker)/layout.tsx,
+ * components/scout/scout-panel.tsx). The page lays itself out once at its new
+ * width, then settles into it: 32px from where it was coming from, fading up
+ * from 40%. The room appears and goes back at once, so neither direction
+ * waits: closing, the panel slides out over the page's edge as it widens. */
+[data-scout-row]:has(> [data-scout="open"]) [data-scout-page] {
+  animation: scout-page-in 340ms var(--ease-glide) both;
+}
+
+[data-scout-row]:has(> [data-scout="closed"]) [data-scout-page] {
+  animation: scout-page-out 340ms var(--ease-glide) both;
+}
+
+@keyframes scout-page-in {
+  from {
+    opacity: 0.4;
+    translate: 32px 0;
+  }
+}
+
+@keyframes scout-page-out {
+  from {
+    opacity: 0.4;
+    translate: -32px 0;
+  }
+}
+
+/* View transitions -----------------------------------------------------
+ * Pages and views change through React's <ViewTransition>, which Next 16
+ * runs on every navigation (frontend/docs/motion.md). Each one names a
+ * class below for its enter and exit.
+ *
+ * THE ROOT'S OWN CROSSFADE IS OFF. Everything not wrapped in a
+ * <ViewTransition> (the panel, the bar) then updates live instead of as a
+ * fading snapshot, which is what lets the sidebar's highlight glide on its
+ * own CSS while a page changes beside it, rather than ghosting at both its
+ * old and new rows. The overlay also lets clicks through, so a click during
+ * a transition is not lost. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* Between sections: the old page fades out fast, so it never competes, and
+ * the new one rises 8px and fades in just after it. */
+::view-transition-old(.page-exit) {
+  animation: 120ms var(--ease-exit) both vt-fade-out;
+}
+
+::view-transition-new(.page-enter) {
+  animation: 280ms var(--ease-glide) 60ms both vt-rise-in;
+}
+
+/* The same place with new content: a view switched, a filter changed. The
+ * same handoff, shorter and smaller, since nothing went anywhere, and the new
+ * content starts on the first frame rather than waiting out the old: a
+ * switch the user just made should answer at once. */
+::view-transition-old(.swap-exit) {
+  animation: 90ms var(--ease-exit) both vt-fade-out;
+}
+
+::view-transition-new(.swap-enter) {
+  animation: 220ms var(--ease-glide) both vt-rise-in-small;
+}
+
+/* The Calendar stepping through time: the old span leaves the way it was
+ * pushed and the new one comes in from the side you went. 24px is enough to
+ * say which way without making anyone track a moving grid. */
+::view-transition-old(.step-forward) {
+  animation: 160ms var(--ease-exit) both vt-out-left;
+}
+
+::view-transition-new(.step-forward) {
+  animation: 300ms var(--ease-glide) both vt-in-right;
+}
+
+::view-transition-old(.step-back) {
+  animation: 160ms var(--ease-exit) both vt-out-right;
+}
+
+::view-transition-new(.step-back) {
+  animation: 300ms var(--ease-glide) both vt-in-left;
+}
+
+/* An item of a list that was sorted or filtered, moving to its new place:
+ * it glides there on the app's glide rather than jumping. Old and new are
+ * the same content, so the snapshot only travels. */
+::view-transition-group(.reflow) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-glide);
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes vt-rise-in-small {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes vt-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes vt-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes vt-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes vt-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+/* Reduced motion: nothing travels, nothing fades in over time. Every
+ * transition and animation in the app completes at once, view transitions
+ * included, so a page swaps the way the browser swaps it by default. One
+ * rule here rather than a motion-reduce: on each component, so a new
+ * animation cannot forget it. 1ms rather than 0, so libraries that wait for
+ * an animation's end (Base UI's dialogs) still hear it. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* The mockup defines a light theme only. No dark palette is declared here on
+ * purpose: guessing one would bake in colors nobody designed. */
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: var(--font-weight-normal);
+}
+
+/* NO SCROLL BOUNCES: in ../shared-ui/base.css (2026-12-03), so WorkIt Auto
+ * Apply's window has them too. */
+
+/* The canvas — the strip a rubber-band scroll exposes past the top or bottom of
+ * the document — is painted by <body>, and <body> is in the root layout, above
+ * both shells. So it cannot inherit the page colour a shell sets on itself, and
+ * this rule is the only way it learns which shell it is holding.
+ *
+ * The design kit grounds on --color-app, the same #fcfcfc as the canvas, so
+ * the default above is already right for it. The two
+ * signed-in shells are the ones that diverge: they paint their pages with
+ * --background, which is white, while the canvas underneath stayed grey.
+ * Rubber-band a trackpad there and a grey band opened up — under the bar going
+ * up, past the last row going down — for as long as the bounce lasted. Each
+ * shell sets data-shell, and this rule matches either.
+ *
+ * :has() rather than a class on <body> because a nested layout cannot reach the
+ * root layout's <body>; the shell announces itself and the canvas reads it.
+ *
+ * The bounce itself is off (below), so this is only for what a browser still
+ * shows past the end. */
+body:has([data-shell]) {
+  background: var(--color-panel);
+}
+
+/* Both shells' pages are --color-app (app/(seeker)/layout.tsx,
+ * app/company/layout.tsx). */
+body:has([data-shell="seeker"]),
+body:has([data-shell="company"]) {
+  background: var(--color-app);
+}
+
+/* The marketing pages' headline face, Plus Jakarta Sans (app/fonts.ts):
+ * on their h1 to h3 by landing.css, and on a display line that is no
+ * heading by this class. The face's variable is set only on the layouts
+ * that load it (the marketing pages, the design kit), so it is read here,
+ * on the element, and not in @theme, where :root would resolve it to
+ * nothing; anywhere else it falls back to Inter. */
+@utility font-display {
+  font-family: var(--font-jakarta-sans, var(--font-sans)), system-ui, sans-serif;
+}
+
+/* EVERY SCROLLBAR IS ONE THIN THUMB ON NO TRACK, shown only while the pointer
+ * is over what it scrolls (2026-11-02). macOS's own bar grew a grey rail over
+ * the job list's rows when the pointer reached it, and Windows and Linux kept
+ * a 15px gutter (KAN-173). A fixed width here replaces both: 8px of room, a 4px
+ * thumb (the 2px border, clipped). Never set `scrollbar-width` or
+ * `scrollbar-color` on an element to restyle it: Chrome then ignores these
+ * rules there. `none` is fine, and hides the bar. Touch screens keep their own
+ * bars. The bar takes room now, so the page keeps its 8px whether or not it
+ * scrolls (`scrollbar-gutter` on the shell's <main>), or pages jump sideways. */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+  }
+
+  :hover::-webkit-scrollbar-thumb {
+    background-color: var(--color-ink-faint);
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--color-ink-muted);
+  }
+}
+
+/* Firefox has none of the above. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-faint) transparent;
+  }
+}

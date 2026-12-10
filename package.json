@@ -1,0 +1,24 @@
+{
+  "name": "workit-repo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix frontend run start",
+    "lint": "npm --prefix frontend run lint",
+    "lint:fix": "npm --prefix frontend run lint:fix",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "format": "npm --prefix frontend run format",
+    "format:check": "npm --prefix frontend run format:check",
+    "clean": "npm --prefix frontend run clean",
+    "favicon": "npm --prefix frontend run favicon",
+    "worktree": "npm --prefix frontend run worktree --",
+    "env": "npm --prefix frontend run env",
+    "cf:build": "npm --prefix frontend run cf:build",
+    "cf:preview": "npm --prefix frontend run cf:preview",
+    "cf:deploy": "npm --prefix frontend run cf:deploy",
+    "install:frontend": "npm --prefix frontend install"
+  }
+}

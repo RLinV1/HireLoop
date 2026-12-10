@@ -1,0 +1,106 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies. Unanchored on purpose: these live inside each workspace folder
+# (frontend/node_modules, backend/.venv), not at the repo root, so a leading
+# slash would match nothing.
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Python virtualenvs and bytecode. Same reasoning as node_modules above: these
+# live inside backend/, not at the repo root, so no leading slash.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# testing
+coverage/
+
+# next.js
+.next/
+out/
+
+# OpenNext and Wrangler build output (frontend/, KAN-294). Unanchored, as above.
+.open-next/
+.wrangler/
+
+# production
+build/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+# Written into scraper/ and scout/ when the backend builds them as path
+# dependencies (uv sync); build output, never source.
+*.egg-info/
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+# ...but the template must be committed, or a fresh clone has nothing to copy.
+# `.env.example` at the root is that template, and `.env` beside it is what the
+# backend reads (see backend/CLAUDE.md). Without this negation the rule above
+# would swallow the template silently.
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# python
+__pycache__/
+*.py[cod]
+
+# Sample resumes for manual upload testing. Real people's resumes — never
+# commit them. backend/tests/fixtures/ holds the redacted text the tests use.
+frontend/public/resumes/
+
+# claude skill reports
+claudeskill_reports/
+
+# Agent-generated design specs and implementation plans: local scratch, not
+# project documentation. frontend/docs/backend-integration.md and
+# frontend/docs/shadcn.md are the real docs.
+docs/superpowers/
+
+# Tectonic and its warm package cache (KAN-204), built by
+# backend/scripts/fetch_tectonic.py, never committed
+backend/vendor/
+
+# Superset: the Run button's PID, read by teardown
+.superset/run.pid
+.superset/config.local.json
+
+# Fix briefs written by backend app.scripts.fill_report (KAN-369): reports stay out of git.
+backend/fill-reports/
+
+# The Chrome Web Store package (autofiller_extension/store/build.mjs, KAN-463).
+autofiller_extension/.store-build/
+
+# The resume reading score (KAN-900, backend app.scripts.reading_score): the
+# model's saved replies, and real resumes with their answer keys. Real
+# people's resumes are never committed.
+backend/.reading_cache/
+backend/reading_set_private/

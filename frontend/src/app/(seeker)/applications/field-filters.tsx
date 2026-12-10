@@ -1,0 +1,189 @@
+"use client";
+
+import { useState } from "react";
+
+import { AllFiltersBody, AllFiltersDialog, FilterSection } from "@/components/all-filters-dialog";
+import { JobTypeIcon, workStyleIcon } from "@/components/icons";
+import { type FacetOption, type Glyph } from "@/components/field-facet";
+import { OptionChip as Chip } from "@/components/filter-controls";
+
+import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, STAGE_ORDER, type StageKey } from "../stage-colors";
+import { StatusIcon } from "./icons";
+import {
+  filterApplications,
+  NO_FILTERS,
+  type Filterable,
+  type FilterKey,
+  type Filters,
+} from "./query";
+
+/**
+ * The Applications filters (KAN-282), laid out as the Jobs page lays out its
+ * own (jobs/filters.tsx, jobs/all-filters.tsx): a row of dropdowns, Status
+ * then one per field, then All Filters, a panel with every one of them.
+ *
+ * A DROPDOWN looks like a Jobs page facet: a small secondary button with the
+ * field's glyph (the one its list cell draws; Status's own), its label and
+ * a chevron, taking the brand tint while it holds a pick and is closed. Its
+ * list is checkbox rows (ui/check-row.tsx), and a pick leaves it open for
+ * the next. Status lists the four stages, each with its stage's glyph in
+ * the stage's colour; the fields list every value the tracked applications
+ * hold. Status was a row of chips until the row was rebuilt as dropdowns
+ * (asked for 2026-10-19).
+ *
+ * NO COMPANY FILTER (2026-12-03, the user's call): the search matches the
+ * company, word by word ("stripe intern"), so a dropdown of every company
+ * said it twice. An old ?company= link becomes that search (./query.ts).
+ *
+ * ALL FILTERS holds Status and every field, each a section of option chips
+ * under its glyph. As on the Jobs page,
+ * the picks are a draft until "Show 12 Applications", which counts the
+ * draft in the browser (the bar holds what each tracked application is
+ * filtered on), and closing without it drops the draft.
+ *
+ * Either way the picks become the URL (./query.ts) and the server filters on
+ * them; the bar shows them at once meanwhile (`apply` in ./filter-bar.tsx).
+ */
+
+export type Picks = { stages: StageKey[]; filters: Filters };
+
+/** Each field's glyph: the one its list cell draws. Workplace's is the
+ *  Jobs page's Workplace glyph. */
+export const FIELD_ICON: Record<FilterKey, Glyph> = {
+  track: JobTypeIcon,
+  workModel: workStyleIcon("On-Site"),
+};
+
+/** Status's options: each stage with its glyph in its own colour, as the
+ *  stage chips did (KAN-256) (the text colour that reads on its tint clears 3:1
+ *  on white too). */
+export const STATUS_OPTIONS: FacetOption[] = STAGE_ORDER.map((stage) => ({
+  value: stage,
+  label: STAGE_LABEL[stage],
+  Icon: STAGE_ICON[stage],
+  iconClassName: STAGE_COLOR[stage].onTint,
+}));
+
+/** The panel with every field, as a Dialog; its body mounts only while it is
+ *  open, so each opening starts from the picks the URL holds. */
+export function AllFiltersPanel({
+  open,
+  onOpenChange,
+  picks,
+  apps,
+  q,
+  options,
+  onApply,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  picks: Picks;
+  /** Every tracked application, for the draft's count. */
+  apps: Filterable[];
+  /** The search, which the count respects as the list does. */
+  q: string;
+  options: Filters;
+  onApply: (picks: Picks) => void;
+}) {
+  return (
+    <AllFiltersDialog open={open} onOpenChange={onOpenChange}>
+      <PanelBody
+        picks={picks}
+        apps={apps}
+        q={q}
+        options={options}
+        onApply={(next) => {
+          onApply(next);
+          onOpenChange(false);
+        }}
+      />
+    </AllFiltersDialog>
+  );
+}
+
+function PanelBody({
+  picks,
+  apps,
+  q,
+  options,
+  onApply,
+}: {
+  picks: Picks;
+  apps: Filterable[];
+  q: string;
+  options: Filters;
+  onApply: (picks: Picks) => void;
+}) {
+  const [draft, setDraft] = useState(picks);
+  const count = filterApplications(apps, { ...draft, q }).length;
+
+  const setField = (key: FilterKey, values: string[]) =>
+    setDraft((d) => ({ ...d, filters: { ...d.filters, [key]: values } }));
+  const toggle = (key: FilterKey, value: string) => {
+    const values = draft.filters[key];
+    // In the options' order, whatever order they were ticked in.
+    const next = values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+    setField(
+      key,
+      options[key].filter((v) => next.includes(v)),
+    );
+  };
+  const toggleStage = (stage: StageKey) =>
+    setDraft((d) => ({
+      ...d,
+      stages: STAGE_ORDER.filter((s) =>
+        s === stage ? !d.stages.includes(s) : d.stages.includes(s),
+      ),
+    }));
+
+  return (
+    <AllFiltersBody
+      onClear={() => setDraft({ stages: [], filters: NO_FILTERS })}
+      onShow={() => onApply(draft)}
+      showLabel={`Show ${count} ${count === 1 ? "Application" : "Applications"}`}
+    >
+      <FilterSection Icon={StatusIcon} label="Status" first>
+        {STAGE_ORDER.map((stage) => (
+          <Chip
+            key={stage}
+            Icon={STAGE_ICON[stage]}
+            iconClassName={STAGE_COLOR[stage].onTint}
+            pressed={draft.stages.includes(stage)}
+            onClick={() => toggleStage(stage)}
+          >
+            {STAGE_LABEL[stage]}
+          </Chip>
+        ))}
+      </FilterSection>
+
+      <div className="grid gap-x-6 sm:grid-cols-2">
+        {chipSection("track", "Job Type")}
+        {chipSection("workModel", "Workplace")}
+      </div>
+    </AllFiltersBody>
+  );
+
+  /** A field whose values are few enough to show as chips. A function, not
+   *  a component: one defined in here would remount on every pick and drop
+   *  the pressed chip's focus. */
+  function chipSection(field: FilterKey, label: string) {
+    return (
+      <FilterSection Icon={FIELD_ICON[field]} label={label}>
+        {options[field].length === 0 ? (
+          <p className="text-note text-ink-meta">None of your applications says.</p>
+        ) : (
+          options[field].map((value) => (
+            <Chip
+              key={value}
+              Icon={field === "workModel" ? workStyleIcon(value) : undefined}
+              pressed={draft.filters[field].includes(value)}
+              onClick={() => toggle(field, value)}
+            >
+              {value}
+            </Chip>
+          ))
+        )}
+      </FilterSection>
+    );
+  }
+}
