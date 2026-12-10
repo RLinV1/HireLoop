@@ -299,7 +299,8 @@ alone is January of it and marked `year_only`.
   Cambridge, MA" keeps "Technology" with the place.
 - `_is_header_line` needs an uppercase start, so lowercase company names (eBay)
   are missed as the second or later entry.
-- Single-column assumption: multi-column PDFs may interleave.
+- Three columns, or a sidebar with no heading of its own, read across the page as before
+  (`pdf_columns.by_columns` splits two columns only).
 - No OCR: scanned images give no text.
 - A PDF edited in a PDF editor reads out of order in plain mode (edited lines sit
   at the end of the content stream). Signs: an empty label or "•" line and lines
@@ -385,6 +386,24 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
 - **`extract_pdf_text`** uses pypdf in two modes: layout (glyph positions) and
   plain (content-stream order). It picks the winner by comparing section header
   counts, with a median-words-per-line guard against fragmented output.
+- **Two columns are read one after the other** (`services/pdf_columns.py`).
+  Layout mode reads straight across, so a sidebar's lines joined the main
+  column's ("Mercia Digital   Leeds, UK   SKILLS") and plain mode, which kept
+  the columns apart, lost the gap that tells a location from a name. `by_columns`
+  finds the gutter in the layout text itself: the widest run of grid columns that
+  at most a quarter of the lines cross, narrowed to the columns the fewest cross
+  (a right-aligned date reaches into the rest). It splits only when four lines
+  hold text on both sides, each side holds four lines and a section heading, and
+  the right column starts at one edge (a bullet's indent aside). A date column
+  or right-aligned dates fail the heading test, so a one-column page is
+  untouched. The left column's lines come first, then the right's; a line that
+  crosses the gutter (the name and contact line) stays where it was. Two
+  repairs follow only on a split page: a date range the narrow date column
+  wrapped goes back on one line ("Sep 2021 – Expected" over "Jun 2027" in the
+  same column), and a school name that is plainly cut ("University of New
+  South" over "Wales"; "Humboldt-Universität zu" over "Berlin") is joined.
+  Plain mode is not split. A page whose gutter differs from the next page's is
+  split on its own.
 - **A visible gap between two words is a space** (`services/pdf_spaces.py`).
   `gapped_words` walks each page's runs and finds chains of whole words a gap of
   `GAP_EM` (0.08 em) or more separates; `restore_spaces` splits a glued token only
@@ -432,7 +451,7 @@ Google Docs export, Word page headers, Word tables) with their contact details;
 and designer-template PDF exports, UK, India, Germany, Canada and Australia formats
 (numeric, ISO and DD.MM.YYYY dates, "BSc (Hons)", "B.Tech" with CGPA), Ph.D., MBA,
 associate and bootcamp degrees, one Word two-column table. Rules-only offline score at
-its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78.
+its first run: 205/355 fields (57.7%; 63.9% once two columns read in order), 35/47 entries, header 57/78.
 `make_reading_set`, `make_hard_reading_set`, `make_persona_set` and `make_varied_set`
 build them.
 A key whose `person` gives a place or links is also scored on the **header**
