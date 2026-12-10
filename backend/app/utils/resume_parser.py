@@ -1579,12 +1579,25 @@ _HEADER_EMAIL_RE = re.compile(r'(?:mailto:)?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)', re.
 _HEADER_URL_RE = re.compile(
     r'(?:https?://|www\.)[^\s|,;]+'
     r'|(?<![\w@.])[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/[^\s|,;]*'
-    r'|(?<![\w@.])[\w-]+(?:\.[\w-]+)*\.(?:com|dev|io|me|net|org|edu|co|ai|app|site|tech|xyz|page|info)\b(?!\.\w)',
+    r'|(?<![\w@.])[\w-]+(?:\.[\w-]+)*\.(?:com|dev|io|me|net|org|edu|co|ai|app|site|tech|xyz|page|info'
+    # a country ending, for a portfolio on one ("sophietremblay.example.ca")
+    r'|uk|ca|au|de|fr|nl|se|es|ie|nz|sg|pt|ch|dk|fi|pl|jp|kr|cn|za|mx|br|in)\b(?!\.\w)',
     re.IGNORECASE,
 )
-# A phone: ten digits in the usual groups, with an optional country code
+# A phone: "+" and a country code with two to five groups of digits (8 to 15
+# digits in all, checked by the caller), or ten digits in the US groups
 _HEADER_PHONE_RE = re.compile(
-    r'(?<![\w+])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\w)')
+    r'(?<![\w+])(?:\+\d{1,3}(?:[\s.-]?\(?\d{1,5}\)?){2,5}(?!\w)'
+    r'|(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\w))')
+# A PDF icon font draws "+" as a private-use glyph glued to a long number
+_HEADER_GLYPH_PLUS_RE = re.compile(r'[\ue000-\uf8ff](?=(?:\d[\s.-]?){11})')
+# A place outside the US: "City, Country", "City, Region", "City, ON" (a
+# Canadian province) or "City NSW" (an Australian state); the second part
+# must be one the gazetteer (data/places.tsv) knows
+_HEADER_WORLD_PLACE_RE = re.compile(
+    r"([A-ZÀ-Ý][\w.'’\-]*(?:\s+[A-ZÀ-Ý][\w.'’\-]*){0,3}?)(,\s*|\s+)([A-ZÀ-Ý][\w.'’\- ]*)")
+_CA_PROVINCES = frozenset({"ON", "BC", "AB", "QC", "MB", "SK", "NS", "NB", "NL", "PE", "YT", "NU"})
+_AU_STATES = frozenset({"NSW", "VIC", "QLD", "TAS", "ACT"})
 # "City, ST" or "City, ST 11790", the whole piece; a street before it is
 # taken off first, since an address is never kept
 _HEADER_PLACE_RE = re.compile(
@@ -1630,6 +1643,36 @@ def header_lines(raw_text: str) -> list[str]:
     return []
 
 
+def _world_place(piece: str) -> str | None:
+    """A place the US rule skipped, when its last part is a province, a
+    state, or a country or region the gazetteer knows."""
+    m = _HEADER_WORLD_PLACE_RE.fullmatch(piece)
+    if not m:
+        return None
+    last = m.group(3).strip()
+    if m.group(2).strip():  # "City, Last"
+        if last in _CA_PROVINCES or last in _AU_STATES:
+            return piece
+        from app.services.location_resolver import load_gazetteer, normalize
+        gaz = load_gazetteer()
+        key = normalize(last)
+        return piece if key in gaz.countries or key in gaz.regions else None
+    return piece if last in _AU_STATES else None
+
+
+def _join_wrapped_links(lines: list[str]) -> list[str]:
+    """A link cut at a hyphen by a line wrap ("linkedin.com/in/arjunmehta-"
+    then "dev") is joined to its tail."""
+    out: list[str] = []
+    for line in lines:
+        if out and out[-1].endswith("-") and re.fullmatch(r'[\w.]+', line) and not section_of(line) \
+                and (m := list(_HEADER_URL_RE.finditer(out[-1]))) and m[-1].end() == len(out[-1]):
+            out[-1] += line
+        else:
+            out.append(line)
+    return out
+
+
 def _link(url: str) -> str:
     url = url.rstrip(".)")
     return url if re.match(r'https?://', url, re.IGNORECASE) else f"https://{url}"
@@ -1640,7 +1683,8 @@ def _phrase(piece: str) -> str | None:
     citizenship (Application Questions prints it)."""
     piece = piece.strip(" ,;:-–—|()[]")
     words = piece.split()
-    if not words or not re.search(r'[A-Za-z]', piece) or _HEADER_CITIZEN_RE.match(piece):
+    # a lone "in" is the LinkedIn icon's letters, drawn as text
+    if not words or not re.search(r'[A-Za-z]', piece) or _HEADER_CITIZEN_RE.match(piece) or piece == "in":
         return None
     # "Authorized to work in the U.S." ends in an abbreviation, not a sentence
     ends = piece.endswith(("!", "?")) or (piece.endswith(".") and not re.search(r'\b(?:[A-Za-z]\.){1,3}$', piece))
@@ -1659,7 +1703,8 @@ def read_header(raw_text: str) -> HeaderReading:
     found: dict[str, str] = {}
     links: list[str] = []
     text: list[str] = []
-    for at, line in enumerate(header_lines(raw_text)):
+    for at, line in enumerate(_join_wrapped_links(header_lines(raw_text))):
+        line = _HEADER_GLYPH_PLUS_RE.sub("+", line)
         # A line that reads as a sentence is an objective or a summary
         if len(line.split()) > 2 * _HEADER_TEXT_WORDS and not _HEADER_SPLIT_RE.search(line):
             continue
@@ -1682,12 +1727,16 @@ def read_header(raw_text: str) -> HeaderReading:
                 name_line = False
             piece = _HEADER_URL_RE.sub(" ", piece)
             for match in _HEADER_PHONE_RE.finditer(piece):
-                found.setdefault("phone", match.group(0).strip())
-                name_line = False
+                if 8 <= len(re.sub(r'\D', '', match.group(0))) <= 15:
+                    found.setdefault("phone", match.group(0).strip())
+                    name_line = False
             piece = " ".join(_HEADER_PHONE_RE.sub(" ", piece).split())
             place = _HEADER_PLACE_RE.fullmatch(_HEADER_STREET_RE.sub("", piece))
             if place and place.group(2) in US_STATES:
                 found.setdefault("location", f"{place.group(1)}, {place.group(2)}")
+                continue
+            if world := _world_place(piece):
+                found.setdefault("location", world)
                 continue
             if name_line or _HEADER_STREET_RE.match(piece):
                 continue
