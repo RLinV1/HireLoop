@@ -25,6 +25,7 @@ from app.routers.apply_reports import router as apply_reports_router
 from app.routers.assistant import router as assistant_router
 from app.routers.auth import router as auth_router
 from app.routers.auto_apply import router as auto_apply_router
+from app.routers.autofill import router as autofill_router
 from app.routers.autofill_answers import router as autofill_answers_router
 from app.routers.avatars import router as avatar_router
 from app.routers.bank import router as bank_router
@@ -126,6 +127,7 @@ app.include_router(tailor_router)
 app.include_router(assistant_router)
 app.include_router(preferences_router)
 app.include_router(autofill_answers_router)
+app.include_router(autofill_router)
 app.include_router(notifications_router)
 app.include_router(connector_router)
 app.include_router(connector_added_router)

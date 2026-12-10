@@ -45,6 +45,8 @@ FEATURES = [
     ("resumes", "preview_resume", {"default"}),
     ("resumes", "replace_resume", {"default"}),
     ("assistant", "ask", {"large"}),
+    # The browser form helper's drafted answers to written questions.
+    ("autofill", "draft", {"large"}),
     ("built_resumes", "keyword_match", {"small"}),
     ("company_jobs", "create_job", {"small"}),
     ("company_jobs", "update_job", {"small"}),

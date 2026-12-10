@@ -1,0 +1,239 @@
+"""
+The browser form helper's routes (`extension/` at the repo root): a Chrome
+extension that fills job application forms from the student's saved data,
+with the student reviewing every field and pressing Submit themselves.
+
+It talks to this API alone, so a self-hosted install needs one address and
+one host permission: sign-in goes through here to Supabase Auth rather than
+from the browser to Supabase.
+
+GET  /autofill/config          public. {"service": "workit-autofill",
+                               "version", "web_url", "sign_in": ["password"]}:
+                               lets the helper check the address it was given
+                               before it sends a password.
+POST /autofill/session         {"email", "password"} -> HelperSession. A
+                               password sign-in at Supabase Auth (the
+                               password grant), answered with its tokens.
+                               401 for a wrong email or password; 429 after
+                               FailedSignIns' limit of failures for one email
+                               in its window (this process's memory); 502
+                               when Supabase Auth can't be reached; 503 when
+                               SUPABASE_URL is unset. An account signed up
+                               with Google alone has no password: it sets one
+                               on the web app first.
+POST /autofill/session/refresh {"refresh_token"} -> HelperSession, the
+                               refresh grant; 401 when the token is spent.
+GET  /autofill/me              HelperData: the profile, the Application
+                               answers, the experience bank and the resume a
+                               form gets (`services/autofill.pick_resume`;
+                               its file is GET /applicants/{id}/resumes/{id}/bytes).
+                               Applicant accounts only (403 otherwise).
+POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
+                               one written question, from the bank's facts
+                               and the job page's text, for the student to
+                               review and edit. Nothing is saved but the
+                               count: one `autofill` AI use, counted only when
+                               the model answers in shape (429 at the cap,
+                               503 when the model fails). Identity data goes
+                               through the model seam's removal like every
+                               other model call, so a draft may hold
+                               placeholders, listed in `placeholders`.
+
+Tracking an application uses POST /jobs/added-by-link with "track_only":
+true (routers/applications.py); this router adds no write of its own.
+"""
+
+import logging
+import uuid
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from workit_scout.identity import placeholders_in
+from workit_scout.llm import LLM, ScoutUnavailable
+
+from app.config import get_settings
+from app.db import get_session
+from app.deps import get_current_account
+from app.models.profiles import Applicant_Profile
+from app.queries.autofill import default_upload_id, uploads_newest_first
+from app.queries.autofill_answers import fetch_bank
+from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.schemas.autofill import (
+    DraftReading,
+    DraftReply,
+    DraftRequest,
+    HelperConfig,
+    HelperData,
+    HelperResume,
+    HelperSession,
+    PasswordSignIn,
+    RefreshSignIn,
+)
+from app.schemas.autofill_answers import answers_from_bank
+from app.schemas.profile import ApplicantProfileResponse
+from app.services import autofill as helper
+from app.services.ai_messages import AIMessages
+from app.services.bank import bank_response, load_bank
+from app.services.identity import load_identity
+from app.services.models import get_large_llm
+from app.services.usage import Feature, count_use, uses_left
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/autofill", tags=["autofill"])
+
+AI = AIMessages(
+    spent="You've used today's drafted answers. They reset at midnight UTC.",
+    offline="The AI can't be reached right now. Try again in a minute.",
+    lost="The AI's answer came back in the wrong shape. Try again.",
+)
+
+WRONG_PASSWORD = "Wrong email or password."
+failed_sign_ins = helper.FailedSignIns()
+
+
+class AuthUnavailable(Exception):
+    """Supabase Auth could not be reached or answered with a server error."""
+
+
+async def request_tokens(grant: str, body: dict[str, str]) -> tuple[int, dict[str, Any]]:
+    """One token request to Supabase Auth: the status and the JSON body.
+    The project's public key goes as `apikey` (SUPABASE_ANON_KEY, else the
+    service key, which never leaves this server)."""
+    settings = get_settings()
+    if not settings.supabase_url:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sign-in isn't set up on this server.")
+    key = settings.supabase_anon_key or settings.supabase_service_key or ""
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            res = await client.post(
+                f"{settings.supabase_auth_url}/token",
+                params={"grant_type": grant},
+                json=body,
+                headers={"apikey": key, "Authorization": f"Bearer {key}"} if key else {},
+            )
+    except httpx.HTTPError as exc:
+        raise AuthUnavailable() from exc
+    if res.status_code >= 500:
+        raise AuthUnavailable()
+    try:
+        data = res.json()
+    except ValueError:
+        data = {}
+    return res.status_code, data if isinstance(data, dict) else {}
+
+
+def _session(data: dict[str, Any]) -> HelperSession:
+    try:
+        user = data.get("user") or {}
+        return HelperSession(
+            access_token=data["access_token"],
+            refresh_token=data["refresh_token"],
+            expires_at=int(data.get("expires_at") or 0),
+            email=user.get("email"),
+        )
+    except (KeyError, TypeError, ValueError):
+        logger.warning("Supabase Auth answered a token request without tokens")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in failed. Try again.")
+
+
+@router.get("/config", response_model=HelperConfig)
+async def get_config() -> HelperConfig:
+    return HelperConfig(web_url=get_settings().web_url)
+
+
+@router.post("/session", response_model=HelperSession)
+async def sign_in(body: PasswordSignIn) -> HelperSession:
+    key = body.email.lower()
+    if failed_sign_ins.blocked(key):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Wait 15 minutes and try again.")
+    try:
+        code, data = await request_tokens("password", {"email": body.email, "password": body.password})
+    except AuthUnavailable:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in is unavailable right now. Try again.")
+    if code != 200:
+        failed_sign_ins.failed(key)
+        said = str(data.get("error_code") or data.get("error") or "")
+        if "not_confirmed" in said:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email first, then sign in.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_PASSWORD)
+    failed_sign_ins.succeeded(key)
+    return _session(data)
+
+
+@router.post("/session/refresh", response_model=HelperSession)
+async def refresh(body: RefreshSignIn) -> HelperSession:
+    try:
+        code, data = await request_tokens("refresh_token", {"refresh_token": body.refresh_token})
+    except AuthUnavailable:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in is unavailable right now. Try again.")
+    if code != 200:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Signed out. Sign in again.")
+    return _session(data)
+
+
+def _applicant(account: AuthenticatedAccount) -> uuid.UUID:
+    if account.account_type is not AccountType.APPLICANT:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only applicant accounts can fill applications.")
+    return account.id
+
+
+@router.get("/me", response_model=HelperData)
+async def get_me(
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> HelperData:
+    applicant_id = _applicant(account)
+    profile = await session.get(Applicant_Profile, applicant_id)
+    if profile is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
+    bank = await load_bank(session, applicant_id)
+    picked = helper.pick_resume(
+        await uploads_newest_first(session, applicant_id), await default_upload_id(session, applicant_id)
+    )
+    resume = None
+    if picked is not None:
+        row, is_default = picked
+        resume = HelperResume(id=row.id, filename=row.filename or "resume.pdf", is_default=is_default)
+    return HelperData(
+        applicant_id=applicant_id,
+        profile=ApplicantProfileResponse.model_validate(profile),
+        answers=answers_from_bank(await fetch_bank(session, applicant_id)),
+        bank=bank_response(bank),
+        resume=resume,
+        web_url=get_settings().web_url,
+    )
+
+
+@router.post("/draft", response_model=DraftReply)
+async def draft(
+    body: DraftRequest,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    llm: LLM = Depends(get_large_llm),
+    session: AsyncSession = Depends(get_session),
+) -> DraftReply:
+    applicant_id = _applicant(account)
+    left = await uses_left(session, applicant_id, Feature.AUTOFILL)
+    if left <= 0:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, AI.spent)
+    profile = await session.get(Applicant_Profile, applicant_id)
+    facts = helper.facts_text(bank_response(await load_bank(session, applicant_id)), profile.headline if profile else None)
+    messages = helper.draft_prompt(
+        body.question, facts, body.page_text, company=body.company, title=body.title, max_words=body.max_words
+    )
+    identity = await load_identity(session, account)
+    try:
+        reading = await llm.complete_json(messages, DraftReading, identity=identity, max_tokens=4000)
+    except ScoutUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, AI.failure(exc)) from exc
+    await count_use(session, applicant_id, Feature.AUTOFILL)
+    await session.commit()
+    answer = helper.trimmed(reading.answer, body.max_words)
+    return DraftReply(
+        answer=answer,
+        missing=[m.strip() for m in reading.missing if m.strip()],
+        placeholders=placeholders_in(answer),
+        uses_left=left - 1,
+    )

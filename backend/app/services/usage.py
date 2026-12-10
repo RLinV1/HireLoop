@@ -30,6 +30,8 @@ class Feature(StrEnum):
     TAILOR = "tailor"
     PARSING = "parsing"
     ASSISTANT = "assistant"
+    # The browser form helper's drafted answers (routers/autofill.py).
+    AUTOFILL = "autofill"
 
 
 def _today() -> datetime.date:
