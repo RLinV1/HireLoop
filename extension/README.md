@@ -193,6 +193,25 @@ The content scripts read a page's fields (`scan`), match each to your data
 (`matcher`, `options`, `profile`), fill what is safe (`fill`) and draw the
 review panel (`panel`). `job` finds the company and title for tracking.
 
+## Publish to the Chrome Web Store
+
+`npm run package` checks the manifest (name, description and version
+limits, every file it names, no remote code) and writes
+`dist/hireloop-extension-<version>.zip`, holding only `manifest.json`,
+`LICENSE`, `icons/` and `src/`. Upload that zip in the developer dashboard.
+Every field to paste (listing text, single purpose, permission reasons, data
+use, reviewer test steps) is in `store/LISTING.md`. The graphics are in
+`store/assets/`, rebuilt by `node extension/store/make-assets.mjs`
+(`store/README.md`). The privacy policy is `PRIVACY.md`; the listing links to
+it on GitHub. A new release raises `version` in `manifest.json` and
+`package.json` together, or the package script stops.
+
+Keep the permissions as they are: `activeTab`, `scripting` and `storage`,
+plus the optional host permission asked for one server address at run time.
+A new permission, a content script declared in the manifest or a host
+permission that is not optional makes the Store review slower and needs a
+new line in `store/LISTING.md`.
+
 ## Test
 
 ```sh

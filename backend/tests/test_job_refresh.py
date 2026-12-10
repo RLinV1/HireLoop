@@ -37,6 +37,13 @@ def test_the_ollama_address_and_model_can_change(monkeypatch) -> None:
     assert (only.base_url, only.model) == ("http://localhost:11434/v1", "qwen3:8b")
 
 
+def test_the_model_saved_in_settings_is_used_unless_env_names_one(monkeypatch) -> None:
+    monkeypatch.delenv("JOBS_OLLAMA_MODEL", raising=False)
+    assert job_refresh.local_endpoint("qwen3.5:9b").model == "qwen3.5:9b"
+    monkeypatch.setenv("JOBS_OLLAMA_MODEL", "qwen3:8b")
+    assert job_refresh.local_endpoint("qwen3.5:9b").model == "qwen3:8b"
+
+
 async def test_a_failed_round_does_not_end_the_loop(monkeypatch) -> None:
     calls: list[bool] = []
 

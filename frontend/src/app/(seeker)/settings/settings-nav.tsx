@@ -2,7 +2,7 @@
 
 import type { ComponentType } from "react";
 
-import { ListMagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { CpuIcon, ListMagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
 
 import { BellIcon, IntegrationsIcon, LockIcon, UserIcon } from "@/components/icons";
 import { SideNav } from "@/components/side-nav";
@@ -14,6 +14,7 @@ export const SECTIONS = [
   { key: "security", label: "Sign-In & Security", Icon: LockIcon },
   { key: "notifications", label: "Notifications", Icon: BellIcon },
   { key: "integrations", label: "Integrations", Icon: IntegrationsIcon },
+  { key: "ai", label: "AI Models", Icon: CpuIcon },
   { key: "preferences", label: "Job Preferences", Icon: ListMagnifyingGlassIcon },
 ] as const satisfies readonly {
   key: string;

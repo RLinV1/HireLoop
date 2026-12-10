@@ -24,7 +24,9 @@ from overlapping; the one that loses the lease does nothing that round.
 Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
-100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL.
+100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL. With
+JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
+(`ai_settings`) is used, then qwen3.5:4b.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ import logging
 import os
 import signal
 
+from sqlalchemy import text
 from workit_scout.llm import LLM
 from workit_scout.settings import Endpoint
 
@@ -63,17 +66,30 @@ def _env_int(name: str, default: int) -> int:
     return int(_env_float(name, default))
 
 
-def local_endpoint() -> Endpoint:
-    """The keyword step's one model: the local Ollama, never Scout's chain."""
+def local_endpoint(chosen: str | None = None) -> Endpoint:
+    """The keyword step's one model: the local Ollama, never Scout's chain.
+    JOBS_OLLAMA_MODEL wins over `chosen`, the model saved in Settings."""
     url = os.environ.get("JOBS_OLLAMA_URL", "").strip() or DEFAULT_OLLAMA_URL
-    model = os.environ.get("JOBS_OLLAMA_MODEL", "").strip() or DEFAULT_OLLAMA_MODEL
+    model = os.environ.get("JOBS_OLLAMA_MODEL", "").strip() or chosen or DEFAULT_OLLAMA_MODEL
     return Endpoint(url, model, None, "none")
 
 
-def local_llm() -> LLM:
+def local_llm(chosen: str | None = None) -> LLM:
     """A chain of that one endpoint: no key and no second endpoint, so
     nothing falls back to a hosted model."""
-    return LLM([local_endpoint()])
+    return LLM([local_endpoint(chosen)])
+
+
+async def chosen_model(conn) -> str | None:
+    """The model saved in Settings > AI Models, or None (no row, or a
+    database not migrated yet)."""
+    try:
+        return (
+            await conn.execute(text("SELECT ollama_model FROM ai_settings WHERE id = 1"))
+        ).scalar_one_or_none()
+    except Exception:
+        await conn.rollback()
+        return None
 
 
 async def one_round(*, full: bool, keywords_limit: int) -> dict:
@@ -85,8 +101,9 @@ async def one_round(*, full: bool, keywords_limit: int) -> dict:
         summary["keywords"] = 0
         if keywords_limit and not summary.get("lease_held"):
             async with engine.connect() as conn:
+                chosen = await chosen_model(conn)
                 summary["keywords"] = await _extract_keywords(
-                    conn, local_llm(), limit=keywords_limit
+                    conn, local_llm(chosen), limit=keywords_limit
                 )
         return summary
     finally:

@@ -19,14 +19,20 @@ Each is a FastAPI dependency, so a test swaps it with
 `app.dependency_overrides`; a route takes the one it needs and passes it on.
 Each is built on first use and kept, so the API starts whether or not a model
 is set up, and a changed .env needs a restart.
+
+The local model picked in Settings > AI Models (`services/local_models.py`)
+replaces SCOUT_MODEL on every endpoint that is the stack's Ollama. Each LLM
+is kept per chosen model, so a new choice takes effect on the next request
+with no restart.
 """
 
 from functools import lru_cache
 
 from workit_scout.llm import LLM
-from workit_scout.settings import ScoutSettings
+from workit_scout.settings import ScoutSettings, Size
 
 from app.config import ENV_FILE
+from app.services import local_models
 
 
 @lru_cache
@@ -35,16 +41,18 @@ def get_scout_settings() -> ScoutSettings:
     return ScoutSettings(_env_file=ENV_FILE)
 
 
-@lru_cache
+@lru_cache(maxsize=16)
+def _llm(size: Size | None, chosen: str | None) -> LLM:
+    return LLM(local_models.apply(get_scout_settings().chain(size), chosen))
+
+
 def get_llm() -> LLM:
-    return LLM.from_settings(get_scout_settings())
+    return _llm(None, local_models.chosen())
 
 
-@lru_cache
 def get_large_llm() -> LLM:
-    return LLM.from_settings(get_scout_settings(), "large")
+    return _llm("large", local_models.chosen())
 
 
-@lru_cache
 def get_small_llm() -> LLM:
-    return LLM.from_settings(get_scout_settings(), "small")
+    return _llm("small", local_models.chosen())

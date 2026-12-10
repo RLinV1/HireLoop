@@ -1,0 +1,42 @@
+'''
+How AI features run (Settings > AI Models, docs/ai-models.md).
+
+`ai_settings` is one row for the whole stack (id 1): the local model every AI
+feature asks on the stack's Ollama (app/services/local_models.py). The
+Ollama is the self-hoster's own machine, shared by every account, so the
+choice is not per user. No row, or a null model, means SCOUT_MODEL.
+
+`ai_preferences` is per applicant: whether their written answers and cover
+letters go to the local model or to their own Claude through the MCP server
+(docs/claude-mcp.md). The extension reads it to pick its default.
+'''
+import uuid
+
+from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, String, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import BaseModel
+
+
+class AI_Settings(BaseModel):
+    __tablename__ = "ai_settings"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("1"))
+    ollama_model: Mapped[str | None] = mapped_column(String(200))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("applicant_profiles.id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (CheckConstraint("id = 1", name="ai_settings_one_row"),)
+
+
+class AI_Preference(BaseModel):
+    __tablename__ = "ai_preferences"
+    applicant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("applicant_profiles.id", ondelete="CASCADE"), primary_key=True
+    )
+    # "local": the stack's model; "claude": the applicant's own Claude.
+    writer: Mapped[str] = mapped_column(String(8), server_default=text("'local'"))
+
+    __table_args__ = (
+        CheckConstraint("writer IN ('local', 'claude')", name="ai_preferences_writer_check"),
+    )

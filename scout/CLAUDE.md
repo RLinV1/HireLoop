@@ -73,6 +73,12 @@ docker compose -f selfhost/docker-compose.yml --profile local-llm up -d
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
 ```
 
+The web app's **Settings > AI Models** lists recommended models by hardware,
+downloads them into Ollama and switches the stack to one with no restart. The
+API swaps the model on the chain's Ollama endpoints only
+(`backend/app/services/local_models.py`); this package never sees the
+setting.
+
 Running the backend directly (no Docker) with no `SCOUT_*` set uses the
 defaults in `settings.py`: Ollama at `http://localhost:11434/v1`, `qwen3.5:4b`.
 Use `qwen3.5:9b` on a machine with 16 GB or more: it is clearly better at

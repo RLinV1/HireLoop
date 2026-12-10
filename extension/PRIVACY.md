@@ -1,0 +1,53 @@
+# HireLoop extension privacy policy
+
+Last updated: 2026-12-10
+
+The HireLoop Chrome extension ("the extension") fills job application forms
+with data from **your own HireLoop server**. HireLoop is self-hosted and open
+source. The people who make the extension run no server, collect no data and
+never see yours.
+
+## What the extension handles
+
+| Data | Where it comes from | Where it goes |
+| --- | --- | --- |
+| Your server's address | You type it in the popup | Saved in the extension's local storage on your computer |
+| Your HireLoop email and password | You type them in the popup | Sent only to your server to sign in. The password is never saved. |
+| Sign-in tokens | Your server | The short-lived token is kept in memory (session storage) and is cleared when the browser closes. The refresh token is kept in the extension's own storage on your computer, which web pages cannot read. |
+| Your profile, application answers, experience and resume | Your server | Held in memory while you fill a form, then dropped |
+| The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. Written questions you send for a draft go to your server. |
+| Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
+
+## What it does not do
+
+- It sends nothing to the extension's authors or to any third party. The only
+  host it contacts is the server address you set.
+- It has no analytics, tracking, ads or crash reporting.
+- It does not read a page until you ask it to fill that page.
+- It does not run code downloaded from the internet. All its code ships in
+  the package.
+- It does not sell or transfer your data, and does not use it for anything
+  other than filling forms you choose to fill.
+- It never presses Submit for you.
+
+If your server is set to use an AI model (a local Ollama model, or your own
+Claude through HireLoop's MCP server), drafting an answer sends the question
+and the relevant parts of your profile to that model. That happens on your
+server under your settings, not in the extension.
+
+## Your control
+
+- **Sign out** in the popup ends the session and deletes the saved token.
+- **Forget server** removes the saved address and Chrome's permission to
+  reach it.
+- Removing the extension deletes everything it stored in the browser.
+- Data on your server is yours. Delete it there.
+
+## Limited Use
+
+The extension's use of information follows the Chrome Web Store User Data
+Policy, including its Limited Use requirements.
+
+## Contact
+
+Open an issue at https://github.com/RLinV1/HireLoop/issues.

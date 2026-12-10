@@ -77,7 +77,8 @@ docstring of each field says what breaks without it. Rules:
   In Compose the API reaches Supabase at `http://supabase:8000`, which no
   browser can open, so `app/services/public_urls.py` rewrites every signed
   Storage link (avatars, resumes) to this address.
-- **The model:** `SCOUT_*` settings, read by `workit_scout` (below).
+- **The model:** `SCOUT_*` settings, read by `workit_scout` (below), and
+  `OLLAMA_URL` (Ollama's own address for Settings > AI Models).
 - **AI limits:** `AI_*` settings (below).
 - **Admins:** `HIRELOOP_ADMINS` (the old name `WORKIT_ADMINS` still works), a comma-separated list of emails or account
   ids. Unset means nobody is an admin. There is no admin role in the
@@ -277,6 +278,16 @@ what the account may do. It never hashes a password or signs a token. Read
   chain in `SCOUT_ENDPOINTS` (and `_LARGE`, `_SMALL`) as one line of JSON.
   The Compose default is the bundled Ollama (`--profile local-llm`). Format
   and fallback rules: `../scout/CLAUDE.md`.
+- **The local model is one stack-wide setting** (`services/local_models.py`,
+  table `ai_settings`, migration `a7c3e9f1b2d4`, `../docs/ai-models.md`).
+  Settings > AI Models saves it; `models.py` puts it on every endpoint that
+  is the stack's Ollama (`OLLAMA_URL`, else the chain's port-11434
+  endpoint), so it takes effect on the next request with no restart. A
+  hosted endpoint is never changed. The `jobs` service reads the same row
+  unless `JOBS_OLLAMA_MODEL` is set. **A feature never hardcodes a model
+  name**: to suggest one, read `local_models.RECOMMENDED` / `recommended_for`.
+  The chosen model and download progress live in the one uvicorn worker's
+  memory; more workers would each need a restart to see a change.
 - **Daily caps** go through `app/services/usage.py`. A route calls `uses_left`
   before the model call (429 at 0) and `count_use` only after it succeeds, so
   a failed call costs nothing. `count_use` flushes and never commits; the
@@ -376,6 +387,11 @@ email loses nothing. A user opts in with `job_alerts_enabled` (default off).
   - **A send never fails its caller.** Routes add `gmail.notify_job` as a
     background task, which opens its own session and records `last_error`
     instead of raising.
+  - **The OAuth callback always lands back on Settings.** Network errors,
+    non-JSON replies and a bad `id_token` become `GmailRefused` with fixed
+    text; anything else is caught last and logged by class name. The
+    `id_token` is read unsigned (it comes straight from Google over TLS) but
+    its `aud` must be our client id and `iss` Google. State lives 5 minutes.
   - It talks to Google only. Tests (`tests/test_gmail.py`) fake SMTP and
     HTTP, so nothing reaches Google.
 - **Reading Gmail** to track applications is not built
@@ -416,7 +432,12 @@ applications for them. The consent page is in the web app
 - **Personal tokens** (`connector/personal.py`) are rows in
   `connector_tokens` under one fixed client whose secret nobody knows, so
   `Provider.load_access_token` takes them unchanged and `/token` can never
-  mint one. One per applicant; a new one revokes the old.
+  mint one. One per applicant; a new one revokes the old. `get_client`
+  hides that client and `/authorize` refuses it, so it is never part of an
+  OAuth sign-in.
+- **`/register` is open, so it is capped** at `oauth.MAX_CLIENTS` (200)
+  clients. The consent page marks a client name as "chosen by the app"
+  unless the redirect goes to claude.ai or claude.com.
 - **Claude Desktop uses `connector/stdio.py`**, a standard-library stdio
   bridge it starts with `docker exec`. Its remote connectors come from
   Anthropic's cloud and cannot open a self-hosted `localhost`. Tests:
@@ -451,6 +472,9 @@ without a decision, and do not delete them in passing:
   uv run pytest
   ```
 
+  Without Docker, any Postgres works if its pgvector is 0.7 or newer (the
+  migrations use `halfvec`); Ubuntu's `postgresql-16-pgvector` 0.6 fails
+  every database test with `type "extensions.halfvec" does not exist`.
   `TEST_DATABASE_URL` points at another server (default
   `postgresql://postgres:postgres@localhost:54330/postgres`). `conftest.py`
   refuses a host that is not localhost. Inside the Compose stack, point it at

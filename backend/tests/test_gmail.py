@@ -59,7 +59,7 @@ def smtp(monkeypatch):
 def google(monkeypatch):
     """A fake Google: token endpoint, Gmail send and revoke."""
     seen: list[httpx.Request] = []
-    id_token = jwt.encode({"email": "Sam@Gmail.com", "email_verified": True}, "a-test-key-long-enough-for-hs256-x", algorithm="HS256")
+    id_token = jwt.encode({"email": "Sam@Gmail.com", "email_verified": True, "aud": "client-id", "iss": "https://accounts.google.com"}, "a-test-key-long-enough-for-hs256-x", algorithm="HS256")
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
@@ -281,6 +281,69 @@ async def test_oauth_callback_refuses_a_bad_state(database, oauth, google):
         r = await c.get("/gmail/oauth/callback", params={"state": "nope", "code": "x"})
     assert r.status_code == 303 and "gmail=error" in r.headers["location"]
     assert google == []
+
+
+async def _callback(database, handler, monkeypatch, expect_in_url="gmail=error"):
+    applicant_id = await _seed(database)
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    state = httpx.URL(gmail.oauth_url(applicant_id)).params["state"]
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/gmail/oauth/callback", params={"state": state, "code": "x"})
+    assert r.status_code == 303 and "/settings/notifications" in r.headers["location"]
+    assert expect_in_url in r.headers["location"]
+    return r.headers["location"]
+
+
+def _token_reply(**claims):
+    base = {"email": "a@gmail.com", "email_verified": True, "aud": "client-id", "iss": "https://accounts.google.com"}
+    tok = jwt.encode({**base, **claims}, "a-test-key-long-enough-for-hs256-x", algorithm="HS256")
+    return httpx.Response(200, json={"refresh_token": "rt", "id_token": tok, "scope": "gmail.send"})
+
+
+async def test_callback_survives_a_network_error(database, oauth, monkeypatch):
+    def boom(request):
+        raise httpx.ConnectError("secret-host down")
+
+    loc = await _callback(database, boom, monkeypatch)
+    assert "secret-host" not in loc
+
+
+async def test_callback_survives_a_non_json_reply(database, oauth, monkeypatch):
+    await _callback(database, lambda r: httpx.Response(200, text="<html>oops</html>"), monkeypatch)
+
+
+async def test_callback_survives_a_malformed_id_token(database, oauth, monkeypatch):
+    reply = httpx.Response(200, json={"refresh_token": "rt", "id_token": "not-a-jwt", "scope": "gmail.send"})
+    await _callback(database, lambda r: reply, monkeypatch)
+
+
+async def test_callback_survives_an_unexpected_error(database, oauth, monkeypatch):
+    async def boom(code):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(gmail, "exchange_code", boom)
+    loc = await _callback(database, lambda r: httpx.Response(404), monkeypatch)
+    assert "secret" not in loc
+
+
+@pytest.mark.parametrize("claims", [{"aud": "someone-else"}, {"iss": "https://evil.example"}, {"aud": None}])
+async def test_id_token_must_be_for_us_from_google(database, oauth, monkeypatch, claims):
+    await _callback(database, lambda r: _token_reply(**claims), monkeypatch)
+
+
+async def test_id_token_accepts_the_bare_google_issuer(oauth, monkeypatch):
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda r: _token_reply(iss="accounts.google.com"))))
+    assert await gmail.exchange_code("x") == ("rt", "a@gmail.com")
+
+
+async def test_refresh_without_an_access_token_is_refused(oauth, monkeypatch):
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={}))))
+    with pytest.raises(gmail.GmailRefused):
+        await gmail._access_token("rt")
+
+
+def test_state_lives_five_minutes():
+    assert gmail.STATE_MINUTES == 5
 
 
 async def test_finish_and_fill_schedule_the_right_notices(database, monkeypatch):

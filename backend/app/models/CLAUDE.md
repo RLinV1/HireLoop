@@ -466,6 +466,15 @@ application. Routes: `routers/site_accounts.py`; sealing:
   extension types it, so a filled password is never lost.
 - **Never log or echo a password.** Errors name the row id only; every
   answer that holds one is sent `Cache-Control: no-store`.
+- **`sign_in_url` is stored unsealed, so it keeps only
+  `scheme://host[:port]/path`** (`clean_sign_in_url`): a query string,
+  fragment or `user:pass@` can carry a token.
+- **A weak key is refused like a missing one**: `load_key` wants 32 bytes
+  with at least 8 distinct values, so a hand-typed all-zeros key gives 503.
+  Generated keys always pass.
+- **A duplicate insert race answers, never 500s**: `for-page` returns the
+  row that won, add-by-hand returns 409. On Sign In, a row that won't open
+  is skipped so one bad row can't block the site's other accounts.
 
 ## Known gaps
 
