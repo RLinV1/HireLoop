@@ -226,6 +226,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   `app/api/`, which `fetch` runs beside the actions. The resume preview
   (`app/api/resume-preview`) renders a PDF per resume opened. As an action it
   would hold every other action behind each render.
+- **A route handler reads its JSON body with `readJsonObject`**
+  (`lib/read-json.ts`), never a bare `request.json()`, which answers 500 on a
+  bad body. A redirect target from a query or form value goes through
+  `signInNext` or `inAppNext` and is joined to our own origin; a handler never
+  fetches a URL the browser sent.
 - **Shell components start reads that do not depend on `/auth/me` together
   with `getCurrentAccount`** (`account-status.tsx`). Otherwise the account chip
   waits on two API calls in a row on every hard load.
