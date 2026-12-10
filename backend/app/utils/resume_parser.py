@@ -161,15 +161,23 @@ def is_degree_level(text: str | None) -> bool:
     return _DEGREE_LEVEL_RE.fullmatch(" ".join(text.split()).rstrip(".")) is not None
 
 
+# "BSc (Hons)": the UK's mark stays in the degree's name
+_HONS = r'(?:\s*\(Hons\.?\))?'
+# "Doctor of Philosophy", or one subject word or two ("Doctor of Physical Therapy")
+_DOCTOR_OF = r'Doctor\s+of\s+(?:Philosophy|(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*)?))'
+# "Certificate in Web Development" is a degree line; a bare "Certificate" is not
+_CERTIFICATE = r'(?:(?:Graduate|Professional)\s+)?Certificate(?=\s+in\s)'
+
 DEGREE_RE = re.compile(
     # A.A./A.S. need the dot, or the word "as" would count as a degree
-    r'\b(B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
+    r'\b((?:B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
     r'B\.?Sc\.?|M\.?Sc\.?|B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|'
+    r'B\.?Tech\.?|M\.?Tech\.?|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
     # the whole "Bachelor of Science" or "Bachelor of Computer Science", not
     # just "Bachelor": up to three capitalized words after "of", case
     # sensitive inside, so "in" ends it
     r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
-    r'Doctorate|(?:High\s+School\s+)?Diploma|GED)'
+    r'Doctorate|(?:High\s+School\s+)?Diploma|GED)' + _HONS + r')'
     # not \b: after "B.S." the next character is a space, and a word
     # boundary cannot fall between "." and a space, so the match backed up
     # to "B.S" and every abbreviated degree lost its last period
@@ -179,9 +187,12 @@ DEGREE_RE = re.compile(
 INSTITUTION_RE = re.compile(r'\b(?:University|College|School|Institute|Academy)\b', re.IGNORECASE)
 DEGREE_FIELD_RE = re.compile(
     r'\b(?:(?P<abbr>B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|B\.?Sc\.?|M\.?Sc\.?|'
-    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?)(?!\w)|'
-    r"(?:Bachelor|Master|Associate)(?:'?s)?)"
-    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?'
+    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|B\.?Tech\.?|M\.?Tech\.?)(?!\w)|'
+    r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
+    r'Doctor\s+of\s+Philosophy|' + _CERTIFICATE + r')'
+    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?' + _HONS +
+    # "PhD Candidate, Computer Science": the candidate is no field
+    r'(?:\s+(?:Candidate|Student))?'
     # "B.S. in X", "B.S., X", "Bachelor's in X", and after an abbreviation
     # the field with nothing between: "B.S. Computer Science"
     r'(?:\s+in\s+|,\s*|(?(abbr)\s+(?=[A-Z])|(?!)))(?P<field>[^|;,\n]+)',
@@ -977,7 +988,11 @@ def _school_on_date_line(lines: list[str]) -> bool:
     return bool(name) and not DEGREE_RE.search(name) and not GPA_RE.search(name)
 
 
-_DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+GPA\b)")
+_DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+C?GPA\b)")
+# "B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10": a field that
+# stops on "and" or "of" goes on, and its end may be a bar
+_DEGREE_WRAP_DANGLING_RE = re.compile(r"\b(?:and|of|&|for)$", re.IGNORECASE)
+_DEGREE_WRAP_BAR_RE = re.compile(r"[A-Z][\w&' -]*?\s*\|")
 
 
 def _join_wrapped_degree(lines: list[str]) -> list[str]:
@@ -987,9 +1002,13 @@ def _join_wrapped_degree(lines: list[str]) -> list[str]:
     out: list[str] = []
     for ln in lines:
         prev = out[-1] if out else ""
-        if (prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev) and not re.search(r';|GPA|\|', prev)
-                and not _has_date(prev) and _DEGREE_WRAP_NEXT_RE.match(ln.strip()) and not _has_date(ln)):
-            out[-1] = f"{prev} {ln.strip()}"
+        nxt = ln.strip()
+        field_begun = bool(prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev))
+        dangling = bool(prev and DEGREE_FIELD_RE.search(prev) and _DEGREE_WRAP_DANGLING_RE.search(prev.strip()))
+        if ((field_begun and _DEGREE_WRAP_NEXT_RE.match(nxt) or dangling and
+                (_DEGREE_WRAP_NEXT_RE.match(nxt) or _DEGREE_WRAP_BAR_RE.match(nxt)))
+                and not re.search(r';|GPA|\|', prev) and not _has_date(prev) and not _has_date(ln)):
+            out[-1] = f"{prev} {nxt}"
         else:
             out.append(ln)
     return out
