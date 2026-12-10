@@ -1,5 +1,9 @@
-# Vector comparisons
+# Rules for routers
 
-Pass numeric lists or arrays directly to pgvector's SQLAlchemy distance
-methods. Do not stringify embeddings: the VECTOR bind processor serializes
-them and rejects strings, causing recommendations to return HTTP 500.
+## Vector comparisons
+
+Pass numeric lists or arrays straight to pgvector's SQLAlchemy distance
+methods. Do not stringify an embedding: the `VECTOR` bind processor rejects
+strings, and recommendations then fail with HTTP 500.
+
+For every other router rule, read `CLAUDE.md` in this folder.

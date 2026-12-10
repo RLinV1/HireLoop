@@ -1,128 +1,85 @@
-# Job Posting — Schema Design
+# Job postings: schema design
 
-Tables:
-- `job_postings`: one row per job, holding the posting's own information —
-  title, description, type/experience/work style, salary, status and dates.
-  A scraped row (company_id NULL) fills the same fact columns when the posting
-  states them -- job_type, salary*, min_years_experience -- plus `start_term`
-  ("Summer 2027"), an internship's start. With no pay stated, salary_currency
-  and salary_period keep their defaults beside empty amounts, and GET /jobs
-  reports neither (`backend/app/queries/jobs/listings.py`, `to_listing`).
-  A posting can carry any number of role tags (see `job_role_tags`).
-- `job_roles`: the canonical job titles used as tags — "Software Engineer",
-  "Mechanical Engineer", etc.
-    - the roles form a tree: `parent_id` points at the broader role
-      (front end dev -> software eng), and `path` is the same hierarchy as an
-      `ltree` value (`engineering.software.backend`) so a search for a parent
-      role can match everything beneath it.
-- `job_role_tags`: the job posting <-> job role join table. One row per pair,
-  so a posting tagged with three roles has three rows here.
-- `role_aliases`: the unconventional or abbreviated names people type instead
-  of the canonical one — SWE, programmer, ui engineer. Each alias belongs to
-  exactly one role, stored on the row itself (`role_id`), so no separate join
-  table is needed.
+Design rationale for the job tables. Alembic is the source of truth for what
+the schema is; the models are in `backend/app/models/jobs.py`,
+`job_roles.py` and `locations.py`. How jobs are scraped, imported and served
+is in `job-pipeline.md`. How search reads a query is in `search.md`.
 
-Superseded: the role tree above (`parent_id`, `ltree` path, `role_aliases`
-table) and its SQL below. Roles are a short flat list keyed by slug, with
-aliases in `backend/app/services/role_resolver.py`; `search.md` has the design.
+## One table, two kinds of job
 
-Superseded: location **is** its own table now, `job_locations`, one row of ISO
-codes per place a job is offered (`4138dcee44b1`; `backend/app/models/CLAUDE.md` has
-why). The original plan below stored `location_city` and `location_country`
-directly on `job_postings`.
+`job_postings` holds one row per job. Almost every row is **scraped**: it has
+no `company_id` and carries `company_name` and a unique `apply_url`. The
+table can also hold a **company's own job** (`company_id` set), which needs a
+description, type, level and work style. The business side of HireLoop is not
+built, so in practice every row is scraped. Two CHECK constraints keep the
+two kinds honest (`scraped_job_completed`, `company_job_complete`).
 
-## Enumerated types
-```sql
--- KAN-233: an internship is a job type; levels are who the job is for.
-CREATE TYPE job_type         AS ENUM ('full_time', 'part_time', 'contract', 'internship');
-CREATE TYPE experience_level AS ENUM ('student', 'new_grad', 'experienced');
-CREATE TYPE work_style       AS ENUM ('remote', 'hybrid', 'onsite');
-CREATE TYPE salary_period    AS ENUM ('year', 'hour', 'week', 'month');
--- week and month (7c2e9a41d5b3): scraped internships often pay that way, and the
--- scraper keeps the stated period rather than annualising a 12-week stipend.
--- A company's own job still offers only year and hour in the composer.
-CREATE TYPE job_post_status       AS ENUM ('draft', 'published', 'closed');
-```
+Fact columns, filled when the posting states them:
 
-## Extensions
+- `job_type`: `full_time`, `part_time`, `contract`, `internship`.
+- `experience_level`: `student`, `new_grad`, `experienced`. An internship is
+  a job type, and its level is `student`.
+- `work_style`: `remote`, `hybrid`, `onsite`.
+- `min_years_experience`, `start_term` (an internship's start, such as
+  "Summer 2027") and `sponsorship` (what the posting says about visas; null
+  when it says nothing).
+- `salary`, `salary_min`, `salary_max`, `salary_currency`, `salary_period`.
+  Periods are `year`, `hour`, `week`, `month`: the scraper keeps the stated
+  period and never turns a 12-week stipend into a yearly figure. With no pay
+  stated, currency and period keep their defaults beside empty amounts, and
+  `GET /jobs` reports neither (`queries/jobs/listings.py`, `to_listing`).
+- `status` (`draft`, `published`, `closed`), `posted_at`, `closes_at`, and
+  `closed_reason` (why the feed import closed a scraped job; null while open).
 
-```sql
-CREATE EXTENSION IF NOT EXISTS ltree;    -- role hierarchy
-CREATE EXTENSION IF NOT EXISTS pg_trgm;  -- gin_trgm_ops, fuzzy role/alias search
-```
+Derived columns that nothing writes by hand:
 
-## Tables
+- `fts`: a stored `tsvector` of the title (weight A) and description (weight
+  D). Postgres keeps it current.
+- `embedding`: a 768-dimension vector of the posting, used by Best Match.
+  It has a half-precision HNSW index.
+- `keywords` and `keywords_hash`: the (at most 20) keywords Tailor reads,
+  extracted once per description. A new description hash makes them stale,
+  and the feed import clears both when a description changes.
 
-```sql
-CREATE TABLE job_postings (
-    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    company_id  uuid NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
-    posted_by_user uuid,                    -- auth.users.id; see note below
+## Locations
 
-    title       text NOT NULL,
-    description text NOT NULL,              -- markdown
+A job can be offered in several places, so locations are rows, not columns.
+Each place is one `job_locations` row of ISO codes: `country`, plus `state`
+(`US-CA`) when known. A job in two cities has two rows. A job that names no
+place has none.
 
-    job_type            job_type         NOT NULL,
-    experience_level    experience_level NOT NULL,
-    min_years_experience smallint,          -- the "custom year number"
+- `location_raw` is the text as scraped. `location_label` is the card's tidy
+  "San Francisco, CA". Both are display only. Filtering reads
+  `job_locations`.
+- The country has its own foreign key, because Postgres skips a composite
+  foreign key when one of its columns is null.
+- `ZZ` is a country code for a place outside the seeded list.
+- A remote job with no place has no rows, and the location filter keeps it
+  under every place.
 
-    work_style      work_style NOT NULL,
-    location_city   text,                   -- NULL when fully remote
-    location_country char(2),               
+## Roles
 
-    salary          integer, 
-    salary_min      integer,                
-    salary_max      integer,
-    salary_currency char(3) NOT NULL DEFAULT 'USD',
-    salary_period   salary_period NOT NULL DEFAULT 'year',
-    status       job_post_status  NOT NULL DEFAULT 'draft',
-    uploaded_at timestamptz NOT NULL,              
-    closes_at    timestamptz,
-    updated_at   timestamptz NOT NULL DEFAULT now(),
+`job_roles` is a short, flat list keyed by `slug` (`software_engineer`),
+seeded by migrations. The slug never changes once shipped; the name can.
+`job_role_tags` joins a job to its roles (a job can have none, one or
+several). A role cannot be deleted while any job uses it. What people type
+instead of a role name (SWE, programmer) is resolved in
+`backend/app/services/role_resolver.py`, not in a table. An earlier plan
+for a role tree with `ltree` paths was dropped.
 
-    CONSTRAINT salary_range_ordered CHECK (
-        salary_min IS NULL OR salary_max IS NULL OR salary_min <= salary_max
-    ),
-    CONSTRAINT salary_non_negative CHECK (
-        (salary_min IS NULL OR salary_min >= 0) AND (salary_max IS NULL OR salary_max >= 0)
-    ),
-    CONSTRAINT salary_exist CHECK (
-        salary IS NOT NULL OR (salary_min IS NOT NULL AND salary_max IS NOT NULL)
-    )
-);
--- sort by status and publish date newest first 
-CREATE INDEX job_postings_board_idx    ON job_postings (status, uploaded_at DESC);
+## Jobs a user added
 
--- index the company_id, so every delete company efficiently deletes every job posting under that company without sequentially scanning 
-CREATE INDEX job_postings_company_idx  ON job_postings (company_id);
-```
+A user can add a job from its application link (`POST /jobs/added-by-link`).
+It is a row with `added_by_student` true. It holds that user's application,
+but no feed lists it. If the scraper later finds the same link, the row
+becomes an ordinary scraped job. See `adr/0008-unlisted-job-postings.md`.
 
-```sql
--- The roles themselves, as a tree
-CREATE TABLE job_roles (
-    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    parent_id  uuid REFERENCES job_roles (id) ON DELETE CASCADE,
-    role_name      text  NOT NULL,
-    path       ltree NOT NULL UNIQUE    -- engineering.software.backend
-);
-CREATE INDEX job_roles_path_idx   ON job_roles USING gist (path);
-CREATE INDEX job_roles_parent_idx ON job_roles (parent_id);
-CREATE INDEX job_roles_role_name_trgm ON job_roles USING gin (role_name gin_trgm_ops);
+## Rules
 
--- One row per job-role PAIR. A posting has as many rows here as it has roles.
-CREATE TABLE job_role_tags (
-    job_posting_id uuid NOT NULL REFERENCES job_postings (id) ON DELETE CASCADE,
-    role_id        uuid NOT NULL REFERENCES job_roles (id)     ON DELETE CASCADE,
-    PRIMARY KEY (job_posting_id, role_id)
-);
-CREATE INDEX job_role_tags_role_idx ON job_role_tags (role_id, job_posting_id);
-
--- What people type instead of the canonical label: SWE, programmer, ui engineer.
-CREATE TABLE role_aliases (
-    role_id uuid NOT NULL REFERENCES job_roles (id) ON DELETE CASCADE,
-    alias   text NOT NULL,
-    PRIMARY KEY (role_id, alias)
-);
-CREATE INDEX role_aliases_trgm ON role_aliases USING gin (alias gin_trgm_ops);
-
-
+- `apply_url` is unique. It is how the import matches a scraped job on the
+  next run.
+- Salary amounts are never negative, and `salary_min <= salary_max`.
+- The feed's index (`job_postings_feed_idx`) covers only listed jobs:
+  scraped, published, not added by a user. A query uses it only when its
+  `WHERE` implies that condition (`services/postings.py`, `LISTED`).
+- Authorization is in FastAPI. The tables have RLS on with no policies.

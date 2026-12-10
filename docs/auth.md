@@ -1,643 +1,198 @@
-# Auth — design
+# Auth: design
 
-How sign-up, sign-in and token verification work, and why. The rules every
-change must keep are in `../backend/CLAUDE.md`'s Auth section; this note is the
-flow and the reasoning behind it. Code is the source of truth:
-`backend/app/routers/auth.py`, `backend/app/security.py`, `backend/app/deps.py`.
+How sign-up, sign-in and token checks work, and why. The rules every change
+must keep are in `../backend/CLAUDE.md` (Auth) and `../frontend/CLAUDE.md`
+("Auth and the API"). The code is the source of truth:
+`backend/app/routers/auth.py`, `backend/app/security.py`,
+`backend/app/deps.py`.
 
-## Why Supabase Auth (decided 2026-09-24)
+## Self-hosted GoTrue
 
-Supabase Auth stores the password hash in `auth.users`, issues the
-access/refresh token pair, and refreshes it. This API never hashes a password
-and never signs a token. It replaced a working FastAPI implementation (Argon2id
-hashes on the account tables, HS256 JWTs in a `session_token` cookie); that
-code is in git history if it is ever needed again.
+HireLoop uses Supabase Auth, which is **GoTrue**, and runs it as the `auth`
+service in the compose stack (`selfhost/docker-compose.yml`). GoTrue stores
+the password hash in `auth.users`, issues the access and refresh tokens, and
+sends confirmation and reset emails. The API never hashes a password and
+never signs a token.
 
-Email verification, password reset, magic links and OAuth providers come with
-Supabase Auth; each would otherwise be ours to build. The cost is a second
-service in the sign-in path (a Supabase Auth outage is a sign-in outage) and
-one account per email.
+- GoTrue **signs access tokens with ES256**. The keys are made by
+  `selfhost/supabase/generate-keys.sh` and kept in `selfhost/.env`
+  (`JWT_KEYS`, `JWT_JWKS`). Keep that file private and backed up: without it
+  no session can be verified.
+- Email goes through SMTP (`SMTP_*`). By default that is Mailpit, which
+  catches every message at `http://localhost:8025`. With no email at all, set
+  `AUTH_AUTOCONFIRM=true` so a new account is confirmed as it is made.
+- Google sign-in is optional (`GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`). Its redirect is
+  `<SUPABASE_PUBLIC_URL>/auth/v1/callback`, and each web origin's
+  `/auth/callback` must be allowed in GoTrue's redirect list.
+- Browsers reach GoTrue and Storage through `SUPABASE_PUBLIC_URL`. The API
+  rewrites signed Storage links and OAuth redirects to that address.
 
 ## The flow
 
 ```
-signup   Next action ──POST /auth/signup──▶ FastAPI ──admin API──▶ Supabase Auth
-                                              │ creates auth.users row with
-                                              │ app_metadata.account_type,
-                                              │ then the profile row, same id
-                                              │ (Turnstile verified server-side
-                                              │ before creating the user)
-         redirect to /signup/check-email  (user clicks email confirm link)
-         /auth/confirm ──verifyOtp(signup)──▶ Supabase Auth
-         redirect to /login
+signup   Next action --POST /auth/signup--> FastAPI --admin API--> GoTrue
+                                              creates auth.users with
+                                              app_metadata.account_type,
+                                              then the profile row, same id
+         redirect to /signup/check-email (the user opens the email's link)
+         /auth/confirm --verifyOtp(signup)--> GoTrue, then redirect to /login
 
-login    Turnstile verified in Next server action
-         Next action ──signInWithPassword──▶ Supabase Auth  (sets sb-* cookies)
-         Next action ──GET /auth/me, Bearer──▶ FastAPI  (role check, redirect)
+login    Next action --signInWithPassword--> GoTrue  (sets sb-* cookies)
+         Next action --GET /auth/me, Bearer--> FastAPI  (account type, onboarding)
 
-reset    /login/reset-password ──resetPasswordForEmail──▶ Supabase Auth (email)
-         /auth/confirm ──verifyOtp(recovery)──▶ Supabase Auth (session set)
-         /login/new-password ──updateUser({password})──▶ Supabase Auth
+reset    /login/reset-password --resetPasswordForEmail--> GoTrue (email)
+         /auth/confirm --verifyOtp(recovery)--> session set
+         /login/new-password --updateUser({password})--> GoTrue
 
-request  Browser ──sb-* cookie──▶ Next (src/proxy.ts refreshes the session)
-         Server code ──Authorization: Bearer <access token>──▶ FastAPI
+request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
+         Server code --Authorization: Bearer <access token>--> FastAPI
 ```
 
-- **Signup goes through this API, not `supabase.auth.signUp()`.** The account
-  type must land in `app_metadata`, which only the service-role key can write.
-  `signUp()` can only set `user_metadata`, which the user can edit; trusting
-  it would let anyone make themselves a company account. Going through here
-  also creates the profile row in the same request.
-- **The auth user comes first, the rows second.** The profile id *is* the
+## Signup goes through the API
+
+- **Not `supabase.auth.signUp()`.** The account type must land in
+  `app_metadata`, which only the service-role key can write. `signUp()` can
+  set only `user_metadata`, which the user can edit.
+- **The auth user comes first, the rows second.** The profile id is the
   `auth.users` id and a foreign key to it. Everything from the first
-  `db.add()` to the commit sits in one `try` whose `except` deletes that auth
-  user. A flush left outside it would fail on a constraint and leave an auth
-  user with no profile, whose email then 409s on every retry and signs in to
-  nothing.
-- **Create Company writes two rows in one transaction**: the
-  `company_profiles` row, and a `company_memberships` row for the person
-  signing up (role `owner`, status `active`). `SignupRequest`'s model
-  validator requires the nested `company` object for a company and rejects it
-  for an applicant, so the route never checks.
-- **Login** is checked by Supabase Auth; the Next action then calls `/auth/me`
-  for the account type and onboarding state.
-- **Signup requires email verification** (KAN-293). The API creates the user
-  without `email_confirm`, then asks Supabase to send the confirmation email
-  (`auth.resend`), since the admin `create_user` sends none. The frontend
-  redirects to `/signup/check-email`. The confirm link lands on
-  `/auth/confirm`, which signs the user in and redirects to `/login` (and
-  from there home).
-  Self-hosters with no email can set `AUTH_AUTOCONFIRM=true`
-  (`selfhost/README.md`): the API then passes `email_confirm: true` to
-  `create_user` and skips the email, for new and taken addresses alike, so
-  the answer is still the same 201 either way. Off by default.
-- **A taken email returns 201 silently** (KAN-293). Signup for an address
-  that already has an account returns the same 201 response with a dummy id
-  and no profile row. The frontend always redirects to check-email, so an
-  attacker cannot tell whether the address is registered.
-- **Company signup is gated** (KAN-293). Both `signup()` and
-  `complete_oauth_account_type()` reject `AccountType.COMPANY` with 403
-  until the business side ships.
-
-## Supabase dashboard settings (live nowhere in code)
-
-The anon key and project URL ship to the browser, so anyone can call Supabase
-Auth directly. Set these on any new Supabase project:
-
-- **Minimum password length 8**, matching `SignupRequest.password` and the
-  form's `PASSWORD_MIN_LENGTH`, so a signed-in user can't `updateUser()` to a
-  shorter one.
-- **Authentication → "Allow new users to sign up" ON.** Turning it off was the
-  original plan, to force account creation through this API. But GoTrue
-  applies that switch to every path that creates an `auth.users` row, OAuth
-  included: off, a first-time Google/LinkedIn sign-in fails with
-  `access_denied` / `signup_disabled` before reaching this API. It guards
-  nothing anyway: `/auth/oauth/account-type` lets any type-less identity
-  self-report its type, at the same trust as the signup form, and a type-less
-  account can do nothing protected (`get_current_account` 401s it).
-- **OAuth providers** (Authentication → Providers): Client ID/Secret from
-  Google Cloud Console for `google`, and from a LinkedIn Developer app with
-  "Sign In with LinkedIn using OpenID Connect" for `linkedin_oidc` (the older
-  `linkedin` provider is deprecated).
-- **Email (KAN-293)**: Providers → Email → "Confirm email" ON; a custom SMTP
-  provider (the built-in one sends a handful an hour); Attack Protection's
-  CAPTCHA OFF (the app checks Turnstile itself); each origin's
-  `/auth/confirm` in URL Configuration's redirect list.
-- **Email templates (KAN-293)**, as Supabase's SSR guide gives them, so a
-  link works in any browser: "Confirm signup" links to
-  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` and
-  "Reset Password" to
-  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`.
-  With the default templates the links still work, through `?code=`
-  (`/auth/confirm` takes both), but a reset link then opens only in the
-  browser that asked for it, and a signup link lands on the Site URL.
+  `db.add()` to the commit sits in one `try`, whose `except` deletes the auth
+  user. A flush outside it could fail on a constraint and leave an auth user
+  with no profile. That email would then answer 409 on every retry and sign
+  in to nothing.
+- **A taken email returns the same 201** with a dummy id and no profile row,
+  so a caller cannot tell whether an address is registered. The frontend
+  always goes to check-email.
+- **Verification email.** The API creates the user without `email_confirm`,
+  then asks GoTrue to send the confirmation (`auth.resend`), since the admin
+  `create_user` sends none. With `AUTH_AUTOCONFIRM=true` it passes
+  `email_confirm: true` and sends nothing. The answer is still the same 201.
+- **Company signup is closed.** `signup()` and `complete_oauth_account_type()`
+  return 403 for the company type. The business side is not built. Every
+  working account is an applicant.
+- **Bot check is optional.** If `TURNSTILE_SECRET_KEY` is set, password signup
+  and sign-in verify a Cloudflare Turnstile token server-side. If it is empty,
+  verification is skipped and the widget renders nothing. An empty secret must
+  never block signup (it once did).
+- **Password length** is 8 or more, in `SignupRequest.password` and the form's
+  `PASSWORD_MIN_LENGTH`. Keep both in step with GoTrue's own minimum.
 
 ## How a token is verified
 
 `get_current_account` (`app/deps.py`) reads `Authorization: Bearer`, never a
-cookie: Supabase's cookies belong to the Next origin, and are chunked and
-base64-encoded besides. Then:
+cookie: the `sb-*` cookies belong to the Next origin and are chunked and
+encoded. Then:
 
-1. Verifies the signature against the public JWKS at
-   `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`, cached by `PyJWKClient`
-   (no network call per request). Only ES256/RS256. The legacy shared-secret
-   HS256 scheme is deliberately unsupported: that secret can mint tokens, so
-   holding it here would let a leak forge any user. If the project is ever
-   switched back to it, sign-in 401s; switch it back to signing keys (Project
-   Settings → JWT Keys) rather than adding the secret. `JWT_SECRET` and
-   `SUPABASE_JWT_SECRET` are gone for this reason.
-2. Checks `aud == "authenticated"`, the issuer, and expiry, allowing 60
-   seconds of clock difference between this server and Supabase for `iat`
-   and `exp` (KAN-1019): with none, a container whose clock ran behind
-   refused every brand-new sign-in token on 2026-12-04. A refused token
-   logs its cause, never the token (`backend/CLAUDE.md`, Auth).
-3. Reads `sub` (the `auth.users` id, which is the profile's primary key) and
-   `app_metadata.account_type`, then loads the profile row. `company_id` and
-   onboarding state come from that row, never from the token.
+1. It checks the signature against GoTrue's public JWKS
+   (`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`), cached by `PyJWKClient`,
+   so there is no network call per request. Only ES256 and RS256 are
+   accepted. The old shared-secret HS256 scheme is deliberately unsupported:
+   that secret can mint tokens, so holding it here would let a leak forge any
+   user. There is no `JWT_SECRET` setting in the API for this reason.
+2. It checks `aud == "authenticated"`, the issuer and the expiry, with 60
+   seconds of leeway for `iat` and `exp`. A container whose clock ran a little
+   behind once refused every brand-new token. A refused token logs its cause,
+   never the token.
+3. It reads `sub` (the `auth.users` id, which is the profile's primary key)
+   and `app_metadata.account_type`, then loads the profile row. Onboarding
+   state comes from that row, never from the token.
 
-## OAuth (Google, LinkedIn)
+## OAuth (Google)
 
-Supabase's native `google` and `linkedin_oidc` providers, plus a "Choose
-Account Type" step. `signInWithOAuth()` lets Supabase create the `auth.users`
-row itself, never through this API, so `app_metadata.account_type` and the
-profile row are both missing afterward.
+`signInWithOAuth()` makes the `auth.users` row inside GoTrue, never through
+the API. So `app_metadata.account_type` and the profile row are missing
+afterward. `GET /auth/oauth/status` and `POST /auth/oauth/account-type` close
+that gap. Both use `get_verified_identity`, which checks the token without
+needing a profile. `account-type` sets the claim through the same admin API as
+signup, then creates the profile. On failure it resets `account_type` to
+`None` and keeps the auth user, because that Google session is real.
 
-`GET /auth/oauth/status` and `POST /auth/oauth/account-type` close that gap.
-Both sit behind `get_verified_identity` (`app/deps.py`), which verifies the
-token without requiring a profile row. `/oauth/account-type` sets
-`app_metadata.account_type` through the same admin API signup uses, then
-creates the profile row; on failure it resets `account_type` to `None` rather
-than deleting the auth user, since that user's Google/LinkedIn session is real
-and did not originate here.
+With only applicants, `/auth/callback` posts `applicant` itself, refreshes the
+session so the token carries the claim, and sends a new account to onboarding.
 
-While the business side is hidden (KAN-239) there is no type to choose, so
-`/auth/callback` posts `applicant` to `/oauth/account-type` itself, refreshes
-the session so the token carries the claim, and sends the new account to
-onboarding; the "Choose Account Type" page is skipped (KAN-573). A failure
-bounces to `/login?error=oauth&reason=account_type_failed`.
+**A failure after GoTrue made the session signs that session out**
+(`frontend/src/lib/oauth-finish.ts`). Otherwise the user keeps a session with
+no account, passes the page checks, and every API call answers 401. The seeker
+pages and onboarding send a session with no account type to `/auth/finish`
+(`frontend/src/lib/account-setup.ts`), which runs the last step again. A call
+with no answer (API down, or past the 10-second read limit in
+`lib/api-timeout.ts`) must be caught, or the callback answers 500 with the
+session already made.
 
-**A failure after Supabase made the session signs that session out**
-(`frontend/src/lib/oauth-finish.ts`: `status_failed`,
-`account_type_failed`, `refresh_failed` when the refresh that adds the
-claim fails, and `status_unreachable` or `account_type_unreachable` when
-the API gives no answer at all). A call with no answer (the API down, or
-past the 10-second read limit of `lib/api-timeout.ts`) makes `fetch`
-throw; uncaught, the callback answered 500 with the session already made,
-which a local test with the API off showed on 2026-12-04. On 2026-12-04 a new student's Google sign-in got its session,
-the account step failed, and the session stayed: the seeker pages checked
-only that a session existed, so the student was let in with no account and
-no onboarding, and every API call answered 401. **The seeker pages and
-onboarding send a session with no account type to `/auth/finish`**
-(`frontend/src/lib/account-setup.ts`), which runs the same last step with
-the session's token: a new account goes to onboarding, a failure signs out
-and lands on `/login` with its reason. The check reads the token's claim,
-so it costs no API call.
-
-## Claude's sign-in to WorkIt (the connector, KAN-377)
-
-Here WorkIt is the OAuth **server**: a student's Claude signs in to WorkIt
-to reach the connector at `<api>/mcp`. The API serves the OAuth endpoints
-(`backend/app/connector/oauth.py`; `backend/CLAUDE.md`, "The connector"), and
-the student approves on the webapp's `/connect/claude` with their normal
-Supabase session. Signed out, the page sends them to `/login?next=...`,
-and a password sign-in comes back to it; `next` is honoured for that page
-only, so the link can't send anyone elsewhere. A Google or LinkedIn
-sign-in started there comes back too (KAN-723, `lib/sign-in-next.ts`):
-Google's flow cookie and LinkedIn's `redirectTo` carry `next`. A first
-sign-in, a new account, goes to onboarding instead.
-
-The student disconnects from WorkIt, not only from Claude: My Profile's
-Disconnect calls `DELETE /applicants/{id}/connector`, which deletes every
-access and refresh token given for them (every client) and any sign-in
-they allowed whose code wasn't traded, so the next `/mcp` call is a 401
-and a refresh fails. Removing the connector in Claude alone leaves
-WorkIt's tokens alive until they expire.
-
-**Why not Supabase Auth's OAuth 2.1 server** (decided 2026-10-25,
-KAN-377): its docs call it beta and free "during the beta period", with
-no price after it (WorkIt's Supabase is on the Free plan); dynamic client
-registration is off until a dashboard setting turns it on on the shared
-project; its tokens are Supabase session JWTs, which every other route
-would also accept, where a connector token should reach the connector
-only; and no test could run it, since the tests' throwaway database has
-no Supabase Auth. API keys pasted into Claude were also dropped:
-Anthropic's connector directory takes OAuth only.
-
-## WorkIt Auto Apply's sign-in (the desktop app, KAN-723)
-
-The desktop app gets a Supabase session of its own through the student's
-own browser, with no port (D12 of `desktop_application_auto_apply.md`,
-W5). The code is `backend/app/services/app_sign_in.py`, the page
-`frontend/src/app/app-sign-in/`, the app's side `apply-agent`'s
-`workit.login` and `WorkIt.trade`.
-
-```
-app      makes a PKCE verifier; opens /app-sign-in?challenge=<S256> in the default browser
-page     signed out: /login?next=... and back.  Connect (its click also opens the app's link: a browser
-         opens another app only from a click on the page):
-         Next action ──POST /apply-app/sign-in {challenge}, Bearer──▶ FastAPI
-                                    one-time code, its sha256 kept 5 minutes (app_sign_ins)
-         opens workit-auto-apply://signed-in?code=...; shows the code only to an admin (paste), and only
-         when the app asked with code=1 (no link can reach it: not a Mac, `apply login`)
-app      ──POST /apply-app/session {code, verifier}──▶ FastAPI
-                                    the code goes at the first try; S256(verifier) must match
-         FastAPI ──admin get_user_by_id, generate_link(magiclink)──▶ Supabase Auth (no email sent)
-         FastAPI ──POST /auth/v1/verify {token_hash}──▶ Supabase Auth: a new session
-         ◀── {access_token, refresh_token, expires_at}; the app refreshes it at Supabase itself
-                                    its session_id kept as the app's (app_sessions, kind app)
-```
-
-- **A new session, never the website's.** Supabase rotates a refresh
-  token at each use, so the website and the app holding one session
-  would sign each other out, and a reused token can end the session.
-- **WorkIt keeps the new session's id as the app's** (`app_sessions`,
-  kind `app`), read from the access token's `session_id`. Only such a
-  session downloads the Fill engine: "WorkIt Auto Apply's web view",
-  below, says why.
-- **PKCE makes a code useless to anyone but the app that asked.** A
-  program that catches the `workit-auto-apply://` link, or a code pasted
-  anywhere else, has no verifier. A code works once for 5 minutes, and a
-  wrong verifier spends it.
-- **A student's page shows no code** (found in review, 2026-11-15). PKCE
-  can't stop a phisher who starts the sign-in with their own challenge,
-  sends a signed-in student the page's link and asks for "the code to
-  verify your account": the phisher holds the verifier. So the page opens
-  the app's link by itself, and its Open WorkIt Auto Apply button opens
-  it again with no `href`: nothing on screen to copy or send. Only for
-  WorkIt's admins (`WORKIT_ADMINS`; the API answers `paste`) the page
-  shows the code with Copy Code, for a Developer checkout where the
-  sign-in helper can't be made (not a Mac, a data folder in a temp
-  folder). Everywhere else a Developer checkout takes the link as the app
-  does: `uv run apply app`'s window and, since 2026-11-28, `uv run apply
-  login` (`apply-agent/docs/workit.md`). So no teammate needs to be on that
-  list to sign Apply in: it opens the admin pages (every student's fix
-  reports) and sends the reports' alert emails, so it is for admins only.
-  Locally it is the root `.env`; for the live API, `WORKIT_ADMINS` in
-  Infisical's `workit-prod/api` (`secrets.md`), which reaches the API at the
-  next deploy.
-- **Not the shared client's `verify_otp`**: it would keep the student's
-  session on the service-role client that every route uses. `/verify`
-  is a plain HTTP call, and no log holds its body.
-- **Limits:** 10 sign-ins an hour per student (429 with `Retry-After`).
-  Supabase limits `/verify` by IP address, and every student's comes
-  from the API's own; check the project's Auth rate limits before the
-  beta grows.
-- **What ends the app's session:** its own sign-out, a "sign out
-  everywhere", deleting the account, and **a password change**: Supabase
-  then ends every other session of the account (`UpdatePassword` calls
-  `LogoutAllExceptMe`, read in supabase/auth's source 2026-11-15), and the
-  app asks the student to sign in again. A normal sign-out on the website
-  does not.
-- **An app sign-in cancels a password-reset link asked for just before.**
-  A magic link for a confirmed account is a recovery token, and Supabase
-  deletes the account's old one as it makes a new one
-  (`CreateOneTimeToken`, read 2026-11-15). The student asks for the reset
-  email again.
-- **The app keeps only the refresh token, in the system's keychain**
-  (`keyring`, item `apply-workit`), and the access token in memory:
-  Windows' Credential Manager takes at most 2,560 bytes an item, less than
-  an access token can be.
-
-### Testing it
-
-- **In CI, with no Supabase:** `backend/tests/test_app_sign_in.py` (real
-  Postgres, a fake Supabase: a code trades once, another verifier spends
-  it, 5 minutes, no company account, 10 an hour, a refusal is a 503);
-  `apply-agent/tests/test_workit_login.py` and every file that signs in
-  through `fake_workit.py`, whose `/app-sign-in` binds its code to the
-  challenge and whose trade checks the verifier; `frontend/src/lib/
-  sign-in-next.test.ts` (no open redirect).
-- **Live, once the migration is applied and the API deployed:**
-  1. `uv run apply login` in `apply-agent/`. The browser opens
-     `/app-sign-in`; sign in, press Connect, Copy Code (an
-     admin's page only), paste.
-     It prints "Logged in to WorkIt as ...". `uv run apply doctor` says
-     "WorkIt: logged in as", and Keychain Access shows `apply-workit`.
-  2. Paste the same code again: "That sign-in is over". Wait 5 minutes
-     with a new code: the same.
-  3. Signed out, open the page's link: `/login` comes back to it after a
-     password, a Google and a LinkedIn sign-in. If LinkedIn lands on
-     Home, add a `**` entry for the origin's `/auth/callback` in
-     Supabase's redirect list.
-  4. Change the password in Settings: the next `apply doctor` says the
-     login expired.
-  5. Signed in as an account not on `WORKIT_ADMINS`, the page shows no
-     code after Connect, only Open WorkIt Auto Apply.
-- Against a local stack, set `APPLY_WORKIT_WEB` and `APPLY_WORKIT_API`
-  (`apply-agent/docs/workit.md`) in a Developer checkout; the built app
-  ignores them and is always on the live WorkIt. The local API's database
-  needs the migration too.
-
-## WorkIt Auto Apply's web view (D36, W14)
-
-The app's window shows the website's own signed-in pages in a web view
-(D36 of `desktop_application_auto_apply.md`). The web view needs a
-WorkIt session, and it can have neither of the two the student already
-has:
-
-- **Not a sign-in of its own.** Google refuses its OAuth inside an
-  embedded web view (`disallowed_useragent`), so the web view never
-  shows `/login` or `/signup`. The app catches a move to `/login`.
-- **Not the app's session.** Supabase rotates a refresh token at each
-  use: the app and the web view holding one session would sign each
-  other out.
-
-So WorkIt makes the web view a session of its own from the app's
-sign-in. The code is `backend/app/services/app_sign_in.py` (the web
-view's half beside the app's), the routes in
-`backend/app/routers/apply_app.py`, the website's route
-`frontend/src/app/app-session/` (`route.ts`, and `hand-over.ts` for its
-checks and its page), and the app's side `apply.workit`'s
-`web_view_link`.
-
-```
-app      ──POST /apply-app/web-view-code, Bearer (the app's own session)──▶ FastAPI
-                     refused (401) unless the token's session is the app's (app_sessions, kind app)
-                     a one-time code, its sha256 kept 60 seconds (web_view_codes); 30 an hour
-app      loads https://workitjobs.ai/app-session#code=<code>&next=<page> in the web view
-         (the web view's own load, never a link or a script on a page)
-GET      /app-session: served only to a load no page started (Sec-Fetch-Site none, or none sent);
-         its one script takes the fragment off the address and posts it in a form, same origin
-POST     /app-session: the browser's Origin must be the site's own
-         Next server ──POST /apply-app/web-view-session {code}──▶ FastAPI
-                     the code goes at the first try; generate_link(magiclink) and /verify as for
-                     the app: a new session, its session_id kept as the web view's (kind web_view)
-         ◀── {access_token, refresh_token, expires_at}
-         signs out the session the web view held, if any (scope local);
-         setSession writes the sb-* cookies (httpOnly, sessionCookieWrites)
-         303 to <page>, a path on the site (/home when none, or one refused);
-         a failure goes to /login?error=app_session, which the app catches
-web view the website's pages, signed in; src/proxy.ts refreshes its session as in any browser
-```
-
-### How Supabase makes a session on the server
-
-Supabase Auth has **no admin call that makes a session** for a user.
-The API can't sign a token itself either: the project signs with
-asymmetric keys, the API holds only the public half (How a token is
-verified, above), and a token it signed would have no refresh token
-behind it. Dashboard impersonation is not an API. The one way a server
-gets a real session, with a refresh token Supabase rotates, is a
-one-time token: the admin API's `generate_link` makes a magic link's
-token and sends no email, and Auth's `/verify` trades it as a click on
-the link would. The app's sign-in already does this (`_new_session`),
-so the web view's session takes the same code path.
-
-**The API does `/verify` itself and hands the Next server the tokens**,
-rather than handing it the magic link's token for `verifyOtp` (as
-`/auth/confirm` does with an email's). Then the API sees the new
-session's `session_id` and keeps it as the web view's, and the Next
-server only writes cookies (`setSession`, which checks the token with
-Supabase's `/user` first). The tokens go server to server only, never
-to the browser except as the httpOnly cookies.
-
-### The code
-
-- **One-time, 60 seconds, bound to the account.** It is
-  `secrets.token_urlsafe(32)`; only its sha256 is kept
-  (`web_view_codes`), with the account that asked, and the first trade
-  spends it (`traded_at`). No PKCE: a verifier would travel the same way
-  as the code, in the address the app loads, so it would prove nothing.
-- **It may sit in the URL's fragment, never its query.** A browser never
-  sends a fragment to a server, so no request log holds the code: the
-  website's Worker logs each request's URL (`observability` in
-  `frontend/wrangler.jsonc`), and so would any proxy log or `Referer`.
-  The page's script takes the fragment off the address, and out of the
-  web view's history, before it posts the code in a form's body. Nothing
-  in WorkIt logs the code: the route logs only why a hand-over failed,
-  and the API only the account.
-- **The page's referrer policy is `same-origin`, never `no-referrer`.**
-  Under `no-referrer` a browser sends `Origin: null` on a form's POST
-  (the Fetch standard), and the Origin check below refused the page's own
-  post (found in the browser, 2026-12-02). A `Referer` never holds a
-  fragment, so `same-origin` gives nothing away.
-- **A copy is worth little.** The code is spent by the request that
-  carries it, within a second of being made. One read off the web view's
-  traffic (which is not pinned: a proxy on the Mac can read it) trades
-  for a web view session at most, which downloads nothing (below).
-
-### Login CSRF: someone else's code in your browser
-
-The route signs a browser in to whichever account its code names. A
-student who has the app can make codes for their own account, so they
-could try to sign another person's browser in to their account and read
-what that person then saves (login CSRF). Three checks stop it:
-
-- **The page runs only for a load no page started**
-  (`loadNoPageStarted`): the app's own load of its web view sends
-  `Sec-Fetch-Site: none`. A link or a script on another site, or on
-  WorkIt itself, sends `cross-site`, `same-site` or `same-origin`, and a
-  frame another `Sec-Fetch-Dest`: all get a 403. The page also sets
-  `frame-ancestors 'none'`.
-- **Only the page posts a code** (`postedByThePage`): the POST must name
-  the site's own Origin, which another site's form can't.
-- **A code lives 60 seconds.** A link with a code, sent by mail or chat
-  and opened from there (a browser sends `Sec-Fetch-Site: none` for a
-  link another app opens), must be opened within a minute of its making.
-
-**Residual:** a browser that sends no fetch metadata (Safari before 16.4,
-which D18's macOS 13 can still have) gets the page for any link, so for
-it the 60 seconds are the whole defense. The app must also cancel any
-navigation to `/app-session` it did not start itself, so a link inside a
-page the web view shows can't switch its account.
-
-### D28: only the app's own session downloads the Fill engine
-
-The app pins its traffic to WorkIt (D28) so that a proxy on the Mac
-can't read the engine's download. The web view's traffic is not pinned,
-so its session must open nothing the app's opens.
-
-- **WorkIt keeps every session it makes**, by the `session_id` every
-  access token of it carries, which stays the same across refreshes
-  (`app_sessions`, with the account and the kind: `app` or `web_view`).
-  `GET /apply-app/engine`, `POST /apply-app/engine-key` and `POST
-  /apply-app/web-view-code` take only a token whose session is the
-  account's and of kind `app` (`_app_session`); any other answers 401.
-- **It also closes an older gap:** until this change, any session of the
-  student downloaded the engine, the website's in any browser included.
-- **A web view session can't become an app session through WorkIt:**
-  `POST /apply-app/sign-in` refuses it (403; the web view never shows
-  `/app-sign-in`, since the app signs in in the default browser, D12),
-  and it gets no web view code.
-- **Why a list of sessions, and not:**
-  - the token's `amr` claim: both sessions are magic-link sessions, and
-    anyone can make one with the public anon key, so it tells nothing;
-  - a custom access token hook that adds a claim: a Postgres function in
-    Supabase's `auth` schema and a dashboard setting, outside Alembic and
-    review, run on every token Supabase issues;
-  - a second secret the app keeps and sends: the same guarantee, one
-    more secret in the keychain, and no way to tell the web view's
-    session apart on other routes.
-- **401, not 403.** For the app the cure is a new sign-in, and the app
-  reads a 401 as a login to redo (`LoginExpired`). Every app signed in
-  before `app_sessions` existed is on no row, so each asks its student to
-  sign in once more after the deploy.
-- **What it does not cover:** any website session can start an app
-  sign-in, by D12's design, so whoever holds the student's account or
-  browser can get an app session and the engine. D28 keeps the app's own
-  traffic from a proxy; it was never a defense against the account's
-  owner.
-
-### Limits and lifetime
-
-- **30 web view codes an hour per student** (429 with `Retry-After`).
-  Each code traded is a Supabase session and a `/verify` call from the
-  API's own address, which Supabase limits by IP address: the app's
-  sign-ins and the web view's share that limit now. Check the project's
-  Auth rate limits before the beta grows.
-- **Each hand-over makes a new session and ends the one the web view
-  still holds.** Ask for a hand-over when the web view has no session
-  (the window opens, or the web view lands on `/login`), not for each
-  page.
-- **The web view keeps its cookies in memory only** (the gate's
-  `apply-agent/src/apply/site_view.py`: a non-persistent
-  `WKWebsiteDataStore`, 2026-12-02), so it hands over at every launch,
-  and nothing of the session is written to disk. **So each quit leaves
-  that launch's session alive at Supabase with no holder**: its refresh
-  token was only in the web view's memory, and the next launch's route
-  finds no cookie to sign out.
-- **What ends a web view session:** the website's own sign-out in the
-  web view, a password change, account deletion, a sign-out everywhere,
-  and a hand-over in the same web view. **The app's sign-out and its
-  quit do not**: the app must sign its web view out first (load the
-  website's sign-out in it). The API can't end one Supabase session by
-  its id.
-- **Still open:** end each launch's session as the app quits (the
-  website's sign-out, best effort), or set Supabase's session inactivity
-  timeout; and decide whether `web_view` rows of `app_sessions` get a
-  retention period, since a launch adds one and none is ever reused.
-- **A hand-over cancels a password-reset link asked for just before**,
-  as an app sign-in does (`generate_link` replaces the account's
-  recovery token).
-- **Rows:** `web_view_codes` go after an hour (and the daily purge after
-  a day); `app_sessions` stay until the account goes, since a session
-  has no end date (`services/retention.py` says why).
-
-### Testing it
-
-- **In CI:** `backend/tests/test_web_view_session.py` (real Postgres, a
-  fake Supabase whose every session has its own id: the hand-over makes
-  a session that is not the app's, once, for 60 seconds, 30 an hour;
-  only the app's own session gets a code or the engine, and only for its
-  own account; a web view session can't start an app sign-in; a 503
-  keeps nothing), `backend/tests/test_app_sign_in.py` (the trade keeps
-  the app's session), and `frontend/src/app/app-session/hand-over.test.ts`
-  (where `next` may go, the fetch-metadata and Origin checks, the page's
-  script and policy).
-- **In a browser, on this computer** (2026-12-02, Chromium, `next dev`
-  with no API behind it): the page ran under its policy, took the
-  fragment off the address and posted; the route passed the Origin check
-  and, with no API, sent the browser to `/login?error=app_session`,
-  logging only "the API did not answer". A script on a WorkIt page
-  moving to `/app-session`, a link from another site, and another site's
-  form post were each refused (403). Not yet checked: the trade with a
-  real Supabase session and the cookies it writes. Supabase Auth did not
-  answer that day (the live API's database reads were failing too).
-- **Live, once the migration is applied and the API and website
-  deployed:** sign the app in again (an older login gets 401), open the
-  window, and check that its web view lands on Home signed in, that a
-  reload keeps it signed in, that the app's next run still downloads the
-  engine, and that `/app-session#code=...` pasted into Safari or Chrome
-  from a link on another page shows "Open WorkIt from WorkIt Auto
-  Apply".
-
-### What an adversarial review should try
-
-1. Download the engine (`/engine`, `/engine-key`) with the web view's
-   cookies, and with a website session from any browser: both must 401.
-2. Turn a web view session into an app session: `/apply-app/sign-in`,
-   `/apply-app/web-view-code`, Supabase's own endpoints with the anon key
-   (a refresh keeps the same `session_id`).
-3. Use a code twice, after 60 seconds, from two requests at once, or as
-   another account's (the `UPDATE ... RETURNING` spends it once).
-4. Sign someone else's browser in (login CSRF): a link or form from
-   another site, a frame, a same-origin link or script, a link opened
-   from mail or chat, a browser with no fetch metadata.
-5. Leave the site through `next`: `//host`, `/\host`, encoded dots,
-   tabs and newlines, a full URL, a very long one.
-6. Get the fragment's values into the page's markup (the script must
-   only set form fields), or run another script (the CSP hash).
-7. Find the code in a log: the Worker's request log, Next's, the API's,
-   a `Referer`, the web view's history.
-8. Read the allow-list wrong: a token of another account's app session,
-   a token with no `session_id`, a malformed one, a company account.
-9. Leave two live sessions where one should be: a hand-over over a
-   session of another account, the app's sign-out.
+GoTrue's "allow new users to sign up" must stay on. It applies to OAuth
+sign-ups too, so turning it off blocks first-time Google sign-in before it
+reaches the API. A type-less account can do nothing (`get_current_account`
+answers 401).
 
 ## Identity
 
-- **One email, one account.** A person cannot have both an applicant and a
-  company account on one email. Signup for a taken address is a 409 whichever
-  type is asked for; login for the wrong type is rejected by the frontend
-  after `/me`.
+- **One email, one account.** Sign-up for a taken address never says so.
 - **The profile id is the `auth.users` id**, with `ON DELETE CASCADE` and no
-  default: deleting a user in the dashboard deletes their profile, and a
-  profile cannot exist without an auth user.
-- **`email` on the profile tables is a copy** for display and queries.
-  Supabase's is the real one. Settings' Change Email changes Supabase's,
-  and the API copies it onto the row on the account's next request
-  (`get_current_account` in `backend/app/deps.py`).
+  default. Deleting an auth user deletes its profile.
+- **`email` on the profile is a copy** for display and queries. GoTrue's is
+  the real one. Change Email changes GoTrue's, and the API copies it to the
+  row on the account's next request.
+- **Automatic identity linking is on.** A password account and a Google
+  sign-in for the same verified email link. With email confirmation on, no one
+  can register an address first and wait for its owner.
 
-## Settings: sign-in, password and account deletion (KAN-326)
+## Settings actions
 
-Every action is in `frontend/src/lib/account-actions.ts`.
+All are in `frontend/src/lib/account-actions.ts`.
 
-- **Change Password checks the current password first**, by signing in with
-  it, then calls `updateUser()`. A session left open on a shared computer
-  then cannot change the password and lock its owner out. The fresh sign-in
-  also meets Supabase's "recent sign-in" rule for a password change if that
-  setting is turned on. The server decides whether to ask, from the
-  account's identities (`getSignInProviders`, Supabase's identity list),
-  never from what the form sends.
-- **Set Password** is the same action for an account with no `email`
-  identity (Google or LinkedIn only): there is no current password to
-  check. Setting one does not add an `email` identity, so the row keeps
-  reading "Not set" and the form keeps not asking for a current password.
-  That is the gap: an open Google-only session can set a password. **Still
-  open:** tell a set password apart (Supabase exposes no flag for it).
-- **Change Email** calls `updateUser({ email })` with a redirect back to
-  Settings. Supabase emails a confirm link (`mailer_autoconfirm` is off on
-  the project), and with "Secure email change" on a second link goes to the
-  old address; the change applies once the links are opened. The callback
-  turns the first of the two (it carries a `message` and no `code`) into a
-  notice that the other is still to open.
-- **Connect and Disconnect Google or LinkedIn** are `linkIdentity()` and
-  `unlinkIdentity()`. **Linking needs "Manual linking" on in the Supabase
-  dashboard** (Authentication, Sign In / Up); off, Supabase refuses with
-  `manual_linking_disabled` and the row says linking is turned off.
-  Disconnect is refused for the account's last identity, so nobody unlinks
-  their only way back in.
-- **The callback's `?next=`** (`frontend/src/app/auth/callback/route.ts`)
-  brings a link or a confirm email back to Settings instead of the
-  account's home. Only a path under `/settings/` is followed, so the
-  parameter cannot send anyone off the site.
-- **Delete Account is `DELETE /auth/me`**: Storage files first, then the auth
-  user through the admin API, whose cascade removes every row. Both steps
-  can run again, so a retry finishes a failed delete. The route depends on
-  `get_verified_identity`, so a retry whose first try did delete the
-  account gets a 204, not a 401. Supabase ends the user's sessions with the
-  user; the Next action then clears the cookies with a local sign-out (a
-  global one would fail on the revoked session).
+- **Change Password** checks the current password first by signing in with it.
+  A session left open on a shared computer then cannot lock the owner out.
+  The server decides whether to ask from the account's identities, never from
+  what the form sends.
+- **Set Password** is the same action for an account with only Google. There
+  is nothing to check, so an open Google-only session can set a password.
+  Still open: telling a set password apart (GoTrue exposes no flag).
+- **Change Email** calls `updateUser({ email })`. GoTrue sends a confirm link,
+  and a second to the old address when "secure email change" is on.
+- **Connect and Disconnect Google** use `linkIdentity()` and
+  `unlinkIdentity()`. Linking needs manual linking on in GoTrue. Disconnect
+  is refused for the last identity.
+- **The callback's `?next=`** is followed only for a path under `/settings/`.
+- **Delete Account** is `DELETE /auth/me`: Storage files first, then the auth
+  user through the admin API, whose cascade removes every row. Both steps can
+  repeat, so a retry finishes a failed delete. The route uses
+  `get_verified_identity`, so a retry after a successful delete gets 204, not
+  401. The Next action then clears cookies with a local sign-out.
+- **The `sb-*` cookies** are `Secure` only when `NODE_ENV` is production, so
+  plain HTTP works on localhost. Put the web app behind HTTPS if you expose it.
 
-## Turnstile bot protection (KAN-293)
+## Claude's sign-in (the connector)
 
-Cloudflare Turnstile (Managed mode) on password signup and password sign-in.
-Not on OAuth, which has its own challenge.
+A user can connect their own Claude app to HireLoop. Here HireLoop is the
+OAuth **server**. The API serves the OAuth endpoints and the MCP server at
+`<api>/mcp` (`backend/app/connector/`, `backend/CLAUDE.md`, "The connector").
+The user approves on the web app's `/connect/claude` with their normal
+session. Signed out, the page sends them to `/login?next=...`. `next` is
+honoured for that page only.
 
-- **Signup**: the frontend sends `captchaToken` in the request body. The API
-  verifies it server-side against `TURNSTILE_SECRET_KEY` before creating the
-  user. When the secret is unset (local dev), verification is skipped.
-- **Sign-in**: the Next server action verifies the token server-side (POST to
-  Turnstile `/siteverify`) before calling `signInWithPassword`. The secret
-  is `TURNSTILE_SECRET_KEY` in the frontend's env.
-- **The widget** (`frontend/src/components/turnstile.tsx`) loads the Turnstile
-  script via `next/script` with `render=explicit`, renders a `<div>`, and
-  Turnstile fills its hidden `cf-turnstile-response` input. When
-  `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is unset, the component renders nothing.
+My Profile's Disconnect calls `DELETE /applicants/{id}/connector`. It deletes
+every access and refresh token given for the user, and any sign-in allowed but
+not traded, so the next `/mcp` call is a 401. Removing the connector in Claude
+alone leaves the tokens alive until they expire.
 
-## Password reset (KAN-293)
+HireLoop does not use GoTrue's own OAuth 2.1 server for this. Its tokens would
+be ordinary session JWTs that every route accepts, where a connector token
+should reach the connector only. Tests also cannot run it, since the test
+database has no GoTrue.
 
-- `/login/reset-password`: email input, calls `resetPasswordForEmail` with a
-  redirect to `/auth/confirm`. Always shows "Check your email" — never
-  reveals whether the address is registered.
-- `/auth/confirm?type=recovery`: verifies the OTP, sets a session, redirects
-  to `/login/new-password`.
-- `/login/new-password`: new password form, calls `updateUser({ password })`,
-  redirects to Home (`/home`).
+## The extension's sign-in
 
-## Secure cookie flag (KAN-293)
+The Chrome extension (`extension/`) signs in through the API:
+`POST /autofill/session` proxies a password sign-in to GoTrue, with 5 failures
+per email per 15 minutes (kept in one process's memory, so a restart resets
+it). `POST /autofill/session/refresh` renews it, and
+`POST /autofill/session/logout` revokes the refresh token at GoTrue. The
+extension keeps the refresh token in its own IndexedDB, never
+`chrome.storage.local`, which content scripts can read. See
+`extension/README.md`.
 
-`sessionCookieOptions` in `frontend/src/lib/supabase/cookies.ts` sets
-`secure: process.env.NODE_ENV === "production"`, so sb-* cookies are
-Secure in production and plain HTTP in local dev.
+## Inherited and inert
 
-## Accepted risks (KAN-293)
-
-- **Per-IP rate limiting**: not implemented. Turnstile is the bot protection
-  for now. Per-IP limiting is a follow-up after the Cloudflare cutover, where
-  Cloudflare's own rate limiting can be used.
-- **OAuth account linking with email identity**: Supabase's "Automatic linking"
-  is on. A password signup for an email that later uses Google sign-in links
-  both. With email verification on, an attacker cannot register someone
-  else's email first, because the real owner's address is never confirmed
-  for the attacker.
+The code still holds upstream routes for a desktop app's sign-in
+(`/apply-app/*`, `app_sessions`, `web_view_codes`, `/app-sign-in`,
+`/app-session`). HireLoop does not use them, and they are not documented here.
