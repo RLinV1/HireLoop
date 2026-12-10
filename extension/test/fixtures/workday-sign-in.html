@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><title>Sign In | Initech Careers</title></head>
+<body>
+<!-- In the style of a Workday tenant's Sign In step: one password box, a
+     "Create Account" link beside the Sign In button. -->
+<div data-automation-id="applyFlowPage">
+  <div role="dialog" data-automation-id="signInContent">
+    <h2>Sign In</h2>
+    <div data-automation-id="formField-email">
+      <label for="si-email">Email Address*</label>
+      <input id="si-email" type="text" data-automation-id="email" aria-required="true">
+    </div>
+    <div data-automation-id="formField-password">
+      <label for="si-pw">Password*</label>
+      <input id="si-pw" type="password" data-automation-id="password" aria-required="true">
+    </div>
+    <button type="button" data-automation-id="forgotPasswordLink">Forgot your password?</button>
+    <div aria-label="Sign In" role="button" tabindex="0" data-automation-id="click_filter"></div>
+    <button type="submit" data-automation-id="signInSubmitButton">Sign In</button>
+    <a href="#create" data-automation-id="createAccountLink">Create Account</a>
+  </div>
+</div>
+</body></html>

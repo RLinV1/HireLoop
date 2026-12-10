@@ -11,9 +11,14 @@ You stay in charge of every application:
   doesn't answer is left blank and listed under **Needs you**; it never guesses.
 - Written questions ("Why do you want to work here?") get a **drafted answer**
   from your saved experience, which you edit and insert yourself.
-- It **never presses Submit** (or Next), never touches captchas, passwords or
-  consent checkboxes, and never fills someone else's details (references,
-  emergency contacts, referrers) with yours.
+- It **never presses Submit** (or Next, Create Account or Sign In), never
+  touches captchas, emailed codes or consent checkboxes, and never fills
+  someone else's details (references, emergency contacts, referrers) with
+  yours.
+- When a job site makes you **create an account** first (Workday, iCIMS,
+  Taleo, SuccessFactors), it fills your email and a strong password your
+  server makes and saves first. On that site's **sign-in** page it fills
+  the saved one. See "Job site accounts" below.
 
 This is original work written for this repository. It talks to the WorkIt
 backend's API (the MIT-licensed `backend/` here, originally from the WorkIt
@@ -80,6 +85,46 @@ server-side only.
 Outline colors: green filled, amber typed but check the suggestion, red needs
 you, blue written question.
 
+## Job site accounts
+
+Some job sites ask you to create an account before you apply. When you
+press **Fill this page** on such a page:
+
+- **Create Account form** (two password boxes, a "Verify password" box,
+  `autocomplete="new-password"`, or a Create Account / Register button):
+  the extension asks your server for this site's account. The server makes
+  a 20-character password (shorter only if the password box has a
+  `maxlength`), encrypts it with `SITE_ACCOUNTS_KEY` and saves it with your
+  profile email, then the extension types both into the form. If the site
+  already has a saved account, it fills that one instead: it never makes a
+  second password for one site.
+- **Sign In form** (one password box): it fills the saved email and
+  password for this site, if there is one.
+- **Change password form** (current + new): left alone.
+
+You press Create Account or Sign In yourself, tick the terms box yourself,
+and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
+web app under **Application Info → Files & Sign-Up → Job Site Accounts**:
+show, copy, change (after you change it on the site) or remove each one.
+
+Safety rules:
+
+- The site an account belongs to is the page's own host name, taken from
+  Chrome (the address of the frame the script runs in), never from the
+  page. So a page can only ever receive its own site's password.
+- Passwords are filled on `https` pages only (`http` only on this computer,
+  for tests).
+- A password never appears in the panel's text, the extension's storage
+  or its logs. The server sends it with `Cache-Control: no-store`.
+
+Routes (`backend/app/routers/site_accounts.py`):
+
+| Route | Use |
+| --- | --- |
+| `POST /site-accounts/for-page` | the account for a Create Account form (made and saved first, or the site's existing one) |
+| `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
+| `GET /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the web app's list, Show, Change and Remove |
+
 ## Privacy
 
 - The extension talks to **one host**: the server you configured. No
@@ -93,6 +138,8 @@ you, blue written question.
   address and your email). **Sign out** ends the session on your server too, so
   the refresh token stops working, then removes both; **Forget server** also
   removes the host permission.
+- A saved job-site password goes only to the page of the site it belongs
+  to, and only when you press Fill there.
 - Your data is fetched when you fill a page and cached in session storage for
   two minutes. Nothing from the page is sent anywhere except, when you press
   **Draft answer**, the question and the page's text to your own server, which
@@ -120,7 +167,7 @@ you, blue written question.
 ```sh
 cd extension
 npm install          # jsdom (unit tests) and playwright-core (browser check)
-npm test             # node --test: matcher, options, profile, filler, panel on HTML fixtures
+npm test             # node --test: matcher, options, profile, filler, account forms, panel on HTML fixtures
 npm run lint         # syntax check of every script
 CHROME_PATH=/path/to/chromium npm run test:browser
 CHROME_PATH=/path/to/chromium npm run test:e2e   # against a running stack, below

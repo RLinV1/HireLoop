@@ -26,6 +26,9 @@ const API_PORT = 18765;
 const PAGE_PORT = 18766;
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const seen = [];
+// The stand-in's saved job-site accounts, by host; one strong password.
+const siteAccounts = new Map();
+const STRONG = "Qv7!tR2-mK9@xL4zWp8e";
 
 function json(res, code, body) {
   res.writeHead(code, { "Content-Type": "application/json" });
@@ -59,6 +62,20 @@ const api = http.createServer((req, res) => {
       return res.end(PDF);
     }
     if (req.url === "/autofill/draft") return json(res, 200, { answer: "At Acme I built a billing service in Python.", missing: [], placeholders: [], uses_left: 9 });
+    if (req.url === "/site-accounts/for-page" && req.method === "POST") {
+      const { url, label, login, max_length: max } = JSON.parse(body);
+      const site = new URL(url).hostname;
+      const had = siteAccounts.get(site);
+      if (had) return json(res, 200, { account: had, created: false });
+      const made = { id: `00000000-0000-4000-8000-00000000${String(siteAccounts.size + 1).padStart(4, "0")}`, site, label, login, sign_in_url: url,
+        password: STRONG.slice(0, max || 20), created_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-10T00:00:00Z", last_filled_at: null };
+      siteAccounts.set(site, made);
+      return json(res, 200, { account: made, created: true });
+    }
+    if (req.url === "/site-accounts/sign-in" && req.method === "POST") {
+      const had = siteAccounts.get(new URL(JSON.parse(body).url).hostname);
+      return json(res, 200, had ? [had] : []);
+    }
     if (req.url === "/jobs/added-by-link") return json(res, 200, { job_id: "00000000-0000-4000-8000-0000000000bb", stage: "saved" });
     return json(res, 404, { detail: "Not Found" });
   });
@@ -186,6 +203,62 @@ try {
     assert.equal(await value("confirm-email"), "sam@example.com");
   });
 
+  await check("workday create account: email and a saved strong password typed, nothing pressed", async () => {
+    const page = await fill("workday-create-account.html");
+    let posted = false;
+    page.on("request", (r) => { if (r.method() === "POST" && r.url().startsWith(`http://127.0.0.1:${PAGE_PORT}`)) posted = true; });
+    const v = (id) => page.$eval(`#${id}`, (el) => el.value);
+    assert.equal(await v("wd-email"), "sam@example.com");
+    assert.equal(await v("wd-pw"), STRONG);
+    assert.equal(await v("wd-pw2"), STRONG);
+    assert.equal(await page.$eval("#wd-terms", (el) => el.checked), false);
+    assert.equal(await v("wd-captcha"), "");
+    assert.equal(await page.$eval("#wd-pw", (el) => el.getAttribute("data-jfh")), "filled");
+    const call = seen.find((x) => x.url === "/site-accounts/for-page");
+    const sent = JSON.parse(call.body);
+    assert.equal(sent.url, page.url(), "the site comes from Chrome's sender, the page's own address");
+    assert.equal(sent.login, "sam@example.com");
+    assert.equal(sent.label, "", "no company on a bare page; the server names it by host");
+    await page.waitForTimeout(300);
+    assert.equal(posted, false);
+    await page.screenshot({ path: path.join(work, "workday-create-account.png") });
+    console.log(`# screenshot: ${path.join(work, "workday-create-account.png")}`);
+    await page.close(); // the next check opens the same address in a tab of its own
+  });
+
+  await check("the same site's sign-up again reuses the saved password; its sign-in fills it", async () => {
+    let page = await fill("workday-create-account.html");
+    assert.equal(await page.$eval("#wd-pw", (el) => el.value), STRONG);
+    assert.equal(siteAccounts.size, 1, "never a second account for one site");
+    page = await fill("workday-sign-in.html");
+    assert.equal(await page.$eval("#si-email", (el) => el.value), "sam@example.com");
+    assert.equal(await page.$eval("#si-pw", (el) => el.value), STRONG);
+  });
+
+  await check("icims register: email twice and a password cut to the box's 16 characters", async () => {
+    siteAccounts.clear();
+    const page = await fill("icims-register.html");
+    assert.equal(await page.$eval("#rf-email2", (el) => el.value), "sam@example.com");
+    assert.equal(await page.$eval("#rf-pw", (el) => el.value), STRONG.slice(0, 16));
+    assert.equal(await page.$eval("#rf-first", (el) => el.value), "Sam", "the rest of the form is still filled");
+    assert.equal(JSON.parse(seen.filter((x) => x.url === "/site-accounts/for-page").at(-1).body).max_length, 16);
+  });
+
+  await check("a page can't ask the service worker for another site's password", async () => {
+    const err = await worker.evaluate(async () => {
+      try {
+        await self.handle({ type: "siteAccountsForSignIn", url: "https://acme.wd5.myworkdayjobs.com/" }, { id: chrome.runtime.id, url: "http://evil.example/", tab: { id: 1 } });
+        return "answered";
+      } catch (e) {
+        return e.message;
+      }
+    });
+    assert.match(err, /https pages only/);
+    const ignored = await worker.evaluate(() => self.handle({ type: "siteAccountsForSignIn", url: "https://acme.wd5.myworkdayjobs.com/" }, { id: chrome.runtime.id, url: "http://127.0.0.1:1/other", tab: { id: 1 } }));
+    assert.equal(JSON.parse(seen.at(-1).body).url, "http://127.0.0.1:1/other", "the message's own url is ignored");
+    assert.equal(Array.isArray(ignored), true);
+  });
+
   await check("drafts and tracking go to the configured API with the token", async () => {
     const draft = await worker.evaluate(() => self.handle({ type: "draft", question: "Why us?", pageText: "Initech", maxWords: 100 }, { id: chrome.runtime.id, url: chrome.runtime.getURL("") }));
     assert.equal(draft.answer, "At Acme I built a billing service in Python.");
@@ -200,7 +273,7 @@ try {
     const paths = new Set(seen.map((s) => s.url.replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
       "/applicants/:id/resumes/:id/bytes", "/autofill/config", "/autofill/draft", "/autofill/me",
-      "/autofill/session", "/jobs/added-by-link",
+      "/autofill/session", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {
       assert.equal(s.auth, "Bearer access-1", s.url);
