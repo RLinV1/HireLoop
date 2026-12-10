@@ -1,109 +1,60 @@
-# WorkIt
+# HireLoop
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+A self-hostable job search app: a jobs feed, a resume builder with AI
+tailoring, a job assistant, application tracking, and a Chrome extension that
+fills job applications from your own data for you to review and submit.
 
-CSE 416 Final Project Group
+Everything runs on your own machine or server with Docker Compose, including
+the database, auth and file storage (self-hosted Supabase). Nothing is sent to
+any hosted service unless you configure one, such as an LLM API key.
 
-By Xiang, Brian, Andrew, Lisul, Vedant
-
-## Clone
-
-```bash
-git clone --recurse-submodules https://github.com/workitjobs/workit.git
-```
-
-The Fill engine is a private submodule. You need read access to
-`workitjobs/fill-engine`. If you cloned before the rename, read
-[docs/whats-new-2026-11-05.md](docs/whats-new-2026-11-05.md).
-
-## Requirements
-Frontend:  
-
-Check with `node -v`. If you need to install or switch versions:
-
-- **macOS / Linux:** [nvm](https://github.com/nvm-sh/nvm), then `nvm use` in this folder
-- **Windows:** [nvm-windows](https://github.com/coreybutler/nvm-windows) or the [official installer](https://nodejs.org)
-
-Backend: 
-
-**macOS**: 
-```bash
-brew install uv
-``` 
-**Windows**: 
-```bash
-winget install --id=astral-sh.uv -e 
-pip install uv
-```
-
-Databases: 
-```bash
- cd backend/ 
- uv run alembic upgrade head 
-```
-## Deployment 
-```bash 
-https://workitjobs.ai/jobs
-```
-
-## Env files
-
-The `.env` files come from Infisical, never from Slack. Once: accept the
-Infisical invite, join its `dev`, `prod` and `Logins` projects
-(`docs/secrets.md`, Access), install the CLI
-(`brew install infisical/get-cli/infisical` on macOS, `winget install
-infisical` on Windows) and run `infisical login`. Then, from the repo root:
+## Quick start
 
 ```bash
-npm run env
+git clone https://github.com/RLinV1/HireLoop.git
+cd HireLoop
+./selfhost/supabase/generate-keys.sh           # writes selfhost/.env with fresh secrets
+docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
 
-Run it again whenever someone says a value changed. To change a value,
-change it in Infisical and tell the team its name. Details:
-[docs/secrets.md](docs/secrets.md).
+Then open http://localhost:3000. Full guide, production setup with HTTPS,
+LLM options (bring your own key or local Ollama), email, backups and
+upgrades: [selfhost/README.md](selfhost/README.md).
 
-## Local Development 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+The Chrome extension: [extension/README.md](extension/README.md).
+What the app can still contact on the network:
+[selfhost/NO-PHONE-HOME.md](selfhost/NO-PHONE-HOME.md).
 
-```bash 
-cd backend
-```
+## Repository layout
 
-```bash
-uv sync
-uv run uvicorn app.main:app --reload
-```
+| Folder | What it is |
+| --- | --- |
+| `backend/` | FastAPI API, Alembic migrations |
+| `frontend/` | Next.js web app |
+| `scout/` | Job assistant and LLM layer (Python package used by the API) |
+| `scraper/` | Job board scraper (Python package used by the API) |
+| `extension/` | Chrome extension (MV3) that fills applications for review |
+| `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
+| `docs/` | Design notes; `docs/sessions/` has a log of each working session |
 
-## Cross-platform notes
-**Windows only:** if `npm install` fails on long paths inside
-`frontend/node_modules`,
-enable long path support once:
+## Development
 
-```powershell
-git config --global core.longpaths true
-``` 
-If `uv` doesn't work, run 
-```bash
-python -m uv
-```
+Backend: `cd backend && uv sync && uv run uvicorn app.main:app --reload`.
+Frontend: `cd frontend && npm install && npm run dev`. Both read settings from
+a `.env` file (see `.env.example` and `frontend/.env.example`); pointing them
+at the compose stack's Supabase works.
+
+Contributors and coding agents: read `docs/sessions/` first for recent work
+and open items, then the `CLAUDE.md` file in the folder you're changing.
+
+## Credits
+
+HireLoop is built on [WorkIt](https://github.com/workitjobs/workit) by Xiang
+Liu, Brian Cao, Andrew Shi, Lisul Elvitigala and Vedant Vyas, used under the
+MIT license. Only WorkIt's MIT-licensed code is included. WorkIt's proprietary
+browser extension, desktop app and private engine are not part of this
+repository; HireLoop's extension is a separate, original implementation.
 
 ## License
 
-[MIT](LICENSE) — © 2026 Xiang Liu, Brian Cao, Andrew Shi, Lisul Elvitigala,
-Vedant Vyas.
-
-You are free to use, modify, and redistribute this code, including
-commercially, as long as the copyright notice and license text travel with it.
-The software comes with no warranty.
-
-**Except the two browser extensions.** `apply-agent/worker-extension/` and
-`autofiller_extension/` (the WorkIt extension) are each under their own
-proprietary license ([the Worker's](apply-agent/worker-extension/LICENSE),
-[WorkIt's](autofiller_extension/LICENSE)): no copying, redistribution or reverse
-engineering, no use to train AI models, and no giving it to an AI tool to understand or recreate it.
-Third-party code inside each keeps its own license (its `NOTICE`). Versions of
-each pushed before its license was added (2026-11-14) stay under MIT.
+[MIT](LICENSE). The WorkIt copyright notice is kept as the license requires.
