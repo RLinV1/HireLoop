@@ -188,3 +188,18 @@ test("a question that appears after an answer is filled in the same run", async 
   assert.equal(doc.getElementById("q_sponsor").value, "0", "the revealed question is answered");
   assert.equal(results.filter((r) => r.d.el.id === "q_auth").length, 1, "each field is reported once");
 });
+
+test("a required date split in boxes is flagged, not filled", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  doc.getElementById("application_form").insertAdjacentHTML("beforeend",
+    '<div><label id="from-l">From*</label><div role="group" aria-labelledby="from-l">' +
+    '<input id="from-m" role="spinbutton" aria-label="Month" placeholder="MM" data-automation-id="dateSectionMonth-input">' +
+    '<input id="from-y" role="spinbutton" aria-label="Year" placeholder="YYYY" data-automation-id="dateSectionYear-input"></div></div>');
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), quick);
+  const of = (id) => results.find((r) => r.d.el.id === id);
+  assert.equal(doc.getElementById("from-m").value, "");
+  assert.equal(doc.getElementById("from-y").value, "");
+  assert.equal(of("from-m").status, "needs");
+  assert.equal(of("from-y").status, "needs");
+});

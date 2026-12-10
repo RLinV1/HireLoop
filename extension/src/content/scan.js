@@ -157,7 +157,13 @@
   }
 
   function isRequired(el, label) {
-    return Boolean(el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || "")));
+    if (el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || ""))) return true;
+    // One box of a group the form marks required as a whole ("From*" over
+    // its month and year boxes).
+    const group = el.closest && el.closest("[role='group'][aria-labelledby], [role='group'][aria-label]");
+    if (!group) return false;
+    if (group.getAttribute("aria-required") === "true") return true;
+    return /[*✱]/.test(byIds(group, "aria-labelledby") || group.getAttribute("aria-label") || "");
   }
 
   function styleHidden(el) {
