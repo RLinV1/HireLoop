@@ -1,6 +1,6 @@
 "use client";
 
-// The panel moved to the shared UI (KAN-944, ../shared-ui/app-sidebar.tsx), which WorkIt Auto Apply's window draws
+// The panel moved to the shared UI (KAN-944, ../shared-ui/app-sidebar.tsx), which HireLoop Auto Apply's window draws
 // too. What is Next's stays here: the links are next/link's, as IntentLink (./intent-link.tsx: prefetched on the
 // student's intent, never because they are in view, KAN-1015), the pathname is the router's, and a row's pending
 // navigation is read with useLinkStatus.

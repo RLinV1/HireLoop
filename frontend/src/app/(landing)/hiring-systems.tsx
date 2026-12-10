@@ -32,7 +32,7 @@ const WIDE_QUERY = "(min-width: 1024px)";
  * every width; lanes differ, so job postings arrive out of step. */
 const WIDE_SPEEDS = [42, 33, 37, 30, 36, 29, 39];
 /** Below lg every column runs at one speed and the columns' chips take
- * turns, so they stay interleaved where the columns meet at WorkIt: at
+ * turns, so they stay interleaved where the columns meet at HireLoop: at
  * different speeds, five chips a column drifted into each other and
  * overlapped in most frames on a phone. */
 const NARROW_SPEED = 28;
@@ -46,15 +46,15 @@ const NARROW_THREE = 640;
 /** Room a chip needs along a wide lane, in px. A lane too short for two
  * chips carries one, which shows the lane's next job posting each lap. */
 const WIDE_SLOT = 232;
-/** From the stream's far edge to WorkIt's centre, in px. Matches the
+/** From the stream's far edge to HireLoop's centre, in px. Matches the
  * node's classes: wide, right-[26px] plus half of 76px; narrow,
  * bottom-[44px] plus half of 64px. */
 const NODE_INSET = { wide: 64, narrow: 76 };
-/** Where along a lane its chips start to curve into WorkIt. */
+/** Where along a lane its chips start to curve into HireLoop. */
 const CONVERGE = 0.45;
 /** The least time between two cards, in seconds of the stream's clock. */
 const CARD_GAP = 1.4;
-/** How long each of WorkIt's steps shows under its mark, in seconds. */
+/** How long each of HireLoop's steps shows under its mark, in seconds. */
 const STEP_S = 3.2;
 /** The stream's clock for its first frame, and the one still frame shown
  * with reduced motion. Picked by simulating every width below lg (where
@@ -66,7 +66,7 @@ const STILL_AT = 167.4;
 /** Cards on the Jobs page side. */
 const CARDS = { wide: 4, narrow: 3 };
 
-/** One of a lane's evenly spaced places. A lane's chips go into WorkIt
+/** One of a lane's evenly spaced places. A lane's chips go into HireLoop
  * one after another, and each takes the lane's next job posting in turn,
  * so a lane never shows one posting twice at once. */
 type Chip = {
@@ -82,9 +82,9 @@ type Geometry = {
   wide: boolean;
   width: number;
   height: number;
-  /** Distance from the stream's near edge to WorkIt's centre. */
+  /** Distance from the stream's near edge to HireLoop's centre. */
   travel: number;
-  /** Each lane's offset from WorkIt's centre, across the flow. */
+  /** Each lane's offset from HireLoop's centre, across the flow. */
   lanes: number[];
 };
 
@@ -158,7 +158,7 @@ function geometryFor(wide: boolean, width: number, height: number): Geometry {
 }
 
 /**
- * The cards after a kept posting comes out of WorkIt. If its card is
+ * The cards after a kept posting comes out of HireLoop. If its card is
  * already shown, the next kept posting not shown comes out instead, so
  * every entry brings a new card: with the same few postings going round,
  * the list otherwise sat unchanged for up to 15 seconds.
@@ -192,8 +192,8 @@ function postingOn(chip: Chip, lap: number) {
 }
 
 /**
- * Where a chip is at time `t`. It runs down its lane, curves into WorkIt's
- * centre, and either shrinks into WorkIt (a kept role) or is struck
+ * Where a chip is at time `t`. It runs down its lane, curves into HireLoop's
+ * centre, and either shrinks into HireLoop (a kept role) or is struck
  * through and falls away just before it (a senior role).
  */
 function poseAt(chip: Chip, g: Geometry, t: number) {
@@ -232,13 +232,13 @@ function trackPath(g: Geometry, offset: number) {
 /**
  * The home page's hiring-systems section: the job pipeline
  * (docs/job-pipeline.md) as a stream. Job postings from company job boards
- * on each hiring system run down their lanes into WorkIt; senior roles are
+ * on each hiring system run down their lanes into HireLoop; senior roles are
  * struck through and dropped, internships and new-grad roles go in, and
  * each comes out as a clean card on the Jobs page side, sorted by Best
  * Match. Left to right from lg up, one lane per hiring system; top to
  * bottom below lg. It plays only in view and in a visible tab, on one
  * clock that stops when it does; with reduced motion it holds one still
- * frame (STILL_AT). The cards are `.surface-card` and WorkIt's mark is
+ * frame (STILL_AT). The cards are `.surface-card` and HireLoop's mark is
  * `.glass-card` over violet blobs; nothing above the mark fades, filters
  * or masks (landing.css).
  */
@@ -282,7 +282,7 @@ export function HiringSystems() {
     return () => cancelFrame(tick);
   }, [playing, clock]);
 
-  // Kept postings wait here between entering WorkIt and coming out as a
+  // Kept postings wait here between entering HireLoop and coming out as a
   // card, so cards never come faster than CARD_GAP.
   const queue = React.useRef<StreamPosting[]>([]);
   const lastCard = React.useRef(-Infinity);
@@ -310,7 +310,7 @@ export function HiringSystems() {
     }
   });
 
-  // WorkIt's mark pulses as each card comes out.
+  // HireLoop's mark pulses as each card comes out.
   const nodeScale = useMotionValue(1);
   React.useEffect(() => {
     if (feed.arrivals === 0) return;
@@ -338,7 +338,7 @@ export function HiringSystems() {
           {/* The hiring systems, as the stream's sources: a column from lg
               up, one pill per lane; a wrapped row below it. */}
           <ul
-            aria-label="Hiring systems WorkIt reads"
+            aria-label="Hiring systems HireLoop reads"
             className="flex flex-wrap justify-center gap-1.5 lg:flex-col lg:flex-nowrap lg:justify-around lg:gap-0 lg:pr-3"
           >
             {hiringSystems.map((system) => (
@@ -353,7 +353,7 @@ export function HiringSystems() {
           </ul>
 
           <div ref={streamRef} aria-hidden="true" className="relative h-[320px] lg:h-[392px]">
-            {/* A violet glow behind WorkIt, so its glass has colour to blur. */}
+            {/* A violet glow behind HireLoop, so its glass has colour to blur. */}
             <div className="absolute bottom-[-40px] left-1/2 size-[300px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--color-brand)_30%,transparent),transparent)] lg:top-1/2 lg:right-[-86px] lg:bottom-auto lg:left-auto lg:translate-x-0 lg:-translate-y-1/2" />
 
             {geometry && (
@@ -388,7 +388,7 @@ export function HiringSystems() {
               </>
             )}
 
-            {/* WorkIt: its mark in glass, and under it the step it is on. */}
+            {/* HireLoop: its mark in glass, and under it the step it is on. */}
             <div className="absolute bottom-[44px] left-1/2 z-10 -translate-x-1/2 lg:top-1/2 lg:right-[26px] lg:bottom-auto lg:left-auto lg:translate-x-0 lg:-translate-y-1/2">
               {feed.arrivals > 0 && (
                 <motion.span
@@ -405,7 +405,7 @@ export function HiringSystems() {
               >
                 <Logo size="mark" decorative className="h-6 lg:h-7" />
               </motion.div>
-              {/* The run to the cards, as a dot leaving WorkIt. */}
+              {/* The run to the cards, as a dot leaving HireLoop. */}
               {feed.arrivals > 0 && (
                 <motion.span
                   key={`dot-${feed.arrivals}`}
@@ -468,7 +468,7 @@ export function DiagramLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A raw job posting on its way to WorkIt: the company's logo and the title. */
+/** A raw job posting on its way to HireLoop: the company's logo and the title. */
 function StreamChip({
   chip,
   geometry,
@@ -493,7 +493,7 @@ function StreamChip({
   // stay readable.
   const dim = useTransform(pose, (p) => 1 - 0.3 * p.strike);
 
-  // Each lap ends inside WorkIt: a kept posting goes on to be a card, and
+  // Each lap ends inside HireLoop: a kept posting goes on to be a card, and
   // the chip comes round again with the lane's next posting.
   // The lap is kept in a ref as well as state: useTransform sets `pose`
   // again while the chip renders, and a listener that still saw the old
@@ -513,7 +513,7 @@ function StreamChip({
   const laneWidth = geometry.wide ? undefined : geometry.width / geometry.lanes.length - 8;
 
   return (
-    // It scales and turns about its leading point, where it meets WorkIt:
+    // It scales and turns about its leading point, where it meets HireLoop:
     // about its box's centre, off the drawn chip, a kept chip drifted wide
     // of the mark as it shrank.
     <motion.div

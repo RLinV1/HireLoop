@@ -41,9 +41,9 @@ router = APIRouter(prefix="/intake", tags=["intake"])
 AI = AIMessages(
     spent="You've used all of today's intake messages. Fill in the card yourself, "
     "or come back after midnight UTC.",
-    offline="WorkIt can't answer right now. Try again in a minute.",
-    lost="WorkIt lost track of that answer. Try sending it again.",
-    busy="WorkIt has hit today's AI limit. Fill in the card yourself, or try again tomorrow.",
+    offline="HireLoop can't answer right now. Try again in a minute.",
+    lost="HireLoop lost track of that answer. Try sending it again.",
+    busy="HireLoop has hit today's AI limit. Fill in the card yourself, or try again tomorrow.",
 )
 
 

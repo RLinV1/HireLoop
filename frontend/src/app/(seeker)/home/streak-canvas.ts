@@ -28,9 +28,9 @@ import {
  * corner. Switching views swings one camera between the two while each week's
  * bars rise (or settle) in a wave from the oldest week to the newest.
  *
- * Colours are WorkIt's tokens, read off the section once at mount: empty days
+ * Colours are HireLoop's tokens, read off the section once at mount: empty days
  * in --color-border-subtle, the four levels in --color-streak-1..4, labels in
- * --color-ink-meta, outlines in --color-ink. WorkIt has one light theme, so
+ * --color-ink-meta, outlines in --color-ink. HireLoop has one light theme, so
  * nothing watches for a theme change.
  */
 

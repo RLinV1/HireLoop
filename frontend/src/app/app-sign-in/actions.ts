@@ -12,7 +12,7 @@ export type AppSignInState = { code: string | null; paste: boolean; error: strin
 /**
  * The app sign-in page's button (KAN-723, W5): a one-time code for the app
  * whose PKCE challenge this is, and whether the page may show it to copy
- * (`paste`, only for WorkIt's admins: the API decides). The API checks the
+ * (`paste`, only for HireLoop's admins: the API decides). The API checks the
  * challenge's form and the account; any browser script can call this with
  * any challenge, and only the app that holds the challenge's verifier can
  * trade the code.
@@ -22,7 +22,7 @@ export async function startAppSignIn(
   formData: FormData,
 ): Promise<AppSignInState> {
   const token = await getAccessToken();
-  if (!token) return { code: null, paste: false, error: "Sign in to WorkIt first." };
+  if (!token) return { code: null, paste: false, error: "Sign in to HireLoop first." };
   try {
     const res = await apiFetch(
       "/apply-app/sign-in",
@@ -48,7 +48,7 @@ export async function startAppSignIn(
 
 /**
  * The Connect page's "Not you? Use another account" (KAN-934): a browser
- * signed in to one WorkIt account, when the student meant another, would
+ * signed in to one HireLoop account, when the student meant another, would
  * connect the app to the wrong one. It signs this browser out (local scope:
  * the student's other devices and apps stay signed in) and goes to /login,
  * which comes back to this connect page with the same challenge.

@@ -1,6 +1,6 @@
 """
 Request this job system (KAN-369): the extension's popup, on a job page
-WorkIt can't fill, sends the page's host when the student presses it.
+HireLoop can't fill, sends the page's host when the student presses it.
 
 POST /job-system-requests  {"host"}
      Stores it and answers {"id"} (201). 422 for any other key, or a host

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # The extension's error names (autofiller_extension/src/shared/report-parts.js ERRORS).
 ErrorName = Literal["Readback", "FillError", "Handoff", "NoForm", "NoAnswer", "Error"]
 # What opened the report card (report-parts.js TRIGGERS): the ⋯ menu, a fill's error, a field that
-# failed read-back, a field the student edited after WorkIt filled it, a row they marked wrong.
+# failed read-back, a field the student edited after HireLoop filled it, a row they marked wrong.
 Trigger = Literal["menu", "error", "readback", "edited", "row"]
 Status = Literal["new", "triaged", "fixed"]
 # How a field read back (report-parts.js READBACKS).
@@ -72,7 +72,7 @@ class FillReportField(BaseModel):
     choice, a file; never the answer), the fill's `status` and `reason`
     (values out), how it read back and what it `shows` (a shape again);
     `marked`: the student marked it wrong; `edited`: they changed it after
-    WorkIt filled it.
+    HireLoop filled it.
     """
 
     model_config = ConfigDict(extra="forbid")

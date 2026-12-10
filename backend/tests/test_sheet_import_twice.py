@@ -18,7 +18,7 @@ pytestmark = pytest.mark.anyio
 APPLIED = ("applied", "interviewing", "offer", "rejected")
 
 # Two rows as the Tracker Sheet has them: a listed Greenhouse job by its embed
-# link, and a Lockheed job WorkIt does not list.
+# link, and a Lockheed job HireLoop does not list.
 ROWS = [
     ("https://job-boards.greenhouse.io/embed/job_app?for=acme&token=8000001", "Acme", "Intern", "applied",
      "2026-10-17"),

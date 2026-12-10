@@ -53,7 +53,7 @@ const payOf = (answers: AutofillAnswers) =>
  * the screen, since the form runs past one. Groups: Availability, Start
  * Window, Relocation, Address, Languages, Age and Pay, More About You (role
  * interests, X profile, citizenship), Communities and Screener Facts, then
- * School Year, which WorkIt works out from the latest education entry
+ * School Year, which HireLoop works out from the latest education entry
  * (lib/school-year) and never asks, so it is facts under the fields. Pay is
  * only ever the student's own figure.
  *
@@ -165,7 +165,7 @@ export function ApplicationAnswers({
         part="application-answers"
         id="application-answers"
         title="Application Answers"
-        description="The facts screening questions ask. WorkIt fills them in for you."
+        description="The facts screening questions ask. HireLoop fills them in for you."
         under={<AnsweredCount answered={groups.filter(Boolean).length} total={groups.length} />}
       />
 
@@ -185,7 +185,7 @@ export function ApplicationAnswers({
 
           <Group title="Start Window">
             <div className="grid gap-3">
-              {/* WorkIt's own date picker, never the browser's
+              {/* HireLoop's own date picker, never the browser's
                     (docs/design.md, Components). */}
               <DateField
                 id="answers-earliest_start"
@@ -290,7 +290,7 @@ export function ApplicationAnswers({
                 onChange={(accept_posted_pay) => set({ accept_posted_pay })}
               />
             </Question>
-            <Note>WorkIt types pay only from your answers here, never a guess.</Note>
+            <Note>HireLoop types pay only from your answers here, never a guess.</Note>
           </Group>
 
           <Group title="More About You">

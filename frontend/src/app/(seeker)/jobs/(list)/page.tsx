@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 /* Built without a mockup, from the layout described in ../data. The feed is
  * live (../listings), narrowed on the server by the filter row's picks, which
  * live in the URL (../filter-query, ../filters); Save, Not Interested and Ask
- * WorkIt are still inert. The card and its loading and error states are
+ * HireLoop are still inert. The card and its loading and error states are
  * ../listing-card, which /search shares.
  *
  * ONE LIST, TWO ORDERS (KAN-288), chosen by ?sort=:

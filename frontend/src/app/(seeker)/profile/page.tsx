@@ -14,7 +14,7 @@ import { ProfileScreen } from "./profile-screen";
 
 export const metadata: Metadata = {
   title: "Profile",
-  description: "What employers see and what WorkIt fills in for you.",
+  description: "What employers see and what HireLoop fills in for you.",
 };
 
 /**

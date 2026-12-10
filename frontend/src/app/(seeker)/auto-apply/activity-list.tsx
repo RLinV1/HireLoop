@@ -112,7 +112,7 @@ export function activityOf(application: Application<RunStage>): ActivityItem {
  * the Applications page:
  *
  *   queued, skipped              inert grey   not begun, or set aside: nothing owed
- *   browser, tailoring, filling  advanced     in flight: WorkIt is doing the work
+ *   browser, tailoring, filling  advanced     in flight: HireLoop is doing the work
  *   review, failed               warning      halted, waiting on the seeker
  *   applied                      brand        the Applied stage
  *

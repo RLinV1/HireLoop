@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 class DisabledJobSystem(BaseModel):
     """A job system turned off: the Fill engine's id ("workday"), its name ("Workday") and the pattern of its
-    postings' links (hosts.py), for a client that holds a link and no engine: WorkIt Auto Apply's Find jobs."""
+    postings' links (hosts.py), for a client that holds a link and no engine: HireLoop Auto Apply's Find jobs."""
 
     job_system: str
     name: str

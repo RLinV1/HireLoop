@@ -111,7 +111,7 @@ const watchWide = (onChange: () => void) => {
  * thumb. **The ring is quiet**: 1.5px in ink at half strength, at one
  * steady speed, so it reads as a timer and not as a second focus.
  * This replaced "nothing changes on a timer", which the hub's first
- * version held to; the taste rules ban timed tabs, and WorkIt's own
+ * version held to; the taste rules ban timed tabs, and HireLoop's own
  * design system allows a turn the reader can hold.
  *
  * Each visual plays once as it shows: the stage carries `data-arrived` as

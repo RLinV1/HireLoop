@@ -1,5 +1,5 @@
 '''
-the connector's sign-in (KAN-377): WorkIt is the OAuth authorization server
+the connector's sign-in (KAN-377): HireLoop is the OAuth authorization server
 for the MCP clients a student connects (their Claude), so it keeps the
 clients that registered, the sign-ins waiting on the student's consent, and
 the tokens it gave out. app/connector/oauth.py is the one writer.

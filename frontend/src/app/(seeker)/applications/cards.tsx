@@ -25,10 +25,10 @@ import { useApplicationsQuery } from "./view-switcher";
  * harder to scan than a list; this is the list's richer twin, not a second
  * layout to read.
  *
- * WorkIt's own fields, not Simplify's: the company tile, the role and the
+ * HireLoop's own fields, not Simplify's: the company tile, the role and the
  * company, where the job is and how it is worked, the Jobs page's match
- * score, and View Resume where a resume was sent through WorkIt (KAN-267).
- * Simplify's heart (a favourite) has no WorkIt counterpart, so there is none.
+ * score, and View Resume where a resume was sent through HireLoop (KAN-267).
+ * Simplify's heart (a favourite) has no HireLoop counterpart, so there is none.
  *
  * THE STAGE MENU CHANGES THE STAGE HERE (../[jobId]/tracker-controls.tsx's
  * StageMenu, the same one as on the application's page), so a student moves

@@ -134,7 +134,7 @@ export async function changeEmail(_prev: EmailState, formData: FormData): Promis
  * without it Supabase refuses, and this says so.
  */
 export async function connectProvider(provider: OAuthProvider): Promise<{ error: string }> {
-  // Google links through WorkIt's own callback, as it signs in
+  // Google links through HireLoop's own callback, as it signs in
   // (lib/google-oauth.ts).
   if (provider === "google") {
     const googleUrl = await startGoogleFlow("link");
@@ -150,7 +150,7 @@ export async function connectProvider(provider: OAuthProvider): Promise<{ error:
     const off = error?.code === "manual_linking_disabled";
     return {
       error: off
-        ? "Connecting sign-in methods is turned off for WorkIt right now."
+        ? "Connecting sign-in methods is turned off for HireLoop right now."
         : (error?.message ?? "Couldn't start connecting. Please try again."),
     };
   }

@@ -69,7 +69,7 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          // WorkIt's own Close, as every panel's (ui/icon-button.tsx, `place`):
+          // HireLoop's own Close, as every panel's (ui/icon-button.tsx, `place`):
           // shadcn's ghost Button here was 28px and square-cornered.
           <SheetPrimitive.Close
             data-slot="sheet-close"
@@ -110,7 +110,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-/** WorkIt's type, as `DialogTitle`'s: `text-subtitle`, where shadcn's was
+/** HireLoop's type, as `DialogTitle`'s: `text-subtitle`, where shadcn's was
  *  16px medium and every call site passed the token (KAN-820). */
 function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (

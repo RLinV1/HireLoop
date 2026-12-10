@@ -1,5 +1,5 @@
 """
-Request this job system (KAN-369): on a job page WorkIt can't fill, the
+Request this job system (KAN-369): on a job page HireLoop can't fill, the
 extension's popup sends only the page's host. The API stores it with no
 account, and refuses anything else (a path, a query, page text), so the team
 ranks the next job systems by how many students asked.

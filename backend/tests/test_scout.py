@@ -310,7 +310,7 @@ async def test_scout_knows_the_bank_and_not_the_upload(student, client, database
         "bullets": ["Wrote ROS nodes for arms."],
     }
     assert (await client.post(f"{bank}/entries", json=entry)).status_code == 201
-    project = {"section": "projects", "title": "WorkIt", "link": "https://github.com/sam/workit"}
+    project = {"section": "projects", "title": "HireLoop", "link": "https://github.com/sam/workit"}
     assert (await client.post(f"{bank}/entries", json=project)).status_code == 201
     assert (await client.post(f"{bank}/skills", json={"name": "Python"})).status_code == 201
 
@@ -318,6 +318,6 @@ async def test_scout_knows_the_bank_and_not_the_upload(student, client, database
     assert (await client.post("/scout/chat", json=CHAT)).status_code == 200
     prompt = model.system_prompt
     assert "Robotics Intern at Acme (2025–present): Wrote ROS nodes for arms." in prompt
-    assert "Python" in prompt and "WorkIt" in prompt
+    assert "Python" in prompt and "HireLoop" in prompt
     for absent in ("COBOL", "Old Co", "github.com", "Austin"):
         assert absent not in prompt

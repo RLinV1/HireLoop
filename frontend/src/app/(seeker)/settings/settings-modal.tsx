@@ -74,7 +74,7 @@ function sectionOf(pathname: string): SectionKey {
  */
 /**
  * The tab's title while the modal is open, in the root layout's template
- * ("%s · WorkIt"). The tab shows the first <title> in <head>, and React puts
+ * ("%s · HireLoop"). The tab shows the first <title> in <head>, and React puts
  * each one it mounts first. On a hard load Next's metadata streams in and
  * can mount after this one, which put "Personal Details" back over Job
  * Preferences, so a <title> put ahead of this one remounts it (`round`).
@@ -91,7 +91,7 @@ function SectionTitle({ label }: { label: string }) {
     watch.observe(document.head, { childList: true });
     return () => watch.disconnect();
   }, []);
-  return <title key={round} ref={own}>{`${label} · WorkIt`}</title>;
+  return <title key={round} ref={own}>{`${label} · HireLoop`}</title>;
 }
 
 export function SettingsModal({

@@ -1,4 +1,4 @@
-"""app_sign_ins: WorkIt Auto Apply's one-time sign-in codes (KAN-723, W5)
+"""app_sign_ins: HireLoop Auto Apply's one-time sign-in codes (KAN-723, W5)
 
 Revision ID: 696b3a46ca95
 Revises: e6a2c8f4b015

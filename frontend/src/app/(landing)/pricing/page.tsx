@@ -23,7 +23,7 @@ import { RowArrival } from "./row-arrival";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "WorkIt's plans for students: start free with every feature, or raise your daily Auto Apply and Tailor limits with Plus or Pro.",
+    "HireLoop's plans for students: start free with every feature, or raise your daily Auto Apply and Tailor limits with Plus or Pro.",
 };
 
 /**
@@ -107,7 +107,7 @@ export default function PricingPage() {
                 Start your search for free.
               </h2>
               <p className="text-ink-meta mx-auto mt-4 max-w-xl text-lg text-pretty">
-                Sign up and upload a resume, and WorkIt starts ranking jobs by how well you fit. No
+                Sign up and upload a resume, and HireLoop starts ranking jobs by how well you fit. No
                 card needed.
               </p>
               <PrimaryButton href="/signup" size="lg" className="mt-8">

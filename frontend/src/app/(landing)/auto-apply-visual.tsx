@@ -36,7 +36,7 @@ import { GLIDE, Story, type StoryScene } from "./story";
  * of a queue of applications filled for the student, nine, then 25, then
  * 49. Batch apply fills at most five applications at once, in background
  * tabs, and the student submits each, so the copy says a queue and never
- * that WorkIt sends or applies in parallel. Every window
+ * that HireLoop sends or applies in parallel. Every window
  * is drawn at the stage's full size and the camera scales the whole grid,
  * so the zoom is one transform and the windows keep their proportions at
  * every step. Timing and the scene title are the shared Story's; with
@@ -400,7 +400,7 @@ function Application({ live, style }: { live: boolean; style: React.CSSPropertie
   );
 }
 
-/** WorkIt's extension in the browser bar, counting the fields, with WorkIt's
+/** HireLoop's extension in the browser bar, counting the fields, with HireLoop's
  * own mark in white (a generic AI star said nothing about whose it was). */
 function ExtensionChip({ active }: { active: number }) {
   const sent = active > COUNT;

@@ -30,7 +30,7 @@ import { StageMenu, TrackerEvents } from "./tracker-controls";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One question the application asked and the answer it sent, as WorkIt
+/** One question the application asked and the answer it sent, as HireLoop
  *  Auto Apply filled it (W11, routers/sent_applications.py); `ai` on an
  *  answer AI wrote. A multi-select's answer is the options picked. */
 export type SentAnswer = { question: string; answer: string | string[]; ai: boolean };
@@ -82,7 +82,7 @@ function daysBetween(from: string, to: string | Date) {
  * saves and applies at once) or told the student only about the past
  * ("posted before you applied"). A suggested follow-up day was tried and
  * dropped: any fixed number of days is a guess. The total applicant count
- * would fit here, but no hiring system WorkIt reads publishes it.
+ * would fit here, but no hiring system HireLoop reads publishes it.
  */
 export function YourApplication({
   app,
@@ -184,7 +184,7 @@ export function YourApplication({
                   {" · "}
                 </>
               )}
-              {app.resume ? <>Sent {app.resume}</> : "No resume sent through WorkIt"}
+              {app.resume ? <>Sent {app.resume}</> : "No resume sent through HireLoop"}
               {/* The hiring system its posting is on, which the Tracker's
                   table showed as Source until 2026-11-05. */}
               {app.source && <> · Posted on {app.source}</>}
@@ -238,7 +238,7 @@ export function YourApplication({
           the section's shape does not change when they arrive. The empty
           slots were the upload dropzone's dashed outline on the grey
           ground until 2026-11-10, and read as places to drop a file.
-          W11: WorkIt Auto Apply keeps each form's answers here at the
+          W11: HireLoop Auto Apply keeps each form's answers here at the
           student's Submit, so its Mac keeps none; an application sent
           another way keeps the empty line. */}
       <Section title="What You Sent">
@@ -286,7 +286,7 @@ export function YourApplication({
               icon={<ChatTextIcon aria-hidden className="text-ink-meta size-5" />}
               className="mt-2"
             >
-              WorkIt Auto Apply keeps the answers of each application it fills here once you submit
+              HireLoop Auto Apply keeps the answers of each application it fills here once you submit
               it.
             </EmptySlot>
           )}

@@ -1,11 +1,11 @@
 """
-One student as the WorkIt extension assembles them for the Fill engine
+One student as the HireLoop extension assembles them for the Fill engine
 (autofiller_extension/src/background/api.js, `fetchAutofillProfile`), read
 here from the same rows its routes answer: the profile row, the experience
 bank as `GET .../bank` answers it, the Application answers, the job
 preferences' visa (which fills two unanswered work questions, as the
 extension does) and the names of the default resume and the transcript.
-`services/engine_profile.py` maps it to the engine's profile for WorkIt
+`services/engine_profile.py` maps it to the engine's profile for HireLoop
 Auto Apply (`GET /apply-app/profile`, W11). Each value is its JSON, as the
 extension receives it, so the two map the same input.
 """
@@ -25,7 +25,7 @@ from app.services.bank import bank_response, load_bank, load_holdings
 
 
 async def engine_student(db: AsyncSession, applicant_id: uuid.UUID, account_email: str, full_name: str) -> dict | None:
-    """The student, or None with no profile. `files` names where WorkIt Auto Apply reads each file's bytes."""
+    """The student, or None with no profile. `files` names where HireLoop Auto Apply reads each file's bytes."""
     profile = await db.get(Applicant_Profile, applicant_id)
     if profile is None:
         return None

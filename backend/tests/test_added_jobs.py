@@ -1,5 +1,5 @@
 """
-A job a student added from its form (KAN-515): on a form whose job WorkIt
+A job a student added from its form (KAN-515): on a form whose job HireLoop
 doesn't list, the panel's Write with Claude adds the job from the page
 (POST /jobs/added-by-link) with an application at needs_you, so the
 student's Claude can write its questions as on any other. The added job is
@@ -157,7 +157,7 @@ async def test_a_form_auto_apply_cannot_fill_or_on_a_job_system_turned_off_is_re
     try:
         res = await client.post("/jobs/added-by-link", json=_page(_form()))
         assert res.status_code == 404
-        assert res.json()["detail"] == "WorkIt can't fill Greenhouse right now. Try this job again later."
+        assert res.json()["detail"] == "HireLoop can't fill Greenhouse right now. Try this job again later."
     finally:
         async with database() as session:
             await session.execute(text("DELETE FROM disabled_job_systems"))

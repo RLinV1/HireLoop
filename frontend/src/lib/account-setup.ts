@@ -1,5 +1,5 @@
 /**
- * Where a page sends a session whose account WorkIt never finished: one
+ * Where a page sends a session whose account HireLoop never finished: one
  * Supabase made (Google or LinkedIn said who the student is) but the API
  * never gave an account type and a profile row.
  *

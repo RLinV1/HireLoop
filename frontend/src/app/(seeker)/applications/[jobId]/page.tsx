@@ -68,7 +68,7 @@ async function getClosedApplication(jobId: string): Promise<Stored | null> {
   }
 }
 
-/** What the application sent, as WorkIt Auto Apply kept it at the student's
+/** What the application sent, as HireLoop Auto Apply kept it at the student's
  *  Submit (W11, GET .../applications/{job_id}/sent); null when none was
  *  kept (404: an application sent another way), "failed" when it can't be
  *  read, which the card says: shown as none, a slow API read as lost answers. */
@@ -240,7 +240,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
           ) : (
             <Section title="Overview">
               <p className="text-body text-ink-meta mt-3">
-                This posting has closed, so its description is no longer on WorkIt.
+                This posting has closed, so its description is no longer on HireLoop.
               </p>
             </Section>
           )

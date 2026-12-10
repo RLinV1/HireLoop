@@ -1,12 +1,12 @@
 """
-WorkIt Auto Apply's web view gets a session of its own (D36), and only the
+HireLoop Auto Apply's web view gets a session of its own (D36), and only the
 app's own session downloads the Fill engine (D28): app/services/app_sign_in.py
 and routers/apply_app.py, on the real-Postgres test database with a fake
 Supabase whose every session has a new session_id, as Supabase's do.
 
 Three kinds of token appear: the app's (made by an app sign-in's trade), the
 web view's (made by a web view code's trade), and a browser's (a website
-session WorkIt never made, on no row of app_sessions).
+session HireLoop never made, on no row of app_sessions).
 """
 
 import datetime

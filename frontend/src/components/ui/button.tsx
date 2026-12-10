@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { buttonClasses, type ButtonStyleProps } from "../../shared-ui/button.tsx";
 
-// The shared Button (KAN-944, ../../shared-ui/button.tsx, which WorkIt Auto Apply's window draws too), and here
+// The shared Button (KAN-944, ../../shared-ui/button.tsx, which HireLoop Auto Apply's window draws too), and here
 // its Next.js link: a shared part takes nothing of Next's (../../shared-ui/CLAUDE.md).
 export * from "../../shared-ui/button.tsx";
 

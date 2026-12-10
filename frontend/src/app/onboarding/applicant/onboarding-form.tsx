@@ -111,12 +111,12 @@ import {
  * the feed within days.
  *
  * THE RESUME PAGE ASKS "DO YOU HAVE A RESUME?" FIRST (2026-11-16): Upload
- * My Resume opens the dropzone below, Build One With WorkIt four short
+ * My Resume opens the dropzone below, Build One With HireLoop four short
  * pages that make one (./resume-builder), and either way the flow goes on
  * to the Jobs page.
  *
  * THE RESUME IS CHECKED BEFORE IT IS SAVED (KAN-372, ADR 0006;
- * ./resume-step). Read Resume shows what WorkIt read (AI first, the parser
+ * ./resume-step). Read Resume shows what HireLoop read (AI first, the parser
  * behind it, KAN-732) and saves nothing; Save Resume uploads the file with
  * `replace=matching` and that reading, so the save keeps what the student
  * checked without a second AI reading. The upload saves at once, before
@@ -140,7 +140,7 @@ import {
  *
  * THE EXTENSION TRACK (?step=extension only): the install (./extension-step,
  * asking the extension every 1.5 seconds), the optional Add Claude page
- * (KAN-507, ./claude-step) and a practice batch on WorkIt's own forms
+ * (KAN-507, ./claude-step) and a practice batch on HireLoop's own forms
  * (KAN-378, ./practice-step). Its right half is the showcase. Skip Setup
  * and Find Jobs open the Jobs page.
  *
@@ -198,7 +198,7 @@ const QUESTIONS: Record<Page, { title: string; line: string }> = {
   },
   Resume: {
     title: "Do you have a resume?",
-    line: "WorkIt uses it to match you to jobs and fill in your applications.",
+    line: "HireLoop uses it to match you to jobs and fill in your applications.",
   },
   Authorization: {
     title: "Can you work in the U.S.?",
@@ -217,24 +217,24 @@ const QUESTIONS: Record<Page, { title: string; line: string }> = {
     line: "Add the links you have. Applications ask for these by name.",
   },
   Extension: {
-    title: "Add the WorkIt extension",
+    title: "Add the HireLoop extension",
     line: "It fills job applications in Chrome for you.",
   },
   Claude: {
     title: "Let your Claude write your answers",
-    line: "Optional. Without Claude, WorkIt fills the factual fields and leaves written answers to you.",
+    line: "Optional. Without Claude, HireLoop fills the factual fields and leaves written answers to you.",
   },
   Practice: {
     title: "Try a practice batch",
-    line: "WorkIt fills two practice forms. Nothing you submit reaches an employer.",
+    line: "HireLoop fills two practice forms. Nothing you submit reaches an employer.",
   },
 };
 
-/** The resume page's second question, once "What WorkIt Found" is on screen
- *  (KAN-732). Says "WorkIt", never "AI": the parser reads when the student
+/** The resume page's second question, once "What HireLoop Found" is on screen
+ *  (KAN-732). Says "HireLoop", never "AI": the parser reads when the student
  *  has no AI reading left. */
 const REVIEW = {
-  title: "Check what WorkIt found",
+  title: "Check what HireLoop found",
   line: "Fix anything that is wrong, then save it.",
 };
 
@@ -247,7 +247,7 @@ const RESUME_ANSWERS = [
     Icon: (props: { className?: string }) => <FileArrowUpIcon weight="duotone" {...props} />,
     tone: "bg-brand-tint text-brand",
     title: "Yes, I have one",
-    line: "Upload a PDF or Word file. WorkIt reads it and fills in your experience.",
+    line: "Upload a PDF or Word file. HireLoop reads it and fills in your experience.",
   },
   {
     plan: "build",
@@ -256,7 +256,7 @@ const RESUME_ANSWERS = [
     Icon: (props: { className?: string }) => <NotePencilIcon weight="duotone" {...props} />,
     tone: "bg-positive-tint text-positive-ink",
     title: "No, build one for me",
-    line: "WorkIt starts one with your name, then shows you how to add your school, jobs and skills.",
+    line: "HireLoop starts one with your name, then shows you how to add your school, jobs and skills.",
   },
 ] as const;
 
@@ -270,22 +270,22 @@ const MADE = {
   /** An upload's editable copy (2026-11-18). */
   copied: {
     title: "Here's your resume",
-    line: "WorkIt made an editable copy of your upload. A short walkthrough shows you around.",
+    line: "HireLoop made an editable copy of your upload. A short walkthrough shows you around.",
   },
   /** The file alone, when no copy could be made. */
   uploaded: {
     title: "Here's your resume",
-    line: "This is the file you uploaded. Your experience is saved, so WorkIt can match jobs and tailor from it.",
+    line: "This is the file you uploaded. Your experience is saved, so HireLoop can match jobs and tailor from it.",
   },
 };
 
 const UPLOAD = {
   title: "Upload your resume",
-  line: "WorkIt reads it and fills in your experience. Nothing is saved until you check what it found.",
+  line: "HireLoop reads it and fills in your experience. Nothing is saved until you check what it found.",
 };
 
 /** Contact's line once a saved resume may have filled the fields. */
-const CONTACT_FILLED = "Applications ask for these by name. WorkIt filled in what your resume had.";
+const CONTACT_FILLED = "Applications ask for these by name. HireLoop filled in what your resume had.";
 
 const AUTHORIZATION_PAGE = pageOf("Authorization");
 const EXTENSION = pageOf("Extension");
@@ -415,9 +415,9 @@ export function OnboardingForm({
   };
   // Save Resume waits while an entry is open in the editor: saving then would
   // drop what the student typed into it, since only Save keeps it.
-  // THE RESUME PAGE ASKS FIRST WHETHER THERE IS ONE (2026-11-16): WorkIt
+  // THE RESUME PAGE ASKS FIRST WHETHER THERE IS ONE (2026-11-16): HireLoop
   // takes an upload or builds a resume from the student's experience, so a
-  // dropzone alone told a student without one to skip, as if WorkIt had no
+  // dropzone alone told a student without one to skip, as if HireLoop had no
   // way for them. Upload opens the dropzone here; Build makes the resume at
   // once (./make-resume) and opens it in the editor with its tour.
   // ONCE THE RESUME EXISTS THE STEP IS THE RESUME ITSELF (2026-11-17,
@@ -597,7 +597,7 @@ export function OnboardingForm({
       // From This Resume, so an uploader meets the editor and its Getting
       // Started too, its chapters counted from what the upload held. It
       // showed the file alone, read-only, until then. The file is the
-      // fallback when no copy can be made (an upload WorkIt read nothing from)
+      // fallback when no copy can be made (an upload HireLoop read nothing from)
       if (uploadedId) {
         const copy = await startFromResume({ uploaded_resume_id: uploadedId });
         setMade(copy.data ? { built_resume_id: copy.data.id } : { uploaded_resume_id: uploadedId });
@@ -746,9 +746,9 @@ export function OnboardingForm({
     if (started.reason === "error") return setError(started.error);
     setError(
       started.reason === "not_installed"
-        ? "WorkIt can't find the extension. Go back a step and add it."
+        ? "HireLoop can't find the extension. Go back a step and add it."
         : started.reason === "signed_out"
-          ? "The extension can't see your WorkIt sign-in. Reload this page."
+          ? "The extension can't see your HireLoop sign-in. Reload this page."
           : "A batch is already open. Finish or close its tabs first.",
     );
   }
@@ -793,7 +793,7 @@ export function OnboardingForm({
             ? "Press Save or Cancel in the entry you are editing to save your resume."
             : "Choose a resume file to read it, or decide later."
           : page === "Extension"
-            ? "Add the WorkIt extension to continue, or skip setup."
+            ? "Add the HireLoop extension to continue, or skip setup."
             : missing[page]
               ? `Pick ${missing[page]} to continue, or choose Not Sure Yet.`
               : null;
@@ -811,7 +811,7 @@ export function OnboardingForm({
     setError(null);
     try {
       const { name, id, error: makeError } = await generateResume();
-      if (!name) return fail(makeError ?? "WorkIt couldn't make your resume. Try again.");
+      if (!name) return fail(makeError ?? "HireLoop couldn't make your resume. Try again.");
       setSavedResume(name);
       setResumePlan("build");
       if (id) setMade({ built_resume_id: id });
@@ -910,7 +910,7 @@ export function OnboardingForm({
             {/* BACK IS THE APP'S OWN (BackLink's look, (seeker)/back-link.tsx):
                 a small secondary button with its arrow, above the question as
                 on every seeker page. It was a bare chevron in the logo's
-                place, Figma's own control, which no WorkIt screen uses
+                place, Figma's own control, which no HireLoop screen uses
                 (2026-11-16). Not on a track's first page. */}
             {!first && (
               <Button

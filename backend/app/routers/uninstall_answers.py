@@ -75,7 +75,7 @@ async def answer_uninstall_survey(
     request: Request,
     db: AsyncSession = Depends(get_session),
 ) -> dict:
-    """Stores one answer to Why did you remove WorkIt?, with no account."""
+    """Stores one answer to Why did you remove HireLoop?, with no account."""
     today = datetime.datetime.now(datetime.UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     if await count_answered_since(db, today) >= PER_DAY or not _take_sender_turn(request):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many answers today. Thanks, we have yours.")

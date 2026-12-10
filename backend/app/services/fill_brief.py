@@ -91,7 +91,7 @@ def _expected_actual(field: dict) -> list[str]:
     if field.get("readback"):
         actual.append(f"read-back `{field['readback']}` (the page shows {_planned(field.get('shows'))})")
     if field.get("edited"):
-        actual.append("the student changed it after WorkIt filled it")
+        actual.append("the student changed it after HireLoop filled it")
     lines.append(f"- **Actual:** {', '.join(actual)}.")
     if field.get("reason"):
         lines.append(f"- **The fill's reason:** {field['reason']}")
@@ -120,9 +120,9 @@ def fix_brief(report: dict, *, engine_commit: str | None = None, fixture_path: s
 
     out += [f"# Fill report {short}: {system}, {_headline(report, focus)}", ""]
     out += [
-        "> A WorkIt student sent this from the extension's panel. It is written for a coding agent: fix the fill",
+        "> A HireLoop student sent this from the extension's panel. It is written for a coding agent: fix the fill",
         "> so the fields below fill and read back right, and add the fixture as a test. Every value the student",
-        "> typed or WorkIt planned was taken out in their browser before it was sent: «planned» and «shown» stand",
+        "> typed or HireLoop planned was taken out in their browser before it was sent: «planned» and «shown» stand",
         "> for the planned answer and what the page showed, «redacted», «email» and «phone» for other personal text.",
         "",
     ]
@@ -139,9 +139,9 @@ def fix_brief(report: dict, *, engine_commit: str | None = None, fixture_path: s
     out.append("")
 
     out += ["## Reproduce", ""]
-    out.append(f"1. Open {report['posting_url']} in Chrome with the WorkIt extension loaded"
+    out.append(f"1. Open {report['posting_url']} in Chrome with the HireLoop extension loaded"
                + (f" (step: {context['step']})" if context.get("step") else "") + ".")
-    out.append("2. Press Autofill This Page in the WorkIt panel. Never press the employer's Submit.")
+    out.append("2. Press Autofill This Page in the HireLoop panel. Never press the employer's Submit.")
     if focus:
         targets = "; ".join(f"{_field_title(f)}" + (f" at `{f['selector']}`" if f.get("selector") else "") for f in focus)
         out.append(f"3. Look at {targets}.")

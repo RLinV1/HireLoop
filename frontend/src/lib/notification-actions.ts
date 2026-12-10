@@ -8,7 +8,7 @@ import { notificationItems, type NotificationList } from "../shared-ui/notificat
 /** The bell's data: its rows, newest first, and the unread badge's count.
  *  A failed read shows the bell's existing empty state rather than an
  *  error — notifications are not worth a broken bar over. The rows are
- *  built by the shared `notificationItems`, which WorkIt Auto Apply's
+ *  built by the shared `notificationItems`, which HireLoop Auto Apply's
  *  window uses too. */
 export async function getNotifications(): Promise<{
   items: NotificationItem[];

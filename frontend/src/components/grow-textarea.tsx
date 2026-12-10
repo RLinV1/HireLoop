@@ -9,7 +9,7 @@ import { grownHeight, lacksFieldSizing } from "@/lib/field-sizing";
  * `field-sizing-content`, as any growing box here has: where the browser has
  * the property (Chrome, and Safari from 26.2) the CSS does the work and this
  * adds nothing. Where it does not (an older WebKit, such as the web view in
- * WorkIt Auto Apply's window), the box is fitted by script instead, on
+ * HireLoop Auto Apply's window), the box is fitted by script instead, on
  * mount, as its value changes, as it is typed in, and as its width changes
  * and the text wraps differently.
  *

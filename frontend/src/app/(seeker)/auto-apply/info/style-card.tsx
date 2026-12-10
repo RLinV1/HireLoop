@@ -18,13 +18,13 @@ const CARD_MAX = 4_000;
 /**
  * The style card (KAN-384, W11), under the samples in Writing Samples' card:
  * a short description of how the student writes, which every answer their
- * Claude writes and every essay WorkIt Auto Apply writes follows. Their
+ * Claude writes and every essay HireLoop Auto Apply writes follows. Their
  * Claude builds it from the samples through the connector; here they read
  * it, write it in their own words (PUT .../style-card) or delete it, with
  * Undo. Any change to the samples deletes it on the server (the parent sets
  * `card` to null), so the card always describes the samples shown above.
  * Drawn only while there are samples: with none, the API refuses a card.
- * The copy names no Claude: "AI" covers the student's Claude and WorkIt's.
+ * The copy names no Claude: "AI" covers the student's Claude and HireLoop's.
  */
 export function StyleCard({
   card,

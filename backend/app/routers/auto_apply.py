@@ -73,10 +73,10 @@ GET  /applicants/{id}/applications/{job_id}/questions
      404 with no application.
 PUT  /applicants/{id}/applications/{job_id}/answers  {"name", "label", "answer", "own"}
      The student's words for one of the tab's questions that need writing
-     (KAN-379). `own`: written into a field WorkIt didn't fill, or
+     (KAN-379). `own`: written into a field HireLoop didn't fill, or
      replacing what it filled; it replaces the application's answer (their
      Claude is not asked for it, and its later save never replaces it), and
-     later forms reuse it first. Not own: an edit of an answer WorkIt filled,
+     later forms reuse it first. Not own: an edit of an answer HireLoop filled,
      kept as that answer's and checked as their Claude's (422 with the
      reasons when it fails). Answers {"answer", "own"}. 404 with no
      application.
@@ -117,10 +117,10 @@ GET  /applicants/{id}/applications/{job_id}/answer-bank
      The same bank, for that application's form (older extensions ask
      this). 404 with no application.
 PATCH /applicants/{id}/answer-bank  {"set": [...], "delete": [...]}
-     Saves and deletes entries (WorkIt Auto Apply's Answers view, its
+     Saves and deletes entries (HireLoop Auto Apply's Answers view, its
      model's drafts), at most 100 entries and 500 deletes: each entry
      {question, answer, review, choice, job_id | company}, the rest read by
-     the rule and not kept. The form's company is WorkIt's own for a
+     the rule and not kept. The form's company is HireLoop's own for a
      job_id (a job from the student's queue), else `company` as the app
      holds it (a pasted link, a Request); job_id wins when both come. A
      model's answer (`review`) never replaces the student's own. Answers

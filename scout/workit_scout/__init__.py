@@ -1,1 +1,1 @@
-"""Scout, WorkIt's job-search assistant. See ../CLAUDE.md."""
+"""Scout, HireLoop's job-search assistant. See ../CLAUDE.md."""

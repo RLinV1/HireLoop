@@ -51,7 +51,7 @@ const SCENES = [
   {
     id: "generate",
 
-    caption: "WorkIt writes the resume from your bank",
+    caption: "HireLoop writes the resume from your bank",
     hold: 4200,
   },
   {

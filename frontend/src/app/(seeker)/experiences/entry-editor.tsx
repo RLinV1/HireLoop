@@ -52,7 +52,7 @@ import {
  * GPA, the facts a resume prints first, and its optional college and
  * location follow. In Scout's panel the form was one column of up to
  * thirteen boxes, with the college and location ahead of the dates intake
- * was asking about. A month is picked from WorkIt's own grid
+ * was asking about. A month is picked from HireLoop's own grid
  * (components/month-field.tsx), coursework and tools are comma lists in a
  * box that grows, and a GPA has no spin arrows. The form stops at
  * `max-w-3xl` (768px), its buttons with it (KAN-576): on the bank page at

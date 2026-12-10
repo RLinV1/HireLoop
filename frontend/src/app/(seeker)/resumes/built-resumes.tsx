@@ -325,7 +325,7 @@ export function BuiltResumes({
         } else made = event.resume;
       }
     } catch {
-      return failed("WorkIt couldn't reach its server. Try again in a minute.");
+      return failed("HireLoop couldn't reach its server. Try again in a minute.");
     }
     // A stream that ends with no last line lost its connection midway.
     if (!made) return failed("Generate stopped before it finished. Try again.");

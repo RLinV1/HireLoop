@@ -3,7 +3,7 @@
   "name": "Job Application Helper (self-hosted)",
   "short_name": "Apply Helper",
   "version": "0.1.0",
-  "description": "Fills job application forms from your own self-hosted WorkIt server. You review every field and submit yourself.",
+  "description": "Fills job application forms from your own self-hosted HireLoop server. You review every field and submit yourself.",
   "minimum_chrome_version": "116",
   "action": {
     "default_title": "Job Application Helper",

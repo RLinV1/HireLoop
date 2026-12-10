@@ -162,7 +162,7 @@ export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: Res
               <CloseIcon />
             </IconButton>
           </div>
-          {/* While WorkIt reads it: a bar with no figure, since the API
+          {/* While HireLoop reads it: a bar with no figure, since the API
               sends no progress. */}
           {busy && (
             <div className="bg-ink/8 mt-3 h-1.5 overflow-hidden rounded-full">

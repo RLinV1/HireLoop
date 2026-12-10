@@ -1,4 +1,4 @@
-"""WorkIt Auto Apply's profile from WorkIt (W11): services/engine_profile.py is a port of the WorkIt extension's own
+"""HireLoop Auto Apply's profile from HireLoop (W11): services/engine_profile.py is a port of the HireLoop extension's own
 mapping, so the app fills as the extension does. Each student here runs through both, the extension's in Node
 (engine_profile_parity.mjs), and the two must agree on every key. Skipped without node or the extension's engine."""
 
@@ -16,7 +16,7 @@ EXTENSION = Path(__file__).parents[2] / "autofiller_extension"
 TODAY = date(2026, 11, 24)
 
 STUDENTS = [
-    {  # Everything WorkIt holds, under a profile brought from Apply.
+    {  # Everything HireLoop holds, under a profile brought from Apply.
         "full_name": "Grace Brewster Hopper", "first_name": "Grace", "middle_name": "Brewster", "last_name": "Hopper",
         "email": "grace@example.com", "phone_number": "555-0100", "location": "Stony Brook, NY",
         "linkedin_url": "https://linkedin.com/in/g", "github_url": None, "portfolio_url": None,

@@ -34,7 +34,7 @@ import { FollowedCard } from "./thread";
  * student sends blind, one at a time, in large type. A generic line writes
  * itself, the phrases that sink it are marked and say why, and it rewrites
  * itself into a specific line from the student's own experience bank. Then
- * WorkIt's application for the same posting, the followed card, is ready to
+ * HireLoop's application for the same posting, the followed card, is ready to
  * submit. Beside it, only one caption shows at a time, read word by word: the
  * problem while the generic line is up, then why the fix helps once it is
  * rewritten, since the problem left beside the fixed line read as a complaint
@@ -51,7 +51,7 @@ import { FollowedCard } from "./thread";
  * (KAN-540).
  *
  * The lines, notes and captions are product copy. The gates' captions are
- * hedged ("often", "look like"): they describe the market, not WorkIt. The
+ * hedged ("often", "look like"): they describe the market, not HireLoop. The
  * specific lines are the demo student's bank (the resume line is the Tailor
  * scene's own rewrite), and the finale's claims follow the landing rules: auto
  * apply fills the form, the student clicks Submit, and nothing promises to
@@ -69,7 +69,7 @@ type Beat = {
   slop: string;
   /** Why they sink it, one short reason each. */
   notes: string[];
-  /** The line WorkIt writes. `**` marks the facts that make it specific. */
+  /** The line HireLoop writes. `**` marks the facts that make it specific. */
   specific: string;
   /** Where the specific line comes from. */
   source: string;
@@ -117,7 +117,7 @@ const BEATS: Beat[] = [
 ];
 
 const CLOSE =
-  "WorkIt makes each one count: a resume tailored to the posting, a job that fits you, every field filled in. You click Submit.";
+  "HireLoop makes each one count: a resume tailored to the posting, a job that fits you, every field filled in. You click Submit.";
 const CHECKS = ["Tailored to this posting", "Fits your skills", "Every field filled in"];
 
 // --- The story's beats, on its timeline from 0 to 1, which plays on its
@@ -407,8 +407,8 @@ function GateIcon({ mark, moving }: { mark: Beat["mark"]; moving: boolean }) {
 }
 
 /**
- * The finale's chip: "With" and WorkIt's own logo, the mark and the word,
- * where it had a check and "With WorkIt" in text. While the story plays the
+ * The finale's chip: "With" and HireLoop's own logo, the mark and the word,
+ * where it had a check and "With HireLoop" in text. While the story plays the
  * figure's head hops now and then, a small cheer (`moving`).
  */
 function WorkItChip({ moving = false }: { moving?: boolean }) {
@@ -431,7 +431,7 @@ function WorkItChip({ moving = false }: { moving?: boolean }) {
  * One caption at a time: the last lifts away as the next comes in, and its
  * words come into focus as they are read. Each beat has two: the problem under
  * its gate's red chip, then, as the line is rewritten, why the fix helps under
- * WorkIt's. The moving application beside it is hidden from screen readers, so
+ * HireLoop's. The moving application beside it is hidden from screen readers, so
  * its lines are read here.
  */
 function Story({ p }: { p: MotionValue<number> }) {
@@ -862,7 +862,7 @@ function Tinted({
   );
 }
 
-// --- The finale: WorkIt's application for the same posting ---
+// --- The finale: HireLoop's application for the same posting ---
 
 /** The followed card, ready, in the place the lines were. */
 function Finale({ p }: { p: MotionValue<number> }) {

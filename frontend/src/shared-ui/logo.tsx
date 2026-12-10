@@ -1,7 +1,7 @@
 import { cn } from "./cn.ts";
 
 /**
- * The WorkIt logo: a lowercase w drawn as a figure with its arms up and a head
+ * The HireLoop logo: a lowercase w drawn as a figure with its arms up and a head
  * above it, beside "workit" in Figtree Bold. It was picked from a set of logo
  * explorations for what the product is for: the moment someone gets the job.
  *
@@ -57,7 +57,7 @@ const WIDTHS = { lockup: LOCKUP_WIDTH, mark: MARK_WIDTH, word: WORD_WIDTH };
 type LogoProps = {
   size?: keyof typeof SIZES;
   /** Hidden from assistive tech, for the word beside a mark that already says
-   *  "WorkIt", so the name is not read twice. */
+   *  "HireLoop", so the name is not read twice. */
   decorative?: boolean;
   className?: string;
 };
@@ -69,7 +69,7 @@ export function Logo({ size = "bar", decorative = false, className }: LogoProps)
     <svg
       viewBox={`0 0 ${WIDTHS[part]} ${HEIGHT}`}
       role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : "WorkIt"}
+      aria-label={decorative ? undefined : "HireLoop"}
       aria-hidden={decorative || undefined}
       className={cn("block w-auto shrink-0", classes, className)}
     >

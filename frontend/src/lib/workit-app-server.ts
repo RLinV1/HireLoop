@@ -6,7 +6,7 @@ import { APP_HANDLER, appModeOf, DEV_APP_COOKIE, FAKE_APP_KEY, type AppMode } fr
 
 /**
  * The mode this request asks for (./workit-app.ts): the user agent's
- * `WorkItAutoApply/<version>` token, or null outside WorkIt Auto Apply.
+ * `WorkItAutoApply/<version>` token, or null outside HireLoop Auto Apply.
  *
  * A request-time read, so only a page or layout that is per request already
  * may call it (the seeker shell, which reads the session). Never the root

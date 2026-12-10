@@ -75,7 +75,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="WorkIt",
+    title="HireLoop",
     lifespan=lifespan,
 )
 
@@ -106,7 +106,7 @@ async def extension_version(request: Request, call_next):
     if version is not None and floor is not None and version < floor:
         return JSONResponse(
             status_code=426,
-            content={"detail": {"message": "Please update WorkIt.", "min_version": minimum}},
+            content={"detail": {"message": "Please update HireLoop.", "min_version": minimum}},
         )
     return await call_next(request)
 

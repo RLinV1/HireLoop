@@ -1,5 +1,5 @@
 /*
- * WorkIt's base rules, for both front ends (KAN-944, ./CLAUDE.md): the website (src/app/globals.css) and WorkIt Auto
+ * HireLoop's base rules, for both front ends (KAN-944, ./CLAUDE.md): the website (src/app/globals.css) and HireLoop Auto
  * Apply's window (apply-agent/window/src/theme.css) import it after ./shadcn-roles.css. The `dark` variant bound to a
  * class nothing sets (without it the window followed the Mac's dark mode), the base layer (every border's colour:
  * without it the window drew each table rule in ink, the Phosphor glyphs' outline, the pointer on what a student

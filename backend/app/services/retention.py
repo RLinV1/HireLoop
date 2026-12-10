@@ -1,11 +1,11 @@
 """
-How long WorkIt keeps each kind of data, and the purge that enforces it
+How long HireLoop keeps each kind of data, and the purge that enforces it
 (KAN-482). RETENTION is the one place a period lives: the daily job
 (app/scripts/purge_old_data.py, run by .github/workflows/retention-purge.yml)
 reads it, and the privacy policy's retention section quotes the same
 numbers (KAN-474). Change a period here and in the policy together.
 
-A rule can keep the rows of WorkIt's own developers (keep_developers,
+A rule can keep the rows of HireLoop's own developers (keep_developers,
 KAN-1048): the accounts on DESKTOP_APP_DEVELOPERS, matched as deps.listed
 matches them, by sign-in email or account id. The purge reads the list from
 its own environment, so the workflow passes it; with no list it keeps no
@@ -65,7 +65,7 @@ RETENTION: tuple[Rule, ...] = (
     # deletes those over an hour old; this catches the rest.
     Rule("web_view_codes", "created_at", 1),
     # app_sessions has no rule on purpose: a row names a Supabase session
-    # WorkIt made (an id, its account and who holds it, no content) and
+    # HireLoop made (an id, its account and who holds it, no content) and
     # lives as long as that session, which has no end date; deleting it
     # would make the app sign in again. It goes with the account.
     # Uninstall survey answers (KAN-471), which name no account: 1 year.
@@ -85,7 +85,7 @@ RETENTION: tuple[Rule, ...] = (
     # parser's, the time and counts, no resume text. 90 days shows how often
     # the model fails (KAN-806); the account's delete cascades it sooner.
     Rule("resume_readings", "created_at", 90),
-    # apply_reports (KAN-837, WorkIt Auto Apply's Send report) has no rule on
+    # apply_reports (KAN-837, HireLoop Auto Apply's Send report) has no rule on
     # purpose: the privacy policy says a report is kept until its problem is
     # fixed, and the team then deletes it (DELETE /admin/apply-reports/{id}).
 )

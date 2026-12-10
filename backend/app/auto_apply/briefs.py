@@ -4,11 +4,11 @@ a "why us" answer can name a real product, launch or piece of engineering.
 One brief per company, and one per team a posting names (KAN-369), shared
 by every student who applies there, built by the first student's Claude
 through the connector (app/connector/briefs.py).
-WorkIt calls no model for it; everything here is checked in code.
+HireLoop calls no model for it; everything here is checked in code.
 
 - **Each fact is checked on its page.** It carries a category (CATEGORIES),
   a sentence, the page's URL, a quote copied word for word from that page
-  and the page's date. On save WorkIt reads each page (the safe fetcher,
+  and the page's date. On save HireLoop reads each page (the safe fetcher,
   app/services/page_fetch.py) and keeps a fact only if its URL is on the
   company's own domain or a NEWS site, its quote is on the page, and every
   number the fact states is in its quote. A date the page doesn't show
@@ -30,7 +30,7 @@ WorkIt calls no model for it; everything here is checked in code.
   that was not kept holds the company back for RETRY_DAYS, so one company
   no Claude can research doesn't take every student's turn.
 - A brief is web text: the connector hands it to Claude as data, never as
-  instructions, and WorkIt can't tell which model built it, so nothing
+  instructions, and HireLoop can't tell which model built it, so nothing
   depends on that.
 """
 
@@ -117,7 +117,7 @@ def _site(host: str) -> tuple[str, str]:
 def own_domain(host: str, company: str, websites: Iterable[str] = ()) -> bool:
     """Whether `host` is the company's own: a domain named for it
     (blog.acme.com for Acme; shield.ai for Shield AI, whose ending spells
-    the rest of the name), or the site its WorkIt profile names."""
+    the rest of the name), or the site its HireLoop profile names."""
     domain, label = _site(host)
     name = re.sub(r"[^a-z0-9]", "", label)
     if company_key(company) in (name, name + re.sub(r"[^a-z0-9]", "", domain[len(label):])):

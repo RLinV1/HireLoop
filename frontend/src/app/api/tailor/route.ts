@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     });
   } catch {
     return Response.json(
-      { detail: "Tailor can't reach WorkIt's AI right now. Try again in a minute." },
+      { detail: "Tailor can't reach HireLoop's AI right now. Try again in a minute." },
       { status: 502 },
     );
   }

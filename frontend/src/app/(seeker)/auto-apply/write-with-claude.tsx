@@ -33,8 +33,8 @@ export function WriteWithClaude({ className }: { className?: string }) {
 
 /**
  * Connect Claude, in Write with Claude's place while the student's Claude
- * doesn't hold the WorkIt connector (Written Answers): Claude's Add Custom
- * Connector dialog in a new tab, filled in for WorkIt (`link`, from
+ * doesn't hold the HireLoop connector (Written Answers): Claude's Add Custom
+ * Connector dialog in a new tab, filled in for HireLoop (`link`, from
  * lib/claude-connector.ts, read on the server). Optional: the student can
  * write every answer themselves below.
  */

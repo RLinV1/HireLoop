@@ -1,5 +1,5 @@
 """
-How WorkIt reads Apply's Answer bank entries (answer-bank.yaml, as the
+How HireLoop reads Apply's Answer bank entries (answer-bank.yaml, as the
 import brings it, scripts/import_apply_profile.py) and matches a question's
 wording, so an answer means the same whichever way it came.
 

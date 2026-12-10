@@ -11,7 +11,7 @@ import type { JobListing } from "./listings";
 /** How long a kept list's roles are trusted: roles close, so after this
  *  a list is fetched again rather than shown with closed roles in it. The
  *  feed's kept Load More pages (./feed-pages) and the rail's list
- *  (./shown-list) both age by it. 60 minutes, 30 until 2026-11-29. WorkIt
+ *  (./shown-list) both age by it. 60 minutes, 30 until 2026-11-29. HireLoop
  *  Auto Apply's Find jobs keeps its list as long (FRESH_FOR in
  *  apply-agent/window/src/find-view.ts): the two change together. */
 export const LIST_FRESH_FOR = 60 * 60 * 1000;

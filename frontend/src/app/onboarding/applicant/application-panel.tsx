@@ -29,7 +29,7 @@ type Row = { page: Page; label: string; value: string | null };
 /**
  * Onboarding's right half on its last four pages (2026-11-17): one
  * employer's application, filling in with the student's answers as they
- * give them, the very fields WorkIt fills on every form (authorization,
+ * give them, the very fields HireLoop fills on every form (authorization,
  * sponsorship, where they live, their links). ONE GRAPHIC A STAGE: the Jobs
  * page mock answers the feed's questions (role through pay), the resume the
  * resume step's, and this the application's. These pages drew the Jobs page
@@ -102,7 +102,7 @@ export function ApplicationPanel({
           </span>
           <span>
             <span className="text-ink block text-sm font-semibold">
-              WorkIt fills these in for you
+              HireLoop fills these in for you
             </span>
             <span className="text-ink-muted block text-xs">
               On every application: {filled} of {rows.length} ready

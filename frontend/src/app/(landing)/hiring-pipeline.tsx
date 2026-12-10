@@ -34,12 +34,12 @@ import { GLIDE } from "./story";
 /**
  * The hiring-systems section. From lg up it pins in a grey panel, in two
  * phases that the scroll cues and time plays (scene-time.ts): the seven
- * hiring systems WorkIt reads come in as thick 3D coins and keep tumbling in
+ * hiring systems HireLoop reads come in as thick 3D coins and keep tumbling in
  * a slowly turning ring beside the heading (after Twain's) for as long as the
  * reader rests there; once the scroll reaches the cue, each coin flies down
  * onto a dock of the sorting line (sorting-line.tsx), drawn in the hero city's
  * isometric style. Then the docks send job postings down the belt as parcels:
- * WorkIt's gate reads each one, a senior role is struck through and pushed
+ * HireLoop's gate reads each one, a senior role is struck through and pushed
  * off down a chute into a bin, and an internship or new-grad role rides on and
  * comes out as a card at the top of the Jobs page side. Below lg,
  * and with reduced motion, it is the flat stream (hiring-systems.tsx), which
@@ -52,7 +52,7 @@ import { GLIDE } from "./story";
  * coins rise in.
  *
  * Every line here is a claim (data.ts): the hiring systems are the ones
- * the scraper reads, and the steps under WorkIt's mark are pipeline steps.
+ * the scraper reads, and the steps under HireLoop's mark are pipeline steps.
  */
 
 // Tailwind's lg breakpoint: pinned from here up.
@@ -367,7 +367,7 @@ function Coin({
 }
 
 /**
- * The line, the parcels on it, WorkIt's mark on the gate and the cards it lets
+ * The line, the parcels on it, HireLoop's mark on the gate and the cards it lets
  * out. One clock (seconds) drives the flow; it moves only while the line has
  * formed, the panel is in view and the tab is visible. The parcels ride a
  * conveyor of evenly spaced places, so they never overlap; each place is
@@ -383,7 +383,7 @@ function Flow({ line, playing, t }: { line: Line; playing: boolean; t: MotionVal
   const built = useTransform(t, (v) => ease(between(v, LINE_IN)));
   const rise = useTransform(built, (v) => (1 - v) * 18);
   const outlet = useTransform(t, (v) => ease(between(v, OUTLET_IN)));
-  // Faded in with WorkIt's mark, for a return to a flow already running;
+  // Faded in with HireLoop's mark, for a return to a flow already running;
   // the first time, the belt starts empty (Posting's `fresh`).
   const shown = useTransform(t, [OUTLET_IN[0], FLOWING], [0, 1]);
   const places = Math.ceil(line.run / SPACING) + 1;
@@ -416,7 +416,7 @@ function Flow({ line, playing, t }: { line: Line; playing: boolean; t: MotionVal
     }
   });
 
-  // WorkIt's mark pulses as each card comes out.
+  // HireLoop's mark pulses as each card comes out.
   const pulse = useMotionValue(1);
   React.useEffect(() => {
     if (feed.arrivals === 0) return;
@@ -459,7 +459,7 @@ function Flow({ line, playing, t }: { line: Line; playing: boolean; t: MotionVal
         style={{ opacity: shown }}
       />
 
-      {/* WorkIt's mark on the gate. */}
+      {/* HireLoop's mark on the gate. */}
       <motion.div
         className="absolute z-20"
         style={{ left: line.mark.x - 30, top: line.mark.y - 30, opacity: outlet }}
@@ -481,7 +481,7 @@ function Flow({ line, playing, t }: { line: Line; playing: boolean; t: MotionVal
         </motion.div>
       </motion.div>
 
-      {/* The step WorkIt is on, on an LED sign by the belt. */}
+      {/* The step HireLoop is on, on an LED sign by the belt. */}
       <motion.div
         className="absolute z-20"
         style={{ left: line.sign.x - SIGN_W / 2, top: line.sign.y, opacity: outlet }}
@@ -514,7 +514,7 @@ function Flow({ line, playing, t }: { line: Line; playing: boolean; t: MotionVal
 const SIGN_W = 224;
 
 /**
- * What WorkIt is doing to the stream, as a roadside LED sign on two posts,
+ * What HireLoop is doing to the stream, as a roadside LED sign on two posts,
  * standing by the belt and skewed to the belt's own line. The words roll over
  * on a dark board, and a lamp per step shows which it is on. They are pipeline
  * steps, so each is a claim (data.ts). A line of small grey text under the
@@ -680,7 +680,7 @@ function Posting({
   });
   const posting = postingOn(lap);
   // The level ("Intern", "New Grad", "Co-op") stays whole while the role
-  // before it is cut short: it is why WorkIt keeps the posting, as
+  // before it is cut short: it is why HireLoop keeps the posting, as
   // "Senior" at a title's start is why it drops one.
   const [, role, level] = /^(.*?)(,? (?:Intern|New Grad|Co-op))?$/.exec(posting.title) ?? [];
 

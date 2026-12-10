@@ -116,7 +116,7 @@ class TailorMatch(BaseModel):
     """The picked resume's keyword match before a run, for the student to
     pick the missing keywords to add. `tailored_resume_id`: the posting's
     tailored resume, when it has one (a run is then refused).
-    `weak_match`: the posting has no description, so WorkIt read its title
+    `weak_match`: the posting has no description, so HireLoop read its title
     only. `in_experiences`: the missing keywords the student's Experiences
     already show, though this resume does not (KAN-587)."""
 

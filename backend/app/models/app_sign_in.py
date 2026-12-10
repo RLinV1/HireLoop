@@ -9,7 +9,7 @@ from app.db import Base
 
 class App_Sign_In(Base):
     """
-    One sign-in of WorkIt Auto Apply (KAN-723, W5; app/services/app_sign_in.py
+    One sign-in of HireLoop Auto Apply (KAN-723, W5; app/services/app_sign_in.py
     is the one writer): the one-time code the website's /app-sign-in page asked
     for, bound to the app's PKCE challenge, and when the app traded it for a
     session. Only the code's sha256 is kept, and only for an hour. Goes with the
@@ -30,12 +30,12 @@ class App_Sign_In(Base):
 
 class App_Session(Base):
     """
-    A Supabase session WorkIt made (KAN-723, D28 and D36; app/services/app_sign_in.py
+    A Supabase session HireLoop made (KAN-723, D28 and D36; app/services/app_sign_in.py
     is the one writer), by the session_id every access token of it carries,
     which stays the same across refreshes. `kind` says who holds it: `app`,
-    WorkIt Auto Apply's own (the trade of an app sign-in), or `web_view`, the
+    HireLoop Auto Apply's own (the trade of an app sign-in), or `web_view`, the
     one the app's web view shows the website with (the trade of a web view
-    code). Only an `app` session downloads the Fill engine; a session WorkIt
+    code). Only an `app` session downloads the Fill engine; a session HireLoop
     never made (any browser's) is on no row. Goes with the account.
     """
 
@@ -51,7 +51,7 @@ class App_Session(Base):
 
 class Web_View_Code(Base):
     """
-    One hand-over of a session to WorkIt Auto Apply's web view (D36): the
+    One hand-over of a session to HireLoop Auto Apply's web view (D36): the
     one-time code the app asked for with its own session, which the website's
     /app-session route trades for a new session. Only the code's sha256 is
     kept, and only for an hour. Goes with the account.

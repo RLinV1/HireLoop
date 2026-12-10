@@ -23,7 +23,7 @@ export function InstalledToast() {
   useEffect(() => {
     if (!installed) return;
     toast.show({
-      message: "WorkIt's extension is installed. You're ready to autofill applications.",
+      message: "HireLoop's extension is installed. You're ready to autofill applications.",
     });
     router.replace(pathname);
   }, [installed, pathname, router, toast]);

@@ -1,7 +1,7 @@
 '''
 a student's Answer bank (W11 of docs/desktop_application_auto_apply.md): the
-one-off questions they or their Claude answered once, which WorkIt Auto Apply
-and the WorkIt extension fill again on any later form.
+one-off questions they or their Claude answered once, which HireLoop Auto Apply
+and the HireLoop extension fill again on any later form.
 ex: {"are you open to working in person?": {"question": "Are you open to
 working in person?", "answer": "Yes"}}
 models/CLAUDE.md, "The Answer bank", has the design.

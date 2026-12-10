@@ -95,7 +95,7 @@ import {
  * renders the <main>, so pages render a <div>; it is the skip link's target.
  *
  * THE FRAME IS SHARED (KAN-944, D36): the bar, the frame's classes and the
- * rail's rows are ../../shared-ui/shell.tsx, which WorkIt Auto Apply's
+ * rail's rows are ../../shared-ui/shell.tsx, which HireLoop Auto Apply's
  * window draws too, so the two can never drift.
  *
  * PAGES BREAK ON @container/main, the width they actually get, never the

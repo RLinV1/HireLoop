@@ -1,4 +1,4 @@
-// One-shot: makes the private Storage buckets WorkIt uses, if missing.
+// One-shot: makes the private Storage buckets HireLoop uses, if missing.
 // Run by the `supabase-buckets` service in selfhost/docker-compose.yml after
 // Storage is healthy. Bucket names come from backend/app: Resume
 // (services/stored_files.py), Avatar (routers/avatars.py) and ApplyEngine

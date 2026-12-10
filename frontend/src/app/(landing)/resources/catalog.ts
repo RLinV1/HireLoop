@@ -53,10 +53,10 @@ export const RESOURCES: Record<ResourceSlug, Resource> = {
     name: "Help Center",
     href: "/help-center",
     icon: LifebuoyIcon,
-    line: "Guides and answers for WorkIt",
+    line: "Guides and answers for HireLoop",
     soon: {
       summary:
-        "Step-by-step guides for each part of WorkIt are on the way. Until then, the common questions are answered below.",
+        "Step-by-step guides for each part of HireLoop are on the way. Until then, the common questions are answered below.",
       // The home page's FAQ, which moved here when the user took it off
       // the home page (KAN-923, 2026-11-19).
       meanwhile: { label: "Read the common questions", href: "#questions" },
@@ -70,8 +70,8 @@ export const RESOURCES: Record<ResourceSlug, Resource> = {
     line: "News and tips from the team",
     soon: {
       summary:
-        "The WorkIt blog has no posts yet. Product news and job-search tips from the team will appear here.",
-      meanwhile: { label: "See what WorkIt does", href: "/" },
+        "The HireLoop blog has no posts yet. Product news and job-search tips from the team will appear here.",
+      meanwhile: { label: "See what HireLoop does", href: "/" },
     },
   }),
 };

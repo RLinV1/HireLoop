@@ -22,7 +22,7 @@ import { cn } from "@/lib/cn";
  * one. With none (/uninstalled, /coming-soon) the page stands in the
  * middle two of the home hero's four columns, with a divider at each side
  * of that cell. **A scene goes beside a sign-in step only**: the product's
- * pictures beside "why did you remove WorkIt?" would be noise.
+ * pictures beside "why did you remove HireLoop?" would be noise.
  *
  * **It stands still and loads no marketing stylesheet**: the entrance is
  * the auth frame's, which marks it `auth-enter` and loads landing.css. So
@@ -58,7 +58,7 @@ export function GridFrame({
           (2026-11-22) until the bar sat above it. */}
       <header className="grid-bar relative z-10 shrink-0">
         <div className="relative mx-auto flex h-[4.5rem] w-full max-w-6xl items-center px-4 sm:h-[4.75rem] sm:px-6 lg:px-8">
-          <Link href="/" aria-label="WorkIt home" className="flex h-11 items-center">
+          <Link href="/" aria-label="HireLoop home" className="flex h-11 items-center">
             <Logo size="card" decorative />
           </Link>
           <span aria-hidden="true" className="grid-bar-marks">
@@ -96,7 +96,7 @@ export function GridFrame({
       </div>
 
       <footer className="text-ink-meta relative mx-auto flex h-14 w-full max-w-6xl shrink-0 items-center justify-between px-4 text-sm sm:px-6 lg:px-8">
-        <p>© {new Date().getFullYear()} WorkIt</p>
+        <p>© {new Date().getFullYear()} HireLoop</p>
         <p className="flex gap-5">
           <Link href="/privacy" className="hover:text-ink transition-colors">
             Privacy

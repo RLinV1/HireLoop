@@ -5,7 +5,7 @@ import { HeroPipeline } from "./hero-pipeline";
 import { CONTAINER, SectionHeading } from "./layout-parts";
 
 /**
- * That's why WorkIt exists (KAN-923, after Loopsii's "That's why Loopsii
+ * That's why HireLoop exists (KAN-923, after Loopsii's "That's why Loopsii
  * exists", the user's ask, 2026-11-20): the turn from the problems to the
  * product. Under the heading stand the four pipeline cells (hero-pipeline.tsx)
  * in the drafting grid's frame, each a link to its product section, which

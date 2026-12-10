@@ -186,7 +186,7 @@ function Sidebar({
               sheet "Sidebar", which is not a word a student uses. */}
           <SheetHeader className="sr-only">
             <SheetTitle>Menu</SheetTitle>
-            <SheetDescription>The sections of WorkIt.</SheetDescription>
+            <SheetDescription>The sections of HireLoop.</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>

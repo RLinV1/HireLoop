@@ -1,7 +1,7 @@
 """answer_banks
 
 W11 (docs/desktop_application_auto_apply.md): one Answer bank row for each
-student, which WorkIt Auto Apply and the extension read whole and the
+student, which HireLoop Auto Apply and the extension read whole and the
 student edits in the app (models/CLAUDE.md, "The Answer bank").
 
 Apply it right after the merge, before the deploy is live: the deployed

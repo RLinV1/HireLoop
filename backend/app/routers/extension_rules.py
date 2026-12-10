@@ -9,7 +9,7 @@ POST /extension/rules/token   {"url": <posting link>}
      Signed in (Bearer). The job system the link is on (auto_apply/hosts.py
      job_system_of), and a site token for it: {"token", "job_system",
      "expires_at", "expires_in"} (seconds; RULES_TOKEN_MINUTES, default 5).
-     422 for a link on no job system WorkIt fills, 429 past
+     422 for a link on no job system HireLoop fills, 429 past
      RULES_TOKEN_DAILY_CAP a UTC day, 503 when the API has no table.
 GET  /extension/rules   X-WorkIt-Site-Token: <token>
      Signed in (Bearer) as the token's account. The table the engine's
@@ -61,7 +61,7 @@ def _sites() -> set[str]:
     try:
         return rules_table.sites()
     except rules_table.NoRulesTable:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "WorkIt can't fill right now. Try again soon.") from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "HireLoop can't fill right now. Try again soon.") from None
 
 
 @router.post("/extension/rules/token", response_model=SiteToken)
@@ -73,7 +73,7 @@ async def site_token(
     """A site token for the job system of the posting at `url`."""
     job_system = job_system_of(body.url.strip())
     if job_system is None or job_system not in _sites():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "WorkIt doesn't fill this site.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "HireLoop doesn't fill this site.")
     await take_daily(db, account.id, Capped.RULES_TOKEN)
     minutes = get_settings().rules_token_minutes
     token, expires_at = await queries.issue_token(db, account.id, job_system, minutes)

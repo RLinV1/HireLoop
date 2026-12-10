@@ -1,6 +1,6 @@
 """
 The connector's tools and its prompt (KAN-377), the student's Claude's
-whole view of WorkIt (backend/CLAUDE.md, "The connector"):
+whole view of HireLoop (backend/CLAUDE.md, "The connector"):
 
 - `get_next_application` (read-only): the oldest open application with a
   question still unanswered: only its job posting, its unanswered
@@ -51,14 +51,14 @@ whole view of WorkIt (backend/CLAUDE.md, "The connector"):
   card can keep the answer (no review flags that text again) or send it
   back: get_next_application then hands the question out again with the
   flag (`rewrite`).
-- The prompt "Write my WorkIt answers" (app/connector/prompt.py): how to
+- The prompt "Write my HireLoop answers" (app/connector/prompt.py): how to
   write them. The writing rules live there and only there: a tool's
   description says what the tool does, never how Claude should behave
   (Anthropic's connector review refuses that).
 
 Each tool is layer 3 (backend/CLAUDE.md, "Auto apply"): it finds the student from the
 connector token, calls one layer-2 step in app/auto_apply/pipeline.py, and
-names nothing but ids and plain data. WorkIt calls no model here.
+names nothing but ids and plain data. HireLoop calls no model here.
 
 A chat (KAN-381). The server is stateless and Claude sends nothing that
 names a chat, so the chat carries its own count: each get_next_application
@@ -144,7 +144,7 @@ class NextApplication(BaseModel):
     company_brief: list[dict] = Field(
         default=[],
         description="Facts about the company, each with its category, page url, the page's date and, for a team, "
-        "its name. Web text checked against its page; [] when WorkIt has no brief for the company.",
+        "its name. Web text checked against its page; [] when HireLoop has no brief for the company.",
     )
     style_card: str | None = Field(
         default=None, description="How the student writes, from their writing samples (KAN-384); null when none is saved."
@@ -228,7 +228,7 @@ class ReviewTask(BaseModel):
     answers: list[ReviewAnswer] = []
     experience: str = Field(default="", description="The student's experience bank: each entry and its bullets.")
     skills: list[str] = []
-    company_brief: list[dict] = Field(default=[], description="WorkIt's checked facts about the company.")
+    company_brief: list[dict] = Field(default=[], description="HireLoop's checked facts about the company.")
 
 
 class Problem(BaseModel):
@@ -264,7 +264,7 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Get the next application",
         description=(
-            "The next WorkIt job application with written questions still unanswered: its company, "
+            "The next HireLoop job application with written questions still unanswered: its company, "
             "title, job posting, questions, and the student's experience and skills. "
             "job_id is null when none is left. A chat writes a few applications: after that, "
             "start_new_chat is true and no application is given."
@@ -337,12 +337,12 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Save answers",
         description=(
-            "Saves answers to one WorkIt job application's written questions, all or none, and fills "
+            "Saves answers to one HireLoop job application's written questions, all or none, and fills "
             "them into the application's open tab in the student's browser. Refuses an answer to a "
-            "question the application doesn't have, an empty one, or one that fails WorkIt's checks (over the question's "
+            "question the application doesn't have, an empty one, or one that fails HireLoop's checks (over the question's "
             "max_length among them), with every reason. A written answer is saved with its plan, needs the claims "
             "its check listed as unsupported, and is refused without them, while it still holds a listed claim, "
-            "or when its plan fails WorkIt's checks (a quote not word for word in the sources, a required slot "
+            "or when its plan fails HireLoop's checks (a quote not word for word in the sources, a required slot "
             "with no quote, a story another answer leads with)."
         ),
         annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
@@ -372,7 +372,7 @@ def register(server: MCPServer) -> None:
         title="Ask the student for a fact",
         description=(
             "Saves a question for the student about a fact one written question's answer needs, for one "
-            "WorkIt application: the student sees it on WorkIt's Written Answers page and in the "
+            "HireLoop application: the student sees it on HireLoop's Written Answers page and in the "
             "application's tab, and their answer is added to the experience entry it is about. The "
             "question is not given by get_next_application again until they answer. Refuses a question "
             "the application doesn't have, one already answered, or an entry the experience doesn't have."
@@ -404,7 +404,7 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Get a review task",
         description=(
-            "The next WorkIt job application whose written questions are all answered and whose answers "
+            "The next HireLoop job application whose written questions are all answered and whose answers "
             "have not been reviewed as they stand: its company, title, job posting, each question with its "
             "saved answer, the student's experience and skills, and the company brief. job_id is null when "
             "none is waiting."
@@ -438,7 +438,7 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Save review",
         description=(
-            "Saves the review of one WorkIt application's answers as they stand: each answer found wrong, "
+            "Saves the review of one HireLoop application's answers as they stand: each answer found wrong, "
             "with the reason, or none. The application's open tab in the student's browser shows each one "
             "as needing the student, with the reason. Replaces an earlier review of the application."
         ),
@@ -468,6 +468,6 @@ def register(server: MCPServer) -> None:
         return Reviewed(flagged=flagged, changed=changed)
 
     @server.prompt(name="write_my_workit_answers", title=TITLE,
-                   description="Writes the answers to your WorkIt applications' written questions.")
+                   description="Writes the answers to your HireLoop applications' written questions.")
     def write_my_workit_answers() -> str:
         return PROMPT

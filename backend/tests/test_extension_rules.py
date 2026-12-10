@@ -98,7 +98,7 @@ async def test_the_job_system_comes_from_the_link_and_unknown_hosts_are_refused(
     assert got.json()["job_system"] == "workday"
     for url in ("https://www.linkedin.com/jobs/view/1", "https://example.com/careers/1", "not a link"):
         refused = await _token(url)
-        assert refused.status_code == 422 and refused.json()["detail"] == "WorkIt doesn't fill this site.", url
+        assert refused.status_code == 422 and refused.json()["detail"] == "HireLoop doesn't fill this site.", url
     # A job system the engine's table has no data for is refused too (lever is on hosts.py, not in TABLE).
     assert (await _token("https://jobs.lever.co/acme/1")).status_code == 422
 

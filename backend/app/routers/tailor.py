@@ -94,11 +94,11 @@ EMPTY_BANK = "Your experience bank is empty. Add what you did first, then Tailor
 ALREADY_TAILORED = "Another run for this posting saved first. Open its tailored resume to see it."
 OWN_SOURCE = "Tailor starts from another resume, not this posting's tailored one. Pick the resume you started from."
 NOTHING_READ = (
-    "WorkIt couldn't read anything from this resume. Pick another, or add what you did on Experiences first."
+    "HireLoop couldn't read anything from this resume. Pick another, or add what you did on Experiences first."
 )
 AI = AIMessages(
     spent="You've used today's Tailor runs. They reset at midnight UTC.",
-    offline="Tailor can't reach WorkIt's AI right now. Try again in a minute.",
+    offline="Tailor can't reach HireLoop's AI right now. Try again in a minute.",
     lost="Tailor couldn't make sense of the AI's answer. Try again.",
 )
 

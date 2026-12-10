@@ -48,7 +48,7 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogOverlay />
-      {/* WorkIt's: a column no taller than the window less 16px a side, so
+      {/* HireLoop's: a column no taller than the window less 16px a side, so
           a `DialogBody` between the header and the footer scrolls and the
           buttons stay in view (KAN-820). shadcn's was a grid with no height
           cap, and six dialogs scrolled whole, their buttons with them. A
@@ -63,7 +63,7 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          // WorkIt's own Close, as every panel's (ui/icon-button.tsx, `place`):
+          // HireLoop's own Close, as every panel's (ui/icon-button.tsx, `place`):
           // shadcn's ghost Button here was 28px and square-cornered.
           <DialogPrimitive.Close
             data-slot="dialog-close"
@@ -95,7 +95,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * WorkIt's (KAN-820): what sits between a dialog's header and its footer,
+ * HireLoop's (KAN-820): what sits between a dialog's header and its footer,
  * the one part that scrolls. It runs to the dialog's edges, so its
  * scrollbar sits at the edge, and keeps the scrollbar's room
  * (`dialog-scroller`, globals.css): 8px of room and 8px of padding make the
@@ -145,7 +145,7 @@ function DialogFooter({
   );
 }
 
-/** WorkIt's type: `text-title`, 20px at 600 (2026-11-17). It was
+/** HireLoop's type: `text-title`, 20px at 600 (2026-11-17). It was
  *  `text-subtitle`, 16px, from KAN-820, and over onboarding's 40px question
  *  the user found a dialog's title too small to lead it; every dialog took
  *  the larger size, so they stay one size. shadcn's was 16px medium, a

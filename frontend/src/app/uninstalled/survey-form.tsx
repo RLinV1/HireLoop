@@ -23,7 +23,7 @@ export function SurveyForm({ version }: { version: string | null }) {
       <div className="mt-6" role="status">
         <p className="text-body text-ink">Thanks. We read every answer.</p>
         <ButtonLink href="/" size="lg" className="mt-6">
-          Back to WorkIt
+          Back to HireLoop
         </ButtonLink>
       </div>
     );

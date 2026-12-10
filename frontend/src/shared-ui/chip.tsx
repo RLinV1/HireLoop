@@ -10,7 +10,7 @@ import { cn } from "./cn.ts";
  * the shape alone says which is which.
  *
  *   choice      a filter or a toggle; `pressed` turns it on (aria-pressed)
- *   suggestion  an answer offered: WorkIt's replies in the chat, a section
+ *   suggestion  an answer offered: HireLoop's replies in the chat, a section
  *               to start
  *   primary     the one suggestion most people take ("Use This")
  *

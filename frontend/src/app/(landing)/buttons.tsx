@@ -35,7 +35,7 @@ type ButtonProps = {
 };
 
 /**
- * The main action, solid WorkIt violet, flat (`.primary-btn` in
+ * The main action, solid HireLoop violet, flat (`.primary-btn` in
  * landing.css). It was solid ink until the page's dark blocks went (the
  * user's pick, 2026-11-20), and before that a violet glass button, which
  * the user found AI-made.

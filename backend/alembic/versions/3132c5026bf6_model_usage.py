@@ -1,4 +1,4 @@
-"""model_usage: WorkIt Auto Apply's daily model use per student (KAN-723)
+"""model_usage: HireLoop Auto Apply's daily model use per student (KAN-723)
 
 Revision ID: 3132c5026bf6
 Revises: d8f3b6a1c947

@@ -1,5 +1,5 @@
 """
-What WorkIt's notice emails need to remember (KAN-483), written only by
+What HireLoop's notice emails need to remember (KAN-483), written only by
 app/services/notices.py:
 
 - `email_sends`: one row per address a notice reached, keyed by the

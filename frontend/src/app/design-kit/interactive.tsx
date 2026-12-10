@@ -46,10 +46,10 @@ import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "@/app/(seeker)/stage-color
 /**
  * The kit's specimens that hold state or take a function, which a server page
  * cannot pass: the two vendored components, shown doing the thing they were
- * pulled in for, then the WorkIt controls and menus built on them.
+ * pulled in for, then the HireLoop controls and menus built on them.
  *
- * The two vendored ones are not styled here. They look like WorkIt because globals.css maps
- * shadcn's role names onto WorkIt's tokens — --popover is --color-panel, the
+ * The two vendored ones are not styled here. They look like HireLoop because globals.css maps
+ * shadcn's role names onto HireLoop's tokens — --popover is --color-panel, the
  * highlighted row's --accent is --color-hover — and because both compose
  * against the one Button, which answers to shadcn's variant names.
  *

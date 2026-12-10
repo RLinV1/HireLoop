@@ -88,7 +88,7 @@ export type JobListing = {
    *  extension fills (Greenhouse for now; the API's
    *  `app/auto_apply/hosts.py` decides). Auto Apply shows only where true. */
   auto_apply: boolean;
-  /** WorkIt's score against the seeker's resume, 0-100, and why: only on
+  /** HireLoop's score against the seeker's resume, 0-100, and why: only on
    *  the Best Match order (`getRecommendedPage`), whose API adds them. The
    *  card's match rail draws its placeholder without them. */
   match?: number;

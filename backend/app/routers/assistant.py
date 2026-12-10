@@ -34,7 +34,7 @@ router = APIRouter(prefix="/applicants/{applicant_id}/built-resumes/{resume_id}/
 
 AI = AIMessages(
     spent="You've used today's assistant messages. They reset at midnight UTC. The bar above the page still works.",
-    offline="The assistant can't reach WorkIt's AI right now. Try again in a minute.",
+    offline="The assistant can't reach HireLoop's AI right now. Try again in a minute.",
     lost="The assistant couldn't make sense of the AI's answer. Try again.",
 )
 

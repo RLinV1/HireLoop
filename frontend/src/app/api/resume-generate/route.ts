@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     });
   } catch {
     return Response.json(
-      { detail: "WorkIt can't reach its server right now. Try again in a minute." },
+      { detail: "HireLoop can't reach its server right now. Try again in a minute." },
       { status: 502 },
     );
   }

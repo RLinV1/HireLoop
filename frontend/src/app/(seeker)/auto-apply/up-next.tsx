@@ -40,7 +40,7 @@ import { ResumeDialog } from "./resume-dialog";
  * Up Next (KAN-359): every job in the queue, in the order the extension
  * takes it (oldest first), with Add Jobs at the heading's right.
  *
- * **Grouped by whether WorkIt has started each job** (./queue-table.tsx):
+ * **Grouped by whether HireLoop has started each job** (./queue-table.tsx):
  * In Progress (open in a batch tab, with the tab's own state, read live
  * from the extension: useBrowserTabs asks every few seconds while this
  * shows; or Needs You once its tab closed) and Queued (not started). A tab that

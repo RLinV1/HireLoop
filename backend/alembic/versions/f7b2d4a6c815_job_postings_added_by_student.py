@@ -1,6 +1,6 @@
 """job_postings.added_by_student: a job a student added from its form
 
-KAN-515: on a form whose job WorkIt doesn't list, the extension's Write with
+KAN-515: on a form whose job HireLoop doesn't list, the extension's Write with
 Claude adds the job from the page (company, title, link) with the student's
 application at needs_you, so their Claude can write its questions through
 the connector. This column marks such a job: no Jobs feed, count, filter,

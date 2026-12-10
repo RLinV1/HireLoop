@@ -21,7 +21,7 @@ import { getApplicantSession } from "@/lib/session";
 
 export type SaveResult =
   | { saved: true; left: number }
-  /** `reasons`: what WorkIt's checks found, each a sentence; empty when the
+  /** `reasons`: what HireLoop's checks found, each a sentence; empty when the
    *  save failed for another reason, which `error` says. */
   | { saved: false; reasons: string[]; error: string };
 

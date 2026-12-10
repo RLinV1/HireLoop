@@ -1,5 +1,5 @@
 """
-Bring a student's Apply files into their WorkIt record, so WorkIt's forms
+Bring a student's Apply files into their HireLoop record, so HireLoop's forms
 fill as completely as Apply's (models/CLAUDE.md, "The Fill engine's profile").
 
     uv run python -m app.scripts.import_apply_profile <applicant_id> [<apply_dir>]
@@ -12,18 +12,18 @@ Fill engine's own shapes (Apply runs the same engine). One run, in one
 transaction:
 
 1. `fill_profile`: the profile, but `files` (its resume and transcript come
-   as WorkIt's own rows, step 5);
+   as HireLoop's own rows, step 5);
 2. `fill_policies`: only the policies the engine reads (ENGINE_POLICIES);
    Apply's run settings (caps, limits, schedules) stay Apply's;
 3. the Answer bank (`answer_banks`, W11): every answered entry of
    answer-bank.yaml, the student's own as theirs and Claude's drafts
    flagged for review, each with the company it was first asked at and
-   through WorkIt's rule (app/auto_apply/answer_bank.py), which keeps out
+   through HireLoop's rule (app/auto_apply/answer_bank.py), which keeps out
    what it would at any save. Only an entry with `source: lisul`, and
    never one marked `reviewed: false`, is the student's own words
    (services/apply_answers.py, `is_own`); a choice's entry (its options, or
    a list) is `choice`;
-4. WorkIt's own fields from the profile's identity: name, contact email,
+4. HireLoop's own fields from the profile's identity: name, contact email,
    phone, links, home location, and the education entry (the student's own,
    matched by school);
 5. the resume the profile names (`files.resume_pdf`: a relative path is
@@ -34,14 +34,14 @@ transaction:
    goes to Storage. Without LOCAL_FILES_DIR it is left out. The unofficial
    transcript it names comes the same way, as the student's transcript document;
 6-8. the student's own writing from story-bank.md as writing samples, voice.md
-   as their style card, and company-briefs/ through WorkIt's own page check
+   as their style card, and company-briefs/ through HireLoop's own page check
    (scripts/import_apply_writing.py). The briefs' pages are read from the web.
 
 Running it again on the same files changes nothing. An edited file's
 profile, policies, answers, fields, resume and transcript replace the old
 ones; its writing samples replace only the samples an import brought, and a
 company brief replaces the kept one only when it scores higher. A fact
-WorkIt's own checks refuse (a link that is not one) refuses the whole
+HireLoop's own checks refuse (a link that is not one) refuses the whole
 import, naming the field. It refuses a database that is not on this computer:
 the files hold a student's personal facts, which go to a local copy only.
 It prints counts and field names, never a value.
@@ -155,7 +155,7 @@ async def _set_fields(profile: Applicant_Profile, facts: dict, report: Report) -
         update = ApplicantProfileUpdate(**{k: str(v) for k, v in _identity_fields(facts).items()})
     except ValidationError as exc:  # names the field and the rule, never the value
         fields = ", ".join(f"{'.'.join(map(str, e['loc']))} ({e['msg']})" for e in exc.errors())
-        raise ImportRefused(f"WorkIt cannot take {PROFILE}'s {fields}; nothing was written.") from exc
+        raise ImportRefused(f"HireLoop cannot take {PROFILE}'s {fields}; nothing was written.") from exc
     for name in sorted(update.model_fields_set):
         value = getattr(update, name)
         if name in ("first_name", "middle_name", "last_name"):
@@ -365,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  fill profile sections: {', '.join(report.profile_sections)}")
     print(f"  fill policies: {', '.join(report.policies) or 'none'}")
     print(f"  Answer bank entries: {report.answers}")
-    print(f"  WorkIt fields set: {', '.join(report.fields) or 'none'}")
+    print(f"  HireLoop fields set: {', '.join(report.fields) or 'none'}")
     print(f"  education entry: {report.education or 'none'}")
     print(f"  resume: {report.resume or 'left out'}")
     print(f"  transcript: {report.transcript or 'left out'}")
@@ -374,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     for b in report.briefs:
         name = b["company"] + (f" / team {b['team']}" if b["team"] else "")
         print(f"  brief {name}: {b['kept']} facts passed, {b['dropped']} dropped, {'kept' if b['saved'] else 'not kept'}"
-              + ("" if b["listed"] else " (no WorkIt posting or company goes by this name)"))
+              + ("" if b["listed"] else " (no HireLoop posting or company goes by this name)"))
     for note in report.notes:
         print(f"  note: {note}")
     return 0

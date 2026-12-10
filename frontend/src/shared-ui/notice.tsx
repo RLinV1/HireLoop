@@ -19,7 +19,7 @@ import { cn } from "./cn.ts";
  * squeezing it into a column. role="status": news, not an interruption.
  *
  * `tone="done"` (green) is for a step that has just worked and needs nothing
- * more: the browser's Connect page once WorkIt Auto Apply is connected
+ * more: the browser's Connect page once HireLoop Auto Apply is connected
  * (app-sign-in/sign-in-form.tsx, KAN-934), where a bare green line under the
  * title read as loose text, not a status.
  */

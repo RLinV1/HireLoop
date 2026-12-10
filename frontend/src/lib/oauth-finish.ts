@@ -58,7 +58,7 @@ async function failAfterSession(
  * The rest of an OAuth sign-in once Supabase has a session: asks the API
  * whether this identity has picked Applicant or Company yet, finishes a new
  * one as an applicant, and redirects. Shared by /auth/callback (Supabase's
- * OAuth, LinkedIn) and /auth/google/callback (Google, through WorkIt's own
+ * OAuth, LinkedIn) and /auth/google/callback (Google, through HireLoop's own
  * callback so Google's account chooser names workitjobs.ai), and by
  * /auth/finish, which retries it for a session whose account never got
  * made (lib/account-setup.ts). Every failure here signs the session out.

@@ -87,7 +87,7 @@ export const MAX_PATH = 2048;
  *   No page sends it yet: a lost session lands on /login, which the app's
  *   web view catches itself.
  * - `queue-changed`: the student queued a job, took one out, or undid
- *   either, through WorkIt's API. The app reads its queue again and starts
+ *   either, through HireLoop's API. The app reads its queue again and starts
  *   or drops jobs by its own rule.
  */
 export type AppMessage =

@@ -11,13 +11,13 @@ import { INFO_CARD, InfoCardHead } from "./card-head";
 
 /**
  * Workday Sign-Up: Set Up in the Extension, a bordered button in the card's
- * body, opens the WorkIt Autofiller's own Workday
+ * body, opens the HireLoop Autofiller's own Workday
  * Sign-Up page (autofiller_extension/src/options/), where the student sets
  * one email and password for every company's Workday. The password lives
  * in the extension's storage in this browser only, so it is never typed on
- * this page or sent to WorkIt. Without the extension, Set Up says so.
+ * this page or sent to HireLoop. Without the extension, Set Up says so.
  *
- * It sat in Settings' Sign-In & Security, among the sign-ins to WorkIt
+ * It sat in Settings' Sign-In & Security, among the sign-ins to HireLoop
  * itself (KAN-571); it is a login the autofiller uses, so it lives here
  * with the rest of what the autofiller fills in.
  */
@@ -40,7 +40,7 @@ export function WorkdaySignup() {
         part="workday"
         id="workday-heading"
         title="Workday Sign-Up"
-        description="One email and password for every company's Workday. Your password stays in this browser. WorkIt never sends or saves it anywhere else."
+        description="One email and password for every company's Workday. Your password stays in this browser. HireLoop never sends or saves it anywhere else."
       />
       {/* A bordered button in the card's body (2026-11-11): it opens a flow,
           the extension's own page (frontend/docs/design.md, which button
@@ -52,7 +52,7 @@ export function WorkdaySignup() {
       </Button>
       {missing && (
         <p role="alert" className="text-note text-danger mt-4">
-          Add the WorkIt Autofiller to Chrome first.
+          Add the HireLoop Autofiller to Chrome first.
         </p>
       )}
     </Card>

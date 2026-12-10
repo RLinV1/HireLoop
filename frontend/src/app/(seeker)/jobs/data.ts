@@ -26,7 +26,7 @@
  * itself.
  *
  * `match`/`highlights` are back too, but deliberately kept separate from the
- * `job_postings`-shaped fields above: this is WorkIt's own matching layer,
+ * `job_postings`-shaped fields above: this is HireLoop's own matching layer,
  * analyzed against a seeker's profile rather than stored on the posting, so
  * it is the one part of `Recommendation` with no counterpart in
  * `job_posting.md` at all.
@@ -76,7 +76,7 @@ export type Recommendation = {
 
   saved?: boolean;
 
-  /** 0-100. WorkIt's own score — see the comment at the top of this file, and
+  /** 0-100. HireLoop's own score — see the comment at the top of this file, and
    *  @/lib/match for the bands it is read in. */
   match: number;
   /** Why the score is what it is. Three fit a rail without scrolling. */

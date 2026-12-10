@@ -47,7 +47,7 @@ const COMPANY_PATHS = [
   {
     value: "join",
     label: "Join a Company",
-    hint: "Join your team on WorkIt",
+    hint: "Join your team on HireLoop",
     icon: UserPlusIcon,
   },
 ] as const;

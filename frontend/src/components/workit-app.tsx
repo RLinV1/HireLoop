@@ -15,7 +15,7 @@ import {
 } from "@/lib/workit-app";
 
 /**
- * The website inside WorkIt Auto Apply's window, for client components
+ * The website inside HireLoop Auto Apply's window, for client components
  * (D36; the rules are in lib/workit-app.ts). The seeker shell reads the mode
  * on the server (lib/workit-app-server.ts) and passes it here, so the
  * server's HTML and the browser's first render agree; outside the shell, or

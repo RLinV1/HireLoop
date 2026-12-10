@@ -22,7 +22,7 @@ import { Field } from "./role-step";
 
 /**
  * Onboarding's resume step (KAN-372, ADR 0006). The student picks a file and
- * Read Resume shows what WorkIt read in it (AI first, the parser behind it,
+ * Read Resume shows what HireLoop read in it (AI first, the parser behind it,
  * KAN-732), with nothing saved yet (POST .../resumes/preview). Save Resume
  * then uploads the same file with `replace=matching` and that reading, so
  * the reading lands in the experience bank and
@@ -133,7 +133,7 @@ function focusOn(id: string) {
 }
 
 /**
- * What WorkIt read, before anything is saved, drawn as the Experiences page
+ * What HireLoop read, before anything is saved, drawn as the Experiences page
  * draws a bank (KAN-732): a card per section, each entry with its pencil,
  * which opens the page's entry form (KAN-740), whose Delete leaves the entry
  * out once the student says yes. Skills keep the page's edit mode: the
@@ -180,9 +180,9 @@ function Reading({
 
   if (entries.length === 0 && skills.length === 0) {
     return (
-      <Field Icon={FileIcon} label="What WorkIt Found">
+      <Field Icon={FileIcon} label="What HireLoop Found">
         <p className="text-subtitle text-ink font-normal">
-          WorkIt couldn&apos;t find any entries in {name}. You can still save it, and add your
+          HireLoop couldn&apos;t find any entries in {name}. You can still save it, and add your
           experiences later on the Experiences page.
         </p>
       </Field>

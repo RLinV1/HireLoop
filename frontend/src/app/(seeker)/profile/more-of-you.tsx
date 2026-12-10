@@ -2,7 +2,7 @@ import { FileTextIcon, NotepadIcon, StackIcon } from "@phosphor-icons/react/ssr"
 import { ArrowRightIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 
-/** The rest of what WorkIt knows about the student, each where it is kept. */
+/** The rest of what HireLoop knows about the student, each where it is kept. */
 const PLACES = [
   {
     href: "/resumes",

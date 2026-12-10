@@ -1,13 +1,13 @@
 """
-Which of WorkIt's own fields a fact of the Fill engine's belongs in (W11):
-WorkIt Auto Apply's Needs you answers a fact the engine names by its key
+Which of HireLoop's own fields a fact of the Fill engine's belongs in (W11):
+HireLoop Auto Apply's Needs you answers a fact the engine names by its key
 ("logistics.willing_to_relocate_for_summer"), and one that a field of the
 website holds (Application Info's Application answers, My Profile's phone
 and links) is saved in that field, so the website shows it where the
 student answers it, and the extension fills it as it fills that field.
 
 There is no second mapping to keep in step: each field the student hasn't
-answered is tried through WorkIt's own one (`engine_profile.workit_profile`,
+answered is tried through HireLoop's own one (`engine_profile.workit_profile`,
 the extension's port), and the field that makes the engine's profile hold
 the fact is the one. A field with options takes the option that gives the
 fact's value; a field of text, the fact itself, checked as the website's
@@ -33,11 +33,11 @@ PROFILE_FIELDS = ("phone_number", "linkedin_url", "github_url", "portfolio_url")
 
 
 def workit_field(student: dict, today: str, key: str, value: Any) -> tuple[str, str, Any] | None:
-    """Where WorkIt's own fields keep `value` at the engine's `key`: ("answers" or "profile", the field, the value
+    """Where HireLoop's own fields keep `value` at the engine's `key`: ("answers" or "profile", the field, the value
     to save there), or None when no field the student left unanswered gives it."""
     path = key.split(".")
     if _at(workit_profile(student, today), path) is not None:
-        return None  # a WorkIt field holds the key already, and wins on every form
+        return None  # a HireLoop field holds the key already, and wins on every form
     for where, field, saved, exact in _candidates(student, value):
         got = _at(workit_profile(_with(student, where, field, saved), today), path)
         if got is None:

@@ -38,7 +38,7 @@ async def _config(db: AsyncSession) -> ExtensionConfig:
 
 def _known(job_system: str) -> str:
     if job_system not in JOB_SYSTEMS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"WorkIt has no job system {job_system!r}.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"HireLoop has no job system {job_system!r}.")
     return job_system
 
 

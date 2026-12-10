@@ -3,7 +3,7 @@ import type { NotificationItem } from "./notifications-menu.tsx";
 /**
  * The bell's rows from the API's answer (GET /applicants/{id}/notifications),
  * one copy for the website (lib/notification-actions.ts, on the server) and
- * WorkIt Auto Apply's window (its bridge's `notifications`), so the two bells
+ * HireLoop Auto Apply's window (its bridge's `notifications`), so the two bells
  * show the same rows and link them to the same pages (KAN-944, D36).
  */
 

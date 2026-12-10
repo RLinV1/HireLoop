@@ -10,7 +10,7 @@ import { disconnectClaude } from "@/lib/connector-actions";
 
 /**
  * Settings' Claude row action: Disconnect while the student's Claude is
- * signed in to WorkIt, which revokes it at once (lib/connector-actions.ts)
+ * signed in to HireLoop, which revokes it at once (lib/connector-actions.ts)
  * and refreshes the row; Add to Claude otherwise, opening Claude's Add
  * Custom Connector dialog (`claudeLink`, lib/claude-connector.ts, read on
  * the server).

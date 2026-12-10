@@ -1,7 +1,7 @@
 """
-Bringing a student's Apply writing into WorkIt (scripts/import_apply_profile.py):
+Bringing a student's Apply writing into HireLoop (scripts/import_apply_profile.py):
 their own essays and answers as writing samples, Apply's style card as
-theirs, and Apply's company briefs through WorkIt's own page check. Against
+theirs, and Apply's company briefs through HireLoop's own page check. Against
 this run's throwaway test database; every value here is made up.
 """
 

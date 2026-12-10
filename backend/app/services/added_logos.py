@@ -1,5 +1,5 @@
 """
-The logo of a job WorkIt doesn't list (an added job: KAN-515, Apply's
+The logo of a job HireLoop doesn't list (an added job: KAN-515, Apply's
 `track_only` writes, KAN-542): the two sources every card draws a logo from,
 `company_domain` (Brandfetch's icon) and `company_logo_url` (the job board's
 upload, or a favicon), as the scraper finds them for a listed job

@@ -1,11 +1,11 @@
 /**
- * Google sign-in through WorkIt's own callback instead of Supabase's.
+ * Google sign-in through HireLoop's own callback instead of Supabase's.
  *
  * Through Supabase's OAuth, Google sends the browser back to
  * `<ref>.supabase.co/auth/v1/callback`, so Google's account chooser reads
  * "to continue to zhdrvdrojipkluhzgsea.supabase.co". Google names the
  * redirect's domain until the app's brand is verified, and a brand can only
- * be verified on a domain WorkIt owns. So Google sends the browser to
+ * be verified on a domain HireLoop owns. So Google sends the browser to
  * `<origin>/auth/google/callback` instead, the server trades the code for
  * Google's ID token, and `supabase.auth.signInWithIdToken()` (or
  * `linkIdentity()` from Settings) turns that into the same Supabase session.

@@ -6,7 +6,7 @@ Create Date: 2026-10-25 23:30:00.000000
 
 A new boolean, false for every row there now. The Apply import
 (scripts/import_apply_writing.py) replaces only the samples it marked, so a
-sample the student added in WorkIt is never deleted by it. Old code ignores
+sample the student added in HireLoop is never deleted by it. Old code ignores
 the column, so it is safe to apply before or after.
 """
 from typing import Sequence, Union

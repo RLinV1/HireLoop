@@ -63,7 +63,7 @@ export type ReadingHealth = {
 /**
  * What each reason the log holds is called, and whether it is a model's
  * failure (`fault`) or by design: the daily limit and a file with no text
- * are WorkIt working as built, so they are grey where a failure is red.
+ * are HireLoop working as built, so they are grey where a failure is red.
  * The keys are the backend's PARSER_REASONS (models/resume_readings.py).
  */
 const REASONS: Record<string, { label: string; fault: boolean }> = {

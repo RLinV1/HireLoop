@@ -82,7 +82,7 @@ export function CompanyTab({
       {facts.length === 0
         ? // With the posting's words above, "no notes" only said less.
           !about && (
-            <p className="text-body text-ink-meta mt-3">WorkIt has no notes on {name} yet.</p>
+            <p className="text-body text-ink-meta mt-3">HireLoop has no notes on {name} yet.</p>
           )
         : CATEGORIES.map(([category, heading]) => {
             const inCategory = facts.filter((fact) => fact.category === category);

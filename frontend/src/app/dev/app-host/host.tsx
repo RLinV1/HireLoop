@@ -58,7 +58,7 @@ function setDevCookie(frame: AppFrame | null) {
 
 /**
  * THE FAKE APP (development only, ./page.tsx). It hosts the website the way
- * WorkIt Auto Apply's window does (D36, apply-agent/src/apply/site_view.py):
+ * HireLoop Auto Apply's window does (D36, apply-agent/src/apply/site_view.py):
  * the website's own pages in a frame (an iframe here, a WKWebView there), in
  * the "in the app" mode, and the app's own screens beside them. In a normal
  * browser:
@@ -80,7 +80,7 @@ function setDevCookie(frame: AppFrame | null) {
  * - The frame switch reloads the page with or without `WorkItFrame/full`:
  *   this page's stand-in for the app's rail and bar, or the website's own.
  *
- * The real handler also checks that a message comes from WorkIt's origin
+ * The real handler also checks that a message comes from HireLoop's origin
  * and the web view's main frame; here the frame is the web view, and the
  * shim goes only on a page of this same origin.
  */
@@ -160,7 +160,7 @@ export function FakeAppHost() {
     <div className="bg-app flex h-svh flex-col">
       <header className="bg-panel border-border-surface flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-4 py-3">
         <div className="min-w-0">
-          <h1 className="text-subtitle text-ink font-semibold">Fake WorkIt Auto Apply</h1>
+          <h1 className="text-subtitle text-ink font-semibold">Fake HireLoop Auto Apply</h1>
           <p className="text-note text-ink-meta">
             Development only. The website runs in its app mode, and its messages show on the right.
           </p>
@@ -209,7 +209,7 @@ export function FakeAppHost() {
         <div className="relative min-w-0 flex-1">
           <iframe
             ref={frameRef}
-            title="WorkIt's website, as the app's web view shows it"
+            title="HireLoop's website, as the app's web view shows it"
             src="about:blank"
             onLoad={loaded}
             className="size-full border-0"
@@ -223,7 +223,7 @@ export function FakeAppHost() {
                 The App&apos;s Queue
               </h2>
               <p className="text-body text-ink-meta max-w-prose">
-                WorkIt Auto Apply draws this screen itself, from WorkIt&apos;s queue, over the web
+                HireLoop Auto Apply draws this screen itself, from HireLoop&apos;s queue, over the web
                 view: the website said it shows <code>/auto-apply</code>.
               </p>
               <p className="text-body text-ink">

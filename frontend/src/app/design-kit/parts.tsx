@@ -104,7 +104,7 @@ export function SortMenuSpecimen() {
 
 const ROLES = ["Software Engineer", "Data Scientist", "Product Manager"];
 
-/** ui/select's own row for a `multiple` Select, under a WorkIt field box. */
+/** ui/select's own row for a `multiple` Select, under a HireLoop field box. */
 export function MultiSelectSpecimen() {
   const [roles, setRoles] = useState<string[]>(["Software Engineer"]);
   return (

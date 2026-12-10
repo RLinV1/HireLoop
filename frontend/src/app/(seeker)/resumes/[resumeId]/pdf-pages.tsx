@@ -113,7 +113,7 @@ let pdfjsLoading: Promise<typeof import("pdfjs-dist")> | null = null;
  *
  * TWO BUILDS. The modern build calls `Promise.withResolvers` (Safari 17.4)
  * with no fallback, in the page and in its worker, so on an older WebKit it
- * shows no page at all. A web view is such a browser: WorkIt Auto Apply's
+ * shows no page at all. A web view is such a browser: HireLoop Auto Apply's
  * window runs the WebKit that came with macOS, which Safari's updates never
  * change (macOS 14.0 to 14.3, and very likely macOS 13, are older than
  * 17.4). Those get pdf.js's `legacy`

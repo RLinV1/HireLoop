@@ -13,15 +13,15 @@ import { CoverLetters } from "./cover-letters";
 
 export const metadata: Metadata = {
   title: "Cover Letters",
-  description: "The cover letters WorkIt writes for your applications.",
+  description: "The cover letters HireLoop writes for your applications.",
 };
 
 /**
  * /cover-letters, Documents' second tab (KAN-766), beside Resumes: every
- * cover letter WorkIt wrote, as written answers on the applications whose
+ * cover letter HireLoop wrote, as written answers on the applications whose
  * forms asked for one (`GET /applicants/{id}/cover-letters`, step 1 of
  * `docs/cover_letters.md`), in ./cover-letters.tsx. Uploads, the letter
- * each application sent and writing one in WorkIt are the design's later
+ * each application sent and writing one in HireLoop are the design's later
  * steps. Live from the API; when it fails the page says so and offers a
  * retry, under the same tabs.
  */

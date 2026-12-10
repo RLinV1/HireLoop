@@ -21,7 +21,7 @@ const APPS: {
   Icon: ComponentType<{ className?: string }>;
   line: string;
 }[] = [
-  // Archived with the Inbox until WorkIt has a source of emails (KAN-428,
+  // Archived with the Inbox until HireLoop has a source of emails (KAN-428,
   // ../../inbox/live.ts): a Gmail row promised a connection that does not
   // exist.
   ...(INBOX_LIVE
@@ -50,14 +50,14 @@ const APPS: {
  * design only, like Notifications: each Connect is disabled and marked
  * Coming Soon until its Google sign-in is built (build step 3; a Google
  * Cloud project on the team's account). Then a connected row shows
- * Connected, with Disconnect in place of Connect, and what WorkIt reads goes
+ * Connected, with Disconnect in place of Connect, and what HireLoop reads goes
  * in the Connect flow, not on this page.
  *
  * Claude comes first, the one live row (KAN-571; it sat in Sign-In &
  * Security's Connected Apps, so a student had two places to look):
- * whether the student's Claude is signed in to WorkIt through the
+ * whether the student's Claude is signed in to HireLoop through the
  * connector, with Disconnect, which revokes its access server-side at once
- * (removing the connector in Claude alone leaves WorkIt's tokens alive), or
+ * (removing the connector in Claude alone leaves HireLoop's tokens alive), or
  * Add to Claude when it isn't. A failed read says so and offers neither.
  */
 export async function IntegrationsSection() {
@@ -69,7 +69,7 @@ export async function IntegrationsSection() {
         <SectionHeading as="h3" id="integrations">
           Integrations
         </SectionHeading>
-        <p className="text-note text-ink-meta mt-1">Connect the apps that work with WorkIt.</p>
+        <p className="text-note text-ink-meta mt-1">Connect the apps that work with HireLoop.</p>
       </div>
       <ul className="divide-border-subtle flex flex-col divide-y">
         <SettingRow
@@ -81,7 +81,7 @@ export async function IntegrationsSection() {
             ) : claude.added ? (
               <Badge tone="positive">Connected</Badge>
             ) : (
-              "Your Claude writes your written answers once you add WorkIt to it"
+              "Your Claude writes your written answers once you add HireLoop to it"
             )
           }
         >

@@ -61,8 +61,8 @@ import {
  * (`signOutNote`: Apply refuses it while a run goes).
  *
  * The dropdown itself is stock shadcn (./dropdown-menu.tsx) — unedited, so
- * `shadcn add` can regenerate it. It looks like WorkIt because globals.css maps
- * shadcn's role names onto WorkIt's tokens (--popover is --color-panel, and the
+ * `shadcn add` can regenerate it. It looks like HireLoop because globals.css maps
+ * shadcn's role names onto HireLoop's tokens (--popover is --color-panel, and the
  * highlighted row's --accent is --color-hover), not because it was
  * restyled here.
  */

@@ -26,7 +26,7 @@ import { EXTENSION_INSTALL_URL, extensionState } from "@/lib/autofill-extension"
  * in a new tab: bordered, the notice's button for an action that goes
  * somewhere new (frontend/docs/design.md).
  *
- * Never in WorkIt Auto Apply's window (D36): the app fills the queue there.
+ * Never in HireLoop Auto Apply's window (D36): the app fills the queue there.
  */
 export function ExtensionNotice({ className }: { className?: string }) {
   const installed = useExtensionInstalled();
@@ -48,7 +48,7 @@ export function ExtensionNotice({ className }: { className?: string }) {
         </a>
       }
     >
-      Auto Apply fills out your applications with the WorkIt extension for Chrome. Add it to start.
+      Auto Apply fills out your applications with the HireLoop extension for Chrome. Add it to start.
     </Notice>
   );
 }

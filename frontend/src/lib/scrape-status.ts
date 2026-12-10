@@ -89,7 +89,7 @@ export const AMBER_FAILING_SHARE = 0.05;
 /**
  * Whether anything runs the scrape worker on a schedule. Nothing does yet:
  * no workflow starts `scrape_worker`, so boards are read only when someone
- * runs it by hand, and jobs reach WorkIt through the scheduled scrape and
+ * runs it by hand, and jobs reach HireLoop through the scheduled scrape and
  * import (`.github/CLAUDE.md`). Set it to true in the change that schedules
  * the worker, and a worker that stops reading turns the page red again.
  */

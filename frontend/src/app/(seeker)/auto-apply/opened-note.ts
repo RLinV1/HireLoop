@@ -9,7 +9,7 @@ export function openedNote(result: OpenApplicationResult): string {
   if (result.opened) return "Your queued jobs are filling in background tabs, five at a time.";
   switch (result.reason) {
     case "not_installed":
-      return "Install the WorkIt extension to open the applications.";
+      return "Install the HireLoop extension to open the applications.";
     case "queue_empty":
       return "Nothing is queued to open.";
     case "signed_out":

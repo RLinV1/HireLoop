@@ -41,10 +41,10 @@ export const INFO_SECTIONS = [
   },
   // W11's Answer bank: the one-off answers every later form takes. New, so its hash is no old address.
   { key: "answer-bank", label: "Answer Bank", Icon: NotebookIcon, hash: "#section-answer-bank" },
-  // W11: what WorkIt Auto Apply's Needs You kept, a card under the Answer Bank in its part.
+  // W11: what HireLoop Auto Apply's Needs You kept, a card under the Answer Bank in its part.
   {
     key: "app-answers",
-    label: "Answers From WorkIt Auto Apply",
+    label: "Answers From HireLoop Auto Apply",
     Icon: SealQuestionIcon,
     hash: "#section-app-answers",
   },
@@ -77,7 +77,7 @@ export const INFO_ROOT = "/auto-apply/info";
  * go together: cards that show answers first are short, so they fit one
  * page (2026-11-23, for a day); cards that are open forms are tall, and
  * six of them down one page is the long form the user rejected on
- * 2026-11-11. Application Info sets WorkIt up, so its cards are forms, as
+ * 2026-11-11. Application Info sets HireLoop up, so its cards are forms, as
  * Settings' are; My Profile is what an employer sees, so its cards read
  * first. Keep the pair: a part goes back to the one page only if its card
  * goes back to reading first.
@@ -118,7 +118,7 @@ export const MOVED_PARTS: Record<string, string> = {
   workday: `${partHref("files")}#section-workday`,
 };
 
-/** Where an old hash on the bare root leads (./page.tsx): the WorkIt
+/** Where an old hash on the bare root leads (./page.tsx): the HireLoop
  *  Autofiller opens `/auto-apply/info#writing-samples`. */
 export function hashHref(hash: string): string {
   const card = INFO_SECTIONS.find((section) => section.hash === hash);

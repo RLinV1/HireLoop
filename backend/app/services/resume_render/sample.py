@@ -86,7 +86,7 @@ VIEW = ResumeView(
                       )),
         )),
         ViewSection("projects", (
-            # Jake's own sample prints the list after the bar, where WorkIt
+            # Jake's own sample prints the list after the bar, where HireLoop
             # prints the organization; it stays there, so the sample stays
             # his one page. A project's tools field (KAN-738) prints on a
             # line of its own: tests/test_resume_render.py's _tools_view

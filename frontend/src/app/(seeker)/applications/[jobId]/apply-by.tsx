@@ -73,9 +73,9 @@ export function ApplyBy({
     <div
       className={cn("mt-4 flex flex-wrap items-center gap-x-3 gap-y-2", pending && "opacity-70")}
     >
-      {/* WorkIt's own date picker (@/components/date-field), never the
+      {/* HireLoop's own date picker (@/components/date-field), never the
           browser's: a native date input opened the OS's picker, in none of
-          WorkIt's type or colours. Clear is in its popover. */}
+          HireLoop's type or colours. Clear is in its popover. */}
       <div className="w-56">
         <DateField
           id="apply-by"

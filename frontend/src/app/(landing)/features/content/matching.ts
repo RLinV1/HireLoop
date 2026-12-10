@@ -28,12 +28,12 @@ const content: FeatureContent = {
   meta: {
     title: "Job Matching",
     description:
-      "WorkIt scores internship and new-grad job postings against your experience bank and puts the best fits first.",
+      "HireLoop scores internship and new-grad job postings against your experience bank and puts the best fits first.",
   },
   hero: {
     title: "Know your fit before you apply",
     subtitle:
-      "WorkIt scores every internship and new-grad job posting against your experience bank, then puts the best fits at the top of your Jobs page.",
+      "HireLoop scores every internship and new-grad job posting against your experience bank, then puts the best fits at the top of your Jobs page.",
   },
   animation: MatchingAnimation,
   sections: [
@@ -73,22 +73,22 @@ const content: FeatureContent = {
       // user's own words. It replaced "The best fits at the top", which
       // moved into the first point.
       icon: TargetIcon,
-      body: "Find the jobs that match both your experience and your preferences. WorkIt remembers them every time you come back.",
+      body: "Find the jobs that match both your experience and your preferences. HireLoop remembers them every time you come back.",
       visual: BestMatchVisual,
     },
     {
       title: "Every job, in one place",
       // The answer to the problems' "Jobs scattered everywhere" (the user's
       // picks, 2026-11-21, who found "Straight from company job boards" too
-      // much about the source: the point is that WorkIt pulls the jobs
+      // much about the source: the point is that HireLoop pulls the jobs
       // together). Buildings stay as its icon. "Careers pages", never "job
-      // boards" alone: WorkIt reads the pages companies host on hiring
+      // boards" alone: HireLoop reads the pages companies host on hiring
       // systems (about 5,000, scraper/boards.csv), not Indeed or LinkedIn.
       // Since 2026-11-23 it also says each job links to the company's own
       // application: the home page's hiring-systems section said it, and
       // went (the logo strip says where the jobs come from).
       icon: BuildingsIcon,
-      body: "No more checking one careers page after another. WorkIt reads thousands of them, puts every job in one list and links each one to the company's own application.",
+      body: "No more checking one careers page after another. HireLoop reads thousands of them, puts every job in one list and links each one to the company's own application.",
       visual: SourcesVisual,
     },
   ],
@@ -96,7 +96,7 @@ const content: FeatureContent = {
     title: "From your experience to your best matches",
     steps: [
       { title: "Fill your bank", body: "Upload a resume or add your experience yourself." },
-      { title: "Get scored", body: "WorkIt scores every job posting against your bank." },
+      { title: "Get scored", body: "HireLoop scores every job posting against your bank." },
       { title: "Start at the top", body: "Open the roles that fit you best first." },
     ],
   },
@@ -122,7 +122,7 @@ const content: FeatureContent = {
   ],
   cta: {
     title: "See your best matches",
-    subtitle: "Sign up free, upload a resume and WorkIt starts ranking jobs for you.",
+    subtitle: "Sign up free, upload a resume and HireLoop starts ranking jobs for you.",
   },
 };
 

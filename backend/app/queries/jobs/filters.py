@@ -72,7 +72,7 @@ AUTO_APPLY_SUPPORTED = FORM_URL.is_not(None)
 def not_on(job_systems: Sequence[str]) -> ColumnElement[bool]:
     '''
     true for a job posting whose form is on none of these job systems
-    (KAN-467: the ones WorkIt turned off), read from FORM_URL, so a job
+    (KAN-467: the ones HireLoop turned off), read from FORM_URL, so a job
     board's posting naming a Workday form counts as Workday's
     '''
     return ~func.coalesce(FORM_URL, "").op("~*")(systems_pattern(job_systems))
@@ -196,7 +196,7 @@ class JobFilters:
     # page's "Auto Apply Supported" filter (?auto_apply=true).
     auto_apply_only: bool = False
     # With auto_apply_only: leave out job postings on these job systems
-    # (KAN-467: the ones WorkIt turned off, auto_apply/queries.py
+    # (KAN-467: the ones HireLoop turned off, auto_apply/queries.py
     # fetch_disabled_job_systems), so a batch never matches one.
     disabled_job_systems: Sequence[str] = ()
     # Only these job postings: the Applications page's saved and applied

@@ -5,7 +5,7 @@ Reuses auto apply's own matching and batch-picking rather than a second
 implementation: `fetch_recommended` scores every listed job against the
 experience bank, `pick_batch` takes the best `BATCH_SIZE` keeping one
 posting per company+title. Unlike auto apply's own batch, this never
-restricts to Greenhouse: a digest links to WorkIt's own job page, never
+restricts to Greenhouse: a digest links to HireLoop's own job page, never
 `apply_url`, so it needs no ATS-specific knowledge at all.
 
 The one caller is app/scripts/send_job_alerts.py.
@@ -80,7 +80,7 @@ def _match_color(match: int) -> str:
 
 
 # Only two facts the scraper actually states, as short tags (never an
-# "industry" guess: WorkIt stores no such field, see job_alerts.py's module
+# "industry" guess: HireLoop stores no such field, see job_alerts.py's module
 # docstring note below).
 _WORK_STYLE_LABELS = {"remote": "Remote", "hybrid": "Hybrid", "onsite": "On-site"}
 _JOB_TYPE_LABELS = {
@@ -91,7 +91,7 @@ _JOB_TYPE_LABELS = {
 }
 
 
-# A degree level is the same kind of field WorkIt stores nowhere (KAN-790):
+# A degree level is the same kind of field HireLoop stores nowhere (KAN-790):
 # no column, no migration -- this reads the posting's own description text
 # live instead of adding one. Only an explicit "degree"/"pursuing" phrase
 # right next to the level counts, so a miss (no tag) is far likelier than a
@@ -139,7 +139,7 @@ async def _fetch_descriptions(db: AsyncSession, job_ids: list[str]) -> dict[str,
 # A hosted file, not a data URI (KAN-924, second pass): Gmail strips
 # data: URIs from every image it receives -- PNG or SVG makes no
 # difference, both get stripped the same way, as do Outlook.com and
-# Yahoo. The WorkIt mark a few lines below is already hosted the same
+# Yahoo. The HireLoop mark a few lines below is already hosted the same
 # way, for the same reason; this file lives beside it in frontend/public/.
 _BRIEFCASE_HANDLE_PATH = "/notifications-handle.png"
 
@@ -206,7 +206,7 @@ def _digest_html(jobs: list[ScoredJob], web_url: str, descriptions: dict[str, st
           <h1 style="font-size:20px;color:#1a1625;margin:0">{_title(len(jobs))}</h1>
         </td>
         <td style="width:40px;text-align:right;vertical-align:middle">
-          <img src="{web_url}/workit-icon.svg" width="32" height="32" alt="WorkIt">
+          <img src="{web_url}/workit-icon.svg" width="32" height="32" alt="HireLoop">
         </td>
       </tr></table>
       <p style="font-size:13px;color:#9890a3;margin-top:8px">
@@ -217,7 +217,7 @@ def _digest_html(jobs: list[ScoredJob], web_url: str, descriptions: dict[str, st
       <p style="font-size:14px;color:#1a1625;margin-top:28px;text-align:center">
         To look at more job offerings, visit
         <a href="{web_url}/jobs" style="display:inline-block;font-weight:600;color:#ffffff;
-          background:#6d3fd8;border-radius:999px;padding:6px 16px;text-decoration:none;margin-left:4px">WorkIt!</a>
+          background:#6d3fd8;border-radius:999px;padding:6px 16px;text-decoration:none;margin-left:4px">HireLoop!</a>
       </p>
       <p style="font-size:12px;color:#9890a3;margin-top:24px;text-align:center">
         Turn these off any time in <a href="{web_url}/settings" style="color:#9890a3">Settings</a>.
