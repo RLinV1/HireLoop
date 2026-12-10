@@ -65,5 +65,12 @@ export async function signInWithOAuth(provider: OAuthProvider, next: string | nu
     redirect("/login?error=oauth");
   }
 
+  // A provider the stack has not switched on (selfhost GOOGLE_AUTH_ENABLED=false)
+  // makes the auth service answer 400 with raw JSON; the browser would land on
+  // that page. Ask first, with the redirect left unfollowed (a live provider
+  // answers 302), and show the login screen's own message instead.
+  const probe = await fetch(data.url, { redirect: "manual", cache: "no-store" }).catch(() => null);
+  if (probe && probe.status >= 400) redirect("/login?error=oauth");
+
   redirect(supabaseUrlForBrowser(data.url));
 }

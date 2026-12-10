@@ -218,6 +218,16 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 
 ## Server actions and route handlers
 
+- **A route handler builds redirect URLs with `routeOrigin(request)`**
+  (`src/lib/route-origin.ts`), never `request.nextUrl.origin` or
+  `request.url`. In the Compose image Next binds `HOSTNAME=0.0.0.0`, so those
+  gave `http://0.0.0.0:3000/...`: the email confirm and password-reset links
+  landed on a host with no session cookie ("Auth session missing!").
+- **A signed Storage URL the web server fetches itself** goes through
+  `supabaseUrlForServer` (`src/lib/supabase/public-url.ts`). The API hands out
+  browser-address links (`localhost:54321`), which the web container cannot
+  reach.
+
 - **A client screen never loads through several server actions.** Next runs
   them one at a time per client, so a page that looks parallel pays N round
   trips in a row. Use one action that runs `Promise.all` on the server, or a

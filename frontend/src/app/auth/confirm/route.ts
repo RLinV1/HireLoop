@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = params.get("token_hash");
   const type = params.get("type");
   const code = params.get("code");
-  const origin = request.nextUrl.origin;
+  const origin = routeOrigin(request);
 
   const supabase = await createSupabaseServerClient();
   let recovery: boolean;

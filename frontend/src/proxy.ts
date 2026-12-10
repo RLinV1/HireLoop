@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -31,14 +32,14 @@ export async function proxy(request: NextRequest) {
   // no env file is gated too. Delete this block to bring the business side
   // back, and uncomment the switcher in components/account-type-switcher.tsx.
   if (isBusinessPath(request.nextUrl.pathname)) {
-    return NextResponse.redirect(new URL("/coming-soon", request.url));
+    return NextResponse.redirect(new URL("/coming-soon", routeOrigin(request)));
   }
 
   // The seeker's Dashboard became Home at /home (2026-10-27). Old links,
   // bookmarks and the browser's own history still name /dashboard, so it
   // moves them on, its query (?range=) kept.
   if (request.nextUrl.pathname === "/dashboard") {
-    const home = request.nextUrl.clone();
+    const home = new URL(request.nextUrl.pathname + request.nextUrl.search, routeOrigin(request));
     home.pathname = "/home";
     return NextResponse.redirect(home, 308);
   }

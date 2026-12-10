@@ -347,7 +347,12 @@ one worker cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND`
 new postings from the local Ollama only (`JOBS_OLLAMA_URL`,
 `JOBS_OLLAMA_MODEL`). It never uses `SCOUT_*` and has no hosted fallback:
 with no Ollama the keyword step is skipped. No GitHub Actions job or outside
-cron exists. Every read honours robots.txt (`../scraper/CLAUDE.md`).
+cron exists. Every read honours robots.txt (`../scraper/CLAUDE.md`). A robots.txt
+that cannot be fetched counts as "disallowed" (RFC 9309), so with no HTTPS
+access (a TLS-intercepting proxy whose CA the image lacks) every board logs
+`unread: robots.txt` and the round ends with `boards_ok` 0; the loop then logs
+a warning naming `EXTRA_CA_FILE`. `selfhost/api.Dockerfile` adds that CA to the
+image's trust store at build, so the running `jobs` and `api` containers trust it.
 
 ## Email
 

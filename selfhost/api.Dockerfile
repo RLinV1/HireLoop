@@ -5,7 +5,8 @@
 #
 # Behind a TLS-intercepting proxy, pass its CA bundle as the optional build
 # secret `extra_ca` (EXTRA_CA_FILE in selfhost/.env does it for compose);
-# each step that downloads trusts it. Nothing of it stays in the image.
+# each step that downloads trusts it. It is also added to the image's trust
+# store, so the running api and jobs containers work behind the same proxy.
 FROM python:3.12-slim
 
 # Sourced by every RUN that downloads: trusts /run/secrets/extra_ca if given.
@@ -55,6 +56,14 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     eval "$CA_HOOK" && mkdir -p vendor \
     && if [ "$TECTONIC" != skip ]; then .venv/bin/python scripts/fetch_tectonic.py; fi \
     && chown -R api:api vendor
+
+# The running containers (the `jobs` service reads company job boards, the API
+# calls Ollama, Gmail and others) need the same CA behind an intercepting
+# proxy, or every HTTPS read fails certificate checks. Add it to the image's
+# trust store; with no secret the store is unchanged.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then cat /run/secrets/extra_ca >> /etc/ssl/certs/ca-certificates.crt; fi
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 # Keep connections open across requests (app/config.py, db_pool_size)
 ENV DB_POOL_SIZE=5

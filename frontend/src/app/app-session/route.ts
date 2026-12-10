@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { apiFetch } from "@/lib/auth";
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  const origin = routeOrigin(request);
   if (!postedByThePage(request.headers, origin)) {
     return new NextResponse(null, { status: 403, headers: NO_STORE });
   }

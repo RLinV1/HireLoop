@@ -96,8 +96,12 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   function connect(e: React.FormEvent) {
     e.preventDefault();
     const submitted = appPassword;
-    setAppPassword("");
     setError(null);
+    // Google's app passwords are 16 letters, shown in groups with spaces.
+    if (submitted.replace(/\s/g, "").length !== 16) {
+      return setError("An app password has 16 letters. Copy it from your Google account as shown.");
+    }
+    setAppPassword("");
     startTransition(async () => {
       const { status: next, error } = await connectGmailWithPassword(address.trim(), submitted);
       if (error || !next) return setError(error ?? "Something went wrong. Please try again.");

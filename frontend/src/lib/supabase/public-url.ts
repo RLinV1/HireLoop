@@ -19,3 +19,18 @@ export function supabaseUrlForBrowser(
   }
   return url;
 }
+
+/**
+ * The reverse, for a link the web server itself fetches (a resume's signed
+ * Storage URL, which the API rewrites to the browser's address). Inside Docker
+ * `http://localhost:54321` is the web container, not Supabase, so the read
+ * failed with "Could not reach the resume's file." Rewritten to the address
+ * the server uses. Unset, or another host: unchanged.
+ */
+export function supabaseUrlForServer(
+  url: string,
+  internal = process.env.NEXT_PUBLIC_SUPABASE_URL,
+  pub = process.env.SUPABASE_PUBLIC_URL,
+): string {
+  return supabaseUrlForBrowser(url, pub, internal);
+}

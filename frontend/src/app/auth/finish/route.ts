@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { finishOAuthSignIn } from "@/lib/oauth-finish";
@@ -12,7 +13,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * Signed out, it goes to /login.
  */
 export async function GET(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  const origin = routeOrigin(request);
   const supabase = await createSupabaseServerClient();
 
   // getClaims() verifies the token; getSession() only fetches it to forward

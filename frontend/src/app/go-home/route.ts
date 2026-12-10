@@ -1,3 +1,4 @@
+import { routeOrigin } from "@/lib/route-origin";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { homePath } from "@/lib/auth";
@@ -26,5 +27,6 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const account = await getCurrentAccount();
-  return NextResponse.redirect(new URL(account ? homePath(account) : "/home", request.url));
+  const path = account ? homePath(account) : "/home";
+  return NextResponse.redirect(new URL(path, routeOrigin(request)));
 }

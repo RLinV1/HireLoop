@@ -39,7 +39,7 @@ the score is taken over the rest. A file with almost no readable text scores
 **Keywords** are the posting's cached model reading when it has one (the
 same cache Tailor's keyword match uses, `services/keywords.py`). Otherwise
 `posting_keywords` finds the skills catalog's names (`backend/data/skills.txt`)
-in the posting's job part. A line, or the heading it sits under, that says
+in the posting's job part (the company's own name is no skill: "Acme Robotics" is no Robotics). A line, or the heading it sits under, that says
 preferred, a plus or nice to have makes a keyword preferred. Skills that are
 also everyday words ("Make", "Go", "Solid", "Spring 2027") count only in the
 catalog's own case and not as a line's first word; "CV" never counts.
