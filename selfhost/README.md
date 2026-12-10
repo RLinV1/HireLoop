@@ -177,6 +177,13 @@ Two separate systems send mail.
   reset will not work. Use this only on a private machine, because anyone who
   can open the sign-up page can make an account.
 
+**Rate limits.** The `auth` service sets Auth's own limits in
+`docker-compose.yml` (`GOTRUE_RATE_LIMIT_*`): 20 emails per hour, 30 email-link
+verifications, 150 token refreshes, 10 one-time-code and 10 SSO requests per
+5 minutes per address. Everyone reaches Auth through the stack's gateway, so
+they share one address: raise a value there if many people use one stack. The
+API adds its own brakes on guessing, in memory (`backend/CLAUDE.md`, "Auth").
+
 **Job-alert mail from the API uses AWS SES through boto3.** It is off while
 `SES_FROM_EMAIL` is empty, which is the default. Fill it in (and give the
 API AWS credentials) only if you want alert emails. Details:

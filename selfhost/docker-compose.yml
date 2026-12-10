@@ -105,6 +105,22 @@ services:
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your email
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your password
 
+      # Auth's own rate limits (supabase/auth, GOTRUE_RATE_LIMIT_*). Set here
+      # so a change in the image's defaults can't loosen them silently.
+      # Per-IP limits are counted per 5 minutes. Every caller reaches Auth
+      # through the stack's gateway, so one address is shared: keep them
+      # wide enough for a household, tight enough to stop a script.
+      # Emails sent per hour, all senders together (signup, recover, resend).
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 20
+      # Email-link verifications (confirm, recover) per IP.
+      GOTRUE_RATE_LIMIT_VERIFY: 30
+      # Token refreshes (/token?grant_type=refresh_token) per IP.
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: 150
+      # Email one-time-code / magic-link requests per IP.
+      GOTRUE_RATE_LIMIT_OTP: 10
+      # Single sign-on starts per IP (SSO is not used by HireLoop).
+      GOTRUE_RATE_LIMIT_SSO: 10
+
       # Optional Google sign-in (docs/auth.md, OAuth). Off unless set in .env.
       GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
       GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
