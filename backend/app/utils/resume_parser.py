@@ -196,6 +196,8 @@ SPECIALIZATION_RE = re.compile(
 # catch bullet points; a hyphen before a digit is a minus sign ("-20%"), not one
 BULLET_RE = re.compile(r'^\s*(?:[•▪●◦·]|-(?!\d))\s*')
 URL_RE = re.compile(r'https?://\S+|github\.com/\S+', re.IGNORECASE)
+# a line that is only a domain and path: "courseplanner.example.com"
+_BARE_LINK_RE = re.compile(r'(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|ai|edu|me|co)(?:/\S*)?', re.IGNORECASE)
 
 # ponytail: keyword list — add words as real resumes expose gaps
 ROLE_KEYWORDS = re.compile(
@@ -210,7 +212,7 @@ ROLE_KEYWORDS = re.compile(
     # roles outside tech: "Roosevelt High School | Science Teacher" put the
     # school in the title (persona set, 2026-12-10)
     r'Teacher|Professor|Lecturer|Nurse|Accountant|Recruiter|Programmer|Writer|Paralegal|'
-    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer)\b',
+    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer|Co-op)\b',
     re.IGNORECASE,
 )
 
@@ -361,6 +363,9 @@ def heading_form(line: str) -> str:
     s = line.strip()
     # a bullet is a body line, whatever it says
     if not s or s.startswith("•"):
+        return ""
+    # a sentence's last word ("... a summer software" / "internship.") is no heading
+    if re.search(r"[A-Za-z]\.$", s):
         return ""
     if _SPACED_RE.fullmatch(s):
         s = " ".join(word.replace(" ", "") for word in re.split(r"\s{2,}", s))
@@ -580,7 +585,7 @@ def _extract_location(text: str) -> tuple[str | None, str]:
         remainder = text[:ms.start()].strip().rstrip(",|–—-").strip()
         return location, remainder
     # "Remote" after a PDF gap is the location too
-    ms = re.search(r'\s{2,}(Remote|Hybrid)\s*$', text, re.IGNORECASE)
+    ms = re.search(r'(?:\s{2,}|,\s*)(Remote|Hybrid)\s*$', text, re.IGNORECASE)
     if ms:
         return ms.group(1), text[:ms.start()].strip().rstrip(",|–—-").strip()
     # Pass 2: constrained end-of-line match (1-2 word city). Without a gap
@@ -720,6 +725,9 @@ def is_tools_line(text: str) -> bool:
     TypeScript, Tailwind CSS"), none over four words, and no full stop at the
     end. A bullet's sentence fails on its longer clauses."""
     items = tool_items(text)
+    # a "Tech Stack:" label says it: one tool is enough ("Tech Stack: Swift")
+    if _TOOLS_LABEL_RE.match(text.strip()) and items and not text.rstrip().endswith("."):
+        return all(len(t) <= 40 and len(t.split()) <= 4 for t in items)
     return (len(items) >= 3 and not text.rstrip().endswith(".")
             and all(len(t) <= 40 and len(t.split()) <= 4 for t in items))
 
@@ -802,7 +810,39 @@ def _org_below(date_line: str, below: str, markers: bool) -> bool:
     return markers and len(below) <= 60 and _is_header_line(below)
 
 
-def _split_entries(text: str, org_below: bool = False, school_first: bool = False) -> list[list[str]]:
+def _role_comma_org(text: str) -> tuple[str, str] | None:
+    """"Treasurer, Robotics Club": a role, a comma and a group of two words or
+    more, with no place (a club or office on a "Title, Group  Dates" line). One
+    word after the comma ("Software Engineer, Backend") is a team, not a
+    group: the title stays whole."""
+    head, comma, rest = text.strip().partition(",")
+    rest = rest.strip()
+    if not comma or "," in rest or len(rest.split()) < 2 or _extract_location(rest)[0]:
+        return None
+    if ROLE_KEYWORDS.search(head) and not ROLE_KEYWORDS.search(rest):
+        return head.strip(), rest
+    return None
+
+
+def _entry_in_one_line(lines: list[str], anchor: int) -> bool:
+    """Whether the date line says what the entry is on its own, so the line
+    above it is the last bullet of the entry before and no header. Where a
+    section's bullets carry no glyph, that last bullet read as the company
+    (hard set, 2026-12-10). Two layouts: "Company  Dates" over a short role
+    line ("Peer Tutor"), and "Role, Group  Dates"."""
+    text = _extract_location(_strip_dates(lines[anchor]))[1]
+    if not text:
+        return False
+    if _role_comma_org(text):
+        return True
+    below = lines[anchor + 1].strip() if anchor + 1 < len(lines) else ""
+    return bool(below and not BULLET_RE.match(below) and not _has_date(below) and not below.endswith(".")
+                and len(below.split()) <= 8
+                and ROLE_KEYWORDS.search(below) and not ROLE_KEYWORDS.search(text))
+
+
+def _split_entries(text: str, org_below: bool = False, school_first: bool = False,
+                   named_on_date_line: bool = False) -> list[list[str]]:
     """
     Split a section into entries. Each date-bearing non-bullet line anchors an entry.
     Non-bullet, non-date lines immediately before a date line are that entry's header.
@@ -836,9 +876,9 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
         for a in anchors)
 
     def start_of(anchor: int) -> int:
-        # a line that opens with its dates holds its whole header; the line
-        # above is the last bullet of the entry before
-        if below_first or _date_last(lines[anchor])[1]:
+        if (below_first or _date_last(lines[anchor])[1]
+                or (org_below and anchor > 0 and _entry_in_one_line(lines, anchor))
+                or (named_on_date_line and not _is_bare_date_line(lines[anchor]))):
             return anchor
         start = _header_start(lines, anchor)
         if school_first:
@@ -1171,6 +1211,11 @@ def _parse_experience(text: str) -> list[Experience]:
             title, company = pair
             location = date_location
             bullet_start = date_idx + 1
+        elif date_idx == 0 and (pair := _role_comma_org(date_rest)) and not title_below:
+            # Layout: Role, Group  Dates / bullets (a club's office)
+            title, company = pair
+            location = date_location
+            bullet_start = date_idx + 1
         elif date_idx == 0 and date_rest and _org_below(date_line, next_line, markers):
             # Layout: Title  Dates / Company  Location / bullets
             title = date_rest
@@ -1185,7 +1230,10 @@ def _parse_experience(text: str) -> list[Experience]:
         elif title_below:
             # Layout: Company+Date / Title+Location / bullets
             company = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", date_line)).strip().rstrip(",").rstrip("–—-").strip()
+            # "Torrent Pumps, Milwaukee, WI  Jun 2024 – Aug 2024": the place is the company's
+            company_place, company = _extract_location(company)
             location, title = _extract_location(next_line)
+            location = location or company_place
             title = title.strip() or next_line.strip()
             bullet_start = next_idx + 1
         else:
@@ -1309,7 +1357,8 @@ _BARE_LINK_RE = re.compile(r'(?:[\w-]+\.)+(?:com|org|net|io|dev|app|ai|co|edu|me
 def _parse_projects(text: str) -> list[Project]:
     if not text.strip():
         return []
-    entries = [part for entry in _split_entries(text) for part in _split_undated_projects(entry)]
+    entries = [part for entry in _split_entries(text, named_on_date_line=True)
+               for part in _split_undated_projects(entry)]
     results: list[Project] = []
     for lines in entries:
         if not lines:
@@ -1322,6 +1371,11 @@ def _parse_projects(text: str) -> list[Project]:
         lines = [first, *lines[1:]]
         start, end = _parse_date_range(first)
         years = _years_only(first)
+        # "Course Planner | Course Project  2023": a year alone after a PDF gap
+        # is the project's year (January of it, marked year only)
+        if not start and not end and (ym := re.search(r'\s{2,}((?:19|20)\d{2})\s*$', first)):
+            end, years = date(int(ym.group(1)), 1, 1), ["end_date"]
+            first = first[:ym.start()]
         name = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", first)).strip().rstrip(",").rstrip("–—-").strip()
         # "Name | C++, Arduino  2023": a year alone after the tools is its end
         # (made-up set, 2026-12-10); a name like "Hackathon 2023" has no bar
@@ -1352,13 +1406,12 @@ def _parse_projects(text: str) -> list[Project]:
             if url_m:
                 url = url_m.group(0)
                 break
+        if not url:
+            url = next((ln.strip() for ln in lines[1:] if _BARE_LINK_RE.fullmatch(ln.strip())), None)
 
         # a line that is only the link is the url above, not a bullet
-        body = [ln for ln in lines[1:] if not URL_RE.fullmatch(ln.strip())]
-        # ... also a bare domain ("courseplanner.example.com")
-        if not url and (bare := next((ln.strip() for ln in body if _BARE_LINK_RE.fullmatch(ln.strip())), None)):
-            url = bare
-            body = [ln for ln in body if ln.strip() != bare]
+        body = [ln for ln in lines[1:]
+                if not URL_RE.fullmatch(ln.strip()) and not _BARE_LINK_RE.fullmatch(ln.strip())]
         # "Next.js, TypeScript, FastAPI" on its own line under the name is the
         # project's tools, as after a "|": before the first bullet, it was saved
         # as one, and its tools never reached the skills
@@ -1397,11 +1450,12 @@ def _split_undated_projects(lines: list[str]) -> list[list[str]]:
             else:
                 out.append([ln])
         return out
+    marked = True
     out: list[list[str]] = []
     for i, ln in enumerate(lines):
         starts = i > 0 and not BULLET_RE.match(ln) and _is_header_line(ln) and (
-            "|" in ln or lines[i - 1].rstrip().endswith("."))
-        if starts and out and any(BULLET_RE.match(x) for x in out[-1]):
+            "|" in ln or (marked and lines[i - 1].rstrip().endswith(".")))
+        if starts and out and (any(BULLET_RE.match(x) for x in out[-1]) or (not marked and len(out[-1]) > 1)):
             out.append([ln])
         elif out:
             out[-1].append(ln)

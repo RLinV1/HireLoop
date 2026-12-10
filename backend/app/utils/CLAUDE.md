@@ -44,6 +44,9 @@ section, into `ParsedResume`.
   section (Employment History and Internships are Experience; Volunteer
   Experience and Affiliations are Leadership; Core Competencies and Tools are
   Skills; Papers and Patents are publications).
+- **A line ending in a full stop after a letter is no heading** (`heading_form`): a
+  summary that wraps onto "internship." read as the Internships heading and lost
+  its last word.
 - **A header is a whole line** that `SECTION_RE` matches in full: terms joined
   by "&" or "and", maybe ending in one word. A bullet line is never a header.
 - **Two words side by side with no "&" are one term only when `_TERM` lists
@@ -124,7 +127,12 @@ profile's empty fields.
   under a `Company | Title | Dates` line) is the location; `Title, Company —
   City, ST` over a dates line splits at the comma (`_title_comma_company`,
   only with the place, so "Software Engineer, Backend" stays whole); default
-  is Company / Title+Date / bullets. `ROLE_KEYWORDS` holds job title words, a
+  is Company / Title+Date / bullets. **A date line that says the entry on its own
+  has no header above it** (`_entry_in_one_line`): "Company, City  Dates" over a
+  short role line, or "Treasurer, Robotics Club  Dates" (`_role_comma_org`: a role,
+  then a group of two words or more, no place). Where the section's bullets carry
+  no glyph, the line above such a date line is the last bullet of the entry before;
+  it used to become the company. "Remote" after a comma is a location. `ROLE_KEYWORDS` holds job title words, a
   club's roles (Treasurer, Captain, Founder, Volunteer) and roles outside tech
   (Teacher, Nurse, Professor, Accountant).
 - **Dates on the left** ("Aug. 2025 - Current  Title, Company"; a range, an
@@ -232,6 +240,14 @@ alone is January of it and marked `year_only`.
   (`_split_undated_projects`; an HTML export has no glyphs and no full
   stops), and a dated "Name | tools  Dates" line holds its whole header, so the
   line above it stays the last bullet of the entry before (`_header_start`).
+- **A project's date line names it** (`_split_entries(named_on_date_line=True)`):
+  "Name | Subtitle  Dates" starts its entry, so the line above (the last bullet of
+  the project before) is no header. With no bullet glyphs, a plain line holding a
+  "|" starts the next undated project. A "Tech Stack:" line is tools even with one
+  tool.
+- **A project's year alone** after a PDF gap ("Name | Course Project  2023") is its
+  end date, marked year only. **A line that is only a domain**
+  ("courseplanner.example.com", `_BARE_LINK_RE`) is the project's `url`.
 - **A project's tools** follow the last "|" as a comma list, sit in parentheses,
   or stand on their own line (`is_tools_line`: three short comma items or more, no
   full stop). They go to `Project.technologies`, which import saves as the
