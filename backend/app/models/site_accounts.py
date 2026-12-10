@@ -15,6 +15,7 @@ import uuid
 from sqlalchemy import (
     DateTime,
     ForeignKey,
+    Index,
     LargeBinary,
     SmallInteger,
     String,
@@ -54,3 +55,26 @@ class Site_Account(BaseModel):
     last_filled_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (UniqueConstraint("applicant_id", "site", "login", name="site_accounts_owner_site_login"),)
+
+
+class Site_Account_Reveal(BaseModel):
+    """
+    Audit trail: one row each time a saved password is sent in the clear
+    (routers/site_accounts.py). `account_id` has no foreign key on purpose, so
+    the trail outlives a deleted account. `endpoint` is the route
+    ("password", "for-page", "sign-in"); `client` is "web" or "extension".
+    """
+
+    __tablename__ = "site_account_reveals"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    applicant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("applicant_profiles.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    endpoint: Mapped[str] = mapped_column(String(20))
+    client: Mapped[str] = mapped_column(String(20))
+    revealed_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    __table_args__ = (
+        Index("ix_site_account_reveals_account_id_revealed_at", "account_id", "revealed_at"),
+        Index("ix_site_account_reveals_applicant_id_revealed_at", "applicant_id", "revealed_at"),
+    )

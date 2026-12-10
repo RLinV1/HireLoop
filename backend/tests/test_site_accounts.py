@@ -9,11 +9,13 @@ import uuid
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.config import get_settings
 from app.deps import get_current_account
 from app.main import app
+from app.routers import site_accounts
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.services import site_secrets
 
@@ -234,3 +236,52 @@ def test_load_key_rejects_weak_keys():
     with pytest.raises(site_secrets.KeyMissing):
         site_secrets.load_key(base64.b64encode(bytes(32)).decode())
     assert site_secrets.load_key(base64.b64encode(os.urandom(32)).decode())
+
+
+async def test_every_reveal_is_audited_and_listed(student):
+    acct = (await student.post("/site-accounts/for-page", json={"url": WORKDAY})).json()["account"]
+    assert (await student.get(f"/site-accounts/{acct['id']}/password")).status_code == 200
+    await student.post("/site-accounts/sign-in", json={"url": WORKDAY}, headers={"x-workit-extension": "1.0.0"})
+    async with student.database() as session:
+        rows = (
+            await session.execute(
+                text("SELECT applicant_id, account_id, endpoint, client FROM site_account_reveals ORDER BY revealed_at, endpoint")
+            )
+        ).all()
+    assert {(r.endpoint, r.client) for r in rows} == {("for-page", "web"), ("password", "web"), ("sign-in", "extension")}
+    assert all(r.applicant_id == student.applicant_id and str(r.account_id) == acct["id"] for r in rows)
+    listed = (await student.get("/site-accounts")).json()
+    assert listed[0]["last_revealed_at"] is not None
+
+
+async def test_reveal_cap_answers_429_and_fills_have_their_own_budget(student, monkeypatch):
+    monkeypatch.setattr(site_accounts, "REVEAL_LIMITS", {"web": 2, "fill": 3})
+    acct = (await student.post("/site-accounts/for-page", json={"url": WORKDAY})).json()["account"]
+    url = f"/site-accounts/{acct['id']}/password"
+    assert (await student.get(url)).status_code == 200
+    assert (await student.get(url)).status_code == 200
+    third = await student.get(url)
+    assert third.status_code == 429 and int(third.headers["retry-after"]) >= 1
+    # The web cap does not starve the extension's fill (one fill already spent).
+    assert (await student.post("/site-accounts/sign-in", json={"url": WORKDAY})).status_code == 200
+    assert (await student.post("/site-accounts/sign-in", json={"url": WORKDAY})).status_code == 200
+    assert (await student.post("/site-accounts/sign-in", json={"url": WORKDAY})).status_code == 429
+    # A refused reveal is not audited.
+    async with student.database() as session:
+        n = (await session.execute(text("SELECT count(*) FROM site_account_reveals WHERE endpoint = 'password'"))).scalar_one()
+    assert n == 2
+
+
+def test_reveal_window_slides(monkeypatch):
+    monkeypatch.setattr(site_accounts, "REVEAL_LIMITS", {"web": 1, "fill": 1})
+    monkeypatch.setattr(site_accounts, "_reveal_hits", site_accounts.defaultdict(site_accounts.deque))
+    clock = [1000.0]
+    monkeypatch.setattr(site_accounts.time, "monotonic", lambda: clock[0])
+    who = uuid.uuid4()
+    site_accounts._spend_reveal(who, "web")
+    with pytest.raises(HTTPException) as err:
+        site_accounts._spend_reveal(who, "web")
+    assert err.value.status_code == 429 and err.value.headers["Retry-After"] == str(site_accounts.REVEAL_WINDOW)
+    site_accounts._spend_reveal(uuid.uuid4(), "web")  # another student is unaffected
+    clock[0] += site_accounts.REVEAL_WINDOW
+    site_accounts._spend_reveal(who, "web")

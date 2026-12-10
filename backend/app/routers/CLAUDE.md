@@ -41,3 +41,14 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   `tests/test_model_sizes.py` (`../../CLAUDE.md`, "The model layer").
 - **The extension's writes have daily caps** (`app/services/daily_caps.py`);
   a write past one answers 429.
+
+## Password reveals (`site_accounts.py`)
+
+Every answer that holds a saved job-site password calls `_spend_reveal` (a
+private in-process cap per student, 429 with Retry-After) and `_audit` (one
+`site_account_reveals` row per account). Add both to any new route that
+returns a plaintext password. The cap follows the route ("web" 30 and "fill"
+150 per 10 minutes), never a request header, because a stolen token can send
+any header. The cap is per worker and resets on restart; it slows a thief, it
+does not stop one. Open: the web app shows only "last shown", not the full
+trail; read it from `site_account_reveals`.
