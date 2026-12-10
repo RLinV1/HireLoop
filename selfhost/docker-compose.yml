@@ -279,6 +279,9 @@ services:
       SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
       SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}
       SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
+      # Ollama's own address for Settings > AI Models (installed models,
+      # downloads, the model every AI feature uses). docs/ai-models.md.
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
       # Daily AI limits per student; the extension's drafted answers below.
       AI_DAILY_POOL: ${AI_DAILY_POOL:-1000}
       AI_AUTOFILL_CAP: ${AI_AUTOFILL_CAP:-10}
@@ -318,7 +321,8 @@ services:
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
       JOBS_KEYWORDS_PER_ROUND: ${JOBS_KEYWORDS_PER_ROUND:-100}
       JOBS_OLLAMA_URL: ${JOBS_OLLAMA_URL:-http://ollama:11434/v1}
-      JOBS_OLLAMA_MODEL: ${JOBS_OLLAMA_MODEL:-qwen3.5:4b}
+      # Empty: the model picked in Settings > AI Models, else qwen3.5:4b.
+      JOBS_OLLAMA_MODEL: ${JOBS_OLLAMA_MODEL:-}
       # Vectors stay off here; nothing in this service calls a hosted model.
       EMBEDDING_PROVIDER: none
       # One container, two connections are plenty (readers use no database)

@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/shadcn/skeleton";
 import { Card } from "@/components/ui/card";
 import { SectionHeadingSkeleton } from "@/components/ui/section-heading";
 
+import { AISection } from "./ai/section";
 import { IntegrationsSection } from "./integrations/section";
 import { NotificationsSection } from "./notifications/section";
 import { PersonalSection } from "./personal/section";
@@ -67,6 +68,11 @@ export function allSections() {
     integrations: (
       <Suspense fallback={<SectionSkeleton title="Integrations" fields={2} />}>
         <IntegrationsSection />
+      </Suspense>
+    ),
+    ai: (
+      <Suspense fallback={<SectionSkeleton title="AI Models" fields={4} />}>
+        <AISection />
       </Suspense>
     ),
     preferences: (

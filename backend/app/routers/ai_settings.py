@@ -1,0 +1,181 @@
+"""
+Settings > AI Models (docs/ai-models.md): how a user's AI features run, the
+stack's local model on Ollama, and the user's own Claude through the MCP
+server. The model choice and downloads live in services/local_models.py.
+
+    GET   /applicants/{id}/ai               AISettings: the writer, Ollama's
+                                            state, installed and recommended
+                                            models, downloads, the Claude token
+    PATCH /applicants/{id}/ai               {writer: "local" | "claude"}
+    PUT   /applicants/{id}/ai/local-model   {model}: the model every AI feature
+                                            asks on the stack's Ollama; it
+                                            must be installed (409 if not).
+                                            {model: null} goes back to
+                                            SCOUT_MODEL. One for the stack.
+    POST  /applicants/{id}/ai/pulls         {model}: starts a download in
+                                            Ollama (202); 503 if Ollama is down
+    GET   /applicants/{id}/ai/pulls         [PullStatus]: download progress
+
+Any applicant may change the stack's model: HireLoop is self-hosted, and the
+Ollama is the owner's own machine.
+"""
+
+import os
+import uuid
+from urllib.parse import urlsplit
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.connector import personal
+from app.db import get_session
+from app.deps import owned_applicant
+from app.models.ai_settings import AI_Preference, AI_Settings
+from app.schemas.ai_settings import (
+    AISettings,
+    ClaudeStatus,
+    InstalledModel,
+    LocalStatus,
+    ModelChoice,
+    PullRequest,
+    PullStatus,
+    RecommendedModel,
+    WriterUpdate,
+)
+from app.services import local_models
+from app.services.models import get_scout_settings
+
+router = APIRouter(tags=["ai"])
+
+_PATH = "/applicants/{applicant_id}/ai"
+
+
+def _memory_gb() -> float | None:
+    try:
+        return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024**3, 1)
+    except (AttributeError, ValueError, OSError):  # Windows has no sysconf
+        return None
+
+
+async def _local() -> tuple[LocalStatus, list[local_models.Installed]]:
+    chain = get_scout_settings().chain()
+    url = local_models.ollama_url(chain)
+    ollama = [e for e in chain if local_models.is_ollama(e, url)]
+    hosted = [urlsplit(e.base_url).hostname or e.base_url for e in chain if e not in ollama]
+    env_model = ollama[0].model if ollama else None
+    chosen = local_models.chosen()
+    try:
+        installed = await local_models.installed(url)
+        reachable = True
+    except (httpx.HTTPError, ValueError):
+        installed, reachable = [], False
+    return (
+        LocalStatus(
+            ollama_url=url,
+            reachable=reachable,
+            version=await local_models.version(url) if reachable else None,
+            in_use=bool(ollama),
+            env_model=env_model,
+            chosen_model=chosen,
+            active_model=(chosen or env_model) if ollama else None,
+            hosted=hosted,
+            installed=[InstalledModel(**vars(m)) for m in installed],
+            server_memory_gb=_memory_gb(),
+        ),
+        installed,
+    )
+
+
+def _pulls() -> list[PullStatus]:
+    return [PullStatus(**vars(p)) for p in local_models.pulls()]
+
+
+@router.get(_PATH, response_model=AISettings)
+async def read_ai_settings(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> AISettings:
+    await local_models.load_chosen(session)
+    pref = await session.get(AI_Preference, applicant_id)
+    local, installed = await _local()
+    names = [m.name for m in installed]
+    expires = await personal.current(session, applicant_id)
+    return AISettings(
+        writer=pref.writer if pref else "local",
+        local=local,
+        claude=ClaudeStatus(
+            has_token=expires is not None,
+            expires_at=expires,
+            mcp_url=f"{get_settings().connector_api_url.rstrip('/')}/mcp",
+        ),
+        recommended=[
+            RecommendedModel(
+                **{**vars(m), "good_for": list(m.good_for)},
+                installed=any(local_models.same_model(m.name, n) for n in names),
+            )
+            for m in local_models.RECOMMENDED
+        ],
+        pulls=_pulls(),
+    )
+
+
+@router.patch(_PATH, status_code=status.HTTP_204_NO_CONTENT)
+async def update_writer(
+    body: WriterUpdate,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    pref = await session.get(AI_Preference, applicant_id)
+    if pref is None:
+        pref = AI_Preference(applicant_id=applicant_id)
+        session.add(pref)
+    pref.writer = body.writer
+    await session.commit()
+
+
+@router.put(f"{_PATH}/local-model", status_code=status.HTTP_204_NO_CONTENT)
+async def choose_local_model(
+    body: ModelChoice,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    model = body.model or None
+    if model is not None:
+        if not local_models.MODEL_NAME.match(model):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That is not a model name.")
+        url = local_models.ollama_url(get_scout_settings().chain())
+        try:
+            names = [m.name for m in await local_models.installed(url)]
+        except (httpx.HTTPError, ValueError):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Ollama is not running.")
+        match = next((n for n in names if local_models.same_model(model, n)), None)
+        if match is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Download the model first.")
+        model = match
+    row = await session.get(AI_Settings, 1)
+    if row is None:
+        row = AI_Settings(id=1)
+        session.add(row)
+    row.ollama_model, row.updated_by = model, applicant_id
+    await session.commit()
+    local_models.set_chosen(model)
+
+
+@router.post(f"{_PATH}/pulls", response_model=PullStatus, status_code=status.HTTP_202_ACCEPTED)
+async def start_pull(
+    body: PullRequest,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+) -> PullStatus:
+    if not local_models.MODEL_NAME.match(body.model):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That is not a model name.")
+    url = local_models.ollama_url(get_scout_settings().chain())
+    if await local_models.version(url) is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Ollama is not running.")
+    return PullStatus(**vars(local_models.start_pull(url, body.model)))
+
+
+@router.get(f"{_PATH}/pulls", response_model=list[PullStatus])
+async def read_pulls(applicant_id: uuid.UUID = Depends(owned_applicant)) -> list[PullStatus]:
+    return _pulls()

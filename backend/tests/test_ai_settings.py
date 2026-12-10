@@ -1,0 +1,273 @@
+"""
+Settings > AI Models (services/local_models.py, routers/ai_settings.py).
+Nothing here reaches a real Ollama: HTTP goes to a MockTransport. Route tests
+use the `database` fixture (real Postgres, tests/conftest.py).
+"""
+
+import asyncio
+import json
+import uuid
+
+import httpx
+import pytest
+from sqlalchemy import text
+from workit_scout.settings import Endpoint
+
+from app.deps import get_current_account
+from app.main import app
+from app.models.ai_settings import AI_Settings
+from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.services import local_models, models
+
+pytestmark = pytest.mark.anyio
+
+OLLAMA = Endpoint("http://ollama:11434/v1", "qwen3.5:4b", None, "none")
+HOSTED = Endpoint("https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "key", "low")
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    monkeypatch.delenv("OLLAMA_URL", raising=False)
+    local_models.set_chosen(None)
+    local_models._pulls.clear()
+    yield
+    local_models.set_chosen(None)
+    local_models._pulls.clear()
+
+
+@pytest.fixture
+def ollama(monkeypatch):
+    """A fake Ollama with qwen3.5:4b installed; a pull of anything else
+    streams progress and installs it."""
+    have = ["qwen3.5:4b"]
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [
+                {"name": n, "size": 3_400_000_000, "details": {"parameter_size": "4.7B", "quantization_level": "Q4_K_M"}}
+                for n in have
+            ]})
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0.30.0"})
+        if request.url.path == "/api/pull":
+            model = json.loads(request.content)["model"]
+            if model == "nope:1b":
+                return httpx.Response(200, content=b'{"error":"pull model manifest: file does not exist"}\n')
+            have.append(model)
+            lines = [
+                {"status": "pulling manifest"},
+                {"status": "pulling abc", "total": 100, "completed": 40},
+                {"status": "pulling abc", "total": 100, "completed": 100},
+                {"status": "success"},
+            ]
+            return httpx.Response(200, content="\n".join(json.dumps(x) for x in lines).encode())
+        return httpx.Response(404)
+
+    monkeypatch.setattr(local_models, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(models, "get_scout_settings", lambda: _settings([OLLAMA]))
+    import app.routers.ai_settings as router
+
+    monkeypatch.setattr(router, "get_scout_settings", lambda: _settings([OLLAMA]))
+    return seen
+
+
+def _settings(chain):
+    from workit_scout.settings import ScoutSettings
+
+    return ScoutSettings(endpoints=chain)
+
+
+# ---------------------------------------------------------------- pure
+
+
+def test_one_default_and_every_tier_is_known():
+    assert sum(m.default for m in local_models.RECOMMENDED) == 1
+    assert local_models.default_model() == "qwen3.5:4b"
+    assert {m.tier for m in local_models.RECOMMENDED} == {"light", "standard", "strong"}
+    for m in local_models.RECOMMENDED:
+        assert local_models.MODEL_NAME.match(m.name), m.name
+
+
+def test_recommended_for_a_use():
+    names = [m.name for m in local_models.recommended_for("ats_score")]
+    assert "qwen3.5:4b" in names and "qwen3.5:2b" not in names
+
+
+def test_ollama_url_from_chain_and_env(monkeypatch):
+    assert local_models.ollama_url([HOSTED, OLLAMA]) == "http://ollama:11434"
+    assert local_models.ollama_url([HOSTED]) == "http://localhost:11434"
+    monkeypatch.setenv("OLLAMA_URL", "http://gpu-box:11434/")
+    assert local_models.ollama_url([OLLAMA]) == "http://gpu-box:11434"
+
+
+def test_apply_swaps_only_ollama_endpoints():
+    chain = [OLLAMA, HOSTED]
+    assert local_models.apply(chain) == chain  # nothing chosen
+    out = local_models.apply(chain, "qwen3.5:9b")
+    assert out[0].model == "qwen3.5:9b" and out[0].base_url == OLLAMA.base_url
+    assert out[1] == HOSTED
+
+
+def test_apply_tries_a_swapped_duplicate_once():
+    other = Endpoint("http://ollama:11434/v1", "gemma4:e4b", None, "none")
+    out = local_models.apply([OLLAMA, other], "qwen3.5:9b")
+    assert len(out) == 1
+
+
+def test_same_model_reads_latest():
+    assert local_models.same_model("qwen3.5", "qwen3.5:latest")
+    assert not local_models.same_model("qwen3.5:4b", "qwen3.5:9b")
+
+
+def test_model_name_refuses_odd_input():
+    for bad in ["", "Qwen", "a b", "../x", "x:", "http://x"]:
+        assert not local_models.MODEL_NAME.match(bad), bad
+
+
+async def test_chosen_model_reaches_every_size(ollama):
+    models._llm.cache_clear()
+    assert [e.model for e, _ in models.get_llm()._endpoints] == ["qwen3.5:4b"]
+    local_models.set_chosen("qwen3.5:9b")
+    for get in (models.get_llm, models.get_large_llm, models.get_small_llm):
+        assert [e.model for e, _ in get()._endpoints] == ["qwen3.5:9b"]
+    models._llm.cache_clear()
+
+
+async def test_pull_reports_progress_and_success(ollama):
+    pull = local_models.start_pull("http://ollama:11434", "qwen3.5:9b")
+    assert local_models.start_pull("http://ollama:11434", "qwen3.5:9b") is pull  # one at a time
+    for _ in range(50):
+        if pull.done:
+            break
+        await asyncio.sleep(0.01)
+    assert pull.done and pull.error is None
+    assert pull.status == "success" and pull.completed == pull.total == 100
+
+
+async def test_pull_keeps_ollamas_error(ollama):
+    pull = local_models.start_pull("http://ollama:11434", "nope:1b")
+    for _ in range(50):
+        if pull.done:
+            break
+        await asyncio.sleep(0.01)
+    assert pull.error and "does not exist" in pull.error
+
+
+# ---------------------------------------------------------------- routes
+
+
+async def _applicant(database) -> uuid.UUID:
+    applicant_id = uuid.uuid4()
+    async with database() as s:
+        await s.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": applicant_id})
+        await s.execute(
+            text("INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, :e, 'Sam Lee')"),
+            {"id": applicant_id, "e": f"{applicant_id.hex[:8]}@example.com"},
+        )
+        await s.commit()
+    app.dependency_overrides[get_current_account] = lambda: AuthenticatedAccount(
+        id=applicant_id,
+        email="sam@example.com",
+        full_name="Sam Lee",
+        account_type=AccountType.APPLICANT,
+        onboarding_completed=True,
+    )
+    return applicant_id
+
+
+def _client():
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+async def test_read_shows_ollama_and_recommendations(database, ollama):
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.get(f"/applicants/{applicant_id}/ai")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["writer"] == "local"
+        assert body["local"]["reachable"] and body["local"]["in_use"]
+        assert body["local"]["active_model"] == "qwen3.5:4b"
+        assert [m["name"] for m in body["local"]["installed"]] == ["qwen3.5:4b"]
+        default = next(m for m in body["recommended"] if m["default"])
+        assert default["installed"]
+        assert body["claude"]["has_token"] is False
+        assert body["claude"]["mcp_url"].endswith("/mcp")
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_writer_is_saved(database, ollama):
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            assert (await c.patch(f"/applicants/{applicant_id}/ai", json={"writer": "claude"})).status_code == 204
+            assert (await c.get(f"/applicants/{applicant_id}/ai")).json()["writer"] == "claude"
+            assert (await c.patch(f"/applicants/{applicant_id}/ai", json={"writer": "gpt"})).status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_choose_pull_then_choose(database, ollama):
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.put(f"/applicants/{applicant_id}/ai/local-model", json={"model": "qwen3.5:9b"})
+            assert res.status_code == 409  # not downloaded yet
+            res = await c.post(f"/applicants/{applicant_id}/ai/pulls", json={"model": "qwen3.5:9b"})
+            assert res.status_code == 202
+            for _ in range(50):
+                pulls = (await c.get(f"/applicants/{applicant_id}/ai/pulls")).json()
+                if pulls and pulls[0]["done"]:
+                    break
+                await asyncio.sleep(0.01)
+            assert pulls[0]["status"] == "success"
+            res = await c.put(f"/applicants/{applicant_id}/ai/local-model", json={"model": "qwen3.5:9b"})
+            assert res.status_code == 204
+            assert local_models.chosen() == "qwen3.5:9b"
+            body = (await c.get(f"/applicants/{applicant_id}/ai")).json()
+            assert body["local"]["active_model"] == "qwen3.5:9b"
+            assert body["local"]["env_model"] == "qwen3.5:4b"
+        async with database() as s:
+            row = await s.get(AI_Settings, 1)
+            assert row.ollama_model == "qwen3.5:9b" and row.updated_by == applicant_id
+        async with _client() as c:
+            assert (await c.put(f"/applicants/{applicant_id}/ai/local-model", json={"model": None})).status_code == 204
+        assert local_models.chosen() is None
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_bad_names_and_ollama_down(database, ollama, monkeypatch):
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.post(f"/applicants/{applicant_id}/ai/pulls", json={"model": "../etc"})
+            assert res.status_code == 422
+
+            def down():
+                def fail(request):
+                    raise httpx.ConnectError("refused", request=request)
+
+                return httpx.AsyncClient(transport=httpx.MockTransport(fail))
+
+            monkeypatch.setattr(local_models, "_http", down)
+            res = await c.post(f"/applicants/{applicant_id}/ai/pulls", json={"model": "qwen3.5:9b"})
+            assert res.status_code == 503
+            body = (await c.get(f"/applicants/{applicant_id}/ai")).json()
+            assert body["local"]["reachable"] is False and body["local"]["installed"] == []
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_someone_elses_settings_are_refused(database, ollama):
+    await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.get(f"/applicants/{uuid.uuid4()}/ai")
+        assert res.status_code in (403, 404)
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)

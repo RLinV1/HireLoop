@@ -139,8 +139,12 @@ docker compose -f selfhost/docker-compose.yml --profile local-llm up -d
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
 ```
 
-On a machine with 16 GB or more, use `qwen3.5:9b` and set
-`SCOUT_MODEL=qwen3.5:9b`. It is better at tool calls. For a GPU, add the usual
+Then open **Settings > AI Models** in the web app. It shows whether Ollama is
+running, what is installed, and a recommended list by hardware (8 GB, 16 GB,
+24 GB GPU or 32 GB Mac) with RAM and VRAM needs. **Download** pulls a model
+into Ollama and **Use** switches every AI feature to it, with no restart
+(`docs/ai-models.md`). On a machine with 16 GB or more, `qwen3.5:9b` is the
+usual pick. It is better at tool calls. For a GPU, add the usual
 `deploy.resources.reservations.devices` block to the `ollama` service in a
 `docker-compose.override.yml`. Pass `--profile local-llm` to every later `up`,
 or set `COMPOSE_PROFILES=local-llm`.
