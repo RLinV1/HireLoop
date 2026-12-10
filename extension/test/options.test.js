@@ -135,3 +135,16 @@ test("a place picks the suggestion that names its city and state", () => {
   assert.equal(at("location", "Stony Brook, CA"), null, "same city, other state: nothing");
   assert.equal(at("location", "Austin, TX"), null);
 });
+
+test("a master's of science is not the MBA, a PhD is not an MD, on Greenhouse's degree list", () => {
+  const list = ["High School", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "Master of Business Administration (M.B.A.)",
+    "Juris Doctor (J.D.)", "Doctor of Medicine (M.D.)", "Doctor of Philosophy (Ph.D.)", "Other"];
+  assert.equal(pick("degree", "Master of Science", list), "Master's Degree");
+  assert.equal(pick("degree", "MBA", list), "Master of Business Administration (M.B.A.)");
+  assert.equal(pick("degree", "Doctor of Philosophy", list), "Doctor of Philosophy (Ph.D.)");
+  assert.equal(pick("degree", "Ph.D.", list), "Doctor of Philosophy (Ph.D.)");
+});
+
+test("a protected veteran picks a bare 'Protected Veteran' option", () => {
+  assert.equal(pick("veteran_status", "protected_veteran", ["Protected Veteran", "Not a Protected Veteran", "Decline to Identify"]), "Protected Veteran");
+});

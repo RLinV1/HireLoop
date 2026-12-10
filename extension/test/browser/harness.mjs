@@ -12,11 +12,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const extensionDir = path.resolve(here, "../..");
 export const fixturesDir = path.resolve(here, "../fixtures");
 
-/** The React fixture bundled into one classic script (React, react-dom, react-select). */
-export async function bundleReact() {
+/** A React fixture (`<name>.jsx`) bundled into one classic script (React, react-dom, react-select). */
+export async function bundleReact(name = "react-app") {
   const esbuild = await import("esbuild");
   const out = await esbuild.build({
-    entryPoints: [path.join(fixturesDir, "react-app.jsx")],
+    entryPoints: [path.join(fixturesDir, `${name}.jsx`)],
     bundle: true,
     write: false,
     format: "iife",
@@ -32,7 +32,7 @@ export async function bundleReact() {
  * page becomes `crossOrigin`, so a page can frame another host's page.
  */
 export async function servePages({ port, hosts = ["127.0.0.1"], crossOrigin = "" }) {
-  let reactBundle = null;
+  const bundles = new Map();
   const posts = [];
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
@@ -41,10 +41,11 @@ export async function servePages({ port, hosts = ["127.0.0.1"], crossOrigin = ""
       res.writeHead(405);
       return res.end();
     }
-    if (url.pathname === "/bundle/react-app.js") {
-      reactBundle = reactBundle || (await bundleReact());
+    const bundle = /^\/bundle\/([\w-]+)\.js$/.exec(url.pathname);
+    if (bundle && fs.existsSync(path.join(fixturesDir, `${bundle[1]}.jsx`))) {
+      if (!bundles.has(bundle[1])) bundles.set(bundle[1], await bundleReact(bundle[1]));
       res.writeHead(200, { "Content-Type": "text/javascript" });
-      return res.end(reactBundle);
+      return res.end(bundles.get(bundle[1]));
     }
     const name = path.basename(url.pathname);
     const file = path.join(fixturesDir, name);

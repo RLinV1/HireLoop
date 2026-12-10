@@ -48,7 +48,7 @@
     },
     veteran_status: {
       protected_veteran: {
-        any: /identify as (one or more of the classifications of )?(a )?protected veteran|^i am a (protected )?veteran|^yes\b/,
+        any: /identify as (one or more of the classifications of )?(a )?protected veteran|^i am a (protected )?veteran|^protected veteran\b|^yes\b/,
         not: /\bnot\b/,
       },
       not_protected_veteran: { any: /\bnot a protected veteran\b|\bam not a protected\b/ },
@@ -178,13 +178,23 @@
 
   function chooseDegree(labels, value) {
     const have = words(value);
+    // "Master of Business Administration (M.B.A.)" and "Doctor of Medicine
+    // (M.D.)" sit beside "Master's Degree" and "Doctor of Philosophy (Ph.D.)"
+    // on Greenhouse's list: neither is a master's of science or a PhD
+    // (persona run, 2026-12-10).
+    const MBA = /\bmba\b|\bm b a\b|business administration/;
+    const OTHER_DOCTOR = /\b(medicine|m d|juris|j d|law|pharmacy|dental|education|nursing practice|psychology|psy d)\b/;
     for (const [mine, theirs] of DEGREES) {
       if (!mine.test(have)) continue;
       if (/mba/.test(String(mine))) {
-        const mba = only(labels, (w) => /\bmba\b/.test(w));
+        const mba = only(labels, (w) => MBA.test(w));
         return mba >= 0 ? mba : only(labels, (w) => /\bmaster/.test(w));
       }
-      return only(labels, (w) => theirs.test(w) && !/\bmba\b/.test(w));
+      if (/doctor/.test(String(mine)) && !OTHER_DOCTOR.test(have)) {
+        const phd = only(labels, (w) => theirs.test(w) && !OTHER_DOCTOR.test(w));
+        if (phd >= 0) return phd;
+      }
+      return only(labels, (w) => theirs.test(w) && !MBA.test(w));
     }
     return byText(labels, value);
   }

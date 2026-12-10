@@ -279,6 +279,9 @@ services:
       SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
       SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}
       SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
+      # A local model reads a resume slowly: its readings may take this many
+      # times a hosted model's wait (10 to 40 s) before the parser's is saved.
+      RESUME_MODEL_WAIT_SCALE: ${RESUME_MODEL_WAIT_SCALE:-1}
       # Daily AI limits per student; the extension's drafted answers below.
       AI_DAILY_POOL: ${AI_DAILY_POOL:-1000}
       AI_AUTOFILL_CAP: ${AI_AUTOFILL_CAP:-10}

@@ -841,3 +841,22 @@ def test_unmarked_bullets_split_at_a_capital_but_not_mid_phrase():
         "Cut idle time by 18% with the fleet team and Kafka streams",
         "Wrote tests",
     ]
+
+
+def test_a_narrow_columns_wrapped_dates_and_degree_stay_with_their_school():
+    # Plain-mode text of a sidebar resume: no PDF gaps, wrapped dates and degrees
+    parsed = parse_resume(
+        "EDUCATION\nMassachusetts Institute of Technology Cambridge, MA\n"
+        "Doctor of Philosophy in Electrical Engineering\nand Computer Science\nSep 2021 – Expected\nJun 2027\n"
+        "University of Michigan Ann Arbor, MI\nBachelor of Applied Science in Engineering\nScience\nSep 2017 – May\n2021\n")
+    assert [(e.institution, e.location, _iso(e.start_date), _iso(e.end_date)) for e in parsed.education] == [
+        ("Massachusetts Institute of Technology", "Cambridge, MA", "2021-09-01", "2027-06-01"),
+        ("University of Michigan", "Ann Arbor, MI", "2017-09-01", "2021-05-01"),
+    ]
+    assert parsed.education[1].degree == "Bachelor of Applied Science"
+
+
+def test_an_acronym_before_the_city_stays_with_the_organization():
+    parsed = parse_resume("EXPERIENCE\nResearch Assistant Sep 2021 – Present\nMIT CSAIL Cambridge, MA\n• Built a sparse attention method\n")
+    job = parsed.experience[0]
+    assert (job.title, job.company_name, job.location) == ("Research Assistant", "MIT CSAIL", "Cambridge, MA")

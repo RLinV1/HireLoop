@@ -27,8 +27,9 @@ so they measure no accuracy. The reading score (below) does.
 section, into `ParsedResume`.
 
 1. **`_clean_text`**: `ftfy.fix_text`, bullet glyphs normalized to `*`, blank
-   lines collapsed, a numeric month ("06/2024") turned into its name, and a
-   one-year range ("Jun-Aug 2026") written out in full.
+   lines collapsed, a numeric month ("06/2024") turned into its name, a
+   one-year range ("Jun-Aug 2026") written out in full, and a range a narrow
+   column wrapped ("Sep 2021 – Expected" / "Jun 2027") joined again.
 2. **`_split_sections`**: `section_of` reads each line; a header starts a
    section that runs to the next header. No headers means `parse_resume`
    returns `None`. Two headers naming one section (Experience, then Research
@@ -129,6 +130,9 @@ profile's empty fields.
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
   also works. Remote and Hybrid after a gap are a location.
+  Without a gap, a two-word city whose first word follows "of" or is in
+  capitals keeps that word in the name ("Institute of Technology Cambridge,
+  MA", "MIT CSAIL Cambridge, MA").
   Ceilings: without a gap US codes only; a short country list; city names over two
   words ("New York City, NY") or with apostrophes ("O'Fallon") are missed.
 - **Bullets** (`_bullets`): marked bullets join their PDF continuation lines; a
@@ -176,6 +180,9 @@ alone is January of it and marked `year_only`.
   at a PDF gap or "GPA".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
   its own. `GPA_RE` reads the scale too.
+- **A school's entry starts at its name**: the lines above its dates run
+  back to the nearest line naming a school (`_split_entries(school_first=True)`),
+  so a degree wrapped over two lines keeps its school.
 - **The school's place comes off its name** (`Education.location`). A dated
   degree line with no school under a school's entry takes that school's name. A
   school named on its own date line keeps its name (`_school_on_date_line`). A
@@ -264,8 +271,9 @@ endpoint, `../scout/CLAUDE.md`).
   stalled model gives way to the next, not to the parser. **A long resume gets more
   time** (`extra_seconds`): 3.5 s per thousand characters sent per model, at least
   10 s and at most 30 s, and the whole reading the same time more (at most 40 s).
-  Local models are slower than hosted ones: with Ollama, expect to raise
-  these and the reading to fall back to the parser.
+  **`RESUME_MODEL_WAIT_SCALE`** (setting, default 1, at most 30) multiplies
+  every one of these waits: a local Ollama on a CPU needs minutes, and at 1
+  each of its readings ran out of time and saved the parser's.
 - **The model's reading is checked, never trusted.** `ModelReading` is loose so
   one odd field does not drop the reply (a `null` list is an empty one); each entry
   then passes the entry schema on its own (`model_drafts`), which clips text, drops

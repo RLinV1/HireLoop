@@ -145,6 +145,11 @@ On a machine with 16 GB or more, use `qwen3.5:9b` and set
 `docker-compose.override.yml`. Pass `--profile local-llm` to every later `up`,
 or set `COMPOSE_PROFILES=local-llm`.
 
+A local model reads an uploaded resume far slower than a hosted one. An
+upload waits 10 to 40 seconds for the model, then saves the rule-based
+parser's reading instead. On a laptop's CPU set `RESUME_MODEL_WAIT_SCALE=6`
+(up to 4 minutes) in `selfhost/.env`, or more for a bigger model.
+
 With no model reachable, the app still works. The AI features say they are
 offline.
 

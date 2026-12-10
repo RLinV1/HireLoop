@@ -1229,6 +1229,16 @@ def test_only_a_long_resume_gets_more_time():
     assert extra_seconds("x" * MAX_RESUME_CHARS * 2) == MODEL_TRY_MOST - MODEL_TRY_SECONDS
 
 
+def test_a_local_models_wait_scales_with_its_setting(monkeypatch):
+    # A CPU Ollama needs minutes for a resume; RESUME_MODEL_WAIT_SCALE gives it that
+    from app.config import get_settings
+    from app.services.bank_import import wait_scale
+
+    assert wait_scale() == 1
+    monkeypatch.setattr(get_settings(), "resume_model_wait_scale", 6.0)
+    assert wait_scale() == 6
+
+
 async def test_a_long_resume_gives_a_slow_first_model_time_to_answer(monkeypatch):
     # A four-page CV took Gemini 13 s, past the 10 s each model got, so the
     # parser's reading was saved (2026-12-01). The same slow model on a short

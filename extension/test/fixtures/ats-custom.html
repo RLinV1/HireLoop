@@ -1,0 +1,115 @@
+<!doctype html>
+<html><head><title>Apply - Hooli Robotics</title>
+<style>body{font:15px system-ui,sans-serif;max-width:720px;margin:24px auto}.row{margin:10px 0}label{display:block}[role=listbox]{border:1px solid #999;list-style:none;margin:0;padding:0}[role=option]{padding:3px 6px}[role=option][aria-selected=true]{background:#def}#cover{border:1px solid #aaa;min-height:80px;padding:6px}</style>
+</head>
+<body>
+<!-- A company's own application page built from web components and a
+     front-end framework's habits: inputs inside open shadow roots, a
+     "controlled" box that keeps only what its input event reported, a
+     phone box that formats as you type, a state combobox that lists
+     options as you type (aria-activedescendant), a start date in an
+     <input type=date>, a pay box that takes numbers only, a degree select
+     whose options read differently from any resume, a resume input behind a
+     styled label, and a cover letter as a contenteditable div. State is
+     echoed in window.__app so a test can tell what the page itself saw. -->
+<h1>Robotics Software Engineer</h1>
+<form id="apply" onsubmit="return false">
+  <hl-field name="firstName" label="First name" required></hl-field>
+  <hl-field name="lastName" label="Last name" required></hl-field>
+  <hl-field name="email" label="Email address" type="email" required></hl-field>
+
+  <div class="row"><label for="phone">Phone number</label><input id="phone" type="tel" placeholder="(555) 555-5555"></div>
+
+  <div class="row"><label for="city">City</label><input id="city" data-controlled="city"></div>
+
+  <div class="row">
+    <label id="state-label" for="state">State</label>
+    <input id="state" role="combobox" aria-labelledby="state-label" aria-autocomplete="list" aria-expanded="false" aria-controls="state-list" autocomplete="off">
+    <ul id="state-list" role="listbox" hidden></ul>
+  </div>
+
+  <div class="row"><label for="start">Earliest start date</label><input id="start" type="date"></div>
+  <div class="row"><label for="pay">Desired hourly rate (USD)</label><input id="pay" type="number" min="0" step="1"></div>
+
+  <div class="row"><label for="degree">Highest degree earned</label>
+    <select id="degree"><option value="">Choose one</option><option value="hs">High school</option><option value="assoc">Associate</option><option value="ba">Bachelors (BA/BS/BEng)</option><option value="ms">Masters (MA/MS/MEng)</option><option value="mba">MBA</option><option value="phd">PhD</option><option value="none">None of these</option></select></div>
+  <div class="row"><label for="school">University</label><input id="school"></div>
+  <div class="row"><label for="major">Major / field of study</label><input id="major"></div>
+
+  <div class="row"><label for="li">LinkedIn URL</label><input id="li" type="url"></div>
+  <div class="row"><label for="gh">GitHub URL</label><input id="gh" type="url"></div>
+  <div class="row"><label for="site">Personal website</label><input id="site" type="url"></div>
+
+  <div class="row"><span>Resume (PDF or Word)</span> <label for="cv" style="display:inline;border:1px solid #333;padding:2px 8px;cursor:pointer">Upload file</label><input id="cv" type="file" style="display:none" accept=".pdf,.doc,.docx"></div>
+
+  <div class="row"><span id="auth-q">Are you authorized to work in the United States?</span>
+    <div role="radiogroup" aria-labelledby="auth-q"><label style="display:inline"><input type="radio" name="auth" value="yes"> Yes</label> <label style="display:inline"><input type="radio" name="auth" value="no"> No</label></div></div>
+  <div class="row"><span id="spons-q">Will you require visa sponsorship now or in the future?</span>
+    <div role="radiogroup" aria-labelledby="spons-q"><label style="display:inline"><input type="radio" name="spons" value="yes"> Yes</label> <label style="display:inline"><input type="radio" name="spons" value="no"> No</label></div></div>
+
+  <div class="row"><label id="cover-label">Cover letter</label><div id="cover" contenteditable="true" aria-labelledby="cover-label"></div></div>
+  <div class="row"><label for="why">What draws you to robotics at Hooli?</label><textarea id="why" rows="4"></textarea></div>
+  <div class="row"><label><input type="checkbox" id="terms"> I agree to the privacy policy</label></div>
+  <button type="submit" id="submit">Submit application</button>
+</form>
+<script>
+(function () {
+  var app = (window.__app = {});
+  // A form field as a web component: its input lives in an open shadow root.
+  customElements.define("hl-field", class extends HTMLElement {
+    connectedCallback() {
+      var root = this.attachShadow({ mode: "open" });
+      var id = "f-" + this.getAttribute("name");
+      root.innerHTML = '<div style="margin:10px 0"><label for="' + id + '">' + this.getAttribute("label") + (this.hasAttribute("required") ? " *" : "") +
+        '</label><input id="' + id + '" name="' + this.getAttribute("name") + '" type="' + (this.getAttribute("type") || "text") + '"></div>';
+      var input = root.querySelector("input");
+      var name = this.getAttribute("name");
+      input.addEventListener("input", function () { app[name] = input.value; });
+    }
+  });
+  // A controlled box: the framework keeps what the input event said, and
+  // re-renders the box from it on blur.
+  document.querySelectorAll("[data-controlled]").forEach(function (box) {
+    var key = box.getAttribute("data-controlled");
+    box.addEventListener("input", function () { app[key] = box.value; });
+    box.addEventListener("blur", function () { box.value = app[key] || ""; });
+  });
+  // The phone box formats as you type and keeps digits only.
+  var phone = document.getElementById("phone");
+  phone.addEventListener("input", function () {
+    var d = phone.value.replace(/\D/g, "");
+    if (d.length === 11 && d[0] === "1") d = d.slice(1);
+    d = d.slice(0, 10);
+    app.phone = d;
+    phone.value = d.length > 6 ? "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6) : d.length > 3 ? "(" + d.slice(0, 3) + ") " + d.slice(3) : d;
+  });
+  // The state combobox: options appear as you type; choosing one sets it.
+  var STATES = ["Arizona", "California", "Colorado", "Massachusetts", "New Jersey", "New York", "North Carolina", "Ohio", "Oregon", "Pennsylvania", "Texas"];
+  var box = document.getElementById("state"), list = document.getElementById("state-list");
+  function show() {
+    var q = box.value.trim().toLowerCase();
+    list.innerHTML = "";
+    STATES.filter(function (s) { return q && s.toLowerCase().indexOf(q) === 0; }).forEach(function (s, i) {
+      var li = document.createElement("li");
+      li.setAttribute("role", "option"); li.id = "state-opt-" + i; li.textContent = s;
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); choose(s); });
+      li.addEventListener("click", function () { choose(s); });
+      list.appendChild(li);
+    });
+    list.hidden = !list.children.length;
+    box.setAttribute("aria-expanded", String(!list.hidden));
+  }
+  function choose(s) { box.value = s; app.state = s; list.hidden = true; box.setAttribute("aria-expanded", "false"); }
+  box.addEventListener("input", function () { app.state = null; show(); });
+  box.addEventListener("keydown", function (e) { if (e.key === "Enter" && list.firstChild) { e.preventDefault(); choose(list.firstChild.textContent); } });
+  ["start", "pay", "degree", "school", "major", "li", "gh", "site", "why"].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener("input", function () { app[id] = el.value; });
+    el.addEventListener("change", function () { app[id] = el.value; });
+  });
+  document.getElementById("cv").addEventListener("change", function (e) { app.resume = e.target.files[0] && e.target.files[0].name; });
+  document.querySelectorAll("input[type=radio]").forEach(function (r) { r.addEventListener("change", function () { app[r.name] = r.value; }); });
+  document.getElementById("cover").addEventListener("input", function (e) { app.cover = e.target.innerText; });
+})();
+</script>
+</body></html>

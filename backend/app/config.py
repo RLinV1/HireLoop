@@ -138,6 +138,12 @@ class Settings(BaseSettings):
     # like the assistant's share.
     ai_autofill_cap: int = 10
     ai_autofill_share: float = 0.1
+    # How much longer than a hosted model a resume reading may take
+    # (services/bank_import.py's MODEL_TRY_SECONDS and MODEL_WAIT_SECONDS times
+    # this). A local Ollama model on a laptop's CPU needs a minute or more for
+    # one resume; at 1 every such reading ran out of time and the parser's
+    # was saved instead.
+    resume_model_wait_scale: float = Field(default=1.0, ge=1.0, le=30.0)
 
     # Seals the passwords the extension makes for hiring systems' sites
     # (routers/site_accounts.py, services/site_secrets.py): 32 random bytes,

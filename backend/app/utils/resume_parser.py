@@ -433,8 +433,17 @@ def _clean_text(text: str) -> str:
     # "Jun-Aug 2026" is "Jun 2026 - Aug 2026": a range in one year names it
     # once, and only "Aug 2026" was read, as the end
     text = _SAME_YEAR_RANGE_RE.sub(r'\1 \3 - \2 \3', text)
+    # A range a narrow column wrapped ("Sep 2021 – Expected" / "Jun 2026",
+    # "Sep 2017 – May" / "2021") is one line again (persona set, 2026-12-10)
+    text = _WRAPPED_RANGE_RE.sub(r'\1 \2', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
+
+
+_WRAPPED_RANGE_RE = re.compile(
+    rf'({MONTH}\s+\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)|{MONTH})?)[ \t]*\n[ \t]*'
+    rf'((?:{MONTH}\s+)?\d{{4}}|Present|Current)\b',
+    re.IGNORECASE)
 
 
 # Split sections so each category is parsed individually by its own parser
@@ -549,11 +558,19 @@ def _extract_location(text: str) -> tuple[str | None, str]:
     ms = re.search(r'\s{2,}(Remote|Hybrid)\s*$', text, re.IGNORECASE)
     if ms:
         return ms.group(1), text[:ms.start()].strip().rstrip(",|–—-").strip()
-    # Pass 2: constrained end-of-line match (1-2 word city)
+    # Pass 2: constrained end-of-line match (1-2 word city). Without a gap
+    # (plain-mode PDF text), "Institute of Technology Cambridge, MA" and "MIT
+    # CSAIL Cambridge, MA" keep their last word: a city word after "of" or
+    # in capitals is the name's.
     m = LOCATION_RE.search(text)
     if m and m.group(2) in US_STATES:
-        location = m.group(1).strip()
-        remainder = text[:m.start()].strip().rstrip(",|–—-").strip()
+        start = m.start()
+        first, _, rest = m.group(1).partition(" ")
+        before = text[:start].split()
+        if rest and "," in rest and ((before and before[-1].lower() in _SMALL_WORDS) or (first.isupper() and len(first) > 1)):
+            start += len(first) + 1
+        location = text[start:].strip()
+        remainder = text[:start].strip().rstrip(",|–—-").strip()
         return location, remainder
     return None, text
 
@@ -704,7 +721,7 @@ def _org_below(date_line: str, below: str, markers: bool) -> bool:
     return markers and len(below) <= 60 and _is_header_line(below)
 
 
-def _split_entries(text: str, org_below: bool = False) -> list[list[str]]:
+def _split_entries(text: str, org_below: bool = False, school_first: bool = False) -> list[list[str]]:
     """
     Split a section into entries. Each date-bearing non-bullet line anchors an entry.
     Non-bullet, non-date lines immediately before a date line are that entry's header.
@@ -738,7 +755,19 @@ def _split_entries(text: str, org_below: bool = False) -> list[list[str]]:
         for a in anchors)
 
     def start_of(anchor: int) -> int:
-        return anchor if below_first else _header_start(lines, anchor)
+        if below_first:
+            return anchor
+        start = _header_start(lines, anchor)
+        if school_first:
+            # A school's lines above its dates run back to its name: a
+            # narrow column wraps the degree over two lines, and the school
+            # went to the entry before (persona set, 2026-12-10)
+            for i in range(anchor - 1, max(start - 3, 0) - 1, -1):
+                if i < start and (_has_date(lines[i]) or BULLET_RE.match(lines[i])):
+                    break
+                if INSTITUTION_RE.search(lines[i]) and not DEGREE_RE.search(lines[i]):
+                    return min(start, i)
+        return start
 
     entries: list[list[str]] = []
     for ai, anchor in enumerate(anchors):
@@ -819,7 +848,7 @@ def _school_on_date_line(lines: list[str]) -> bool:
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
-    entries = _split_entries(text)
+    entries = _split_entries(text, school_first=True)
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the
     # school's own name was lost (a real resume, 2026-11-12).

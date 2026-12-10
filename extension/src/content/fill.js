@@ -199,6 +199,10 @@
 
   /** What to type to search a list for `value`: the whole of it, then for a place its city alone. */
   function searchesFor(key, value) {
+    // A state saved as its code ("NC") is searched by its name too: a list
+    // that filters as you type finds nothing for "NC" (persona run, 2026-12-10).
+    const name = key === "state" && options.STATES[String(value).toLowerCase()];
+    if (name) return [name.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bOf\b/, "of"), value];
     const out = [value];
     if ((key === "location" || key === "city") && value.includes(",")) {
       const city = value.split(",")[0].trim();
