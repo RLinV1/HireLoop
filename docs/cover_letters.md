@@ -1,8 +1,9 @@
 # Cover letters
 
 HireLoop's core scope includes storing resumes and tailored cover letters. This
-file says what is built and what is planned. Code: `backend/app/routers/pasted_answers.py`
-(`GET /applicants/{id}/cover-letters`),
+file says what is built and what is planned. Code: `backend/app/routers/cover_letters.py`
+(the library, `/applicants/{id}/letters`), `backend/app/routers/pasted_answers.py`
+(`GET /applicants/{id}/cover-letters`, the written answers that are letters),
 `frontend/src/app/(seeker)/cover-letters/`.
 
 ## Built
@@ -32,37 +33,94 @@ file says what is built and what is planned. Code: `backend/app/routers/pasted_a
   `type` is the question type. A pasted answer has no plan, so its type is
   `question_types.classify(label)` at read time. Neither is a column, so the
   type is read per row in Python (`written.cover_letters`).
-- **There are no letter files.** `student_documents` keeps one file per kind per
-  user, and its only kind is `transcript`. The extension leaves a form's cover
-  letter file field for the user.
+- **Letter files are in the library**, not in `student_documents` (one file per
+  kind per user, only `transcript`). See "Built: the cover-letter library".
+
+## Built: the cover-letter library
+
+The backend part is built (migration `d5a8f2c1e703`, table `cover_letters`).
+The frontend and extension parts are built against the contract below.
+
+- **One table, `cover_letters`**, holds every letter the user keeps: `source`
+  is `upload` (a file), `own` (typed or pasted), `ollama` (the stack's local
+  model wrote it) or `claude` (the user's own Claude wrote it over MCP).
+  `status` is `ready`, `pending` (waiting for Claude) or `failed` (with
+  `error`). `job_id` links a posting (none for a general letter). At most one
+  letter per user is `is_default`. RLS on, no policies. Code:
+  `backend/app/routers/cover_letters.py`, `services/cover_letters.py`
+  (upload reading, hash, downloads, the prompt), `services/letter_writer.py`
+  (generate, pending, Claude's save), `queries/cover_letters.py`.
+- **Upload.** `POST /applicants/{id}/letters/upload` takes PDF, DOCX or TXT
+  under 5 MB, reads its text on the server (pypdf, python-docx), and keeps the
+  file in the `Resume` bucket under `<applicant_id>/cover-letters/<uuid><ext>`
+  (so Delete Account removes it). The same text twice is 409 (`text_hash`, the
+  resume rule; a PDF with no text layer is matched by file hash). At most 20
+  uploads (409); typed, written and Claude's letters do not count.
+- **Write one inside HireLoop.** `POST .../letters/generate` (and the
+  extension's `POST /autofill/cover-letter`). The writer is the user's
+  Settings > AI Models choice, or the body's `writer`:
+  - `local`: the stack's model (`get_large_llm`, the same path as `/autofill/draft`)
+    writes now from the experience bank, the posting and the `cover-letter` type
+    guide's order and rules. Counted as one `cover_letter` AI use, only when the
+    model answers (`AI_COVER_LETTER_CAP`, default 5 a day; `AI_COVER_LETTER_SHARE`,
+    default 0.1). 429 at the cap, 502 with a readable message when the model is
+    down (no row kept). The model sees placeholders for private details; the
+    saved letter has the real ones put back.
+  - `claude`: a `claude_requests` row (no questions, `wants_cover_letter`) and a
+    `pending` letter linked by `claude_request_id`. The user's Claude finds it with
+    `get_pending_questions`; `save_cover_letter` fills the letter. A pending
+    letter whose request was taken back or passed a day shows `failed`.
+- **`save_cover_letter` also saves to the library.** One letter per request: it
+  fills the pending row, or makes a new `claude` letter for a form sent with Ask
+  Claude (linked to the listed posting at that page address when there is one).
+- **Edit.** `PATCH .../letters/{id}` renames, edits the text (sets `edited`),
+  links or unlinks a job, and sets the default (clearing the user's others).
+  A letter not `ready` takes no text edit and cannot be the default.
+- **Download.** `GET .../letters/{id}/download?format=txt|docx|pdf|original`.
+  DOCX is one plain page (python-docx). PDF is the letter set in Jake's
+  template through the resume renderer's Tectonic (`services/resume_render`);
+  without the Tectonic binary the answer is 501 with a clear message.
+  `original` is the uploaded file as it was (uploads only; 404 otherwise).
+- **The extension.** `GET /autofill/cover-letter?page_url=&company=&title=&job_id=`
+  answers `{letter, match}`: a ready letter for the job (posting id, else page
+  address, else same company and title ignoring case; `match: "job"`), else the
+  default letter (`"default"`), else null. `GET /autofill/cover-letter/{id}/file?format=pdf|docx|txt`
+  gives the bytes for a file field.
+
+### The contract (shared by the three parts)
+
+`Letter` is `{id, name, source, status, error, text, job_id, company, title,
+page_url, filename, has_file, is_default, edited, created_at, updated_at,
+job: {id, company, title, url, logo_url} | null}`. Routes are in the router's
+docstring (`backend/app/routers/cover_letters.py`).
+
+Two small limits of the first version: the `claude` writer ignores
+`base_letter_id` and `notes` (a Claude request carries only the posting), and
+the local model's list of missing facts is not returned (a model that can write
+nothing is a 502 that names what it needs).
 
 ## Planned
 
-Each step works without the next.
-
-1. **Upload your own.** A `cover_letters` table: `id`, `applicant_id`, `name`,
-   `storage_path` (in the `Resume` bucket under
-   `<applicant_id>/cover-letters/<uuid><ext>`), extracted `text` for search and
-   preview, a `text_hash` to refuse the same file twice as resumes do,
-   timestamps. RLS on with no policies. The `Resume` bucket is already in
-   `ACCOUNT_BUCKETS`, so Delete Account removes the files. The tab gains Upload,
-   Rename, Download and Delete, and a Type filter (Uploaded, Written by
-   HireLoop).
-2. **Record which letter went with each application.**
+1. **Record which letter went with each application.**
    `job_applications.sent_cover_letter_id`, nullable, as `sent_resume_id` is for
    resumes, set when the user marks an application applied or when a batch tab's
    letter is submitted. The Tracker and the application's page show it beside the
-   sent resume. The extension could attach an uploaded letter to a file field.
-3. **Write one inside HireLoop.** A Write Cover Letter action on a job's page,
-   through the same guide and checks as the connector's. It would be a model call
-   counted under a new `AI_*` limit like Tailor's.
+   sent resume.
 
-## Open questions
+## Decisions
 
-1. Who writes in step 3: the configured model, only the user's Claude, or both?
-2. May a user edit a written letter in the tab? An edit would clear the plan and
-   claim check, as Written Answers does.
-3. May a user keep a general letter tied to no job?
-4. What is a written letter's download format: PDF in Jake's typeface (a small
-   LaTeX template beside `jakes.tex`), plain DOCX, or both?
-5. How many uploaded letters per user? Resumes allow 5.
+These were open; they are answered.
+
+1. **Who writes:** both. The user's writer setting (Settings > AI Models,
+   `ai_preferences.writer`) picks: `local` is the stack's local model, writing
+   now; `claude` is a pending request the user's own Claude fills over MCP. No
+   API keys anywhere.
+2. **Edits:** allowed. Editing a written letter sets `edited`. (The written
+   *answers* page still clears its plan and claim check on edit; the library
+   keeps no plan.)
+3. **General letters:** allowed (`job_id` null), and one may be the default,
+   used when no letter exists for a job.
+4. **Download formats:** TXT, DOCX, PDF and the original upload. PDF reuses the
+   resume renderer's Tectonic with Jake's template, not a separate letter
+   template.
+5. **Uploaded letters per user:** 20 (resumes allow 5).

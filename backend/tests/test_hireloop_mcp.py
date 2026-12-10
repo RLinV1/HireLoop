@@ -293,3 +293,36 @@ async def test_consent_labels_a_name_not_from_claude(running, database, monkeypa
     assert await shown("cn-a", "https://claude.ai/api/mcp/auth_callback") == ("Claude", "claude.ai")
     name, host = await shown("cn-b", "http://localhost:1/callback")
     assert name == "Claude (name chosen by the app)" and host == "localhost"
+
+
+async def test_claudes_cover_letter_also_lands_in_the_library(running, applicant, database):
+    """`save_cover_letter` fills a pending library letter (made from the Letters
+    page with the Claude writer), and gives a form sent with Ask Claude its own
+    row. One row per request; saved again, the row is replaced."""
+    token = await _token(applicant)
+    _signed_in_as(applicant)
+    async with _api() as api:
+        pending = (await api.post(f"/applicants/{applicant}/letters/generate", json={
+            "posting": "We build things", "company": "Hooli", "title": "SWE", "writer": "claude"})).json()
+    assert pending["status"] == "pending"
+
+    # A letter-only request: no questions, a letter wanted.
+    forms = (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"]
+    assert [(f["questions"], f["wants_cover_letter"], f["company"]) for f in forms] == [([], True, "Hooli")]
+    request_id = forms[0]["request_id"]
+
+    saved = await _tool(token, "save_cover_letter", {"request_id": request_id, "cover_letter": "Dear Hooli, I build things."})
+    assert not saved.get("isError")
+    assert (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"] == []
+    await _tool(token, "save_cover_letter", {"request_id": request_id, "cover_letter": "Second try."})
+
+    asked = await _ask(applicant, cover_letter=True)
+    await _tool(token, "save_cover_letter", {"request_id": asked, "cover_letter": "For Initech."})
+
+    _signed_in_as(applicant)
+    async with _api() as api:
+        library = {x["text"]: x for x in (await api.get(f"/applicants/{applicant}/letters")).json()}
+    assert set(library) == {"Second try.", "For Initech."}
+    assert library["Second try."]["id"] == pending["id"]
+    assert (library["Second try."]["status"], library["Second try."]["source"]) == ("ready", "claude")
+    assert (library["For Initech."]["company"], library["For Initech."]["title"]) == ("Initech", "Backend Intern")

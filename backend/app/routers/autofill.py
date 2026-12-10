@@ -45,16 +45,41 @@ POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
                                other model call, so a draft may hold
                                placeholders, listed in `placeholders`.
 
+GET  /autofill/cover-letter    ?page_url=&company=&title=&job_id= -> {"letter",
+                               "match"}: the newest ready letter for this job
+                               (by posting id, else page address, else the
+                               same company and title, ignoring case; match
+                               "job"), else the applicant's default letter
+                               (match "default"), else {"letter": null,
+                               "match": null}. Reads only.
+POST /autofill/cover-letter    GenerateIn -> Letter (routers/cover_letters.py,
+                               POST .../letters/generate for this applicant):
+                               the local model writes one now (an `ollama`
+                               letter, one `cover_letter` AI use), or the
+                               applicant's Claude gets a pending one.
+GET  /autofill/cover-letter/{id}/file  ?format=pdf|docx|txt -> the letter's
+                               bytes, for a form's file field (the page is
+                               never sent a path, only these bytes).
+
 Tracking an application uses POST /jobs/added-by-link with "track_only":
 true (routers/applications.py); this router adds no write of its own.
 """
 
 import logging
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.identity import placeholders_in
 from workit_scout.llm import LLM, ScoutUnavailable
@@ -63,8 +88,10 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import get_current_account
 from app.models.profiles import Applicant_Profile
+from app.queries import cover_letters as letter_queries
 from app.queries.autofill import default_upload_id, uploads_newest_first
 from app.queries.autofill_answers import fetch_bank
+from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.autofill import (
     DraftReading,
@@ -78,8 +105,10 @@ from app.schemas.autofill import (
     RefreshSignIn,
 )
 from app.schemas.autofill_answers import answers_from_bank
+from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
 from app.services import autofill as helper
+from app.services import letter_writer
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.identity import load_identity
@@ -282,3 +311,49 @@ async def draft(
         placeholders=placeholders_in(answer),
         uses_left=left - 1,
     )
+
+
+@router.get("/cover-letter", response_model=Match)
+async def find_cover_letter(
+    page_url: str | None = Query(None, max_length=2000),
+    company: str | None = Query(None, max_length=300),
+    title: str | None = Query(None, max_length=300),
+    job_id: uuid.UUID | None = None,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> Match:
+    """The letter a form's file field should get: this job's, else the default."""
+    applicant_id = _applicant(account)
+    found = await letter_queries.for_job(
+        session, applicant_id, job_id=job_id, page_url=page_url, company=company, title=title)
+    kind = "job"
+    if found is None:
+        found, kind = await letter_queries.default_letter(session, applicant_id), "default"
+    if found is None:
+        return Match(letter=None, match=None)
+    return Match(letter=await letter_writer.view(session, found), match=kind)
+
+
+@router.post("/cover-letter", response_model=Letter)
+async def write_cover_letter(
+    body: GenerateIn,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    llm: LLM = Depends(get_large_llm),
+    session: AsyncSession = Depends(get_session),
+) -> Letter:
+    _applicant(account)
+    return await generated(session, account, body, llm)
+
+
+@router.get("/cover-letter/{letter_id}/file")
+async def cover_letter_file(
+    letter_id: uuid.UUID,
+    format: Literal["pdf", "docx", "txt"] = Query("pdf"),
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    applicant_id = _applicant(account)
+    letter = await letter_queries.get_letter(session, applicant_id, letter_id)
+    if letter is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cover letter not found")
+    return await letter_file(session, letter, format)
