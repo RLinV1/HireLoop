@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><title>Application</title></head>
+<body>
+<!-- The form inside iframe-host.html's frames. -->
+<form id="frame-form" action="/submit" method="post">
+  <label for="ff-first">First name *</label><input id="ff-first" name="first" required>
+  <label for="ff-last">Last name *</label><input id="ff-last" name="last" required>
+  <label for="ff-email">Email *</label><input id="ff-email" name="email" type="email" required>
+  <label for="ff-resume">Resume *</label><input id="ff-resume" name="resume" type="file" required>
+  <label for="ff-sponsor">Will you require sponsorship? *</label>
+  <select id="ff-sponsor" name="sponsor" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+  <button type="submit">Submit</button>
+</form>
+</body></html>

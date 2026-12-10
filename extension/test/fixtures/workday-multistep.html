@@ -1,0 +1,192 @@
+<!doctype html>
+<html><head><title>Initech Careers - Apply</title>
+<style>body{font:14px sans-serif;max-width:760px;margin:20px auto}[data-automation-id^="formField"]{margin:8px 0}.err{color:#b91c1c}ul[role=listbox]{border:1px solid #888;background:#fff;list-style:none;padding:0;margin:0;position:absolute;z-index:10}li[role=option]{padding:4px 8px;cursor:pointer}</style>
+</head>
+<body>
+<!-- A multi-step application in the style of Workday: one step on screen at a
+     time, automation ids on wrappers, dropdowns that are listbox buttons
+     whose options open in a popup at the end of the page, dates as month
+     and year spin buttons, disability answers as separate checkboxes. Save
+     and Continue checks the step's required fields and moves on; the
+     applicant presses it, never the helper. -->
+<div data-automation-id="applyFlowPage">
+  <h2 data-automation-id="jobPostingHeader">Senior Data Analyst</h2>
+  <ol data-automation-id="progressBar"><li>My Information</li><li>My Experience</li><li>Application Questions</li><li>Voluntary Disclosures</li><li>Self Identify</li><li>Review</li></ol>
+  <h3 id="step-title" data-automation-id="pageHeader"></h3>
+  <div id="step"></div>
+  <p id="errors" class="err" role="alert"></p>
+  <button type="button" data-automation-id="bottom-navigation-back-button" id="back">Back</button>
+  <button type="button" data-automation-id="bottom-navigation-next-button" id="next">Save and Continue</button>
+</div>
+<script>
+(function () {
+  var values = {};               // what the "server" would get, per field id
+  window.__workday = { values: values, step: 0, submitted: false };
+  var STEPS = [
+    ["My Information", [
+      { id: "source", type: "text", label: "How Did You Hear About Us?", required: true, auto: "formField-sourcePrompt" },
+      { id: "prevWorker", type: "radio", label: "Have you previously worked for Initech?", options: ["Yes", "No"], required: true },
+      { id: "country", type: "listbox", label: "Country", options: ["Canada", "United States of America"], required: true, value: "United States of America" },
+      { id: "legalNameSection_firstName", type: "text", label: "Given Name(s)", required: true },
+      { id: "legalNameSection_lastName", type: "text", label: "Family Name", required: true },
+      { id: "addressSection_addressLine1", type: "text", label: "Address Line 1", required: true },
+      { id: "addressSection_city", type: "text", label: "City", required: true },
+      { id: "addressSection_countryRegion", type: "listbox", label: "State", options: ["Alabama", "California", "New York", "Texas"], required: true },
+      { id: "addressSection_postalCode", type: "text", label: "Postal Code", required: true },
+      { id: "email", type: "text", label: "Email Address", required: false },
+      { id: "phone-device-type", type: "listbox", label: "Phone Device Type", options: ["Home", "Mobile", "Work"], required: true },
+      { id: "country-phone-code", type: "listbox", label: "Country Phone Code", options: ["Canada (+1)", "United States of America (+1)"], required: true, value: "United States of America (+1)" },
+      { id: "phone-number", type: "text", label: "Phone Number", required: true },
+    ]],
+    ["My Experience", [
+      { id: "jobTitle", type: "text", label: "Job Title", required: true, section: "Work Experience 1" },
+      { id: "companyName", type: "text", label: "Company", required: true },
+      { id: "currentlyWorkHere", type: "checkbox", label: "I currently work here" },
+      { id: "startDate", type: "date", label: "From", required: true },
+      { id: "roleDescription", type: "textarea", label: "Role Description" },
+      { id: "schoolName", type: "text", label: "School or University", required: true, section: "Education 1" },
+      { id: "degree", type: "listbox", label: "Degree", options: ["High School Diploma", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "MBA", "Doctorate"], required: true },
+      { id: "fieldOfStudy", type: "text", label: "Field of Study" },
+      { id: "gradeAverage", type: "text", label: "Overall Result (GPA)" },
+      { id: "file-upload-input-ref", type: "file", label: "Resume/CV", required: true, section: "Resume/CV" },
+      { id: "linkedinQuestion", type: "text", label: "LinkedIn", section: "Websites" },
+    ]],
+    ["Application Questions", [
+      { id: "q-auth", type: "listbox", label: "Are you legally authorized to work in the country in which this job is located?", options: ["Yes", "No"], required: true },
+      { id: "q-sponsor", type: "listbox", label: "Will you now or in the future require sponsorship for employment visa status?", options: ["Yes", "No"], required: true },
+      { id: "q-age", type: "listbox", label: "Are you at least 18 years of age?", options: ["Yes", "No"], required: true },
+      { id: "q-former", type: "listbox", label: "Have you ever been employed by Initech or any of its subsidiaries?", options: ["Yes", "No"], required: true },
+      { id: "q-salary", type: "textarea", label: "What are your salary expectations?", required: true },
+    ]],
+    ["Voluntary Disclosures", [
+      { id: "ethnicityDropdown", type: "listbox", label: "Please select the ethnicity which most accurately describes how you identify yourself", options: ["American Indian or Alaska Native (Not Hispanic or Latino) (United States of America)", "Asian (Not Hispanic or Latino) (United States of America)", "Black or African American (Not Hispanic or Latino) (United States of America)", "Hispanic or Latino (United States of America)", "White (Not Hispanic or Latino) (United States of America)", "Two or More Races (Not Hispanic or Latino) (United States of America)", "I do not wish to answer. (United States of America)"], required: true },
+      { id: "gender", type: "listbox", label: "Gender", options: ["Female", "Male", "I do not wish to answer"], required: true },
+      { id: "veteranStatus", type: "listbox", label: "Veteran Status", options: ["I am not a veteran", "I identify as one or more of the classifications of protected veteran", "I am a veteran but not a protected veteran", "I do not wish to self-identify"], required: true },
+      { id: "agreementCheckbox", type: "checkbox", label: "Yes, I have read and consent to the terms and conditions", required: true },
+    ]],
+    ["Self Identify", [
+      { id: "selfId-name", type: "text", label: "Name", required: true },
+      { id: "selfId-date", type: "date3", label: "Date", required: true },
+      { id: "disability-yes", type: "checkbox", label: "Yes, I have a disability, or have had one in the past", section: "Please check one of the boxes below:" },
+      { id: "disability-no", type: "checkbox", label: "No, I do not have a disability and have not had one in the past" },
+      { id: "disability-decline", type: "checkbox", label: "I do not want to answer" },
+    ]],
+    ["Review", []],
+  ];
+
+  function el(tag, attrs, html) {
+    var n = document.createElement(tag);
+    for (var k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+  function closePopups() { document.querySelectorAll("[data-automation-id=popup]").forEach(function (p) { p.remove(); }); }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePopups(); });
+
+  function field(f) {
+    var wrap = el("div", { "data-automation-id": f.auto || "formField-" + f.id });
+    var star = f.required ? "*" : "";
+    var lid = f.id + "-label";
+    if (f.section) wrap.appendChild(el("h4", {}, f.section));
+    if (f.type === "text" || f.type === "textarea") {
+      wrap.appendChild(el("label", { id: lid, for: f.id }, f.label + star));
+      var input = el(f.type === "text" ? "input" : "textarea", { id: f.id, "data-automation-id": f.id, "aria-required": f.required ? "true" : "false" });
+      if (f.type === "text") input.type = "text";
+      input.value = values[f.id] || "";
+      input.addEventListener("change", function () { values[f.id] = input.value; });
+      input.addEventListener("blur", function () { values[f.id] = input.value; });
+      wrap.appendChild(input);
+    } else if (f.type === "radio") {
+      var fs = el("fieldset", {});
+      fs.appendChild(el("legend", {}, f.label + star));
+      f.options.forEach(function (o, i) {
+        var r = el("input", { type: "radio", id: f.id + i, name: f.id, value: o });
+        r.addEventListener("change", function () { values[f.id] = o; });
+        fs.appendChild(r);
+        fs.appendChild(el("label", { for: f.id + i }, o));
+      });
+      wrap.appendChild(fs);
+    } else if (f.type === "listbox") {
+      wrap.appendChild(el("label", { id: lid, for: f.id }, f.label + star));
+      if (f.value && !values[f.id]) values[f.id] = f.value;
+      var btn = el("button", { type: "button", id: f.id, "aria-haspopup": "listbox", "aria-labelledby": lid + " " + f.id, "data-automation-id": f.id }, values[f.id] || "Select One");
+      btn.addEventListener("click", function () {
+        closePopups();
+        var list = el("ul", { role: "listbox", "data-automation-id": "popup", id: f.id + "-popup" });
+        f.options.forEach(function (o) {
+          var li = el("li", { role: "option", "aria-selected": String(values[f.id] === o) });
+          li.appendChild(el("div", {}, o));
+          li.addEventListener("click", function () { values[f.id] = o; btn.textContent = o; closePopups(); });
+          list.appendChild(li);
+        });
+        btn.setAttribute("aria-controls", list.id);
+        document.body.appendChild(list);
+      });
+      wrap.appendChild(btn);
+    } else if (f.type === "checkbox") {
+      var c = el("input", { type: "checkbox", id: f.id, "data-automation-id": f.id });
+      c.checked = Boolean(values[f.id]);
+      c.addEventListener("change", function () { values[f.id] = c.checked; });
+      wrap.appendChild(c);
+      wrap.appendChild(el("label", { for: f.id }, f.label + star));
+    } else if (f.type === "date" || f.type === "date3") {
+      wrap.appendChild(el("label", { id: lid }, f.label + star));
+      var group = el("div", { role: "group", "aria-labelledby": lid });
+      var parts = f.type === "date" ? [["Month", "MM"], ["Year", "YYYY"]] : [["Month", "MM"], ["Day", "DD"], ["Year", "YYYY"]];
+      parts.forEach(function (p) {
+        var s = el("input", { type: "text", role: "spinbutton", "aria-label": p[0], placeholder: p[1], id: f.id + "-" + p[0], "data-automation-id": "dateSection" + p[0] + "-input" });
+        s.value = values[s.id] || "";
+        s.addEventListener("change", function () { values[s.id] = s.value; values[f.id] = parts.map(function (q) { return values[f.id + "-" + q[0]] || ""; }).join("/"); });
+        group.appendChild(s);
+      });
+      wrap.appendChild(group);
+    } else if (f.type === "file") {
+      var drop = el("div", { "data-automation-id": "file-upload-drop-zone" });
+      drop.appendChild(el("label", { for: f.id }, f.label + star));
+      var file = el("input", { type: "file", id: f.id, "data-automation-id": "file-upload-input-ref", style: "display:none" });
+      file.addEventListener("change", function () { values[f.id] = file.files.length ? file.files[0].name : ""; });
+      drop.appendChild(file);
+      drop.appendChild(el("button", { type: "button", "data-automation-id": "select-files" }, "Select files"));
+      wrap.appendChild(drop);
+    }
+    return wrap;
+  }
+
+  function render() {
+    closePopups();
+    var s = STEPS[window.__workday.step];
+    document.getElementById("step-title").textContent = s[0];
+    var box = document.getElementById("step");
+    box.innerHTML = "";
+    s[1].forEach(function (f) { box.appendChild(field(f)); });
+    document.getElementById("next").textContent = window.__workday.step === STEPS.length - 1 ? "Submit" : "Save and Continue";
+    document.getElementById("errors").textContent = "";
+  }
+
+  function missing() {
+    return STEPS[window.__workday.step][1].filter(function (f) {
+      if (!f.required) return false;
+      var v = values[f.id];
+      if (f.type === "date") return !(values[f.id + "-Month"] && values[f.id + "-Year"]);
+      if (f.type === "date3") return !(values[f.id + "-Month"] && values[f.id + "-Day"] && values[f.id + "-Year"]);
+      return !v;
+    }).map(function (f) { return f.label; });
+  }
+
+  document.getElementById("next").addEventListener("click", function () {
+    var m = missing();
+    if (m.length) { document.getElementById("errors").textContent = "Errors: " + m.join(", "); return; }
+    if (window.__workday.step === STEPS.length - 1) { window.__workday.submitted = true; return; }
+    window.__workday.step++;
+    history.pushState({ step: window.__workday.step }, "", "?step=" + window.__workday.step);
+    render();
+  });
+  document.getElementById("back").addEventListener("click", function () {
+    if (window.__workday.step === 0) return;
+    window.__workday.step--;
+    render();
+  });
+  render();
+})();
+</script>
+</body></html>

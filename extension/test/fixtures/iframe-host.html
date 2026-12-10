@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><title>Careers at Hooli - Site Reliability Engineer</title>
+<meta property="og:site_name" content="Hooli"></head>
+<body>
+<!-- A company's careers page that embeds its application form in frames:
+     one from the same site (the helper may fill it) and one from another
+     site, as an embedded job board would be (the helper can't enter it
+     without that site's permission; the test serves it from another host).
+     The page itself has one field of its own: a newsletter email. -->
+<h1>Site Reliability Engineer</h1>
+<p>Join Hooli's infrastructure team.</p>
+<label for="news">Email me new jobs</label><input id="news" type="email" name="newsletter_email">
+<iframe id="same" src="iframe-form.html" width="700" height="420" title="Application form"></iframe>
+<iframe id="cross" src="CROSS_ORIGIN/iframe-form.html?embed=job-boards.greenhouse.io" width="700" height="420" title="Embedded job board"></iframe>
+</body></html>
