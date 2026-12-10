@@ -1,0 +1,73 @@
+{
+ "file": "02_nurse_career_change.pdf",
+ "layout": "html_gdocs",
+ "person": {
+  "name": "Elena Petrova",
+  "email": "elena.petrova@example.com",
+  "phone": "555-310-8821",
+  "location": "Columbus, OH",
+  "linkedin": "linkedin.com/in/elenapetrova-rn",
+  "github": null,
+  "portfolio": "elenapetrova.example.com",
+  "links": [
+   "linkedin.com/in/elenapetrova-rn",
+   "elenapetrova.example.com"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Clinical Informatics Nurse",
+   "organization": "Riverside Methodist Hospital",
+   "location": "Columbus, OH",
+   "start": "2023-01",
+   "end": "present",
+   "bullets": [
+    "Trained 140 nurses on the Epic medication workflow during the 2023 upgrade",
+    "Wrote SQL reports that cut missed vitals documentation by 35%"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Registered Nurse",
+   "organization": "Mount Carmel East",
+   "location": "Columbus, OH",
+   "start": "2018-06",
+   "end": "2022-12",
+   "bullets": [
+    "Cared for 5 to 6 patients a shift on a 32-bed medical-surgical unit",
+    "Served as charge nurse two shifts a week"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "The Ohio State University",
+   "location": "Columbus, OH",
+   "degree": "Master of Science",
+   "field_of_study": "Health Informatics",
+   "start": "2024-08",
+   "end": "2027-05",
+   "expected": true
+  },
+  {
+   "section": "education",
+   "title": "Ohio University",
+   "location": "Athens, OH",
+   "degree": "Bachelor of Science",
+   "field_of_study": "Nursing",
+   "start": "2014-08",
+   "end": "2018-05"
+  },
+  {
+   "section": "certifications",
+   "title": "Epic Inpatient Clinical Documentation",
+   "issuer": "Epic Systems"
+  }
+ ],
+ "skills": [
+  "SQL",
+  "Tableau",
+  "Epic",
+  "Excel"
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "file": "05_marketing_manager.docx",
+ "layout": "docx_header",
+ "person": {
+  "name": "Hannah Kim",
+  "email": "hannah.kim@example.com",
+  "phone": "(555) 212-7788",
+  "location": "Brooklyn, NY",
+  "linkedin": "linkedin.com/in/hannahkim-marketing",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/hannahkim-marketing"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Marketing Manager",
+   "organization": "Bloom & Co.",
+   "location": "New York, NY",
+   "start": "2021-04",
+   "end": "present",
+   "bullets": [
+    "Grew email revenue 48% in a year by rebuilding lifecycle campaigns in HubSpot",
+    "Managed a $1.2M paid social budget across Meta and TikTok"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Marketing Associate",
+   "organization": "Greenleaf Foods",
+   "location": "Hoboken, NJ",
+   "start": "2018-08",
+   "end": "2021-03",
+   "bullets": [
+    "Ran 40 product launches with sales and design teams"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "New York University",
+   "location": "New York, NY",
+   "degree": "Bachelor of Arts",
+   "field_of_study": "Communications",
+   "start": "2014-09",
+   "end": "2018-05"
+  },
+  {
+   "section": "certifications",
+   "title": "Google Ads Search Certification",
+   "issuer": "Google"
+  }
+ ],
+ "skills": [
+  "HubSpot",
+  "Google Analytics",
+  "SEO",
+  "Figma",
+  "Excel"
+ ]
+}

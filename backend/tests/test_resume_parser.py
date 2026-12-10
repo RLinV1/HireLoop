@@ -192,6 +192,48 @@ EXPECTED = {
         "projects": ["Robotics Club - Software Lead"],
         "skill_count": 10,
     },
+    # Google Docs: "Title, Company — City, ST" over a dates line, bullets with no marker or full stop
+    "google_docs_title_comma_company.txt": {
+        "education": [
+            ('The Ohio State University', 'Master of Science', 'Health Informatics', None, '2027-05-01'),
+            ('Ohio University', 'Bachelor of Science', 'Nursing', None, '2018-05-01'),
+        ],
+        "experience": [
+            ('Riverside Methodist Hospital', 'Clinical Informatics Nurse', 'Columbus, OH', '2023-01-01', None, 2),
+            ('Mount Carmel East', 'Registered Nurse', 'Columbus, OH', '2018-06-01', '2022-12-01', 2),
+        ],
+        "projects": [],
+        "skill_count": 4,
+    },
+    # Word table, one cell a line: Title / Company / Location / Dates
+    "word_table_cells.txt": {
+        "education": [
+            ('Arizona State University', 'Bachelor of Science', 'Mechanical Engineering', 3.52, '2019-05-01'),
+        ],
+        "experience": [
+            ('Desert Sun Solar', 'Mechanical Engineer II', 'Phoenix, AZ', '2022-01-01', None, 2),
+            ('Honeywell Aerospace', 'Mechanical Engineer', 'Tempe, AZ', '2019-06-01', '2021-12-01', 1),
+        ],
+        "projects": [],
+        "skill_count": 5,
+    },
+    # Jake's layout printed by Chrome: "Title  Dates" / "Company  Location", no bullet glyphs.
+    # A company line with no place, in a section with no bullet glyphs, is still read as a
+    # bullet (the leadership entry): nothing tells it apart from one.
+    "title_dates_then_company.txt": {
+        "education": [
+            ('North Carolina State University', 'B.S.', 'Computer Science', 3.71, '2027-05-01'),
+        ],
+        "experience": [
+            ('SAS Institute', 'Software Engineering Intern', 'Cary, NC', '2025-05-01', '2025-08-01', 2),
+            ('NC State Computer Science', 'Undergraduate Teaching Assistant', 'Raleigh, NC', '2024-01-01', '2025-05-01', 1),
+        ],
+        "leadership": [
+            ('President', 'President', None, '2024-08-01', None, 2),
+        ],
+        "projects": ['WolfBus'],
+        "skill_count": 6,
+    },
 }
 
 
@@ -760,3 +802,42 @@ def test_a_date_given_as_a_year_alone_is_marked():
 def test_a_date_with_its_month_is_not_marked():
     parsed = parse_resume("EXPERIENCE\nAcme Analytics  May 2024 – Aug 2024\nData Analyst\n• Cleaned rows\n")
     assert parsed.experience[0].year_only == []
+
+
+def test_a_start_before_an_expected_end_is_kept():
+    parsed = parse_resume("EDUCATION\nNorth Carolina State University  Raleigh, NC\n"
+                          "B.S. in Computer Science  Aug 2023 – Expected May 2027\n")
+    school = parsed.education[0]
+    assert (_iso(school.start_date), _iso(school.end_date)) == ("2023-08-01", "2027-05-01")
+    assert school.institution == "North Carolina State University"
+
+
+def test_a_schools_place_after_a_comma_leaves_no_comma_on_its_name():
+    parsed = parse_resume("EDUCATION\nNew York University, New York, NY  Sep 2014 – May 2018\n"
+                          "Bachelor of Arts in Communications\n")
+    assert (parsed.education[0].institution, parsed.education[0].location) == ("New York University", "New York, NY")
+
+
+def test_a_place_on_its_own_line_under_a_company_and_title_is_the_location():
+    parsed = parse_resume("EXPERIENCE\nRoosevelt High School | Science Teacher | Aug 2016 – Jun 2024\nPortland, OR\n"
+                          "• Taught chemistry and physics to 150 students a year\n")
+    job = parsed.experience[0]
+    assert (job.company_name, job.title, job.location) == ("Roosevelt High School", "Science Teacher", "Portland, OR")
+    assert job.description == "Taught chemistry and physics to 150 students a year"
+
+
+def test_a_certifications_issuer_is_after_its_last_dash():
+    parsed = parse_resume("CERTIFICATIONS\nAWS Certified Solutions Architect – Professional – Amazon Web Services\n")
+    cert = parsed.certifications[0]
+    assert (cert.cert_name, cert.issuer) == ("AWS Certified Solutions Architect – Professional", "Amazon Web Services")
+
+
+def test_unmarked_bullets_split_at_a_capital_but_not_mid_phrase():
+    parsed = parse_resume("EXPERIENCE\nAcme Robotics\nEngineer  Jan 2024 – Present\n"
+                          "Built a scheduler that charges 40 robots\nCut idle time by 18% with the fleet team and\n"
+                          "Kafka streams\nWrote tests\n")
+    assert parsed.experience[0].description.splitlines() == [
+        "Built a scheduler that charges 40 robots",
+        "Cut idle time by 18% with the fleet team and Kafka streams",
+        "Wrote tests",
+    ]

@@ -1,0 +1,24 @@
+EDUCATION
+North Carolina State University  Raleigh, NC
+B.S. in Computer Science, GPA 3.71  Aug 2023 – Expected May 2027
+
+EXPERIENCE
+Software Engineering Intern  May 2025 – Aug 2025
+SAS Institute  Cary, NC
+Added streaming export to a Java reporting service used by 300 customers
+Cut the service's cold start from 40 s to 9 s
+Undergraduate Teaching Assistant  Jan 2024 – May 2025
+NC State Computer Science  Raleigh, NC
+Held office hours for 90 students in Data Structures
+
+PROJECTS
+WolfBus | Kotlin, Firebase
+Built a campus bus tracker app with 2,000 monthly users
+
+LEADERSHIP
+President  Aug 2024 – Present
+National Society of Black Engineers
+Organized a career fair with 25 employers
+
+SKILLS
+Java, Python, Kotlin, Firebase, SQL, Git

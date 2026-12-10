@@ -1,0 +1,24 @@
+SUMMARY
+Registered nurse moving into health informatics, with three years of Epic training and SQL reporting.
+
+EXPERIENCE
+Clinical Informatics Nurse, Riverside Methodist Hospital — Columbus, OH
+January 2023 to Present
+Trained 140 nurses on the Epic medication workflow during the 2023 upgrade
+Wrote SQL reports that cut missed vitals documentation by 35%
+Registered Nurse, Mount Carmel East — Columbus, OH
+June 2018 to December 2022
+Cared for 5 to 6 patients a shift on a 32-bed medical-surgical unit
+Served as charge nurse two shifts a week
+
+EDUCATION
+The Ohio State University  Columbus, OH
+Master of Science in Health Informatics  Aug 2024 – Expected May 2027
+Ohio University  Athens, OH
+Bachelor of Science in Nursing  Aug 2014 – May 2018
+
+CERTIFICATIONS
+Epic Inpatient Clinical Documentation – Epic Systems
+
+SKILLS
+SQL, Tableau, Epic, Excel

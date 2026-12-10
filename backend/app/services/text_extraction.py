@@ -53,8 +53,12 @@ def extract_pdf_text(data: bytes) -> str | None:
     except Exception:
         logger.warning("PDF text extraction failed", exc_info=True)
         return None
-    use_plain = (_median_words_per_line(plain) >= MIN_MEDIAN_WORDS_PER_LINE
-                 and count_sections(plain) > count_sections(layout))
+    # A sidebar of one-word lines (skills, contact details) pulls plain's
+    # median down to 2 although plain is the only mode whose headings stand
+    # on lines of their own: two more headings than layout win there too.
+    # Real fragmented text sits at 1 word a line (persona set, 2026-12-10).
+    median, gained = _median_words_per_line(plain), count_sections(plain) - count_sections(layout)
+    use_plain = gained > 0 and (median >= MIN_MEDIAN_WORDS_PER_LINE or (median >= 2 and gained >= 2))
     return repair_codes(plain if use_plain else layout) or None
 
 
@@ -185,11 +189,27 @@ def _tidy_lines(text: str) -> str:
 def extract_docx_text(data: bytes) -> str | None:
     from docx import Document
     try:
-        lines = list(_docx_lines(Document(BytesIO(data))))
+        doc = Document(BytesIO(data))
+        lines = list(_docx_lines(doc))
+        lines = [ln for ln in _docx_header_lines(doc) if ln.strip() and ln not in lines] + lines
     except Exception:
         logger.warning("DOCX text extraction failed", exc_info=True)
         return None
     return _tidy_lines("\n".join(lines)) or None
+
+
+def _docx_header_lines(doc) -> list[str]:
+    """The first page's header part. Many Word templates put the name, email
+    and phone there, and python-docx's body holds none of it: an upload then
+    filled no contact details (persona set, 2026-12-10). The first page's
+    own header wins where the document has one."""
+    if not doc.sections:
+        return []
+    section = doc.sections[0]
+    header = section.first_page_header if section.different_first_page_header_footer else section.header
+    if header.is_linked_to_previous and not section.different_first_page_header_footer:
+        return []
+    return list(_docx_lines(header))
 
 
 def _docx_lines(container):
