@@ -18,6 +18,13 @@ FIXTURES = Path(__file__).parent / "fixtures" / "made_set"
 # education: (institution, degree, field_of_study, gpa, start, end, location)
 # awards: (title, issuer, date)
 EXPECTED = {
+    # Word: "Title — Company" over "Place | Dates"
+    "docx_title_dash_company_place_bar.txt": {
+        "experience": [
+            ("Fernway", "Product Design Intern", "Remote", "2026-05-01", "2026-08-01", 2),
+            ("Quillstack", "Backend Engineer Intern", "San Francisco, CA", "2025-05-01", "2025-08-01", 2),
+        ],
+    },
     # Latex: the dash between two dates is lost in extraction ("Aug 2025  Current"),
     # and a project's year follows its tools
     "latex_dates_dash_lost.txt": {

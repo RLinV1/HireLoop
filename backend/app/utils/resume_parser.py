@@ -1068,6 +1068,16 @@ def _join_wrapped_degree(lines: list[str]) -> list[str]:
         # "... in Electrical Engineering" / "and Computer Science": the field's
         # second half opens with a connective
         and_next = bool(field_begun and _DEGREE_WRAP_AND_RE.fullmatch(nxt))
+        # "... in Engineering  Sep 2017 – May 2021" / "Science": a sidebar
+        # column puts the dates on the degree line before the field's wrapped
+        # end, a connective phrase or one last word ending the entry (persona
+        # set, 2026-12-10); the end goes in before the dates
+        dated = re.match(r'(.*?\S)(\s{2,}.*)$', prev) if field_begun and _has_date(prev) else None
+        if (dated and not _has_date(dated.group(1)) and not _has_date(ln)
+                and (_DEGREE_WRAP_AND_RE.fullmatch(nxt)
+                     or (ln is lines[-1] and re.fullmatch(r"[A-Z][a-z]+", nxt)))):
+            out[-1] = f"{dated.group(1)} {nxt}{dated.group(2)}"
+            continue
         if ((and_next or field_begun and _DEGREE_WRAP_NEXT_RE.match(nxt) or dangling and
                 (_DEGREE_WRAP_NEXT_RE.match(nxt) or _DEGREE_WRAP_BAR_RE.match(nxt)))
                 and not re.search(r';|GPA|\|', prev) and not _has_date(prev) and not _has_date(ln)):
@@ -1284,7 +1294,11 @@ def _parse_experience(text: str) -> list[Experience]:
         title_below = bool(next_line
                            and not BULLET_RE.match(next_line)
                            and ROLE_KEYWORDS.search(next_line))
-        date_location, date_rest = _extract_location(_strip_dates(date_line))
+        # "Remote | May 2026 – Aug 2026": a bar between the place and the
+        # dates is no text of its own
+        date_location, date_rest = _extract_location(_strip_dates(date_line).strip().strip("|").strip())
+        if not date_location and re.fullmatch(r'(?i)remote|hybrid', date_rest):
+            date_location, date_rest = date_rest, ""
 
         if not date_rest and date_idx > 0:
             bullet_start = date_idx + 1
@@ -1297,7 +1311,7 @@ def _parse_experience(text: str) -> list[Experience]:
                 date_idx -= 1
                 above_location, above = _extract_location(lines[date_idx - 1].strip())
             two_above = lines[date_idx - 2].strip() if date_idx > 1 else above
-            pair = _split_title_company(above)
+            pair = _split_title_company(above) or _split_dash_title_company(above)
             if (comma := _title_comma_company(lines[date_idx - 1])) and not pair:
                 pair, above_location = comma, _extract_location(lines[date_idx - 1].strip())[0]
             if pair:

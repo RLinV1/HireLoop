@@ -16,6 +16,12 @@ FIXTURES = Path(__file__).parent / "fixtures" / "varied_degrees"
 
 # (institution, degree, field_of_study, gpa, gpa_scale)
 EDUCATION = {
+    # a sidebar column put the dates on the degree line, and the field's
+    # wrapped end ("and Computer Science", a lone "Science") under it
+    "field_wrapped_after_dates.txt": [
+        ("Massachusetts Institute of Technology", "Doctor of Philosophy", "Electrical Engineering and Computer Science", None, None),
+        ("University of Toronto", "Bachelor of Applied Science", "Engineering Science", None, None),
+    ],
     # "(Hons)" belongs to the degree; the honors after the field are no field
     "uk_bsc_hons_wrapped.txt": [("University of Manchester", "BSc (Hons)", "Computer Science", None, None)],
     "uk_ba_hons_same_line.txt": [("University of Leeds", "BA (Hons)", "English Literature", None, None)],

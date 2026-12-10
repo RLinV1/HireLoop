@@ -1,0 +1,13 @@
+Experience
+Product Design Intern — Fernway
+Remote | May 2026 – Aug 2026
+• Ran 12 user interviews and turned findings into three journey maps
+• Designed and tested a new onboarding flow in Figma that raised activation by 7%
+Backend Engineer Intern — Quillstack
+San Francisco, CA | May 2025 – Aug 2025
+• Designed a GraphQL endpoint for invoice search that serves 3,000 requests a minute
+• Cut p95 latency from 900 ms to 240 ms by adding Redis caching to account lookups
+Education
+Northfield College — Northfield, MN
+B.A., Mathematics
+Aug 2023 – Expected May 2027

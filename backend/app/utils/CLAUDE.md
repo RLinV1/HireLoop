@@ -167,7 +167,10 @@ profile's empty fields.
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
-  also works. Remote and Hybrid after a gap are a location.
+  also works. Remote and Hybrid after a gap are a location, and so on a date
+  line ("Remote | May 2026 – Aug 2026": a bar between place and dates is no
+  text). A "Title — Company" line over such a date line splits like
+  `_split_dash_title_company`.
   Without a gap, a two-word city whose first word follows "of" or is in
   capitals keeps that word in the name ("Institute of Technology Cambridge,
   MA", "MIT CSAIL Cambridge, MA").
@@ -262,7 +265,10 @@ text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
 - **A wrapped field is joined** when the line above ends in "and", "of", "&" or
   "for" ("B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10"), or the
   next line opens with "and" ("... in Electrical Engineering" / "and Computer
-  Science"). Ceiling: a one-word wrap ("Engineering" / "Science") is not joined.
+  Science"). When a sidebar column put the dates on the degree line first
+  ("... in Engineering  Sep 2017 – May 2021" / "Science"), the wrapped end goes
+  in before the dates: an "and" phrase, or one capitalized word that is the
+  entry's last line. A one-word wrap anywhere else is not joined.
 - **The field after the degree** in every common form (`DEGREE_FIELD_RE`:
   "B.S. in X", "B.S., X", "B.S. Computer Science"). A date after a degree is no
   field. A specialization (`SPECIALIZATION_RE`), a minor (`MINOR_RE`) and honors
