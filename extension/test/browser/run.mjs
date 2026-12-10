@@ -136,7 +136,8 @@ try {
     await popup.waitForSelector("#ready:not([hidden])", { timeout: 10000 });
     assert.equal(await popup.textContent("#who"), "sam@example.com");
     const stored = await worker.evaluate(() => chrome.storage.local.get(null));
-    assert.equal(stored.refreshToken, "refresh-1");
+    assert.equal(stored.refreshToken, undefined, "the refresh token isn't in storage content scripts can read");
+    assert.equal(await worker.evaluate(() => readSecret("refreshToken")), "refresh-1");
     assert.equal(stored.accessToken, undefined, "the access token is kept in session storage only");
   });
 
@@ -213,6 +214,7 @@ try {
     await popup.waitForSelector("#sign-in:not([hidden])");
     const stored = await worker.evaluate(() => chrome.storage.local.get(null));
     assert.equal(stored.refreshToken, undefined);
+    assert.equal(await worker.evaluate(() => readSecret("refreshToken")), undefined);
     const logout = seen.find((s) => s.url === "/autofill/session/logout");
     assert.ok(logout, "the server is told, so the refresh token is spent");
     assert.equal(logout.auth, "Bearer access-1");

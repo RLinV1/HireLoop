@@ -173,7 +173,8 @@ await check("sign-in: a wrong password is refused, the right one signs in", asyn
   assert.equal(await popup.inputValue("#password"), "", "the password box is emptied");
   const local = await worker.evaluate(() => chrome.storage.local.get(null));
   const session = await worker.evaluate(() => chrome.storage.session.get(null));
-  assert.ok(local.refreshToken, "refresh token kept in local storage");
+  assert.equal(local.refreshToken, undefined, "the refresh token isn't in storage content scripts can read");
+  assert.ok(await worker.evaluate(() => readSecret("refreshToken")), "it is in the extension's own IndexedDB");
   assert.equal(local.accessToken, undefined, "the access token is never in local storage");
   assert.equal(local.password, undefined);
   assert.ok(session.accessToken, "access token in session storage");
@@ -549,11 +550,11 @@ await check("track: the panel's Track button lands the job in the web app's trac
 // ---------- tokens ----------
 
 await check("tokens: an access token the server refuses is refreshed once and the call retried", async () => {
-  const before = await worker.evaluate(() => chrome.storage.local.get("refreshToken"));
+  const before = await worker.evaluate(async () => ({ refreshToken: await readSecret("refreshToken") }));
   await worker.evaluate(() => chrome.storage.session.set({ accessToken: "not-a-real-token", expiresAt: Math.floor(Date.now() / 1000) + 3600 }));
   const data = await worker.evaluate(() => self.handle({ type: "bundle", fresh: true }, { id: chrome.runtime.id, url: "http://127.0.0.1/" }));
   assert.equal(data.applicant_id, seeded.id);
-  const after = await worker.evaluate(() => chrome.storage.local.get("refreshToken"));
+  const after = await worker.evaluate(async () => ({ refreshToken: await readSecret("refreshToken") }));
   assert.notEqual(after.refreshToken, before.refreshToken, "refresh tokens rotate");
 });
 
@@ -581,8 +582,29 @@ await check("tokens: a page can't ask for the popup's actions or read the tokens
   assert.equal(reply, "Not allowed from a page.");
   const leaked = await page.evaluate(() => typeof chrome !== "undefined" && chrome.storage ? "storage visible" : "none");
   assert.equal(leaked, "none", "the page's own scripts see no extension storage");
-  const local = await worker.evaluate(() => chrome.storage.local.get("refreshToken"));
-  assert.ok(local.refreshToken, "still signed in");
+  // What a content script (or a compromised page renderer posing as one) can read.
+  const tabId = await tabOf(page);
+  const seen = await worker.evaluate(async (id) => {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      func: async () => {
+        const local = await chrome.storage.local.get(null);
+        let session;
+        try {
+          session = Object.keys(await chrome.storage.session.get(null));
+        } catch (e) {
+          session = "denied";
+        }
+        return { local, session };
+      },
+    });
+    return r.result;
+  }, tabId);
+  assert.equal(seen.session, "denied", "session storage (access token, cached profile) is closed to content scripts");
+  assert.equal(JSON.stringify(seen.local).includes("eyJ"), false, "no token in what content scripts can read");
+  assert.equal(seen.local.apiUrl, API, "chrome.storage.local itself is readable there, so no secret may live in it");
+  assert.equal(seen.local.refreshToken, undefined);
+  assert.ok(await worker.evaluate(() => readSecret("refreshToken")), "still signed in");
 });
 
 // ---------- server down ----------
@@ -614,7 +636,7 @@ if (process.env.HIRELOOP_COMPOSE) {
 // ---------- sign out ----------
 
 await check("sign out: tokens gone here and the refresh token is spent at the server", async () => {
-  const { refreshToken } = await worker.evaluate(() => chrome.storage.local.get("refreshToken"));
+  const refreshToken = await worker.evaluate(() => readSecret("refreshToken"));
   await popup.reload();
   await popup.waitForSelector("#ready:not([hidden])");
   await popup.click("#sign-out");
@@ -622,6 +644,7 @@ await check("sign out: tokens gone here and the refresh token is spent at the se
   const local = await worker.evaluate(() => chrome.storage.local.get(null));
   const session = await worker.evaluate(() => chrome.storage.session.get(null));
   assert.equal(local.refreshToken, undefined);
+  assert.equal(await worker.evaluate(() => readSecret("refreshToken")), undefined);
   assert.equal(session.accessToken, undefined);
   assert.equal(session.bundle, undefined, "the cached profile is dropped too");
   const res = await fetch(`${API}/autofill/session/refresh`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: refreshToken }) });

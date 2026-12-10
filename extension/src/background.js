@@ -22,12 +22,55 @@ const BUNDLE_TTL_MS = 2 * 60 * 1000;
 const REFRESH_MARGIN_S = 60;
 
 // Tokens: the short-lived access token in session storage (memory, cleared
-// when the browser closes), the refresh token in local storage so the
-// applicant stays signed in. Neither is readable by content scripts:
-// session storage defaults to trusted contexts, and the content script
-// never asks for tokens, only for results.
+// when the browser closes), the refresh token in this extension's own
+// IndexedDB so the applicant stays signed in. Neither is readable by the
+// content script: session storage defaults to trusted contexts, and
+// IndexedDB belongs to the extension's origin, whereas chrome.storage.local
+// is open to content scripts, which run inside web pages. The content
+// script never asks for tokens, only for results.
 const local = chrome.storage.local;
 const session = chrome.storage.session;
+
+let secretsDb = null;
+
+function openSecrets() {
+  if (secretsDb) return secretsDb;
+  secretsDb = new Promise((resolve, reject) => {
+    const req = indexedDB.open("jfh-secrets", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      secretsDb = null;
+      reject(req.error);
+    };
+  });
+  return secretsDb;
+}
+
+async function secretOp(mode, op) {
+  const db = await openSecrets();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("kv", mode);
+    const req = op(tx.objectStore("kv"));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+const readSecret = (key) => secretOp("readonly", (s) => s.get(key));
+const writeSecret = (key, value) => secretOp("readwrite", (s) => s.put(value, key));
+const deleteSecret = (key) => secretOp("readwrite", (s) => s.delete(key));
+
+/** The refresh token, moved out of chrome.storage.local if an older version kept it there. */
+async function storedRefreshToken() {
+  const old = await local.get("refreshToken");
+  if (old.refreshToken) {
+    await writeSecret("refreshToken", old.refreshToken);
+    await local.remove("refreshToken");
+  }
+  return (await readSecret("refreshToken")) || null;
+}
 
 class ApiError extends Error {
   constructor(message, status) {
@@ -37,7 +80,8 @@ class ApiError extends Error {
 }
 
 async function settings() {
-  return local.get(["apiUrl", "webUrl", "refreshToken", "email"]);
+  const stored = await local.get(["apiUrl", "webUrl", "email"]);
+  return { ...stored, refreshToken: await storedRefreshToken() };
 }
 
 async function hasPermission(apiUrl) {
@@ -96,11 +140,13 @@ async function raw(path, { method = "GET", body, token, accept = "json" } = {}) 
 
 async function storeSession(s) {
   await session.set({ accessToken: s.access_token, expiresAt: s.expires_at });
-  await local.set({ refreshToken: s.refresh_token, ...(s.email ? { email: s.email } : {}) });
+  await writeSecret("refreshToken", s.refresh_token);
+  if (s.email) await local.set({ email: s.email });
 }
 
 async function clearSession() {
   await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "resume"]);
+  await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
 }
 
