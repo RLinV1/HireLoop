@@ -96,13 +96,16 @@ After a sign-in, Google sends the browser back to
   auto-apply routes schedule them as FastAPI background tasks after the
   response.
 - `backend/app/routers/gmail.py`: the routes (docstring lists them).
-- The OAuth callback has no sign-in: a `state` JWT (HS256, 5 minutes, key
-  derived from `GMAIL_ENCRYPTION_KEY`) names the user who pressed the button.
-  Known limit: the state is not bound to the browser, so someone who tricks a
-  signed-in user into finishing *their* consent link could link the victim's
-  Gmail to the trickster's HireLoop account; the worst outcome is the victim's
-  Gmail emailing the victim about the other account's applications. On a
-  single-user self-host this does not apply.
+- The OAuth callback has no sign-in, so it does nothing itself: it sends the
+  browser to the web app's `/settings/notifications/gmail-finish`, which
+  finishes with `POST /applicants/{id}/gmail/oauth/complete` using the
+  signed-in user's own token. A `state` JWT (HS256, 5 minutes, key derived
+  from `GMAIL_ENCRYPTION_KEY`) names the user who pressed Connect, and the API
+  refuses a state that names anyone else. That binds the flow to the browser's
+  session: a victim tricked into opening an attacker's consent link ends on
+  Settings with an error, and nothing is linked (login CSRF). A nonce cookie
+  was not used because the API and web app may sit on different hosts, so
+  the web app cannot set a cookie the API's callback would receive.
 - `frontend/src/app/(seeker)/settings/notifications/gmail-card.tsx` and
   `frontend/src/lib/gmail-actions.ts`: the Settings card.
 - Tests: `backend/tests/test_gmail.py` (no network: SMTP and HTTP are faked).
