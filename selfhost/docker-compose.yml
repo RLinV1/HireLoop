@@ -248,6 +248,9 @@ services:
       # Exactly this: tokens' `iss` is http://supabase:8000/auth/v1 (auth above)
       SUPABASE_URL: http://supabase:8000
       SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      # The public key the API sends to Auth for the extension's sign-in, so
+      # the service key is never used for it.
+      SUPABASE_ANON_KEY: ${ANON_KEY}
       # Signed Storage links (avatars, resumes) are rewritten to this address,
       # which browsers must be able to open (app/services/public_urls.py).
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
@@ -268,6 +271,10 @@ services:
       SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
       SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}
       SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
+      # Daily AI limits per student; the extension's drafted answers below.
+      AI_DAILY_POOL: ${AI_DAILY_POOL:-1000}
+      AI_AUTOFILL_CAP: ${AI_AUTOFILL_CAP:-10}
+      AI_AUTOFILL_SHARE: ${AI_AUTOFILL_SHARE:-0.1}
     ports:
       - 127.0.0.1:${API_HOST_PORT:-8000}:8080
     healthcheck:
