@@ -2,7 +2,7 @@
 
 ## What changed
 - **Backend: job-site accounts.** New table `site_accounts` (migration
-  `c1a7e5d3b902`, RLS on, no policies): one row per student, site (the
+  `e5d8a2c47f19`, RLS on, no policies): one row per student, site (the
   page's host) and email, the password sealed with AES-256-GCM under the
   new `SITE_ACCOUNTS_KEY` (`app/services/site_secrets.py`; associated data
   binds it to the row and its owner). Routes in
