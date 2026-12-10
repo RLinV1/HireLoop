@@ -138,6 +138,10 @@ class Settings(BaseSettings):
     # like the assistant's share.
     ai_autofill_cap: int = 10
     ai_autofill_share: float = 0.1
+    # A cover letter the local model writes (services/letter_writer.py): one
+    # use a letter. On top of the pool like the assistant's share.
+    ai_cover_letter_cap: int = 5
+    ai_cover_letter_share: float = 0.1
     # How much longer than a hosted model a resume reading may take
     # (services/bank_import.py's MODEL_TRY_SECONDS and MODEL_WAIT_SECONDS times
     # this). A local Ollama model on a laptop's CPU needs a minute or more for

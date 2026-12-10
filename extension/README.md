@@ -54,6 +54,7 @@ There is no build step. The extension is plain JavaScript.
 | `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting. |
+| `GET`/`POST /autofill/cover-letter`, `GET /autofill/cover-letter/{id}/file?format=pdf\|docx\|txt` | Cover letters: look up the saved letter for this job (else your default letter), ask your server to write one, and read a letter's file to attach it. |
 | `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
 
 It also reads your resume file (`GET /applicants/{id}/resumes/{id}/bytes`) and
@@ -78,6 +79,17 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      questions" in Claude, and each answer appears in its box to edit and
      insert. Set it up once under **Connect Claude** in the popup
      (`docs/claude-mcp.md`).
+   - **Cover letter**: a cover letter box or file field is filled from your
+     saved letters (`docs/cover_letters.md`): the letter for this job if you
+     have one, else your default letter. A text box gets the letter's text
+     (marked "check"); a file field gets its PDF (Word, then plain text, if
+     there is no PDF). The panel names the letter and says if it is
+     job-specific or the default. With none saved, **Write a cover letter**
+     asks your server to write one with the writer you chose in Settings > AI
+     Models. A local model answers at once and the letter goes in. With
+     Claude the panel shows "Waiting for your Claude", checks for the letter
+     (up to 10 minutes) and offers **Use this cover letter** when it is
+     saved. The helper never submits.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
    - **Track this application**: adds the job to your applications tracker.
@@ -256,7 +268,6 @@ CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real loc
   submitted, tracking, token refresh, sign-out, the sign-in brake and a
   stopped API.
 
-<<<<<<< HEAD
 - `test:personas` (`test/browser/personas.mjs`) runs against a running stack
   too. It uploads each resume of `backend/data/reading_set_personas/` (eight
   made-up people, PDF and Word) so the stack reads it, saves each person's
@@ -275,13 +286,11 @@ CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real loc
   `test:personas` with `DRAFTS=1`, which also drafts one written answer per
   person and checks it names something from the resume and none of their
   contact details.
-=======
 - `test/browser/live.mjs <https URL>` fills one live job page with a fresh
   test applicant on a running stack and prints each field and the panel. It
   never presses anything on the page and blocks every request to the job
   site that is not a GET, so nothing is sent. Use it only on a posting's
   public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
->>>>>>> origin/main
 
 Optional settings for `test:e2e`: `STUB_LLM_HOST` with `SCOUT_BASE_URL`,
 `SCOUT_MODEL` and a small `AI_AUTOFILL_CAP` in `selfhost/.env` route drafts

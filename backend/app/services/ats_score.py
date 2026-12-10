@@ -261,7 +261,7 @@ def posting_keywords(title: str, description: str | None, company: str | None = 
     own case, so "go to market" is no Go. The company's own name is no skill
     ("Acme Robotics" is no Robotics)."""
     pattern = _catalog_pattern()
-    own_name = re.compile(re.escape(company.strip()), re.I) if company and company.strip() else None
+    own_name = re.compile(re.escape(company.strip()), re.IGNORECASE) if company and company.strip() else None
     counts: dict[str, int] = {}
     kinds: dict[str, str] = {}
     order: list[str] = []

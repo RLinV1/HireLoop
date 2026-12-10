@@ -110,8 +110,10 @@ The step that cuts a resume to one page, one item at a time
 (`docs/cut_to_one_page.md`).
 
 **Cover letter**:
-A letter written for one job. The Documents page lists the cover letters
-HireLoop wrote (`docs/cover_letters.md`).
+A letter for one job, or a general one with no job (the default letter).
+The Cover Letters page keeps letters the user uploaded, typed, or had
+written for a job by the local model or their own Claude, plus the cover
+letters HireLoop wrote as written answers (`docs/cover_letters.md`).
 
 **Intake**:
 The guided conversation in which Scout asks about one thing the user did at a

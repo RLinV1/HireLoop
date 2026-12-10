@@ -201,6 +201,18 @@ Rationale: `../../../docs/resume.md`. What shows: `../services/resume_view.py`.
   account removes it. `local:` paths serve from `LOCAL_FILES_DIR` for
   development only (`services/local_files.py`).
 
+## Cover letters (`cover_letters.py`)
+
+Rationale: `../../../docs/cover_letters.md`. `source` (`upload`, `own`,
+`ollama`, `claude`) and `status` (`ready`, `pending`, `failed`) are CHECKs on
+text, so a new value is one migration that rolls back. A model with a column
+named `text` must import SQLAlchemy's `text` under another name
+(`sql_text`): inside the class body the column shadows the function. Partial
+unique indexes carry the rules: one default per applicant, one letter per
+Claude request, one upload per `text_hash`. `job_id` is `ON DELETE SET NULL`
+(a letter outlives its posting); `claude_request_id` too (a request expires
+after a day).
+
 ## Jobs
 
 ### `job_postings`

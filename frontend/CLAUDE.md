@@ -315,6 +315,12 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   `well` grey.
 - **A resume looks and acts the same on every page that shows it.** Keep the
   Resumes list and the Cover Letters table on the same column constants.
+- **Cover letter calls name their fields.** `lib/letter-actions.ts` builds
+  each body from the keys the API's schema declares (`GenerateInput`), never
+  a spread. The Download action reads the file as bytes and hands it to
+  `saveFile` in base64, like a resume. A GET has the 10 second read limit, so
+  a PDF that takes longer to render fails with the API's error, not a hang.
+  Letters in the library are never faked: a failed read shows `LoadFailed`.
 - **Resume facts are edited in the experience bank only.** An upload writes
   its reading into the bank (ADR 0004, `../docs/bank_by_resume.md`). No screen
   holds a second copy of an upload's facts. The preview before a save reuses

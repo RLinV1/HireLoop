@@ -315,6 +315,59 @@
 
   const NEGATION = /\b(not|n't|no|never|don t|do not|won t|will not)\b/;
 
+  // Cover letters. A saved letter (GET /autofill/cover-letter) goes into a
+  // cover letter text box as text, or onto a file field as a file. The service
+  // worker serves one format at a time; the file tries each until one works.
+  const LETTER_FORMATS = ["pdf", "docx", "txt"];
+  const LETTER_FILE_TYPES = {
+    pdf: "application/pdf",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    txt: "text/plain",
+  };
+
+  /** Which letter it is and why it was picked, for the panel. */
+  function describeLetter(letter, match) {
+    const how = match === "job" ? "job-specific" : match === "default" ? "your default letter" : "your latest letter";
+    return `${letter.name || "Cover letter"} (${how})`;
+  }
+
+  /**
+   * The letter's file for a file field, PDF first, then Word, then plain
+   * text. `ask` sends one message to the service worker and answers its reply
+   * ({ok, data: {name, type, base64}}); `decode` turns base64 into bytes.
+   */
+  async function letterFile(letter, ask, decode) {
+    for (const format of LETTER_FORMATS) {
+      const reply = await ask({ type: "coverLetterFile", id: letter.id, format });
+      if (reply && reply.ok && reply.data) {
+        const name = String(letter.name || "Cover letter").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "Cover letter";
+        return { name: `${name}.${format}`, type: reply.data.type || LETTER_FILE_TYPES[format], bytes: decode(reply.data.base64) };
+      }
+      // A sign-in or network problem will not get better with another format.
+      if (reply && reply.status !== 404 && reply.status !== 501 && reply.status !== 400 && reply.status !== 415) break;
+    }
+    return null;
+  }
+
+  /**
+   * Puts a found letter ({letter, match}) into one cover letter field.
+   * Answers a result for the panel, or null when the field is left alone.
+   */
+  async function applyLetter(d, key, found, ctx) {
+    const { letter, match } = found;
+    const label = describeLetter(letter, match);
+    if (key === "cover_letter") {
+      if (!letter.text) return { status: "needs", reason: "Your saved letter has no text; type it yourself" };
+      setText(d.el, letter.text);
+      return { status: "review", value: label, reason: "Read the letter through before you submit", letter: { id: letter.id, match } };
+    }
+    const file = ctx.getCoverLetterFile ? await ctx.getCoverLetterFile(letter) : null;
+    if (!file) return { status: "needs", reason: "Couldn't get the letter's file; attach it yourself" };
+    return setFile(d.el, file)
+      ? { status: "filled", value: file.name, reason: label, letter: { id: letter.id, match } }
+      : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
+  }
+
   /** Fills one field. Answers what happened, for the review panel. */
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
@@ -326,9 +379,17 @@
         ? { status: "filled", value: file.name }
         : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
     }
-    if (key === "cover_letter_file") return { status: "needs", soft: true, reason: "Attach a cover letter yourself" };
+    if (key === "cover_letter_file" || key === "cover_letter") {
+      if (d.filled) return { status: "kept" };
+      const found = ctx.getCoverLetter ? await ctx.getCoverLetter() : null;
+      if (found && found.letter) return applyLetter(d, key, found, ctx);
+      if (key === "cover_letter_file") {
+        return { status: "needs", soft: true, coverLetter: true, reason: ctx.getCoverLetter ? "No cover letter saved for this job: write one from the panel, or attach your own" : "Attach a cover letter yourself" };
+      }
+      return { status: "question", coverLetter: true, reason: "Written question: draft an answer and review it" };
+    }
     if (key === "consent") return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
-    if (key === "question" || key === "cover_letter") {
+    if (key === "question") {
       return d.filled ? { status: "kept" } : { status: "question", reason: "Written question: draft an answer and review it" };
     }
     if (key === null) {
@@ -434,5 +495,5 @@
     return results;
   }
 
-  return { fillAll, fillPage, fillOne, isSubmitControl, safeClick, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
+  return { fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
 });

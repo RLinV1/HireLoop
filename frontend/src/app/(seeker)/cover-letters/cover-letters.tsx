@@ -35,13 +35,14 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { SearchField } from "@/components/ui/search-field";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { useToast } from "@/components/ui/toast";
 import type { ApplicationStage, CoverLetter } from "@/lib/cover-letter-actions";
 import { cn } from "@/lib/cn";
 import { clickIsNotRows } from "@/lib/row-click";
 
 import { LocalDate } from "../local-time";
-import { RESUMES_SEARCH, ResumesHeader } from "../resumes/header";
+import { RESUMES_SEARCH } from "../resumes/header";
 import { STAGE_COLOR, STAGE_LABEL, type StageKey } from "../stage-colors";
 
 /**
@@ -70,32 +71,30 @@ export function CoverLetters({ letters }: { letters: CoverLetter[] }) {
 
   return (
     <>
-      <ResumesHeader
-        view="cover-letters"
-        search={
-          letters.length > 0 && (
-            <SearchField
-              id="cover-letters-search"
-              label="Search cover letters"
-              placeholder="Search by job or text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className={RESUMES_SEARCH}
-            />
-          )
-        }
-      />
+      <div className="mt-8 flex flex-wrap items-center gap-3">
+        <SectionHeading>Written Answers</SectionHeading>
+        {letters.length > 0 && (
+          <SearchField
+            id="cover-letters-search"
+            label="Search written answers"
+            placeholder="Search by job or text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className={cn(RESUMES_SEARCH, "ml-auto")}
+          />
+        )}
+      </div>
       {letters.length === 0 ? (
         // A signed letter, not the envelope: that is Email's (the design
         // kit's Icons page, KAN-826).
-        <EmptyState Icon={SignatureIcon} title="No Cover Letters Yet" className="mt-4">
-          When a job form asks for a cover letter, HireLoop writes it with your answers, and it shows
-          here with the job it went to.
+        <EmptyState Icon={SignatureIcon} title="No Written Answers Yet" className="mt-4">
+          When a job form asks for a cover letter in a text box, HireLoop writes it with your
+          answers, and it shows here with the job it went to.
         </EmptyState>
       ) : shown.length === 0 ? (
         <EmptyState
           Icon={SearchIcon}
-          title="No Matching Cover Letters"
+          title="No Matching Written Answers"
           className="mt-4"
           action={
             <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
@@ -103,12 +102,12 @@ export function CoverLetters({ letters }: { letters: CoverLetter[] }) {
             </Button>
           }
         >
-          None of your cover letters match this search.
+          None of your written answers match this search.
         </EmptyState>
       ) : (
         <Card padding="none" className="@container mt-4 overflow-hidden">
           <Table
-            aria-label="Your Cover Letters"
+            aria-label="Your Written Answers"
             containerRef={fill}
             containerClassName={TABLE_FILL}
             className="table-fixed"
