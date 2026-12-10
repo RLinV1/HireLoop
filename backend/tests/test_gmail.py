@@ -21,6 +21,7 @@ from app.main import app
 from app.models.gmail_connection import GmailConnection
 from app.routers import auto_apply as auto_apply_router
 from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.schemas.gmail import NotifyRequest
 from app.services import gmail
 
 pytestmark = pytest.mark.anyio
@@ -107,6 +108,35 @@ def test_notice_names_the_job():
     n = gmail.build_notice("needs_input", title="Data Intern", company="Acme", link="http://localhost:3000/applications")
     assert n.subject == "HireLoop: Needs your input: Data Intern at Acme"
     assert "http://localhost:3000/applications" in n.body
+    assert "Link goes to: localhost:3000" in n.body
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://good.com@evil.com/x",
+        "https://user:pw@example.com/",
+        "ftp://example.com/",
+        "javascript:alert(1)",
+        "https:///nohost",
+        "https://example.com/a\nBcc: x@example.com",
+        "https://example.com/a\x00b",
+        "https://example.com/a b",
+        "https://example.com/" + "a" * 2040,
+        "https://exämple.com/",
+        "https://example.com:notaport/",
+    ],
+)
+def test_notify_refuses_an_unsafe_link(link):
+    with pytest.raises(ValueError):
+        NotifyRequest(kind="error", link=link)
+
+
+def test_notify_takes_a_plain_link_and_shows_its_host():
+    link = "https://boards.example.com:8443/jobs/1?a=b#c"
+    assert NotifyRequest(kind="error", link=link).link == link
+    assert NotifyRequest(kind="error", link="https://example.com/" + "a" * (2048 - 20)).link
+    assert "Link goes to: boards.example.com:8443" in gmail.build_notice("error", link=link).body
 
 
 def test_a_line_break_in_a_title_adds_no_header():
@@ -229,6 +259,8 @@ async def test_prefs_test_email_and_notify(database, key, smtp):
         assert r.json()["sent"] is True
         assert smtp[-1]["msg"]["Subject"] == "HireLoop: Application problem: Intern at Acme"
         bad = await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error", "link": "javascript:alert(1)"})
+        assert bad.status_code == 422
+        bad = await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error", "link": "https://a.com@evil.com/"})
         assert bad.status_code == 422
 
         assert (await c.delete(f"/applicants/{applicant_id}/gmail")).status_code == 204
