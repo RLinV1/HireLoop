@@ -185,6 +185,115 @@ EXPECTED = {
             )
         ],
     },
+    # Dates on the left: "Aug. 2025 - Current  Title, Company", a place before the
+    # first bullet, a year before a project's name and before an award
+    "dates_left_title_comma_company.txt": {
+        "education": [
+            (
+                "University of Cedar Falls",
+                "Bachelor of Science",
+                "Computer Engineering",
+                None,
+                "2023-08-01",
+                "2027-05-01",
+                "Cedar Falls, IA",
+            ),
+        ],
+        "experience": [
+            ("Academic Success Center", "Peer Tutor", None, "2025-08-01", None, 2),
+            (
+                "Stratus Bank",
+                "Cloud Infrastructure Intern",
+                "Charlotte, NC",
+                "2024-06-01",
+                "2024-08-01",
+                2,
+            ),
+            (
+                "Acme Robotics",
+                "Software Engineering Intern",
+                "Boston, MA",
+                "2023-05-01",
+                "2023-08-01",
+                2,
+            ),
+        ],
+        "projects": [
+            ("Election Data Explorer", ["R", "SQL"], "2025-01-01", "2025-04-01", None),
+            ("Line Following Robot", ["C++", "Arduino"], None, None, None),
+            (
+                "Budget Buddy",
+                ["React", "Firebase"],
+                None,
+                "2023-01-01",
+                "github.com/lahmadi/budget-buddy",
+            ),
+        ],
+        "leadership": [
+            (
+                "Harbor Food Pantry",
+                "Volunteer Coordinator",
+                "Baltimore, MD",
+                "2024-09-01",
+                None,
+                1,
+            )
+        ],
+        "awards": [
+            ("National Merit Finalist", None, "2025-01-01"),
+            ("Merit Scholarship", "University of Cedar Falls", "2025-05-01"),
+        ],
+    },
+    # the date column is narrow: "Sept. 2024 - Expected May" / "2028  B.S. in ..."
+    "dates_left_wrapped_date_column.txt": {
+        "education": [
+            (
+                "Westbrook University",
+                "B.S.",
+                "Computer Science",
+                None,
+                "2024-09-01",
+                "2028-05-01",
+                "Austin, TX",
+            ),
+        ],
+        "experience": [
+            ("Academic Success Center", "Peer Tutor", None, "2025-08-01", None, 2),
+            (
+                "Torrent Pumps",
+                "Mechanical Engineering Co-op",
+                "Milwaukee, WI",
+                "2024-06-01",
+                "2024-08-01",
+                2,
+            ),
+        ],
+        "projects": [
+            (
+                "Campus Transit Map",
+                ["JavaScript", "Node.js", "MongoDB"],
+                "2025-01-01",
+                "2025-04-01",
+                None,
+            ),
+            ("Habit Garden", ["Swift"], None, None, None),
+            ("Wind Turbine Blade Study", ["MATLAB", "SolidWorks"], None, None, None),
+        ],
+        "leadership": [
+            (
+                "Harbor Food Pantry",
+                "Volunteer Coordinator",
+                "Baltimore, MD",
+                "2024-09-01",
+                None,
+                1,
+            )
+        ],
+        "awards": [
+            ("Dean's List", "Westbrook University", "2025-01-01"),
+            ("Merit Scholarship", "Westbrook University", "2025-01-01"),
+        ],
+    },
 }
 
 

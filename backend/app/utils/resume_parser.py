@@ -199,7 +199,7 @@ URL_RE = re.compile(r'https?://\S+|github\.com/\S+', re.IGNORECASE)
 
 # ponytail: keyword list — add words as real resumes expose gaps
 ROLE_KEYWORDS = re.compile(
-    r'\b(?:Engineer|Developer|Intern|Manager|Director|Analyst|Designer|Architect|'
+    r'\b(?:Engineer|Developer|Intern|Co-?op|Manager|Director|Analyst|Designer|Architect|'
     r'Researcher|Fellow|Assistant|Associate|Lead|Senior|Junior|'
     r'Coordinator|Specialist|Consultant|Administrator|Scientist|'
     r'Officer|President|Head|Chief|Technician|Scribe|Support|'
@@ -451,12 +451,19 @@ def _clean_text(text: str) -> str:
     # "Aug 2025  Current": a PDF font with no code for the dash drops it, and
     # two dates side by side are a range (made-up set, 2026-12-10)
     text = _DASHLESS_RANGE_RE.sub(r'\1 – ', text)
+    # a narrow date column wraps the year of "Sept. 2024 – Expected May  School"
+    # onto the next line: "2028  B.S. in ..."
+    text = _DATE_COLUMN_WRAP_RE.sub(r'\1 \3\2\n', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
 
 
 _DASHLESS_RANGE_RE = re.compile(
     rf'\b({MONTH}\s+\d{{4}})[ \t]+(?=(?:{MONTH}\s+\d{{4}}|Present|Current)\b)', re.IGNORECASE)
+
+_DATE_COLUMN_WRAP_RE = re.compile(
+    rf'^([ \t]*{MONTH}\s+\d{{4}}\s*[–\-—]\s*(?:(?:Expected|Anticipated)\s+)?{MONTH})([ \t]{{2,}}\S[^\n]*)\n(\d{{4}})[ \t]+(?=\S)',
+    re.IGNORECASE | re.MULTILINE)
 
 _WRAPPED_RANGE_RE = re.compile(
     rf'({MONTH}\s+\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)|{MONTH})?)[ \t]*\n[ \t]*'
@@ -614,6 +621,27 @@ def _strip_dates(line: str) -> str:
     return BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", line)).strip().rstrip(",|–—-").strip()
 
 
+_LEAD_RANGE = (rf'(?:{MONTH}\s+)?\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)\s+)?'
+               rf'(?:Present|Current|Now|(?:{MONTH}\s+)?\d{{4}})')
+_LEAD_DATE_RE = re.compile(rf'^\s*({_LEAD_RANGE})\s+(?=\S)', re.IGNORECASE)
+# "2023  Budget Buddy | React": a year, a PDF gap, then a project's name and tools
+_LEAD_YEAR_RE = re.compile(r'^\s*((?:19|20)\d{2})[ \t]{2,}(?=\S.*\|)')
+# "Boston, MA  Built a service...": the place and the first bullet share a line
+_PLACE_TEXT_RE = re.compile(r"^([A-Z][\w.'’-]*(?: [A-Z][\w.'’-]*)?,\s*([A-Z]{2}))[ \t]{2,}(?=[A-Z])")
+
+
+def _date_last(line: str) -> tuple[str, bool]:
+    """A line that opens with its dates ("Aug 2025 - Current  Peer Tutor,
+    Academic Success Center", a layout with the dates on the left) written
+    the way every other layout has it, dates last; and whether it did open
+    with them (made-up set, 2026-12-10)."""
+    m = _LEAD_DATE_RE.match(line)
+    rest = line[m.end():].strip() if m else ""
+    if not rest or _has_date(rest) or _place_alone(rest):
+        return line, False
+    return f"{rest}  {m.group(1)}", True
+
+
 def split_tools(text: str) -> tuple[str, list[str]]:
     """"Name | C++, Python": a list after the last bar is the tools, and the
     name keeps what comes before it ("Robot | Club| C++, Go" keeps "Robot |
@@ -635,6 +663,21 @@ def _title_comma_company(text: str) -> tuple[str, str] | None:
         return None
     if ROLE_KEYWORDS.search(parts[0]) and not ROLE_KEYWORDS.search(parts[1]):
         return parts[0], parts[1]
+    return None
+
+
+def _lead_title_company(text: str) -> tuple[str, str] | None:
+    """"Peer Tutor, Academic Success Center" after dates on the left: the side
+    with the role keyword is the title. Only a line that opened with its
+    dates, so "Software Engineer, Backend" elsewhere stays whole."""
+    parts = [p.strip() for p in text.split(",", 1)]
+    if len(parts) != 2 or not all(parts):
+        return None
+    roles = [bool(ROLE_KEYWORDS.search(p)) for p in parts]
+    if roles == [True, False]:
+        return parts[0], parts[1]
+    if roles == [False, True]:
+        return parts[1], parts[0]
     return None
 
 
@@ -780,7 +823,9 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
         for a in anchors)
 
     def start_of(anchor: int) -> int:
-        if below_first:
+        # a line that opens with its dates holds its whole header; the line
+        # above is the last bullet of the entry before
+        if below_first or _date_last(lines[anchor])[1]:
             return anchor
         start = _header_start(lines, anchor)
         if school_first:
@@ -873,7 +918,7 @@ def _school_on_date_line(lines: list[str]) -> bool:
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
-    entries = _split_entries(text, school_first=True)
+    entries = [[_date_last(ln)[0] for ln in entry] for entry in _split_entries(text, school_first=True)]
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the
     # school's own name was lost (a real resume, 2026-11-12).
@@ -897,7 +942,7 @@ def _parse_education(text: str) -> list[Education]:
         fields = [f.strip() for ln in lines[:anchor + 1] for f in ln.split("|")]
         named = next((f for f in fields if INSTITUTION_RE.search(f) and not DEGREE_RE.search(f)), None)
         inst_field = named or first.split("|")[0]
-        inst = _strip_dates(EXPECTED_RE.sub("", inst_field)) or inst_field.strip()
+        inst = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", inst_field))) or inst_field.strip()
         # The school's place: after a gap or as its own "|" field. It stayed
         # in the name ("Stony Brook University Stony Brook, NY"), or was lost
         location, rest = _extract_location(inst)
@@ -1023,7 +1068,7 @@ def _parse_experience(text: str) -> list[Experience]:
         if date_idx is None:
             continue
 
-        date_line = lines[date_idx]
+        date_line, dates_left = _date_last(lines[date_idx])
         start, end = _parse_date_range(date_line)
         years = _years_only(date_line)
 
@@ -1082,6 +1127,11 @@ def _parse_experience(text: str) -> list[Experience]:
             location, company = _extract_location(next_line)
             location = location or date_location
             bullet_start = next_idx + 1
+        elif dates_left and date_idx == 0 and (pair := _lead_title_company(date_rest)):
+            # Layout: Dates  Title, Company / [Place  first bullet]
+            title, company = pair
+            location = date_location
+            bullet_start = date_idx + 1
         elif title_below:
             # Layout: Company+Date / Title+Location / bullets
             company = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", date_line)).strip().rstrip(",").rstrip("–—-").strip()
@@ -1111,6 +1161,11 @@ def _parse_experience(text: str) -> list[Experience]:
                 elif not title or title == company:
                     title = company
             bullet_start = date_idx + 1
+
+        # "Boston, MA  Built a ...": the place shares a line with the first bullet
+        if bullet_start < len(lines) and not location and (pm := _PLACE_TEXT_RE.match(lines[bullet_start].strip())):
+            location = pm.group(1)
+            lines[bullet_start] = lines[bullet_start].strip()[pm.end():]
 
         # A place on its own line under the entry's header ("Company | Title
         # | Dates" / "Portland, OR"): the entry's location, not a bullet
@@ -1211,7 +1266,10 @@ def _parse_projects(text: str) -> list[Project]:
             continue
 
         # First line has project name + optional tech parens + date
-        first = lines[0]
+        first = _date_last(lines[0])[0]
+        if ym := _LEAD_YEAR_RE.match(first):
+            first = f"{first[ym.end():].strip()}  {ym.group(1)}"
+        lines = [first, *lines[1:]]
         start, end = _parse_date_range(first)
         years = _years_only(first)
         name = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", first)).strip().rstrip(",").rstrip("–—-").strip()
@@ -1223,6 +1281,10 @@ def _parse_projects(text: str) -> list[Project]:
             name = name[:year_m.start()].rstrip()
         technologies: list[str] = []
         name, technologies = split_tools(name)
+        # "Habit Garden | Swift": one word after the bar is one tool, not a
+        # subtitle (a subtitle is a phrase)
+        if not technologies and (one := re.fullmatch(r'(.+?)\s*\|\s*([A-Za-z][\w.+#-]{0,24})', name)):
+            name, technologies = one.group(1), [one.group(2)]
         # "Name (C++, Python)"
         paren = re.search(r'\s*\((.*?)\)\s*$', name)
         if paren:
@@ -1262,6 +1324,10 @@ def _parse_projects(text: str) -> list[Project]:
     return results
 
 
+# "Habit Garden | Swift": a short name, one bar, a short phrase or one tool
+_PROJECT_BAR_RE = re.compile(r'(?:\d{4}\s+)?[^|.]{2,50}\s\|\s[^|.,]{1,40}')
+
+
 def _split_undated_projects(lines: list[str]) -> list[list[str]]:
     """Undated projects give `_split_entries` no date to split on, so one
     entry can hold several. Where bullets carry markers, a plain line is a
@@ -1272,7 +1338,9 @@ def _split_undated_projects(lines: list[str]) -> list[list[str]]:
         # no markers: "Name | C++, Python" still opens a project (HTML export)
         out = []
         for i, ln in enumerate(lines):
-            if out and i > 0 and _is_header_line(ln) and len(ln) <= 90 and split_tools(_strip_dates(ln))[1]:
+            if (out and i > 0 and (_is_header_line(ln) or _LEAD_YEAR_RE.match(ln)) and len(ln) <= 90
+                    and (split_tools(_strip_dates(ln))[1]
+                         or (_PROJECT_BAR_RE.fullmatch(_strip_dates(ln)) and not ln.rstrip().endswith(".")))):
                 out.append([ln])
             elif out:
                 out[-1].append(ln)
@@ -1348,6 +1416,9 @@ def _parse_awards(text: str) -> list[Award]:
         line = BULLET_RE.sub("", line.strip()).strip()
         if not line:
             continue
+        # "2025  Dean's List – College": a year or month on the left, after a PDF gap
+        if lead := re.match(rf'((?:{MONTH}\s+)?(?:19|20)\d{{2}})[ \t]{{2,}}(?=\S)', line):
+            line = f"{line[lead.end():]}  {lead.group(1)}"
         _, when = _parse_date_range(line)
         years = ["date"] if "end_date" in _years_only(line) else []
         rest = _strip_dates(line)

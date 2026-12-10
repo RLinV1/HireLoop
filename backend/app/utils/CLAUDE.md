@@ -127,6 +127,16 @@ profile's empty fields.
   is Company / Title+Date / bullets. `ROLE_KEYWORDS` holds job title words, a
   club's roles (Treasurer, Captain, Founder, Volunteer) and roles outside tech
   (Teacher, Nurse, Professor, Accountant).
+- **Dates on the left** ("Aug. 2025 - Current  Title, Company"; a range, an
+  Expected range or a year at a line's start after a PDF gap) are moved to the
+  line's end (`_date_last`) in roles, schools, projects and awards, and the
+  line holds its whole header, so the line above is the last bullet of the
+  entry before (`_split_entries`). Only on those lines, `Title, Company`
+  splits at the comma with no place needed (`_lead_title_company`; the role
+  keyword says which side is the title). A place and the first bullet on one
+  line ("Boston, MA  Built a ...") are the location and the bullet. A date
+  column too narrow for "Sept. 2024 – Expected May  School" wraps the year to
+  the next line; `_clean_text` puts it back.
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
@@ -147,6 +157,8 @@ profile's empty fields.
   `_MID_PHRASE_RE`): Chrome and Google Docs print an HTML list with no glyph
   and no full stops. A line starting with a digit still continues. A hyphen before a digit is a minus sign, not a marker. A
   project's line that is only its link is the project's `url`, not a bullet.
+- **One word after a project's bar** ("Habit Garden | Swift") is its one tool; a
+  phrase is a subtitle.
 - **A project's year after its tools** ("Name | C++, Arduino  2023", a bar
   required) is its end date, year only. **A line that is only a domain**
   ("courseplanner.example.com") is the project's `url`.
