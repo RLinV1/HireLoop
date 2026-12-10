@@ -9,9 +9,12 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
                                                 429 with Retry-After after 5
                                                 refusals in 10 minutes)
     GET    /applicants/{id}/gmail/oauth/start   {url}: Google's consent page
-    GET    /gmail/oauth/callback                Google's redirect (no sign-in;
-                                                the signed state names the
-                                                applicant), then back to Settings
+    GET    /gmail/oauth/callback                Google's redirect (no sign-in);
+                                                sends the browser to the web
+                                                app's gmail-finish page
+    POST   /applicants/{id}/gmail/oauth/complete {state, code, error}: finishes
+                                                the flow; 400 unless the signed
+                                                state names this applicant
     PATCH  /applicants/{id}/gmail               which kinds to send
     POST   /applicants/{id}/gmail/test          sends a test email now
     POST   /applicants/{id}/gmail/notify        the extension's own notice
@@ -38,6 +41,7 @@ from app.schemas.gmail import (
     GmailPrefs,
     GmailStatus,
     NotifyRequest,
+    OAuthComplete,
     OAuthStart,
     TestResult,
 )
@@ -135,33 +139,44 @@ async def oauth_start(applicant_id: uuid.UUID = Depends(owned_applicant)) -> OAu
         raise _unavailable(exc) from exc
 
 
-def _back_to_settings(result: str, message: str | None = None) -> RedirectResponse:
-    query = {"gmail": result} | ({"gmail_error": message} if message else {})
-    url = f"{get_settings().web_url.rstrip('/')}/settings/notifications?{urlencode(query)}"
-    return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
-
-
 @router.get("/gmail/oauth/callback", include_in_schema=False)
 async def oauth_callback(
     state: str = Query(..., max_length=2000),
     code: str | None = Query(None, max_length=2000),
     error: str | None = Query(None, max_length=200),
-    session: AsyncSession = Depends(get_session),
 ) -> RedirectResponse:
-    """Google's redirect. Never answers JSON: the browser lands back on
-    Settings with ?gmail=connected or ?gmail=error&gmail_error=<line>."""
+    """Google's redirect. It has no sign-in and does nothing itself: it hands
+    the browser to the web app's finish page, which completes the connection
+    with the signed-in user's own token (`POST .../gmail/oauth/complete`). The
+    state names who started the flow, so a link finished in another user's
+    browser is refused there (login CSRF)."""
+    query = {"state": state} | ({"code": code} if code else {}) | ({"error": error} if error else {})
+    url = f"{get_settings().web_url.rstrip('/')}/settings/notifications/gmail-finish?{urlencode(query)}"
+    return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post(_PATH + "/oauth/complete", status_code=status.HTTP_204_NO_CONTENT)
+async def oauth_complete(
+    body: OAuthComplete,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    """Finishes the Google flow. The state must name the signed-in applicant;
+    400 (with a line to show) when it does not, expired, or Google refused."""
     try:
-        applicant_id = gmail.read_state(state)
-        if error or not code:
+        if gmail.read_state(body.state) != applicant_id:
+            raise gmail.GmailRefused("This Google sign-in was started from another account. Try Connect again.")
+        if body.error or not body.code:
             raise gmail.GmailRefused("Google sign-in was cancelled.")
-        refresh, address = await gmail.exchange_code(code)
+        refresh, address = await gmail.exchange_code(body.code)
         await _save(session, applicant_id, "oauth", address.lower(), refresh)
-    except (gmail.GmailRefused, gmail.GmailNotConfigured) as exc:
-        return _back_to_settings("error", str(exc)[:200])
+    except gmail.GmailRefused as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)[:200]) from exc
+    except gmail.GmailNotConfigured as exc:
+        raise _unavailable(exc) from exc
     except Exception as exc:
-        log.warning("Gmail OAuth callback failed: %s", type(exc).__name__)
-        return _back_to_settings("error", "Gmail sign-in failed. Try Connect again.")
-    return _back_to_settings("connected")
+        log.warning("Gmail OAuth complete failed: %s", type(exc).__name__)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Gmail sign-in failed. Try Connect again.") from exc
 
 
 @router.patch(_PATH, response_model=GmailStatus)

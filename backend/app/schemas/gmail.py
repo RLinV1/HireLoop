@@ -41,6 +41,14 @@ class OAuthStart(BaseModel):
     url: str
 
 
+class OAuthComplete(BaseModel):
+    """POST .../gmail/oauth/complete: what Google sent back to the callback."""
+
+    state: str = Field(max_length=2000)
+    code: str | None = Field(None, max_length=2000)
+    error: str | None = Field(None, max_length=200)
+
+
 class TestResult(BaseModel):
     sent: bool
     error: str | None = None

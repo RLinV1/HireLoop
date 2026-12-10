@@ -271,9 +271,8 @@ async def test_oauth_connect_sends_through_the_gmail_api_and_revokes_on_disconne
     async with _client(applicant_id) as c:
         url = (await c.get(f"/applicants/{applicant_id}/gmail/oauth/start")).json()["url"]
         state = httpx.URL(url).params["state"]
-        r = await c.get("/gmail/oauth/callback", params={"state": state, "code": "the-code"})
-        assert r.status_code == 303
-        assert r.headers["location"].endswith("/settings/notifications?gmail=connected")
+        r = await c.post(f"/applicants/{applicant_id}/gmail/oauth/complete", json={"state": state, "code": "the-code"})
+        assert r.status_code == 204
         status_ = (await c.get(f"/applicants/{applicant_id}/gmail")).json()
         assert status_["method"] == "oauth" and status_["address"] == "sam@gmail.com"
         assert "rt-secret" not in json.dumps(status_)
@@ -290,22 +289,44 @@ async def test_oauth_connect_sends_through_the_gmail_api_and_revokes_on_disconne
         assert await s.get(GmailConnection, applicant_id) is None
 
 
-async def test_oauth_callback_refuses_a_bad_state(database, oauth, google):
+async def test_oauth_callback_hands_the_browser_to_the_web_app(oauth):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/gmail/oauth/callback", params={"state": "nope", "code": "x"})
-    assert r.status_code == 303 and "gmail=error" in r.headers["location"]
+        r = await c.get("/gmail/oauth/callback", params={"state": "s", "code": "c"})
+    assert r.status_code == 303
+    loc = httpx.URL(r.headers["location"])
+    assert loc.path == "/settings/notifications/gmail-finish"
+    assert loc.params["state"] == "s" and loc.params["code"] == "c"
+
+
+async def test_oauth_complete_refuses_a_bad_state(database, oauth, google):
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        r = await c.post(f"/applicants/{applicant_id}/gmail/oauth/complete", json={"state": "nope", "code": "x"})
+    assert r.status_code == 400
     assert google == []
+
+
+async def test_oauth_complete_refuses_another_applicants_state(database, oauth, google):
+    """Login CSRF: a victim's session finishing the attacker's consent link."""
+    attacker, victim = await _seed(database), await _seed(database)
+    state = httpx.URL(gmail.oauth_url(attacker)).params["state"]
+    async with _client(victim) as c:
+        r = await c.post(f"/applicants/{victim}/gmail/oauth/complete", json={"state": state, "code": "x"})
+        assert r.status_code == 400 and "another account" in r.json()["detail"]
+        assert (await c.get(f"/applicants/{victim}/gmail")).json()["connected"] is False
+    assert google == []
+    async with database() as s:
+        assert await s.get(GmailConnection, attacker) is None
 
 
 async def _callback(database, handler, monkeypatch, expect_in_url="gmail=error"):
     applicant_id = await _seed(database)
     monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     state = httpx.URL(gmail.oauth_url(applicant_id)).params["state"]
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/gmail/oauth/callback", params={"state": state, "code": "x"})
-    assert r.status_code == 303 and "/settings/notifications" in r.headers["location"]
-    assert expect_in_url in r.headers["location"]
-    return r.headers["location"]
+    async with _client(applicant_id) as c:
+        r = await c.post(f"/applicants/{applicant_id}/gmail/oauth/complete", json={"state": state, "code": "x"})
+    assert r.status_code == 400
+    return r.json()["detail"]
 
 
 def _token_reply(**claims):
