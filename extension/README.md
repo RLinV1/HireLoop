@@ -162,6 +162,16 @@ Routes (`backend/app/routers/site_accounts.py`):
   identity details. **Track this application** sends the page address,
   company and title to your server.
 - "Open form" links in the panel accept only `http` and `https` addresses.
+- **A real person always presses Submit.** The helper never clicks Submit,
+  Apply, Next, Continue, Save, Create Account, Sign In or any button that
+  would send the form. Every click it makes (opening a dropdown, picking an
+  option, ticking a box) goes through `safeClick` in `src/content/fill.js`,
+  which refuses such a button (a submit-type button or input, or a button
+  whose words say it sends or moves on) and cancels any form submission that
+  the page's own scripts start during the click. A dropdown opened by such a
+  button is left for you. Nothing in `src/` calls `form.submit()` or
+  `requestSubmit()`. `test/never-submit.test.js` checks all of this; do not
+  weaken it.
 
 ## Limits
 
@@ -238,6 +248,12 @@ CHROME_PATH=/path/to/chromium npm run test:e2e
   every fixture and checks each field, the resume bytes, that nothing was
   submitted, tracking, token refresh, sign-out, the sign-in brake and a
   stopped API.
+
+- `test/browser/live.mjs <https URL>` fills one live job page with a fresh
+  test applicant on a running stack and prints each field and the panel. It
+  never presses anything on the page and blocks every request to the job
+  site that is not a GET, so nothing is sent. Use it only on a posting's
+  public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
 
 Optional settings for `test:e2e`: `STUB_LLM_HOST` with `SCOUT_BASE_URL`,
 `SCOUT_MODEL` and a small `AI_AUTOFILL_CAP` in `selfhost/.env` route drafts
