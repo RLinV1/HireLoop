@@ -1,0 +1,123 @@
+# Chrome Web Store listing and submission
+
+Everything to paste into the Chrome Web Store developer dashboard
+(https://chrome.google.com/webstore/devconsole), field by field. Graphics are
+in `assets/` (see `README.md` here). The package is built with
+`npm run package` in `extension/`.
+
+## Before the first upload
+
+1. Register a developer account at the dashboard. Google charges a one-time
+   US$5 fee and asks you to verify an email.
+2. Set the publisher's contact email under **Account**. The Store shows it on
+   the listing.
+3. Run `npm run package` in `extension/`. Upload
+   `extension/dist/hireloop-extension-<version>.zip` with **New item**.
+4. Fill the four tabs below, then **Submit for review**. Review usually takes
+   a few days. A new version needs a higher `version` in both `manifest.json`
+   and `package.json` (the package script checks that they match).
+
+## Store listing tab
+
+**Name** (from the manifest): HireLoop: Job Application Autofill
+
+**Summary** (from the manifest, 132 characters at most):
+Fills job applications from your own self-hosted HireLoop server. You review every field and press Submit yourself.
+
+**Category:** Productivity → Tools (or Workflow & Planning)
+
+**Language:** English
+
+**Description:**
+
+```
+HireLoop fills job application forms for you, from data you keep on your own HireLoop server. You stay in charge of every application.
+
+HireLoop is a free, open-source, self-hosted job search app. Run it on your own computer with Docker Compose, then connect this extension to it.
+
+WHAT IT DOES
+• Fills your name, contact details, links, work authorization, sponsorship and self-identification answers on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and company application pages.
+• Attaches your default resume.
+• Drafts answers to written questions ("Why do you want to work here?") from your saved experience. You edit each draft and insert it yourself.
+• Lists every required field your data does not answer under "Needs you". It never guesses.
+• Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
+• Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, or use a local Ollama model.
+
+WHAT IT NEVER DOES
+• It never presses Submit, Next, Create Account or Sign In.
+• It never touches CAPTCHAs, emailed codes or consent boxes.
+• It talks to one host only: the server you configured. No analytics, no tracking, no third parties.
+
+YOU NEED
+A running HireLoop server. Setup guide: https://github.com/RLinV1/HireLoop
+
+HireLoop is open source under the MIT license.
+```
+
+**Graphic assets:** store icon `extension/icons/icon128.png`; screenshots
+`assets/screenshot-1-1280x800.png` to `screenshot-4-1280x800.png`; small promo
+tile `assets/promo-small-440x280.png`; marquee `assets/promo-marquee-1400x560.png`.
+
+**Official URL:** none. **Homepage URL:** https://github.com/RLinV1/HireLoop
+**Support URL:** https://github.com/RLinV1/HireLoop/issues
+
+## Privacy practices tab
+
+**Single purpose:**
+
+```
+Fill job application forms with the user's own data from the user's self-hosted HireLoop server, for the user to review and submit.
+```
+
+**Permission justifications:**
+
+| Permission | Justification to paste |
+| --- | --- |
+| `activeTab` | Gives the extension access to the job application tab only when the user clicks "Fill this page" or presses the shortcut, so it can read the form and fill it. It reads no page the user did not choose. |
+| `scripting` | Injects the extension's own packaged form-filling script into the active tab after the user clicks "Fill this page" or presses the shortcut. No remote code is injected. |
+| `storage` | Saves the user's server address and email on this computer, and keeps the short-lived sign-in token in session storage. |
+| Host permission (optional, `http://*/*` and `https://*/*`) | HireLoop is self-hosted, so each user's server has a different address. The extension asks at run time for permission to reach the single address the user types, and for nothing else. Users can remove it with "Forget server". |
+
+**Remote code:** No, I am not using remote code. (All JavaScript ships in the
+package; the CSP is `script-src 'self'`.)
+
+**Data usage.** Tick these boxes, because the extension handles them, even
+though it only passes them between the page and the user's own server:
+
+- Personally identifiable information (name, email, address, phone)
+- Authentication information (HireLoop password at sign-in; job-site passwords)
+- Personal communications: no
+- Location: no (beyond the address the user saved on their profile, covered
+  above)
+- Web history: no
+- User activity: no
+- Website content: yes (the form fields and questions on the page the user
+  fills)
+- Health, financial and payment information: no. (Self-identification
+  answers such as disability or veteran status count as PII here.)
+
+Then certify all three statements: not sold to third parties, not used for
+purposes unrelated to the single purpose, not used to decide credit.
+
+**Privacy policy URL:**
+https://github.com/RLinV1/HireLoop/blob/main/extension/PRIVACY.md
+
+## Distribution tab
+
+- **Visibility:** Public, or **Unlisted** if only people with the link
+  should find it. Unlisted gets the same review.
+- **Regions:** all.
+- **Pricing:** free.
+
+## Test instructions tab (for the reviewer)
+
+Reviewers reject an extension they cannot try. HireLoop needs a server, so
+give them one of these:
+
+```
+This extension works with a self-hosted HireLoop server (open source: https://github.com/RLinV1/HireLoop).
+To test: run "./selfhost/supabase/generate-keys.sh" then "docker compose -f selfhost/docker-compose.yml up -d --build --wait" from the repository, sign up at http://localhost:3000, open the extension popup, enter http://localhost:8000 and sign in. Then open any Greenhouse or Lever job application and click "Fill this page". The extension never submits the form.
+```
+
+If a reviewer still says they cannot test it, a short screen recording of a
+fill (unlisted YouTube link) in this field usually settles it.
