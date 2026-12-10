@@ -172,9 +172,9 @@ def test_the_bell_and_the_email_count_one_job_as_one_match(monkeypatch, count, t
     assert f">{title}</h1>" in html
 
 
-def test_digest_links_point_at_workitjobs_ai_by_default(monkeypatch):
-    # KAN-483: every email link uses workitjobs.ai, never the old Vercel host.
-    monkeypatch.delenv("WEB_URL", raising=False)
+def test_digest_links_point_at_web_url(monkeypatch):
+    # KAN-483: every email link uses WEB_URL (upstream's workitjobs.ai).
+    monkeypatch.setenv("WEB_URL", "https://workitjobs.ai")
     from app.config import Settings
 
     html = job_alerts._digest_html([job("7", GH + "7")], Settings(_env_file=None).web_url)
@@ -265,3 +265,11 @@ async def test_a_suppression_list_ses_cannot_give_does_not_stop_the_run(database
     report = await send_job_alerts._run(dry_run=False)
 
     assert report.failed == 0
+
+
+def test_web_url_defaults_to_the_local_webapp(monkeypatch):
+    # Self-host: no link points at WorkIt's own site unless WEB_URL says so.
+    monkeypatch.delenv("WEB_URL", raising=False)
+    from app.config import Settings
+
+    assert Settings(_env_file=None).web_url == "http://localhost:3000"

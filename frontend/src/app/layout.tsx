@@ -36,8 +36,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  /** Turns the share card's path into the full URL a crawler needs. */
-  metadataBase: new URL("https://workitjobs.ai"),
+  /** Turns the share card's path into the full URL a crawler needs: this
+   *  deployment's own address (NEXT_PUBLIC_SITE_URL, read at build time).
+   *  Upstream sets https://workitjobs.ai. */
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   /**
    * Pages set only their own name; the template appends the brand. Tabs get
    * truncated from the right, so the distinguishing word has to come first —

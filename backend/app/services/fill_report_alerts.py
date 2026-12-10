@@ -10,7 +10,7 @@ inbox). Mail goes through services/email.py's SES sender, which needs the
 sending machine's IAM role; while SES is in its sandbox it reaches only the
 addresses SES has verified. When no admin's send is accepted, nothing is
 stamped, so the next run tries again. Every link passes the notices'
-check_link (https on workitjobs.ai), or nothing is sent. It flushes the stamps and never
+check_link (on WEB_URL's host), or nothing is sent. It flushes the stamps and never
 commits: the script does.
 """
 

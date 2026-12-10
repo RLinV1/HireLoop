@@ -30,7 +30,7 @@ TIMEOUT = 10.0
 MAX_REDIRECTS = 3
 TEXT_TYPES = ("text/html", "text/plain", "application/xhtml+xml")
 PORTS = {"http": 80, "https": 443}
-USER_AGENT = "WorkIt-BriefCheck/1.0 (+https://workitjobs.ai)"
+USER_AGENT = "WorkIt-BriefCheck/1.0"
 
 Resolve = Callable[[str, int], Awaitable[list[str]]]
 

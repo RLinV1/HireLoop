@@ -41,3 +41,15 @@ async def test_no_iam_role_returns_false_and_does_not_raise(monkeypatch):
     monkeypatch.setattr(email, "_client", lambda: FakeSesClient(error=NoCredentialsError()))
 
     assert await email.send_email("sam@example.com", "Subject", "<p>hi</p>") is False
+
+
+async def test_no_from_address_sends_nothing(monkeypatch):
+    # Self-host default: SES_FROM_EMAIL empty turns email off without calling SES.
+    from app.config import get_settings
+
+    client = FakeSesClient()
+    monkeypatch.setattr(email, "_client", lambda: client)
+    monkeypatch.setattr(get_settings(), "ses_from_email", "")
+
+    assert await email.send_email("sam@example.com", "Subject", "<p>hi</p>") is False
+    assert client.calls == []

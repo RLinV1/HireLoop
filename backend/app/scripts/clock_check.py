@@ -14,8 +14,8 @@ request at random, so several samples usually reach both.
 This computer's clock is the reference: keep it synced (macOS and Windows do
 by default). Reads only; writes nothing.
 
-    uv run python -m app.scripts.clock_check                      # production
-    uv run python -m app.scripts.clock_check --url http://localhost:8000/health
+    uv run python -m app.scripts.clock_check                      # local API
+    uv run python -m app.scripts.clock_check --url https://<your-api>/health
 """
 
 import argparse
@@ -27,7 +27,8 @@ import urllib.request
 
 from app.security import CLOCK_LEEWAY_S
 
-PRODUCTION = "https://api.workitjobs.ai/health"
+# Self-host default: the local API. Upstream checked https://api.workitjobs.ai/health.
+PRODUCTION = "http://localhost:8000/health"
 
 
 def sample(url: str) -> tuple[float, float]:

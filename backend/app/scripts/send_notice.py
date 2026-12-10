@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--campaign", required=True, help="this notice's name in the send log")
     parser.add_argument("--subject", required=True)
     parser.add_argument("--body-file", required=True, type=Path, help="plain text; a blank line starts a paragraph")
-    parser.add_argument("--link", required=True, type=check_link, help="https://workitjobs.ai/...")
+    parser.add_argument("--link", required=True, type=check_link, help="a link on WEB_URL, e.g. <WEB_URL>/privacy")
     parser.add_argument("--link-text", required=True)
     parser.add_argument("--to", action="append", help="send only to this address (repeatable): a test list")
     parser.add_argument("--all-accounts", action="store_true", help="send to every active account")

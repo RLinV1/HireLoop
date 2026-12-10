@@ -12,12 +12,12 @@ import { useSyncExternalStore } from "react";
 const EXTENSION_ID = "nejadaaigpkenldhafhhogbmhlfhabda";
 
 /** Where a student adds the extension: `NEXT_PUBLIC_EXTENSION_INSTALL_URL`
- *  where it is set, else the Chrome Web Store's page for this id, which is
- *  public (2026-11-10). With neither, Auto Apply's banner said "Its install
- *  link is coming soon" and could not be clicked. */
+ *  where it is set, else this site's own setup page. Self-host: the Chrome
+ *  Web Store's listing (`https://chromewebstore.google.com/detail/<id>`,
+ *  upstream's default) installs WorkIt's published extension, which talks
+ *  to WorkIt's own servers, so it is offered only when the env names it. */
 export const EXTENSION_INSTALL_URL =
-  process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL ||
-  `https://chromewebstore.google.com/detail/${EXTENSION_ID}`;
+  process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL || "/extension-setup";
 
 /**
  * Sends one message to the extension and resolves to its answer, or to

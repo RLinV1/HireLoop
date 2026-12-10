@@ -94,12 +94,15 @@ class Notice:
 
 
 def check_link(link: str) -> str:
-    """Every link in a notice is https on workitjobs.ai or a subdomain of
-    it, never the old Vercel host. Raises ValueError otherwise."""
+    """Every link in a notice is on WEB_URL's host (or a subdomain of it),
+    with WEB_URL's scheme: upstream's https://workitjobs.ai, or a
+    self-hosted deployment's own address. Raises ValueError otherwise."""
+    web = urlsplit(get_settings().web_url)
+    allowed = web.hostname or ""
     parts = urlsplit(link)
     host = parts.hostname or ""
-    if parts.scheme != "https" or not (host == "workitjobs.ai" or host.endswith(".workitjobs.ai")):
-        raise ValueError(f"notice links must be https://workitjobs.ai, not {link!r}")
+    if not allowed or parts.scheme != web.scheme or not (host == allowed or host.endswith("." + allowed)):
+        raise ValueError(f"notice links must be on {web.scheme}://{allowed} (WEB_URL), not {link!r}")
     return link
 
 

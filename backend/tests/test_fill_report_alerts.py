@@ -97,13 +97,13 @@ async def test_a_refused_send_is_tried_again_next_run(database, mailbox):
     assert len(sent) == 2
 
 
-def test_alert_links_point_at_workitjobs_ai_by_default(monkeypatch):
+def test_alert_links_point_at_web_url(monkeypatch):
     # KAN-483: no email link uses the old Vercel host.
     from types import SimpleNamespace
 
     from app.config import Settings
 
-    monkeypatch.delenv("WEB_URL", raising=False)
+    monkeypatch.setenv("WEB_URL", "https://workitjobs.ai")
     monkeypatch.setattr(fill_report_alerts, "get_settings", lambda: Settings(_env_file=None))
     group = SimpleNamespace(signature="greenhouse:text:missing", job_system="greenhouse", count=2)
 
@@ -113,11 +113,11 @@ def test_alert_links_point_at_workitjobs_ai_by_default(monkeypatch):
     assert "vercel.app" not in body
 
 
-async def test_an_alert_linking_off_workitjobs_ai_is_refused_before_any_send(database, mailbox, monkeypatch):
-    # The notices' guard (services/notices.py check_link): https on workitjobs.ai only.
+async def test_an_alert_with_no_web_url_host_is_refused_before_any_send(database, mailbox, monkeypatch):
+    # The notices' guard (services/notices.py check_link): links only on WEB_URL's host.
     sent, _ = mailbox
     await _report(database, "greenhouse:text:Readback", NOW - datetime.timedelta(minutes=5))
-    monkeypatch.setattr(get_settings(), "web_url", "https://workit-web-gamma.vercel.app")
+    monkeypatch.setattr(get_settings(), "web_url", "")
 
     with pytest.raises(ValueError):
         await _alert(database, NOW)

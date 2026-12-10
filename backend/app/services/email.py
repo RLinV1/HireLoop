@@ -36,6 +36,9 @@ async def send_email(to: str, subject: str, html: str) -> bool:
     or on an API-level rejection (ClientError, e.g. an unverified recipient
     while the SES account is still in its sandbox)."""
     settings = get_settings()
+    if not settings.ses_from_email:
+        logger.info("send_email to %s skipped: SES_FROM_EMAIL is not set", to)
+        return False
     try:
         await asyncio.to_thread(
             _client().send_email,

@@ -211,6 +211,15 @@ async def test_a_link_off_workitjobs_ai_is_refused(link):
         notices.notice_html(notices.Notice("Subject", "Body", link, "Open"))
 
 
+async def test_a_link_follows_a_self_hosted_web_url(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "web_url", "http://jobs.home.lan:3000")
+    assert notices.check_link("http://jobs.home.lan:3000/privacy")
+    with pytest.raises(ValueError):
+        notices.check_link("https://workitjobs.ai/privacy")
+
+
 async def test_a_notice_links_only_to_workitjobs_ai():
     body = notices.notice_html(NOTICE)
 
