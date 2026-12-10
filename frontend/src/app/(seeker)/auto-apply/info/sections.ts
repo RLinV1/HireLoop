@@ -62,7 +62,13 @@ export const INFO_SECTIONS = [
     Icon: PenNibIcon,
     hash: "#writing-samples",
   },
-  { key: "workday", label: "Workday Sign-Up", Icon: KeyIcon, hash: "#section-workday" },
+  // The sign-ins the extension made on hiring systems' sites (./site-accounts.tsx).
+  {
+    key: "site-accounts",
+    label: "Job Site Accounts",
+    Icon: KeyIcon,
+    hash: "#section-site-accounts",
+  },
 ] as const;
 
 export type InfoSectionKey = (typeof INFO_SECTIONS)[number]["key"];
@@ -83,7 +89,7 @@ export const INFO_ROOT = "/auto-apply/info";
  * goes back to reading first.
  *
  * FILES & SIGN-UP HOLDS THREE CARDS: Transcript, Writing Samples and
- * Workday Sign-Up are each about 150px tall, and a page each was a card
+ * Job Site Accounts are each about 150px tall, and a page each was a card
  * over an empty screen, which Settings hides in a modal and a full page
  * does not. Their old addresses (`TRANSCRIPT`...) forward here
  * (`MOVED_PARTS`).
@@ -115,7 +121,9 @@ export function partOf(pathname: string): InfoPartKey | null {
 export const MOVED_PARTS: Record<string, string> = {
   transcript: `${partHref("files")}#section-transcript`,
   "writing-samples": `${partHref("files")}#writing-samples`,
-  workday: `${partHref("files")}#section-workday`,
+  "site-accounts": `${partHref("files")}#section-site-accounts`,
+  // Workday Sign-Up's old address: Job Site Accounts took its place.
+  workday: `${partHref("files")}#section-site-accounts`,
 };
 
 /** Where an old hash on the bare root leads (./page.tsx): the WorkIt

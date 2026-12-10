@@ -42,6 +42,17 @@ export function appCall<T>(
   return sessionCall(() => `/apply-app${path}`, init, read);
 }
 
+/** The same call to a route under `/site-accounts`, the student's sign-ins
+ *  on hiring systems' sites (lib/site-accounts-actions.ts): the token says
+ *  who. */
+export function siteAccountsCall<T>(
+  path: string,
+  init?: RequestInit,
+  read: (res: Response) => Promise<T> = (res) => res.json() as Promise<T>,
+): Promise<Result<T>> {
+  return sessionCall(() => `/site-accounts${path}`, init, read);
+}
+
 async function sessionCall<T>(
   url: (id: string) => string,
   init: RequestInit | undefined,
