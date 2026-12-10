@@ -14,8 +14,9 @@
 
   // Facts that are someone else's (a reference, an emergency contact, the
   // person who referred you): never filled with the applicant's own data.
+  // (norm keeps apostrophes: "manager's" stays one word.)
   const OTHER_PERSON =
-    /\b(emergency|reference|referee|referr(er|ing|ed by)|referral|supervisor|manager s?|recruiter|hiring manager|parent|guardian|spouse|friend|relative s?|employee s? name)\b/;
+    /\b(emergency|references?|referee|referr(er|ers|ing|al|als|ed)|supervisor'?s?|manager'?s?|recruiter'?s?|parent'?s?|guardian'?s?|spouse'?s?|friend'?s?|relatives?'?|employee'?s? name|name of (the |your |a |an )?(employee|person|contact|colleague)|who (referred|told|recommended|introduced)|employee who)\b/;
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|search|coupon|promo)\b/;
 
@@ -171,7 +172,11 @@
       return { key: null, via: "none" };
     }
 
-    if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) return { key: null, via: "other-person" };
+    if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
+      // A written question about someone else is still drafted on request
+      // (and reviewed); a short field about them is never filled.
+      return isQuestion(d, h) && (d.kind === "textarea" || d.kind === "editable") ? { key: "question", via: "shape" } : { key: null, via: "other-person" };
+    }
 
     if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
 

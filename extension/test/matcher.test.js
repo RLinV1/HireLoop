@@ -150,3 +150,22 @@ test("descriptor rules: autocomplete wins, other people and consents are left al
   assert.equal(match(d({ kind: "file", label: "Transcript" })).key, null);
   assert.equal(match(d({ kind: "file", label: "Attach" })).key, "resume");
 });
+
+test("someone else's details are never the applicant's, however the label words it", () => {
+  const d = (label, kind = "text") => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  for (const label of [
+    "Name of the employee who referred you",
+    "Who referred you to this role?",
+    "Referred by (name)",
+    "Name of your reference",
+    "Employee name (if referred)",
+    "Emergency contact name",
+    "Your manager's name",
+    "Name of person who told you about this job",
+  ]) {
+    assert.equal(match(d(label)).key, null, label);
+  }
+  assert.equal(match(d("Full name")).key, "full_name");
+  assert.equal(match(d("Name")).key, "full_name");
+  assert.equal(match(d("Legal name")).key, "full_name");
+});
