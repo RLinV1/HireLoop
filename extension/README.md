@@ -161,6 +161,11 @@ Routes (`backend/app/routers/site_accounts.py`):
   passes them to the model it is set up with, after the server removes
   identity details. **Track this application** sends the page address,
   company and title to your server.
+- No page can message the extension: it has no `window` message listener, no
+  `postMessage`, no `externally_connectable`, and the panel sits in a closed
+  shadow root. Only its own content scripts and popup reach the service
+  worker, which keeps sign-in, server and token requests popup-only
+  (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
 
 ## Limits

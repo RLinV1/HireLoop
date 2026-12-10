@@ -42,3 +42,23 @@ test("the manifest asks for no host up front and no always-on content script", (
   assert.deepEqual(m.optional_host_permissions, ["http://*/*", "https://*/*"]);
   assert.equal(m.externally_connectable, undefined);
 });
+
+test("no page can talk to the extension: no window message listeners, no external messaging", () => {
+  const m = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  assert.equal(m.externally_connectable, undefined);
+  for (const file of sources.filter((f) => f.endsWith(".js"))) {
+    const code = fs.readFileSync(file, "utf8");
+    const rel = path.relative(root, file);
+    assert.doesNotMatch(code, /onMessageExternal|onConnectExternal|\.onmessage\b/, rel);
+    assert.doesNotMatch(code, /addEventListener\(\s*["'`]message["'`]/, rel);
+    assert.doesNotMatch(code, /\bpostMessage\s*\(/, rel);
+  }
+});
+
+test("the service worker's privileged requests stay popup-only", () => {
+  const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
+  const set = /const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(bg)[1];
+  for (const type of ["connect", "signIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "atsScore"]) {
+    assert.match(set, new RegExp(`"${type}"`), type);
+  }
+});
