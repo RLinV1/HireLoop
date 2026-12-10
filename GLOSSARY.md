@@ -94,8 +94,16 @@ most one per user.
 
 **Keyword match**:
 How many of a posting's keywords a built resume shows, as a count (12 of 18)
-with the matched and missing ones listed.
-_Avoid_: ATS score, resume score
+with the matched and missing ones listed. One part of the ATS score.
+_Avoid_: resume score
+
+**ATS score**:
+How well one resume reads to a hiring system's resume screen for one job
+posting, 0 to 100, from rules: keywords, job title, sections and contact,
+readable text and measurable results, with what to fix
+(`docs/ats_score.md`). The model may add suggestions; it never sets the
+number.
+_Avoid_: match score (that is the Jobs page's ranking), resume grade
 
 **Fit to One Page**:
 The step that cuts a resume to one page, one item at a time

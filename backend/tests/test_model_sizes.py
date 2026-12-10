@@ -48,6 +48,8 @@ FEATURES = [
     # The browser form helper's drafted answers to written questions.
     ("autofill", "draft", {"large"}),
     ("built_resumes", "keyword_match", {"small"}),
+    # The ATS score's refine: posting keywords and suggestions.
+    ("ats_score", "score", {"small"}),
     ("company_jobs", "create_job", {"small"}),
     ("company_jobs", "update_job", {"small"}),
     ("company_jobs", "change_job_status", {"small"}),

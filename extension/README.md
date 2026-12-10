@@ -87,6 +87,16 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
 
+## ATS score for the job you have open
+
+Open a job posting, click the toolbar icon and open **ATS score for this
+job**, then **Check this page**. The popup reads the page's title and text
+and your HireLoop server scores your primary resume against it: a number out
+of 100, the missing keywords and the top things to fix. **Get AI
+suggestions** asks your server's model (Ollama by default) for more advice;
+it uses one Tailor run. Nothing goes anywhere but your own server
+(`../docs/ats_score.md`).
+
 ## Job site accounts and the Password Manager
 
 Some job sites ask you to create an account before you apply. When you

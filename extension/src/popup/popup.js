@@ -1,6 +1,6 @@
 // The popup: connect to the self-hosted server (asking Chrome for that one
 // host permission), sign in, and fill the current tab.
-/* global jfhServer */
+/* global jfhServer, jfhAts */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -191,6 +191,62 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     }
   });
 }
+
+// The ATS score of the primary resume for the job on this tab
+// (docs/ats_score.md). The popup reads the page's title and text itself,
+// with the activeTab grant this click gives; the page sees nothing.
+function readJobPage() {
+  const meta = (name) => document.querySelector(`meta[property="${name}"]`)?.content || "";
+  const h1 = document.querySelector("h1");
+  return {
+    url: location.href,
+    pageTitle: document.title,
+    siteName: meta("og:site_name"),
+    ogTitle: meta("og:title"),
+    heading: h1 ? h1.innerText.trim() : "",
+    text: document.body ? document.body.innerText : "",
+  };
+}
+
+let atsPage = null;
+
+function drawAts(result) {
+  const s = jfhAts.summary(result);
+  $("ats-number").textContent = String(s.score);
+  $("ats-band").textContent = s.band;
+  $("ats-for").textContent = `${s.resume}. Keywords: ${s.found} of ${s.total}.`;
+  $("ats-keywords").textContent = s.missing.length ? `Missing: ${s.missing.slice(0, 8).join(", ")}` : "";
+  const list = $("ats-tips");
+  list.replaceChildren(...s.tips.map((tip) => Object.assign(document.createElement("li"), { textContent: tip })));
+  if (result.refine_note) list.append(Object.assign(document.createElement("li"), { textContent: result.refine_note }));
+  $("ats-result").hidden = false;
+  $("ats-refine").hidden = result.refined;
+}
+
+async function scoreAts(refine) {
+  if (!atsPage) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || tab.id == null) return say("No tab to read.", true);
+    let read;
+    try {
+      [read] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readJobPage });
+    } catch {
+      return say("Can't read this page.", true);
+    }
+    const page = read && read.result;
+    if (!page || !page.text.trim()) return say("This page has no text to score.", true);
+    const job = globalThis.__jfh.job.guessJob(page);
+    atsPage = jfhAts.pageRequest({ title: job.title, text: page.text });
+  }
+  say(refine ? "Asking your AI model..." : "Scoring...");
+  const reply = await send({ type: "atsScore", ...atsPage, refine });
+  if (!reply.ok) return say(reply.error, true);
+  say("");
+  drawAts(reply.data);
+}
+
+$("ats-check").addEventListener("click", (event) => busy(event.currentTarget, () => scoreAts(false)));
+$("ats-refine").addEventListener("click", (event) => busy(event.currentTarget, () => scoreAts(true)));
 
 $("disconnect").addEventListener("click", forget);
 $("change-server").addEventListener("click", forget);

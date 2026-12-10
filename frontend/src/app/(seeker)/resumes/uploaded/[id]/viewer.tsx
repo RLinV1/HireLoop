@@ -3,8 +3,10 @@
 import { FileArrowDownIcon } from "@phosphor-icons/react/ssr";
 import { useRef, useState } from "react";
 
+import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { FileIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getResumeFileUrl, type ResumeItem } from "@/lib/resume-actions";
 import { cn } from "@/lib/cn";
@@ -128,6 +130,10 @@ export function UploadedViewer({ resume, pdf }: { resume: ResumeItem; pdf: strin
             HireLoop shows PDF resumes on this page. Download {name} to open it.
           </EmptyState>
         )}
+        {/* The ATS score against a posting the user pastes (docs/ats_score.md). */}
+        <Card padding="lg">
+          <AtsScorePanel resume={{ kind: "uploaded", id: resume.id }} />
+        </Card>
       </div>
     </TitleRowProvider>
   );

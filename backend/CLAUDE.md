@@ -45,6 +45,7 @@ uv run python -m app.scripts.job_refresh       the stack's `jobs` service: a cyc
 uv run python -m app.scripts.embed_banks        embed stale banks (--once); needs EMBEDDING_PROVIDER=ollama
 uv run python -m app.scripts.send_job_alerts    the daily job-alert digest (--dry-run)
 uv run python -m app.scripts.purge_old_data     delete rows past app/services/retention.py (--dry-run)
+uv run python -m app.scripts.ats_eval           the ATS score's model pass on real Ollama models (--models a,b)
 python3 scripts/fetch_tectonic.py               Tectonic and its cache into vendor/ (resume PDFs)
 ```
 
@@ -158,6 +159,10 @@ Layers, from the outside in. Keep them apart.
   prints them as display; they never become model input there.
 - **No identity data reaches a model.** Prompts get placeholders. Tests
   assert this; keep them (`../scout/CLAUDE.md`, Tests).
+- **The ATS score's number comes from rules alone** (`services/ats_score.py`,
+  `../docs/ats_score.md`). The model (`refine`, `services/ats_refine.py`)
+  may read the posting's keywords and add suggestions, never set the score,
+  and a refine that fails still answers 200 with the rules' report.
 - **A resume feature reads the built resume view.** Editor, Tailor, Fit and
   sending all go through it. Design: `../docs/resume.md`,
   `../docs/tailor_resume.md`, `../docs/cut_to_one_page.md`,

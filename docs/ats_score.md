@@ -1,0 +1,83 @@
+# The ATS score
+
+How well one resume reads to a hiring system's resume screen for one job
+posting: a number from 0 to 100, the checks behind it, the posting's
+keywords (found or missing) and what to fix. It runs on the user's own
+server. The number comes from rules; the model can only add advice.
+
+## Where it shows
+
+- **Job posting page** (`/jobs/[jobId]`), under Key Requirements: pick a
+  resume (the primary one by default), Check ATS Score, then Get AI
+  Suggestions.
+- **Resume editor** (`/resumes/[resumeId]`) and **uploaded resume page**
+  (`/resumes/uploaded/[id]`), in a card under the resume: a tailored resume
+  is scored against its own posting, any other against a posting the user
+  pastes.
+- **Extension popup**, "ATS score for this job": the popup reads the open
+  tab's title and text and scores the primary resume against it.
+
+All three call `POST /applicants/{id}/ats-score`
+(`backend/app/routers/ats_score.py`, whose docstring is the API reference).
+
+## The rules (`backend/app/services/ats_score.py`)
+
+Pure functions; the same resume and posting always get the same score.
+
+| Check | Points | What it reads |
+|---|---|---|
+| Keyword Match | 45 | The posting's keywords the resume shows, as a whole word or another spelling the skills catalog knows ("ReactJS" shows "React"). Required keywords count twice. |
+| Job Title | 10 | The posting title's words without level words ("Senior", "II", "Intern", seasons). The whole phrase earns all 10; single words earn up to 7. |
+| Sections and Contact | 20 | Email 4, phone 2, Experience 6 (Projects alone earn 3), Education 4, Skills 4. An upload's headings are read from its text, a built resume's from its sections. |
+| Readable by a Hiring System | 15 | Readable text (150+ words), a usual length (250 to 1,000 words), no broken characters, dates an upload states. |
+| Measurable Results | 10 | The share of bullets with a number; 40% earns all 10. |
+
+A check that cannot apply (a posting with no keywords found) is left out, and
+the score is taken over the rest. A file with almost no readable text scores
+10 at most and says why first.
+
+**Keywords** are the posting's cached model reading when it has one (the
+same cache Tailor's keyword match uses, `services/keywords.py`). Otherwise
+`posting_keywords` finds the skills catalog's names (`backend/data/skills.txt`)
+in the posting's job part. A line, or the heading it sits under, that says
+preferred, a plus or nice to have makes a keyword preferred. Skills that are
+also everyday words ("Make", "Go", "Solid", "Spring 2027") count only in the
+catalog's own case and not as a line's first word; "CV" never counts.
+
+**Suggestions** come from the checks that fell short, most urgent first. A
+missing skill is always "if you have used it": the score never tells anyone
+to claim what they lack.
+
+## The model pass (`refine`)
+
+Get AI Suggestions sends `refine: true`. The small model chain
+(`get_small_llm`, Ollama by default) then reads the posting's keywords if it
+has none cached (cached on a listed posting, so every later score uses them)
+and writes up to 5 suggestions (`services/ats_refine.py`). Identity fields
+are removed before the model sees the resume, and the posting is fenced as
+data. It costs one Tailor use. When it cannot run (no uses left, no model, a
+bad reply) the answer is still 200 with the rules' report and `refine_note`
+saying why.
+
+## Picking a local model
+
+`uv run python -m app.scripts.ats_eval --models qwen3.5:4b,qwen3.5:9b,gemma4:12b`
+runs the model pass on resume fixtures against real postings from
+`backend/data/feed.json` and prints, per model: valid JSON rate, grounded
+keywords (ones the posting really says), agreement with the rules' keywords,
+invented-claim suggestions, and the median seconds per call. It writes
+nothing to the database. Run it on the machine that will host Ollama.
+
+Until it has been run on real hardware, the stack's default stays
+`qwen3.5:4b` (runs on 8 GB), with `qwen3.5:9b` for 16 GB or more
+(`scout/CLAUDE.md`, "Which model, where").
+
+## Still open
+
+- No real-model results yet: the cloud sandbox this was built in cannot
+  download Ollama models. Run `ats_eval` on a real machine and record the
+  pick here.
+- The extension scores the primary resume only; a picker in the popup would
+  need the resume list there too.
+- Years-of-experience and degree requirements (`services/requirements.py`)
+  are not checked yet.
