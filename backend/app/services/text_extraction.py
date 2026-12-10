@@ -11,6 +11,7 @@ import statistics
 import zipfile
 from io import BytesIO
 
+from app.services.pdf_columns import by_columns
 from app.services.pdf_spaces import gapped_words, join_split_words, restore_spaces
 from app.utils.resume_parser import count_sections
 
@@ -175,8 +176,12 @@ def _median_words_per_line(text: str) -> float:
 
 
 def _join_pages(pages, mode: str, gaps: list) -> str:
-    return _tidy_lines("\n".join(restore_spaces(p.extract_text(extraction_mode=mode) or "", glued)
-                                 for p, glued in zip(pages, gaps)))
+    def page_text(page) -> str:
+        text = page.extract_text(extraction_mode=mode) or ""
+        # layout mode reads across a two-column page: read each column in turn
+        return by_columns(text) if mode == "layout" else text
+
+    return _tidy_lines("\n".join(restore_spaces(page_text(p), glued) for p, glued in zip(pages, gaps)))
 
 
 def _tidy_lines(text: str) -> str:
