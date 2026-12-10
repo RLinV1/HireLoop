@@ -1,0 +1,62 @@
+{
+ "file": "08_australia_canva.pdf",
+ "layout": "canva",
+ "person": {
+  "name": "Liam Nguyen",
+  "email": "liam.nguyen@example.com.au",
+  "phone": "+61 555 010 128",
+  "location": "Sydney NSW",
+  "linkedin": "linkedin.com/in/liamnguyen-fin",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/liamnguyen-fin"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Credit Analyst",
+   "organization": "Harbour Bank",
+   "location": "Sydney NSW",
+   "start": "2023-02",
+   "end": "present",
+   "bullets": [
+    "Reviewed 60 commercial loan applications a quarter",
+    "Built the bank's covenant tracker in Excel and VBA"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Graduate Intern",
+   "organization": "Westpac",
+   "location": "Sydney NSW",
+   "start": "2022-11",
+   "end": "2023-01",
+   "bullets": [
+    "Cleaned a 200,000-row loan book for the risk team"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of New South Wales",
+   "location": "Sydney NSW",
+   "degree": "Bachelor of Commerce",
+   "field_of_study": "Finance",
+   "start": "2019-02",
+   "end": "2022-11"
+  },
+  {
+   "section": "certifications",
+   "title": "CFA Level I",
+   "issuer": "CFA Institute"
+  }
+ ],
+ "skills": [
+  "Excel",
+  "VBA",
+  "Financial Modelling",
+  "Bloomberg",
+  "SQL"
+ ]
+}

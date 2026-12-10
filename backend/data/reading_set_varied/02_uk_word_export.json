@@ -1,0 +1,57 @@
+{
+ "file": "02_uk_word_export.pdf",
+ "layout": "word",
+ "person": {
+  "name": "Charlotte Whitby",
+  "email": "c.whitby@example.com",
+  "phone": "+44 7700 900556",
+  "location": "London, UK",
+  "linkedin": "linkedin.com/in/charlottewhitby",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/charlottewhitby"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Marketing Executive",
+   "organization": "Thames Logistics",
+   "location": "London, UK",
+   "start": "2021-02",
+   "end": "present",
+   "bullets": [
+    "Grew newsletter subscribers from 3,000 to 11,000 in 18 months",
+    "Planned three trade shows with a combined budget of £90,000"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Communications Assistant",
+   "organization": "Hope Street Trust",
+   "location": "Bristol, UK",
+   "start": "2019-07",
+   "end": "2021-01",
+   "bullets": [
+    "Wrote the annual report and 60 social posts a month"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Leeds",
+   "location": "Leeds, UK",
+   "degree": "BA (Hons)",
+   "field_of_study": "English Literature",
+   "start": "2016-09",
+   "end": "2019-06"
+  }
+ ],
+ "skills": [
+  "Copywriting",
+  "SEO",
+  "Mailchimp",
+  "Google Analytics",
+  "Canva"
+ ]
+}

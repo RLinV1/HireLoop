@@ -428,7 +428,13 @@ check against the text), and the combined reading an upload saves.
 `data/reading_set_personas/` is eight working people (a senior engineer, a
 nurse, a PhD, a bootcamp graduate...) in layouts the others lack (a sidebar, a
 Google Docs export, Word page headers, Word tables) with their contact details;
-`make_reading_set`, `make_hard_reading_set` and `make_persona_set` build them.
+`data/reading_set_varied/` is thirteen more: true two-column pages, Word, Google Docs
+and designer-template PDF exports, UK, India, Germany, Canada and Australia formats
+(numeric, ISO and DD.MM.YYYY dates, "BSc (Hons)", "B.Tech" with CGPA), Ph.D., MBA,
+associate and bootcamp degrees, one Word two-column table. Rules-only offline score at
+its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78.
+`make_reading_set`, `make_hard_reading_set`, `make_persona_set` and `make_varied_set`
+build them.
 A key whose `person` gives a place or links is also scored on the **header**
 (`read_header`: email, phone, place, LinkedIn, GitHub, other site), the rules
 alone, since the model never sees it. Run it by hand, never in

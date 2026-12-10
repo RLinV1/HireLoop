@@ -1,0 +1,72 @@
+{
+ "file": "07_canada_coop_header.pdf",
+ "layout": "twocol_header",
+ "person": {
+  "name": "Sophie Tremblay",
+  "email": "sophie.tremblay@example.com",
+  "phone": "(555) 340-7712",
+  "location": "Toronto, ON",
+  "linkedin": "linkedin.com/in/sophietremblay",
+  "github": "github.com/stremblay",
+  "portfolio": "sophietremblay.example.ca",
+  "links": [
+   "linkedin.com/in/sophietremblay",
+   "github.com/stremblay",
+   "sophietremblay.example.ca"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Software Developer (Co-op)",
+   "organization": "Shopify",
+   "location": "Ottawa, ON",
+   "start": "2025-01",
+   "end": "2025-04",
+   "bullets": [
+    "Added a rate limiter to the storefront API that blocked 2 million bot requests a day"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Embedded Developer (Co-op)",
+   "organization": "Bombardier",
+   "location": "Montreal, QC",
+   "start": "2024-05",
+   "end": "2024-08",
+   "bullets": [
+    "Wrote test rigs in Python for cabin pressure sensors"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "QA Analyst (Co-op)",
+   "organization": "Wealthsimple",
+   "location": "Toronto, ON",
+   "start": "2023-05",
+   "end": "2023-08",
+   "bullets": [
+    "Automated 120 regression checks in Cypress"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Waterloo",
+   "location": "Waterloo, ON",
+   "degree": "Bachelor of Applied Science",
+   "field_of_study": "Mechatronics Engineering",
+   "gpa": 3.8,
+   "start": "2022-09",
+   "end": "2027-04",
+   "expected": true
+  }
+ ],
+ "skills": [
+  "Python",
+  "C++",
+  "TypeScript",
+  "Cypress",
+  "ROS",
+  "Git"
+ ]
+}
