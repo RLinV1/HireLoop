@@ -233,3 +233,63 @@ def test_the_stdio_bridge_reads_event_streams_too():
     body = b'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{}}\n\n'
     assert stdio._messages(body, "text/event-stream") == [{"jsonrpc": "2.0", "id": 1, "result": {}}]
     assert stdio._messages(b"", "application/json") == []
+
+
+async def test_the_personal_client_is_refused_at_authorize(running, applicant):
+    from mcp.server.auth.provider import AuthorizationParams, AuthorizeError
+
+    from app.connector.oauth import PERSONAL_CLIENT, Provider
+
+    await _token(applicant)  # makes the personal client row
+    client = await Provider().get_client(PERSONAL_CLIENT)
+    assert client is None
+    from app.connector import personal
+    info = personal.OAuthClientInformationFull.model_validate(personal._client_info())
+    params = AuthorizationParams(
+        state="s", scopes=None, code_challenge="c" * 43,
+        redirect_uri="http://localhost/personal-token", redirect_uri_provided_explicitly=True,
+    )
+    with pytest.raises(AuthorizeError):
+        await Provider().authorize(info, params)
+
+
+async def test_registration_is_capped(running, database, monkeypatch):
+    from mcp.server.auth.provider import RegistrationError
+    from mcp.shared.auth import OAuthClientInformationFull
+
+    from app.connector import oauth
+
+    monkeypatch.setattr(oauth, "MAX_CLIENTS", 1)
+
+    def info(cid: str) -> OAuthClientInformationFull:
+        return OAuthClientInformationFull(client_id=cid, redirect_uris=["https://claude.ai/api/mcp/auth_callback"])
+
+    await oauth.Provider().register_client(info("cap-one"))
+    with pytest.raises(RegistrationError) as err:
+        await oauth.Provider().register_client(info("cap-two"))
+    assert err.value.error == "invalid_client_metadata"
+
+
+async def test_consent_labels_a_name_not_from_claude(running, database, monkeypatch):
+    from mcp.server.auth.provider import AuthorizationParams
+    from mcp.shared.auth import OAuthClientInformationFull
+
+    from app.connector import oauth
+
+    real = oauth.get_settings()
+    monkeypatch.setattr(oauth, "get_settings", lambda: real.model_copy(update={"connector_loopback_redirects": True}))
+
+    async def shown(cid: str, redirect: str) -> tuple[str, str]:
+        client = OAuthClientInformationFull(client_id=cid, client_name="Claude", redirect_uris=[redirect])
+        await oauth.Provider().register_client(client)
+        params = AuthorizationParams(
+            state="s", scopes=None, code_challenge="c" * 43,
+            redirect_uri=redirect, redirect_uri_provided_explicitly=True,
+        )
+        url = await oauth.Provider().authorize(client, params)
+        async with database() as db:
+            return await oauth.asker(db, uuid.UUID(url.rsplit("=", 1)[1]))
+
+    assert await shown("cn-a", "https://claude.ai/api/mcp/auth_callback") == ("Claude", "claude.ai")
+    name, host = await shown("cn-b", "http://localhost:1/callback")
+    assert name == "Claude (name chosen by the app)" and host == "localhost"

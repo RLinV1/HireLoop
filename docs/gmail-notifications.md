@@ -96,7 +96,7 @@ After a sign-in, Google sends the browser back to
   auto-apply routes schedule them as FastAPI background tasks after the
   response.
 - `backend/app/routers/gmail.py`: the routes (docstring lists them).
-- The OAuth callback has no sign-in: a `state` JWT (HS256, 10 minutes, key
+- The OAuth callback has no sign-in: a `state` JWT (HS256, 5 minutes, key
   derived from `GMAIL_ENCRYPTION_KEY`) names the user who pressed the button.
   Known limit: the state is not bound to the browser, so someone who tricks a
   signed-in user into finishing *their* consent link could link the victim's

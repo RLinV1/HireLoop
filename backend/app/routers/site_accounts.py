@@ -40,6 +40,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -153,12 +154,19 @@ async def add_account(
         site=site,
         label=body.label or site,
         login=body.login,
-        sign_in_url=raw[:2000] if "://" in body.site else "",
+        sign_in_url=site_secrets.clean_sign_in_url(raw) if "://" in body.site else "",
     )
     row.password_sealed = site_secrets.seal(key, body.password or made, row.id, applicant_id)
     row.key_version = site_secrets.KEY_VERSION
     session.add(row)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        # A concurrent request saved the same site and login first.
+        await session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "You already saved an account with that email for this site."
+        ) from None
     await session.refresh(row)
     response.headers.update(NO_STORE)
     return SiteAccountMade(account=SiteAccountSummary.model_validate(row), password=made)
@@ -257,13 +265,24 @@ async def for_page(
         site=site,
         label=body.label or site,
         login=login,
-        sign_in_url=body.url[:2000],
+        sign_in_url=site_secrets.clean_sign_in_url(body.url),
     )
     row.password_sealed = site_secrets.seal(key, site_secrets.new_password(body.max_length), row.id, applicant_id)
     row.key_version = site_secrets.KEY_VERSION
     row.last_filled_at = func.now()
     session.add(row)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        # A concurrent request made this account first: return that one.
+        await session.rollback()
+        winner = await session.scalar(
+            select(Site_Account)
+            .where(Site_Account.applicant_id == applicant_id, Site_Account.site == site, Site_Account.login == login)
+        )
+        if winner is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Couldn't save the account. Try again.") from None
+        return ForPageReply(account=_secret(key, winner), created=False)
     await session.refresh(row)
     return ForPageReply(account=_secret(key, row), created=True)
 
@@ -293,4 +312,15 @@ async def sign_in(
     await session.commit()
     for row in rows:
         await session.refresh(row)
-    return [_secret(key, row) for row in rows]
+    opened: list[SiteAccountSecret] = []
+    for row in rows:
+        try:
+            opened.append(_secret(key, row))
+        except HTTPException:
+            continue  # _secret logged the row id; one bad row must not block the rest
+    if not opened:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "A saved password couldn't be opened. Is SITE_ACCOUNTS_KEY the one it was saved with?",
+        )
+    return opened
