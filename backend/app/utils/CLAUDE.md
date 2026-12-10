@@ -137,6 +137,11 @@ profile's empty fields.
   line ("Boston, MA  Built a ...") are the location and the bullet. A date
   column too narrow for "Sept. 2024 – Expected May  School" wraps the year to
   the next line; `_clean_text` puts it back.
+- **`Title, Company` left of the dates** ("Machine Learning Intern, Northwind
+  Analytics – Seattle, WA  Jun 2026 - Aug 2026", "Captain, Club Soccer  Dates")
+  splits at the comma when the line held a place or the company is more than
+  one word and has no role keyword (`_title_comma_org`); "Software Engineer,
+  Backend" stays whole.
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
@@ -162,7 +167,7 @@ profile's empty fields.
 - **A project's year after its tools** ("Name | C++, Arduino  2023", a bar
   required) is its end date, year only. **A line that is only a domain**
   ("courseplanner.example.com") is the project's `url`.
-- **Certifications** are one per line; the issuer follows the last dash
+- **Certifications** are one per line (a PDF gap also splits the issuer); the issuer follows the last dash
   ("... Architect – Professional – Amazon Web Services").
 - **Leadership** reuses `_parse_experience` (`ParsedResume.leadership` holds
   `Experience`). **Awards** are one per line ("Award - Issuer  Date"; a PDF gap also splits the issuer); a lone year

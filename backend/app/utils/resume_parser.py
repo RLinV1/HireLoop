@@ -666,6 +666,19 @@ def _title_comma_company(text: str) -> tuple[str, str] | None:
     return None
 
 
+def _title_comma_org(text: str, placed: bool) -> tuple[str, str] | None:
+    """"Captain, Club Soccer" or "Machine Learning Intern, Northwind Analytics –
+    Seattle, WA" left of the dates: a role, a comma and an organization. The
+    organization is more than one word, or the line held a place, so
+    "Software Engineer, Backend" stays one title."""
+    parts = [p.strip() for p in text.split(",", 1)]
+    if len(parts) != 2 or not all(parts) or "," in parts[1] or not parts[1][0].isupper():
+        return None
+    if ROLE_KEYWORDS.search(parts[0]) and not ROLE_KEYWORDS.search(parts[1]) and (placed or len(parts[1].split()) > 1):
+        return parts[0], parts[1]
+    return None
+
+
 def _lead_title_company(text: str) -> tuple[str, str] | None:
     """"Peer Tutor, Academic Success Center" after dates on the left: the side
     with the role keyword is the title. Only a line that opened with its
@@ -1121,6 +1134,12 @@ def _parse_experience(text: str) -> list[Experience]:
             title, company = pair
             location = date_location
             bullet_start = date_idx + 1
+        elif (date_idx == 0 and date_rest and not _org_below(date_line, next_line, markers)
+                and (pair := _title_comma_org(date_rest, bool(date_location)))):
+            # Layout: Title, Company [– Place]  Dates / bullets (Latex, compact)
+            title, company = pair
+            location = date_location
+            bullet_start = date_idx + 1
         elif date_idx == 0 and date_rest and _org_below(date_line, next_line, markers):
             # Layout: Title  Dates / Company  Location / bullets
             title = date_rest
@@ -1397,6 +1416,9 @@ def _parse_certifications(text: str) -> list[Certification]:
         # "AWS Certified Solutions Architect – Professional – Amazon Web
         # Services" keeps "Professional" in its name.
         parts = re.split(r'\s*[–—]\s*|\s+-\s+', line)
+        if len(parts) == 1:
+            # a PDF gap between the name and its issuer: the dash was lost
+            parts = re.split(r'\s{2,}', line, maxsplit=1)
         cert_name = " – ".join(p.strip() for p in parts[:-1]).strip() if len(parts) > 1 else parts[0].strip()
         issuer = parts[-1].strip() if len(parts) > 1 else None
         if cert_name:

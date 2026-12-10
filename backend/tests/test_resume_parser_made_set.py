@@ -294,6 +294,60 @@ EXPECTED = {
             ("Merit Scholarship", "Westbrook University", "2025-01-01"),
         ],
     },
+    # Latex: "Title, Company – City, ST  Dates", and "Captain, Club Soccer  Dates" with no place
+    "title_comma_org_dates_right.txt": {
+        "education": [
+            (
+                "Riverside State University",
+                "Bachelor of Arts",
+                "Cognitive Science",
+                None,
+                "2023-09-01",
+                "2027-05-01",
+                "Riverside, CA",
+            ),
+        ],
+        "experience": [
+            (
+                "Northwind Analytics",
+                "Machine Learning Intern",
+                "Seattle, WA",
+                "2026-06-01",
+                "2026-08-01",
+                2,
+            ),
+            (
+                "Pocketwise",
+                "iOS Developer Intern",
+                "Los Angeles, CA",
+                "2025-05-01",
+                "2025-08-01",
+                2,
+            ),
+        ],
+        "projects": [
+            (
+                "Campus Transit Map",
+                ["JavaScript", "Node.js", "MongoDB"],
+                "2025-01-01",
+                "2025-04-01",
+                None,
+            ),
+            (
+                "Portfolio Optimizer",
+                ["Python", "NumPy"],
+                "2025-01-01",
+                "2025-04-01",
+                None,
+            ),
+            ("Habit Garden", ["Swift"], None, None, None),
+        ],
+        "leadership": [
+            ("First-Gen Scholars Program", "Mentor", None, "2024-09-01", None, 1),
+            ("Club Soccer", "Captain", None, "2024-09-01", None, 1),
+        ],
+        "certifications": [("Google Data Analytics Certificate", "Google")],
+    },
 }
 
 
@@ -346,6 +400,10 @@ def test_parses_made_set_fixture(fixture):
             )
             for p in parsed.projects
         ] == expected["projects"]
+    if "certifications" in expected:
+        assert [(c.cert_name, c.issuer) for c in parsed.certifications] == expected[
+            "certifications"
+        ]
     if "awards" in expected:
         assert [(a.title, a.issuer, _iso(a.date)) for a in parsed.awards] == expected[
             "awards"
