@@ -1,0 +1,340 @@
+# Self-hosted WorkIt: the app and a minimal Supabase, no hosted services.
+#
+#   sh selfhost/supabase/generate-keys.sh        # once: writes selfhost/.env
+#   docker compose -f selfhost/docker-compose.yml up -d --build
+#   open http://localhost:3000
+#
+# Sections:
+#   1. Supabase  (db, auth, storage, supabase gateway, mailpit, supabase-buckets)
+#                selfhost/supabase/README.md
+#   2. WorkIt    (migrate, api, web; ollama with --profile local-llm)
+#                selfhost/README.md
+#
+# Inside this compose network the app reaches Supabase at
+# http://supabase:8000 (SUPABASE_URL and NEXT_PUBLIC_SUPABASE_URL), and
+# browsers reach it at SUPABASE_PUBLIC_URL (signed Storage links), and
+# Postgres at db:5432. Access tokens' `iss` is http://supabase:8000/auth/v1,
+# which is what the API checks (backend/app/security.py), so the API must use
+# exactly SUPABASE_URL=http://supabase:8000.
+
+name: workit
+
+services:
+  ##########################################################################
+  # 1. Supabase
+  ##########################################################################
+
+  # Postgres with Supabase's roles and schemas (auth, storage, extensions:
+  # pgvector, pg_trgm). Data lives in the db-data volume.
+  db:
+    image: supabase/postgres:17.6.1.136
+    restart: unless-stopped
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run selfhost/supabase/generate-keys.sh first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: ${JWT_EXPIRY:-3600}
+    volumes:
+      - ./supabase/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - db-data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+    ports:
+      - 127.0.0.1:${POSTGRES_HOST_PORT:-54322}:5432
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # GoTrue (Supabase Auth). Signs ES256 access tokens with JWT_KEYS.
+  auth:
+    image: supabase/gotrue:v2.199.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}/auth/v1
+
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+
+      GOTRUE_SITE_URL: ${SITE_URL:-http://localhost:3000}
+      GOTRUE_URI_ALLOW_LIST: ${SITE_URL:-http://localhost:3000}/**
+      # Must stay on: GoTrue applies it to OAuth sign-ins too (docs/auth.md).
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?run selfhost/supabase/generate-keys.sh first}
+      # One EC private key: GoTrue signs (and accepts) ES256 only.
+      GOTRUE_JWT_KEYS: ${JWT_KEYS:?run selfhost/supabase/generate-keys.sh first}
+      # Must equal the API's SUPABASE_URL + /auth/v1 (backend/app/security.py
+      # checks `iss`). Override only when the API runs outside this compose.
+      GOTRUE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://supabase:8000/auth/v1}
+
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      # Off on purpose: the API creates accounts through the admin API
+      # (backend/app/routers/auth.py), which autoconfirm does not apply to,
+      # and password sign-in always refuses an unconfirmed email. A new
+      # account is confirmed from the emailed link (Mailpit by default).
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+
+      GOTRUE_SMTP_HOST: ${SMTP_HOST-mailpit}   # empty = send nothing
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-1025}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-noreply@localhost}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-WorkIt}
+      # Links to the web app's /auth/confirm (docs/auth.md, "Email templates")
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://supabase:8000/email-templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://supabase:8000/email-templates/recovery.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your email
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your password
+
+      # Optional Google sign-in (docs/auth.md, OAuth). Off unless set in .env.
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}/auth/v1/callback
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Supabase Storage on the local disk (storage-data volume).
+  storage:
+    image: supabase/storage-api:v1.98.7
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        # auth's migrations create the roles/schemas storage's policies use
+        condition: service_healthy
+    environment:
+      ANON_KEY: ${ANON_KEY:?run selfhost/supabase/generate-keys.sh first}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY:?run selfhost/supabase/generate-keys.sh first}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      JWT_JWKS: ${JWT_JWKS:?run selfhost/supabase/generate-keys.sh first}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      STORAGE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      GLOBAL_S3_BUCKET: stub
+      TENANT_ID: stub
+      REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes:
+      - storage-data:/var/lib/storage
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Makes the Resume, Avatar and ApplyEngine buckets, then exits.
+  supabase-buckets:
+    image: supabase/storage-api:v1.98.7
+    restart: "no"
+    depends_on:
+      storage:
+        condition: service_healthy
+    entrypoint: ["node", "/create-buckets.mjs"]
+    environment:
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      STORAGE_URL: http://storage:5000
+    volumes:
+      - ./supabase/create-buckets.mjs:/create-buckets.mjs:ro
+
+  # The Supabase gateway (SUPABASE_URL): /auth/v1 -> auth, /storage/v1 -> storage
+  supabase:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      auth:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    volumes:
+      - ./supabase/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./supabase/gateway/email-templates:/srv/email-templates:ro
+    ports:
+      - 127.0.0.1:${SUPABASE_HOST_PORT:-54321}:8000
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8000/auth/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Catches every email Auth sends; read them at http://localhost:8025.
+  # Unused once SMTP_HOST points at a real mail server.
+  mailpit:
+    image: axllent/mailpit:v1.28
+    restart: unless-stopped
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_MAX_MESSAGES: 500
+    ports:
+      - 127.0.0.1:8025:8025
+
+  ##########################################################################
+  # 2. WorkIt (migrate, api, web) and the optional local model (ollama)
+  #
+  # Settings come from selfhost/.env through the `environment:` lists below;
+  # the repo root's .env is not read (none is in the images). Every app
+  # variable has a default, so only the secrets generate-keys.sh writes are
+  # required.
+  ##########################################################################
+
+  # Applies the database migrations (alembic upgrade head), then exits. The
+  # api starts only once it has succeeded; it runs again on every `up`, which
+  # is how an upgrade migrates.
+  migrate:
+    image: workit-api:${WORKIT_VERSION:-local}
+    build: &api-build
+      context: ..
+      dockerfile: selfhost/api.Dockerfile
+      args:
+        TECTONIC: ${TECTONIC_BUILD:-warm}
+      secrets:
+        - extra_ca
+    restart: "no"
+    command: [".venv/bin/alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+      # auth's own migrations make auth.users, which the app's tables reference
+      auth:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+
+  # The Python API (backend/). Browsers never call it directly: the web app
+  # does, server-side, at API_URL. The host port is for debugging and the
+  # browser extension (selfhost/README.md).
+  api:
+    image: workit-api:${WORKIT_VERSION:-local}
+    build: *api-build
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      supabase:
+        condition: service_healthy
+      supabase-buckets:
+        condition: service_completed_successfully
+    environment: &api-env
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      # Exactly this: tokens' `iss` is http://supabase:8000/auth/v1 (auth above)
+      SUPABASE_URL: http://supabase:8000
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      # Signed Storage links (avatars, resumes) are rewritten to this address,
+      # which browsers must be able to open (app/services/public_urls.py).
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
+      AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-false}
+      WEB_URL: ${SITE_URL:-http://localhost:3000}
+      CONNECTOR_WEB_URL: ${SITE_URL:-http://localhost:3000}
+      CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      WORKIT_ADMINS: ${WORKIT_ADMINS:-}
+      SES_FROM_EMAIL: ${SES_FROM_EMAIL:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      # The model (selfhost/README.md, "The AI model"). Unset: the bundled
+      # Ollama (profile local-llm) with qwen3.5:4b.
+      SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}
+      SCOUT_MODEL: ${SCOUT_MODEL:-qwen3.5:4b}
+      SCOUT_API_KEY: ${SCOUT_API_KEY:-}
+      SCOUT_REASONING_EFFORT: ${SCOUT_REASONING_EFFORT:-none}
+      SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
+      SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}
+      SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
+    ports:
+      - 127.0.0.1:${API_HOST_PORT:-8000}:8080
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+
+  # The web app (frontend/, Next.js). NEXT_PUBLIC_* are build arguments:
+  # change one in .env, then `docker compose ... up -d --build web`.
+  web:
+    image: workit-web:${WORKIT_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: selfhost/web.Dockerfile
+      args:
+        # The web server's own way to Supabase (it never runs in a browser)
+        NEXT_PUBLIC_SUPABASE_URL: http://supabase:8000
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+        NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: ${BRANDFETCH_CLIENT_ID:-}
+        NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL: ${DESKTOP_DOWNLOAD_URL:-}
+        NEXT_PUBLIC_EXTENSION_INSTALL_URL: ${EXTENSION_INSTALL_URL:-}
+      secrets:
+        - extra_ca
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8080
+      # OAuth starts (signInWithOAuth) are sent to the browser at this
+      # address instead of http://supabase:8000 (src/lib/supabase/public-url.ts)
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
+      CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    ports:
+      - ${WEB_BIND:-127.0.0.1}:${WEB_HOST_PORT:-3000}:3000
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/login"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+
+  # Optional: a local model for Scout, Tailor and resume reading, so nothing
+  # leaves the machine. Only with `--profile local-llm`; pull the model once:
+  #   docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    profiles: ["local-llm"]
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+
+volumes:
+  db-data:
+  db-config:
+  storage-data:
+  ollama-data:
+
+# Optional CA bundle for builds behind a TLS-intercepting proxy
+# (EXTRA_CA_FILE in .env). Empty by default and then unused.
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA_FILE:-/dev/null}

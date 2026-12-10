@@ -1,0 +1,12 @@
+# BuildKit reads this for selfhost/web.Dockerfile (context: the repo root).
+# Only frontend/ goes in, without local builds, installs or env files.
+*
+!frontend
+frontend/node_modules
+frontend/.next
+frontend/.open-next
+frontend/.wrangler
+frontend/tsconfig.tsbuildinfo
+**/.env*
+!frontend/.env.example
+**/.DS_Store

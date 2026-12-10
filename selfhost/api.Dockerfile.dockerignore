@@ -1,0 +1,19 @@
+# BuildKit reads this for selfhost/api.Dockerfile (context: the repo root).
+# Only backend/, scout/ and scraper/ go in.
+*
+!backend
+!scout
+!scraper
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.DS_Store
+**/.env*
+backend/vendor
+backend/tests
+backend/cloudflare
+backend/.vercel
+scout/tests
+scraper/tests

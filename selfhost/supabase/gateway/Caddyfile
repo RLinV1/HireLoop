@@ -1,0 +1,36 @@
+# The Supabase gateway: one origin (SUPABASE_URL) in front of Auth and
+# Storage, the two Supabase services WorkIt uses. Same paths as a hosted
+# project: /auth/v1/* and /storage/v1/*.
+#
+# Neither service trusts the gateway: Auth checks the service-role key on
+# its admin API itself, and Storage checks every request's JWT against
+# JWT_JWKS. So unlike Supabase's Kong config there is no apikey check here.
+{
+	admin off
+	auto_https off
+	# No access logs by default; uncomment `log` below to debug routing.
+}
+
+:8000 {
+	# log
+
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+
+	handle_path /storage/v1/* {
+		reverse_proxy storage:5000 {
+			header_up X-Forwarded-Prefix /storage/v1
+		}
+	}
+
+	# GoTrue fetches its email templates over HTTP (GOTRUE_MAILER_TEMPLATES_*).
+	handle_path /email-templates/* {
+		root * /srv/email-templates
+		file_server
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
