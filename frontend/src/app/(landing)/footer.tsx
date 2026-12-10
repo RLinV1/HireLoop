@@ -9,7 +9,7 @@ import { PANEL } from "./layout-parts";
 
 /**
  * How much of the word's height shows above the panel's foot, in the
- * outline's units (its box is 91 tall, the letters' baseline at 77.7): the
+ * outline's units (its box is 100 tall, the letters' baseline at 77.7): the
  * cut runs through the lower letters, so the word reads as cropped by the
  * panel, a signature rather than a second logo.
  */
@@ -27,7 +27,7 @@ const COLUMNS = [
 /**
  * A light grey rounded panel inset from the window (`--mk-mist`, as the
  * problems band), that opens on the site's tagline set large and closes on
- * "workit", the logo's own outline (`LOGO_WORD`), still and in one flat
+ * "hireloop", the logo's own outline (`LOGO_WORD`), still and in one flat
  * tone (slate at 6%), cropped by the panel's foot (KAN-923, the user's
  * pick). It was dark (ink, then a near-black) until the rest of the page
  * went light and it stood alone as a black block (the user's pick,

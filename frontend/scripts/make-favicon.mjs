@@ -1,9 +1,10 @@
-// Builds src/app/favicon.ico from public/workit-icon.svg.
+// Builds every raster copy of the app icon from public/hireloop-icon.svg:
+// src/app/favicon.ico and the Chrome extension's ../extension/icons/*.png.
 //
-// The icon is the logo's figure in white on a violet rounded square, so it
-// carries its own background and reads on a light or a dark tab strip alike.
-// (The old navy mark needed a white disc drawn behind it for that.) Run
-// `npm run favicon` after the icon changes.
+// The icon is the logo's mark (a loop arrow around a check) in white on a
+// violet rounded square, so it carries its own background and reads on a
+// light or a dark tab strip alike. Run `npm run favicon` after the icon
+// changes, and commit the files it writes.
 //
 // Plain Node so it behaves identically in bash, zsh, PowerShell and cmd.exe.
 import { writeFileSync } from "node:fs";
@@ -12,8 +13,12 @@ import { dirname, join, resolve } from "node:path";
 import sharp from "sharp";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const source = join(root, "public", "workit-icon.svg");
+const source = join(root, "public", "hireloop-icon.svg");
 const output = join(root, "src", "app", "favicon.ico");
+const extensionIcons = join(root, "..", "extension", "icons");
+
+/** The sizes extension/manifest.json names, written as icons/icon<size>.png. */
+const EXTENSION_SIZES = [16, 32, 48, 128];
 
 /** Frame sizes to pack into the .ico, matching what browsers and Windows ask for. */
 const SIZES = [16, 32, 48, 256];
@@ -71,3 +76,9 @@ for (const size of SIZES) {
 const bytes = ico(frames);
 writeFileSync(output, bytes);
 console.log(`wrote src/app/favicon.ico -- ${SIZES.join(", ")}px, ${bytes.length} bytes`);
+
+for (const size of EXTENSION_SIZES) {
+  const png = await frame(size);
+  writeFileSync(join(extensionIcons, `icon${size}.png`), png);
+}
+console.log(`wrote extension/icons -- ${EXTENSION_SIZES.join(", ")}px`);
