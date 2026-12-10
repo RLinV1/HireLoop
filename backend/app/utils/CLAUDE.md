@@ -126,7 +126,9 @@ profile's empty fields.
   alone on a line (`Title / Company / Location / Dates` from a Word table, or
   under a `Company | Title | Dates` line) is the location; `Title, Company —
   City, ST` over a dates line splits at the comma (`_title_comma_company`,
-  only with the place, so "Software Engineer, Backend" stays whole); default
+  only with the place, so "Software Engineer, Backend" stays whole; the employer
+  is the last part, so "Intern, Firmware, Siemens AG, Munich, Germany" is title
+  "Intern, Firmware"); default
   is Company / Title+Date / bullets. **A date line that says the entry on its own
   has no header above it** (`_entry_in_one_line`): "Company, City  Dates" over a
   short role line, or "Treasurer, Robotics Club  Dates" (`_role_comma_org`: a role,
@@ -160,7 +162,12 @@ profile's empty fields.
   A first city word that ends an organization's name (`_ORG_END_WORDS`: College,
   Robotics, Lab, Pantry...) stays in the name too ("Eastgate College Albany, NY"),
   except a listed city ("College Station").
-  Ceilings: without a gap US codes only; a short country list; city names over two
+  **Without a gap, a one-word city before a country, a Canadian province, an
+  Indian state or an Australian code also counts** ("Atlantic Retail Group Lisbon,
+  Portugal", "Flipkart Bengaluru, Karnataka", "Harbour Bank Sydney NSW"; pass 3 of
+  `_extract_location`): the designer-template and Google Docs exports join the
+  company and its place with one space. A two-word city there stays in the name.
+  Ceilings: without a gap US codes and the lists above only; a short country list; city names over two
   words ("New York City, NY") or with apostrophes ("O'Fallon") are missed.
 - **Bullets** (`_bullets`): marked bullets join their PDF continuation lines; a
   line before the first marker becomes its own item. With no markers (the PDF drew
@@ -203,6 +210,17 @@ start, last as an end) only where a date goes (a range, after "Expected", or alo
 after a PDF gap at a line's end), never inside a sentence. A date given as a year
 alone is January of it and marked `year_only`.
 
+**Numeric and unusual dates are written out first, in `_clean_text`** (varied set,
+2026-12-10), so every date rule above sees "Mar 2021": "03/2021" and "03.2021"; ISO
+"2021-03" and "2021-03-15"; "01.02.2019" (day.month.year, the day dropped); a
+private-use glyph (U+E000-F8FF) between two dates is a dash, since a designer
+template's font has none ("Jul 2023 \ue089 Present"); "to date", "till date",
+"heute", "bis heute", "today" and "ongoing" after a dash or "to" are Present. Every
+pattern refuses a neighbouring digit, dot or hyphen, so "Python 3.10" and a phone
+number stay. A narrow date column that wraps the end of a range after the line's own
+text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
+(`_TAIL_RANGE_WRAP_RE`). Tests: `tests/test_resume_parser_varied_dates.py`.
+
 ## Education
 
 - **A degree said only by its level is no degree name** (`is_degree_level`:
@@ -219,6 +237,9 @@ alone is January of it and marked `year_only`.
   at a PDF gap or "GPA".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
   its own. `GPA_RE` reads the scale too.
+- **A school's name a narrow column wrapped** ("University of New South" /
+  "Wales") is one name: the school's first line with no place or date, a line of one
+  or two capitalized words, then a degree line (`_join_wrapped_school`).
 - **A school's entry starts at its name**: the lines above its dates run
   back to the nearest line naming a school (`_split_entries(school_first=True)`),
   so a degree wrapped over two lines keeps its school.
@@ -432,7 +453,8 @@ Google Docs export, Word page headers, Word tables) with their contact details;
 and designer-template PDF exports, UK, India, Germany, Canada and Australia formats
 (numeric, ISO and DD.MM.YYYY dates, "BSc (Hons)", "B.Tech" with CGPA), Ph.D., MBA,
 associate and bootcamp degrees, one Word two-column table. Rules-only offline score at
-its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78.
+its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78 (dates and
+designer-layout fixes since: 327/357, 91.6%).
 `make_reading_set`, `make_hard_reading_set`, `make_persona_set` and `make_varied_set`
 build them.
 A key whose `person` gives a place or links is also scored on the **header**

@@ -249,6 +249,19 @@ COUNTRIES = {
     "Singapore", "Malaysia", "Indonesia", "Philippines", "Thailand", "Vietnam", "Australia",
     "New Zealand",
 }
+# Where a place has no PDF gap before it ("Atlantic Retail Group Lisbon,
+# Portugal", "Flipkart Bengaluru, Karnataka", "Harbour Bank Sydney NSW"),
+# `_extract_location` reads a one-word city only before one of these
+INDIAN_STATES = {
+    "Andhra Pradesh", "Assam", "Bihar", "Delhi", "Goa", "Gujarat", "Haryana", "Karnataka", "Kerala",
+    "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana",
+    "Uttar Pradesh", "West Bengal",
+}
+AU_STATES = {"NSW", "VIC", "QLD", "SA", "TAS", "ACT", "NT"}
+_PLACE_TAIL = "|".join(sorted(
+    (re.escape(n) for n in INDIAN_STATES | COUNTRIES | CA_PROVINCES), key=len, reverse=True))
+_GAPLESS_PLACE_RE = re.compile(
+    rf"(?:^|\s)([A-Z][\w.'’-]*,\s*(?:{_PLACE_TAIL})|[A-Z][\w.'’-]*\s+(?:{'|'.join(sorted(AU_STATES))}))\s*$")
 # City is 1-2 words (caps-initial, may contain periods/hyphens), then ", ST"
 LOCATION_RE = re.compile(r'([A-Z][\w.\-]*(?:\s+[A-Z][\w.\-]*){0,1},\s*([A-Z]{2}))\s*$')
 
@@ -430,6 +443,16 @@ _SEASON_STARTS = {"spring": "Jan", "summer": "Jun", "fall": "Sep", "autumn": "Se
 _SEASON_ENDS = {"spring": "May", "summer": "Aug", "fall": "Dec", "autumn": "Dec", "winter": "Feb"}
 # "06/2024": a month and year in numbers
 _NUMERIC_MONTH_RE = re.compile(r'\b(0?[1-9]|1[0-2])/(\d{4})\b')
+# "01.02.2019" (day.month.year), "2021-03" and "2021-03-15" (ISO), "03.2021":
+# a numeric date is its month and year; the day is dropped, as everywhere
+_DMY_DATE_RE = re.compile(r'(?<![\d.])(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.((?:19|20)\d{2})(?![\d.])')
+_ISO_MONTH_RE = re.compile(r'(?<![\d-])((?:19|20)\d{2})-(0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?(?![\d-])')
+_DOT_MONTH_RE = re.compile(r'(?<![\d.])(0[1-9]|1[0-2])\.((?:19|20)\d{2})(?![\d.])')
+# "– to date", "– heute": today, said as the end of a range
+_TO_DATE_RE = re.compile(
+    r'((?:[–\-—]|\bto\b)[ \t]*)(?:to date|till date|until date|bis heute|heute|today|ongoing)\b',
+    re.IGNORECASE)
+_PUA_DASH_RE = re.compile(r'(?<=[\d)])[ \t]*[\ue000-\uf8ff][ \t]*(?=(?:[A-Za-z]{3,9}\.?\s+)?\d{4}|Present|Current|Now)')
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 # Bullet glyphs from Word's and Docs' symbol fonts (U+F0B7 is Word's
 # Symbol-font bullet). Not "■" or "❖", which also mark section headings.
@@ -444,7 +467,14 @@ def _clean_text(text: str) -> str:
     text = _BULLET_GLYPHS_RE.sub('•', text)
     # "* Built a ..." (a plain-text resume's bullet)
     text = re.sub(r'^(\s*)\*\s+', r'\1• ', text, flags=re.MULTILINE)
+    # a private-use glyph between two dates is the dash a designer template's
+    # font draws with no code of its own
+    text = _PUA_DASH_RE.sub(' – ', text)
+    text = _DMY_DATE_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[3]}", text)
+    text = _ISO_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[1]}", text)
     text = _NUMERIC_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[1]) - 1]} {m[2]}", text)
+    text = _DOT_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[1]) - 1]} {m[2]}", text)
+    text = _TO_DATE_RE.sub(r'\1Present', text)
     text = _SEASON_START_RE.sub(lambda m: f"{_SEASON_STARTS[m[1].lower()]} {m[2]}", text)
     text = _SEASON_END_RE.sub(lambda m: f"{m[1]}{_SEASON_ENDS[m[2].lower()]} {m[3]}", text)
     # "Jun-Aug 2026" is "Jun 2026 - Aug 2026": a range in one year names it
@@ -459,6 +489,9 @@ def _clean_text(text: str) -> str:
     # a narrow date column wraps the year of "Sept. 2024 – Expected May  School"
     # onto the next line: "2028  B.S. in ..."
     text = _DATE_COLUMN_WRAP_RE.sub(r'\1 \3\2\n', text)
+    # the same column wraps the end of a range after the line's own text:
+    # "... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027" (varied set)
+    text = _TAIL_RANGE_WRAP_RE.sub(r'\1 \3  \2 \4', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
 
@@ -468,6 +501,11 @@ _DASHLESS_RANGE_RE = re.compile(
 
 _DATE_COLUMN_WRAP_RE = re.compile(
     rf'^([ \t]*{MONTH}\s+\d{{4}}\s*[–\-—]\s*(?:(?:Expected|Anticipated)\s+)?{MONTH})([ \t]{{2,}}\S[^\n]*)\n(\d{{4}})[ \t]+(?=\S)',
+    re.IGNORECASE | re.MULTILINE)
+
+_TAIL_RANGE_WRAP_RE = re.compile(
+    rf'^([^\n]*?)[ \t]{{2,}}({MONTH}\s+\d{{4}}\s*[–\-—]\s*(?:(?:Expected|Anticipated)\s+)?{MONTH})[ \t]*\n'
+    rf'([^\n]*?)[ \t]{{2,}}(\d{{4}})[ \t]*$',
     re.IGNORECASE | re.MULTILINE)
 
 _WRAPPED_RANGE_RE = re.compile(
@@ -580,7 +618,7 @@ def _extract_location(text: str) -> tuple[str | None, str]:
     # City words are single-space separated so the match starts at the last gap.
     ms = re.search(r"\s{2,}([\w.'’-]+(?: [\w.'’-]+)*,\s*([A-Z][A-Za-z]*(?: (?:of )?[A-Z][A-Za-z]*)*))\s*$", text)
     if ms and (ms.group(2) in US_STATES or ms.group(2) in US_STATE_NAMES
-               or ms.group(2) in CA_PROVINCES or ms.group(2) in COUNTRIES):
+               or ms.group(2) in CA_PROVINCES or ms.group(2) in COUNTRIES or ms.group(2) in INDIAN_STATES):
         location = ms.group(1).strip()
         remainder = text[:ms.start()].strip().rstrip(",|–—-").strip()
         return location, remainder
@@ -605,6 +643,11 @@ def _extract_location(text: str) -> tuple[str | None, str]:
         location = text[start:].strip()
         remainder = text[:start].strip().rstrip(",|–—-").strip()
         return location, remainder
+    # Pass 3: no gap, a one-word city before a country, province or Indian
+    # state, or "Sydney NSW"
+    m = _GAPLESS_PLACE_RE.search(text)
+    if m:
+        return m.group(1), text[:m.start(1)].strip().rstrip(",|–—-").strip()
     return None, text
 
 
@@ -664,10 +707,13 @@ def _title_comma_company(text: str) -> tuple[str, str] | None:
     The place is required, so "Software Engineer, Backend" stays one title."""
     place, rest = _extract_location(text.strip())
     parts = [p.strip() for p in rest.split(",")]
-    if not place or len(parts) != 2 or not all(parts):
+    if not place or len(parts) < 2 or not all(parts):
         return None
-    if ROLE_KEYWORDS.search(parts[0]) and not ROLE_KEYWORDS.search(parts[1]):
-        return parts[0], parts[1]
+    # the employer is the last part; "Intern, Firmware, Siemens AG" has a
+    # title of two parts
+    title = ", ".join(parts[:-1])
+    if ROLE_KEYWORDS.search(title) and not ROLE_KEYWORDS.search(parts[-1]):
+        return title, parts[-1]
     return None
 
 
@@ -995,10 +1041,26 @@ def _join_wrapped_degree(lines: list[str]) -> list[str]:
     return out
 
 
+_SCHOOL_WRAP_RE = re.compile(r"[A-Z][\w'’-]*(?: [A-Z][\w'’-]*)?")
+
+
+def _join_wrapped_school(lines: list[str]) -> list[str]:
+    """A narrow column wraps a school's name ("University of New South" /
+    "Wales"): a school's first line with no place or date, over a line of one
+    or two capitalized words with no comma, over a degree line, is one name
+    (varied set, 2026-12-10)."""
+    if (len(lines) > 2 and INSTITUTION_RE.search(lines[0]) and not DEGREE_RE.search(lines[0])
+            and not _has_date(lines[0]) and not _extract_location(lines[0])[0]
+            and _SCHOOL_WRAP_RE.fullmatch(lines[1].strip()) and not DEGREE_RE.search(lines[1])
+            and not INSTITUTION_RE.search(lines[1]) and DEGREE_RE.search(lines[2])):
+        return [f"{lines[0].strip()} {lines[1].strip()}", *lines[2:]]
+    return lines
+
+
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
-    entries = [_join_wrapped_degree([_date_last(ln)[0] for ln in entry])
+    entries = [_join_wrapped_school(_join_wrapped_degree([_date_last(ln)[0] for ln in entry]))
                for entry in _split_entries(text, school_first=True)]
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the

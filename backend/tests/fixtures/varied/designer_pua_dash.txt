@@ -1,0 +1,26 @@
+EDUCATION
+RV College of Engineering
+B.Tech, Computer Science and
+Engineering | CGPA 8.7/10
+Bengaluru, Karnataka
+2019  2023
+SKILLS
+Java
+Spring Boot
+React
+MySQL
+Redis
+Docker
+SUMMARY
+Full-stack engineer with two years at a product company, strong in
+Java and React.
+EXPERIENCE
+Software Engineer Jul 2023  Present
+Flipkart Bengaluru, Karnataka
+Rebuilt the seller onboarding flow in React, raising completion
+from 61% to 79%
+Cut checkout API latency by 35% with Redis caching
+Software Intern May 2022  Jul 2022
+Zoho Chennai, Tamil Nadu
+Added audit logs to the CRM's export module
+
