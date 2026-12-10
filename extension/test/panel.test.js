@@ -41,3 +41,20 @@ test("the panel lists filled, needs-you and questions, and shows page text as te
   panel.remove(doc);
   assert.equal(doc.getElementById(panel.HOST_ID), null);
 });
+
+test("a second injection (the shortcut pressed again) redraws the panel it finds", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  const view = { results, job: { company: "Initech", title: "Backend Intern" }, onDraft: async () => ({}), onInsert: () => {}, onTrack: async () => "" };
+  panel.render(doc, view);
+  // Each injection runs panel.js again: a fresh module that never drew this host.
+  const path = require.resolve("../src/content/panel.js");
+  delete require.cache[path];
+  const again = require("../src/content/panel.js");
+  const shadow = again.render(doc, { ...view, results: [] });
+  assert.match(shadow.textContent, /No form fields found on this page/);
+  assert.equal(doc.querySelectorAll(`#${panel.HOST_ID}`).length, 1);
+  again.remove(doc);
+  assert.equal(doc.getElementById(panel.HOST_ID), null);
+});

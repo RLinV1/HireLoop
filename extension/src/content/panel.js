@@ -81,12 +81,18 @@
     setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
   }
 
-  let state = null;
+  // Each panel's closed shadow root and its minimized flag, by host element.
+  // Kept on the content script's global (never the page's), because every
+  // injection (the shortcut or the popup pressed again) runs this file anew
+  // and must redraw the panel an earlier run made.
+  const states = (globalThis.__jfhPanelStates = globalThis.__jfhPanelStates || new WeakMap());
 
   function remove(doc) {
     const old = doc.getElementById(HOST_ID);
-    if (old) old.remove();
-    state = null;
+    if (old) {
+      states.delete(old);
+      old.remove();
+    }
   }
 
   /**
@@ -97,13 +103,19 @@
    */
   function render(doc, view) {
     let host = doc.getElementById(HOST_ID);
+    if (host && !states.has(host)) {
+      // A host this extension didn't draw (or lost): start over.
+      host.remove();
+      host = null;
+    }
     if (!host) {
       host = doc.createElement("div");
       host.id = HOST_ID;
       const shadow = host.attachShadow({ mode: "closed" });
-      state = { shadow, minimized: false };
+      states.set(host, { shadow, minimized: false });
       (doc.body || doc.documentElement).appendChild(host);
     }
+    const state = states.get(host);
     const { shadow } = state;
     shadow.replaceChildren();
     shadow.appendChild(h(doc, "style", {}, CSS));
