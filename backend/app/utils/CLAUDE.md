@@ -183,7 +183,14 @@ profile's empty fields.
   hyphen); and where a date stands alone on a line ("May" / "2025"), an award
   runs to the line that ends in a year (`_join_wrapped_awards`).
 - **Certifications** are one per line (a PDF gap also splits the issuer); the issuer follows the last dash
-  ("... Architect – Professional – Amazon Web Services").
+  ("... Architect – Professional – Amazon Web Services"). With no dash or gap, the
+  last comma splits when what follows is a short capitalized name with no digit
+  (`_comma_issuer`: "CFA Level I, CFA Institute"). Awards split the same way
+  ("NSF Graduate Research Fellowship, National Science Foundation").
+- **A role's organization on its own line** under "Title  Dates", where the
+  section's bullets carry no glyph, is read by its shape (`_name_like`): two to
+  eight words, each capitalized but "of/and/the...", no digit. A bullet is a
+  sentence and has lowercase words.
 - **Leadership** reuses `_parse_experience` (`ParsedResume.leadership` holds
   `Experience`). **Awards** are one per line ("Award - Issuer  Date"; a PDF gap also splits the issuer); a lone year
   is January of it.
@@ -212,6 +219,20 @@ alone is January of it and marked `year_only`.
   ("B.S."). **`DEGREE_RE` ends in `(?!\w)`, never `\b`**, since no word boundary
   falls between "." and a following space, and abbreviated degrees lost their
   period. Read the degree with each "City, ST" out of the way.
+- **Degrees read beyond "B.S."**: "(Hons)" stays in the degree ("BSc (Hons)";
+  the honors line after the field is no field), "B.Tech"/"M.Tech", "Doctor of
+  Philosophy" (or "Doctor of X", up to two words), "Certificate in X" (only
+  with "in"; a bare "Certificate" is no degree) and "PhD Candidate, X"
+  (`Candidate` and `Student` after a degree are skipped, not the field).
+  Tests: `tests/test_resume_parser_degrees.py`, fixtures in
+  `tests/fixtures/varied_degrees/`.
+- **A school with no degree word** (a bootcamp: "Hack Reactor" over "Software
+  Engineering Immersive") takes the first line that is not the school, a place,
+  a date, a GPA, a bullet or a label as its field of study (`_program_name`).
+- **A wrapped field is joined** when the line above ends in "and", "of", "&" or
+  "for" ("B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10"), or the
+  next line opens with "and" ("... in Electrical Engineering" / "and Computer
+  Science"). Ceiling: a one-word wrap ("Engineering" / "Science") is not joined.
 - **The field after the degree** in every common form (`DEGREE_FIELD_RE`:
   "B.S. in X", "B.S., X", "B.S. Computer Science"). A date after a degree is no
   field. A specialization (`SPECIALIZATION_RE`), a minor (`MINOR_RE`) and honors
@@ -294,7 +315,8 @@ alone is January of it and marked `year_only`.
 - Entry boundaries depend on dates; a dateless entry merges into the previous one
   (except in Projects).
 - A company line with no place, under a `Title  Dates` line, in a section
-  whose bullets carry no glyph reads as a bullet: nothing tells them apart.
+  whose bullets carry no glyph reads as a bullet unless it is title-case
+  (`_name_like`); "Acme" alone (one word) or "Lakeside labs" still reads as one.
 - Plain mode loses PDF gaps, so a sidebar resume's "Institute of Technology
   Cambridge, MA" keeps "Technology" with the place.
 - `_is_header_line` needs an uppercase start, so lowercase company names (eBay)

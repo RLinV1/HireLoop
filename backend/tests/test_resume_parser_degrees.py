@@ -36,6 +36,16 @@ EDUCATION = {
         ("UCLA Extension", "Certificate", "Full-Stack Web Development", None, None),
         ("College of Southern Nevada", "Associate of Applied Science", "Information Technology", None, None),
     ],
+    # a field wrapped at "and": its second half opens the next line
+    "degree_field_wrapped_and.txt": [
+        (
+            "Massachusetts Institute of Technology",
+            "Doctor of Philosophy",
+            "Electrical Engineering and Computer Science",
+            None,
+            None,
+        ),
+    ],
     # a program name and no degree word: the program is the field of study
     "bootcamp_program_name.txt": [
         ("Flatiron School", None, "Software Engineering Immersive", None, None),

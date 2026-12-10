@@ -1005,6 +1005,7 @@ _DEGREE_WRAP_NEXT_RE = re.compile(r"[A-Z][\w&' -]*?(?:;|\s+C?GPA\b)")
 # "B.Tech, Computer Science and" / "Engineering | CGPA 8.7/10": a field that
 # stops on "and" or "of" goes on, and its end may be a bar
 _DEGREE_WRAP_DANGLING_RE = re.compile(r"\b(?:and|of|&|for)$", re.IGNORECASE)
+_DEGREE_WRAP_AND_RE = re.compile(r"(?:and|&)\s+[A-Z][\w&' -]*")
 _DEGREE_WRAP_BAR_RE = re.compile(r"[A-Z][\w&' -]*?\s*\|")
 
 
@@ -1018,7 +1019,10 @@ def _join_wrapped_degree(lines: list[str]) -> list[str]:
         nxt = ln.strip()
         field_begun = bool(prev and DEGREE_RE.search(prev) and re.search(r'\bin\s+\w+', prev))
         dangling = bool(prev and DEGREE_FIELD_RE.search(prev) and _DEGREE_WRAP_DANGLING_RE.search(prev.strip()))
-        if ((field_begun and _DEGREE_WRAP_NEXT_RE.match(nxt) or dangling and
+        # "... in Electrical Engineering" / "and Computer Science": the field's
+        # second half opens with a connective
+        and_next = bool(field_begun and _DEGREE_WRAP_AND_RE.fullmatch(nxt))
+        if ((and_next or field_begun and _DEGREE_WRAP_NEXT_RE.match(nxt) or dangling and
                 (_DEGREE_WRAP_NEXT_RE.match(nxt) or _DEGREE_WRAP_BAR_RE.match(nxt)))
                 and not re.search(r';|GPA|\|', prev) and not _has_date(prev) and not _has_date(ln)):
             out[-1] = f"{prev} {nxt}"
