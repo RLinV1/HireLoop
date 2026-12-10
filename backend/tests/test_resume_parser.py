@@ -217,9 +217,9 @@ EXPECTED = {
         "projects": [],
         "skill_count": 5,
     },
+    # Jake's layout printed by Chrome: "Title  Dates" / "Company  Location", no bullet glyphs.
     # A company line with no place and no bullet glyphs is read by its shape: title-case words
     # ("National Society of Black Engineers"), where a bullet has lowercase ones.
-    # bullet (the leadership entry): nothing tells it apart from one.
     "title_dates_then_company.txt": {
         "education": [
             ('North Carolina State University', 'B.S.', 'Computer Science', 3.71, '2027-05-01'),
