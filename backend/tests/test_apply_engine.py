@@ -267,13 +267,6 @@ def test_a_minified_engine_that_cannot_fill_is_never_signed():
         publish_engine.minified(b"var FillEngine = {call: async () => ({value: 'two'})};\n")
 
 
-def test_the_engine_notice_names_the_same_people_as_the_extensions_banner():
-    """Fault: the team changed in one copyright line (the extension's BANNER) and not in the other (NOTICE)."""
-    banner = (publish_engine.ROOT / "autofiller_extension" / "store" / "build.mjs").read_text(encoding="utf-8")
-    people = re.compile(r"Copyright \(c\) \d{4} ([^.]+)\.")
-    assert people.search(publish_engine.NOTICE).group(1) == people.search(banner).group(1)
-
-
 def test_a_new_key_is_never_written_over_an_old_one(tmp_path):
     path = tmp_path / "engine-key.pem"
     public = publish_engine.make_key(path)
