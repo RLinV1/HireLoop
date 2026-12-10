@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><title>Register - Globex Careers</title></head>
+<body>
+<!-- In the style of an iCIMS-hosted career site's registration: a <form>,
+     email typed twice, a 16-character password cap, name boxes, a
+     newsletter email opt-in that is not the login. -->
+<h1>Globex Careers</h1>
+<form id="registerForm" action="/register" method="post">
+  <h2>New Candidate Registration</h2>
+  <label for="rf-first">First Name *</label><input id="rf-first" name="firstname" type="text" required>
+  <label for="rf-last">Last Name *</label><input id="rf-last" name="lastname" type="text" required>
+  <label for="rf-email">Email *</label><input id="rf-email" name="email" type="email" required>
+  <label for="rf-email2">Confirm Email *</label><input id="rf-email2" name="emailConfirm" type="email" required>
+  <label for="rf-pw">Password *</label><input id="rf-pw" name="password" type="password" maxlength="16" autocomplete="new-password" required>
+  <label for="rf-pw2">Re-enter Password *</label><input id="rf-pw2" name="passwordConfirm" type="password" maxlength="16" autocomplete="new-password" required>
+  <label><input type="checkbox" name="optin"> Email me job alerts</label>
+  <button type="submit">Register</button>
+</form>
+</body></html>

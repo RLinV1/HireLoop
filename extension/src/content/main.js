@@ -60,6 +60,37 @@
     return resumeCache;
   }
 
+  /**
+   * Fills a Create Account or Sign In form with the applicant's saved account
+   * for this site (the service worker names the site from this frame's own
+   * address, never from the page). Answers what the panel shows, or null when
+   * the page has no account form.
+   */
+  async function fillAccount(job) {
+    if (!ns.account) return null;
+    const found = ns.account.find(ns.scan.scan(document), document);
+    if (!found) return null;
+    const view = { mode: found.mode, site: location.hostname, results: [] };
+    if (found.mode === "change") return view;
+    if (found.mode === "signup") {
+      const reply = await ask({ type: "siteAccountForSignup", label: job.company || "", maxLength: ns.account.maxLength(found) });
+      if (!reply.ok) return { ...view, error: reply.error || "Couldn't make an account for this site." };
+      view.created = reply.data.created;
+      view.login = reply.data.account.login;
+      view.results = ns.account.fill(found, reply.data.account, ns.fill.setText);
+    } else {
+      const reply = await ask({ type: "siteAccountsForSignIn" });
+      if (!reply.ok) return { ...view, error: reply.error || "Couldn't read your saved accounts." };
+      const list = reply.data || [];
+      view.count = list.length;
+      if (!list.length) return view;
+      view.login = list[0].login;
+      view.results = ns.account.fill(found, list[0], ns.fill.setText);
+    }
+    for (const r of view.results) if (r.status !== "kept") ns.fill.mark(r.d, r.status);
+    return view;
+  }
+
   async function run() {
     // One fill at a time per frame: a second injection while one runs is a no-op.
     if (ns.running) return;
@@ -99,11 +130,18 @@
     } catch {
       profileUrl = null;
     }
-    const results = await ns.fill.fillPage(() => ns.scan.scan(document), facts, { getResume });
+    // The job system's own account form first (Create Account, Sign In):
+    // its boxes are filled from the account saved on the applicant's server
+    // and left out of the general fill below.
+    const account = await fillAccount(job);
+    const accountEls = new Set(account ? account.results.map((r) => r.d.el) : []);
+    const results = (await ns.fill.fillPage(() => ns.scan.scan(document), facts, { getResume }))
+      .filter((r) => !accountEls.has(r.d.el));
 
     ns.panel.render(document, {
       ...base,
       results,
+      account,
       webUrl: profileUrl,
       onDraft: async (r) => {
         const reply = await ask({

@@ -152,7 +152,7 @@
       body.appendChild(h(doc, "p", { class: "error" }, view.error));
     } else {
       body.appendChild(h(doc, "p", { class: "summary" },
-        `Filled ${filled.length} · needs you ${needs.length} · questions ${questions.length}`
+        `Filled ${filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length} · needs you ${needs.length} · questions ${questions.length}`
         + (kept.length ? ` · already filled ${kept.length}` : "")));
       if (!results.length) {
         body.appendChild(h(doc, "p", {}, "No form fields found on this page."));
@@ -162,6 +162,8 @@
           ...view.embedded.slice(0, 3).map((src) => h(doc, "a", { href: src, target: "_blank", rel: "noopener noreferrer" }, "open form "))));
       }
       if (view.notice) body.appendChild(h(doc, "p", { class: "note" }, view.notice));
+
+      if (view.account) body.appendChild(accountBox(doc, view));
 
       body.appendChild(section(doc, view, "Needs you", needs, true, (r) => [
         h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot needs" }), label(doc, view, r)),
@@ -204,6 +206,40 @@
       "Review every field, then submit the form yourself. This helper never submits, and leaves blank anything your saved data doesn't answer."));
     shadow.appendChild(panel);
     return shadow;
+  }
+
+  /** What the account step did on a Create Account or Sign In form, and what the applicant does next. */
+  function accountBox(doc, view) {
+    const a = view.account;
+    const lines = [];
+    let title = "Site account";
+    if (a.mode === "change") {
+      title = "Change password form";
+      lines.push("This looks like a form to change a password. The helper leaves it to you.");
+    } else if (a.error) {
+      title = a.mode === "signup" ? "Create account" : "Sign in";
+      lines.push(a.error);
+    } else if (a.mode === "signup") {
+      title = "Create account";
+      lines.push(a.created
+        ? `Filled your email (${a.login}) and a new strong password. The password is saved in HireLoop in the Password Manager, so you can sign in again later.`
+        : `You already have a saved account for ${a.site}: filled its email (${a.login}) and saved password. If the site says the account exists, use its Sign In page instead.`);
+      lines.push("Tick the terms box yourself if you agree, then press the site's Create Account button. If it shows a CAPTCHA or emails you a code, do that step yourself.");
+    } else if (a.count) {
+      title = "Sign in";
+      lines.push(`Filled your saved account for ${a.site} (${a.login}). Press the site's Sign In button yourself.`
+        + (a.count > 1 ? ` You have ${a.count} saved accounts here; see the Password Manager in HireLoop for the others.` : ""));
+    } else {
+      title = "Sign in";
+      lines.push(`No saved account for ${a.site}. If you made one yourself, sign in by hand. If you need a new one, open the site's Create Account page and press Fill again there.`);
+    }
+    const rows = (a.results || []).map((r) => h(doc, "li", {},
+      h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r),
+        r.value ? h(doc, "span", { class: "value", title: r.key === "account_password" ? "" : r.value }, r.value) : null),
+      r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null));
+    return h(doc, "details", { open: true }, h(doc, "summary", {}, title),
+      ...lines.map((t) => h(doc, "p", { class: a.error ? "error" : "note" }, t)),
+      rows.length ? h(doc, "ul", {}, rows) : null);
   }
 
   function label(doc, view, r) {

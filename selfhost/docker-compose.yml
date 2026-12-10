@@ -283,6 +283,9 @@ services:
       AI_DAILY_POOL: ${AI_DAILY_POOL:-1000}
       AI_AUTOFILL_CAP: ${AI_AUTOFILL_CAP:-10}
       AI_AUTOFILL_SHARE: ${AI_AUTOFILL_SHARE:-0.1}
+      # Seals the job-site passwords the extension makes (generate-keys.sh
+      # writes it; back it up with the database, a lost key loses them).
+      SITE_ACCOUNTS_KEY: ${SITE_ACCOUNTS_KEY:-}
     ports:
       - 127.0.0.1:${API_HOST_PORT:-8000}:8080
     healthcheck:

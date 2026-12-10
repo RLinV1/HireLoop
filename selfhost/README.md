@@ -253,6 +253,12 @@ untar the files into the `storage-data` volume, then run `$C up -d --wait`.
 
 Backups hold your resumes and the whole database. Keep them private.
 
+**Keep `SITE_ACCOUNTS_KEY` with the database backup.** The passwords the
+extension makes for job sites (Workday, iCIMS...) are stored encrypted with
+it; a database restored without the same key can't open them. The
+`cp selfhost/.env` line above keeps it. `generate-keys.sh` never replaces
+it, `--rotate-jwt` included.
+
 ## Upgrading
 
 ```sh

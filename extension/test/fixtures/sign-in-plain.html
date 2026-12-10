@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><title>Candidate Login</title></head>
+<body>
+<!-- A plain candidate login (Taleo, SuccessFactors style): user name box,
+     one password box with autocomplete=current-password, inside a <form>
+     beside a search form. -->
+<form id="search" action="/search"><label for="q">Search jobs</label><input id="q" name="q" type="text"><button>Search</button></form>
+<form id="login" action="/login" method="post">
+  <h2>Returning candidates</h2>
+  <label for="li-user">User Name or Email</label><input id="li-user" name="username" type="text">
+  <label for="li-pw">Password</label><input id="li-pw" name="password" type="password" autocomplete="current-password">
+  <button type="submit">Log In</button>
+  <a href="/register">New user? Register</a>
+</form>
+</body></html>

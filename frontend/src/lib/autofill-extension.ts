@@ -260,17 +260,6 @@ export function useClosedTabs(): ReadonlySet<string> {
   );
 }
 
-/**
- * Opens the extension's Workday Sign-Up page (KAN-369), where the student
- * sets one email and password for every company's Workday. The password is
- * typed there and kept in the browser only, so this page never sees it.
- * False when there is no extension to open it.
- */
-export async function openWorkdaySignup(): Promise<boolean> {
-  const r = (await sendToExtension({ type: "workday/signup-open" })) as { ok: boolean } | undefined;
-  return Boolean(r?.ok);
-}
-
 /** What onboarding's install step reads (KAN-378): whether the extension is
  *  here, whether it sees the student's session, and whether it is pinned to
  *  the toolbar (null where Chrome can't say). */

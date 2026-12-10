@@ -13,6 +13,9 @@
 //   JWT_JWKS           The same key, public half only, for Storage to verify.
 //   ANON_KEY           ES256 JWT {role: anon}, signed with JWT_KEYS.
 //   SERVICE_ROLE_KEY   ES256 JWT {role: service_role}, signed with JWT_KEYS.
+//   SITE_ACCOUNTS_KEY  32 random bytes, base64: the API seals the passwords the
+//                      extension makes for job sites with it. Written once,
+//                      never rotated: a new one can't open the saved ones.
 import crypto from "node:crypto";
 
 const b64url = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
@@ -42,6 +45,7 @@ const out = {
   JWT_JWKS: JSON.stringify({ keys: [publicJwk] }),
   ANON_KEY: signES256({ role: "anon", iss: "supabase", iat, exp }),
   SERVICE_ROLE_KEY: signES256({ role: "service_role", iss: "supabase", iat, exp }),
+  SITE_ACCOUNTS_KEY: crypto.randomBytes(32).toString("base64"),
 };
 
 for (const [k, v] of Object.entries(out)) console.log(`${k}=${v}`);

@@ -35,6 +35,7 @@ const OPEN: Record<InfoPartKey, string> = {
   "application-answers": "group-data-[part=application-answers]/info:flex",
   "answer-bank": "group-data-[part=answer-bank]/info:flex",
   files: "group-data-[part=files]/info:flex",
+  passwords: "group-data-[part=passwords]/info:flex",
 };
 
 /**

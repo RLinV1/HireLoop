@@ -12,9 +12,14 @@ You stay in charge of every application.
   guesses.
 - Written questions ("Why do you want to work here?") get a **drafted answer**
   from your saved experience. You edit it and insert it yourself.
-- It **never presses Submit** or Next. It never touches CAPTCHAs, passwords or
-  consent checkboxes. It never puts your details into someone else's fields
-  (references, emergency contacts, referrers).
+- It **never presses Submit**, Next, Create Account or Sign In. It never
+  touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
+  details into someone else's fields (references, emergency contacts,
+  referrers).
+- When a job site makes you **create an account** first (Workday, iCIMS,
+  Taleo, SuccessFactors), it fills your email and a strong password your
+  server makes and saves first. On that site's **sign-in** page it fills
+  the saved one. See "Job site accounts and the Password Manager" below.
 - It talks to **one host**: the server you configured.
 
 It is written for this repository and shares no code with any other autofill
@@ -82,6 +87,49 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
 
+## Job site accounts and the Password Manager
+
+Some job sites ask you to create an account before you apply. When you
+press **Fill this page** on such a page:
+
+- **Create Account form** (two password boxes, a "Verify password" box,
+  `autocomplete="new-password"`, or a Create Account / Register button):
+  the extension asks your server for this site's account. The server makes
+  a 20-character password (shorter only if the password box has a
+  `maxlength`), encrypts it with `SITE_ACCOUNTS_KEY` and saves it with your
+  profile email, then the extension types both into the form. If the site
+  already has a saved account, it fills that one instead: it never makes a
+  second password for one site.
+- **Sign In form** (one password box): it fills the saved email and
+  password for this site, if there is one.
+- **Change password form** (current + new): left alone.
+
+You press Create Account or Sign In yourself, tick the terms box yourself,
+and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
+web app's **Password Manager** (Application Info → Password Manager):
+show, copy, change (after you change it on the site) or remove each one, or
+**Add Account** to save one you made yourself (leave the password blank and
+the server makes a strong one). The extension fills those on the site's
+Sign In form too.
+
+Safety rules:
+
+- The site an account belongs to is the page's own host name, taken from
+  Chrome (the address of the frame the script runs in), never from the
+  page. So a page can only ever receive its own site's password.
+- Passwords are filled on `https` pages only (`http` only on this computer,
+  for tests).
+- A password never appears in the panel's text, the extension's storage
+  or its logs. The server sends it with `Cache-Control: no-store`.
+
+Routes (`backend/app/routers/site_accounts.py`):
+
+| Route | Use |
+| --- | --- |
+| `POST /site-accounts/for-page` | the account for a Create Account form (made and saved first, or the site's existing one) |
+| `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
+| `GET /site-accounts`, `POST /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the Password Manager's list, Add, Show, Change and Remove |
+
 ## Privacy and safety rules
 
 - No analytics, no telemetry, no third-party requests and no remotely loaded
@@ -95,6 +143,8 @@ you, blue is a written question.
   can read, holds only the server address and your email. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
   removes the host permission.
+- A saved job-site password goes only to the page of the site it belongs
+  to, and only when you press Fill there.
 - Your data is fetched when you fill a page and cached in session storage for
   two minutes. Nothing from the page goes anywhere, except when you press
   **Draft answer**: the question and the page text go to your server, which

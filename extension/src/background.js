@@ -15,6 +15,7 @@ const CONTENT_FILES = [
   "src/content/job.js",
   "src/content/scan.js",
   "src/content/fill.js",
+  "src/content/account.js",
   "src/content/panel.js",
   "src/content/main.js",
 ];
@@ -270,6 +271,26 @@ function requestPath(id) {
   return `/autofill/claude/requests/${id}`;
 }
 
+/**
+ * The address of the page (or frame) a content script runs in, from Chrome,
+ * never from the message: a saved site password goes only to that site's
+ * own page. https only (http for this computer, for tests).
+ */
+function senderPage(sender) {
+  if (!sender.tab) throw new ApiError("Not allowed from here.", 0);
+  let url;
+  try {
+    url = new URL(sender.url || "");
+  } catch {
+    throw new ApiError("This page has no web address.", 0);
+  }
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
+    throw new ApiError("Passwords are filled on https pages only.", 0);
+  }
+  return url.href;
+}
+
 async function handle(message, sender) {
   // The popup is an extension page; a content script's sender is the web page it runs in.
   const fromPage = !String(sender.url || "").startsWith(chrome.runtime.getURL(""));
@@ -332,6 +353,18 @@ async function handle(message, sender) {
           max_words: Number(message.maxWords) || 150,
         },
       });
+    case "siteAccountForSignup": {
+      const url = senderPage(sender);
+      const data = await bundle();
+      const login = (data.profile && (data.profile.contact_email || data.profile.email)) || null;
+      const max = Number(message.maxLength);
+      return api("/site-accounts/for-page", {
+        method: "POST",
+        body: { url, label: String(message.label || "").slice(0, 200), login, max_length: max > 0 ? Math.min(max, 1000) : null },
+      });
+    }
+    case "siteAccountsForSignIn":
+      return api("/site-accounts/sign-in", { method: "POST", body: { url: senderPage(sender) } });
     case "claudeAsk":
       return api("/autofill/claude/requests", {
         method: "POST",

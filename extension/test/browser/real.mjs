@@ -553,6 +553,100 @@ await check("track: the panel's Track button lands the job in the web app's trac
   assert.ok(await web.getByText("Initech").first().isVisible());
 });
 
+// ---------- job site accounts ----------
+
+let siteAccount = null;
+
+await check("create account: email and a new strong password, saved encrypted before it is typed; nothing pressed", async () => {
+  const page = await open("workday-create-account.html");
+  await fill(page);
+  const email = await val(page, "#wd-email");
+  const password = await val(page, "#wd-pw");
+  assert.equal(email, PERSON.email);
+  assert.equal(await val(page, "#wd-pw2"), password);
+  assert.equal(password.length, 20);
+  assert.match(password, /[a-z]/);
+  assert.match(password, /[A-Z]/);
+  assert.match(password, /[0-9]/);
+  assert.match(password, /[!@#$%*\-_+=?]/);
+  assert.equal(await checked(page, "#wd-terms"), false);
+  assert.equal(await val(page, "#wd-captcha"), "");
+  const text = await panelText(page);
+  assert.ok(text.includes("Create account") && text.includes("Create Account button"), text.slice(0, 300));
+  assert.ok(!text.includes(password), "the panel never shows the password");
+  noSubmits();
+
+  const { data: list } = await api.call("/site-accounts");
+  assert.equal(list.length, 1);
+  assert.equal(list[0].site, "127.0.0.1");
+  assert.equal(list[0].login, PERSON.email);
+  assert.equal(list[0].password, undefined, "the list holds no password");
+  const { data: shown } = await api.call(`/site-accounts/${list[0].id}/password`);
+  assert.equal(shown.password, password, "what was typed is what was saved");
+  siteAccount = { id: list[0].id, password };
+
+  if (process.env.HIRELOOP_COMPOSE) {
+    const raw = execFileSync("docker", ["compose", "-f", process.env.HIRELOOP_COMPOSE, "exec", "-T", "db", "psql", "-U", "postgres", "-tA", "-c",
+      `SELECT encode(password_sealed, 'escape') FROM site_accounts WHERE id = '${list[0].id}'`], { stdio: "pipe" }).toString();
+    assert.ok(raw.length > 20, "a sealed value is stored");
+    assert.ok(!raw.includes(password), "the database never holds the password in the clear");
+  }
+});
+
+await check("create account again on the same site: the saved password is reused, never replaced", async () => {
+  const page = await open("workday-create-account.html");
+  await fill(page);
+  assert.equal(await val(page, "#wd-pw"), siteAccount.password);
+  assert.ok((await panelText(page)).includes("already have a saved account"));
+  const { data: list } = await api.call("/site-accounts");
+  assert.equal(list.length, 1);
+});
+
+await check("sign in: the site's sign-in form gets the saved email and password", async () => {
+  const page = await open("workday-sign-in.html");
+  await fill(page);
+  assert.equal(await val(page, "#si-email"), PERSON.email);
+  assert.equal(await val(page, "#si-pw"), siteAccount.password);
+  assert.ok((await panelText(page)).includes("Press the site's Sign In button yourself"));
+  noSubmits();
+});
+
+await check("change password form: left alone", async () => {
+  const page = await open("change-password.html");
+  await fill(page);
+  for (const id of ["cp-old", "cp-new", "cp-new2"]) assert.equal(await val(page, `#${id}`), "", id);
+});
+
+await check("web app: the Password Manager lists the site, shows the password on request, and adds one by hand", async () => {
+  const web = await context.newPage();
+  await web.goto(`${WEB}/login`);
+  if (web.url().includes("/login")) {
+    await web.fill("#email", PERSON.email);
+    await web.fill("#password", PERSON.password);
+    await web.press("#password", "Enter");
+    await web.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
+  }
+  await web.goto(`${WEB}/auto-apply/info/passwords`);
+  const card = web.locator("#section-site-accounts");
+  await card.getByText("127.0.0.1").first().waitFor({ timeout: 30000 });
+  assert.ok(!(await card.textContent()).includes(siteAccount.password), "hidden until Show");
+  await card.getByRole("button", { name: "Show" }).click();
+  await card.getByText(siteAccount.password).waitFor({ timeout: 15000 });
+  await card.getByRole("button", { name: "Add Account" }).click();
+  await card.getByLabel("Site address").fill("careers-globex.icims.com");
+  await card.getByLabel("Name (optional)").fill("Globex");
+  await card.getByLabel("Email or user name").fill(PERSON.email);
+  await card.getByRole("button", { name: "Save" }).click();
+  await card.getByText("Globex", { exact: true }).waitFor({ timeout: 15000 });
+  const { data: list } = await api.call("/site-accounts");
+  const globex = list.find((a) => a.site === "careers-globex.icims.com");
+  assert.ok(globex, "saved on the server");
+  const { data: made } = await api.call(`/site-accounts/${globex.id}/password`);
+  assert.equal(made.password.length, 20, "a blank password got a strong one");
+  await web.screenshot({ path: `${work}/web-site-accounts.png` });
+  console.log(`# screenshot: ${work}/web-site-accounts.png`);
+});
+
 // ---------- tokens ----------
 
 await check("tokens: an access token the server refuses is refreshed once and the call retried", async () => {
