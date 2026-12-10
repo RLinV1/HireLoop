@@ -81,11 +81,11 @@ async def test_the_51st_job_system_request_in_a_day_is_refused_and_another_accou
 
 
 async def test_an_admin_is_never_capped(accounts, monkeypatch):
-    """WorkIt's developers (WORKIT_ADMINS) run Apply far past a student's day: their writes are not capped."""
+    """HireLoop's developers (HIRELOOP_ADMINS) run Apply far past a student's day: their writes are not capped."""
     from app.config import get_settings
 
     sam, _ = accounts
-    monkeypatch.setattr(get_settings(), "workit_admins", str(sam))
+    monkeypatch.setattr(get_settings(), "hireloop_admins", str(sam))
     async with _api() as api:
         _as(sam)
         for n in range(31):

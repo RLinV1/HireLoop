@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Resume Reading" };
  * The period in the title row sets the days all of it shows, held in the
  * address. Each period is one read of the API, since a median cannot be cut
  * from a longer period's answer as Scrape Health cuts its days. Only
- * WorkIt's admins (the API's WORKIT_ADMINS) see it; anyone else gets the
+ * HireLoop's admins (the API's HIRELOOP_ADMINS) see it; anyone else gets the
  * 404, as /admin/fill-health.
  */
 export default async function ResumeReadingPage({

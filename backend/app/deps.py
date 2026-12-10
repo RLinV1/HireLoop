@@ -287,7 +287,7 @@ def listed(account: AuthenticatedAccount, entries: list[str]) -> bool:
 
 
 def is_admin(account: AuthenticatedAccount) -> bool:
-    '''whether the account is one of WorkIt's admins: on WORKIT_ADMINS (app/config.py)'''
+    '''whether the account is one of HireLoop's admins: on HIRELOOP_ADMINS (app/config.py)'''
     return listed(account, get_settings().admins)
 
 
@@ -295,12 +295,12 @@ async def get_admin(
     account: AuthenticatedAccount = Depends(get_current_account),
 ) -> AuthenticatedAccount:
     '''
-    for WorkIt's own admin routes (fix reports, KAN-369): the caller must be
-    on WORKIT_ADMINS. The email is the profile row's, which
+    for HireLoop's own admin routes (fix reports, KAN-369): the caller must be
+    on HIRELOOP_ADMINS. The email is the profile row's, which
     get_current_account keeps equal to the verified token's sign-in email,
     and signup requires a confirmed email, so no one can claim one they
     don't hold.
     '''
     if not is_admin(account):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only WorkIt's admins can do this.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only HireLoop's admins can do this.")
     return account

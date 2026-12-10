@@ -109,7 +109,7 @@ async def _reading(session, applicant_id, *, at=NOW, read_by="model", reason=Non
 
 async def test_resume_reading_counts_the_log_for_admins_only(database, monkeypatch):
     settings = get_settings()
-    monkeypatch.setattr(settings, "workit_admins", ADMIN)
+    monkeypatch.setattr(settings, "hireloop_admins", ADMIN)
     monkeypatch.setattr(settings, "model_prices", json.dumps({GEMINI: [1.0, 2.0]}))
     yesterday = NOW - datetime.timedelta(days=1)
     async with database() as s:
@@ -188,7 +188,7 @@ async def test_resume_reading_counts_the_log_for_admins_only(database, monkeypat
 
 
 async def test_resume_reading_with_no_readings_is_empty_not_an_error(database, monkeypatch):
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     _as(ADMIN)
     try:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as api:

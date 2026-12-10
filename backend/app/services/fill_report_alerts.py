@@ -1,11 +1,11 @@
 """
-Fix report alerts (KAN-478): an email to WorkIt's admins when a new report
+Fix report alerts (KAN-478): an email to HireLoop's admins when a new report
 group arrives, at most once an hour. A group is a signature
 (schemas/fill_reports.py's signature_of); it is new while no alert has
 named any of its reports (fill_reports.alerted_at). Run hourly by
 app/scripts/send_fill_report_alerts.py.
 
-The admins are the emails on WORKIT_ADMINS (an account id there names no
+The admins are the emails on HIRELOOP_ADMINS (an account id there names no
 inbox). Mail goes through services/email.py's SES sender, which needs the
 sending machine's IAM role; while SES is in its sandbox it reaches only the
 addresses SES has verified. When no admin's send is accepted, nothing is
@@ -31,7 +31,7 @@ QUIET = datetime.timedelta(hours=1)
 
 
 def admin_emails() -> list[str]:
-    """The emails on WORKIT_ADMINS, lower-cased, in order."""
+    """The emails on HIRELOOP_ADMINS, lower-cased, in order."""
     return [entry for entry in get_settings().admins if "@" in entry]
 
 
@@ -49,7 +49,7 @@ def _email(groups: list) -> tuple[str, str]:
         f"<p>Students sent fix reports in {len(groups)} new {noun}:</p><ul>{''.join(items)}</ul>"
         f'<p><a href="{html.escape(check_link(base + "/admin/fill-reports"))}">All fill reports</a></p>'
     )
-    return f"WorkIt: {len(groups)} new fix report {noun}", body
+    return f"HireLoop: {len(groups)} new fix report {noun}", body
 
 
 async def alert_new_groups(db: AsyncSession, *, now: datetime.datetime | None = None, dry_run: bool = False) -> int:

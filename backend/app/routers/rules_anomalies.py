@@ -6,7 +6,7 @@ GET /admin/rules-anomalies  ?days=1..30 (default 7)
     The accounts whose fetches over the last `days` UTC days (today included;
     at most 30, as daily_counts keeps) look like scraping:
     each with its fetches, job systems, fills, first and last fetch, and the
-    flags with their numbers. Admins only (WORKIT_ADMINS, 403 to anyone
+    flags with their numbers. Admins only (HIRELOOP_ADMINS, 403 to anyone
     else), as /admin/fill-health. Never for students: it names accounts.
 """
 

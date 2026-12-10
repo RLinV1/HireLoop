@@ -19,8 +19,8 @@ export const metadata: Metadata = { title: "Scrape Health" };
  * kept one answer whatever the period, but the reasons, which cannot be
  * cut by day, covered 90 days under a control that said 14. The API keeps
  * each period's answer for 10 minutes, and the page says when it was read
- * and has no Refresh. Only WorkIt's admins
- * (the API's WORKIT_ADMINS) see it; anyone else gets the 404, as
+ * and has no Refresh. Only HireLoop's admins
+ * (the API's HIRELOOP_ADMINS) see it; anyone else gets the 404, as
  * /admin/fill-health.
  */
 export default async function ScrapeHealthPage({

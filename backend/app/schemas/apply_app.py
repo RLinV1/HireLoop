@@ -1,4 +1,4 @@
-"""WorkIt Auto Apply's Model route shapes (KAN-723, routers/apply_app.py).
+"""HireLoop Auto Apply's Model route shapes (KAN-723, routers/apply_app.py).
 
 A call is one of Apply's `ask`s by its kind: the server builds the prompt and
 the schema from the call's data (app/apply_prompts/, D5), so no request
@@ -33,7 +33,7 @@ class Usage(BaseModel):
 
 class UsageNow(Usage):
     """GET /apply-app/usage: today's use, and the version of the student's
-    Answer bank (W11; 0 while they have none), which WorkIt Auto Apply reads
+    Answer bank (W11; 0 while they have none), which HireLoop Auto Apply reads
     before each Application: it reads the bank again only when this differs
     from the version it holds."""
 
@@ -70,8 +70,8 @@ class SignInStart(BaseModel):
 
 class SignInCode(BaseModel):
     """The one-time code the page gives to the app, and its seconds to live.
-    `paste`: whether the page may show the code to copy. Only WorkIt's admins
-    (WORKIT_ADMINS), whose Developer checkout macOS can't hand the app's
+    `paste`: whether the page may show the code to copy. Only HireLoop's admins
+    (HIRELOOP_ADMINS), whose Developer checkout macOS can't hand the app's
     link; a student's page opens the link and shows no code, so nobody can
     talk a student into sending one."""
 
@@ -143,7 +143,7 @@ class EngineKey(BaseModel):
 
 class AppProfile(BaseModel):
     """GET /apply-app/profile: the Fill engine's profile and policies for the
-    student, built from what WorkIt holds as the extension builds them
+    student, built from what HireLoop holds as the extension builds them
     (services/engine_profile.py), and where each file the profile names is
     read: `resume` with `uploaded_resume_id` or `built_resume_id`, and
     `transcript`, each with its `name`. `writing` is the Story bank
@@ -156,7 +156,7 @@ class AppProfile(BaseModel):
     writing: dict = {}
 
 
-# A Needs you answer as WorkIt Auto Apply keeps it: the question as the form words it, and the answer ("" is a Skip).
+# A Needs you answer as HireLoop Auto Apply keeps it: the question as the form words it, and the answer ("" is a Skip).
 AnsweredQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 AnsweredText = Annotated[str, StringConstraints(max_length=20000)]
 
@@ -174,7 +174,7 @@ FactValue = AnsweredText | list[AnsweredText] | bool | int | float
 
 
 class AnsweredChange(BaseModel):
-    """PATCH /apply-app/profile: what the student answered in WorkIt Auto
+    """PATCH /apply-app/profile: what the student answered in HireLoop Auto
     Apply's Needs you, at most 100 of each: answers to questions no fact
     answered (the profile's `answered_questions`), and facts the Fill engine
     read from an answer (`remember`), by dotted key. The website's
@@ -202,10 +202,10 @@ class SavedFact(BaseModel):
 
 
 class SavedAnswers(BaseModel):
-    """GET /apply-app/answered: what WorkIt fills from the student's own
-    Fill engine profile (`fill_profile`) and from no field of WorkIt's, for
+    """GET /apply-app/answered: what HireLoop fills from the student's own
+    Fill engine profile (`fill_profile`) and from no field of HireLoop's, for
     Application Info to show and edit: their Needs you answers by question,
-    and each fact no WorkIt field holds."""
+    and each fact no HireLoop field holds."""
 
     answered: list[SavedAnswer]
     facts: list[SavedFact]
@@ -224,7 +224,7 @@ class ProfileUpload(BaseModel):
 
 
 class UploadTaken(BaseModel):
-    """What an upload put in: only what WorkIt lacked. The names and reasons (2026-11-28) let `apply upload` say what
+    """What an upload put in: only what HireLoop lacked. The names and reasons (2026-11-28) let `apply upload` say what
     it left and why: "took 0 profile facts" alone said nothing. An app from before reads the counts only."""
 
     facts: int
@@ -232,7 +232,7 @@ class UploadTaken(BaseModel):
     samples: int
     style_card: bool
     took: list[str] = []  # the profile facts taken, by dotted key
-    kept: list[str] = []  # the profile facts WorkIt already held a value for, never written over
-    kept_answers: int = 0  # answers sent to questions WorkIt already held an answer to
+    kept: list[str] = []  # the profile facts HireLoop already held a value for, never written over
+    kept_answers: int = 0  # answers sent to questions HireLoop already held an answer to
     samples_left_out: str | None = None  # a sentence: why the Story bank sent gave no writing samples
     style_card_left_out: str | None = None  # a sentence: why the voice sent made no style card

@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,7 +30,7 @@ def to_asyncpg(url: str) -> str:
 
 
 def _entries(listed: str) -> list[str]:
-    '''a comma-separated list setting (WORKIT_ADMINS, DESKTOP_APP_DEVELOPERS): each entry stripped and
+    '''a comma-separated list setting (HIRELOOP_ADMINS, DESKTOP_APP_DEVELOPERS): each entry stripped and
     lower-cased, empty ones dropped, in order'''
     return [entry for entry in (e.strip().lower() for e in listed.split(",")) if entry]
 
@@ -162,21 +162,22 @@ class Settings(BaseSettings):
     # The test suite turns them on to keep their tests running.
     connector_legacy_tools: bool = False
 
-    # WorkIt's admins (fix reports, KAN-369): emails or account ids, comma-separated. They read every
+    # HireLoop's admins (fix reports, KAN-369): emails or account ids, comma-separated. They read every
     # fill report and its fix brief (routers/fill_reports.py's /admin routes); no one else does. Unset,
     # no one is an admin. There is no admin role in the database: the team is a handful of developers.
-    workit_admins: str = ""
+    # The old name WORKIT_ADMINS still works.
+    hireloop_admins: str = Field(default="", validation_alias=AliasChoices("HIRELOOP_ADMINS", "WORKIT_ADMINS"))
 
     @property
     def admins(self) -> list[str]:
-        '''WORKIT_ADMINS parsed once for every reader (deps.is_admin, services/fill_report_alerts.py).'''
-        return _entries(self.workit_admins)
+        '''HIRELOOP_ADMINS parsed once for every reader (deps.is_admin, services/fill_report_alerts.py).'''
+        return _entries(self.hireloop_admins)
 
-    # WorkIt Auto Apply's developers (D5): emails or account ids, comma-separated, whose Developer checkout
+    # HireLoop Auto Apply's developers (D5): emails or account ids, comma-separated, whose Developer checkout
     # fetches each kind's prompt from POST /apply-app/prompt to run on their own `claude -p` (`apply app
     # --max-plan`), and who has no Usage cap on the Model route (KAN-1048): their tokens are counted all the
     # same, their app reads 0 used, and the retention purge keeps their counts past 90 days. Not
-    # WORKIT_ADMINS: being on that list opens the admin pages, and since 2026-11-28 a developer joins it for
+    # HIRELOOP_ADMINS: being on that list opens the admin pages, and since 2026-11-28 a developer joins it for
     # nothing else. Unset, no one gets a prompt and everyone has the cap.
     desktop_app_developers: str = ""
 
@@ -188,7 +189,7 @@ class Settings(BaseSettings):
     # What a model's tokens cost on a paid plan (KAN-953), for the admins' Resume Reading page: JSON,
     # a model's name as the reading log holds it to [input, output] US dollars a million tokens, as
     # {"gemini-3.5-flash-lite": [0.10, 0.40]}. The page prints what the logged tokens would cost at
-    # these prices; WorkIt's free tiers charge nothing. Unset, or a model not named: no cost shows.
+    # these prices; HireLoop's free tiers charge nothing. Unset, or a model not named: no cost shows.
     model_prices: str = ""
 
     @property
@@ -204,15 +205,15 @@ class Settings(BaseSettings):
     # Per-account daily caps on the extension's writes (KAN-478, app/services/daily_caps.py): one
     # account in a loop can't fill the database. Past one, the route answers 429. Days are UTC.
     fill_report_daily_cap: int = 30
-    # WorkIt Auto Apply's Send report (KAN-837): a report is up to 24 MB, mostly screenshots.
+    # HireLoop Auto Apply's Send report (KAN-837): a report is up to 24 MB, mostly screenshots.
     apply_report_daily_cap: int = 10
-    # What an application WorkIt Auto Apply filled sent (W11): one per Submit the student pressed. A student sends
+    # What an application HireLoop Auto Apply filled sent (W11): one per Submit the student pressed. A student sends
     # far fewer a day; a loop can't add 300 new questions of 2,000 characters to form_questions without end.
     sent_application_daily_cap: int = 100
     job_system_request_daily_cap: int = 50
     # Fill events (KAN-476), one per fill: five batch tabs filling all day stay far below it.
     fill_event_daily_cap: int = 2000
-    # Jobs a student added from a form WorkIt doesn't list (KAN-515): one per form they ask their Claude to write for.
+    # Jobs a student added from a form HireLoop doesn't list (KAN-515): one per form they ask their Claude to write for.
     added_job_daily_cap: int = 50
     # The Fill engine's Rules table, one job system at a time (KAN-756, routers/extension_rules.py): a
     # site token per posting opened, and a fetch per token. A student opening 100 postings a day, five
@@ -220,7 +221,7 @@ class Settings(BaseSettings):
     rules_token_daily_cap: int = 400
     rules_fetch_daily_cap: int = 400
 
-    # WorkIt Auto Apply's Model route (KAN-723, routers/apply_app.py): each student's model use a
+    # HireLoop Auto Apply's Model route (KAN-723, routers/apply_app.py): each student's model use a
     # day (UTC) in tokens, the Usage cap the app shows, and calls a minute, which keep one student
     # from taking the free tiers' daily limits every student shares. 80,000 is about thirteen calls,
     # about three forms with essays. Either changes with no app update.
@@ -281,7 +282,7 @@ class Settings(BaseSettings):
     aws_region: str = "us-east-1"
     # The From address. Empty (the self-host default) turns email off:
     # send_email logs and returns False without calling SES. Upstream sets
-    # "WorkIt <alerts@workitjobs.ai>".
+    # "HireLoop <alerts@workitjobs.ai>".
     ses_from_email: str = ""
     # Where an email's links point, and the one host a notice or alert may
     # link to (services/notices.py check_link). Self-host default: the local

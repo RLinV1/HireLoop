@@ -13,7 +13,7 @@ import { getAccessToken } from "@/lib/session";
 
 /**
  * Fix reports' reads for the admin pages (KAN-369): the API decides who is an
- * admin (WORKIT_ADMINS) and answers 403 to anyone else, which the pages show
+ * admin (HIRELOOP_ADMINS) and answers 403 to anyone else, which the pages show
  * as not found. Server-only: each forwards the session's token.
  */
 
