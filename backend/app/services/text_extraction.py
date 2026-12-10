@@ -50,6 +50,9 @@ def extract_pdf_text(data: bytes) -> str | None:
         plain = _join_pages(pages, "plain", gaps)
         # layout mode puts spaces inside kerned words, which plain reads whole
         layout = join_split_words(layout, plain)
+        # and the reverse: plain mode splits a word at a kerning pair ("T utor",
+        # "F alls") that layout mode holds whole (made-up set, 2026-12-10)
+        plain = join_split_words(plain, layout)
     except Exception:
         logger.warning("PDF text extraction failed", exc_info=True)
         return None

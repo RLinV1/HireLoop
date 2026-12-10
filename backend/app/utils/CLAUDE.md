@@ -380,6 +380,9 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
   runs ("i mproving"), so a run of pieces is joined when plain mode holds it as one
   word. Letters only, plus a few listed shapes (closing mark, hyphen, apostrophe,
   a number at a hyphen).
+- **Plain mode is joined too**: it splits a word at a kerning pair ("T utor",
+  "F alls"), and `join_split_words(plain, layout)` joins what layout mode holds
+  whole.
 - **`repair_codes`** puts back characters a Word PDF stores under the wrong code
   (Calibri glyph numbers as rare letters; shifted punctuation; C1-control and
   Wingdings bullets), each only on a text with enough of the table's codes. Match
