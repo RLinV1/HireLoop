@@ -637,7 +637,7 @@ await check("web app: the Password Manager lists the site, shows the password on
   await card.getByLabel("Name (optional)").fill("Globex");
   await card.getByLabel("Email or user name").fill(PERSON.email);
   await card.getByRole("button", { name: "Save" }).click();
-  await card.getByText("Globex").waitFor({ timeout: 15000 });
+  await card.getByText("Globex", { exact: true }).waitFor({ timeout: 15000 });
   const { data: list } = await api.call("/site-accounts");
   const globex = list.find((a) => a.site === "careers-globex.icims.com");
   assert.ok(globex, "saved on the server");
