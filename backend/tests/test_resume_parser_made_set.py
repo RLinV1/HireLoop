@@ -1,0 +1,140 @@
+"""Layouts the made-up reading set (`data/reading_set/`) exposed, one fixture each.
+
+Same idea as `test_resume_parser.py`, kept apart so its table stays short:
+each fixture is a made-up resume's extracted text, and the expected output is
+what its answer key says (not what the parser first gave).
+"""
+
+from pathlib import Path
+
+import pytest
+
+from app.utils.resume_parser import parse_resume
+
+FIXTURES = Path(__file__).parent / "fixtures" / "made_set"
+
+# experience and leadership: (organization, title, location, start, end, bullet_count)
+# projects: (name, technologies, start, end, url)
+# education: (institution, degree, field_of_study, gpa, start, end, location)
+# awards: (title, issuer, date)
+EXPECTED = {
+    # Latex: the dash between two dates is lost in extraction ("Aug 2025  Current"),
+    # and a project's year follows its tools
+    "latex_dates_dash_lost.txt": {
+        "education": [
+            (
+                "University of Cedar Falls",
+                "B.A.",
+                "Cognitive Science",
+                3.86,
+                None,
+                "2028-05-01",
+                "Cedar Falls, IA",
+            ),
+        ],
+        "experience": [
+            (
+                "Systems and Networks Lab",
+                "Undergraduate Researcher",
+                "Albany, NY",
+                "2025-08-01",
+                None,
+                2,
+            ),
+            (
+                "Stratus Bank",
+                "Cloud Infrastructure Intern",
+                "Charlotte, NC",
+                "2024-06-01",
+                "2024-08-01",
+                2,
+            ),
+            (
+                "Brightline Health",
+                "Frontend Developer Intern",
+                "New York, NY",
+                "2023-05-01",
+                "2023-08-01",
+                3,
+            ),
+        ],
+        "projects": [
+            ("Study Room Finder", ["Kotlin", "Firebase"], None, None, None),
+            (
+                "Line Following Robot",
+                ["C++", "Arduino"],
+                "2025-01-01",
+                "2025-04-01",
+                None,
+            ),
+            (
+                "Course Planner",
+                ["TypeScript", "Next.js", "PostgreSQL"],
+                None,
+                "2023-01-01",
+                "courseplanner.example.com",
+            ),
+        ],
+        "leadership": [("Robotics Club", "Treasurer", None, "2024-09-01", None, 1)],
+        "awards": [("Best Design Award", "Product Design Society", "2024-01-01")],
+    },
+}
+
+
+def _iso(d):
+    return d.isoformat() if d else None
+
+
+def _bullet_count(description):
+    return len(description.splitlines()) if description else 0
+
+
+@pytest.mark.parametrize("fixture", EXPECTED)
+def test_parses_made_set_fixture(fixture):
+    expected = EXPECTED[fixture]
+    parsed = parse_resume((FIXTURES / fixture).read_text(encoding="utf-8"))
+    if "education" in expected:
+        assert [
+            (
+                e.institution,
+                e.degree,
+                e.field_of_study,
+                e.gpa,
+                _iso(e.start_date),
+                _iso(e.end_date),
+                e.location,
+            )
+            for e in parsed.education
+        ] == expected["education"]
+    for name in ("experience", "leadership"):
+        if name in expected:
+            assert [
+                (
+                    e.company_name,
+                    e.title,
+                    e.location,
+                    _iso(e.start_date),
+                    _iso(e.end_date),
+                    _bullet_count(e.description),
+                )
+                for e in getattr(parsed, name)
+            ] == expected[name]
+    if "projects" in expected:
+        assert [
+            (
+                p.project_name,
+                p.technologies,
+                _iso(p.start_date),
+                _iso(p.end_date),
+                p.url,
+            )
+            for p in parsed.projects
+        ] == expected["projects"]
+    if "awards" in expected:
+        assert [(a.title, a.issuer, _iso(a.date)) for a in parsed.awards] == expected[
+            "awards"
+        ]
+
+
+def test_every_made_set_fixture_has_expectations():
+    assert {p.name for p in FIXTURES.glob("*.txt")} == set(EXPECTED)

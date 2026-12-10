@@ -27,7 +27,8 @@ so they measure no accuracy. The reading score (below) does.
 section, into `ParsedResume`.
 
 1. **`_clean_text`**: `ftfy.fix_text`, bullet glyphs normalized to `*`, blank
-   lines collapsed, a numeric month ("06/2024") turned into its name, a
+   lines collapsed, two dates side by side with no dash ("Aug 2025  Current";
+   a PDF font with no dash code loses it) joined with one, a numeric month ("06/2024") turned into its name, a
    one-year range ("Jun-Aug 2026") written out in full, and a range a narrow
    column wrapped ("Sep 2021 – Expected" / "Jun 2027") joined again.
 2. **`_split_sections`**: `section_of` reads each line; a header starts a
@@ -143,10 +144,13 @@ profile's empty fields.
   `_MID_PHRASE_RE`): Chrome and Google Docs print an HTML list with no glyph
   and no full stops. A line starting with a digit still continues. A hyphen before a digit is a minus sign, not a marker. A
   project's line that is only its link is the project's `url`, not a bullet.
+- **A project's year after its tools** ("Name | C++, Arduino  2023", a bar
+  required) is its end date, year only. **A line that is only a domain**
+  ("courseplanner.example.com") is the project's `url`.
 - **Certifications** are one per line; the issuer follows the last dash
   ("... Architect – Professional – Amazon Web Services").
 - **Leadership** reuses `_parse_experience` (`ParsedResume.leadership` holds
-  `Experience`). **Awards** are one per line ("Award - Issuer  Date"); a lone year
+  `Experience`). **Awards** are one per line ("Award - Issuer  Date"; a PDF gap also splits the issuer); a lone year
   is January of it.
 - **Research** (a lab role) is Experience. **Publications** are Projects, one per
   citation named by the whole citation (`_parse_publications`), with its link as

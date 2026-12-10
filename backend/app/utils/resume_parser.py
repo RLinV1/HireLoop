@@ -436,9 +436,15 @@ def _clean_text(text: str) -> str:
     # A range a narrow column wrapped ("Sep 2021 – Expected" / "Jun 2026",
     # "Sep 2017 – May" / "2021") is one line again (persona set, 2026-12-10)
     text = _WRAPPED_RANGE_RE.sub(r'\1 \2', text)
+    # "Aug 2025  Current": a PDF font with no code for the dash drops it, and
+    # two dates side by side are a range (made-up set, 2026-12-10)
+    text = _DASHLESS_RANGE_RE.sub(r'\1 – ', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
 
+
+_DASHLESS_RANGE_RE = re.compile(
+    rf'\b({MONTH}\s+\d{{4}})[ \t]+(?=(?:{MONTH}\s+\d{{4}}|Present|Current)\b)', re.IGNORECASE)
 
 _WRAPPED_RANGE_RE = re.compile(
     rf'({MONTH}\s+\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)|{MONTH})?)[ \t]*\n[ \t]*'
@@ -1170,6 +1176,12 @@ def _parse_skills(text: str) -> list[Skill]:
     return results
 
 
+# "| C++, Arduino  2023": a year closing a project's line after its tools
+_BAR_YEAR_RE = re.compile(r'(?<=[\w)+#])\s+((?:19|20)\d{2})$')
+# a line that is only a domain: "courseplanner.example.com", "me.dev/app"
+_BARE_LINK_RE = re.compile(r'(?:[\w-]+\.)+(?:com|org|net|io|dev|app|ai|co|edu|me|xyz|page)(?:/\S*)?', re.IGNORECASE)
+
+
 def _parse_projects(text: str) -> list[Project]:
     if not text.strip():
         return []
@@ -1184,6 +1196,12 @@ def _parse_projects(text: str) -> list[Project]:
         start, end = _parse_date_range(first)
         years = _years_only(first)
         name = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", first)).strip().rstrip(",").rstrip("–—-").strip()
+        # "Name | C++, Arduino  2023": a year alone after the tools is its end
+        # (made-up set, 2026-12-10); a name like "Hackathon 2023" has no bar
+        year_m = _BAR_YEAR_RE.search(name)
+        if year_m and "|" in name and not (start or end):
+            end, years = date(int(year_m.group(1)), 1, 1), ["end_date"]
+            name = name[:year_m.start()].rstrip()
         technologies: list[str] = []
         name, technologies = split_tools(name)
         # "Name (C++, Python)"
@@ -1206,6 +1224,10 @@ def _parse_projects(text: str) -> list[Project]:
 
         # a line that is only the link is the url above, not a bullet
         body = [ln for ln in lines[1:] if not URL_RE.fullmatch(ln.strip())]
+        # ... also a bare domain ("courseplanner.example.com")
+        if not url and (bare := next((ln.strip() for ln in body if _BARE_LINK_RE.fullmatch(ln.strip())), None)):
+            url = bare
+            body = [ln for ln in body if ln.strip() != bare]
         # "Next.js, TypeScript, FastAPI" on its own line under the name is the
         # project's tools, as after a "|": before the first bullet, it was saved
         # as one, and its tools never reached the skills
@@ -1306,7 +1328,7 @@ def _parse_awards(text: str) -> list[Award]:
             when, years = date(int(year.group(1)), 1, 1), ["date"]
         if year:
             rest = rest[:year.start()].strip().rstrip(",|–—-").strip()
-        parts = [p.strip() for p in re.split(r'\s*[|–—]\s*|\s+-\s+', rest, maxsplit=1)]
+        parts = [p.strip() for p in re.split(r'\s*[|–—]\s*|\s+-\s+|\s{2,}', rest, maxsplit=1)]
         if parts[0]:
             results.append(Award(title=parts[0], issuer=parts[1] if len(parts) > 1 and parts[1] else None, date=when,
                                  year_only=years))
