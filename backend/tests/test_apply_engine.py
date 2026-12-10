@@ -11,7 +11,6 @@ import base64
 import datetime
 import hashlib
 import json
-import re
 import shutil
 import uuid
 
