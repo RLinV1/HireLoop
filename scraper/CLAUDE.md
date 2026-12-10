@@ -26,12 +26,15 @@ or any outside machine. Two entry points share the same readers and rules:
   feed. Use it for development and offline work, and to seed a fresh install:
   the image bundles a feed snapshot that `import_jobs` loads.
 
-The scraper package starts nothing itself. Today a person runs one cycle by
-hand (`python -m app.scripts.scrape_worker` in the api container, or the CLI
-plus `import_jobs`). A runner inside the stack that scrapes on start-up and on
-a timer is planned, not built. Match any timer to
-`scheduling.RUN_EVERY` (three hours); a much faster timer only wastes
-requests, because boards rest between reads. A change to a provider reader's
+The scraper package starts nothing itself. The stack's `jobs` service
+(`selfhost/docker-compose.yml`, `backend/app/scripts/job_refresh.py`) runs the
+backend's worker cycle, which uses this package as a library, when the stack
+starts and every `JOBS_REFRESH_HOURS` after. No GitHub Actions job or cron
+exists. Requests carry `web.USER_AGENT` (`hireloop-scraper/0.1`). Any model
+step is a local Ollama, never a hosted API. `scheduling.RUN_EVERY` (three
+hours) must match `JOBS_REFRESH_HOURS`: a much faster timer only wastes
+requests, because boards rest between reads, and a slower one leaves quiet
+boards unread. A change to a provider reader's
 signature breaks the worker, so change both together.
 
 ## Commands
@@ -43,7 +46,7 @@ python3 -m workit_scraper --full       # the same, quiet boards included
 python3 -m workit_scraper --offline    # no network; rewrite outputs from jobs.json
 python3 build_boards.py                # legacy local import of curated lists; review the diff
 python3 discover_boards.py ...         # find candidate boards (docs/discovery.md)
-GROQ_API_KEY=... python3 label_headings.py   # label headings no rule names
+python3 label_headings.py              # label headings no rule names (local Ollama)
 uvx pytest                             # the tests
 ```
 
@@ -77,9 +80,10 @@ ruff run as one-off tools (`uvx pytest`, `uvx ruff`), so nothing in
 
 ## Adding a provider
 
-Read the hiring system's `robots.txt` before writing anything. SmartRecruiters'
-API disallows all bots, and its reader sets `skip_robots=True`; that is a
-known exception, so think before widening it.
+Read the hiring system's `robots.txt` before writing anything. **Every read
+honours robots.txt; no provider may skip the check** (the `skip_robots` flag
+was removed). SmartRecruiters' API disallows all bots, so its boards are
+skipped with reason "robots.txt".
 
 **Everything the scraper knows about a hiring system is one `Provider` in
 `providers.PROVIDERS`**, keyed by its `ats`. When this lived in eight tables
@@ -206,7 +210,7 @@ through the same robots and pacing.
     "About Us" once hid a whole job from search, matching, Scout and Tailor.
     A description that keeps under a tenth of its text is kept whole.
   - **`learned_headings.json`** holds labels a model gave once
-    (`label_headings.py`, with its own Groq key, never Scout's). It is a
+    (`label_headings.py`, a local Ollama model only, `qwen3.5:4b` by default). It is a
     committed file, never a call during a scrape. Patterns always win, and a
     learned label never sends job text where it should not go. After new
     labels: review the diff, score the gold set, bump `PAGE_VERSION`.

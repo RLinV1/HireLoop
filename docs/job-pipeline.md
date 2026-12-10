@@ -42,9 +42,13 @@ database. Each hands its output to the next stage.
 the upsert, location resolution and role tagging. A fresh install has no jobs: load
 the bundled snapshot with `import_jobs` (`selfhost/README.md`).
 
-Scraping runs inside the user's own stack. Today you start a cycle by hand; a
-runner that scrapes on start-up and on a timer is planned. No outside service
-schedules it (`scraper/CLAUDE.md`, "How scraping runs in HireLoop").
+Scraping runs inside the user's own stack. The Compose `jobs` service runs
+`backend/app/scripts/job_refresh.py`: one round each time the stack starts,
+then one every `JOBS_REFRESH_HOURS` (3 by default). A round is one worker
+cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND` new postings
+from the local Ollama only. No outside service schedules it, and embeddings
+stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
+run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
 ## 2. Finding companies
 

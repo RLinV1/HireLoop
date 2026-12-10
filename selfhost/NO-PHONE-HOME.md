@@ -12,7 +12,7 @@ script.
 |---|---|---|
 | Links in emails and the allowed link host for notices | `http://localhost:3000` | `WEB_URL` (backend) |
 | The From address of alert emails | Empty, so no email is sent | `SES_FROM_EMAIL` (backend) |
-| The page-fetch User-Agent | No project host in it | none |
+| The page-fetch User-Agent | `HireLoop-BriefCheck/1.0`, no project host in it | none |
 | The share-card base address | `http://localhost:3000` | `NEXT_PUBLIC_SITE_URL` (build time) |
 | The "Add to Chrome" link | `/extension-setup` on your own site | `NEXT_PUBLIC_EXTENSION_INSTALL_URL` (build time) |
 | The upstream desktop-app download button | Unset, so the button is disabled | `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL` (build time) |
@@ -28,9 +28,10 @@ script.
 | `cdn.brandfetch.io` | browser | Company logos | `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | Yes (empty). |
 | AWS SES | backend | Job-alert emails | `SES_FROM_EMAIL`, `AWS_REGION` | Yes (empty). |
 | Your SMTP server | auth | Sign-up and reset mail | `SMTP_*` | Mailpit in the stack by default. |
+| `smtp.gmail.com:465`, or `oauth2.googleapis.com` and `gmail.googleapis.com` | backend (the browser visits `accounts.google.com` for OAuth) | Gmail notifications from each user's own Gmail (`docs/gmail-notifications.md`) | `GMAIL_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and each user's own Connect | Yes. Nothing is sent until a user connects Gmail. |
 | `accounts.google.com` | browser, auth | Google sign-in | `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes (false). |
 | `claude.ai` | browser (links only) | "Add to Claude" links | `CLAUDE_CONNECTOR_LINK` | Links only. Nothing loads. |
-| Company job boards and hiring systems (Greenhouse, Ashby, Lever, Workable and others) | scraper | Reading job postings | You start the scraper | Yes. Nothing scrapes unless you run it. |
+| Company job boards and hiring systems (Greenhouse, Ashby, Lever, Workable and others) | `jobs` service | Reading job postings, as `hireloop-scraper/0.1`, honouring robots.txt | `JOBS_REFRESH_HOURS`; `docker compose ... stop jobs` | No. It runs at start-up and every 3 hours. |
 | Employer pages | backend page fetch | Company brief checks | Only when used | n/a |
 | `www.google.com/s2/favicons` | browser | Favicon logos for companies whose job board names only a website | none | No. It tells Google the company domain and your IP when such a logo is drawn. |
 | Hosts of the hiring systems' logo images | browser | Company logos the scraper found | none | No. Images load straight from those hosts. |

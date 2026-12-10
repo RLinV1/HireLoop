@@ -32,8 +32,27 @@ Check it with `docker compose -f selfhost/docker-compose.yml ps` and
 
 ### Load some jobs
 
-A fresh database has no job postings. HireLoop does **not** scrape on a
-schedule yet. Scraping runs by hand, inside the `api` container:
+The `jobs` service fills the Jobs page by itself. Each time the stack starts
+it scrapes the company job boards in `scraper/boards.csv` and imports what it
+keeps, then does it again every `JOBS_REFRESH_HOURS` (3 by default) while the
+stack runs. Nothing else schedules it.
+
+- The first round takes a while (thousands of boards, read politely). Jobs
+  appear in batches. Follow it with
+  `docker compose -f selfhost/docker-compose.yml logs -f jobs`.
+- It reads each hiring system's public API as `hireloop-scraper/0.1`,
+  honours every robots.txt and paces each host. A board whose robots.txt
+  disallows bots (all of SmartRecruiters') is skipped.
+- Tailor's keywords for new postings come from the bundled Ollama only
+  (`--profile local-llm`, model `JOBS_OLLAMA_MODEL`), never your `SCOUT_*`
+  model. Without Ollama the step is skipped, and Tailor reads keywords when
+  you ask it to.
+- `JOBS_REFRESH_HOURS=0` runs one round at start and stops. Refresh now with
+  `docker compose -f selfhost/docker-compose.yml restart jobs`; stop
+  refreshing with `stop jobs` in place of `restart jobs`.
+
+You can also run a cycle yourself, or load the snapshot bundled in the image
+to fill the page at once (for example offline):
 
 ```sh
 C="docker compose -f selfhost/docker-compose.yml"
@@ -43,10 +62,7 @@ $C exec api .venv/bin/python -m app.scripts.scrape_worker
 $C exec api .venv/bin/python -m app.scripts.import_jobs
 ```
 
-`scrape_worker` takes `--dry-run`, `--full` and `--workers N`. A runner that
-scrapes on start-up and on a timer inside the stack is planned. Until it
-exists, run one of these when you want fresh jobs, or from your own cron job.
-How jobs flow from boards to the Jobs page: `docs/job-pipeline.md`.
+`scrape_worker` takes `--dry-run`, `--full` and `--workers N`. How jobs flow from boards to the Jobs page: `docs/job-pipeline.md`.
 
 ## What each service does
 
@@ -61,6 +77,7 @@ How jobs flow from boards to the Jobs page: `docs/job-pipeline.md`.
 | `migrate` | Runs once on every `up`: applies the database migrations, then exits. |
 | `api` | The Python API (`backend/`). Also serves the Claude connection at `/mcp` and the extension's routes. |
 | `web` | The Next.js app (`frontend/`). It calls the API from its server side. |
+| `jobs` | Scrapes and imports job postings at start and every `JOBS_REFRESH_HOURS` (see "Load some jobs"). |
 | `ollama` | Optional local model. Starts only with `--profile local-llm`. |
 
 Start order: `db`, then `auth`, then `migrate` and `storage`, then
@@ -131,13 +148,14 @@ or set `COMPOSE_PROFILES=local-llm`.
 With no model reachable, the app still works. The AI features say they are
 offline.
 
-**Claude.** HireLoop also runs an MCP server at `<API_PUBLIC_URL>/mcp`. You
-can add it to your own Claude app as a connector. Claude then writes
-application answers with its own model, and HireLoop calls no model for
-them. The API must be reachable from where Claude runs, so this needs
-`API_PUBLIC_URL` to be an address Claude can open (a public HTTPS address,
-for example). Ollama or an API key stays the built-in option for everything
-else.
+**Claude.** HireLoop runs an MCP server at `<API>/mcp`, so your own Claude
+app (Desktop or Code) can read your profile and the questions the extension
+sends with **Ask Claude**, and save answers and cover letters back. No
+Anthropic API key is needed, and HireLoop calls no model for this. Claude
+Code connects over HTTP with OAuth or a personal token; Claude Desktop
+connects through a small stdio bridge started with `docker exec`. Setup:
+`docs/claude-mcp.md`. Ollama or an API key stays the built-in option for
+everything else.
 
 ## Email
 
@@ -160,8 +178,12 @@ Two separate systems send mail.
 API AWS credentials) only if you want alert emails. Details:
 `selfhost/supabase/README.md`, "Email".
 
-**Gmail.** Reading a user's Gmail to track applications is not built. See
-`docs/email_tracker.md`.
+**Gmail notifications.** Each user can connect their own Gmail (an app
+password, or OAuth through your own Google client) to get emails when an
+application is submitted, needs their input or fails. The secret is stored
+encrypted under `GMAIL_ENCRYPTION_KEY`, which `generate-keys.sh` writes; an
+empty key turns it off. Setup: `docs/gmail-notifications.md`. Reading Gmail
+to track applications is not built (`docs/email_tracker.md`).
 
 ## Running it on your own server (personal use)
 

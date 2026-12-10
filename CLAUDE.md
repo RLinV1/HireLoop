@@ -17,8 +17,9 @@ describe one.
 Its parts: the Jobs page (postings scraped from company job boards), a resume
 builder with AI tailoring, stored resumes and cover letters, an applications
 tracker, auto-apply through HireLoop's own Chrome extension, Gmail
-notifications (planned), and a Claude connection through HireLoop's MCP
-server, with Ollama as the built-in local model option.
+notifications from each user's own Gmail, and a Claude connection through
+HireLoop's MCP server, with Ollama as the built-in local model option. The
+stack's `jobs` service scrapes postings at start-up and on a timer.
 
 HireLoop is built on the MIT-licensed code of
 [WorkIt](https://github.com/workitjobs/workit). Keep WorkIt's copyright line
@@ -144,8 +145,11 @@ of its files. When you learn something the hard way, write it into the nearest
   `cut_to_one_page.md`, `live_page.md`, `sent_resume.md`, `cover_letters.md`:
   the experience bank, the resume builder and what each application sent.
   Read the matching one before you change that feature.
+- `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
+- `docs/gmail-notifications.md`: notification emails from each user's own
+  Gmail.
 - `docs/email_tracker.md`: application stages, events and the planned Gmail
-  connection.
+  reading.
 - `docs/adr/`: architecture decision records. `GLOSSARY.md`: the app's terms.
 - `docs/sessions/`: one note per working session.
 

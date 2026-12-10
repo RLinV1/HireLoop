@@ -400,7 +400,16 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
 - **`connector_clients`, `connector_requests` and `connector_tokens`** belong to
   `app/connector/oauth.py`, the only writer. Tokens and codes are stored as
   sha256 only; a `grant_id` ties an access token to its refresh token so revoking
-  one revokes both. Deleted with the account.
+  one revokes both. Deleted with the account. Personal tokens
+  (`connector/personal.py`) are rows here too, under one fixed client.
+- **`claude_requests`** is the hand-over for the extension's **Ask Claude**:
+  one row per form, holding the job, the page text and the written questions;
+  Claude's saved answers and cover letter land on the same row for the panel
+  to read back (`routers/claude_requests.py`, `../../docs/claude-mcp.md`).
+- **`gmail_connections`** is one row per applicant for Gmail notifications
+  (`../../docs/gmail-notifications.md`). The app password or OAuth token is
+  stored only as a Fernet token under `GMAIL_ENCRYPTION_KEY`; no schema
+  returns it. `last_error` records a failed send instead of raising.
 - **`writing_samples` and `style_cards`** are a user's own writing: up to three
   samples (checked in code) and at most one card. **Any change to the samples
   deletes the card in the same transaction**, so a card always describes the

@@ -155,6 +155,12 @@ class Settings(BaseSettings):
     # any program on the student's computer can listen there. Claude's web,
     # desktop and mobile apps use https://claude.ai (or .com) callbacks only.
     connector_loopback_redirects: bool = False
+    # Whether the MCP server also offers the upstream batch-apply tools
+    # (connector/tools.py, briefs.py, style.py). They read the queue that
+    # only the upstream extension fed, so HireLoop's MCP server leaves them
+    # out and offers connector/hireloop.py's tools alone (docs/claude-mcp.md).
+    # The test suite turns them on to keep their tests running.
+    connector_legacy_tools: bool = False
 
     # WorkIt's admins (fix reports, KAN-369): emails or account ids, comma-separated. They read every
     # fill report and its fix brief (routers/fill_reports.py's /admin routes); no one else does. Unset,
@@ -282,6 +288,19 @@ class Settings(BaseSettings):
     # webapp; set it to this deployment's own address. Upstream sets
     # https://workitjobs.ai.
     web_url: str = "http://localhost:3000"
+
+    # Gmail notifications (docs/gmail-notifications.md). The Fernet key that
+    # encrypts each applicant's app password or refresh token at rest;
+    # selfhost/supabase/generate-keys.sh writes one. Empty: connecting Gmail
+    # answers 503. Changing it makes every stored secret unreadable, so each
+    # applicant connects again.
+    gmail_encryption_key: str = ""
+    # This install's own Google OAuth client (a "Web application" client in
+    # the self-hoster's Google Cloud project). Both empty: only the app
+    # password method is offered. Its redirect URI is
+    # <CONNECTOR_API_URL>/gmail/oauth/callback.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
 
     @property
     def app_url(self) -> str:

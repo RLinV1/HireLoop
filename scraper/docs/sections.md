@@ -124,14 +124,14 @@ A heading no pattern names is looked up in `learned_headings.json`, labels a mod
 gave once.
 
 - `label_headings.py` collects every heading-shaped line no pattern or learned label
-  names and asks Groq (`openai/gpt-oss-20b`, `HEADINGS_MODEL` changes it) with its
-  own `GROQ_API_KEY`, never Scout's, so a first run never spends Scout's quota.
+  names and asks a local Ollama model (`qwen3.5:4b` by default; `HEADINGS_MODEL`,
+  `OLLAMA_URL`) for one label each. Nothing goes to a hosted model.
 - **Patterns always win**, and "none" keeps a line as content.
 - **A learned label never sends job text where it should not go** (`_hides`): one
   naming legal cannot end a job section, and one naming an extra cannot end a
   section matching reads.
-- **Never during a scrape.** Groq takes about 30 requests a minute, a run reads
-  thousands of pages, and each page is stored once. It is a committed file.
+- **Never during a scrape.** A run reads thousands of pages, each page is stored
+  once, and a small local model is slow. It is a committed file.
 - After adding labels: read the diff (a list item labeled as a heading splits its
   list), score each new label on the gold set, set a label that loses gold lines to
   "none", and bump `PAGE_VERSION`, or stored postings never get it.

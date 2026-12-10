@@ -48,6 +48,8 @@ There is no build step. The extension is plain JavaScript.
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
 | `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit. |
+| `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting. |
+| `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
 
 It also reads your resume file (`GET /applicants/{id}/resumes/{id}/bytes`) and
 adds a job to your tracker (`POST /jobs/added-by-link` with `track_only`).
@@ -66,7 +68,11 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    - **Needs you**: required fields your data does not answer, with the reason.
    - **Written questions**: press **Draft answer**, edit it, then **Insert
      into form**. A placeholder such as `[name]` means the AI never saw that
-     detail. Replace it.
+     detail. Replace it. Or press **Ask Claude** to have your own Claude
+     write them (and a cover letter, if ticked): say "Answer my HireLoop
+     questions" in Claude, and each answer appears in its box to edit and
+     insert. Set it up once under **Connect Claude** in the popup
+     (`docs/claude-mcp.md`).
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
    - **Track this application**: adds the job to your applications tracker.

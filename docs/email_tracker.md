@@ -1,8 +1,9 @@
 # Email tracker: Connect Gmail
 
-Status: **stages and events are built. Reading Gmail is not built.** This
-file records what exists, and the design for the Gmail connection that is
-planned. Read it before changing application stages, the tracker's dated
+Status: **stages and events are built. Reading Gmail is not built.**
+Sending notification emails from the user's own Gmail is built and separate
+(`gmail-notifications.md`). This file records what exists, and the design for
+reading Gmail, which is planned. Read it before changing application stages, the tracker's dated
 events, or anything that reads a user's email.
 
 ## Goal
@@ -80,8 +81,11 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 
 ## What is planned: reading Gmail
 
-None of this exists in code. There is no `gmail_connections` table, no Google
-client and no Gmail environment variable yet.
+None of this exists in code. Gmail notifications already store a connection
+in `gmail_connections` (an app password, or an OAuth token with `gmail.send`
+only), encrypted under `GMAIL_ENCRYPTION_KEY` (`gmail-notifications.md`).
+Reading would add a read-only scope and the columns below to that connection,
+and reuse its encryption.
 
 ### Connecting
 
@@ -102,11 +106,11 @@ client and no Gmail environment variable yet.
 
 ### Credentials
 
-`gmail_connections` (planned): one row per applicant with the Google address,
-the granted scopes, a `history_id`, a status (`active`, `revoked`, `error`) and
-check timestamps. The **refresh token is encrypted at rest** (AES-GCM, with a
-key from an environment variable that stays in the backend, never logged and
-never in a response). Disconnect revokes the token at Google, deletes the
+`gmail_connections` (built for notifications) would gain, for reading: the
+granted read scope, a `history_id`, a status (`active`, `revoked`, `error`)
+and check timestamps. The **secret stays encrypted at rest** under
+`GMAIL_ENCRYPTION_KEY` (Fernet, as today), never logged and never in a
+response. Disconnect revokes the token at Google, deletes the
 stored key and the pending proposals. Accepted updates stay on the tracker as
 the user's own record, unless the user also chooses to delete everything that
 came from Gmail.

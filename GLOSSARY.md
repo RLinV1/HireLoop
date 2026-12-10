@@ -135,7 +135,9 @@ endpoint: your API key's provider, or the local Ollama model.
 HireLoop's MCP server, served by the API at `/mcp`. The user adds it to their
 own Claude app. Claude then works on HireLoop data through it, such as
 writing application answers, so HireLoop calls no model for that work. The
-connector has its own sign-in (OAuth) and a consent page in the web app.
+connector has its own sign-in (OAuth, or a personal token) and a consent
+page in the web app. **Ask Claude** in the extension's panel sends a form's
+questions to it (`docs/claude-mcp.md`).
 _Avoid_: integration, plugin
 
 **Company brief**:
@@ -218,6 +220,12 @@ on the Calendar.
 The page for emails about applications. It is hidden today because reading
 Gmail is not built (`docs/email_tracker.md`).
 
+**Gmail notifications**:
+Emails a user gets from their own Gmail, to their own address, when an
+application is submitted, needs their input or fails. The user connects
+Gmail with an app password or OAuth; the secret is stored encrypted
+(`docs/gmail-notifications.md`). Sending only; HireLoop does not read Gmail.
+
 ## Jobs
 
 **Hiring system**:
@@ -245,7 +253,6 @@ A posting with enough evidence to meet the current eligibility rules
 (`docs/job-pipeline.md`).
 
 **Scrape**:
-Reading company job boards for postings. It runs by hand today
-(`python -m app.scripts.scrape_worker` in the `api` container). A timer
-runner is planned. `import_jobs` loads a scraper feed into the database
-(`selfhost/README.md`).
+Reading company job boards for postings. The stack's `jobs` service scrapes
+when the stack starts and every `JOBS_REFRESH_HOURS` after. `import_jobs`
+loads a scraper feed into the database (`selfhost/README.md`).

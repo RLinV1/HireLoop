@@ -127,7 +127,7 @@ def claude(applicant_id: uuid.UUID, memory: _Memory | None = None) -> Client:
 
 async def test_claude_signs_in_to_workit_and_reaches_the_connector(running, applicant):
     async with claude(applicant) as client:
-        assert client.server_info.name == "WorkIt"
+        assert client.server_info.name == "HireLoop"
         # A call the token carries: the server answers it.
         assert (await client.list_tools()).tools is not None
 
@@ -407,11 +407,13 @@ async def _another_students_application(database) -> tuple[str, str]:
 async def test_the_writing_rules_are_a_prompt(running, applicant):
     async with claude(applicant) as client:
         prompts = (await client.list_prompts()).prompts
-        got = await client.get_prompt(prompts[0].name)
+        got = [await client.get_prompt(p.name) for p in prompts]
 
-    # One titled prompt with a message; its wording is a person's read, not a test's.
-    assert len(prompts) == 1 and prompts[0].title
-    assert got.messages and got.messages[0].content.text
+    # One titled prompt per tool set (HireLoop's, and the upstream batch
+    # tools' this suite turns on), each with a message; its wording is a
+    # person's read, not a test's.
+    assert len(prompts) == 2 and all(p.title for p in prompts)
+    assert all(g.messages and g.messages[0].content.text for g in got)
 
 
 async def test_the_connector_calls_no_model(running, applicant, database, monkeypatch):

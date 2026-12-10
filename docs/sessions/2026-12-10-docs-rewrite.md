@@ -27,12 +27,8 @@
 - WorkIt appears only as the credit and in code identifiers (`workit_scraper`).
 
 ## Code facts the rewrite found (not fixed; code, not docs)
-- **Scraping is not scheduled.** Nothing scrapes on start-up or on a timer;
-  it runs by hand (`python -m app.scripts.scrape_worker`, or `import_jobs`).
-  Docs say so and call the runner planned.
 - **Job alert email uses AWS SES** (`services/email.py`, off while
   `SES_FROM_EMAIL` is empty). Plain SMTP for it is listed as open.
-- **Gmail connection is not built**; `docs/email_tracker.md` is its design.
 - **Hosting leftovers in code**: `cf:*`, `worktree` and `env` scripts in
   `package.json`, `frontend/open-next.config.ts`, `wrangler*.jsonc`,
   `frontend/scripts/env.mjs` and `new-worktree.mjs`, `backend/vercel.json`,
@@ -53,6 +49,17 @@
   `backend/CLAUDE.md` 186 KB); a rule from them may be missing. Check git
   history for the old text when a rule seems absent.
 - No link checker beyond relative Markdown links (all resolve).
+
+## Merged with PRs 1, 2 and 4
+The rewrite was first written against main before the jobs refresh, Gmail
+notifications and Claude MCP PRs merged. After they landed, main was merged
+into this branch with the rewrite kept, and their facts were folded in: the
+`jobs` service (scrape at start and every `JOBS_REFRESH_HOURS`, keywords from
+local Ollama only, robots.txt always honoured, `label_headings.py` on Ollama),
+Gmail notifications (`docs/gmail-notifications.md`, `gmail_connections`,
+`GMAIL_ENCRYPTION_KEY`) and the Claude MCP server (`docs/claude-mcp.md`, Ask
+Claude, personal tokens, the stdio bridge). `docs/scraper_gh_action/` stays
+deleted.
 
 ## How to pick up
 A code cleanup thread can take the "Code facts" list above. Keep each folder's

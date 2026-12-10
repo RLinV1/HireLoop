@@ -126,8 +126,8 @@ Tests: `tests/test_more_providers.py`.
 
 ## Others
 
-- **SmartRecruiters**: robots.txt disallows bots. Its reader sets `skip_robots=True`
-  as a known exception. Think before extending it.
+- **SmartRecruiters**: robots.txt disallows bots, so every SmartRecruiters board
+  is skipped with reason "robots.txt". No provider may skip the robots check.
 - **Eightfold, JazzHR, Jobvite, Pinpoint**: readers exist in `providers/systems/`;
   see their modules and tests (`test_eightfold.py`, `test_jazzhr.py`,
   `test_jobvite.py`, `test_pinpoint.py`).

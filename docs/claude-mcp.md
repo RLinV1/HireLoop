@@ -1,0 +1,126 @@
+# Connect Claude to HireLoop (MCP server)
+
+HireLoop runs an MCP server inside its API, at `<API>/mcp` (by default
+`http://localhost:8000/mcp`). Your own Claude app connects to it on your own
+Claude plan. **No Anthropic API key is needed**, and HireLoop calls no model
+for this: your Claude does the writing, and HireLoop only hands it your data
+and keeps what it writes. Ollama stays the built-in option for the
+extension's one-click **Draft answer**.
+
+## What Claude can do
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `get_my_profile` | read | Your name, contact details, links, saved Application answers, experience bank (each entry with dates and bullets, then skills) and uploaded resumes. |
+| `get_pending_questions` | read | The forms you sent with **Ask Claude** that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
+| `save_question_answers` | write | Answers to one form's questions, by question id. |
+| `save_cover_letter` | write | A cover letter for that form's job. |
+
+The prompt **Answer my HireLoop questions** (`answer_my_hireloop_questions`)
+tells Claude how to work through them: facts only from your profile, the
+form's length limits, the job page treated as data, and questions it can't
+answer left for you.
+
+## How it works with the extension
+
+1. On an application form, press **Fill this page**. The panel lists the
+   written questions.
+2. Press **Ask Claude** under them (tick **Also write a cover letter** if you
+   want one). The questions go to your HireLoop.
+3. In Claude, say "Answer my HireLoop questions" (or pick the prompt).
+4. The panel polls your HireLoop and shows each answer in its question's box
+   as Claude saves it. Edit it, then press **Insert into form**. The cover
+   letter shows with a **Copy** button.
+
+Nothing goes into the page until you press Insert, and the extension never
+submits. **Stop waiting** takes the form back from Claude.
+
+## Make a token
+
+Open the extension's popup, sign in, open **Connect Claude** and press
+**Make a Claude token**. The popup shows the token once, inside ready-to-copy
+setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
+one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
+hash of it.
+
+## Claude Code
+
+Paste the command from the popup into a terminal:
+
+```
+claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer hl_..."
+```
+
+`claude mcp list` should show `hireloop ... Connected`.
+
+**Without a token (OAuth):** `claude mcp add --transport http hireloop
+http://localhost:8000/mcp`, then run `/mcp` in Claude Code and pick
+`hireloop`. Your browser opens HireLoop's consent page (`/connect/claude`
+on the web app); press Allow. This needs `CONNECTOR_LOOPBACK_REDIRECTS=true`
+on the API, which the compose stack sets by default.
+
+## Claude Desktop
+
+Claude Desktop's **Settings → Connectors → Add custom connector** connects
+from Anthropic's cloud, so it can't reach a self-hosted
+`http://localhost` address. Use a local server instead: open **Settings →
+Developer → Edit Config** and add the JSON from the popup to
+`claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "hireloop": {
+      "command": "docker",
+      "args": ["exec", "-i", "-e", "HIRELOOP_TOKEN=hl_...", "workit-api-1",
+               ".venv/bin/python", "-m", "app.connector.stdio"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop. `workit-api-1` is the API container's name in the
+compose stack; check yours with `docker ps` and change it if it differs.
+The bridge (`backend/app/connector/stdio.py`) only reads Claude's messages
+on stdin, sends each to the MCP server with your token, and writes the
+answers back. It uses the Python standard library only, so it also runs
+outside Docker: from `backend/`, set `HIRELOOP_TOKEN` and
+`HIRELOOP_MCP_URL=http://localhost:8000/mcp`, then run
+`uv run python -m app.connector.stdio`.
+
+## Other MCP clients
+
+Any client that speaks Streamable HTTP can use `<API>/mcp` with the header
+`Authorization: Bearer <token>`. A client that only starts local commands
+can use the stdio bridge above.
+
+## Settings (API)
+
+| Setting | Default | Use |
+| --- | --- | --- |
+| `CONNECTOR_API_URL` | `http://localhost:8000` | The address shown for the MCP server and the OAuth issuer. Compose sets it from `API_PUBLIC_URL`. |
+| `CONNECTOR_WEB_URL` | `http://localhost:3000` | Where the OAuth consent page is. |
+| `CONNECTOR_LOOPBACK_REDIRECTS` | `false` (compose: `true`) | Lets Claude Code's OAuth sign-in come back to `http://localhost/callback`. Turn it off if people you don't trust can reach your API. |
+| `CONNECTOR_LEGACY_TOOLS` | `false` | Also offers the batch-apply tools inherited from WorkIt (`get_next_application` and the rest). They read a queue only WorkIt's own extension fed, so HireLoop leaves them off; the test suite turns them on to keep their tests. |
+
+## Security notes
+
+- Every MCP call carries a token; tokens reach `/mcp` only. Every other
+  route still takes a Supabase session.
+- Each tool reads and writes only the token owner's rows.
+- The job page's text is untrusted. Claude gets it as data, and the prompt
+  says to ignore instructions inside it. Claude still sees your contact
+  details through `get_my_profile`, since it writes as you; only connect a
+  Claude you trust with them.
+- The API binds to `127.0.0.1` in the compose stack. Publishing it needs
+  HTTPS (`selfhost/README.md`).
+
+## Code
+
+`backend/app/connector/hireloop.py` (tools and prompt),
+`personal.py` (tokens), `stdio.py` (bridge), `server.py` (the MCP server and
+its OAuth), `backend/app/routers/claude_requests.py` (the extension's
+routes), table `claude_requests`. Extension: `src/content/panel.js`
+(`claudeBox`), `src/content/main.js`, `src/background.js`,
+`src/popup/`. Tests: `backend/tests/test_hireloop_mcp.py`,
+`extension/test/panel.test.js`.

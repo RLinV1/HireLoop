@@ -258,10 +258,18 @@ services:
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}
+      # Lets Claude Code sign in to the MCP server through its loopback
+      # redirect (docs/claude-mcp.md). Safe on your own computer; turn it off
+      # if the API is reachable by people you don't trust.
+      CONNECTOR_LOOPBACK_REDIRECTS: ${CONNECTOR_LOOPBACK_REDIRECTS:-true}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       WORKIT_ADMINS: ${WORKIT_ADMINS:-}
       SES_FROM_EMAIL: ${SES_FROM_EMAIL:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
+      # Gmail notifications (docs/gmail-notifications.md). Empty key: off.
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       # The model (selfhost/README.md, "The AI model"). Unset: the bundled
       # Ollama (profile local-llm) with qwen3.5:4b.
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}
@@ -283,6 +291,35 @@ services:
       timeout: 5s
       start_period: 30s
       retries: 10
+
+  # Keeps the Jobs page fresh (app/scripts/job_refresh.py): scrapes the
+  # company job boards in scraper/boards.csv and imports what it keeps every
+  # time the stack starts, then again every JOBS_REFRESH_HOURS while it runs.
+  # Plain HTTP to each hiring system, honouring robots.txt; nothing goes
+  # anywhere else. Tailor's keywords come from the local Ollama only (the
+  # `local-llm` profile), never from SCOUT_*: with no Ollama the step is
+  # skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
+  # `docker compose ... stop jobs` stops refreshing.
+  jobs:
+    image: workit-api:${WORKIT_VERSION:-local}
+    build: *api-build
+    restart: unless-stopped
+    command: [".venv/bin/python", "-m", "app.scripts.job_refresh"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
+      JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
+      JOBS_KEYWORDS_PER_ROUND: ${JOBS_KEYWORDS_PER_ROUND:-100}
+      JOBS_OLLAMA_URL: ${JOBS_OLLAMA_URL:-http://ollama:11434/v1}
+      JOBS_OLLAMA_MODEL: ${JOBS_OLLAMA_MODEL:-qwen3.5:4b}
+      # Vectors stay off here; nothing in this service calls a hosted model.
+      EMBEDDING_PROVIDER: none
+      # One container, two connections are plenty (readers use no database)
+      DB_POOL_SIZE: 2
 
   # The web app (frontend/, Next.js). NEXT_PUBLIC_* are build arguments:
   # change one in .env, then `docker compose ... up -d --build web`.

@@ -41,6 +41,7 @@ uv run alembic heads                            must print exactly one head
 uv run alembic check                            fail if models lack a migration
 uv run python -m app.scripts.import_jobs        feed.json into job_postings (--dry-run rolls back)
 uv run python -m app.scripts.scrape_worker      one scraper cycle (--dry-run, --full, --workers N)
+uv run python -m app.scripts.job_refresh       the stack's `jobs` service: a cycle plus local-Ollama keywords now, then every JOBS_REFRESH_HOURS (--once for one round)
 uv run python -m app.scripts.embed_banks        embed stale banks (--once); needs EMBEDDING_PROVIDER=ollama
 uv run python -m app.scripts.send_job_alerts    the daily job-alert digest (--dry-run)
 uv run python -m app.scripts.purge_old_data     delete rows past app/services/retention.py (--dry-run)
@@ -323,10 +324,14 @@ catalog of boards is `../scraper/boards.csv`.
   whole batch; keep the stored value when a page has none.
 - Design: `../docs/job-pipeline.md`, `../scraper/CLAUDE.md`.
 
-**Still open:** the cycle runs from the script today. The goal is to scrape
-once when the stack starts and then on a timer inside the stack, with no
-external scheduler. Until that lands, run `scrape_worker` by hand or from the
-user's own cron.
+**The stack runs the cycle itself.** The Compose `jobs` service runs
+`app/scripts/job_refresh.py`: one round when the stack starts, then one every
+`JOBS_REFRESH_HOURS` (3 by default; `0` runs one round and stops). A round is
+one worker cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND`
+new postings from the local Ollama only (`JOBS_OLLAMA_URL`,
+`JOBS_OLLAMA_MODEL`). It never uses `SCOUT_*` and has no hosted fallback:
+with no Ollama the keyword step is skipped. No GitHub Actions job or outside
+cron exists. Every read honours robots.txt (`../scraper/CLAUDE.md`).
 
 ## Email
 
@@ -347,9 +352,25 @@ email loses nothing. A user opts in with `job_alerts_enabled` (default off).
   instead. Replace the body of `send_email` and its settings; no caller
   changes. Update `tests/test_email.py` and `tests/conftest.py`, which
   still set an SES sender.
-- **Gmail notifications** (each user connects their own Gmail) are the design
-  in `../docs/email_tracker.md`. Reading Gmail is not built, and every
-  screen that depends on it is hidden behind `INBOX_LIVE` in the web app.
+- **Gmail notifications** (`../docs/gmail-notifications.md`;
+  `routers/gmail.py` over `services/gmail.py`, table `gmail_connections`,
+  migration `b3e9d1f04a27`). Each applicant connects their own Gmail (an app
+  password over `smtp.gmail.com:465`, or OAuth with `gmail.send` only through
+  the self-hoster's own Google client) and gets emails from it to it when an
+  application is submitted, fails (`POST .../finish`) or moves into
+  `needs_you` (`PUT .../fill`).
+  - **The secret is stored only as a Fernet token under
+    `GMAIL_ENCRYPTION_KEY`.** No schema carries it out. Failures log the
+    exception's class, never its text or the secret. An empty key turns the
+    feature off.
+  - **A send never fails its caller.** Routes add `gmail.notify_job` as a
+    background task, which opens its own session and records `last_error`
+    instead of raising.
+  - It talks to Google only. Tests (`tests/test_gmail.py`) fake SMTP and
+    HTTP, so nothing reaches Google.
+- **Reading Gmail** to track applications is not built
+  (`../docs/email_tracker.md`); every screen that depends on it is hidden
+  behind `INBOX_LIVE` in the web app.
 
 ## The connector (MCP server)
 
@@ -370,6 +391,26 @@ applications for them. The consent page is in the web app
   local program could listen there.
 - **`CONNECTOR_CHAT_CAP`** (default 5) is how many applications one chat
   writes before it asks for a new chat.
+- **HireLoop's MCP tools are `connector/hireloop.py`** (`../docs/claude-mcp.md`):
+  `get_my_profile`, `get_pending_questions`, `save_question_answers`,
+  `save_cover_letter` and the "Answer my HireLoop questions" prompt. The
+  server offers only these unless `CONNECTOR_LEGACY_TOOLS` is set (the test
+  suite sets it, `tests/conftest.py`); the inherited batch-apply tools read a
+  queue no HireLoop part fills.
+- **A tool name must not repeat a legacy one.** The SDK keeps the first tool
+  registered under a name: a HireLoop `save_answers` once shadowed the legacy
+  one and broke 41 tests.
+- **Ask Claude.** The extension hands a form's questions over through
+  `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
+  on that row, and the panel reads them back.
+- **Personal tokens** (`connector/personal.py`) are rows in
+  `connector_tokens` under one fixed client whose secret nobody knows, so
+  `Provider.load_access_token` takes them unchanged and `/token` can never
+  mint one. One per applicant; a new one revokes the old.
+- **Claude Desktop uses `connector/stdio.py`**, a standard-library stdio
+  bridge it starts with `docker exec`. Its remote connectors come from
+  Anthropic's cloud and cannot open a self-hosted `localhost`. Tests:
+  `tests/test_hireloop_mcp.py`.
 
 ## Inherited, inert features
 
@@ -441,7 +482,6 @@ without a decision, and do not delete them in passing:
 ## Still open
 
 - `alembic check` (model drift) is not enforced anywhere yet.
-- Scrape on start and on a timer inside the stack (see "Scraping jobs").
 - Optional SMTP in place of SES (see "Email").
-- Reading Gmail (see "Email").
+- Reading Gmail to track applications (see "Email").
 - Hiding the UI of inherited, inert features.

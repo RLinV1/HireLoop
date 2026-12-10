@@ -119,9 +119,9 @@ catalog of boards is `scraper/boards.csv`. A scrape cycle reads each board,
 skips boards whose content fingerprint has not changed, and publishes through
 `import_feed` into `job_postings` and `job_locations`. A second phase fetches
 description pages. A posting gone from every board for two complete reads is
-closed. The cycle runs from `backend/app/scripts/scrape_worker.py`. The intent
-is to run it on stack start and on a timer inside the stack, with no external
-scheduler.
+closed. The Compose `jobs` service (`backend/app/scripts/job_refresh.py`)
+runs one cycle when the stack starts and one every `JOBS_REFRESH_HOURS`
+after, with keywords from the local Ollama only. No outside scheduler exists.
 
 Search is Postgres full text plus role and location filters, and Best Match
 uses a vector of the user's bank against each posting's vector. See
@@ -138,7 +138,9 @@ read into the bank by a model first and the parser behind it (`adr/0006`). A
 to One Page cuts it to a page (`cut_to_one_page.md`), and the editor shows edits
 as the user types (`live_page.md`). Cover letters are stored and listed
 (`cover_letters.md`). Applications and their stages are tracked from the Jobs
-page and the Applications Tracker, with Gmail planned (`email_tracker.md`).
+page and the Applications Tracker. Each user can connect their own Gmail to
+get notification emails (`gmail-notifications.md`); reading Gmail to track
+applications is planned (`email_tracker.md`).
 
 ## Models: Scout and Ollama
 
@@ -175,8 +177,12 @@ model with the identity removed and no invented facts. See `extension/README.md`
 
 `app/connector/` is an MCP server inside the API at `<CONNECTOR_API_URL>/mcp`,
 with OAuth, so the user's own Claude app can connect and write applications
-for them. The user approves at the web app's `/connect/claude`. HireLoop calls
-no model for this: Claude is the user's (`auth.md`).
+for them. The user approves at the web app's `/connect/claude`, or makes a
+personal token in the extension's popup. Claude Desktop reaches it through a
+stdio bridge started with `docker exec`. The extension's **Ask Claude** hands
+a form's questions over, and Claude saves answers and cover letters back.
+HireLoop calls no model for this: Claude is the user's (`claude-mcp.md`,
+`auth.md`).
 
 ## Inherited and inert
 
