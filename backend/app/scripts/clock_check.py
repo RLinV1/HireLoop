@@ -33,7 +33,7 @@ PRODUCTION = "http://localhost:8000/health"
 
 def sample(url: str) -> tuple[float, float]:
     """One request: (offset in seconds, round trip in seconds)."""
-    request = urllib.request.Request(url, headers={"User-Agent": "workit-clock-check"})
+    request = urllib.request.Request(url, headers={"User-Agent": "hireloop-clock-check"})
     sent = time.time()
     try:
         with urllib.request.urlopen(request, timeout=10) as response:

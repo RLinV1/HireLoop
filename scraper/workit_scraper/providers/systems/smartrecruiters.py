@@ -5,6 +5,10 @@ SmartRecruiters has a public, keyless JSON API at api.smartrecruiters.com. Its
 list carries titles, locations and dates but no descriptions, so each kept
 posting's own page is read once (`describe_smartrecruiters`). Invalid slugs
 return 200 with ``totalFound: 0`` -- they cannot raise `BoardNotFound`.
+
+Its robots.txt disallows all bots, and every read honours robots.txt, so
+`board_read` skips these boards ("robots.txt") and none is fetched. The reader
+stays for the day SmartRecruiters allows it; nothing bypasses the check.
 """
 
 from __future__ import annotations
@@ -142,5 +146,4 @@ PROVIDER = Provider(
     job_url="https://api.smartrecruiters.com/v1/companies/{token}/postings/{job_id}",
     describe=describe_smartrecruiters,
     paged=True,
-    skip_robots=True,
 )

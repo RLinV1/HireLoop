@@ -10,7 +10,7 @@ python3 -m workit_scraper --full       # the same, quiet boards included
 python3 -m workit_scraper --offline    # no network; rewrite both from jobs.json
 python3 build_boards.py                # legacy local import; review changes before merging
 python3 build_boards.py --resolve      # and the boards behind short links and careers pages
-GROQ_API_KEY=... python3 label_headings.py  # label the headings no rule names
+python3 label_headings.py              # label the headings no rule names (local Ollama)
 uvx pytest                             # the tests
 ```
 
@@ -42,6 +42,15 @@ each kept posting's detail page has JSON-LD. Workday sends 20 postings a request
 read: `docs/workday.md`. Oracle, TikTok, Jibe, SmartRecruiters, SuccessFactors
 and Eightfold page as well (`Provider.paged`): `docs/providers.md`.
 
+## Where it runs in HireLoop
+
+No GitHub Actions job, no cron. The self-hosted stack's `jobs` service
+(`selfhost/docker-compose.yml`, `backend/app/scripts/job_refresh.py`) runs
+the backend's worker cycle, which uses this package as a library, when the
+stack starts and every `JOBS_REFRESH_HOURS` after. Requests carry
+`web.USER_AGENT` (`hireloop-scraper/0.1`). Any model step is a local Ollama
+(`label_headings.py`, and the worker's keyword pass), never a hosted API.
+
 ## This package imports only the standard library
 
 `dependencies = []` in `pyproject.toml` is load-bearing. `python3 -m
@@ -56,9 +65,10 @@ runs pytest where the package is not installed.
 
 ## Adding a provider
 
-Read the provider's `robots.txt` before writing anything. SmartRecruiters'
-API disallows all bots in robots.txt, but its reader sets `skip_robots=True`
-and accepts the risk for this educational project; pacing still applies.
+Read the provider's `robots.txt` before writing anything. **Every read
+honours robots.txt; no provider may skip the check** (the `skip_robots` flag
+was removed on 2026-12-10). SmartRecruiters' API disallows all bots, so its
+boards are skipped with reason "robots.txt" until that changes.
 Rippling, iCIMS, Oracle, TikTok, Jibe and SuccessFactors, and the systems still
 not read, are in `docs/providers.md`.
 
@@ -297,9 +307,8 @@ section is kept or left out.
   company's section and opens Overview, and a description that keeps under a
   tenth of its text is kept whole (`docs/sections.md`, "Hiding less job text").
 - **A heading no pattern names is looked up in `learned_headings.json`**, the
-  labels a model gave once (`label_headings.py`, Groq's `openai/gpt-oss-20b`
-  with a key of its own, never Scout's, so a first run never spends Scout's
-  quota). Patterns always win, and "none" keeps a line as content. **A learned
+  labels a model gave once (`label_headings.py`, a local Ollama model only,
+  `qwen3.5:4b` by default; nothing goes to a hosted model). Patterns always win, and "none" keeps a line as content. **A learned
   label never sends job text where it should not go:** one naming legal cannot
   end a job section, and one naming an extra cannot end a section matching
   reads (out of Pay or Details it may). It is a committed file, never a call during the scrape: Groq
@@ -473,8 +482,9 @@ every board. A board with any kept posting ever is read every run, unless its
 kept postings have not changed (below, KAN-502). **Stagger by
 run slot, never by day:** until 2026-10-26 it was by day, so a day's eight runs
 read one third eight times, the next two days none of it, and a first posting
-waited up to two days for the same number of requests. `RUN_EVERY` must match the
-cron in `.github/workflows/scrape.yml`; if they drift, quiet boards are still read
+waited up to two days for the same number of requests. `RUN_EVERY` must match how often
+the stack's `jobs` service runs (`JOBS_REFRESH_HOURS`, 3 by default,
+`backend/app/scripts/job_refresh.py`); if they drift, quiet boards are still read
 on a third of runs, only less evenly spaced.
 
 **A lane can have a time budget** (`Provider.budget_s`; Workday's, Oracle's and
@@ -499,7 +509,8 @@ host at a time; every scheduled run then spent its last 16 minutes on pages with
 nothing in the log, hit the job's 30-minute limit, and was cancelled. **A
 cancelled run saves no store**, so the next one repeated the same pages, and
 nothing was imported for 32 hours. Keep the deadline plus the import (about 10
-minutes) well under `timeout-minutes` in `.github/workflows/scrape.yml` (90 since 2026-10-30).
+minutes) well under the time between rounds (`JOBS_REFRESH_HOURS`); upstream's
+workflow timed out at 90 minutes.
 
 **So do board reads, in every lane** (`BOARDS_UNTIL_S`, 30 minutes from the
 lanes' start): after it no lane starts a board, budget or not, and the rest are

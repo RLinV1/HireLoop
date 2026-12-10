@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-USER_AGENT = "workit-scraper/0.1 (+https://github.com/workitjobs)"
+USER_AGENT = "hireloop-scraper/0.1 (+https://github.com/RLinV1/HireLoop)"
 
 MAX_BODY = 50 * 1024 * 1024  # 50 MB; a normal page is under 1 MB
 _CHUNK = 64 * 1024
