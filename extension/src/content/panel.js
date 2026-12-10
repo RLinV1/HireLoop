@@ -134,7 +134,7 @@
     const kept = by("kept");
     const unmatched = by("unmatched");
 
-    const panel = h(doc, "div", { class: `panel${state.minimized ? " min" : ""}`, role: "dialog", "aria-label": "Application helper" });
+    const panel = h(doc, "div", { class: `panel${state.minimized ? " min" : ""}`, role: "dialog", "aria-label": "HireLoop" });
     const minimize = h(doc, "button", { class: "icon", title: "Minimize", "aria-label": "Minimize", onclick: () => {
       state.minimized = !state.minimized;
       panel.classList.toggle("min", state.minimized);
@@ -143,7 +143,7 @@
       remove(doc);
       view.onClose && view.onClose();
     } }, "×");
-    panel.appendChild(h(doc, "header", {}, h(doc, "h1", {}, "Application helper"),
+    panel.appendChild(h(doc, "header", {}, h(doc, "h1", {}, "HireLoop"),
       h(doc, "button", { onclick: () => view.onRefill && view.onRefill(), title: "Scan and fill this page again (for the next step of a multi-step form)" }, "Fill again"),
       minimize, close));
 
