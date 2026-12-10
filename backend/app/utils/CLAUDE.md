@@ -123,7 +123,12 @@ profile's empty fields.
   under a `Company | Title | Dates` line) is the location; `Title, Company —
   City, ST` over a dates line splits at the comma (`_title_comma_company`,
   only with the place, so "Software Engineer, Backend" stays whole); default
-  is Company / Title+Date / bullets. `ROLE_KEYWORDS` holds job title words, a
+  is Company / Title+Date / bullets. **A date line that says the entry on its own
+  has no header above it** (`_entry_in_one_line`): "Company, City  Dates" over a
+  short role line, or "Treasurer, Robotics Club  Dates" (`_role_comma_org`: a role,
+  then a group of two words or more, no place). Where the section's bullets carry
+  no glyph, the line above such a date line is the last bullet of the entry before;
+  it used to become the company. "Remote" after a comma is a location. `ROLE_KEYWORDS` holds job title words, a
   club's roles (Treasurer, Captain, Founder, Volunteer) and roles outside tech
   (Teacher, Nurse, Professor, Accountant).
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
@@ -197,6 +202,11 @@ alone is January of it and marked `year_only`.
 - **Undated projects** split in `_split_undated_projects`: where bullets carry
   markers, a plain line is a new project when it holds a "|" or opens a new
   sentence after a finished bullet.
+- **A project's date line names it** (`_split_entries(named_on_date_line=True)`):
+  "Name | Subtitle  Dates" starts its entry, so the line above (the last bullet of
+  the project before) is no header. With no bullet glyphs, a plain line holding a
+  "|" starts the next undated project. A "Tech Stack:" line is tools even with one
+  tool.
 - **A project's tools** follow the last "|" as a comma list, sit in parentheses,
   or stand on their own line (`is_tools_line`: three short comma items or more, no
   full stop). They go to `Project.technologies`, which import saves as the

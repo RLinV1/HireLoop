@@ -234,6 +234,31 @@ EXPECTED = {
         "projects": ['WolfBus'],
         "skill_count": 6,
     },
+    # "Company, City, ST  Dates" over "Title", no bullet glyphs (Chrome print of an HTML
+    # list): the next company line is not the last bullet's neighbour, and "Tech Stack:"
+    # lines are the undated projects' tools
+    "company_dates_then_title_no_glyphs.txt": {
+        "education": [
+            ("Westbrook University", "B.S.", "Computer Science", None, "2028-05-01"),
+        ],
+        "experience": [
+            ("Academic Success Center", "Peer Tutor", None, "2025-08-01", None, 2),
+            ("Torrent Pumps", "Mechanical Engineering Co-op", "Milwaukee, WI", "2024-06-01", "2024-08-01", 2),
+        ],
+        "leadership": [
+            ("Harbor Food Pantry", "Volunteer Coordinator", None, "2024-09-01", None, 1),
+        ],
+        "awards": [
+            ("Dean's List", "Westbrook University", "2025-01-01"),
+            ("Merit Scholarship", "Westbrook University", "2025-01-01"),
+        ],
+        "projects": [
+            "Campus Transit Map | Course Project",
+            "Habit Garden | Course Project",
+            "Wind Turbine Blade Study | Course Project",
+        ],
+        "skill_count": 14,
+    },
 }
 
 
@@ -860,3 +885,12 @@ def test_an_acronym_before_the_city_stays_with_the_organization():
     parsed = parse_resume("EXPERIENCE\nResearch Assistant Sep 2021 – Present\nMIT CSAIL Cambridge, MA\n• Built a sparse attention method\n")
     job = parsed.experience[0]
     assert (job.title, job.company_name, job.location) == ("Research Assistant", "MIT CSAIL", "Cambridge, MA")
+
+
+def test_undated_projects_without_glyphs_keep_their_own_tools_and_bullets():
+    parsed = parse_resume((FIXTURES / "company_dates_then_title_no_glyphs.txt").read_text(encoding="utf-8"))
+    assert [(p.technologies, _bullet_count(p.description)) for p in parsed.projects] == [
+        (["JavaScript", "Node.js", "MongoDB"], 2),
+        (["Swift"], 2),
+        (["MATLAB", "SolidWorks"], 2),
+    ]
