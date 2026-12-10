@@ -118,3 +118,53 @@ def test_more_text_than_the_line_holds_is_left_for_the_header_panel():
 def test_a_value_my_profile_would_refuse_is_left_out():
     fill = plan(EMPTY, HeaderReading(phone="1" * 40, links=("https://bad host.com",)))
     assert fill.added == {} and fill.offers == []
+
+
+def test_international_phones_are_read_whole():
+    for line, phone in (
+        ("London, UK | a@example.com | +44 7700 900555", "+44 7700 900555"),
+        ("a@example.com | +49 555 0198 3321 | Berlin, Germany", "+49 555 0198 3321"),
+        ("a@example.com | +351 555 010 442", "+351 555 010 442"),
+        ("a@example.com | +61 555 010 128", "+61 555 010 128"),
+        ("a@example.com | +1 (604) 555-0173", "+1 (604) 555-0173"),
+        ("a@example.com | (604) 555-0173", "(604) 555-0173"),
+        # A PDF icon font draws the "+" as a private-use glyph glued to the number
+        ("a@example.com | 91 555 010 2234", "+91 555 010 2234"),
+    ):
+        assert read_header(f"Name Here\n{line}\nExperience\n").phone == phone, line
+
+
+def test_a_us_phone_after_an_icon_glyph_is_not_given_a_country_code():
+    assert read_header("Name Here\n555 123 4567  a@example.com\nExperience\n").phone == "555 123 4567"
+
+
+def test_places_outside_the_us():
+    for place in ("Manchester, UK", "Berlin, Germany", "Bengaluru, Karnataka", "Lisbon, Portugal",
+                  "Toronto, ON", "Vancouver, BC", "Sydney NSW", "Melbourne VIC", "Edinburgh, UK",
+                  "Mumbai, India", "Zürich, Switzerland"):
+        assert read_header(f"Name Here\n{place} | a@example.com\nExperience\n").location == place, place
+        assert read_header(f"Name Here\n{place}\na@example.com\nExperience\n").location == place, place
+
+
+def test_a_phrase_with_a_comma_is_no_place():
+    header = read_header("Name Here\nOpen to relocation, remote or hybrid | a@example.com\nExperience\n")
+    assert header.location is None
+    header = read_header("Name Here\nSenior Engineer, Platform | a@example.com\nExperience\n")
+    assert header.location is None
+
+
+def test_a_link_cut_at_a_hyphen_by_a_line_wrap_is_joined():
+    header = read_header(
+        "ARJUN MEHTA\nin linkedin.com/in/arjunmehta-\ndev\ngithub.com/arjunm\nExperience\n")
+    assert header.linkedin == "https://linkedin.com/in/arjunmehta-dev"
+    assert header.text == ()
+
+
+def test_a_portfolio_domain_with_no_scheme_on_a_country_ending():
+    header = read_header("Name Here\nsophietremblay.example.ca\nsophie@example.com\nExperience\n")
+    assert header.links == ("https://sophietremblay.example.ca",)
+
+
+def test_my_profile_takes_an_international_phone_and_place():
+    fill = plan(EMPTY, HeaderReading(phone="+44 7700 900555", location="Sydney NSW"))
+    assert fill.added == {"phone_number": "+44 7700 900555", "location": "Sydney NSW"}

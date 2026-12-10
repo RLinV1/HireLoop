@@ -98,6 +98,18 @@ profile's empty fields.
 - A line splits at "|", "•", "·", a tab, a PDF gap or a spaced dash. Email,
   links and phone come out by pattern; the rest is a "City, ST" place or free
   text. The first line is the name and is skipped.
+- **Phones and places are not US-only.** A phone is "+" and a country code with
+  2-5 digit groups (8-15 digits), or the US forms. A PDF icon font draws "+" as
+  a private-use glyph glued to the number; it is read as "+" only when 11+
+  digits follow (a US number after an icon is never given a country code). A
+  place outside the US is "City, Country", "City, Region" (both checked
+  against `data/places.tsv` through `location_resolver.load_gazetteer`, so
+  "Senior Engineer, Platform" is no place), "City, ON" (Canadian province) or
+  "City NSW" (Australian state, no comma). It is kept as written.
+- **A link cut at a hyphen by a line wrap** ("linkedin.com/in/x-" then "dev") is
+  joined (`_join_wrapped_links`). A bare domain counts as a link on the usual
+  endings and on a country ending ("name.example.ca"). A lone "in" (the LinkedIn
+  icon's letters) is no free text.
 - Links: linkedin.com is LinkedIn, github.com is GitHub, any other is `links`.
 - **Free text is a short phrase, never a sentence** (8 words, 60 characters, no
   final full stop). "U.S. Citizen" is never taken: Application Questions owns it.
@@ -475,8 +487,8 @@ Google Docs export, Word page headers, Word tables) with their contact details;
 and designer-template PDF exports, UK, India, Germany, Canada and Australia formats
 (numeric, ISO and DD.MM.YYYY dates, "BSc (Hons)", "B.Tech" with CGPA), Ph.D., MBA,
 associate and bootcamp degrees, one Word two-column table. Rules-only offline score at
-its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78 (dates and
-designer-layout fixes since: 327/357, 91.6%).
+its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78. Scores since are in
+the newest `docs/sessions/` note.
 `make_reading_set`, `make_hard_reading_set`, `make_persona_set` and `make_varied_set`
 build them.
 A key whose `person` gives a place or links is also scored on the **header**
