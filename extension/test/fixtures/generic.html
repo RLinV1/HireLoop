@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><title>Apply - Backend Intern - Initech Careers</title><meta property="og:site_name" content="Initech"></head>
+<body>
+<!-- A company's own form: autocomplete attributes, placeholders only,
+     aria-labelledby, radios without a fieldset, a contenteditable answer,
+     a date input and an EEO radio group, and someone else's contact. -->
+<main>
+  <h1>Backend Intern</h1>
+  <form id="apply">
+    <input type="text" autocomplete="given-name" placeholder="First name">
+    <input type="text" autocomplete="family-name" placeholder="Last name">
+    <input type="email" placeholder="Email address">
+    <input type="tel" name="mobile" placeholder="Mobile number">
+    <span id="addr-l">Street address</span><input type="text" aria-labelledby="addr-l">
+    <input type="text" name="zip" placeholder="ZIP code">
+    <label for="st">State</label>
+    <select id="st"><option value="">Choose</option><option value="CA">California</option><option value="NY">New York</option><option value="TX">Texas</option></select>
+    <label for="school">University</label><input id="school" type="text">
+    <label for="degree">Degree</label>
+    <select id="degree"><option value="">Select</option><option>High School</option><option>Associate's Degree</option><option>Bachelor's Degree</option><option>Master's Degree</option><option>MBA</option><option>Doctorate</option></select>
+    <label for="major">Major</label><input id="major" type="text">
+    <label for="grad">Graduation date</label><input id="grad" type="month">
+    <label for="start">Earliest start date</label><input id="start" type="date">
+    <label for="gpa">GPA</label><input id="gpa" type="number" step="0.01">
+    <label for="salary">Desired salary (per year)</label><input id="salary" type="text">
+    <label for="rate">Desired hourly rate</label><input id="rate" type="text">
+    <div class="q">
+      <p>Are you at least 18 years old?</p>
+      <label><input type="radio" name="adult" value="y"> Yes</label>
+      <label><input type="radio" name="adult" value="n"> No</label>
+    </div>
+    <div class="q">
+      <p>Do you have a disability?</p>
+      <label><input type="radio" name="dis" value="1"> Yes, I have a disability (or previously had a disability)</label>
+      <label><input type="radio" name="dis" value="2"> No, I don't have a disability</label>
+      <label><input type="radio" name="dis" value="3"> I don't wish to answer</label>
+    </div>
+    <div class="q">
+      <p>Pronouns</p>
+      <label><input type="checkbox" name="pro" value="he"> He/Him</label>
+      <label><input type="checkbox" name="pro" value="she"> She/Her</label>
+      <label><input type="checkbox" name="pro" value="they"> They/Them</label>
+    </div>
+    <label for="em-name">Emergency contact name</label><input id="em-name" type="text">
+    <label for="em-phone">Emergency contact phone</label><input id="em-phone" type="tel">
+    <div id="essay-l">Describe a time you solved a hard technical problem.</div>
+    <div contenteditable="true" aria-labelledby="essay-l" class="editor"></div>
+    <label for="already">City</label><input id="already" type="text" value="Brooklyn">
+    <label for="pw">Create a password</label><input id="pw" type="password">
+    <input type="search" placeholder="Search jobs">
+    <button type="submit">Apply</button>
+  </form>
+</main>
+</body></html>

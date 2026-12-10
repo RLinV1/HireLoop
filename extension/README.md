@@ -1,0 +1,139 @@
+# Job Application Helper (Chrome extension)
+
+A Manifest V3 Chrome extension that fills job application forms from the data
+you saved on **your own self-hosted WorkIt server**: your profile, contact
+details and links, your Application answers (work authorization, sponsorship,
+EEO self-identification...), your experience bank and your default resume.
+
+You stay in charge of every application:
+
+- It fills only empty fields, and only with facts you saved. A field your data
+  doesn't answer is left blank and listed under **Needs you**; it never guesses.
+- Written questions ("Why do you want to work here?") get a **drafted answer**
+  from your saved experience, which you edit and insert yourself.
+- It **never presses Submit** (or Next), never touches captchas, passwords or
+  consent checkboxes, and never fills someone else's details (references,
+  emergency contacts, referrers) with yours.
+
+This is original work written for this repository. It talks to the WorkIt
+backend's API (the MIT-licensed `backend/` here, originally from the WorkIt
+project); it shares no code with any other autofill extension.
+
+## Install (load unpacked)
+
+1. Open `chrome://extensions` in Chrome (or any Chromium browser, version 116+).
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and pick this `extension/` folder.
+4. Pin "Job Application Helper" to the toolbar.
+
+No build step: the extension is plain JavaScript.
+
+## Configure
+
+1. Run your WorkIt server (see `selfhost/` at the repo root). The extension
+   needs the **API** address, e.g. `http://localhost:8000`, not the web app's
+   (`http://localhost:3000`).
+2. Click the toolbar icon, enter the API address, and press **Connect**.
+   Chrome asks to let the extension reach that one address: allow it. Plain
+   `http://` is accepted only for this computer and private networks; anywhere
+   else use `https://`.
+3. Sign in with your WorkIt email and password. (Signed up with Google? Set a
+   password on the web app first.)
+
+The server side lives in `backend/app/routers/autofill.py`:
+
+| Route | Use |
+| --- | --- |
+| `GET /autofill/config` | public check that the address is a WorkIt API |
+| `POST /autofill/session`, `POST /autofill/session/refresh` | email + password sign-in and token refresh, through the API to Supabase Auth |
+| `GET /autofill/me` | your profile, Application answers, experience bank and the resume to attach |
+| `POST /autofill/draft` | a drafted answer to one written question (counts one AI use a day, `AI_AUTOFILL_CAP`) |
+
+It also uses `GET /applicants/{id}/resumes/{id}/bytes` (resume file) and
+`POST /jobs/added-by-link` with `track_only` (Track this application).
+
+Server settings (root `.env`): `SUPABASE_ANON_KEY` (optional; the key sent to
+Supabase Auth on sign-in, else the service key is used server-side),
+`AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE` (daily drafted answers).
+
+## Use
+
+1. Open a job application form (Greenhouse, Lever, Ashby, Workday,
+   SmartRecruiters or a company's own form).
+2. Click the toolbar icon and **Fill this page**, or press **Alt+Shift+F**
+   (change it at `chrome://extensions/shortcuts`).
+3. A panel opens on the right:
+   - **Needs you**: required fields your data doesn't answer, and why.
+   - **Written questions**: press **Draft answer**, edit the draft, then
+     **Insert into form**. Placeholders such as `[name]` mean the AI never saw
+     that detail: replace them.
+   - **Filled**: everything it filled, outlined green on the page. Click a row
+     to scroll to the field. Check each one.
+   - **Track this application**: adds the job to your applications tracker.
+4. On multi-step forms (Workday), press **Fill again** (or the shortcut) after
+   you move to each next step.
+5. Review the whole form and submit it yourself.
+
+Outline colors: green filled, amber typed but check the suggestion, red needs
+you, blue written question.
+
+## Privacy
+
+- The extension talks to **one host**: the server you configured. No
+  analytics, no telemetry, no third-party requests, no remotely loaded code.
+- It has no access to any site until you press the button or the shortcut on
+  that tab (`activeTab`); there is no always-on content script.
+- Your access token is kept in `chrome.storage.session` (memory, cleared when
+  the browser closes); your refresh token in `chrome.storage.local` so you stay
+  signed in. **Sign out** removes both; **Forget server** also removes the host
+  permission.
+- Your data is fetched when you fill a page and cached in session storage for
+  two minutes. Nothing from the page is sent anywhere except, when you press
+  **Draft answer**, the question and the page's text to your own server, which
+  passes them to the AI model your server is configured with (identity details
+  are removed first by the server's model layer). **Track this application**
+  sends the page's address, company and title to your server.
+
+## Limits
+
+- Forms inside another site's embedded frame (a company page embedding a
+  Greenhouse board) can't be reached with `activeTab`; the panel links the
+  embedded form so you can open it in its own tab.
+- Custom dropdowns are best effort: when a list doesn't open or no option
+  clearly matches your saved answer, the field is left for you.
+- Work history with several entries (Workday's "My Experience") is not filled
+  entry by entry; only current company, title and school-level facts are.
+- Accounts without a password (Google-only sign-in) must set one first.
+
+## Develop and test
+
+```sh
+cd extension
+npm install          # jsdom (unit tests) and playwright-core (browser check)
+npm test             # node --test: matcher, options, profile, filler, panel on HTML fixtures
+npm run lint         # syntax check of every script
+CHROME_PATH=/path/to/chromium npm run test:browser
+```
+
+`test:browser` loads the unpacked extension in Chromium (branded Chrome no
+longer loads unpacked extensions from the command line; use Chromium or Chrome
+for Testing), points it at a stand-in API, signs in through the popup and fills
+the fixture pages in `test/fixtures/` (hand-written forms in the style of each
+job system). Its copy of the manifest grants the two local hosts up front,
+since a test can't answer Chrome's permission prompt or click the toolbar.
+
+Layout:
+
+```
+manifest.json
+src/background.js        service worker: sign-in, tokens, API calls, injection
+src/shared/server.js     server address checks (popup + worker)
+src/popup/               connect, sign in, fill
+src/content/             injected on demand:
+  text.js profile.js matcher.js options.js job.js scan.js fill.js panel.js main.js
+test/                    node --test unit tests, fixtures, browser check
+```
+
+## License
+
+MIT, see `LICENSE` (copyright line to be completed by the repository owner).

@@ -1,0 +1,133 @@
+// Runs each time the applicant asks to fill the page (the toolbar button or
+// the keyboard shortcut): reads their data through the extension's service
+// worker, scans the page's fields, fills what their data answers, and draws
+// the review panel. Injected on demand only (activeTab); there is no
+// always-on content script.
+(function () {
+  "use strict";
+
+  const ns = globalThis.__jfh;
+  if (!ns || !ns.scan) return;
+
+  function ask(message) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(message, (reply) => {
+          if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+          else resolve(reply || { ok: false, error: "No answer from the extension." });
+        });
+      } catch (err) {
+        resolve({ ok: false, error: String(err && err.message ? err.message : err) });
+      }
+    });
+  }
+
+  function fromBase64(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function meta(name) {
+    const el = document.querySelector(`meta[property="${name}"], meta[name="${name}"]`);
+    return el ? el.getAttribute("content") || "" : "";
+  }
+
+  function currentJob() {
+    const h1 = document.querySelector("h1, h2.posting-headline, [data-automation-id='jobPostingHeader']");
+    return ns.job.guessJob({
+      url: location.href,
+      pageTitle: document.title,
+      siteName: meta("og:site_name"),
+      ogTitle: meta("og:title"),
+      heading: h1 ? (h1.innerText || h1.textContent || "").trim() : "",
+    });
+  }
+
+  function pageText() {
+    const text = (document.body && (document.body.innerText || document.body.textContent)) || "";
+    return text.slice(0, 40000);
+  }
+
+  let resumeCache = null;
+
+  async function getResume() {
+    if (resumeCache) return resumeCache;
+    const reply = await ask({ type: "resume" });
+    if (!reply.ok || !reply.data) return null;
+    resumeCache = { name: reply.data.name, type: reply.data.type, bytes: fromBase64(reply.data.base64) };
+    return resumeCache;
+  }
+
+  async function run() {
+    // One fill at a time per frame: a second injection while one runs is a no-op.
+    if (ns.running) return;
+    ns.running = true;
+    try {
+      await runOnce();
+    } finally {
+      ns.running = false;
+    }
+  }
+
+  async function runOnce() {
+    const isTop = window.top === window;
+    const fields = ns.scan.scan(document);
+    // A frame with no form says nothing; the top page always answers.
+    if (!isTop && !fields.length) return;
+
+    const job = currentJob();
+    const base = {
+      job,
+      embedded: isTop ? ns.scan.embeddedForms(document) : [],
+      targetOf: ns.fill.targetOf,
+      onRefill: () => run(),
+      onClose: () => ns.fill.clearMarks(document),
+    };
+
+    const bundle = await ask({ type: "bundle" });
+    if (!bundle.ok) {
+      ns.panel.render(document, { ...base, error: bundle.error || "Couldn't read your saved data." });
+      return;
+    }
+    const data = bundle.data;
+    const facts = ns.profile.buildFacts(data);
+    let profileUrl = null;
+    try {
+      profileUrl = data.web_url ? new URL("/profile", data.web_url).href : null;
+    } catch {
+      profileUrl = null;
+    }
+    const results = await ns.fill.fillAll(fields, facts, { getResume });
+
+    ns.panel.render(document, {
+      ...base,
+      results,
+      webUrl: profileUrl,
+      onDraft: async (r) => {
+        const reply = await ask({
+          type: "draft",
+          question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || ""),
+          pageText: pageText(),
+          company: job.company || null,
+          title: job.title || null,
+          maxWords: r.d.maxLength ? Math.max(20, Math.min(500, Math.floor(r.d.maxLength / 7))) : 200,
+        });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't draft an answer.");
+        return reply.data;
+      },
+      onInsert: (r, value) => {
+        ns.fill.setText(r.d.el, value);
+        ns.fill.mark(r.d, "review");
+      },
+      onTrack: async ({ company, title }) => {
+        const reply = await ask({ type: "track", url: location.href, company, title });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't track this application.");
+        return "Tracked. You'll find it on your applications board.";
+      },
+    });
+  }
+
+  run();
+})();

@@ -1,0 +1,152 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load } = require("./helpers.js");
+const { scan } = require("../src/content/scan.js");
+const { match } = require("../src/content/matcher.js");
+const { display } = require("../src/content/text.js");
+
+/** label -> matched key, for every field the page shows. */
+function keysOf(fixture, opts) {
+  const dom = load(fixture, opts);
+  const out = {};
+  for (const d of scan(dom.window.document)) {
+    const name = display(d.label || d.placeholder || d.name || d.automation || d.kind);
+    out[name] = match(d).key;
+  }
+  return out;
+}
+
+test("greenhouse-like form: every field maps to the right fact", () => {
+  const keys = keysOf("greenhouse-like.html");
+  assert.equal(keys["First Name"], "first_name");
+  assert.equal(keys["Last Name"], "last_name");
+  assert.equal(keys["Preferred First Name"], "preferred_name");
+  assert.equal(keys["Email"], "email");
+  assert.equal(keys["Phone"], "phone");
+  assert.equal(keys["Location (City)"], "location");
+  assert.equal(keys["Resume/CV"], "resume");
+  assert.equal(keys["Cover Letter"], "cover_letter_file");
+  assert.equal(keys["LinkedIn Profile"], "linkedin_url");
+  assert.equal(keys["Website"], "portfolio_url");
+  assert.equal(keys["Are you legally authorized to work in the United States?"], "work_authorized_us");
+  assert.equal(keys["Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status)?"], "needs_sponsorship");
+  assert.equal(keys["Why do you want to work at Initech?"], "question");
+  assert.equal(keys["How did you hear about this job?"], "how_heard");
+  assert.equal(keys["Referrer's email"], null, "someone else's email is never the applicant's");
+  assert.equal(keys["Gender"], "gender");
+  assert.equal(keys["Are you Hispanic/Latino?"], "hispanic_latino");
+  assert.equal(keys["Race"], "race");
+  assert.equal(keys["Veteran Status"], "veteran_status");
+  assert.equal(keys["Disability Status"], "disability_status");
+  assert.equal(keys["I agree to the privacy policy"], "consent");
+  assert.equal(Object.values(keys).filter((k) => k === "never").length, 1, "the captcha field is never touched");
+});
+
+test("lever-like form: text labels beside inputs, radios, EEO selects", () => {
+  const keys = keysOf("lever-like.html");
+  assert.equal(keys["Resume/CV"], "resume");
+  assert.equal(keys["Full name"], "full_name");
+  assert.equal(keys["Email"], "email");
+  assert.equal(keys["Phone"], "phone");
+  assert.equal(keys["Current location"], "location");
+  assert.equal(keys["Current company"], "current_company");
+  assert.equal(keys["LinkedIn URL"], "linkedin_url");
+  assert.equal(keys["GitHub URL"], "github_url");
+  assert.equal(keys["Twitter URL"], "x_url");
+  assert.equal(keys["Portfolio URL"], "portfolio_url");
+  assert.equal(keys["What's a project you are proud of, and why?"], "question");
+  assert.equal(keys["Will you require visa sponsorship to work in the US?"], "needs_sponsorship");
+  assert.equal(keys["Are you willing to relocate?"], "willing_to_relocate");
+  assert.equal(keys["Gender"], "gender");
+  assert.equal(keys["Race"], "race");
+  assert.equal(keys["Veteran status"], "veteran_status");
+});
+
+test("ashby-like form: system names, a button yes/no and a combobox", () => {
+  const dom = load("ashby-like.html");
+  const fields = scan(dom.window.document);
+  const byKind = Object.fromEntries(fields.map((d) => [d.kind + ":" + display(d.label), match(d).key]));
+  assert.equal(byKind["text:Name"], "full_name");
+  assert.equal(byKind["email:Email"], "email");
+  assert.equal(byKind["file:Resume"], "resume");
+  assert.equal(byKind["combobox:Location"], "location");
+  assert.equal(byKind["text:LinkedIn Profile"], "linkedin_url");
+  assert.equal(byKind["buttons:Are you 18 years of age or older?"], "age_18_or_over");
+  assert.equal(byKind["textarea:Anything else you would like us to know?"], "question");
+});
+
+test("workday-like step: automation ids, listbox buttons and a fieldset radio", () => {
+  const keys = keysOf("workday-like.html");
+  assert.equal(keys["Have you previously worked for Initech?"], null);
+  assert.equal(keys["Country United States of America"], "country");
+  assert.equal(keys["Given Name(s)"], "first_name");
+  assert.equal(keys["Family Name"], "last_name");
+  assert.equal(keys["Address Line 1"], "address_line1");
+  assert.equal(keys["City"], "city");
+  assert.equal(keys["State"], "state");
+  assert.equal(keys["Postal Code"], "postal_code");
+  assert.equal(keys["Phone Device Type"], "phone_type");
+  assert.equal(keys["Phone Number"], "phone");
+  assert.equal(keys["Email Address"], "email");
+  assert.equal(keys["file-upload-input-ref"], "resume");
+});
+
+test("smartrecruiters-like form: fields inside open shadow roots", () => {
+  const keys = keysOf("smartrecruiters-like.html");
+  assert.deepEqual(keys, {
+    "First name": "first_name",
+    "Last name": "last_name",
+    Email: "email",
+    "Confirm your email": "email",
+    City: "city",
+    LinkedIn: "linkedin_url",
+  });
+});
+
+test("generic form: autocomplete, placeholders, aria-labelledby, groups", () => {
+  const keys = keysOf("generic.html");
+  assert.equal(keys["First name"], "first_name");
+  assert.equal(keys["Last name"], "last_name");
+  assert.equal(keys["Email address"], "email");
+  assert.equal(keys["Mobile number"], "phone");
+  assert.equal(keys["Street address"], "address_line1");
+  assert.equal(keys["ZIP code"], "postal_code");
+  assert.equal(keys["State"], "state");
+  assert.equal(keys["University"], "school");
+  assert.equal(keys["Degree"], "degree");
+  assert.equal(keys["Major"], "field_of_study");
+  assert.equal(keys["Graduation date"], "graduation");
+  assert.equal(keys["Earliest start date"], "earliest_start");
+  assert.equal(keys["GPA"], "gpa");
+  assert.equal(keys["Desired salary (per year)"], "expected_pay");
+  assert.equal(keys["Are you at least 18 years old?"], "age_18_or_over");
+  assert.equal(keys["Do you have a disability?"], "disability_status");
+  assert.equal(keys["Pronouns"], "pronouns");
+  assert.equal(keys["Emergency contact name"], null);
+  assert.equal(keys["Emergency contact phone"], null);
+  assert.equal(keys["Describe a time you solved a hard technical problem."], "question");
+  assert.equal(keys["Create a password"], "never");
+  assert.equal(keys["Search jobs"], undefined, "search boxes are not scanned");
+});
+
+test("descriptor rules: autocomplete wins, other people and consents are left alone", () => {
+  const d = (over) => ({ kind: "text", label: "", aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "", ...over });
+  assert.equal(match(d({ label: "Name", autocomplete: "family-name" })).key, "last_name");
+  assert.equal(match(d({ label: "Company name" })).key, "current_company");
+  assert.equal(match(d({ label: "School name" })).key, "school");
+  assert.equal(match(d({ label: "Name" })).key, "full_name");
+  assert.equal(match(d({ label: "Reference name" })).key, null);
+  assert.equal(match(d({ label: "Hiring manager's email" })).key, null);
+  assert.equal(match(d({ kind: "checkbox", label: "Email me about future openings" })).key, null);
+  assert.equal(match(d({ kind: "checkbox", label: "I certify that the information above is true" })).key, "consent");
+  assert.equal(match(d({ kind: "password", label: "Password" })).key, "never");
+  assert.equal(match(d({ label: "Verification code" })).key, "never");
+  assert.equal(match(d({ name: "firstName" })).key, "first_name");
+  assert.equal(match(d({ kind: "textarea", label: "Cover letter" })).key, "cover_letter");
+  assert.equal(match(d({ label: "Are you authorized to work in Canada?", kind: "select" })).key, null);
+  assert.equal(match(d({ label: "What is your notice period at your current employer?" })).key, "question");
+  assert.equal(match(d({ kind: "file", label: "Transcript" })).key, null);
+  assert.equal(match(d({ kind: "file", label: "Attach" })).key, "resume");
+});

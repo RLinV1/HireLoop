@@ -1,0 +1,210 @@
+// The field matcher: from what a form says about one field (its label, name,
+// placeholder, aria and autocomplete attributes) to the profile fact it asks
+// for. Pure: it reads a plain descriptor, never the DOM, so it is unit tested
+// against descriptors scanned from fixture pages.
+(function (root, factory) {
+  const text = typeof require === "function" ? require("./text.js") : root.__jfh.text;
+  const api = factory(text);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { matcher: api });
+})(globalThis, function (text) {
+  "use strict";
+
+  const { norm } = text;
+
+  // Facts that are someone else's (a reference, an emergency contact, the
+  // person who referred you): never filled with the applicant's own data.
+  const OTHER_PERSON =
+    /\b(emergency|reference|referee|referr(er|ing|ed by)|referral|supervisor|manager s?|recruiter|hiring manager|parent|guardian|spouse|friend|relative s?|employee s? name)\b/;
+  const NEVER_TOUCH =
+    /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|search|coupon|promo)\b/;
+
+  // autocomplete tokens (HTML spec) that name a fact outright.
+  const AUTOCOMPLETE = {
+    "given-name": "first_name",
+    "additional-name": "middle_name",
+    "family-name": "last_name",
+    name: "full_name",
+    email: "email",
+    tel: "phone",
+    "tel-national": "phone",
+    "street-address": "address_line1",
+    "address-line1": "address_line1",
+    "address-level2": "city",
+    "address-level1": "state",
+    "postal-code": "postal_code",
+    organization: "current_company",
+    "organization-title": "current_title",
+    url: "portfolio_url",
+  };
+
+  // Ordered: the first rule whose pattern matches wins, so specific rules come
+  // before general ones. `not` vetoes a rule; `kinds` limits it to field
+  // kinds; `strict` rules skip long questions (see questiony).
+  const TEXTUAL = ["text", "email", "tel", "url", "number", "textarea", "combobox", "editable", "select", "listbox"];
+  const CHOICE = ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "checkbox", "text"];
+  const DATE = ["text", "date", "month", "select", "combobox", "listbox"];
+  const RULES = [
+    { key: "resume", any: /\b(resume|résumé|cv|curriculum vitae)\b/, not: /\bcover\b/, kinds: ["file"] },
+    { key: "cover_letter_file", any: /\bcover letter\b/, kinds: ["file"] },
+    { key: "cover_letter", any: /\bcover letter\b/, kinds: ["textarea", "editable"] },
+
+    { key: "email", any: /\b(confirm|re ?enter|repeat|verify)\b.*\be ?mail\b|\be ?mail\b.*\b(again|confirm(ation)?)\b/, kinds: TEXTUAL },
+    { key: "email", any: /\be ?mail( address)?\b/, not: /\b(opt|subscribe|newsletter|marketing|notif|updates|alerts?|communications?)\b/, kinds: TEXTUAL },
+    { key: "phone_country", any: /\b(country (phone )?code|phone (number )?country|dial(ing)? code|country calling)\b/ },
+    { key: "phone_type", any: /\b(phone (device )?type|type of phone)\b/ },
+    { key: "phone", any: /\b(phone|mobile|cell( ?phone)?|telephone|tel)\b/, not: /\bextension\b|\bext\b/, kinds: TEXTUAL },
+
+    { key: "preferred_name", any: /\b(preferred|nick ?name|known as|chosen)\b.*\bname\b|\bnick ?name\b/ },
+    { key: "first_name", any: /\b(first|given|fore) ?name\b|\bfname\b|\bfirstname\b/, kinds: TEXTUAL },
+    { key: "middle_name", any: /\bmiddle (name|initial)\b/, kinds: TEXTUAL },
+    { key: "last_name", any: /\b(last|family|sur) ?name\b|\bsurname\b|\blname\b|\blastname\b/, kinds: TEXTUAL },
+    {
+      key: "full_name",
+      any: /^(your |full |legal |candidate |applicant |full legal )?name$|\bfull (legal )?name\b|\b(candidate|applicant) name\b|^name\b(?!.*\b(company|school|employer|university|college|organi[sz]ation|file|user)\b)/,
+      not: /\b(company|school|employer|university|college|organi[sz]ation|file|user ?name|business|account|project|team|job)\b/,
+      kinds: TEXTUAL,
+    },
+
+    { key: "linkedin_url", any: /\blinked ?in\b/, kinds: TEXTUAL },
+    { key: "github_url", any: /\bgit ?hub\b/, kinds: TEXTUAL },
+    { key: "x_url", any: /\btwitter\b|\bx (profile|handle|url|account)\b/, kinds: TEXTUAL },
+    { key: "portfolio_url", any: /\b(portfolio|personal (web ?site|site|url|page)|web ?site|blog|home ?page)\b/, kinds: TEXTUAL },
+    { key: "other_url", any: /\bother (web ?site|url|link|profile)\b/, kinds: TEXTUAL },
+
+    { key: "address_line2", any: /\baddress (line )?2\b|\b(apt|apartment|suite|unit)\b/ },
+    { key: "address_line1", any: /\b(street|address (line )?1|mailing address|home address|street address)\b|^address$|\baddress line\b/, not: /\be ?mail\b|\bip\b|\bweb\b/, kinds: TEXTUAL },
+    { key: "postal_code", any: /\b(zip|postal|post ?code|zip ?code|postcode)\b/ },
+    { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational/ },
+    { key: "state", any: /\b(state|province|region)\b/, not: /\b(united states|statement|city)\b/ },
+    {
+      key: "location",
+      strict: true,
+      any: /\blocation\b|\bwhere (are you|do you)( currently)? (located|live|based|reside)\b|\bcurrent (city|location|residence)\b|\bcity (and|&) state\b|\bcity state\b|\bbased in\b/,
+      not: /\b(prefer|preferred|desired|willing|relocat|office|work location|job location)\b/,
+    },
+    { key: "city", strict: true, any: /\bcity\b|\btown\b/, not: /\b(state|country)\b/, kinds: TEXTUAL },
+
+    { key: "work_authorized_us", any: /\b(legally )?(authori[sz]ed|eligible|permitted|able) to work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/, not: /\b(canada|canadian|united kingdom|uk|britain|europe|eu|australia|india|germany|france|singapore|mexico|brazil|ireland|israel|japan)\b|\bsponsor/, kinds: CHOICE },
+    { key: "needs_sponsorship", any: /\bsponsor(ship)?\b|\b(require|need)\b.*\bvisa\b|\bvisa\b.*\b(require|need)\b/, kinds: CHOICE },
+    { key: "work_authorization_status", any: /\b(citizenship|visa|immigration|work authori[sz]ation|residency) status\b|\bcitizenship\b/, not: /\bcountr(y|ies)\b/, kinds: ["select", "radio", "combobox", "listbox", "buttons"] },
+    { key: "citizenship_countries", any: /\bcountr(y|ies) of citizenship\b|\bcitizen of which\b|\bnationality\b/ },
+    { key: "security_clearance", any: /\bclearance\b/, kinds: CHOICE },
+    { key: "willing_to_relocate", any: /\brelocat/, kinds: CHOICE },
+    { key: "onsite_ok", any: /\b(on ?site|in (the )?office|in person|hybrid|commut)/, kinds: CHOICE },
+    { key: "age_18_or_over", any: /\b(18|eighteen)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, kinds: CHOICE },
+    { key: "pronouns", any: /\bpronoun/ },
+    { key: "transgender", any: /\btransgender\b|\btrans\b/ },
+    { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/ },
+    { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/ },
+    { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/ },
+    { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b/ },
+    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/ },
+    { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/ },
+
+    { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
+    { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|\bheadline\b/, kinds: TEXTUAL },
+    { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\bhigh school diploma\b/, kinds: TEXTUAL },
+    { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of )?education\b/, not: /\bdegree of\b/ },
+    { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study)\b/ },
+    { key: "gpa", any: /\bgpa\b|\bgrade point\b/, kinds: TEXTUAL },
+    { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b/, kinds: DATE },
+    { key: "earliest_start", any: /\b(start date|available (to )?start|earliest (start|available)|when can you start|availability date)\b/, kinds: DATE },
+    { key: "expected_pay", any: /\b(salary|compensation|pay|hourly rate|wage|rate) (expectation|requirement|range|desired)s?\b|\b(desired|expected) (salary|pay|compensation|hourly rate|rate)\b/ },
+    { key: "languages", any: /\blanguages?\b.*\b(speak|fluent|proficien)|\b(speak|fluent)\b.*\blanguages?\b/ },
+    { key: "how_heard", any: /\bhow did you (hear|find|learn)\b|\bhear about\b|\bsource\b|\breferred\b/ },
+  ];
+
+  // A field with one of these words in its label is a consent or
+  // attestation: the applicant ticks it themselves.
+  const CONSENT = /\b(agree|consent|acknowledge|certify|attest|accept|terms|privacy|policy|confirm that|i understand|declare)\b/;
+  const QUESTION_WORDS = /\?|\b(why|describe|tell us|explain|what|how|share|please provide|briefly|example|anything else|additional information)\b/;
+
+  /** Everything the form says about a field, split by how much we trust it. */
+  function hay(d) {
+    const primary = norm([d.label, d.aria].filter(Boolean).join(" "));
+    const secondary = norm([d.name, d.id, d.automation, d.placeholder].filter(Boolean).join(" "));
+    return { primary, secondary, all: `${primary} ${secondary}`.trim() };
+  }
+
+  function allowed(rule, d) {
+    return !rule.kinds || rule.kinds.includes(d.kind);
+  }
+
+  // A long question ("What is your notice period at your current
+  // employer?") mentions nouns that name facts without asking for them; the
+  // `strict` rules don't read such a label.
+  function questiony(primary) {
+    return primary.includes("?") && primary.length > 40;
+  }
+
+  function firstRule(textToTest, d, all) {
+    if (!textToTest) return null;
+    const skipStrict = questiony(norm(d.label || ""));
+    for (const rule of RULES) {
+      if (!allowed(rule, d)) continue;
+      if (rule.strict && skipStrict) continue;
+      if (!rule.any.test(textToTest)) continue;
+      if (rule.not && rule.not.test(all)) continue;
+      return rule;
+    }
+    return null;
+  }
+
+  /**
+   * Which fact a field asks for. Answers {key, via} where key is a fact key,
+   * "question" (a written question to draft), "consent" (the applicant ticks
+   * it), "never" (passwords, captchas, search) or null (unknown).
+   */
+  function match(d) {
+    const h = hay(d);
+    if (NEVER_TOUCH.test(h.all) || d.kind === "password") return { key: "never", via: "rule" };
+
+    if (d.kind === "file") {
+      const rule = firstRule(h.primary, d, h.all) || firstRule(h.secondary, d, h.all);
+      if (rule) return { key: rule.key, via: "label" };
+      // A lone file input on a form, labelled "Attach" or not at all, is
+      // usually the resume; anything naming another document is not.
+      if (!/\b(transcript|portfolio|photo|picture|image|avatar|writing sample|other|additional|supporting)\b/.test(h.all)) {
+        return { key: "resume", via: "guess" };
+      }
+      return { key: null, via: "none" };
+    }
+
+    if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) return { key: null, via: "other-person" };
+
+    if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
+
+    const tokens = String(d.autocomplete || "").toLowerCase().split(/\s+/).filter(Boolean);
+    for (const token of tokens) {
+      if (token === "off" || token === "on") continue;
+      const key = AUTOCOMPLETE[token];
+      if (key) return { key, via: "autocomplete" };
+    }
+
+    // The label first: a person reads it, so the form has to get it right.
+    // Long labels are questions; their incidental words don't make a fact.
+    const labelIsLong = h.primary.length > 120;
+    let rule = labelIsLong ? null : firstRule(h.primary, d, h.all);
+    if (rule) return { key: rule.key, via: "label" };
+    rule = firstRule(h.secondary, d, h.all);
+    if (rule && !(labelIsLong && QUESTION_WORDS.test(h.primary))) return { key: rule.key, via: "attribute" };
+    if (labelIsLong) {
+      rule = firstRule(h.primary, d, h.all);
+      if (rule && CHOICE.includes(d.kind) && d.kind !== "text") return { key: rule.key, via: "label" };
+    }
+
+    if (d.kind === "checkbox" && CONSENT.test(h.all)) return { key: "consent", via: "rule" };
+    if (isQuestion(d, h)) return { key: "question", via: "shape" };
+    return { key: null, via: "none" };
+  }
+
+  /** A written question: a free-text box whose label asks something. */
+  function isQuestion(d, h) {
+    if (d.kind === "textarea" || d.kind === "editable") return h.primary.length > 0 || h.secondary.length > 0;
+    if (d.kind === "text") return h.primary.length >= 25 && QUESTION_WORDS.test(h.primary);
+    return false;
+  }
+
+  return { match, RULES, AUTOCOMPLETE, hay };
+});

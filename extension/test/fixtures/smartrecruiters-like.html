@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><title>Backend Intern | Initech</title></head>
+<body>
+<!-- In the style of a SmartRecruiters form built from web components with
+     open shadow roots, plus a confirm-email field. -->
+<sr-form>
+  <sr-input data-field="first-name" label="First name" input-id="first-name-input"></sr-input>
+  <sr-input data-field="last-name" label="Last name" input-id="last-name-input"></sr-input>
+  <sr-input data-field="email" label="Email" input-id="email-input" type="email"></sr-input>
+  <sr-input data-field="confirm-email" label="Confirm your email" input-id="confirm-email-input" type="email"></sr-input>
+  <sr-input data-field="city" label="City" input-id="city-input"></sr-input>
+  <sr-input data-field="linkedin" label="LinkedIn" input-id="linkedin-input"></sr-input>
+</sr-form>
+<script>
+  // Builds each field inside its own open shadow root.
+  window.defineSrInput = function (win) {
+    class SrInput extends win.HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        const root = this.attachShadow({ mode: "open" });
+        const id = this.getAttribute("input-id");
+        const label = win.document.createElement("label");
+        label.setAttribute("for", id);
+        label.textContent = this.getAttribute("label");
+        const input = win.document.createElement("input");
+        input.id = id;
+        input.type = this.getAttribute("type") || "text";
+        root.append(label, input);
+      }
+    }
+    win.customElements.define("sr-input", SrInput);
+  };
+  if (window.customElements) window.defineSrInput(window);
+</script>
+</body></html>

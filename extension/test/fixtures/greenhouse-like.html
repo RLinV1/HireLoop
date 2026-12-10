@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><title>Job Application for Backend Intern at Initech</title>
+<meta property="og:title" content="Backend Intern"></head>
+<body>
+<!-- A hand-written form in the style of a Greenhouse hosted board: labels
+     wrap or point at inputs, custom questions are numbered answers, EEO is
+     a set of selects. -->
+<div id="app_body">
+  <h1 class="app-title">Backend Intern</h1>
+  <div class="company-name">at Initech</div>
+  <form id="application_form" action="/apply" method="post">
+    <div class="field"><label for="first_name">First Name <span class="asterisk">*</span></label>
+      <input type="text" id="first_name" name="job_application[first_name]" required></div>
+    <div class="field"><label for="last_name">Last Name <span class="asterisk">*</span></label>
+      <input type="text" id="last_name" name="job_application[last_name]" required></div>
+    <div class="field"><label for="preferred_name">Preferred First Name</label>
+      <input type="text" id="preferred_name" name="job_application[preferred_name]"></div>
+    <div class="field"><label for="email">Email <span class="asterisk">*</span></label>
+      <input type="text" id="email" name="job_application[email]" required></div>
+    <div class="field"><label for="phone">Phone</label>
+      <input type="text" id="phone" name="job_application[phone]"></div>
+    <div class="field"><label for="job_application_location">Location (City)</label>
+      <input type="text" id="job_application_location" name="job_application[location]" autocomplete="off"></div>
+    <div class="field" id="resume_fieldset">
+      <label>Resume/CV <span class="asterisk">*</span></label>
+      <button type="button" class="attach">Attach</button>
+      <input type="file" id="resume" name="resume" accept=".pdf,.doc,.docx" style="display:none">
+    </div>
+    <div class="field"><label>Cover Letter</label>
+      <input type="file" id="cover_letter" name="cover_letter" style="display:none"></div>
+    <div class="field"><label for="q_linkedin">LinkedIn Profile</label>
+      <input type="text" id="q_linkedin" name="job_application[answers_attributes][0][text_value]"></div>
+    <div class="field"><label for="q_website">Website</label>
+      <input type="text" id="q_website" name="job_application[answers_attributes][1][text_value]"></div>
+    <div class="field"><label for="q_auth">Are you legally authorized to work in the United States? <span class="asterisk">*</span></label>
+      <select id="q_auth" name="job_application[answers_attributes][2][boolean_value]" required>
+        <option value="">--</option><option value="1">Yes</option><option value="0">No</option></select></div>
+    <div class="field"><label for="q_sponsor">Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status)? <span class="asterisk">*</span></label>
+      <select id="q_sponsor" name="job_application[answers_attributes][3][boolean_value]" required>
+        <option value="">--</option><option value="1">Yes</option><option value="0">No</option></select></div>
+    <div class="field"><label for="q_why">Why do you want to work at Initech? <span class="asterisk">*</span></label>
+      <textarea id="q_why" name="job_application[answers_attributes][4][text_value]" required></textarea></div>
+    <div class="field"><label for="q_hear">How did you hear about this job?</label>
+      <input type="text" id="q_hear" name="job_application[answers_attributes][5][text_value]"></div>
+    <div class="field"><label for="q_ref">Referrer's email</label>
+      <input type="text" id="q_ref" name="job_application[answers_attributes][6][text_value]"></div>
+    <fieldset id="eeoc_fields">
+      <legend>U.S. Equal Employment Opportunity Information</legend>
+      <label for="gender">Gender</label>
+      <select id="gender" name="job_application[gender]">
+        <option value="">Please select</option><option value="1">Male</option><option value="2">Female</option><option value="3">Decline To Self Identify</option></select>
+      <label for="hispanic_ethnicity">Are you Hispanic/Latino?</label>
+      <select id="hispanic_ethnicity" name="job_application[hispanic_ethnicity]">
+        <option value="">Please select</option><option value="Yes">Yes</option><option value="No">No</option><option value="Decline">Decline To Self Identify</option></select>
+      <label for="race">Race</label>
+      <select id="race" name="job_application[race]">
+        <option value="">Please select</option>
+        <option value="1">American Indian or Alaskan Native</option><option value="2">Asian</option>
+        <option value="3">Black or African American</option><option value="4">Hispanic or Latino</option>
+        <option value="5">White</option><option value="6">Native Hawaiian or Other Pacific Islander</option>
+        <option value="7">Two or More Races</option><option value="8">Decline To Self Identify</option></select>
+      <label for="veteran_status">Veteran Status</label>
+      <select id="veteran_status" name="job_application[veteran_status]">
+        <option value="">Please select</option>
+        <option value="1">I am not a protected veteran</option>
+        <option value="2">I identify as one or more of the classifications of protected veteran</option>
+        <option value="3">I don't wish to answer</option></select>
+      <label for="disability_status">Disability Status</label>
+      <select id="disability_status" name="job_application[disability_status]">
+        <option value="">Please select</option>
+        <option value="1">Yes, I have a disability (or previously had a disability)</option>
+        <option value="2">No, I do not have a disability</option>
+        <option value="3">I do not want to answer</option></select>
+    </fieldset>
+    <div class="field"><label><input type="checkbox" id="consent" name="consent" required> I agree to the privacy policy</label></div>
+    <div id="captcha"><div class="g-recaptcha"><input type="text" name="g-recaptcha-response" id="g-recaptcha-response"></div></div>
+    <input type="submit" id="submit_app" value="Submit Application">
+  </form>
+</div>
+</body></html>

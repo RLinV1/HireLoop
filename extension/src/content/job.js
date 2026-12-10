@@ -1,0 +1,81 @@
+// The job a page is for: its company and title, from the address and the
+// page's own title and headings. Pure. Used to prefill "Track this
+// application" (the applicant confirms both) and to give a drafted answer
+// its context.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { job: api });
+})(globalThis, function () {
+  "use strict";
+
+  function pretty(slug) {
+    if (!slug) return "";
+    return decodeURIComponent(slug)
+      .replace(/[-_]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  // Job systems whose address names the company.
+  const SYSTEMS = [
+    { name: "Greenhouse", host: /(^|\.)greenhouse\.io$/, company: (u) => u.pathname.split("/")[1] },
+    { name: "Lever", host: /(^|\.)lever\.co$/, company: (u) => u.pathname.split("/")[1] },
+    { name: "Ashby", host: /(^|\.)ashbyhq\.com$/, company: (u) => u.pathname.split("/")[1] },
+    { name: "Workday", host: /\.myworkdayjobs\.com$|\.myworkdaysite\.com$/, company: (u) => u.hostname.split(".")[0] },
+    { name: "SmartRecruiters", host: /(^|\.)smartrecruiters\.com$/, company: (u) => u.pathname.split("/")[1] },
+  ];
+
+  function systemOf(url) {
+    try {
+      const u = new URL(url);
+      return SYSTEMS.find((s) => s.host.test(u.hostname)) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  const NOISE = /\b(job application|apply( now)?|application form|careers?|jobs?)\b/i;
+
+  function titleFrom(pageTitle, company) {
+    if (!pageTitle) return "";
+    // "Backend Intern - Initech", "Job Application for Backend Intern at Initech", "Initech | Backend Intern"
+    let t = pageTitle.replace(/^job application for\s+/i, "");
+    const at = t.match(/^(.*?)\s+at\s+(.+)$/i);
+    if (at) t = at[1];
+    const parts = t.split(/\s+[-–—|·]\s+/).map((p) => p.trim()).filter(Boolean);
+    const lowerCompany = (company || "").toLowerCase();
+    const kept = parts.filter((p) => p.toLowerCase() !== lowerCompany && !NOISE.test(p) || parts.length === 1);
+    return (kept[0] || parts[0] || "").trim();
+  }
+
+  /**
+   * {company, title} for a page: `url`, `pageTitle` (document.title),
+   * `siteName` (og:site_name), `ogTitle` and `heading` (the first h1).
+   */
+  function guessJob({ url, pageTitle, siteName, ogTitle, heading }) {
+    const system = systemOf(url);
+    let company = siteName || "";
+    if (system) {
+      try {
+        const slug = system.company(new URL(url));
+        if (slug && !company) company = pretty(slug);
+      } catch {
+        /* keep the site name */
+      }
+    }
+    if (!company && url) {
+      try {
+        const host = new URL(url).hostname.replace(/^(www|careers|jobs|apply)\./, "");
+        company = pretty(host.split(".")[0]);
+      } catch {
+        company = "";
+      }
+    }
+    const title = (heading && heading.length <= 120 && !NOISE.test(heading) ? heading : "") || titleFrom(ogTitle || pageTitle, company);
+    return { company: company.trim(), title: title.trim(), system: system ? system.name : null };
+  }
+
+  return { guessJob, systemOf, pretty, titleFrom };
+});

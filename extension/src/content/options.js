@@ -1,0 +1,256 @@
+// From a fact to what one field takes: the option to pick in a select, radio
+// group or button group, or the words to type in a text box. Pure. When no
+// option clearly says the applicant's answer, the answer is "none" (-1) and
+// the field is left for the applicant: never the closest guess.
+(function (root, factory) {
+  const text = typeof require === "function" ? require("./text.js") : root.__jfh.text;
+  const profile = typeof require === "function" ? require("./profile.js") : root.__jfh.profile;
+  const api = factory(text, profile);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { options: api });
+})(globalThis, function (text, profile) {
+  "use strict";
+
+  const { words } = text;
+
+  const DECLINE =
+    /\b(decline|declined|prefer not|rather not|don t wish|do not wish|not wish to|choose not|not (to )?(say|answer|disclose|specify|self identify)|i don t want|do not want to answer)\b/;
+
+  const YES = /^(yes|y|true)\b/;
+  const NO = /^(no|n|false)\b/;
+
+  // Each option key of the Application answers, as forms word it. `not`
+  // vetoes an option that also mentions the words of another answer.
+  const CHOICES = {
+    yesno: {
+      yes: { any: YES },
+      no: { any: NO },
+    },
+    gender: {
+      male: { any: /^(male|man|cis ?male|cisgender (male|man))$|\bmale\b|\bman\b/, not: /female|woman|trans|non ?binary/ },
+      female: { any: /^(female|woman|cis ?female|cisgender (female|woman))$|\bfemale\b|\bwoman\b/, not: /trans|non ?binary/ },
+      non_binary: { any: /non ?binary|genderqueer|gender non ?conforming/ },
+      declined: { any: DECLINE },
+    },
+    hispanic_latino: {
+      yes: { any: /^yes\b|^hispanic or latin[oax]$|^hispanic\b/, not: /\bnot\b/ },
+      no: { any: /^no\b|\bnot hispanic\b/ },
+      declined: { any: DECLINE },
+    },
+    race: {
+      american_indian_alaska_native: { any: /american indian|alaska/ },
+      asian: { any: /\basian\b/ },
+      black_african_american: { any: /\bblack\b|african american/ },
+      native_hawaiian_pacific_islander: { any: /hawaiian|pacific islander/ },
+      white: { any: /\bwhite\b|caucasian/ },
+      two_or_more: { any: /two or more|multi ?racial|mixed/ },
+      declined: { any: DECLINE },
+    },
+    veteran_status: {
+      protected_veteran: {
+        any: /identify as (one or more of the classifications of )?(a )?protected veteran|^i am a (protected )?veteran|^yes\b/,
+        not: /\bnot\b/,
+      },
+      not_protected_veteran: { any: /\bnot a protected veteran\b|\bam not a protected\b/ },
+      not_veteran: { any: /\bnot a veteran\b|\bnever served\b|\bno military\b|\bam not a veteran\b|^no\b/ },
+      declined: { any: DECLINE },
+    },
+    disability_status: {
+      yes: { any: /^yes\b|\bi have a disability\b|\bhave (had )?one\b/, not: /\bdon t\b|\bdo not\b|\bnot\b/ },
+      no: { any: /^no\b|\bi do not have a disability\b|\bdon t have a disability\b/ },
+      declined: { any: DECLINE },
+    },
+    work_authorization_status: {
+      us_citizen: { any: /\bu ?s citizen\b|\bcitizen of the united states\b|^citizen$|\bus national\b/ },
+      permanent_resident: { any: /\bpermanent resident\b|\bgreen card\b|\blawful permanent\b/ },
+      f1_student: { any: /\bf ?1\b|\bstudent visa\b|\bopt\b|\bcpt\b/ },
+      h1b: { any: /\bh ?1 ?b\b/ },
+      asylee_refugee: { any: /\basyl|\brefugee\b/ },
+      other_visa: { any: /^other\b|\bother visa\b/ },
+    },
+    security_clearance: {
+      none: { any: /^none\b|\bno clearance\b|^no\b|\bnot? (currently )?(hold|have)\b/ },
+      public_trust: { any: /\bpublic trust\b/ },
+      confidential: { any: /\bconfidential\b/ },
+      secret: { any: /^secret\b|\b(active )?secret\b/, not: /\btop\b|\bsci\b/ },
+      top_secret: { any: /\btop secret\b|\bts\b/, not: /\bsci\b/ },
+      ts_sci: { any: /\bts ?sci\b|\bsci\b/ },
+    },
+    pronouns: {
+      he_him: { any: /\bhe ?him\b/, not: /\bshe\b|\bthey\b/ },
+      she_her: { any: /\bshe ?her\b/, not: /\bhe him\b|\bthey\b/ },
+      they_them: { any: /\bthey ?them\b/, not: /\bhe\b|\bshe\b/ },
+      declined: { any: DECLINE },
+    },
+    sexual_orientation: {
+      heterosexual: { any: /heterosexual|straight/ },
+      gay: { any: /^gay\b|\bgay\b/, not: /lesbian/ },
+      lesbian: { any: /lesbian/ },
+      bisexual: { any: /bisexual/ },
+      asexual: { any: /asexual/ },
+      queer: { any: /\bqueer\b/ },
+      declined: { any: DECLINE },
+    },
+    transgender: {
+      yes: { any: /^yes\b/ },
+      no: { any: /^no\b/ },
+      declined: { any: DECLINE },
+    },
+  };
+
+  const DEGREES = [
+    [/\b(ph ?d|doctor|doctorate|d ?phil)\b/, /\b(ph ?d|doctor|doctorate)\b/],
+    [/\bmba\b/, /\bmba\b|\bmaster/],
+    [/\b(m ?s|m ?a|m ?eng|m ?sc|master|masters|m ?phil)\b/, /\bmaster/],
+    [/\b(b ?s|b ?a|b ?eng|b ?sc|bachelor|bachelors|b ?tech|a ?b|b ?b ?a)\b/, /\bbachelor/],
+    [/\b(associate|a ?a|a ?s)\b/, /\bassociate/],
+    [/\b(high school|ged|diploma)\b/, /\bhigh school|\bged\b/],
+  ];
+
+  const STATES = {
+    al: "alabama", ak: "alaska", az: "arizona", ar: "arkansas", ca: "california", co: "colorado",
+    ct: "connecticut", de: "delaware", dc: "district of columbia", fl: "florida", ga: "georgia",
+    hi: "hawaii", id: "idaho", il: "illinois", in: "indiana", ia: "iowa", ks: "kansas", ky: "kentucky",
+    la: "louisiana", me: "maine", md: "maryland", ma: "massachusetts", mi: "michigan", mn: "minnesota",
+    ms: "mississippi", mo: "missouri", mt: "montana", ne: "nebraska", nv: "nevada", nh: "new hampshire",
+    nj: "new jersey", nm: "new mexico", ny: "new york", nc: "north carolina", nd: "north dakota",
+    oh: "ohio", ok: "oklahoma", or: "oregon", pa: "pennsylvania", ri: "rhode island", sc: "south carolina",
+    sd: "south dakota", tn: "tennessee", tx: "texas", ut: "utah", vt: "vermont", va: "virginia",
+    wa: "washington", wv: "west virginia", wi: "wisconsin", wy: "wyoming", pr: "puerto rico",
+  };
+
+  function isPlaceholder(label) {
+    const w = words(label);
+    if (!w) return true;
+    return /^(please )?(select|choose|pick)( one| an option| an answer| a value| your [a-z ]+)?$/.test(w);
+  }
+
+  /** The one index whose label passes `test`, or -1 for none or several. */
+  function only(labels, test) {
+    const hits = [];
+    labels.forEach((label, i) => {
+      if (test(label)) hits.push(i);
+    });
+    return hits.length === 1 ? hits[0] : -1;
+  }
+
+  function byPattern(labels, spec) {
+    return only(labels, (w) => spec.any.test(w) && !(spec.not && spec.not.test(w)));
+  }
+
+  /** Free text against option labels: equal, then a unique prefix, then a unique containment. */
+  function byText(labels, value) {
+    const want = words(value);
+    if (!want) return -1;
+    let i = only(labels, (w) => w === want);
+    if (i >= 0) return i;
+    i = only(labels, (w) => w.startsWith(want + " ") || want.startsWith(w + " "));
+    if (i >= 0) return i;
+    if (want.length >= 4) return only(labels, (w) => w.includes(want));
+    return -1;
+  }
+
+  function chooseState(labels, value) {
+    const want = words(value);
+    const full = STATES[want] || want;
+    const abbr = Object.keys(STATES).find((k) => STATES[k] === full);
+    let i = only(labels, (w) => w === full || (abbr && w === abbr));
+    if (i >= 0) return i;
+    return only(labels, (w) => w.startsWith(full + " ") || (abbr && (w.startsWith(abbr + " ") || w.endsWith(" " + abbr))));
+  }
+
+  function chooseDegree(labels, value) {
+    const have = words(value);
+    for (const [mine, theirs] of DEGREES) {
+      if (!mine.test(have)) continue;
+      if (/mba/.test(String(mine))) {
+        const mba = only(labels, (w) => /\bmba\b/.test(w));
+        return mba >= 0 ? mba : only(labels, (w) => /\bmaster/.test(w));
+      }
+      return only(labels, (w) => theirs.test(w) && !/\bmba\b/.test(w));
+    }
+    return byText(labels, value);
+  }
+
+  /**
+   * The option to pick for fact `key` with value `value` among `options`
+   * (each {label}). Answers its index, or -1 to leave the field alone.
+   */
+  function choose(key, value, options) {
+    if (value == null || value === "" || !options || !options.length) return -1;
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
+    const real = labels.map((w) => w || "\u0000");
+
+    if (Array.isArray(value)) value = value[0];
+
+    if (profile.YES_NO.has(key)) return byPattern(real, CHOICES.yesno[value] || { any: /$^/ });
+
+    if (key === "race") {
+      // One question for race and ethnicity: Hispanic or Latino is its own
+      // answer there, never a race (the applicant answered both separately).
+      return byPattern(real, CHOICES.race[value] || { any: /$^/ });
+    }
+    if (key === "veteran_status" && value === "not_veteran") {
+      const exact = byPattern(real, CHOICES.veteran_status.not_veteran);
+      // Someone who never served is not a protected veteran either.
+      return exact >= 0 ? exact : byPattern(real, CHOICES.veteran_status.not_protected_veteran);
+    }
+    if (CHOICES[key]) return byPattern(real, CHOICES[key][value] || { any: /$^/ });
+
+    if (key === "state") return chooseState(real, value);
+    if (key === "degree") return chooseDegree(real, value);
+    if (key === "graduation") {
+      const year = String(value).slice(0, 4);
+      return only(real, (w) => w === year);
+    }
+    return byText(real, String(value));
+  }
+
+  function pad(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  /** A YYYY-MM or YYYY-MM-DD fact in the format a date-ish field asks for. */
+  function formatDate(value, d) {
+    const [y, m, day] = String(value).split("-");
+    if (!y || !m) return null;
+    if (d.kind === "month" || d.inputType === "month") return `${y}-${m}`;
+    if (d.kind === "date" || d.inputType === "date") return day ? `${y}-${m}-${day}` : null;
+    const hint = String(d.placeholder || d.label || "").toUpperCase();
+    if (/YYYY-MM-DD/.test(hint)) return day ? `${y}-${m}-${day}` : null;
+    if (/DD\/MM\/YYYY/.test(hint)) return day ? `${day}/${m}/${y}` : null;
+    if (/MM\/DD\/YYYY/.test(hint)) return day ? `${m}/${day}/${y}` : null;
+    if (/MM\/YY(?!YY)/.test(hint)) return `${m}/${y.slice(2)}`;
+    if (/YYYY/.test(hint) && !/MM/.test(hint)) return y;
+    if (/MM\/YYYY|MM-YYYY/.test(hint)) return `${m}/${y}`;
+    return day ? `${m}/${day}/${y}` : `${m}/${y}`;
+  }
+
+  /**
+   * The words a text-like field gets for fact `key`, or null to leave it.
+   * Option-keyed facts become words only for yes/no.
+   */
+  function textFor(key, facts, d) {
+    if (key === "expected_pay") {
+      // The applicant saved an hourly figure; a field asking a yearly salary
+      // gets nothing rather than a conversion.
+      const hourly = /\b(hour|hourly|per hour|an hour|hr)\b/.test(words(`${d.label} ${d.placeholder}`));
+      return hourly && facts.expected_hourly_pay ? String(facts.expected_hourly_pay) : null;
+    }
+    const value = facts[key];
+    if (value == null) return null;
+    if (profile.YES_NO.has(key)) return value === "yes" ? "Yes" : value === "no" ? "No" : null;
+    if (profile.CHOICE_KEYS.has(key)) return null;
+    if (key === "graduation" || key === "earliest_start") return formatDate(value, d);
+    if (Array.isArray(value)) return value.join(", ");
+    return String(value);
+  }
+
+  /** The value a fact key reads from (expected_pay reads the hourly figure). */
+  function factFor(key, facts) {
+    if (key === "expected_pay") return facts.expected_hourly_pay;
+    return facts[key];
+  }
+
+  return { choose, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
+});

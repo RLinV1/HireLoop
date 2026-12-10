@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><title>Initech Careers</title></head>
+<body>
+<!-- In the style of one Workday step ("My Information"): automation ids on
+     wrappers, listbox buttons for dropdowns, a radio question in a fieldset. -->
+<div data-automation-id="applyFlowPage">
+  <h2 data-automation-id="jobPostingHeader">Backend Intern</h2>
+  <fieldset>
+    <legend>Have you previously worked for Initech?</legend>
+    <div><input type="radio" id="prev-yes" name="candidateIsPreviousWorker" value="true"><label for="prev-yes">Yes</label></div>
+    <div><input type="radio" id="prev-no" name="candidateIsPreviousWorker" value="false"><label for="prev-no">No</label></div>
+  </fieldset>
+  <div data-automation-id="countryDropdown">
+    <label id="country-label" for="country-btn">Country*</label>
+    <button type="button" id="country-btn" aria-haspopup="listbox" aria-labelledby="country-label country-btn">United States of America</button>
+  </div>
+  <div data-automation-id="legalNameSection_firstName">
+    <label for="input-1">Given Name(s)*</label><input id="input-1" type="text" aria-required="true">
+  </div>
+  <div data-automation-id="legalNameSection_lastName">
+    <label for="input-2">Family Name*</label><input id="input-2" type="text" aria-required="true">
+  </div>
+  <div data-automation-id="addressSection_addressLine1">
+    <label for="input-3">Address Line 1</label><input id="input-3" type="text">
+  </div>
+  <div data-automation-id="addressSection_city">
+    <label for="input-4">City</label><input id="input-4" type="text">
+  </div>
+  <div data-automation-id="addressSection_countryRegion">
+    <label id="state-label" for="state-btn">State</label>
+    <button type="button" id="state-btn" aria-haspopup="listbox" aria-labelledby="state-label">Select One</button>
+  </div>
+  <div data-automation-id="addressSection_postalCode">
+    <label for="input-5">Postal Code</label><input id="input-5" type="text">
+  </div>
+  <div data-automation-id="phone-device-type">
+    <label id="dev-label" for="dev-btn">Phone Device Type*</label>
+    <button type="button" id="dev-btn" aria-haspopup="listbox" aria-labelledby="dev-label">Select One</button>
+  </div>
+  <div data-automation-id="phone-number">
+    <label for="input-6">Phone Number*</label><input id="input-6" type="text" aria-required="true">
+  </div>
+  <div data-automation-id="email">
+    <label for="input-7">Email Address</label><input id="input-7" type="text">
+  </div>
+  <div data-automation-id="file-upload-drop-zone">
+    <input type="file" data-automation-id="file-upload-input-ref" style="display:none">
+    <button type="button" data-automation-id="select-files">Select files</button>
+  </div>
+  <button type="button" data-automation-id="bottom-navigation-next-button">Save and Continue</button>
+  <ul role="listbox" id="state-options" hidden>
+    <li role="option">Alabama</li><li role="option">New York</li><li role="option">Texas</li>
+  </ul>
+</div>
+<script>
+  // Stands in for the job system's own listbox: a click opens it, an option
+  // click sets the button's text and closes it.
+  (function () {
+    var btn = document.getElementById("state-btn");
+    var list = document.getElementById("state-options");
+    btn.addEventListener("click", function () { list.hidden = false; });
+    list.addEventListener("click", function (e) {
+      var opt = e.target.closest("[role=option]");
+      if (!opt) return;
+      btn.textContent = opt.textContent;
+      list.hidden = true;
+    });
+  })();
+</script>
+</body></html>

@@ -1,0 +1,369 @@
+// Reads a page's form fields into plain descriptors: what kind of control,
+// what the form calls it (label, aria, name, placeholder, autocomplete), its
+// options, and whether it already holds a value. Walks open shadow roots
+// (some job systems build forms from web components). Never changes the page.
+(function (root, factory) {
+  const text = typeof require === "function" ? require("./text.js") : root.__jfh.text;
+  const api = factory(text);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { scan: api });
+})(globalThis, function (text) {
+  "use strict";
+
+  const { cleanLabel, words } = text;
+  const PANEL_HOST_ID = "jfh-panel-host";
+  const SKIP_INPUT_TYPES = new Set(["hidden", "submit", "button", "image", "reset", "search", "range", "color"]);
+  const CONTROL_SELECTOR = "input, select, textarea, button, [contenteditable=''], [contenteditable='true'], [role='combobox'], [role='textbox']";
+  const NO_TEXT_PARENTS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "OPTION", "SELECT", "TEXTAREA"]);
+
+  /** Every element under `root`, open shadow roots included, in document order. */
+  function allElements(root, out = []) {
+    const list = root.querySelectorAll("*");
+    for (const el of list) {
+      if (el.id === PANEL_HOST_ID) continue;
+      out.push(el);
+      if (el.shadowRoot) allElements(el.shadowRoot, out);
+    }
+    return out;
+  }
+
+  function insidePanel(el) {
+    for (let n = el; n; n = n.parentNode || n.host) {
+      if (n.id === PANEL_HOST_ID) return true;
+    }
+    return false;
+  }
+
+  function textOf(el) {
+    if (!el) return "";
+    const t = typeof el.innerText === "string" && el.innerText ? el.innerText : el.textContent;
+    return cleanLabel(t || "");
+  }
+
+  /** A label element's own words, without the text of controls inside it. */
+  function labelText(label) {
+    const copy = label.cloneNode(true);
+    copy.querySelectorAll("select, option, textarea, input, button, [role='listbox'], [aria-hidden='true']").forEach((n) => n.remove());
+    return cleanLabel(copy.textContent || "");
+  }
+
+  function byIds(el, attr) {
+    const ids = (el.getAttribute(attr) || "").split(/\s+/).filter(Boolean);
+    if (!ids.length) return "";
+    const root = el.getRootNode ? el.getRootNode() : el.ownerDocument;
+    const find = (id) => (root.getElementById ? root.getElementById(id) : root.querySelector(`#${CSS.escape(id)}`)) || el.ownerDocument.getElementById(id);
+    return cleanLabel(ids.map((id) => {
+      const n = find(id);
+      return n ? labelText(n) : "";
+    }).join(" "));
+  }
+
+  function isControl(n) {
+    if (n.nodeType !== 1) return false;
+    const tag = n.tagName;
+    if (tag === "SELECT" || tag === "TEXTAREA" || tag === "BUTTON") return true;
+    if (tag === "INPUT") return !SKIP_INPUT_TYPES.has((n.type || "").toLowerCase()) || n.type === "button";
+    return n.isContentEditable === true || n.getAttribute("contenteditable") === "true";
+  }
+
+  /**
+   * The words just before `el` inside one of its near ancestors: the label a
+   * form draws as plain text beside the control. Text before another control
+   * belongs to that control, so the buffer restarts at each one.
+   */
+  function precedingText(el, depth = 5, start = null) {
+    const doc = el.ownerDocument;
+    let container = start || el.parentElement;
+    for (let level = 0; container && level < depth; level++, container = container.parentElement) {
+      const walker = doc.createTreeWalker(container, 1 | 4); // elements and text
+      let buffer = [];
+      let node = walker.nextNode();
+      let reached = false;
+      while (node) {
+        if (node === el) {
+          reached = true;
+          break;
+        }
+        if (node.nodeType === 1) {
+          if (node.contains(el)) {
+            node = walker.nextNode();
+            continue;
+          }
+          if (isControl(node) && node.tagName !== "BUTTON") buffer = [];
+          if (node.tagName === "LABEL" && node.control && node.control !== el && !el.contains(node.control)) {
+            // Another control's label: its words are that control's.
+            buffer = [];
+            let next = walker.nextSibling();
+            while (!next && walker.parentNode()) next = walker.nextSibling();
+            node = next;
+            continue;
+          }
+          if (NO_TEXT_PARENTS.has(node.tagName)) {
+            // skip the subtree
+            let next = walker.nextSibling();
+            while (!next && walker.parentNode()) next = walker.nextSibling();
+            node = next;
+            continue;
+          }
+        } else if (node.nodeType === 3) {
+          const parent = node.parentElement;
+          if (parent && !NO_TEXT_PARENTS.has(parent.tagName) && !(parent.closest && parent.closest("button"))) {
+            const t = node.nodeValue.replace(/\s+/g, " ").trim();
+            if (t) buffer.push(t);
+          }
+        }
+        node = walker.nextNode();
+      }
+      const label = cleanLabel(buffer.join(" "));
+      if (reached && label) return label.length <= 400 ? label : cleanLabel(label.slice(-400));
+      // A container holding other fields is a form section: words above it
+      // are a heading, not this field's label.
+      if (Array.from(container.querySelectorAll(CONTROL_SELECTOR)).some((c) => c !== el && !el.contains(c) && isControl(c) && c.tagName !== "BUTTON")) break;
+    }
+    return "";
+  }
+
+  function automationOf(el) {
+    const parts = [];
+    for (let n = el, i = 0; n && n.nodeType === 1 && i < 3; n = n.parentElement, i++) {
+      for (const attr of ["data-automation-id", "data-qa", "data-testid", "data-test", "data-field"]) {
+        const v = n.getAttribute(attr);
+        if (v) parts.push(v);
+      }
+      if (parts.length) break;
+    }
+    return parts.join(" ");
+  }
+
+  function labelFor(el) {
+    const fromIds = byIds(el, "aria-labelledby");
+    if (fromIds) return fromIds;
+    if (el.labels && el.labels.length) {
+      const t = cleanLabel(Array.from(el.labels).map(labelText).join(" "));
+      if (t) return t;
+    }
+    if (el.id) {
+      const root = el.getRootNode ? el.getRootNode() : el.ownerDocument;
+      try {
+        const l = root.querySelector && root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        if (l) return labelText(l);
+      } catch {
+        /* an id CSS can't escape */
+      }
+    }
+    const aria = el.getAttribute("aria-label");
+    if (aria) return cleanLabel(aria);
+    return precedingText(el);
+  }
+
+  function isRequired(el, label) {
+    return Boolean(el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || "")));
+  }
+
+  function styleHidden(el) {
+    const win = el.ownerDocument.defaultView;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement || (n.getRootNode && n.getRootNode().host)) {
+      if (n.hidden) return true;
+      const s = win.getComputedStyle(n);
+      if (s.display === "none" || s.visibility === "hidden") return true;
+    }
+    return false;
+  }
+
+  function visible(el) {
+    if (typeof el.checkVisibility === "function" && el.ownerDocument.defaultView.navigator.userAgent.indexOf("jsdom") < 0) {
+      return el.checkVisibility({ visibilityProperty: true });
+    }
+    return !styleHidden(el);
+  }
+
+  function usable(el) {
+    return !el.disabled && !el.readOnly && el.getAttribute("aria-disabled") !== "true" && el.getAttribute("aria-readonly") !== "true";
+  }
+
+  function optionLabel(input) {
+    if (input.labels && input.labels.length) return cleanLabel(Array.from(input.labels).map(labelText).join(" "));
+    const aria = input.getAttribute("aria-label") || byIds(input, "aria-labelledby");
+    if (aria) return cleanLabel(aria);
+    const next = input.nextSibling;
+    if (next && (next.nodeType === 3 || next.nodeType === 1)) {
+      const t = cleanLabel(next.textContent || "");
+      if (t) return t;
+    }
+    return cleanLabel(input.value || "");
+  }
+
+  /** The element holding every member of a group, nearest first. */
+  function commonAncestor(els) {
+    let n = els[0].parentElement;
+    while (n && !els.every((e) => n.contains(e))) n = n.parentElement;
+    return n;
+  }
+
+  function groupLabel(els) {
+    const box = commonAncestor(els);
+    if (!box) return "";
+    const set = box.closest("fieldset, [role='radiogroup'], [role='group']");
+    if (set) {
+      const legend = set.querySelector(":scope > legend");
+      if (legend) return labelText(legend);
+      const named = byIds(set, "aria-labelledby") || cleanLabel(set.getAttribute("aria-label") || "");
+      if (named) return named;
+    }
+    return precedingText(els[0], 1, box) || precedingText(box, 3);
+  }
+
+  function base(el, kind, label) {
+    return {
+      kind,
+      inputType: el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase(),
+      el,
+      label,
+      aria: el.getAttribute("aria-label") && cleanLabel(el.getAttribute("aria-label")) !== label ? cleanLabel(el.getAttribute("aria-label")) : "",
+      name: el.getAttribute("name") || "",
+      id: el.id || "",
+      placeholder: el.getAttribute("placeholder") || "",
+      autocomplete: el.getAttribute("autocomplete") || "",
+      automation: automationOf(el),
+      required: isRequired(el, label),
+      options: [],
+      filled: false,
+    };
+  }
+
+  function selectFilled(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt) return false;
+    if (!opt.value && sel.selectedIndex === 0) return false;
+    return !/^(select|choose|please|--)/i.test((opt.textContent || "").trim()) || Boolean(opt.value && sel.selectedIndex > 0);
+  }
+
+  function comboFilled(el) {
+    if (el.value && el.value.trim()) return true;
+    const box = el.closest("[class*='container'], [class*='control']") || el.parentElement;
+    return Boolean(box && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue']"));
+  }
+
+  const BUTTON_ANSWERS = /^(yes|no|y|n|true|false|i do|i don t|i am|i am not|decline|prefer not to say)$/;
+
+  /**
+   * The form fields on the page (or under `root`), each a descriptor with
+   * its element. Radios and multi-checkboxes sharing a name are one group.
+   */
+  function scan(root) {
+    const doc = root.ownerDocument || root;
+    const out = [];
+    const grouped = new Map();
+    const elements = allElements(root.body || root);
+
+    for (const el of elements) {
+      if (insidePanel(el)) continue;
+      const tag = el.tagName;
+      if (tag === "INPUT") {
+        const type = (el.type || "text").toLowerCase();
+        if (SKIP_INPUT_TYPES.has(type)) continue;
+        if (type === "file") {
+          if (el.disabled) continue;
+          const d = base(el, "file", labelFor(el));
+          d.filled = Boolean(el.files && el.files.length);
+          d.accept = el.getAttribute("accept") || "";
+          out.push(d);
+          continue;
+        }
+        if (type === "radio" || type === "checkbox") {
+          if (el.disabled) continue;
+          const form = el.form || el.closest("form") || doc;
+          const key = el.name ? `${type}:${el.name}` : `${type}:#${out.length}:${Math.random()}`;
+          let bucket = grouped.get(form);
+          if (!bucket) grouped.set(form, (bucket = new Map()));
+          if (!bucket.has(key)) bucket.set(key, { type, els: [], at: out.length });
+          bucket.get(key).els.push(el);
+          out.push({ placeholderFor: bucket.get(key) });
+          continue;
+        }
+        if (!visible(el) || !usable(el)) continue;
+        const combo = el.getAttribute("role") === "combobox" || /list|both/.test(el.getAttribute("aria-autocomplete") || "");
+        const kind = type === "password" ? "password" : combo ? "combobox" : ["email", "tel", "url", "number", "date", "month"].includes(type) ? type : "text";
+        const d = base(el, kind, labelFor(el));
+        d.filled = kind === "combobox" ? comboFilled(el) : Boolean(el.value && el.value.trim());
+        out.push(d);
+      } else if (tag === "SELECT") {
+        if (!usable(el)) continue;
+        if (!visible(el) && !el.closest("[class*='select']")) continue;
+        const d = base(el, "select", labelFor(el));
+        d.options = Array.from(el.options).map((o) => ({ label: cleanLabel(o.textContent || ""), value: o.value, el: o }));
+        d.multiple = el.multiple;
+        d.filled = selectFilled(el);
+        out.push(d);
+      } else if (tag === "TEXTAREA") {
+        if (!visible(el) || !usable(el)) continue;
+        const d = base(el, "textarea", labelFor(el));
+        d.filled = Boolean(el.value && el.value.trim());
+        d.maxLength = el.maxLength > 0 ? el.maxLength : null;
+        out.push(d);
+      } else if (tag === "BUTTON" && el.getAttribute("aria-haspopup") === "listbox") {
+        if (!visible(el) || !usable(el)) continue;
+        const d = base(el, "listbox", labelFor(el));
+        const shown = words(textOf(el));
+        d.filled = Boolean(shown) && !/^(select( one)?|choose|please select)$/.test(shown);
+        out.push(d);
+      } else if ((el.isContentEditable || el.getAttribute("contenteditable") === "true") && !(el.parentElement && el.parentElement.closest("[contenteditable='true']"))) {
+        if (!visible(el)) continue;
+        const d = base(el, "editable", labelFor(el));
+        d.filled = Boolean(textOf(el));
+        out.push(d);
+      } else if (tag !== "BUTTON" && el.children.length >= 2 && el.children.length <= 3) {
+        const kids = Array.from(el.children);
+        if (kids.every((k) => k.tagName === "BUTTON" && BUTTON_ANSWERS.test(words(textOf(k))))) {
+          if (!visible(el)) continue;
+          const d = base(el, "buttons", precedingText(el, 4));
+          d.required = /[*✱]/.test(d.label);
+          d.options = kids.map((k) => ({ label: textOf(k), value: textOf(k), el: k }));
+          d.filled = kids.some((k) => k.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(k.className));
+          out.push(d);
+        }
+      }
+    }
+
+    // Groups replace their first member's place, in document order.
+    const result = [];
+    for (const item of out) {
+      if (!item.placeholderFor) {
+        result.push(item);
+        continue;
+      }
+      const g = item.placeholderFor;
+      if (g.done) continue;
+      g.done = true;
+      const shown = g.els.filter((e) => visible(e) || (e.labels && Array.from(e.labels).some(visible)));
+      if (!shown.length) continue;
+      if (g.type === "checkbox" && g.els.length === 1) {
+        const el = g.els[0];
+        const d = base(el, "checkbox", labelFor(el));
+        d.filled = el.checked;
+        result.push(d);
+        continue;
+      }
+      const label = groupLabel(g.els);
+      const d = base(g.els[0], g.type === "radio" ? "radio" : "checkboxes", label);
+      d.aria = "";
+      d.id = "";
+      d.els = g.els;
+      d.required = g.els.some((e) => e.required) || /[*✱]/.test(label);
+      d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
+      d.filled = g.els.some((e) => e.checked);
+      result.push(d);
+    }
+    result.forEach((d, i) => (d.uid = i));
+    return result;
+  }
+
+  /** Frames on the page that look like an embedded application form. */
+  function embeddedForms(doc) {
+    return Array.from(doc.querySelectorAll("iframe[src]"))
+      .map((f) => f.src)
+      .filter((src) => /greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|smartrecruiters\.com|jobvite\.com|icims\.com|workable\.com/.test(src));
+  }
+
+  return { scan, labelFor, precedingText, embeddedForms, visible, PANEL_HOST_ID };
+});

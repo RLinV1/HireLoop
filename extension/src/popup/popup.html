@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Job Application Helper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Job Application Helper</h1>
+
+    <section id="connect" hidden>
+      <p class="hint">Your self-hosted WorkIt API address (not the web app's).</p>
+      <form id="connect-form">
+        <label for="api-url">API address</label>
+        <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
+        <button type="submit" class="primary">Connect</button>
+      </form>
+      <p class="hint">Chrome will ask to let the extension reach this one address. It reaches no other server.</p>
+    </section>
+
+    <section id="sign-in" hidden>
+      <p class="hint">Server: <span id="server-a"></span> <button type="button" class="link" id="change-server">Change</button></p>
+      <form id="sign-in-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary">Sign in</button>
+      </form>
+      <p class="hint">Signed up with Google? Set a password on the web app first.</p>
+    </section>
+
+    <section id="ready" hidden>
+      <p>Signed in as <strong id="who"></strong></p>
+      <button type="button" class="primary big" id="fill">Fill this page</button>
+      <p class="hint">Shortcut: <kbd id="shortcut">Alt+Shift+F</kbd>. On a multi-step form, use it again on each step.</p>
+      <p class="hint">The helper fills what your saved data answers, flags the rest, and never submits.</p>
+      <p class="row">
+        <a id="profile-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Your profile</a>
+        <button type="button" class="link" id="sign-out">Sign out</button>
+        <button type="button" class="link" id="disconnect">Forget server</button>
+      </p>
+      <p class="hint">Server: <span id="server-b"></span></p>
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+  <script src="../shared/server.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

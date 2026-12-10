@@ -1,0 +1,176 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, sampleData } = require("./helpers.js");
+const { scan } = require("../src/content/scan.js");
+const { fillAll } = require("../src/content/fill.js");
+const { buildFacts } = require("../src/content/profile.js");
+const { display } = require("../src/content/text.js");
+
+const quick = { wait: () => Promise.resolve(), getResume: async () => ({ name: "Sam_Seeker_Resume.pdf", type: "application/pdf", bytes: new Uint8Array([37, 80, 68, 70]) }) };
+
+async function fillFixture(name, facts = buildFacts(sampleData())) {
+  const dom = load(name);
+  const doc = dom.window.document;
+  const submits = [];
+  doc.addEventListener("submit", (e) => { submits.push("submit"); e.preventDefault(); }, true);
+  doc.querySelectorAll("[type=submit], button[type=submit], [data-automation-id*=next]").forEach((b) =>
+    b.addEventListener("click", () => submits.push("click")));
+  const results = await fillAll(scan(doc), facts, quick);
+  const status = Object.fromEntries(results.map((r) => [display(r.d.label || r.d.placeholder || r.d.automation), r.status]));
+  return { dom, doc, results, status, submits };
+}
+
+test("greenhouse-like: fills facts, picks EEO options, leaves the rest", async () => {
+  const { doc, status, submits } = await fillFixture("greenhouse-like.html");
+  const v = (id) => doc.getElementById(id).value;
+  assert.equal(v("first_name"), "Sam");
+  assert.equal(v("last_name"), "Seeker");
+  assert.equal(v("email"), "sam@example.com");
+  assert.equal(v("phone"), "631-555-0100");
+  assert.equal(v("job_application_location"), "Stony Brook, NY");
+  assert.equal(v("q_linkedin"), "https://linkedin.com/in/sam");
+  assert.equal(v("q_website"), "", "no website saved: blank");
+  assert.equal(status["Website"], "unmatched", "optional and not saved: listed, not flagged");
+  assert.equal(v("q_auth"), "1");
+  assert.equal(v("q_sponsor"), "0");
+  assert.equal(v("gender"), "3");
+  assert.equal(v("hispanic_ethnicity"), "No");
+  assert.equal(v("race"), "2");
+  assert.equal(v("veteran_status"), "1");
+  assert.equal(v("disability_status"), "2");
+  assert.equal(v("preferred_name"), "", "no preferred name saved: never the first name");
+  assert.equal(v("q_ref"), "", "someone else's email stays empty");
+  assert.equal(v("q_hear"), "");
+  assert.equal(v("q_why"), "", "written answers are drafted for review, never typed in unasked");
+  assert.equal(status["Why do you want to work at Initech?"], "question");
+  assert.equal(doc.getElementById("consent").checked, false, "consents are the applicant's to tick");
+  assert.equal(status["I agree to the privacy policy"], "needs", "a required consent is flagged");
+  assert.equal(doc.getElementById("g-recaptcha-response").value, "", "captchas are never touched");
+  assert.equal(status["Resume/CV"], "needs", "jsdom has no DataTransfer; a browser attaches it");
+  assert.deepEqual(submits, [], "nothing is submitted");
+  for (const id of ["first_name", "q_auth", "gender"]) assert.equal(doc.getElementById(id).getAttribute("data-jfh"), "filled");
+});
+
+test("filling fires the events frameworks listen for, through the prototype setter", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const input = doc.getElementById("first_name");
+  // A framework-style value tracker: it replaces the element's own setter,
+  // as React does, so only a change made underneath it is seen as typing.
+  let tracked = "";
+  const proto = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
+  Object.defineProperty(input, "value", { configurable: true, get() { return proto.get.call(this); }, set(v) { tracked = v; proto.set.call(this, v); } });
+  const seen = [];
+  for (const type of ["input", "change", "focusout"]) input.addEventListener(type, (e) => seen.push(`${type}:${e.bubbles}`));
+  await fillAll(scan(doc), buildFacts(sampleData()), quick);
+  assert.equal(input.value, "Sam");
+  assert.equal(tracked, "", "the element's own (framework) setter was bypassed");
+  assert.deepEqual(seen, ["input:true", "change:true", "focusout:true"]);
+});
+
+test("lever-like: full name, radios and EEO wording variants", async () => {
+  const { doc, status } = await fillFixture("lever-like.html");
+  const q = (sel) => doc.querySelector(sel);
+  assert.equal(q("[name=name]").value, "Sam Seeker");
+  assert.equal(q("[name=email]").value, "sam@example.com");
+  assert.equal(q("[name=location]").value, "Stony Brook, NY");
+  assert.equal(q("[name=org]").value, "Acme");
+  assert.equal(q("[name='urls[GitHub]']").value, "https://github.com/sam");
+  assert.equal(q("[name='urls[Twitter]']").value, "");
+  assert.equal(q("[name='cards[a1b2][field1]'][value=No]").checked, true);
+  assert.equal(q("[name='cards[a1b2][field1]'][value=Yes]").checked, false);
+  assert.equal(doc.querySelectorAll("[name='cards[a1b2][field2]']:checked").length, 0, "relocation not saved: no answer picked");
+  assert.equal(status["Are you willing to relocate?"], "unmatched");
+  assert.equal(q("[name='eeo[race]']").value, "Asian (Not Hispanic or Latino)");
+  assert.equal(q("[name='eeo[veteran]']").value, "I am not a veteran");
+  assert.equal(q("[name='eeo[gender]']").value, "Decline to self-identify");
+});
+
+test("ashby-like: button yes/no is clicked, combobox text is typed for review", async () => {
+  const dom = load("ashby-like.html");
+  const doc = dom.window.document;
+  const clicks = [];
+  doc.querySelectorAll(".yesno-option").forEach((b) => b.addEventListener("click", () => clicks.push(b.textContent)));
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), quick);
+  const by = Object.fromEntries(results.map((r) => [display(r.d.label), r]));
+  assert.equal(doc.getElementById("_systemfield_name").value, "Sam Seeker");
+  assert.deepEqual(clicks, ["Yes"]);
+  assert.equal(by["Location"].status, "review");
+  assert.equal(doc.getElementById("loc").value, "Stony Brook, NY");
+  assert.equal(by["Anything else you would like us to know?"].status, "question");
+});
+
+test("workday-like step: names, address, a listbox pick, prefilled country kept", async () => {
+  const { doc, status, submits } = await fillFixture("workday-like.html");
+  assert.equal(doc.getElementById("input-1").value, "Sam");
+  assert.equal(doc.getElementById("input-2").value, "Seeker");
+  assert.equal(doc.getElementById("input-3").value, "1 Main St");
+  assert.equal(doc.getElementById("input-4").value, "Stony Brook");
+  assert.equal(doc.getElementById("input-5").value, "11790");
+  assert.equal(doc.getElementById("input-6").value, "631-555-0100");
+  assert.equal(doc.getElementById("state-btn").textContent, "New York");
+  assert.equal(status["State"], "filled");
+  assert.equal(status["Country United States of America"], "kept");
+  assert.equal(status["Phone Device Type"], "needs");
+  assert.equal(status["Have you previously worked for Initech?"], "unmatched");
+  assert.equal(doc.querySelectorAll("[name=candidateIsPreviousWorker]:checked").length, 0);
+  assert.deepEqual(submits, [], "Save and Continue is the applicant's to press");
+});
+
+test("smartrecruiters-like: inputs inside shadow roots are filled", async () => {
+  const { doc } = await fillFixture("smartrecruiters-like.html");
+  const input = (field) => doc.querySelector(`[data-field=${field}]`).shadowRoot.querySelector("input");
+  assert.equal(input("first-name").value, "Sam");
+  assert.equal(input("last-name").value, "Seeker");
+  assert.equal(input("email").value, "sam@example.com");
+  assert.equal(input("confirm-email").value, "sam@example.com");
+  assert.equal(input("city").value, "Stony Brook");
+  assert.equal(input("linkedin").value, "https://linkedin.com/in/sam");
+});
+
+test("generic form: selects, dates, groups; unknowns, others' contacts and filled fields left", async () => {
+  const { doc, status } = await fillFixture("generic.html");
+  const q = (sel) => doc.querySelector(sel);
+  assert.equal(q("[autocomplete=given-name]").value, "Sam");
+  assert.equal(q("[placeholder='Email address']").value, "sam@example.com");
+  assert.equal(q("[name=zip]").value, "11790");
+  assert.equal(q("#st").value, "NY");
+  assert.equal(q("#school").value, "Stony Brook University");
+  assert.equal(q("#degree").value, "Bachelor's Degree");
+  assert.equal(q("#major").value, "Computer Science");
+  assert.equal(q("#grad").value, "2027-05");
+  assert.equal(q("#start").value, "2027-06-01");
+  assert.equal(q("#gpa").value, "3.8");
+  assert.equal(q("#salary").value, "", "a yearly salary isn't derived from an hourly figure");
+  assert.equal(q("#rate").value, "30");
+  assert.equal(q("[name=adult][value=y]").checked, true);
+  assert.equal(q("[name=dis][value='2']").checked, true);
+  assert.equal(q("[name=pro][value=they]").checked, true);
+  assert.equal(doc.querySelectorAll("[name=pro]:checked").length, 1);
+  assert.equal(q("#em-name").value, "");
+  assert.equal(q("#em-phone").value, "", "an emergency contact's phone is not the applicant's");
+  assert.equal(q("#already").value, "Brooklyn", "a value already there is kept");
+  assert.equal(status["City"], "kept");
+  assert.equal(q("#pw").value, "");
+  assert.equal(q(".editor").textContent, "");
+  assert.equal(status["Describe a time you solved a hard technical problem."], "question");
+});
+
+test("a second run changes nothing already filled", async () => {
+  const dom = load("generic.html");
+  const doc = dom.window.document;
+  const facts = buildFacts(sampleData());
+  await fillAll(scan(doc), facts, quick);
+  const again = await fillAll(scan(doc), { ...facts, first_name: "Other" }, quick);
+  assert.equal(doc.querySelector("[autocomplete=given-name]").value, "Sam");
+  assert.equal(again.filter((r) => r.status === "filled").length, 0);
+});
+
+test("with nothing saved, nothing is filled and required fields are flagged", async () => {
+  const { doc, results } = await fillFixture("greenhouse-like.html", {});
+  assert.equal(results.filter((r) => r.status === "filled").length, 0);
+  assert.equal(doc.getElementById("first_name").value, "");
+  assert.equal(doc.getElementById("gender").value, "");
+});

@@ -1,0 +1,16 @@
+body { margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; }
+main { width: 300px; padding: 12px 14px; }
+h1 { font-size: 15px; margin: 0 0 8px; }
+label { display: block; margin: 8px 0 3px; font-weight: 600; }
+input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+button { font: inherit; cursor: pointer; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; padding: 6px 10px; margin-top: 10px; }
+button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+button.big { width: 100%; padding: 9px; font-size: 14px; }
+button.link { border: none; background: none; color: #1d4ed8; padding: 0; margin: 0 8px 0 0; }
+button:disabled { opacity: .6; cursor: default; }
+.hint { color: #6b7280; font-size: 12px; margin: 6px 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+a { color: #1d4ed8; margin-right: 8px; }
+#message { min-height: 1em; margin: 8px 0 0; }
+#message.error { color: #b91c1c; }
+kbd { border: 1px solid #d1d5db; border-radius: 4px; padding: 0 4px; background: #f9fafb; }

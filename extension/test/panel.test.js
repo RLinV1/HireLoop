@@ -1,0 +1,43 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, sampleData } = require("./helpers.js");
+const { scan } = require("../src/content/scan.js");
+const { fillAll } = require("../src/content/fill.js");
+const { buildFacts } = require("../src/content/profile.js");
+const panel = require("../src/content/panel.js");
+
+test("the panel lists filled, needs-you and questions, and shows page text as text", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  doc.querySelector("label[for=phone]").innerHTML = '<img src=x onerror="window.pwned=1">Phone';
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  let drafted = null;
+  const shadow = panel.render(doc, {
+    results,
+    job: { company: "Initech", title: "Backend Intern" },
+    webUrl: "http://localhost:3000/profile",
+    onDraft: async (r) => { drafted = r; return { answer: "At Acme I built a billing service.", missing: ["why Initech"], placeholders: [], uses_left: 9 }; },
+    onInsert: () => {},
+    onTrack: async () => "Tracked.",
+  });
+  const text = shadow.textContent;
+  assert.match(text, /Filled \d+ · needs you \d+ · questions 1/);
+  assert.match(text, /Why do you want to work at Initech\?/);
+  assert.match(text, /This helper never submits/);
+  assert.equal(shadow.querySelector("img"), null, "a label's markup is never rendered");
+  assert.equal(dom.window.pwned, undefined);
+
+  const draftButton = Array.from(shadow.querySelectorAll("button")).find((b) => b.textContent === "Draft answer");
+  draftButton.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(drafted.key, "question");
+  const area = shadow.querySelector("textarea");
+  assert.equal(area.value, "At Acme I built a billing service.");
+  assert.match(shadow.textContent, /Not in your saved data: why Initech/);
+  assert.equal(doc.getElementById("q_why").value, "", "a draft goes in only when the applicant inserts it");
+
+  panel.remove(doc);
+  assert.equal(doc.getElementById(panel.HOST_ID), null);
+});

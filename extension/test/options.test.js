@@ -1,0 +1,95 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { choose, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
+
+const opts = (...labels) => labels.map((label) => ({ label }));
+const pick = (key, value, labels) => {
+  const i = choose(key, value, opts(...labels));
+  return i < 0 ? null : labels[i];
+};
+
+test("yes/no answers find their option, whatever the wording after", () => {
+  assert.equal(pick("needs_sponsorship", "no", ["--", "Yes", "No"]), "No");
+  assert.equal(pick("needs_sponsorship", "no", ["Yes, I will require sponsorship", "No, I will not require sponsorship"]), "No, I will not require sponsorship");
+  assert.equal(pick("work_authorized_us", "yes", ["Select...", "Yes", "No"]), "Yes");
+  assert.equal(pick("age_18_or_over", "yes", ["Maybe", "Unsure"]), null);
+});
+
+test("EEO answers: exact option or nothing", () => {
+  assert.equal(pick("gender", "male", ["Male", "Female", "Decline To Self Identify"]), "Male");
+  assert.equal(pick("gender", "female", ["Male", "Female", "Decline To Self Identify"]), "Female");
+  assert.equal(pick("gender", "declined", ["Male", "Female", "I don't wish to answer"]), "I don't wish to answer");
+  assert.equal(pick("gender", "non_binary", ["Male", "Female", "Decline"]), null, "no option for it: left alone, never a guess");
+  assert.equal(pick("race", "asian", ["American Indian or Alaskan Native", "Asian", "Black or African American", "Two or More Races"]), "Asian");
+  assert.equal(pick("race", "asian", ["Asian (Not Hispanic or Latino)", "White (Not Hispanic or Latino)", "Hispanic or Latino"]), "Asian (Not Hispanic or Latino)");
+  assert.equal(pick("race", "two_or_more", ["Asian", "Two or More Races"]), "Two or More Races");
+  assert.equal(pick("hispanic_latino", "no", ["Yes", "No", "Decline To Self Identify"]), "No");
+  assert.equal(pick("disability_status", "no", [
+    "Yes, I have a disability (or previously had a disability)", "No, I do not have a disability", "I do not want to answer",
+  ]), "No, I do not have a disability");
+  assert.equal(pick("disability_status", "declined", [
+    "Yes, I have a disability (or previously had a disability)", "No, I don't have a disability", "I don't wish to answer",
+  ]), "I don't wish to answer");
+  assert.equal(pick("pronouns", "they_them", ["He/Him", "She/Her", "They/Them"]), "They/Them");
+});
+
+test("veteran status: never served also answers 'not a protected veteran'", () => {
+  const vevraa = ["I am not a protected veteran", "I identify as one or more of the classifications of protected veteran", "I don't wish to answer"];
+  assert.equal(pick("veteran_status", "not_veteran", vevraa), "I am not a protected veteran");
+  assert.equal(pick("veteran_status", "protected_veteran", vevraa), "I identify as one or more of the classifications of protected veteran");
+  assert.equal(pick("veteran_status", "not_veteran", ["I am a veteran", "I am not a veteran", "Decline to self-identify"]), "I am not a veteran");
+  assert.equal(pick("veteran_status", "not_protected_veteran", ["I am a veteran", "I am not a veteran"]), null, "not protected says nothing about service");
+});
+
+test("visa status, clearance and degree", () => {
+  assert.equal(pick("work_authorization_status", "f1_student", ["U.S. Citizen", "Permanent Resident", "F-1 (OPT/CPT)", "H-1B"]), "F-1 (OPT/CPT)");
+  assert.equal(pick("work_authorization_status", "h1b", ["U.S. Citizen", "Green Card", "H-1B"]), "H-1B");
+  assert.equal(pick("security_clearance", "secret", ["None", "Secret", "Top Secret", "TS/SCI"]), "Secret");
+  assert.equal(pick("security_clearance", "ts_sci", ["None", "Secret", "Top Secret", "TS/SCI"]), "TS/SCI");
+  const degrees = ["High School", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "MBA", "Doctorate"];
+  assert.equal(pick("degree", "B.S.", degrees), "Bachelor's Degree");
+  assert.equal(pick("degree", "M.S.", degrees), "Master's Degree");
+  assert.equal(pick("degree", "MBA", degrees), "MBA");
+  assert.equal(pick("degree", "Ph.D.", degrees), "Doctorate");
+});
+
+test("free text options: equal, unique prefix, unique containment; states by abbreviation", () => {
+  assert.equal(pick("state", "NY", ["Choose", "California", "New York", "Texas"]), "New York");
+  assert.equal(pick("state", "New York", ["CA", "NY", "TX"]), "NY");
+  assert.equal(pick("school", "Stony Brook University", ["Stony Brook University", "Brooklyn College"]), "Stony Brook University");
+  assert.equal(pick("country", "United States", ["United States of America", "United Kingdom"]), "United States of America");
+  assert.equal(pick("school", "State", ["Ohio State", "Penn State"]), null, "ambiguous: left alone");
+  assert.equal(pick("graduation", "2027-05", ["2025", "2026", "2027"]), "2027");
+});
+
+test("placeholders are never chosen", () => {
+  assert.ok(isPlaceholder("Select..."));
+  assert.ok(isPlaceholder("-- Please select --"));
+  assert.ok(isPlaceholder(""));
+  assert.ok(!isPlaceholder("Yes"));
+  assert.equal(pick("needs_sponsorship", "no", ["Select one", "No", "Yes"]), "No");
+});
+
+test("text boxes get words only where the fact has words", () => {
+  const facts = { needs_sponsorship: "no", gender: "male", languages: ["English", "Spanish"], expected_hourly_pay: "30", graduation: "2027-05", earliest_start: "2027-06-01" };
+  const d = (over = {}) => ({ kind: "text", label: "", placeholder: "", ...over });
+  assert.equal(textFor("needs_sponsorship", facts, d()), "No");
+  assert.equal(textFor("gender", facts, d()), null);
+  assert.equal(textFor("languages", facts, d()), "English, Spanish");
+  assert.equal(textFor("expected_pay", facts, d({ label: "Desired hourly rate" })), "30");
+  assert.equal(textFor("expected_pay", facts, d({ label: "Desired salary" })), null, "an hourly figure is not converted to a salary");
+  assert.equal(textFor("graduation", facts, d({ kind: "month" })), "2027-05");
+  assert.equal(textFor("graduation", facts, d({ kind: "date" })), null, "no day was saved: none is invented");
+  assert.equal(textFor("earliest_start", facts, d({ kind: "date" })), "2027-06-01");
+  assert.equal(textFor("earliest_start", facts, d({ placeholder: "MM/DD/YYYY" })), "06/01/2027");
+  assert.equal(textFor("missing_fact", facts, d()), null);
+});
+
+test("date formats follow the field's hint", () => {
+  assert.equal(formatDate("2027-05", { kind: "text", placeholder: "MM/YYYY" }), "05/2027");
+  assert.equal(formatDate("2027-05", { kind: "text", placeholder: "YYYY" }), "2027");
+  assert.equal(formatDate("2027-06-01", { kind: "text", placeholder: "DD/MM/YYYY" }), "01/06/2027");
+  assert.equal(formatDate("2027-06-01", { kind: "text", placeholder: "YYYY-MM-DD" }), "2027-06-01");
+});

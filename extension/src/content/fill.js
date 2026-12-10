@@ -1,0 +1,315 @@
+// Puts values into a page's fields the way a person's typing would, so the
+// page's own scripts (React, Vue, Angular, jQuery) see the change: the
+// native value setter, then input, change and blur events. Fills only empty
+// fields, never presses a submit button, never touches captchas or
+// passwords, and leaves a field blank when the applicant's saved data has no
+// answer for it.
+(function (root, factory) {
+  const req = typeof require === "function";
+  const deps = {
+    text: req ? require("./text.js") : root.__jfh.text,
+    matcher: req ? require("./matcher.js") : root.__jfh.matcher,
+    options: req ? require("./options.js") : root.__jfh.options,
+    profile: req ? require("./profile.js") : root.__jfh.profile,
+  };
+  const api = factory(deps);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { fill: api });
+})(globalThis, function (deps) {
+  "use strict";
+
+  const { text, matcher, options, profile } = deps;
+
+  const STYLE_ID = "jfh-style";
+  const TEXT_KINDS = new Set(["text", "email", "tel", "url", "number", "date", "month", "textarea", "editable"]);
+  const PICK_KINDS = new Set(["select", "radio", "checkboxes", "buttons"]);
+  const LIST_KINDS = new Set(["combobox", "listbox"]);
+
+  function win(el) {
+    return el.ownerDocument.defaultView;
+  }
+
+  function fire(el, type, Kind = "Event", init = {}) {
+    const W = win(el);
+    const Ctor = W[Kind] || W.Event;
+    el.dispatchEvent(new Ctor(type, { bubbles: true, cancelable: true, composed: true, ...init }));
+  }
+
+  function setNativeValue(el, value) {
+    const W = win(el);
+    const proto =
+      el.tagName === "TEXTAREA" ? W.HTMLTextAreaElement.prototype
+        : el.tagName === "SELECT" ? W.HTMLSelectElement.prototype
+          : W.HTMLInputElement.prototype;
+    // The prototype's setter, not the element's own: React replaces the
+    // element's, and only a change made underneath it reads as typing.
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
+  }
+
+  /** Types `value` into a text box or contenteditable. */
+  function setText(el, value) {
+    fire(el, "focus", "FocusEvent", { bubbles: false });
+    fire(el, "focusin", "FocusEvent");
+    if (el.isContentEditable || el.getAttribute("contenteditable") === "true") {
+      el.focus();
+      const doc = el.ownerDocument;
+      const sel = doc.getSelection && doc.getSelection();
+      if (sel) {
+        const range = doc.createRange();
+        range.selectNodeContents(el);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      const done = typeof doc.execCommand === "function" && doc.execCommand("insertText", false, value);
+      if (!done) {
+        el.textContent = value;
+        fire(el, "input", "InputEvent", { inputType: "insertText", data: value });
+      }
+    } else {
+      setNativeValue(el, value);
+      fire(el, "input", "InputEvent", { inputType: "insertText", data: value });
+      fire(el, "change");
+    }
+    fire(el, "blur", "FocusEvent", { bubbles: false });
+    fire(el, "focusout", "FocusEvent");
+  }
+
+  function pointerClick(el) {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
+      fire(el, type, type.startsWith("pointer") ? "PointerEvent" : "MouseEvent");
+    }
+    el.click();
+  }
+
+  function selectOption(select, option) {
+    option.selected = true;
+    setNativeValue(select, option.value);
+    if (select.options[select.selectedIndex] !== option) option.selected = true;
+    fire(select, "input");
+    fire(select, "change");
+    fire(select, "blur", "FocusEvent", { bubbles: false });
+  }
+
+  function check(input) {
+    if (input.checked) return true;
+    input.click();
+    if (!input.checked && input.labels && input.labels[0]) input.labels[0].click();
+    return input.checked;
+  }
+
+  /** Attaches `file` ({name, type, bytes}) to a file input. */
+  function setFile(input, file) {
+    const W = win(input);
+    if (!W.DataTransfer || !W.File) return false;
+    const transfer = new W.DataTransfer();
+    transfer.items.add(new W.File([file.bytes], file.name, { type: file.type || "application/pdf" }));
+    input.files = transfer.files;
+    fire(input, "input");
+    fire(input, "change");
+    return Boolean(input.files && input.files.length);
+  }
+
+  function ensureStyle(doc) {
+    if (doc.getElementById(STYLE_ID)) return;
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = `
+      [data-jfh="filled"] { outline: 2px solid #16a34a !important; outline-offset: 2px !important; }
+      [data-jfh="review"] { outline: 2px solid #d97706 !important; outline-offset: 2px !important; }
+      [data-jfh="needs"] { outline: 2px dashed #dc2626 !important; outline-offset: 2px !important; }
+      [data-jfh="question"] { outline: 2px dashed #2563eb !important; outline-offset: 2px !important; }
+      [data-jfh-flash] { box-shadow: 0 0 0 4px rgba(37, 99, 235, .45) !important; transition: box-shadow .2s; }
+    `;
+    (doc.head || doc.documentElement).appendChild(style);
+  }
+
+  /** The element to outline for a field: the group's box, or the nearest shown ancestor. */
+  function targetOf(d) {
+    let el = d.els && d.els.length > 1 ? commonAncestor(d.els) || d.el : d.el;
+    const W = win(el);
+    for (let i = 0; el && i < 6; i++) {
+      const s = W.getComputedStyle(el);
+      if (s.display !== "none" && s.visibility !== "hidden" && !(d.kind === "file" && el === d.el)) break;
+      el = el.parentElement;
+    }
+    return el || d.el;
+  }
+
+  function commonAncestor(els) {
+    let n = els[0].parentElement;
+    while (n && !els.every((e) => n.contains(e))) n = n.parentElement;
+    return n;
+  }
+
+  function mark(d, status) {
+    const el = targetOf(d);
+    ensureStyle(el.ownerDocument);
+    el.setAttribute("data-jfh", status);
+    return el;
+  }
+
+  function clearMarks(doc) {
+    doc.querySelectorAll("[data-jfh]").forEach((n) => n.removeAttribute("data-jfh"));
+  }
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function shown(el) {
+    if (typeof el.checkVisibility === "function") return el.checkVisibility();
+    const W = win(el);
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (n.hidden) return false;
+      const s = W.getComputedStyle(n);
+      if (s.display === "none" || s.visibility === "hidden") return false;
+    }
+    return true;
+  }
+
+  /** The options a combobox or listbox button opened, nearest list first. */
+  function openOptions(el) {
+    const doc = el.ownerDocument;
+    const ids = `${el.getAttribute("aria-controls") || ""} ${el.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
+    for (const id of ids) {
+      const list = doc.getElementById(id);
+      if (list) {
+        const found = Array.from(list.querySelectorAll("[role='option']")).filter(shown);
+        if (found.length) return found;
+      }
+    }
+    return Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host"));
+  }
+
+  function optionText(o) {
+    return text.cleanLabel(o.getAttribute("aria-label") || o.innerText || o.textContent || "");
+  }
+
+  async function pickFromList(d, key, value, ctx) {
+    const el = d.el;
+    const typed = !profile.CHOICE_KEYS.has(key) && key !== "degree" && key !== "graduation" && typeof value === "string" ? value : "";
+    el.focus && el.focus();
+    if (d.kind === "listbox") {
+      pointerClick(el);
+    } else if (typed) {
+      setNativeValue(el, typed);
+      fire(el, "input", "InputEvent", { inputType: "insertText", data: typed });
+    } else {
+      fire(el, "mousedown", "MouseEvent");
+      fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
+    }
+    let found = [];
+    for (let tries = 0; tries < 6 && !found.length; tries++) {
+      await (ctx.wait || wait)(tries ? 250 : 150);
+      found = openOptions(el);
+    }
+    const close = () => fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+    if (!found.length) {
+      if (typed) return { status: "review", value: typed, reason: "Typed in; check the suggestion list" };
+      close();
+      return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
+    }
+    const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })));
+    if (index < 0) {
+      close();
+      return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+    }
+    const label = optionText(found[index]);
+    pointerClick(found[index]);
+    await (ctx.wait || wait)(100);
+    return { status: "filled", value: label };
+  }
+
+  function display(key, value) {
+    if (Array.isArray(value)) return value.join(", ");
+    return String(value).replace(/_/g, " ");
+  }
+
+  const NEGATION = /\b(not|n't|no|never|don t|do not|won t|will not)\b/;
+
+  /** Fills one field. Answers what happened, for the review panel. */
+  async function fillOne(d, m, facts, ctx) {
+    const key = m.key;
+    if (key === "resume") {
+      if (d.filled) return { status: "kept" };
+      const file = ctx.getResume ? await ctx.getResume() : null;
+      if (!file) return { status: "needs", reason: "No resume on your profile to attach" };
+      return setFile(d.el, file)
+        ? { status: "filled", value: file.name }
+        : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
+    }
+    if (key === "cover_letter_file") return { status: "needs", soft: true, reason: "Attach a cover letter yourself" };
+    if (key === "consent") return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
+    if (key === "question" || key === "cover_letter") {
+      return d.filled ? { status: "kept" } : { status: "question", reason: "Written question: draft an answer and review it" };
+    }
+    if (key === null) {
+      return d.required ? { status: "needs", reason: "Required, and not in your saved data" } : { status: "unmatched" };
+    }
+    if (d.filled) return { status: "kept" };
+
+    const value = options.factFor(key, facts);
+    if (value == null || value === "" || (Array.isArray(value) && !value.length)) {
+      return { status: "needs", soft: true, reason: "Not in your saved data" };
+    }
+
+    if (PICK_KINDS.has(d.kind)) {
+      const index = options.choose(key, value, d.options);
+      if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+      const opt = d.options[index];
+      if (d.kind === "select") selectOption(d.el, opt.el);
+      else if (d.kind === "buttons") pointerClick(opt.el);
+      else if (!check(opt.el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
+      return { status: "filled", value: opt.label };
+    }
+
+    if (d.kind === "checkbox") {
+      if (!profile.YES_NO.has(key) || NEGATION.test(text.words(d.label))) {
+        return { status: "needs", reason: "A checkbox: tick it yourself if it applies" };
+      }
+      if (value === "yes") {
+        return check(d.el) ? { status: "filled", value: "Checked" } : { status: "needs", reason: "Wouldn't take a click" };
+      }
+      return { status: "filled", value: "Left unchecked" };
+    }
+
+    if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, ctx);
+
+    if (TEXT_KINDS.has(d.kind)) {
+      const words = options.textFor(key, facts, d);
+      if (words == null) return { status: "needs", reason: "Your saved answer doesn't fit a text box; type it yourself" };
+      if (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(words)) return { status: "needs", reason: "Expects a number" };
+      setText(d.el, words);
+      return { status: "filled", value: words };
+    }
+    return { status: "needs", reason: "A field this helper can't fill" };
+  }
+
+  /**
+   * Fills every field in `fields` (from scan) that the applicant's `facts`
+   * answer. Answers one result per field: {d, key, status, value, reason}.
+   * Statuses: filled, review, kept, needs, question, unmatched, never.
+   */
+  async function fillAll(fields, facts, ctx = {}) {
+    const results = [];
+    for (const d of fields) {
+      const m = matcher.match(d);
+      if (m.key === "never") {
+        results.push({ d, key: "never", status: "never" });
+        continue;
+      }
+      let r;
+      try {
+        r = await fillOne(d, m, facts, ctx);
+      } catch (err) {
+        r = { status: "needs", reason: "Something went wrong filling this one; fill it yourself" };
+      }
+      // An optional field the saved data doesn't answer is listed, not flagged.
+      if (r.status === "needs" && r.soft && !d.required) r = { ...r, status: "unmatched" };
+      const result = { d, key: m.key, via: m.via, ...r };
+      if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
+      results.push(result);
+    }
+    return results;
+  }
+
+  return { fillAll, fillOne, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
+});

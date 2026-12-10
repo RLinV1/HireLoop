@@ -1,0 +1,281 @@
+// The extension's service worker: the only part that talks to the network,
+// and only to the self-hosted server the applicant configured. It keeps the
+// sign-in tokens, answers the popup and the on-demand content script, and
+// injects the filler into the active tab when asked (toolbar or shortcut).
+/* global importScripts, jfhServer */
+"use strict";
+
+importScripts("shared/server.js");
+
+const CONTENT_FILES = [
+  "src/content/text.js",
+  "src/content/profile.js",
+  "src/content/matcher.js",
+  "src/content/options.js",
+  "src/content/job.js",
+  "src/content/scan.js",
+  "src/content/fill.js",
+  "src/content/panel.js",
+  "src/content/main.js",
+];
+const BUNDLE_TTL_MS = 2 * 60 * 1000;
+const REFRESH_MARGIN_S = 60;
+
+// Tokens: the short-lived access token in session storage (memory, cleared
+// when the browser closes), the refresh token in local storage so the
+// applicant stays signed in. Neither is readable by content scripts:
+// session storage defaults to trusted contexts, and the content script
+// never asks for tokens, only for results.
+const local = chrome.storage.local;
+const session = chrome.storage.session;
+
+class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function settings() {
+  return local.get(["apiUrl", "webUrl", "refreshToken", "email"]);
+}
+
+async function hasPermission(apiUrl) {
+  const s = jfhServer.normalizeServer(apiUrl);
+  if (!s.ok) return false;
+  return chrome.permissions.contains({ origins: [s.pattern] });
+}
+
+async function serverBase() {
+  const { apiUrl } = await settings();
+  if (!apiUrl) throw new ApiError("Set your server's address in the extension's popup first.", 0);
+  const s = jfhServer.normalizeServer(apiUrl);
+  if (!s.ok) throw new ApiError(s.error, 0);
+  if (!(await chrome.permissions.contains({ origins: [s.pattern] }))) {
+    throw new ApiError("The extension isn't allowed to reach your server yet. Open the popup and connect again.", 0);
+  }
+  return s.base;
+}
+
+function detailOf(body, fallback) {
+  if (!body) return fallback;
+  const d = body.detail;
+  if (typeof d === "string") return d;
+  if (d && typeof d.message === "string") return d.message;
+  if (Array.isArray(d) && d[0] && d[0].msg) return d[0].msg;
+  return fallback;
+}
+
+async function raw(path, { method = "GET", body, token, accept = "json" } = {}) {
+  const base = await serverBase();
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res;
+  try {
+    res = await fetch(`${base}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "omit",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError("Couldn't reach your server. Is it running?", 0);
+  }
+  if (accept === "bytes" && res.ok) return res;
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) throw new ApiError(detailOf(data, `Your server answered ${res.status}.`), res.status);
+  return data;
+}
+
+async function storeSession(s) {
+  await session.set({ accessToken: s.access_token, expiresAt: s.expires_at });
+  await local.set({ refreshToken: s.refresh_token, ...(s.email ? { email: s.email } : {}) });
+}
+
+async function clearSession() {
+  await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "resume"]);
+  await local.remove(["refreshToken", "email"]);
+}
+
+let refreshing = null;
+
+async function refreshTokens() {
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    const { refreshToken } = await settings();
+    if (!refreshToken) throw new ApiError("Sign in from the extension's popup first.", 401);
+    try {
+      const s = await raw("/autofill/session/refresh", { method: "POST", body: { refresh_token: refreshToken } });
+      await storeSession(s);
+      return s.access_token;
+    } catch (err) {
+      if (err.status === 401) await clearSession();
+      throw err.status === 401 ? new ApiError("You were signed out. Sign in again from the popup.", 401) : err;
+    }
+  })();
+  try {
+    return await refreshing;
+  } finally {
+    refreshing = null;
+  }
+}
+
+async function accessToken() {
+  const { accessToken: token, expiresAt } = await session.get(["accessToken", "expiresAt"]);
+  if (token && expiresAt && expiresAt - REFRESH_MARGIN_S > Date.now() / 1000) return token;
+  return refreshTokens();
+}
+
+/** An authenticated call; a 401 refreshes the tokens once and tries again. */
+async function api(path, options = {}) {
+  let token = await accessToken();
+  try {
+    return await raw(path, { ...options, token });
+  } catch (err) {
+    if (err.status !== 401) throw err;
+    token = await refreshTokens();
+    return raw(path, { ...options, token });
+  }
+}
+
+async function bundle({ fresh = false } = {}) {
+  const cached = await session.get(["bundle", "bundleAt"]);
+  if (!fresh && cached.bundle && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
+  const data = await api("/autofill/me");
+  await session.set({ bundle: data, bundleAt: Date.now() });
+  return data;
+}
+
+function toBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let out = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  return btoa(out);
+}
+
+async function resume() {
+  const data = await bundle();
+  if (!data.resume) return null;
+  const res = await api(`/applicants/${data.applicant_id}/resumes/${data.resume.id}/bytes`, { accept: "bytes" });
+  const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
+  const buffer = await res.arrayBuffer();
+  return { name: data.resume.filename, type, base64: toBase64(buffer) };
+}
+
+async function inject(tabId) {
+  const files = CONTENT_FILES;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files });
+  } catch {
+    // Frames the extension may not enter (another site's embedded form):
+    // fill the page itself.
+    await chrome.scripting.executeScript({ target: { tabId }, files });
+  }
+}
+
+async function status() {
+  const { apiUrl, webUrl, refreshToken, email } = await settings();
+  return {
+    apiUrl: apiUrl || "",
+    defaultApiUrl: jfhServer.DEFAULT_API_URL,
+    webUrl: webUrl || "",
+    connected: Boolean(apiUrl) && (await hasPermission(apiUrl)),
+    signedIn: Boolean(refreshToken),
+    email: email || "",
+  };
+}
+
+const POPUP_ONLY = new Set(["status", "connect", "signIn", "signOut", "disconnect", "fillTab"]);
+
+async function handle(message, sender) {
+  // The popup is an extension page; a content script's sender is the web page it runs in.
+  const fromPage = !String(sender.url || "").startsWith(chrome.runtime.getURL(""));
+  if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
+  switch (message.type) {
+    case "status":
+      return status();
+    case "connect": {
+      const s = jfhServer.normalizeServer(message.apiUrl);
+      if (!s.ok) throw new ApiError(s.error, 0);
+      if (!(await chrome.permissions.contains({ origins: [s.pattern] }))) {
+        throw new ApiError("Allow the extension to reach that address to continue.", 0);
+      }
+      const previous = (await settings()).apiUrl;
+      await local.set({ apiUrl: s.base });
+      let config;
+      try {
+        config = await raw("/autofill/config");
+      } catch (err) {
+        await local.set({ apiUrl: previous || "" });
+        throw new ApiError(`That address didn't answer like a WorkIt API: ${err.message}`, 0);
+      }
+      if (!config || config.service !== "workit-autofill") {
+        await local.set({ apiUrl: previous || "" });
+        throw new ApiError("That address isn't a WorkIt API with the form helper routes.", 0);
+      }
+      if (previous && previous !== s.base) await clearSession();
+      await local.set({ webUrl: config.web_url || "" });
+      return status();
+    }
+    case "signIn": {
+      const s = await raw("/autofill/session", { method: "POST", body: { email: message.email, password: message.password } });
+      await storeSession(s);
+      await session.remove(["bundle", "bundleAt"]);
+      await bundle({ fresh: true }); // checks the account is an applicant's
+      return status();
+    }
+    case "signOut":
+      await clearSession();
+      return status();
+    case "disconnect":
+      await clearSession();
+      await local.remove(["apiUrl", "webUrl"]);
+      return status();
+    case "fillTab":
+      await inject(message.tabId);
+      return true;
+    case "bundle":
+      return bundle({ fresh: Boolean(message.fresh) });
+    case "resume":
+      return resume();
+    case "draft":
+      return api("/autofill/draft", {
+        method: "POST",
+        body: {
+          question: String(message.question || "").slice(0, 2000),
+          page_text: String(message.pageText || "").slice(0, 60000),
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          max_words: Number(message.maxWords) || 150,
+        },
+      });
+    case "track":
+      return api("/jobs/added-by-link", {
+        method: "POST",
+        body: { url: String(message.url), company: String(message.company), title: String(message.title), track_only: true },
+      });
+    default:
+      throw new ApiError("Unknown request.", 0);
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
+  handle(message, sender).then(
+    (data) => sendResponse({ ok: true, data }),
+    (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err), status: err && err.status }),
+  );
+  return true;
+});
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "fill-form" && tab && tab.id != null) inject(tab.id).catch(() => {});
+});
