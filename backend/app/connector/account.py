@@ -20,5 +20,5 @@ async def current_student(db) -> AuthenticatedAccount:
     token = get_access_token()
     found = await load_account(db, uuid.UUID(token.subject), AccountType.APPLICANT) if token else None
     if found is None:
-        raise ToolError("This WorkIt account is gone. Connect WorkIt again.")
+        raise ToolError("This HireLoop account is gone. Connect HireLoop again.")
     return found

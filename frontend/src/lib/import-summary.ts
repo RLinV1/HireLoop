@@ -9,7 +9,7 @@ function count(n: number, one: string, many: string) {
 export function importSummary(result: ImportResult, filename: string | null): string {
   const from = filename ?? "your resume";
   const how = result.read_by === "model" ? ", read with AI" : "";
-  if (result.found === 0) return `WorkIt couldn't find any entries in ${from}${how}.`;
+  if (result.found === 0) return `HireLoop couldn't find any entries in ${from}${how}.`;
   const added = [
     result.entries_added ? count(result.entries_added, "entry", "entries") : "",
     result.skills_added ? count(result.skills_added, "skill", "skills") : "",

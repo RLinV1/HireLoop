@@ -1,6 +1,6 @@
 """
 What an application sent (W11, routers/sent_applications.py): each question
-and its answer, as WorkIt Auto Apply filled and read them back.
+and its answer, as HireLoop Auto Apply filled and read them back.
 """
 
 import datetime

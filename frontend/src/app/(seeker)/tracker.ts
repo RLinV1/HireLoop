@@ -61,7 +61,7 @@ export type ApplicationEvent = {
   /** The API's own kind, which `kind` folds (a confirmation and a follow-up
    *  are both "follow-up"): an email's pill names it. */
   emailKind?: "confirmation" | "assessment" | "interview" | "offer" | "rejection" | "other";
-  /** When WorkIt stored it: an email's received time (the email view's
+  /** When HireLoop stored it: an email's received time (the email view's
    *  sender line). */
   receivedAt?: string;
 };
@@ -99,7 +99,7 @@ export type Application = {
    *  reads (KAN-282); null when unstated. */
   payPerYear?: number | null;
   /** The name of the resume last sent to its job posting (Apply or auto
-   *  apply); null when none was sent through WorkIt. */
+   *  apply); null when none was sent through HireLoop. */
   resume?: string | null;
   /** That sent resume, for View Resume (KAN-267): its id, its name and its
    *  file's kind ("pdf", or "docx" for an uploaded Word file). */

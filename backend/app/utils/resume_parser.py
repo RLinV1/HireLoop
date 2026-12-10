@@ -24,8 +24,8 @@ MONTH_MAP = {
     "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
 }
 
-# "Aug. 2024" as well as "Aug 2024": Jake's template, and so WorkIt's own
-# PDFs, end a short month in a period, and without it a re-uploaded WorkIt
+# "Aug. 2024" as well as "Aug 2024": Jake's template, and so HireLoop's own
+# PDFs, end a short month in a period, and without it a re-uploaded HireLoop
 # resume read "Acme Corp Aug." as the company and January as the month
 MONTH = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?'
 
@@ -567,7 +567,7 @@ def _strip_dates(line: str) -> str:
 def split_tools(text: str) -> tuple[str, list[str]]:
     """"Name | C++, Python": a list after the last bar is the tools, and the
     name keeps what comes before it ("Robot | Club| C++, Go" keeps "Robot |
-    Club"). A single phrase there is a subtitle ("WorkIt | Recruiting
+    Club"). A single phrase there is a subtitle ("HireLoop | Recruiting
     Platform") and stays in the name."""
     head, bar, tools = text.rpartition("|")
     if bar and "," in re.sub(r'\(.*?\)', '', tools) and not URL_RE.search(tools):

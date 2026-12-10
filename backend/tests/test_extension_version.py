@@ -1,7 +1,7 @@
 """
 The extension's version (KAN-466): the extension names its version on every
 request (X-WorkIt-Extension). One below MIN_EXTENSION_VERSION gets 426, so
-the panel says "Please update WorkIt" instead of a broken answer. A request
+the panel says "Please update HireLoop" instead of a broken answer. A request
 with no version (an older build, or the webapp) is let through.
 """
 

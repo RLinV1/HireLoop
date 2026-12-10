@@ -45,9 +45,6 @@ guards that.
 
 ## Not neutralized
 
-- The legal pages (`frontend/src/app/(landing)/privacy` and `terms`) still
-  carry text from the upstream project. Rewrite them before you invite other
-  people.
 - Inherited upstream features whose code is still in the repo but inert
   (the `/apply-app` routes, the extension-rules and fill-report routes, the
   desktop download page) depend on pieces that are not here. Do not rely on

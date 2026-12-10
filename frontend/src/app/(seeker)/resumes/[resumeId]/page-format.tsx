@@ -36,7 +36,7 @@ import { Tip } from "@/components/ui/tip";
  * editor's side panel, and a sheet on a phone.
  *
  * **It is laid out as Jobright's Style panel** (2026-11-11), which the user
- * found well organized and neither crowded nor cramped, drawn in WorkIt's
+ * found well organized and neither crowded nor cramped, drawn in HireLoop's
  * own style: flat groups (`Group`), each a name over its settings, with a
  * hairline between groups as the Sections tab has, all open (the user's
  * call: settings are scanned and changed across groups, so folding would

@@ -278,8 +278,8 @@ class OwnAnswer(BaseModel):
     """PUT .../applications/{job_id}/answers: the student's words in a batch
     tab's field for a question it needs written (KAN-379): the field's
     `name`, the question's wording, their answer, and whether it is `own`:
-    true when they wrote into a field WorkIt didn't fill, or replaced what
-    it filled; false for an edit of an answer WorkIt filled (their Claude's,
+    true when they wrote into a field HireLoop didn't fill, or replaced what
+    it filled; false for an edit of an answer HireLoop filled (their Claude's,
     or a saved one), which stays that answer's, checked as their Claude's."""
 
     model_config = ConfigDict(extra="forbid")
@@ -315,10 +315,10 @@ class BankEntry(BaseModel):
     question as the form words it, the answer (a list of the options picked
     for a multi-select; [] is "none of these"), `review` for a model's
     answer the student hasn't reviewed, `choice` for a pick from the form's
-    options, and the form it came from: `job_id` for a WorkIt job (the
-    rule reads its company from WorkIt's own database), else `company`,
-    the posting's company as WorkIt Auto Apply holds it (a pasted link, a
-    Request, a match WorkIt doesn't list); `job_id` wins when both come.
+    options, and the form it came from: `job_id` for a HireLoop job (the
+    rule reads its company from HireLoop's own database), else `company`,
+    the posting's company as HireLoop Auto Apply holds it (a pasted link, a
+    Request, a match HireLoop doesn't list); `job_id` wins when both come.
     The rule reads them, and nothing keeps them. An entry from the Answers
     view has neither."""
 
@@ -414,7 +414,7 @@ class PostingAnswers(BaseModel):
 
 
 class CoverLetter(BaseModel):
-    """A cover letter WorkIt wrote, as the Cover Letters tab lists it
+    """A cover letter HireLoop wrote, as the Cover Letters tab lists it
     (KAN-766): a saved written answer whose Question type is
     `cover-letter`. `name` and `job_id` are the answer's key; `closed` when
     the Jobs page no longer lists the posting, so its page is a 404;

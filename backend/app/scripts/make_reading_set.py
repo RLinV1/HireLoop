@@ -16,7 +16,7 @@ prints exactly what the answer key holds, in its own date form, heading
 names and line shapes, so the key is right by construction; the layouts
 differ where real resumes differ, which is where readings fail.
 
-The answer key is the person's entries as WorkIt's bank holds them
+The answer key is the person's entries as HireLoop's bank holds them
 (`app.scripts.reading_score` has the format). A new layout or pool item
 changes every file the seed draws after it: make the set again, commit the
 files with the change, and score `main` again before comparing.

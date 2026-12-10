@@ -4,7 +4,7 @@ import { ResetPasswordForm } from "./reset-password-form";
 
 export const metadata: Metadata = {
   title: "Reset Password",
-  description: "Get a link to set a new WorkIt password.",
+  description: "Get a link to set a new HireLoop password.",
 };
 
 export default function ResetPasswordPage() {

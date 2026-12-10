@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { chipClasses, type ChipStyle } from "../../shared-ui/chip.tsx";
 
-// The shared chip (KAN-944, ../../shared-ui/chip.tsx, which WorkIt Auto Apply's window draws too), and here its
+// The shared chip (KAN-944, ../../shared-ui/chip.tsx, which HireLoop Auto Apply's window draws too), and here its
 // Next.js link: a shared part takes nothing of Next's (../../shared-ui/CLAUDE.md).
 export * from "../../shared-ui/chip.tsx";
 

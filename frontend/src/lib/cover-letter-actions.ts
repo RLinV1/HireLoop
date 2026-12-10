@@ -9,7 +9,7 @@ export type ApplicationStage =
   "saved" | "queued" | "needs_you" | "skipped" | "applied" | "interviewing" | "offer" | "rejected";
 
 /**
- * A cover letter WorkIt wrote (KAN-766, `GET /applicants/{id}/cover-letters`):
+ * A cover letter HireLoop wrote (KAN-766, `GET /applicants/{id}/cover-letters`):
  * a saved written answer whose Question type is `cover-letter`, with its
  * job posting and its application's stage. `job_id` and `name` are the
  * answer's key; `closed` when the Jobs page no longer lists the posting.

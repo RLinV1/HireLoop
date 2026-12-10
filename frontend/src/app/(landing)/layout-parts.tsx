@@ -148,7 +148,7 @@ export const MESH: Record<string, [ground: string, low: string, high: string, li
   "var(--color-gold)": ["#f4bc2f", "#ffe469", "#f7ae33", "#ffefc4"],
   // Application Tracker: pink, with coral below and plum above.
   "var(--color-updates)": ["#d655b0", "#ff9274", "#9a6ff2", "#f8c8e8"],
-  // WorkIt itself: violet, with blue below and magenta above.
+  // HireLoop itself: violet, with blue below and magenta above.
   "var(--color-brand)": ["#7b58ec", "#4f93f6", "#c95fe2", "#cdbffa"],
 };
 

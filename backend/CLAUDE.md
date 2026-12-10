@@ -78,7 +78,7 @@ docstring of each field says what breaks without it. Rules:
   Storage link (avatars, resumes) to this address.
 - **The model:** `SCOUT_*` settings, read by `workit_scout` (below).
 - **AI limits:** `AI_*` settings (below).
-- **Admins:** `WORKIT_ADMINS`, a comma-separated list of emails or account
+- **Admins:** `HIRELOOP_ADMINS` (the old name `WORKIT_ADMINS` still works), a comma-separated list of emails or account
   ids. Unset means nobody is an admin. There is no admin role in the
   database.
 - **The extension:** `MIN_EXTENSION_VERSION` (default `0.0.0`, refuses

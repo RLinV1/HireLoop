@@ -112,7 +112,7 @@ class Form_Question(Base):
 class Sent_Application(Base):
     '''
     what one application sent (W11, routers/sent_applications.py): each
-    question the form asked and the answer WorkIt Auto Apply read from it at
+    question the form asked and the answer HireLoop Auto Apply read from it at
     the student's own Submit, so nothing of it stays on their Mac. One per
     application, deleted with it. Its own table, not a column of
     job_applications: every Tracker list selects that table's columns, and a

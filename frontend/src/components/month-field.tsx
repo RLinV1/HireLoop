@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
- * A month picked from WorkIt's own grid, never the browser's: the
+ * A month picked from HireLoop's own grid, never the browser's: the
  * <DateField> pattern (its trigger, its popover, Clear for an optional one)
  * with a year and its twelve months in place of a calendar (KAN-559). A
  * native `<input type="month">` opened Chrome's own picker, the OS chrome
@@ -135,7 +135,7 @@ export function MonthField({
                   variant={on ? "default" : "ghost"}
                   size="sm"
                   aria-pressed={on}
-                  // WorkIt's `ghost` is brand link text; a month is a pick.
+                  // HireLoop's `ghost` is brand link text; a month is a pick.
                   className={on ? undefined : "text-ink"}
                   onClick={() => {
                     onValueChange(monthValue(year, i + 1));

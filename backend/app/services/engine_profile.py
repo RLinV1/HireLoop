@@ -1,9 +1,9 @@
 """
 The Fill engine's profile and policies for one student, built from what
-WorkIt holds: what WorkIt Auto Apply fills with (`GET /apply-app/profile`,
+HireLoop holds: what HireLoop Auto Apply fills with (`GET /apply-app/profile`,
 W11), in place of an Applicant profile file on the Mac.
 
-A port of the WorkIt extension's own mapping
+A port of the HireLoop extension's own mapping
 (autofiller_extension/src/background/engine.js: `engineProfile`,
 `enginePolicies` and what they call), with the two Fill engine helpers it
 uses (`homePlace`, `degreeLevel`, and their tables) ported from the engine.
@@ -57,9 +57,9 @@ YES_NO_DECLINE = {"yes": True, "no": False, "declined": "decline"}
 YES_NO = {"yes": True, "no": False}
 CLASS_YEARS = ["4th Year Undergrad (Senior)", "3rd Year Undergrad (Junior)", "2nd Year Undergrad (Sophomore)",
                "1st Year Undergrad (Freshman)"]
-# How WorkIt answers what no student fact covers (the extension's POLICIES).
+# How HireLoop answers what no student fact covers (the extension's POLICIES).
 POLICIES = {
-    "how_heard": {"first": ["WorkIt", "LinkedIn"], "prefer": ["job board", "other"], "text": "WorkIt"},
+    "how_heard": {"first": ["HireLoop", "LinkedIn"], "prefer": ["job board", "other"], "text": "HireLoop"},
     "marketing_opt_in": False,
     "sms_opt_in": False,
     "high_stakes_job_systems": [],
@@ -82,12 +82,12 @@ COUNTRY_NAMES = [["united kingdom", "uk", "great britain", "britain", "england"]
 
 
 def engine_profile(student: dict, today: date) -> dict:
-    """The engine's profile: WorkIt's own fields laid over what the student brought from Apply (`fill.profile`)."""
+    """The engine's profile: HireLoop's own fields laid over what the student brought from Apply (`fill.profile`)."""
     return layered((student.get("fill") or {}).get("profile"), workit_profile(student, today.isoformat()))
 
 
 def engine_policies(student: dict) -> dict:
-    """WorkIt's policies, with what the student brought from Apply over them, and their own pay answers."""
+    """HireLoop's policies, with what the student brought from Apply over them, and their own pay answers."""
     return layered(layered(POLICIES, (student.get("fill") or {}).get("policies")),
                    {"compensation": _pay(student.get("answers") or {})})
 
@@ -286,7 +286,7 @@ def _current_company(jobs: list[dict]) -> str | None:
 
 
 def workit_profile(student: dict, today: str) -> dict:
-    """The engine profile from WorkIt's own fields alone (the extension's `workitProfile`)."""
+    """The engine profile from HireLoop's own fields alone (the extension's `workitProfile`)."""
     first, *rest = (student.get("full_name") or "").split() or [""]
     named = bool(student.get("first_name") and student.get("last_name"))
     entries = (student.get("bank") or {}).get("entries") or []

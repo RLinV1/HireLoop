@@ -11,8 +11,8 @@ import { FIELD_LABEL, PICKER_TRIGGER, RequiredMark } from "@/components/ui/text-
 import { cn } from "@/lib/cn";
 
 /**
- * A date picked on WorkIt's own calendar, never the browser's: a native
- * `<input type="date">` opens the OS's picker chrome, in none of WorkIt's
+ * A date picked on HireLoop's own calendar, never the browser's: a native
+ * `<input type="date">` opens the OS's picker chrome, in none of HireLoop's
  * type or colours (the company composer's closing date first; promoted on
  * its second consumer, Create Event and Apply By, KAN-429).
  *
@@ -116,7 +116,7 @@ export function DateField({
               else if (clearable) onValueChange("");
               setOpen(false);
             }}
-            /* WorkIt's `ghost` button reads as brand link text, not "no
+            /* HireLoop's `ghost` button reads as brand link text, not "no
                chrome, inherit colour" as shadcn's Calendar assumes: the long
                note on company/range-picker.tsx. */
             components={{

@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's Story bank (W11), built from what WorkIt holds, in the
+HireLoop Auto Apply's Story bank (W11), built from what HireLoop holds, in the
 layout Apply's essays read (apply-agent/sample/story-bank.md):
 
 1. the student's own writing, word for word: their writing samples, under

@@ -1,5 +1,5 @@
 """
-Publish a Fill engine build for WorkIt Auto Apply to download (KAN-836, W7
+Publish a Fill engine build for HireLoop Auto Apply to download (KAN-836, W7
 of docs/desktop_application_auto_apply.md; app/services/engine_builds.py).
 
 .github/workflows/publish-engine.yml runs `publish` on each merge to main
@@ -53,16 +53,16 @@ ENGINE = ROOT / "autofiller_extension" / "fill-engine" / "dist" / "engine.js"
 MIN_APP = Path(__file__).with_name("engine_min_app.txt")
 # Where Apply holds the public key its builds are checked with (W0 moves Apply to its own repo: then read it there).
 APP_KEY = ROOT / "apply-agent" / "src" / "apply" / "engine_download.py"
-# The copyright notice every published build starts with. The submodule's dist/engine.js has none, so the copy WorkIt
-# Auto Apply downloads said nothing of its license, while the WorkIt extension's store build starts each of its
+# The copyright notice every published build starts with. The submodule's dist/engine.js has none, so the copy HireLoop
+# Auto Apply downloads said nothing of its license, while the HireLoop extension's store build starts each of its
 # scripts with its own (autofiller_extension/store/build.mjs, BANNER). esbuild puts it first as its banner, as the
 # store build does; the signature is made after, so the app checks it too, and a JavaScript comment changes nothing
 # the engine does. Its copyright line names the same people as BANNER's (test_apply_engine.py checks it). It
 # points to the license and restates none of its terms, as BANNER does: a short copy said more than
 # apply-agent/legal/EULA.txt (no exception the law allows, every use of an AI tool), and the team chose this
 # wording on 2026-11-28.
-NOTICE = ("/*! WorkIt Fill engine. Copyright (c) 2026 Xiang Liu, Brian Cao, Andrew Shi, Lisul Elvitigala, Vedant "
-          "Vyas. All rights reserved. Licensed only as part of WorkIt Auto Apply, under its license agreement "
+NOTICE = ("/*! HireLoop Fill engine. Copyright (c) 2026 Xiang Liu, Brian Cao, Andrew Shi, Lisul Elvitigala, Vedant "
+          "Vyas. All rights reserved. Licensed only as part of HireLoop Auto Apply, under its license agreement "
           "(https://workitjobs.ai/terms). */")
 
 
@@ -90,7 +90,7 @@ def load_key(path: Path) -> Ed25519PrivateKey:
 
 
 # The store build's own esbuild (autofiller_extension/store, pinned by its lockfile), which minifies the engine the
-# WorkIt extension ships: the app's download is minified with it too (2026-11-28). The submodule's dist/engine.js is
+# HireLoop extension ships: the app's download is minified with it too (2026-11-28). The submodule's dist/engine.js is
 # the engine's plain bundle, with every name kept; minified it is about 40% smaller.
 ESBUILD = ROOT / "autofiller_extension" / "store" / "node_modules" / ".bin" / ("esbuild.cmd" if os.name == "nt"
                                                                                 else "esbuild")
@@ -129,7 +129,7 @@ def minified(bundle: bytes) -> bytes:
 
 
 def entry(bundle: bytes, private: Ed25519PrivateKey, min_app: str, now: datetime.datetime) -> dict:
-    """builds.json's line for this bundle. Refuses one that names a source map: the maps stay on WorkIt."""
+    """builds.json's line for this bundle. Refuses one that names a source map: the maps stay on HireLoop."""
     if b"sourceMappingURL" in bundle:
         raise SystemExit("the bundle names a source map: build it without one")
     version(min_app)

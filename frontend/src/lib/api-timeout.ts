@@ -7,7 +7,7 @@
  * database was overloaded (a Supabase dashboard report ran 25 minutes on
  * the Nano compute while the scrape imported), each read took 10 to 30
  * seconds or never answered, and every signed-in page waited on them:
- * Open WorkIt and the Jobs page showed nothing at all for over 30 seconds,
+ * Open HireLoop and the Jobs page showed nothing at all for over 30 seconds,
  * with no error and no way on.
  *
  * READS ONLY (a GET, or `init` with no method). A write is never cut off:

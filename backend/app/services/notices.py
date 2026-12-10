@@ -1,5 +1,5 @@
 """
-WorkIt's notice emails (KAN-483): a one-off notice to every active
+HireLoop's notice emails (KAN-483): a one-off notice to every active
 account (a policy change, say), the account-closure email, and the
 bounce/complaint suppression both respect. Sends go through
 app/services/email.py's send_email, one address per message.
@@ -121,7 +121,7 @@ def notice_html(notice: Notice) -> str:
         <a href="{html.escape(notice.link)}" style="font-size:15px;color:#6b4ee6">{html.escape(notice.link_text)} &rarr;</a>
       </p>
       <p style="font-size:12px;color:#9890a3;margin-top:32px">
-        You're getting this because you have a WorkIt account. It's a notice about
+        You're getting this because you have a HireLoop account. It's a notice about
         your account, not marketing.
       </p>
     </div>"""
@@ -214,9 +214,9 @@ def closure_notice(close_on: datetime.date, reason: str) -> Notice:
     <date> because <reason>". `reason` reads after "because"."""
     day = f"{close_on:%B} {close_on.day}, {close_on.year}"
     return Notice(
-        subject=f"Your WorkIt account will be closed on {day}",
+        subject=f"Your HireLoop account will be closed on {day}",
         body=(
-            f"Your WorkIt account will be closed on {day} because {reason.strip().rstrip('.')}.\n\n"
+            f"Your HireLoop account will be closed on {day} because {reason.strip().rstrip('.')}.\n\n"
             "Until then you can sign in as usual, save anything you want to keep, "
             "or delete the account yourself in Settings. After that date your account "
             "and its data are deleted."

@@ -68,7 +68,7 @@ const NO_RESUME = "none";
  * downloads a resume file, beside Resumes.
  *
  * EVERY APPLY NOW OPENS THIS DIALOG (KAN-290): the job posting page, the feed
- * card (/jobs, /search). WorkIt cannot see the
+ * card (/jobs, /search). HireLoop cannot see the
  * employer's site, so this is its one chance to learn which resume went and
  * whether the student applied; a card's Apply Now once linked straight to the
  * employer and recorded neither.
@@ -286,7 +286,7 @@ export function DidYouApply({
         <DialogTitle>Did You Apply?</DialogTitle>
         <DialogDescription>
           If you sent your application for {title}, check the resume you sent and mark it applied.
-          WorkIt moves it to your Tracker.
+          HireLoop moves it to your Tracker.
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
@@ -418,7 +418,7 @@ export function DidYouApply({
 //                   Your Resume Is Ready
 //                 </DialogTitle>
 //                 <DialogDescription>
-//                   WorkIt kept a copy of &ldquo;{sent.name}&rdquo;, linked to {title}. Download it
+//                   HireLoop kept a copy of &ldquo;{sent.name}&rdquo;, linked to {title}. Download it
 //                   from Resumes &amp; Experiences, then attach it on the employer&apos;s page.
 //                 </DialogDescription>
 //               </DialogHeader>
@@ -455,7 +455,7 @@ export function DidYouApply({
 //               <DialogHeader>
 //                 <DialogTitle>Pick a Resume</DialogTitle>
 //                 <DialogDescription>
-//                   WorkIt keeps the exact file you send, so you can see later what {title} received.
+//                   HireLoop keeps the exact file you send, so you can see later what {title} received.
 //                 </DialogDescription>
 //               </DialogHeader>
 //               {choices == null ? (

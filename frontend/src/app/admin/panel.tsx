@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { type AdminSection, SECTION_TARGET } from "./pages";
 
 /**
- * An admin page's titled card (KAN-879): WorkIt's `Card` with its title, a
+ * An admin page's titled card (KAN-879): HireLoop's `Card` with its title, a
  * `SectionHeading`, over a rule, then the body. Every section of an admin
  * page is one, 16px from the next.
  *
@@ -62,5 +62,5 @@ export const TH = "text-label text-ink-meta px-5 py-3";
 /** A table body cell in an admin card. */
 export const TD = "px-5 py-3";
 
-/** The admin pages' frame: WorkIt's page width and gutters, 24px under the top. */
+/** The admin pages' frame: HireLoop's page width and gutters, 24px under the top. */
 export const ADMIN_FRAME = "max-w-dashboard mx-auto w-full px-4 py-6 sm:px-6 lg:px-8";

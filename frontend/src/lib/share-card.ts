@@ -1,14 +1,14 @@
 /**
- * The card a link to WorkIt unfurls into, in iMessage, Slack, LinkedIn and the
+ * The card a link to HireLoop unfurls into, in iMessage, Slack, LinkedIn and the
  * like. A plain file in `public/`, not a generated `opengraph-image`: it is
- * served as a static asset, so a crawler gets it without the Worker or the
- * proxy, and it needs no image rendering on Cloudflare.
+ * served as a static asset, so a crawler gets it without the
+ * proxy, and it needs no image rendering.
  */
 export const SHARE_IMAGE = {
   url: "/og-image.jpg",
   width: 2400,
   height: 1260,
-  alt: "WorkIt: Stop filling out applications by hand.",
+  alt: "HireLoop: Stop filling out applications by hand.",
 };
 
 /** Set on the root layout, and spread by any page that sets its own
@@ -16,6 +16,6 @@ export const SHARE_IMAGE = {
  * only a title there loses the image. */
 export const SHARE_DEFAULTS = {
   type: "website" as const,
-  siteName: "WorkIt",
+  siteName: "HireLoop",
   images: [SHARE_IMAGE],
 };

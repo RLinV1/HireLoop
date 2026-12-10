@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { googleAuthUrl, readGoogleFlow, sha256Hex } from "./google-oauth.ts";
 
-test("Google is sent back to WorkIt's callback with the hashed nonce", async () => {
+test("Google is sent back to HireLoop's callback with the hashed nonce", async () => {
   const url = new URL(
     googleAuthUrl({
       clientId: "id",

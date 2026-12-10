@@ -1,5 +1,5 @@
 """
-The connector's sign-in (KAN-377): WorkIt is the OAuth 2.1 authorization
+The connector's sign-in (KAN-377): HireLoop is the OAuth 2.1 authorization
 server for the MCP clients a student connects, their own Claude. The MCP
 SDK serves the endpoints (/authorize, /token, /register, /revoke and the
 metadata, app/connector/server.py); this module is the provider they call,
@@ -8,9 +8,9 @@ keeping clients, sign-ins and tokens in Postgres (models/connector.py).
 The student approves on the webapp's consent page (/connect/claude), signed
 in with their normal Supabase session: /authorize sends the browser there
 with a request id, and the page's Allow calls `approve` (routers/connector.py),
-which gives the code back to Claude's redirect URI. Why WorkIt's own server
+which gives the code back to Claude's redirect URI. Why HireLoop's own server
 and not Supabase Auth's OAuth server: docs/auth.md, "Claude's sign-in to
-WorkIt".
+HireLoop".
 
 Tokens are random, not JWTs, and only their sha256 is stored. A connector
 token reaches /mcp only: every other route still takes a Supabase session.
@@ -96,7 +96,7 @@ class Provider:
         if bad or not client_info.redirect_uris:
             raise RegistrationError(
                 error="invalid_redirect_uri",
-                error_description=f"WorkIt signs in Claude only; not a Claude callback: {', '.join(bad) or 'none'}.",
+                error_description=f"HireLoop signs in Claude only; not a Claude callback: {', '.join(bad) or 'none'}.",
             )
         async with get_sessionmaker()() as db:
             db.add(Connector_Client(client_id=client_info.client_id, info=client_info.model_dump(mode="json")))
@@ -242,7 +242,7 @@ async def added(db: AsyncSession, applicant_id: uuid.UUID) -> bool:
 
 
 async def disconnect(db: AsyncSession, applicant_id: uuid.UUID) -> None:
-    """The student disconnected Claude from WorkIt: every access and refresh
+    """The student disconnected Claude from HireLoop: every access and refresh
     token given for them goes, on every client, and so does a sign-in they
     allowed whose code wasn't traded yet, so the connector refuses their
     Claude at once until they connect again (a token is checked on every

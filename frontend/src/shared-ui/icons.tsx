@@ -231,7 +231,7 @@ export function ClockIcon({ className }: IconProps) {
   return <Clock aria-hidden className={className} />;
 }
 
-/** After a link that leaves WorkIt, such as Apply on an employer's own site. */
+/** After a link that leaves HireLoop, such as Apply on an employer's own site. */
 export function ExternalLinkIcon({ className }: IconProps) {
   return <ArrowSquareOut aria-hidden className={className} />;
 }
@@ -439,7 +439,7 @@ export function MailIcon({ className }: IconProps) {
   return <Envelope aria-hidden className={className} />;
 }
 
-/** Settings' Integrations: apps a student connects to WorkIt (Gmail,
+/** Settings' Integrations: apps a student connects to HireLoop (Gmail,
  *  Google Calendar; KAN-413). */
 export function IntegrationsIcon({ className }: IconProps) {
   return <PlugsConnected aria-hidden className={className} />;
@@ -533,8 +533,8 @@ export function ChromeIcon({ className }: IconProps) {
  * Claude's spark, Anthropic's own mark in its terracotta (#D97757), as the
  * Claude desktop app ships it, for the connector's rows (KAN-424, Auto
  * Apply's setup), so a student finds Claude by its look. A likeness drawn
- * here first, twelve even rounded rays, read as a snowflake. Not WorkIt's
- * AI mark: Scout and every WorkIt AI action keep `SparkleIcon`.
+ * here first, twelve even rounded rays, read as a snowflake. Not HireLoop's
+ * AI mark: Scout and every HireLoop AI action keep `SparkleIcon`.
  */
 export function ClaudeIcon({ className }: IconProps) {
   return (
@@ -700,7 +700,7 @@ export const ANSWER_GROUP_ICON = {
   communities: ({ className }: IconProps) => <HandHeart aria-hidden className={className} />,
 };
 
-/** Pinning the WorkIt extension to Chrome's toolbar (KAN-378, onboarding's
+/** Pinning the HireLoop extension to Chrome's toolbar (KAN-378, onboarding's
  *  install step): a pin glyph. Not PinIcon, which is a place. */
 export function ToolbarPinIcon({ className }: IconProps) {
   return <PushPin aria-hidden className={className} />;

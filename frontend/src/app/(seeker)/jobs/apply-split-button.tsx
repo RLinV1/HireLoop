@@ -158,7 +158,7 @@ export function ApplySplitButton({
                   <span className="text-label text-ink-meta">
                     {auto.queued
                       ? "Take this job out of the queue."
-                      : "WorkIt fills out the application in Chrome. You review it and submit."}
+                      : "HireLoop fills out the application in Chrome. You review it and submit."}
                   </span>
                 </span>
               </DropdownMenuItem>

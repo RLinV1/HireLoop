@@ -13,7 +13,7 @@ GET  /admin/fill-health  ?days=1..90 (default 14)&engine_version=
      Per job system per day (UTC): fills, the share with no failed field,
      the needs-you rate (needs-you fields over all fields) and the top error
      names, plus every engine version the period names. Admins only
-     (WORKIT_ADMINS, 403 to anyone else), as /admin/fill-reports.
+     (HIRELOOP_ADMINS, 403 to anyone else), as /admin/fill-reports.
 """
 
 from fastapi import APIRouter, Depends, Query, status

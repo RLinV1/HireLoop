@@ -1,6 +1,6 @@
 /**
  * THE PRACTICE FORMS (KAN-378): two made-up job postings whose application
- * forms WorkIt hosts itself, at /practice/<company>/<job>/apply
+ * forms HireLoop hosts itself, at /practice/<company>/<job>/apply
  * (app/practice/[company]/[job]/[page]/route.ts). Onboarding's last step runs
  * a practice batch on them, so a new student sees batch apply's whole flow
  * (tabs filling, the Ready and Needs you groups, review, their own Submit)
@@ -16,13 +16,13 @@
  *
  * SUBMIT SENDS NOTHING, ANYWHERE. The form has no action; its Submit is
  * handled in the page, which checks the required fields and opens the job's
- * /thanks page with no data at all. Not to an employer, and not to WorkIt
+ * /thanks page with no data at all. Not to an employer, and not to HireLoop
  * either. The extension marks the practice job submitted when its tab
  * reaches /thanks.
  *
  * Plain HTML, not a React page, so the extension's end-to-end test
  * (autofiller_extension/test/practice.extension.spec.ts) serves the very
- * page WorkIt serves: this file imports nothing. The colours are WorkIt's
+ * page HireLoop serves: this file imports nothing. The colours are HireLoop's
  * tokens (app/globals.css), copied by name into the page's own :root, since
  * the page loads no app stylesheet; change both together.
  */
@@ -110,7 +110,7 @@ export const PRACTICE_JOBS: readonly PracticeJob[] = [
   },
 ];
 
-/** The link of a practice job's application form, under `origin` (WorkIt's own). */
+/** The link of a practice job's application form, under `origin` (HireLoop's own). */
 export function practiceFormUrl(origin: string, job: PracticeJob): string {
   return `${origin}/practice/${job.company}/${job.id}/apply`;
 }
@@ -137,7 +137,7 @@ const initials = (name: string) =>
     .join("")
     .slice(0, 2);
 
-/** WorkIt's tokens (app/globals.css), named as there, for the page's own styles. */
+/** HireLoop's tokens (app/globals.css), named as there, for the page's own styles. */
 const TOKENS = `
   --color-ink: #121a28;
   --color-ink-muted: #3b3e46;
@@ -187,7 +187,7 @@ const STYLES = `
   @media (max-width: 640px) { .application-label { width: 100%; padding-top: 0; } }
 `;
 
-const NOTICE = "Practice application hosted by WorkIt. Nothing you send here reaches an employer.";
+const NOTICE = "Practice application hosted by HireLoop. Nothing you send here reaches an employer.";
 
 function frame(job: PracticeJob, title: string, body: string, script = ""): string {
   return `<!doctype html>
@@ -294,7 +294,7 @@ function thanksPage(job: PracticeJob): string {
   const body = `<div class="thanks">
 <h2>Application submitted</h2>
 <p>Thank you for applying to ${escape(job.title)} at ${escape(job.companyName)}.</p>
-<p>This was a practice application: nothing was sent to anyone. Go back to WorkIt to carry on.</p>
+<p>This was a practice application: nothing was sent to anyone. Go back to HireLoop to carry on.</p>
 </div>`;
   return frame(job, `${job.companyName} - Application submitted`, body);
 }

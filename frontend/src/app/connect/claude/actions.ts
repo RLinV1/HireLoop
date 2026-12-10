@@ -15,7 +15,7 @@ export type ConsentState = { error: string | null };
  */
 async function answer(requestId: string, choice: "approve" | "deny"): Promise<ConsentState> {
   const token = await getAccessToken();
-  if (!token) return { error: "Sign in to WorkIt first." };
+  if (!token) return { error: "Sign in to HireLoop first." };
   let to: string;
   try {
     const res = await apiFetch(

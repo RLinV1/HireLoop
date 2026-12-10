@@ -1,11 +1,11 @@
 """
 Layer 2, the student's Answer bank (W11 of
 docs/desktop_application_auto_apply.md; models/CLAUDE.md, "The Answer
-bank"): one bank for each student, which WorkIt Auto Apply and the WorkIt
+bank"): one bank for each student, which HireLoop Auto Apply and the HireLoop
 extension read whole and fill any form from.
 
 - **What enters.** The student's answers, with no flag, and a model's
-  answers to one-off questions (WorkIt Auto Apply's drafts, the student's
+  answers to one-off questions (HireLoop Auto Apply's drafts, the student's
   Claude's choices), flagged `review: true` until the student reviews
   them. A flagged answer still fills later forms (the engine reads it as
   not `own`, so a form that bans AI-written text never takes it). Never an
@@ -17,12 +17,12 @@ extension read whole and fill any form from.
   (or a text answer names) the form's company or the company of one of
   the student's applications. The places the student worked or studied
   don't count, but the form's own company always does. A model's text
-  also stays out when it names any company WorkIt knows, or states a
+  also stays out when it names any company HireLoop knows, or states a
   number or claim the student's own data doesn't hold (checked with no
   posting: a fact only one posting gave would be made up on any other
   form). Plain code, no model. So every answer in the bank is safe on
   every form, and a reader takes it whole.
-- **A student's first read fills their row** from what WorkIt held before
+- **A student's first read fills their row** from what HireLoop held before
   the bank (`_first_fill`): the answers saved to one-off questions on their
   applications, the student's own first, each through the rule. Nothing is run by hand after the migration.
 - `PATCH .../answer-bank` (`change`) commits; `keep` and `drop` are the
@@ -100,7 +100,7 @@ class Kept:
 class Rule:
     """The company rule for one student: the companies of their applications,
     the places they worked or studied, and, when their Claude's text is to be
-    checked, the keys of every company WorkIt knows but those places
+    checked, the keys of every company HireLoop knows but those places
     (briefs.company_key)."""
 
     companies: tuple[str, ...]
@@ -129,7 +129,7 @@ class Rule:
 
 async def rule_for(db: AsyncSession, applicant_id: uuid.UUID, bank: Bank, claude_text: bool = False) -> Rule:
     """The company rule for the student, whose experience bank is `bank`;
-    with `claude_text`, one that also knows every company WorkIt knows (a
+    with `claude_text`, one that also knows every company HireLoop knows (a
     longer read), for a model's text."""
     # Here, not at the top: written.py imports this module.
     from app.auto_apply.written import places
@@ -151,7 +151,7 @@ async def _unsupported(
     db: AsyncSession, applicant_id: uuid.UUID, bank: Bank, entries: list[Kept], mine: Iterable[str] | None = None,
 ) -> list[bool]:
     """For each of `entries`, in order, whether it is a model's text that
-    states something the student's own data doesn't hold: what WorkIt's
+    states something the student's own data doesn't hold: what HireLoop's
     writing checks find (checks.problems: a number, words a machine writes)
     or the truth check finds (truth.py: a number, name, date or outcome),
     with the student's own data as the only sources, never a posting. Plain
@@ -248,7 +248,7 @@ async def _first_fill(db: AsyncSession, applicant_id: uuid.UUID) -> dict:
 
 
 async def _ensure(db: AsyncSession, applicant_id: uuid.UUID) -> bool:
-    """Makes the student's row from what WorkIt held before, if they have
+    """Makes the student's row from what HireLoop held before, if they have
     none. False with no profile (no row can be made). Flushes."""
     if await answer_banks.fetch_version(db, applicant_id) is not None:
         return True
@@ -323,7 +323,7 @@ async def change(
     db: AsyncSession, applicant_id: uuid.UUID, entries: Collection[BankEntry], deleted: Collection[str],
 ) -> Changed | None:
     """PATCH .../answer-bank: saves `entries` (each through the rule, with
-    its form's company: the one WorkIt's own database holds for its
+    its form's company: the one HireLoop's own database holds for its
     `job_id`, else its `company`) and deletes the questions `deleted`, and
     commits. None with no profile. Raises NotFound when a `job_id` names no
     application of the student's, and TooBig past the caps, with nothing

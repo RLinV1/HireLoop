@@ -5,7 +5,7 @@ import { KitNav } from "./nav";
 import { ForcedStates } from "./states";
 
 export const metadata: Metadata = {
-  title: { default: "Design Kit", template: "%s · Design Kit · WorkIt" },
+  title: { default: "Design Kit", template: "%s · Design Kit · HireLoop" },
   description: "Every token and component the app is built from.",
 };
 

@@ -20,8 +20,8 @@ export function apiUpload(
   });
 }
 
-/** A GET to the API. Next keeps no answer between requests: production's
- *  data cache is off (open-next.config.ts), so a `revalidate` here reached
+/** A GET to the API. Next keeps no answer between requests: the
+ *  data cache is off, so a `revalidate` here reached
  *  the API every time and was taken out (KAN-916). A public answer that is
  *  slow to make is kept by the API (backend app/queries/jobs/kept_options.py)
  *  or read once per visit in a layout. It gives up after 10 seconds

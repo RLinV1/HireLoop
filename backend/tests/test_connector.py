@@ -3,7 +3,7 @@ The connector (KAN-377), spec seam 2: the MCP server the student adds to
 their own Claude, driven by the official MCP Python client as Claude drives
 it, against this run's throwaway test database (never Supabase).
 
-The client signs in the way Claude does: it finds WorkIt's authorization
+The client signs in the way Claude does: it finds HireLoop's authorization
 server from the 401 at /mcp, registers itself, sends the student to
 /authorize with PKCE, and trades the code for a token. The one step a test
 stands in for is the student's click on the webapp's consent page, which
@@ -139,7 +139,7 @@ async def test_the_connector_refuses_a_call_without_a_workit_token(running, appl
         supabase = await anyone.post("/mcp", headers={"Authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.e30.x"}, json={})
 
     assert res.status_code == 401
-    # Where Claude finds WorkIt's sign-in.
+    # Where Claude finds HireLoop's sign-in.
     assert "resource_metadata=" in res.headers["www-authenticate"]
     assert supabase.status_code == 401
 
@@ -164,7 +164,7 @@ async def test_a_denied_consent_sends_claude_back_with_access_denied(running, ap
 
 async def test_only_claudes_own_callback_can_register(running, database, monkeypatch):
     """A page that registers its own redirect would get the student's code
-    from WorkIt's consent page: only Claude's callbacks register, and the
+    from HireLoop's consent page: only Claude's callbacks register, and the
     loopback ones (Claude Code) only where a setting allows them."""
     from app.config import Settings
     from app.connector import oauth
@@ -417,7 +417,7 @@ async def test_the_writing_rules_are_a_prompt(running, applicant):
 
 
 async def test_the_connector_calls_no_model(running, applicant, database, monkeypatch):
-    """Every model WorkIt calls is made through workit_scout's LLM (Scout,
+    """Every model HireLoop calls is made through workit_scout's LLM (Scout,
     intake, Tailor): none may be made."""
     from workit_scout.llm import LLM
 
@@ -451,7 +451,7 @@ async def test_every_tool_carries_the_annotations_anthropics_directory_asks_for(
         assert writes == tool.name.startswith("save_"), f"{tool.name}: only the save tools write"
         if writes:
             assert hints.destructive_hint is not None, f"{tool.name} doesn't say if it destroys data"
-        assert hints.open_world_hint is False, f"{tool.name} reaches past WorkIt"
+        assert hints.open_world_hint is False, f"{tool.name} reaches past HireLoop"
 
 
 # --- Choice questions (one-off questions nothing else fills) ---

@@ -1,6 +1,6 @@
 """unlisted job postings
 
-KAN-542 (ADR 0008): a job that WorkIt does not list, added by one student
+KAN-542 (ADR 0008): a job that HireLoop does not list, added by one student
 by its link so the Applications Tracker can hold it. Only that student sees
 it; the feed import publishes it when the scraper finds the same job.
 

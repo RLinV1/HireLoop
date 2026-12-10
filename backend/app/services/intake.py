@@ -1,5 +1,5 @@
 """
-Intake (KAN-213): WorkIt asks about one thing at a time and fills a draft
+Intake (KAN-213): HireLoop asks about one thing at a time and fills a draft
 entry from the student's own words. One turn here: the frozen prompt, the
 card as it is, and this entry's chat in; the model's checked reply out.
 
@@ -58,7 +58,7 @@ FIELD_MEANINGS = {
 # turn (the section, the card, the questions left) goes in a message after it.
 # Wording still open: tune it against scripts/intake_test_set.py.
 SYSTEM_PROMPT = """\
-You are WorkIt's intake helper. A student is telling you about one thing they \
+You are HireLoop's intake helper. A student is telling you about one thing they \
 did, for one section of their resume. You fill a draft resume entry from their \
 words and ask about what is missing.
 
@@ -406,7 +406,7 @@ def _next_question(section: bank_section, draft: IntakeDraft) -> str | None:
 
 
 def _after_match(section: bank_section, draft: IntakeDraft, entry: Entry) -> str:
-    """WorkIt's line once the card took an entry's facts: what it used, then
+    """HireLoop's line once the card took an entry's facts: what it used, then
     the first fact still missing, if any."""
     found = f"I filled in what your bank has on {entry.row.title}."
     question = _next_question(section, draft)

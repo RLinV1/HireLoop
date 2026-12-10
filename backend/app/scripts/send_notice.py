@@ -1,5 +1,5 @@
 """
-Sends one notice email (a policy change, say) to every active WorkIt
+Sends one notice email (a policy change, say) to every active HireLoop
 account, once (KAN-483; app/services/notices.py). `--campaign` names the
 notice in the send log: re-running with the same name sends only to
 addresses it has not reached yet. Start with `--dry-run`, which prints the

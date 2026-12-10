@@ -87,7 +87,7 @@ async def _fill_bank(client, me) -> None:
     """Entries posted out of order, so the resume's order is the bank's."""
     bank = f"{me}/bank"
     for body in (
-        {"section": "projects", "title": "WorkIt", "organization": "CSE 416", "start_month": "2026-01",
+        {"section": "projects", "title": "HireLoop", "organization": "CSE 416", "start_month": "2026-01",
          "end_kind": "present", "bullets": ["Built a resume builder with FastAPI"]},
         {"section": "experience", "title": "Tutor", "organization": "Campus Center", "location": "Stony Brook, NY",
          "start_month": "2023-09", "end_month": "2024-05", "bullets": ["Tutored 40 students in calculus"]},
@@ -157,7 +157,7 @@ async def test_the_word_file_has_every_entry_in_section_order_newest_first(stude
         "Campus Center\tStony Brook, NY",
         "Tutored 40 students in calculus",
         "PROJECTS",
-        "WorkIt | CSE 416\tJan. 2026 – Present",
+        "HireLoop | CSE 416\tJan. 2026 – Present",
         "Built a resume builder with FastAPI",
         "AWARDS",
         "Dean's List | Stony Brook University\tDec. 2024",

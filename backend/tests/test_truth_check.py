@@ -120,7 +120,7 @@ def test_the_bank_gives_each_entry_its_own_heading_so_an_outcome_stays_with_its_
 
 def test_a_tool_two_projects_share_tells_neither_project():
     own = ("## Software Intern, Hitachi Rail\nBuilt a depot tracker in Python",
-           "## WorkIt\nDeployed the Python API to production")
+           "## HireLoop\nDeployed the Python API to production")
     assert _found_in("I used Python for the depot tracker, and it went into use.", own) == [
         ("outcome", "went into use")]
 
@@ -144,11 +144,11 @@ def test_an_outcome_stands_on_a_whole_bullet_its_project_gives():
 
 def test_the_plans_story_tells_the_project_when_no_sentence_names_one():
     own = ("## Software Intern, Hitachi Rail\nBuilt a depot tracker that went into use at every depot",
-           "## WorkIt\nBuilt the job search")
+           "## HireLoop\nBuilt the job search")
     answer = "I built a depot tracker. It went into use."
     assert _found_in(answer, own) == [("outcome", "went into use")]
     assert unsupported(answer, own, POSTING, story="Built a depot tracker that went into use at every depot") == []
-    assert unsupported(answer, own, POSTING, story="## WorkIt") != []
+    assert unsupported(answer, own, POSTING, story="## HireLoop") != []
 
 
 def test_a_short_reply_that_opens_with_a_plain_word_has_no_name_claim():

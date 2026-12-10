@@ -1,6 +1,6 @@
 """
 What each application sent (W11, `docs/desktop_application_auto_apply.md`):
-WorkIt Auto Apply keeps it here at the student's own Submit, so no Record of
+HireLoop Auto Apply keeps it here at the student's own Submit, so no Record of
 it stays on their Mac, and the application's page shows it under What You
 Sent.
 
@@ -8,7 +8,7 @@ PUT /applicants/{id}/applications/{job_id}/sent  SentApplicationBody -> 204
     Each question the form asked and the answer it showed at the student's
     press, with `ai` on an answer AI wrote, in the form's order. Once per
     application: 409 when one is kept already, which the app reads as kept
-    (a send it retried after WorkIt took it), and at most
+    (a send it retried after HireLoop took it), and at most
     `sent_application_daily_cap` a day (429), so one account in a loop
     can't fill form_questions, which keeps every question's words for
     good. Each question's words are kept once for every
@@ -47,7 +47,7 @@ from app.services.daily_caps import Capped, take_daily
 router = APIRouter(prefix="/applicants/{applicant_id}/applications/{job_id}/sent", tags=["tracker"])
 
 # The 409 for a second send: the app (apply.workit.record_applied) reads it as kept.
-KEPT = "WorkIt has what this application sent already."
+KEPT = "HireLoop has what this application sent already."
 
 
 @router.put("", status_code=status.HTTP_204_NO_CONTENT)

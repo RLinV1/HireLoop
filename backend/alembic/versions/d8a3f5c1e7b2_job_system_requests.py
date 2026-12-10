@@ -5,7 +5,7 @@ Revises: c4e1a9f2d803
 Create Date: 2026-10-26 18:00:00.000000
 
 One row per press of the popup's Request this job system on a job page
-WorkIt can't fill: the page's host and when. No account column: a request
+HireLoop can't fill: the page's host and when. No account column: a request
 names no student. A new table, so old code ignores it and it is safe to
 apply before or after the deploy.
 """

@@ -1,5 +1,5 @@
 """
-Whether a student has added WorkIt to their Claude (KAN-387): GET
+Whether a student has added HireLoop to their Claude (KAN-387): GET
 /applicants/{id}/connector, which the extension asks before it shows the
 add-Claude step on a batch's first essay question. Claude signs in over MCP
 as it does in tests/test_connector.py, against this run's throwaway database.
@@ -50,7 +50,7 @@ async def test_another_students_connector_is_not_theirs_to_ask(running, applican
 
 
 async def test_a_student_who_disconnects_claude_cuts_off_every_sign_in_at_once(running, applicant):
-    """Disconnect from WorkIt (DELETE /applicants/{id}/connector): every
+    """Disconnect from HireLoop (DELETE /applicants/{id}/connector): every
     access and refresh token the student's Claude holds stops working at
     once, on every client they connected, until they connect again."""
     first, second = test_connector._Memory(), test_connector._Memory()

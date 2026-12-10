@@ -262,7 +262,7 @@ const GROUPS: { title: string; note: string; entries: Entry[] }[] = [
       {
         Icon: ArrowSquareOutIcon,
         glyph: "ArrowSquareOut",
-        meaning: "Opens outside WorkIt",
+        meaning: "Opens outside HireLoop",
         where: "Apply links",
       },
       { Icon: EyeIcon, glyph: "Eye", meaning: "View", where: "Resume pickers, Tailor" },
@@ -741,7 +741,7 @@ const BRANDS: { Icon: Glyph; name: string; where: string }[] = [
   { Icon: GmailIcon, name: "Gmail", where: "Settings' Integrations" },
   { Icon: GoogleCalendarIcon, name: "Google Calendar", where: "Settings' Integrations" },
   { Icon: ChromeIcon, name: "Chrome", where: "No screen since Auto Apply's setup row went" },
-  { Icon: ClaudeIcon, name: "Claude", where: "The connector's rows; never WorkIt's AI mark" },
+  { Icon: ClaudeIcon, name: "Claude", where: "The connector's rows; never HireLoop's AI mark" },
   { Icon: PdfIcon, name: "PDF", where: "An uploaded resume" },
 ];
 
@@ -826,7 +826,7 @@ export default function IconsPage() {
 
       <Group
         title="Brand Marks"
-        note="Other companies' marks in their own colours. Never restyled, never used as WorkIt's own glyphs."
+        note="Other companies' marks in their own colours. Never restyled, never used as HireLoop's own glyphs."
       >
         {BRANDS.map(({ Icon, name, where }) => (
           <Row key={name} name={name} role={where}>

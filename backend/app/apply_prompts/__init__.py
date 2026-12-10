@@ -1,5 +1,5 @@
 """
-WorkIt Auto Apply's prompts (KAN-723; D5 and W1's "Prompts on the server"
+HireLoop Auto Apply's prompts (KAN-723; D5 and W1's "Prompts on the server"
 in docs/desktop_application_auto_apply.md). The app sends a call's kind,
 its version and its data to POST /apply-app/ask, and the server builds the
 system prompt, the prompt and the schema here. A request never carries a

@@ -1,5 +1,5 @@
 /**
- * Whether the Inbox is shown (KAN-428). It is archived until WorkIt has a
+ * Whether the Inbox is shown (KAN-428). It is archived until HireLoop has a
  * source of emails: reading Gmail needs Google's verification and a yearly
  * CASA assessment the team cannot pay for yet (docs/email_tracker.md,
  * "Google's rules"), and without it every student saw an empty Inbox that

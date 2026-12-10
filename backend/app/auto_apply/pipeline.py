@@ -121,7 +121,7 @@ async def _matches(
     disabled: Sequence[str] | None = None,
 ) -> list[ScoredJob]:
     """get_matches and start_batch's shared reading of the matches. Never
-    one on a job system WorkIt turned off (KAN-467): `disabled`, else read."""
+    one on a job system HireLoop turned off (KAN-467): `disabled`, else read."""
     if disabled is None:
         disabled = await fetch_disabled_job_systems(db)
     scored = await fetch_recommended(
@@ -197,7 +197,7 @@ async def queue_job(
     that isn't open, or isn't on a hiring system auto apply fills
     (queue_applications saves neither), with the reason: a job board's
     posting that names no employer form (KAN-376) says so, and one on a job
-    system WorkIt turned off (KAN-467) says that.
+    system HireLoop turned off (KAN-467) says that.
     """
     disabled = await fetch_disabled_job_systems(db)
     if await queue_applications(db, applicant_id, [job_id], disabled=disabled):
@@ -207,7 +207,7 @@ async def queue_job(
     if stage is None:
         off = disabled and job_system_of(await fetch_open_form_url(db, job_id) or "")
         if off in disabled:
-            raise NotFound(f"WorkIt can't fill {JOB_SYSTEMS[off]} right now. Try this job again later.")
+            raise NotFound(f"HireLoop can't fill {JOB_SYSTEMS[off]} right now. Try this job again later.")
         apply_url = await fetch_open_apply_url(db, job_id)
         raise NotFound(refusal(apply_url) if apply_url else "That job isn't open any more.")
     return stage

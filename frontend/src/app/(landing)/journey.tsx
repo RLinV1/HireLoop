@@ -16,7 +16,7 @@ import { tourTab } from "./tour-tabs";
 /*
  * Archived (KAN-923, 2026-11-19): unmounted, kept. It walked the four
  * features a third time, after the features card and before the product
- * sections; the user had it replaced by who WorkIt is for and the problem
+ * sections; the user had it replaced by who HireLoop is for and the problem
  * (problems.tsx). To bring it back, render `<Journey />` in page.tsx.
  */
 /**

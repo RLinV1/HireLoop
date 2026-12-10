@@ -9,7 +9,7 @@ writes, in the same session: the count is one atomic upsert that goes up
 only while under the cap, so two requests at once can't both slip past it.
 It flushes, never commits: the route's own commit keeps the count and the
 row together. At the cap it raises `OverDailyCap`, which app/main.py answers
-as a 429 for every route. WorkIt's admins (WORKIT_ADMINS, by account id or
+as a 429 for every route. HireLoop's admins (HIRELOOP_ADMINS, by account id or
 profile email) are never capped: they are its developers, whose own runs
 write far more than a student's.
 """
@@ -36,9 +36,9 @@ class Capped(StrEnum):
     # The Fill engine's Rules table (KAN-756, routers/extension_rules.py): a site token, and a fetch with one.
     RULES_TOKEN = "rules_token"
     RULES_FETCH = "rules_fetch"
-    # WorkIt Auto Apply's Send report (KAN-837, routers/apply_reports.py).
+    # HireLoop Auto Apply's Send report (KAN-837, routers/apply_reports.py).
     APPLY_REPORT = "apply_report"
-    # What an application WorkIt Auto Apply filled sent (W11, routers/sent_applications.py).
+    # What an application HireLoop Auto Apply filled sent (W11, routers/sent_applications.py).
     SENT_APPLICATION = "sent_application"
 
 
@@ -55,7 +55,7 @@ REFUSALS = {
     Capped.RULES_FETCH: _OPENED,
     Capped.APPLY_REPORT: "You've sent a lot of reports today. Try again tomorrow.",
     # Never shown: the app keeps the write and sends it after the reset (apply.workit.CapReached).
-    Capped.SENT_APPLICATION: "WorkIt kept what your applications sent today. Try again tomorrow.",
+    Capped.SENT_APPLICATION: "HireLoop kept what your applications sent today. Try again tomorrow.",
 }
 
 
@@ -90,7 +90,7 @@ async def take_daily(db: AsyncSession, account_id: uuid.UUID, kind: Capped) -> N
 
 
 async def _is_admin(db: AsyncSession, account_id: uuid.UUID) -> bool:
-    """Whether the account is on WORKIT_ADMINS, by its id or its sign-in email (as deps.is_admin)."""
+    """Whether the account is on HIRELOOP_ADMINS, by its id or its sign-in email (as deps.is_admin)."""
     admins = set(get_settings().admins)
     if not admins:
         return False

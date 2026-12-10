@@ -242,7 +242,7 @@ html:has(.landing) {
 
 /*
  * The header's session swap (session-swap.tsx, KAN-743): Log in and Get
- * started, or "Open WorkIt" while <html> carries data-signed-in, which
+ * started, or "Open HireLoop" while <html> carries data-signed-in, which
  * app/layout.tsx's inline script sets before the first paint. Each pair's
  * wrapper is display: contents, so the buttons lay out as the header's
  * own children.
@@ -260,7 +260,7 @@ html:has(.landing) {
 }
 
 /*
- * The primary button (buttons.tsx, KAN-923): solid WorkIt violet, flat,
+ * The primary button (buttons.tsx, KAN-923): solid HireLoop violet, flat,
  * white label (6.26:1), a step deeper on hover, the one way a marketing
  * page asks for the main action. It was solid ink, as Calendly's navy
  * button is, until the page's other dark blocks went and the ink buttons
@@ -991,7 +991,7 @@ html[data-tab-flight="flying"] .tour-tabs {
 
 /*
  * The statement's chips (statement.tsx): each gate's mark moves while the
- * story plays, and the finale's WorkIt figure hops now and then. Transforms
+ * story plays, and the finale's HireLoop figure hops now and then. Transforms
  * and opacity on a few SVG parts; paused while the section is off screen
  * (`data-paused`) and still with reduced motion.
  */
@@ -2778,7 +2778,7 @@ html[data-tab-flight="flying"] .tour-tabs {
  *          next cell's 0.25s after it (`.pipe-anim`'s delay: the wave)
  *   1.7s   the last frame closes
  *
- * Since the cells moved under That's why WorkIt exists (2026-11-23) their
+ * Since the cells moved under That's why HireLoop exists (2026-11-23) their
  * part, from the top rule on, runs from the section's arrival and 0.4s
  * sooner (below): the top rule at 0.15s, the frames from 0.2s, the first
  * scene at 0.6s and the last frame closed at 1.28s.

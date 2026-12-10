@@ -27,7 +27,7 @@ import { delay, Panel } from "./scene-parts";
  * The six visuals at the centre of the problems hub (problems.tsx,
  * problem-hub.tsx, KAN-923): one thing a job seeker really sees at each
  * point of a search, drawn at about true size, centred on the hub's flat
- * grey stage. Mock UI of the search as it is, before WorkIt, so nothing
+ * grey stage. Mock UI of the search as it is, before HireLoop, so nothing
  * here is violet.
  *
  * **Each is the real kind of app it stands for** (the user's ask,
@@ -39,7 +39,7 @@ import { delay, Panel } from "./scene-parts";
  * two application forms with the company's logo, a blue focus ring and a
  * main button. Before, all six were one white window with three grey dots
  * and a bold title, in greys alone, and the section read as boring: the
- * rule above was drawn as "no colour" where it bans only WorkIt's violet.
+ * rule above was drawn as "no colour" where it bans only HireLoop's violet.
  * **The colours are each app's own kind** (the constants below) and the
  * hub's only colour, so the open picture is where the eye goes; the cards
  * and the band stay white, ink and grey. **No product's logo or name**: a
@@ -118,7 +118,7 @@ function Window({
 }
 
 /** The colours of the kinds of app the pictures stand for, none of them
- *  WorkIt's: a spreadsheet's green, a mail app's and a form's blue, a file
+ *  HireLoop's: a spreadsheet's green, a mail app's and a form's blue, a file
  *  list's selection, and amber for what has gone stale. **Amber means one
  *  thing in all six: this has sat too long** (an old posting, a letter
  *  with no reply), so the eye learns it once. */
@@ -195,7 +195,7 @@ function Dots({ lights, className }: { lights?: boolean; className?: string }) {
  * a tab's favicon and name alone**: the pictures name no other product (a
  * green sheet is a spreadsheet without Google's mark), but "a job site"
  * means nothing without the two every student has open. This is the
- * search before WorkIt: WorkIt reads neither site (docs/job-pipeline.md),
+ * search before HireLoop: HireLoop reads neither site (docs/job-pipeline.md),
  * and no line says it does. The roles, places and dates are made up, on
  * employers from the logo strip; `stale` marks a posting that has sat
  * open, or been posted again, for weeks.

@@ -4,14 +4,14 @@ import { SESSION_COOKIE, SIGNED_IN_HINT, signedInHint } from "@/lib/supabase/coo
 
 /**
  * GET /api/session: whether this browser holds a session cookie, for the
- * marketing header's "Open WorkIt" swap (KAN-581, `(landing)/session-swap.tsx`).
+ * marketing header's "Open HireLoop" swap (KAN-581, `(landing)/session-swap.tsx`).
  * The marketing pages are static and the sb-* cookies are httpOnly, so the
  * page cannot read them itself; it asks here after it loads.
  *
  * It checks only that an sb-*-auth-token cookie exists (chunked as `.0`,
  * `.1` when large), never its value: no Supabase call, no token in the
  * answer. src/proxy.ts runs first and clears a cookie it cannot refresh, so a
- * dead session answers false. A forged cookie gets an "Open WorkIt" link that
+ * dead session answers false. A forged cookie gets an "Open HireLoop" link that
  * /go-home sends on to sign in.
  *
  * It also writes the signed-in hint to match its answer (KAN-743,

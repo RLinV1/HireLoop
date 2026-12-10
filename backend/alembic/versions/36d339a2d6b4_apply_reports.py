@@ -1,11 +1,11 @@
-"""apply_reports: WorkIt Auto Apply's Send report (KAN-837)
+"""apply_reports: HireLoop Auto Apply's Send report (KAN-837)
 
 Revision ID: 36d339a2d6b4
 Revises: 076111eab7cb
 Create Date: 2026-11-15 16:01:39.372467
 
-One row per report a student sent from WorkIt Auto Apply's support form
-(D26): its category, their words and whether WorkIt may email them, and,
+One row per report a student sent from HireLoop Auto Apply's support form
+(D26): its category, their words and whether HireLoop may email them, and,
 when they included one Application, its Record and masked Trace
 (app/models/apply_reports.py). No retention period: the team deletes a
 report once its problem is fixed (DELETE /admin/apply-reports/{id}). A new

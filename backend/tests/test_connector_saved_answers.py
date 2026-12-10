@@ -6,7 +6,7 @@ against this run's throwaway test database (never Supabase).
 
 Reading a job's questions from its link is the Fill engine's, in the
 extension (autofiller_extension/test/write-early.spec.ts); what reaches
-WorkIt is the same PUT .../questions a tab sends, only before any tab opens.
+HireLoop is the same PUT .../questions a tab sends, only before any tab opens.
 Filling a question from a saved answer is the engine's Plan, in the
 extension, with GET .../answer-bank (pipeline.answer_bank) as its Answer bank:
 the student's whole bank (W11), which holds only answers to one-off
@@ -89,7 +89,7 @@ async def _bank(me: str, job: str) -> dict:
 
 async def _student_answers(me: str, job: str, question: dict, answer: str, own: bool = True) -> None:
     """The student's words in a batch tab's field (the extension's call on their edit): `own` when
-    they wrote into a field WorkIt didn't fill, or replaced what it filled; false for an edit of it."""
+    they wrote into a field HireLoop didn't fill, or replaced what it filled; false for an edit of it."""
     res = await _student_edits(me, job, question, answer, own)
     assert res.status_code == 200, res.text
 

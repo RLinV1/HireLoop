@@ -7,7 +7,7 @@ import { NotificationsMenu, type NotificationItem } from "./notifications-menu.t
 /**
  * The seeker bar's bell with its rows (KAN-298), one copy for the website
  * ((seeker)/seeker-notifications-bell.tsx, which reads through its server
- * actions) and WorkIt Auto Apply's window (through its bridge), KAN-944, D36.
+ * actions) and HireLoop Auto Apply's window (through its bridge), KAN-944, D36.
  *
  * Fetched on mount, not lazily on first open: the unread badge has to show
  * without the student opening the bell first, or it could never earn the

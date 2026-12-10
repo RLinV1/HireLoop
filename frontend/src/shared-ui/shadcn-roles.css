@@ -1,6 +1,6 @@
 /*
- * shadcn's role names on WorkIt's tokens, for both front ends (KAN-944, ./CLAUDE.md): the website (src/app/globals.css)
- * and WorkIt Auto Apply's window (apply-agent/window/src/theme.css) import it after ./tokens.css. The shared shadcn
+ * shadcn's role names on HireLoop's tokens, for both front ends (KAN-944, ./CLAUDE.md): the website (src/app/globals.css)
+ * and HireLoop Auto Apply's window (apply-agent/window/src/theme.css) import it after ./tokens.css. The shared shadcn
  * parts (the checkbox, the dialog, the menu, the input) draw with these names (`bg-primary`, `border-input`), so
  * without them the window drew a ticked box with no fill. Moved here whole from globals.css.
  */
@@ -9,31 +9,31 @@
  * shadcn/ui compatibility layer — added when shadcn was wired up (see docs/shadcn.md)
  *
  * shadcn components are written against a fixed vocabulary of role names
- * (--primary, --muted, --popover…) that has nothing to do with the WorkIt
+ * (--primary, --muted, --popover…) that has nothing to do with the HireLoop
  * token names above. Rather than edit every component we pull in, this block
- * aliases shadcn's names onto WorkIt's, so a stock `npx shadcn add` component
- * renders in WorkIt's palette with no per-component editing.
+ * aliases shadcn's names onto HireLoop's, so a stock `npx shadcn add` component
+ * renders in HireLoop's palette with no per-component editing.
  *
  * Two lines that `shadcn init` generates were deliberately removed:
  *
- *   --color-border: var(--border)  — WorkIt already defines --color-border
+ *   --color-border: var(--border)  — HireLoop already defines --color-border
  *     (#e3e9f0) in the @theme static block. This block is emitted later, so
  *     keeping the generated line silently repainted every existing
  *     `border-border` — the top bar, the login card, the work-history rail —
- *     in shadcn's neutral grey. Dropping it lets WorkIt's value stand, and
+ *     in shadcn's neutral grey. Dropping it lets HireLoop's value stand, and
  *     --border below points back at it so both spellings agree.
  *
  *   --font-sans: var(--font-sans)  — self-referential, and redundant with the
  *     @theme static definition that already resolves to next/font's Inter.
  *
- * Anything below whose comment says OPEN is a role WorkIt has never designed;
+ * Anything below whose comment says OPEN is a role HireLoop has never designed;
  * it holds shadcn's stock value until a designer supplies one.
  * -------------------------------------------------------------------------- */
 
 @theme inline {
   --font-heading: var(--font-sans);
 
-  /* shadcn's stock type sizes, bound to WorkIt's scale the way its colour
+  /* shadcn's stock type sizes, bound to HireLoop's scale the way its colour
    * roles are bound below. A vendored component sets its text with
    * Tailwind's stock names (`text-sm` on a menu row or a select option,
    * `text-xs` on a tooltip), and those already measured the same as
@@ -89,7 +89,7 @@
    * are deliberately not kept: the app already uses the stock scale in two
    * places written against Tailwind's values, and rebinding it silently
    * reshaped both (ui/badge.tsx's tag pill 6px -> 8px, ui/text-link.tsx's
-   * focus ring 4px -> 6px). WorkIt's own radii are --radius-control and
+   * focus ring 4px -> 6px). HireLoop's own radii are --radius-control and
    * --radius-card; stock rounded-sm/md/lg keep Tailwind's defaults, which is
    * what every existing call site was measured against. shadcn components
    * therefore round to Tailwind's scale rather than to --radius, a difference
@@ -123,7 +123,7 @@
   /* Lines and focus */
   --border: var(--color-border);
   /* shadcn's own inputs, checkboxes and the switch's off track: the edge of a
-   * control, so 3:1 on white and on the grey ground (KAN-556), as WorkIt's
+   * control, so 3:1 on white and on the grey ground (KAN-556), as HireLoop's
    * fields (ui/text-field.tsx) draw it. --color-border-subtle (1.4:1) left an
    * empty checkbox all but invisible. */
   --input: var(--color-border-control);
@@ -131,7 +131,7 @@
 
   --radius: var(--radius-card); /* 10px, same value shadcn defaults to */
 
-  /* WorkIt's one red, the Rejected chip's. This was shadcn's stock oklch red
+  /* HireLoop's one red, the Rejected chip's. This was shadcn's stock oklch red
    * while the palette had none, which left two reds side by side once
    * --color-danger arrived: audit Failed, the row menu's Close and the close
    * dialog in one, every danger pill in the other. Still unmeasured, since no

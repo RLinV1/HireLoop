@@ -43,13 +43,13 @@ ADMIN = "dev@example.com"
 
 @pytest.fixture
 async def accounts(database, monkeypatch):
-    """A student and an admin (on WORKIT_ADMINS), each with an auth.users row; `as_(email)` signs one in."""
+    """A student and an admin (on HIRELOOP_ADMINS), each with an auth.users row; `as_(email)` signs one in."""
     ids = {STUDENT: uuid.uuid4(), ADMIN: uuid.uuid4()}
     async with database() as session:
         for account_id in ids.values():
             await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": account_id})
         await session.commit()
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
 
     def as_(email: str) -> uuid.UUID:
         app.dependency_overrides[get_current_account] = lambda: AuthenticatedAccount(

@@ -85,7 +85,7 @@ async def test_a_skipped_or_needs_you_row_shows_no_date(student, database):  # n
 
 
 async def test_unsubmitted_sets_an_applied_application_back_with_no_date(student, database):  # noqa: F811
-    # The panel's "I didn't submit this" (KAN-401): a submit WorkIt marked by mistake.
+    # The panel's "I didn't submit this" (KAN-401): a submit HireLoop marked by mistake.
     # The tab was Ready (queued), as the extension says, so it goes back to queued.
     client, me = student
     job = await _seed_posting(database)

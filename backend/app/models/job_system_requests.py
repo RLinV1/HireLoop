@@ -10,7 +10,7 @@ from app.db import Base
 class Job_System_Request(Base):
     """
     One press of the extension popup's Request this job system (KAN-369), on
-    a job page WorkIt can't fill: the page's host and when. No account, link,
+    a job page HireLoop can't fill: the page's host and when. No account, link,
     page text or answer. The team counts rows by host to pick the next job
     systems to build (research: SYSTEMS-gap, proposal 7). Shape checked in
     app/schemas/job_system_requests.py.

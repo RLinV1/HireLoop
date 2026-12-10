@@ -9,7 +9,7 @@ The app sends each question as Apply reads it (a `Question`, with the Question
 type Apply matched it to), the plans as Apply checked them, and the sources
 and the posting block as text it builds. The server adds what the guides say
 of each type (company link, default length, slots) and every instruction.
-Prompts are lean: every model behind WorkIt is a hosted one (apply.adapters.lean).
+Prompts are lean: every model behind HireLoop is a hosted one (apply.adapters.lean).
 """
 
 import json
@@ -446,6 +446,6 @@ def write_v1(data: WriteData) -> Built:
 KINDS = (
     Kind("essays.plan", 1, PlanData, "large", plan),
     Kind("essays.write", 1, WriteData, "large", write_v1),
-    # 2 (2026-11-20): the flag is needs_applicant, since WorkIt Auto Apply is no one person's.
+    # 2 (2026-11-20): the flag is needs_applicant, since HireLoop Auto Apply is no one person's.
     Kind("essays.write", 2, WriteData, "large", write),
 )

@@ -45,7 +45,7 @@ SYSTEM_HOSTS = {
 
 AUTO_APPLY_HOSTS = tuple(host for hosts in SYSTEM_HOSTS.values() for host in hosts)
 
-# Each job system's name as a student knows it: the extension's "WorkIt can't
+# Each job system's name as a student knows it: the extension's "HireLoop can't
 # fill <name> right now" and the refusal of a job on a system turned off.
 JOB_SYSTEMS = {
     "greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "rippling": "Rippling",

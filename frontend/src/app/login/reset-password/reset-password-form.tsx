@@ -15,7 +15,7 @@ const INITIAL: ResetState = { sent: false, error: null };
 /**
  * The interactive half of /login/reset-password, split from page.tsx so the
  * page can export its metadata: a client page cannot, and the tab said only
- * "WorkIt". Once the link is sent the card says so in place of the form.
+ * "HireLoop". Once the link is sent the card says so in place of the form.
  */
 export function ResetPasswordForm() {
   const [state, formAction, pending] = useActionState(requestReset, INITIAL);

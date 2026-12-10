@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 /**
  * An auth form's one main button: the marketing pages' primary button
  * (`.primary-btn` in landing.css, `PrimaryButton` in buttons.tsx, which is
- * a link) as a submit. Solid WorkIt violet, flat, ending in an arrow on
+ * a link) as a submit. Solid HireLoop violet, flat, ending in an arrow on
  * the grid's square tile; on hover the arrow leaves right as a second
  * comes in from the left, and while the form's action runs the two keep
  * passing through the tile (`data-pending`, auth-card.css), so the button

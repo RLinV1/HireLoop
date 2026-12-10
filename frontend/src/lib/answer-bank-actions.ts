@@ -6,7 +6,7 @@ import { applicantCall } from "@/lib/applicant-call";
 /**
  * A student's Answer bank (W11's API, GET and PATCH
  * /applicants/{id}/answer-bank): Application Info's Answer Bank reads and
- * edits it. Only WorkIt's rule decides what enters, so a save can come back
+ * edits it. Only HireLoop's rule decides what enters, so a save can come back
  * kept out, with the rule's reason. Through applicantCall: identity from
  * the session, never an argument.
  */

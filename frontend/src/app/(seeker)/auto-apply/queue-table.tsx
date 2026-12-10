@@ -46,7 +46,7 @@ import { ALIGN, TD, TH, type ActivityItem } from "./activity-list";
 import type { QueueGroupBy } from "./queue-layout";
 import { RowMenu } from "./row-menu";
 
-/** Whether WorkIt has started an Up Next job: In Progress (opened in a
+/** Whether HireLoop has started an Up Next job: In Progress (opened in a
  *  batch tab, whether the tab is still open or not) or Queued (not yet).
  *  Two groups since 2026-10-29: a third, Incomplete, held started jobs
  *  whose tab was closed, and split one kind of job in two (it was named
@@ -536,7 +536,7 @@ function Row({
  *   the tab's state         Filling (with a spinning ring), Ready to
  *                           Submit, Needs You, Fill Failed, Submitted
  *   Tab Closed, Not         a job whose batch tab the student closed before
- *   Submitted               WorkIt saw its submit (KAN-512): amber, one item
+ *   Submitted               HireLoop saw its submit (KAN-512): amber, one item
  *   Needs You               any other started job whose tab was closed
  *   (nothing)               a queued job, whatever it holds: its group's
  *                           name says it, and its questions show once it

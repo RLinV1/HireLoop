@@ -1,5 +1,5 @@
-"""Send report's shapes (D26, KAN-837, routers/apply_reports.py): the support form a student fills in WorkIt Auto
-Apply's window (a category, their own words, whether WorkIt may email them), and, when they include one, an
+"""Send report's shapes (D26, KAN-837, routers/apply_reports.py): the support form a student fills in HireLoop Auto
+Apply's window (a category, their own words, whether HireLoop may email them), and, when they include one, an
 Application's Record and masked Trace, as the app sends them (apply-agent/src/apply/report.py)."""
 
 import base64
@@ -22,7 +22,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 
 
 class ApplyReportRequest(BaseModel):
-    """What the app sends: the form's category, the student's own words and whether WorkIt may email them, and, for
+    """What the app sends: the form's category, the student's own words and whether HireLoop may email them, and, for
     a report about one Application, the Application as its Tracker row names it, the Record's files and the masked
     Trace. A general question names no Application and carries none of them. Nothing outside these fields is
     taken."""

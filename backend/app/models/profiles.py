@@ -66,7 +66,7 @@ class Applicant_Profile(Profile):
     # The Fill engine's own profile and policies for this
     # student (models/CLAUDE.md, "The Fill engine's profile"): what a student
     # brings from Apply (scripts/import_apply_profile.py). The extension lays
-    # WorkIt's own fields over them; each is an object, '{}' when unset.
+    # HireLoop's own fields over them; each is an object, '{}' when unset.
     fill_profile: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     fill_policies: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     # KAN-298: opt-in, off until the student turns it on in Settings — a

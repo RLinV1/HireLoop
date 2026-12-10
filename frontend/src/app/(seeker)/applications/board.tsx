@@ -29,7 +29,7 @@ import { Reflow } from "@/components/reflow";
  *
  * Adapted rather than copied, for the same reason as the grid: the source is
  * monochrome with a black primary button and red/amber/blue priority dots, and
- * WorkIt has a palette of its own. Structure is what carries over — a panelled
+ * HireLoop has a palette of its own. Structure is what carries over — a panelled
  * column, a card of company + title, and a ruled footer of small facts,
  * which is where the match sits. The design's footer counts (attachments,
  * comments) were dropped as noise the card did not need.

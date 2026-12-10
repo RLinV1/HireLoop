@@ -36,7 +36,7 @@ the student would work, street address and postal code, languages, and the
 screener facts. A screener fact is always the student's own answer, never a
 default: an empty list ("relatives_at": []) is their "none", unlike None.
 Then age 18 or over, pay (an expected hourly figure and whether a posting's
-stated range is fine: the student's own, never a WorkIt default), the EEO
+stated range is fine: the student's own, never a HireLoop default), the EEO
 extras (sexual orientation, transgender, pronouns, communities, each with a
 decline answer; communities [] is "none of these", ["declined"] a decline),
 the kinds of work they want (role interests), an X profile link and the

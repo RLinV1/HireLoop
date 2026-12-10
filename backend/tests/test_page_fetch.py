@@ -1,7 +1,7 @@
 """
 The page fetcher behind the company-brief check (KAN-382): it reads web
 pages a student's Claude names, so it must never reach an address inside
-WorkIt's network, a host the brief may not cite, or more than a page's
+HireLoop's network, a host the brief may not cite, or more than a page's
 worth of bytes. A fake resolver and transport stand in for DNS and the web.
 """
 

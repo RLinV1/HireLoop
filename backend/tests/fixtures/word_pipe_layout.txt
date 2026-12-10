@@ -23,7 +23,7 @@ Stony Brook, NY | Aug 2024 – Present
 • Cultivated an inclusive, supportive, and safe residential community for 30+ students through mentorship, conflict mediation, hall engagement initiatives, and collaboration with campus resources.
 • Handled and mediated 5 roommate conflicts to ensure the inclusivity inside dorm building
 Projects
-WorkIt | Full Stack Recruiting Platform (Next.js, Python, FastAPI, Supabase, SQLAlchemy, Alembic)  Aug 2026–Present
+HireLoop | Full Stack Recruiting Platform (Next.js, Python, FastAPI, Supabase, SQLAlchemy, Alembic)  Aug 2026–Present
 • Designed backend architecture, relational database schemas, and FastAPI endpoints for a full-stack recruiting platform supporting applicant and recruiter workflows.
 • Engineered an end-to-end resume-processing pipeline integrating Supabase Storage, PDF/DOCX validation, text extraction, and structured JSON parsing.
 • Connected frontend workflows to authenticated backend services using JWT validation and asynchronous execution to prevent blocking operations from stalling the server.

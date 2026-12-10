@@ -107,7 +107,7 @@ async def queue_applications(
 
 
 async def fetch_disabled_job_systems(db: AsyncSession) -> list[str]:
-    """The job systems WorkIt has turned off (KAN-467), by the engine's id, in order."""
+    """The job systems HireLoop has turned off (KAN-467), by the engine's id, in order."""
     return list(await db.scalars(select(Disabled_Job_System.job_system).order_by(Disabled_Job_System.job_system)))
 
 
@@ -758,7 +758,7 @@ async def save_own_written(
 ) -> None:
     """The student's answer to their application's question `name`
     (KAN-379), over whatever was saved: `own` for their own words, false for
-    their edit of an answer WorkIt filled (still that answer's). A question
+    their edit of an answer HireLoop filled (still that answer's). A question
     the tab never sent (a field a saved answer filled) is kept too, so later
     forms reuse it. Flushes; the caller commits."""
     row = insert(Written_Answer).values(
@@ -779,7 +779,7 @@ async def drop_own_written(
 ) -> None:
     """Takes back the student's own answer to their application's question
     `name` (KAN-369, the guess card's Undo). One the tab never sent (a field
-    WorkIt guessed or a saved answer filled) goes; a question the tab sent
+    HireLoop guessed or a saved answer filled) goes; a question the tab sent
     stays, unanswered, for their Claude to write. `own_only` (the Undo)
     never touches their Claude's answer; without it any saved answer goes,
     one pasted with Check and Save or their Claude's (the Written Answers
@@ -829,7 +829,7 @@ async def fetch_form_companies(
 
 
 async def fetch_company_names(db: AsyncSession) -> list[str]:
-    """Every company WorkIt knows by name: its job postings' and its
+    """Every company HireLoop knows by name: its job postings' and its
     company profiles', each once. Not an added job's: one student typed
     that name (KAN-515, ADR 0008), and this list feeds every student's
     essay check."""
@@ -851,7 +851,7 @@ class SavedAnswer:
     company: str | None
     # the student's own words, not their Claude's (KAN-379)
     own: bool = False
-    # an option (or options) picked, not words: WorkIt's writing checks don't apply
+    # an option (or options) picked, not words: HireLoop's writing checks don't apply
     choice: bool = False
     # when it was saved (an application's) or last changed in Apply (a brought one); None when unknown
     at: datetime.datetime | None = None
@@ -898,7 +898,7 @@ async def is_one_off(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUI
 
 async def fetch_one_off_answers(db: AsyncSession, applicant_id: uuid.UUID) -> list[SavedAnswer]:
     """Every answer saved to a one-off question on the applicant's
-    applications (one_off), with its posting's company: what WorkIt held
+    applications (one_off), with its posting's company: what HireLoop held
     for the Answer bank before it had one. The student's own first, then
     newest first."""
     rows = await db.execute(

@@ -116,13 +116,13 @@ TABLE = {
 
 @pytest.fixture
 async def accounts(database, monkeypatch):
-    """A student and an admin (on WORKIT_ADMINS) with auth.users rows; `as_(i)` signs one in (0 student, 1 admin)."""
+    """A student and an admin (on HIRELOOP_ADMINS) with auth.users rows; `as_(i)` signs one in (0 student, 1 admin)."""
     ids = [uuid.uuid4(), uuid.uuid4()]
     async with database() as session:
         for account_id in ids:
             await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": account_id})
         await session.commit()
-    monkeypatch.setattr(get_settings(), "workit_admins", ADMIN)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     monkeypatch.setattr(rules_table, "_table", TABLE)
 
     def as_(i: int) -> uuid.UUID:

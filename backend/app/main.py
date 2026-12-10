@@ -75,7 +75,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="WorkIt",
+    title="HireLoop",
     lifespan=lifespan,
 )
 
@@ -106,7 +106,7 @@ async def extension_version(request: Request, call_next):
     if version is not None and floor is not None and version < floor:
         return JSONResponse(
             status_code=426,
-            content={"detail": {"message": "Please update WorkIt.", "min_version": minimum}},
+            content={"detail": {"message": "Please update HireLoop.", "min_version": minimum}},
         )
     return await call_next(request)
 
@@ -196,8 +196,8 @@ async def health() -> dict[str, str | float]:
     Answers with this container's own clock (`server_time`, Unix seconds to
     the millisecond), so its gap from real time can be measured
     (`app.scripts.clock_check`): the clock token checks read is the
-    container's, and the `Date` header of a reply through Cloudflare is the
-    edge's. On 2026-12-04 every new Google sign-in answered 401, most likely
+    container's, and the `Date` header of a reply through a proxy is the
+    proxy's. On 2026-12-04 every new Google sign-in answered 401, most likely
     because this clock ran behind Supabase's, and nothing showed it (KAN-1019,
     `app/security.py`; KAN-1027). A time is no secret: any HTTP server sends one.
     '''
@@ -214,7 +214,7 @@ async def health_db(timing: bool = False) -> JSONResponse:
     try:
         # Splits the wait, timed in-process: "first" includes taking (or
         # opening) a connection, "again" is one round trip on it. A header
-        # would not do: Cloudflare drops Server-Timing on api.workitjobs.ai
+        # would not do: a proxy may drop Server-Timing
         start = time.perf_counter()
         async with get_sessionmaker()() as session:
             await session.execute(text("select 1"))

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 import { TabLabel, tabClasses } from "../../shared-ui/tabs.tsx";
 
-// The shared tabs (KAN-944, ../../shared-ui/tabs.tsx, which WorkIt Auto Apply's window draws too), and here
+// The shared tabs (KAN-944, ../../shared-ui/tabs.tsx, which HireLoop Auto Apply's window draws too), and here
 // its Next.js link: a shared part takes nothing of Next's (../../shared-ui/CLAUDE.md).
 export * from "../../shared-ui/tabs.tsx";
 

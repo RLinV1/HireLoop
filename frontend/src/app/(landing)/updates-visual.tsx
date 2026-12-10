@@ -307,7 +307,7 @@ function ViewedUpdate() {
         </span>
       </div>
       {/* The notification's own words: "Your resume was opened … by the
-          recruiting team, just now" claimed WorkIt sees a recruiter open a
+          recruiting team, just now" claimed HireLoop sees a recruiter open a
           file, which nothing in it does. */}
       <div className="min-w-0">
         <p className="text-ink text-[15px] font-semibold">

@@ -52,7 +52,7 @@ os.environ["CONNECTOR_LEGACY_TOOLS"] = "true"
 # are self-host ones: localhost and no email), so the email tests check the
 # behavior with these set.
 os.environ["WEB_URL"] = "https://workitjobs.ai"
-os.environ["SES_FROM_EMAIL"] = "WorkIt <alerts@workitjobs.ai>"
+os.environ["SES_FROM_EMAIL"] = "HireLoop <alerts@workitjobs.ai>"
 
 
 def _dsn(url) -> str:

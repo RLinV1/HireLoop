@@ -20,11 +20,11 @@ import { AppWindowScene, EssayScene, FillingScene, QuestionScene, SubmitScene } 
 
 export const metadata: Metadata = {
   title: "Desktop App",
-  description: "Download WorkIt Auto Apply, the desktop app that fills out your Auto Apply queue.",
+  description: "Download HireLoop Auto Apply, the desktop app that fills out your Auto Apply queue.",
 };
 
 /**
- * Where `WorkIt Auto Apply.dmg` downloads from: the newest build on
+ * Where `HireLoop Auto Apply.dmg` downloads from: the newest build on
  * Cloudflare R2, which each run of .github/workflows/publish-app.yml
  * replaces with a signed, notarized DMG (W8 of
  * docs/desktop_application_auto_apply.md). R2 sends it as an attachment
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
  * `download` on another site's link. Null turns the button off: it is drawn
  * but cannot be pressed, and the line under it says the download is coming.
  * Self-host: set by NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL (build time), unset by
- * default so nothing downloads from WorkIt's servers; upstream's was
+ * default so nothing downloads from HireLoop's servers; upstream's was
  * https://downloads.workitjobs.ai/WorkIt-Auto-Apply.dmg.
  */
 const DOWNLOAD_URL: string | null = process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL || null;
@@ -46,12 +46,12 @@ const NEEDS: { Icon: ComponentType<{ className?: string }>; text: string }[] = [
 ];
 
 /** The four moments of a run, in the order a run goes. The essays are
- *  written by the models behind WorkIt's Model route (D5 of the design doc),
+ *  written by the models behind HireLoop's Model route (D5 of the design doc),
  *  from the student's own experiences, in their voice. */
 const MOMENTS: { title: string; body: string; scene: ReactNode }[] = [
   {
     title: "It Fills Out Each Form",
-    body: "Each job opens in its own Chrome window, and the app fills out the form from your WorkIt profile and resume.",
+    body: "Each job opens in its own Chrome window, and the app fills out the form from your HireLoop profile and resume.",
     scene: <FillingScene />,
   },
   {
@@ -73,7 +73,7 @@ const MOMENTS: { title: string; body: string; scene: ReactNode }[] = [
 
 /**
  * /auto-apply/desktop, Auto Apply's Desktop App tab: the page that
- * promotes WorkIt Auto Apply, the desktop app (KAN-723), and where a
+ * promotes HireLoop Auto Apply, the desktop app (KAN-723), and where a
  * student downloads it (W8's download page, KAN-835). The frame and the
  * tabs over it are ../layout.tsx's.
  *
@@ -163,7 +163,7 @@ export default async function AutoApplyDesktopPage() {
           <p className="text-body text-ink-meta mt-6">
             On Windows or an Intel Mac?{" "}
             <TextLink href={EXTENSION_INSTALL_URL} target="_blank" rel="noreferrer">
-              Use the WorkIt extension for Chrome
+              Use the HireLoop extension for Chrome
             </TextLink>
             .
           </p>
@@ -196,7 +196,7 @@ export default async function AutoApplyDesktopPage() {
       {/* Setup, in one line: the app walks the student through each step
           on its first run, so the page does not draw them. */}
       <p className="text-body text-ink-meta">
-        Setup takes a few minutes. Open the download, connect your WorkIt account and add the
+        Setup takes a few minutes. Open the download, connect your HireLoop account and add the
         app&apos;s Chrome extension. The app guides you through each step, then shows your Auto
         Apply queue.
       </p>

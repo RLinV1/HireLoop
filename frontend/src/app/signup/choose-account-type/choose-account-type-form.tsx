@@ -21,7 +21,7 @@ const FORM_ID = "choose-account-type";
 /**
  * What /auth/callback sends a Google/LinkedIn sign-in to the first time: the
  * identity provider gave us an email and a name, but not which side of
- * WorkIt this person is on. Same switcher as /login and /signup; Company
+ * HireLoop this person is on. Same switcher as /login and /signup; Company
  * additionally collects CompanyFields, since there's no password-signup form
  * here for those fields to already live on.
  */

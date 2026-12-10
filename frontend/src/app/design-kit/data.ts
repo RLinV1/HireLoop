@@ -31,7 +31,7 @@ export const SECTIONS = {
   shape: {
     slug: "shape",
     title: "Shape and Elevation",
-    note: "Three radii, three shadows and two content widths. WorkIt's own; stock Tailwind's rounded-sm/md/lg keep their default values, which is what existing call sites were measured against.",
+    note: "Three radii, three shadows and two content widths. HireLoop's own; stock Tailwind's rounded-sm/md/lg keep their default values, which is what existing call sites were measured against.",
   },
   motion: {
     slug: "motion",
@@ -66,7 +66,7 @@ export const SECTIONS = {
   vendored: {
     slug: "vendored",
     title: "Vendored",
-    note: "Pulled in with `npx shadcn add` and not restyled. They look like WorkIt because globals.css maps shadcn's colour roles and stock text sizes onto WorkIt's tokens, and because they compose against the same Button as everything above.",
+    note: "Pulled in with `npx shadcn add` and not restyled. They look like HireLoop because globals.css maps shadcn's colour roles and stock text sizes onto HireLoop's tokens, and because they compose against the same Button as everything above.",
   },
 } as const;
 
@@ -266,7 +266,7 @@ export const COLOR_GROUPS: ColorGroup[] = [
   },
   {
     title: "shadcn Roles",
-    note: "Aliases, not new colours. Every one points at a token above, which is why a stock shadcn component renders in WorkIt's palette with no editing. --destructive was the exception, shadcn's stock red, until it was pointed at --color-danger so a destructive action and a Rejected pill are one red. The chart ramp used to be a second exception and is now its own group above.",
+    note: "Aliases, not new colours. Every one points at a token above, which is why a stock shadcn component renders in HireLoop's palette with no editing. --destructive was the exception, shadcn's stock red, until it was pointed at --color-danger so a destructive action and a Rejected pill are one red. The chart ramp used to be a second exception and is now its own group above.",
     tokens: [
       { token: "--primary", role: "→ --color-brand" },
       { token: "--primary-foreground", role: "→ --color-on-brand" },
@@ -550,7 +550,7 @@ export const WEIGHTS: { token: string; cls: string; role: string }[] = [
 
 /**
  * The stock Tailwind sizes shadcn's components are written in, and what each
- * resolves to here. globals.css binds the first two to WorkIt's tokens, so a
+ * resolves to here. globals.css binds the first two to HireLoop's tokens, so a
  * vendored menu row is --text-body by construction rather than by luck.
  */
 export const SHADCN_SIZES: { token: string; cls: string; role: string }[] = [
@@ -805,7 +805,7 @@ export const CHIP_VARIANTS = [
   {
     variant: "suggestion",
     pressed: undefined,
-    note: "An answer offered: WorkIt's replies, a skill to add",
+    note: "An answer offered: HireLoop's replies, a skill to add",
   },
   { variant: "primary", pressed: undefined, note: "The one suggestion most people take: Use This" },
 ] as const;

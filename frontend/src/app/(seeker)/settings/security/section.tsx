@@ -34,7 +34,7 @@ const PROVIDERS: {
  * last method. The notice at the top (./notice) is what the auth callback
  * brings back from a link or a confirm email.
  *
- * Only signing in to WorkIt lives here (KAN-571): Claude moved to
+ * Only signing in to HireLoop lives here (KAN-571): Claude moved to
  * Integrations (../integrations/section.tsx), and Workday Sign-Up, a login
  * the autofiller uses, to Application Info. Sign Out is a line and its
  * button, with no heading that says "Sign Out" twice.

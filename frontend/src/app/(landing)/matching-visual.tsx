@@ -13,7 +13,7 @@ import { GLIDE, Story, type StoryScene } from "./story";
 
 /**
  * The Matching stop, told as the app scores (backend matching/scoring.py):
- * WorkIt reads the student's experience bank into a profile, reads each
+ * HireLoop reads the student's experience bank into a profile, reads each
  * job posting for what the student has, scores each one with the four
  * things it weighs, and sorts them into Best Match order. The student is
  * the Resumes stop's Alex Morgan, so the two stops read as one pipeline.
@@ -22,7 +22,7 @@ import { GLIDE, Story, type StoryScene } from "./story";
  */
 
 const SCENES = [
-  { id: "read", caption: "WorkIt reads your experience bank", hold: 3200 },
+  { id: "read", caption: "HireLoop reads your experience bank", hold: 3200 },
   {
     id: "scan",
 

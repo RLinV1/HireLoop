@@ -35,20 +35,20 @@ import {
 export const metadata: Metadata = {
   title: "Download",
   description: DESKTOP_DOWNLOAD_URL
-    ? "Download WorkIt Auto Apply for Mac. It fills out the jobs in your Auto Apply queue in its own Chrome windows, and you press Submit on each one."
-    : "WorkIt Auto Apply for Mac is coming soon. It will fill out the jobs in your Auto Apply queue in its own Chrome windows, and you press Submit on each one.",
+    ? "Download HireLoop Auto Apply for Mac. It fills out the jobs in your Auto Apply queue in its own Chrome windows, and you press Submit on each one."
+    : "HireLoop Auto Apply for Mac is coming soon. It will fill out the jobs in your Auto Apply queue in its own Chrome windows, and you press Submit on each one.",
   alternates: { canonical: "/download" },
 };
 
 const AUTO_APPLY = FEATURES["auto-apply"];
 
 /** The four moments of a run, in the order a run goes. The essays are
- *  written by the models behind WorkIt's Model route (D5 of the design
+ *  written by the models behind HireLoop's Model route (D5 of the design
  *  doc), from the student's own experiences, in their voice. */
 const MOMENTS: { title: string; body: string; scene: ReactNode }[] = [
   {
     title: "It fills out each form",
-    body: "Each job opens in its own Chrome window, and the app fills out the form from your WorkIt profile and resume.",
+    body: "Each job opens in its own Chrome window, and the app fills out the form from your HireLoop profile and resume.",
     scene: <FillingScene />,
   },
   {
@@ -63,7 +63,7 @@ const MOMENTS: { title: string; body: string; scene: ReactNode }[] = [
   },
   {
     title: "You press Submit",
-    body: "Each form stops on its last page. You look it over and press Submit. WorkIt never submits for you.",
+    body: "Each form stops on its last page. You look it over and press Submit. HireLoop never submits for you.",
     scene: <SubmitScene />,
   },
 ];
@@ -71,11 +71,11 @@ const MOMENTS: { title: string; body: string; scene: ReactNode }[] = [
 /** The two ways to auto apply (section 1.1 of the design doc). */
 const WAYS = [
   {
-    name: "WorkIt Auto Apply for Mac",
+    name: "HireLoop Auto Apply for Mac",
     body: "Fills several applications at once, each in its own Chrome window, in the background. You check them all in one window and press Submit on each.",
   },
   {
-    name: "WorkIt for Chrome",
+    name: "HireLoop for Chrome",
     body: "Fills applications in your own Chrome, in tabs you open and check one at a time. Works on any computer with Chrome.",
   },
 ];
@@ -85,7 +85,7 @@ const WAYS = [
 const NOT_YET = {
   question: "When can I download it?",
   answer:
-    "The Mac app is not out yet. Until it is, WorkIt for Chrome fills applications in your own Chrome, and everything you set up on WorkIt carries over to the app.",
+    "The Mac app is not out yet. Until it is, HireLoop for Chrome fills applications in your own Chrome, and everything you set up on HireLoop carries over to the app.",
 };
 
 const FAQS = [
@@ -97,26 +97,26 @@ const FAQS = [
   {
     question: "Which Macs does it run on?",
     answer:
-      "Apple Silicon Macs (M1 and later) with macOS 13 or later, with Google Chrome installed. On Windows or an Intel Mac, use WorkIt for Chrome.",
+      "Apple Silicon Macs (M1 and later) with macOS 13 or later, with Google Chrome installed. On Windows or an Intel Mac, use HireLoop for Chrome.",
   },
   {
     question: "What does it cost?",
     answer: "Nothing during the beta. The app shows a daily usage limit, which resets each day.",
   },
   {
-    question: "What do I need on WorkIt first?",
+    question: "What do I need on HireLoop first?",
     answer:
-      "A WorkIt account, your Application Info filled in, and jobs in your Auto Apply queue. The app reads them when you sign in, and walks you through the rest the first time you open it.",
+      "A HireLoop account, your Application Info filled in, and jobs in your Auto Apply queue. The app reads them when you sign in, and walks you through the rest the first time you open it.",
   },
 ];
 
 /**
- * /download — the public page that offers WorkIt Auto Apply, the Mac app
+ * /download — the public page that offers HireLoop Auto Apply, the Mac app
  * (KAN-922, after claude.com's and chatgpt.com's): the header's Download
  * link and the home hero's Download for Mac lead here. Top to bottom: the
  * hero with Download for Mac and the app's window, what a run does, the
  * two ways to auto apply (the app and the Chrome extension), the FAQ and
- * the sign-up, since the app works only with a WorkIt account.
+ * the sign-up, since the app works only with a HireLoop account.
  *
  * It is public with or without a build (the user's call, 2026-11-19; it was
  * a 404 until W8 publishes the DMG). While `DESKTOP_DOWNLOAD_URL` is null
@@ -125,7 +125,7 @@ const FAQS = [
  * Coming soon, and the FAQ opens on when the app comes. Setting the
  * address turns every one of them into Download for Mac, with no other
  * change. Its copy follows what the app does (section 3 of
- * docs/desktop_application_auto_apply.md), so it never says WorkIt
+ * docs/desktop_application_auto_apply.md), so it never says HireLoop
  * applies or submits. The drawings are the signed-in page's
  * (components/auto-apply-desktop/), on Auto Apply's green ground.
  *
@@ -147,7 +147,7 @@ export default function DownloadPage() {
           <div className={cn(CONTAINER, "pt-16 text-center sm:pt-20 lg:pt-24")}>
             <p className={cn(HERO_PILL, "py-1 pl-1")}>
               <FeatureIcon feature={AUTO_APPLY} />
-              WorkIt Auto Apply for Mac
+              HireLoop Auto Apply for Mac
               {!download && <SoonChip />}
             </p>
             <h1 className={cn(TYPE.display, "text-ink mx-auto mt-6 max-w-4xl text-balance")}>
@@ -244,8 +244,8 @@ export default function DownloadPage() {
       </section>
 
       <ClosingCta
-        title="Set up WorkIt first"
-        subtitle="The app fills each form from your WorkIt profile and works through your Auto Apply queue. Sign up free to start."
+        title="Set up HireLoop first"
+        subtitle="The app fills each form from your HireLoop profile and works through your Auto Apply queue. Sign up free to start."
         background={ground}
       />
     </main>

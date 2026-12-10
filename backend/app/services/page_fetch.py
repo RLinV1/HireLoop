@@ -1,6 +1,6 @@
 """
 Reads one web page's text for the company-brief check (KAN-382), where the
-URL comes from a student's Claude, so from outside WorkIt. The fetcher
+URL comes from a student's Claude, so from outside HireLoop. The fetcher
 holds the line against server-side request forgery:
 
 - http or https only, the default port only, no user:password in the URL;
@@ -75,7 +75,7 @@ async def _checked(url: httpx.URL, allowed: Callable[[str], bool], resolve: Reso
     except OSError as exc:
         raise Unreadable(f"{host} does not resolve.") from exc
     if not addresses or not all(_public(a) for a in addresses):
-        raise Unreadable(f"{host} resolves to an address WorkIt never reads.")
+        raise Unreadable(f"{host} resolves to an address HireLoop never reads.")
     return url.copy_with(host=addresses[0].split("%", 1)[0]), host
 
 

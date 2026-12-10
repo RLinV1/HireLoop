@@ -6,7 +6,7 @@ import { needsRotation } from "@/lib/session-refresh";
 
 /**
  * GET /api/session/refresh: rotates the signed-in session's tokens and sets
- * the new cookie, for the WorkIt extension (KAN-465). The extension reads
+ * the new cookie, for the HireLoop extension (KAN-465). The extension reads
  * the session from this site's sb-* cookie and must never refresh it
  * itself: Supabase rotates the refresh token on each use, and two parties
  * refreshing would race (autofiller_extension/CLAUDE.md's Auth section).

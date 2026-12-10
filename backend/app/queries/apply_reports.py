@@ -1,6 +1,6 @@
 """
 apply_reports' queries, behind routers/apply_reports.py and routers/apply_app.py: store one report a student
-sent from WorkIt Auto Apply (models/apply_reports.py), and the admins' list, read and delete (D26, KAN-837).
+sent from HireLoop Auto Apply (models/apply_reports.py), and the admins' list, read and delete (D26, KAN-837).
 """
 
 import uuid

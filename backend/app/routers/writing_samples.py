@@ -29,9 +29,9 @@ writing, from which their Claude builds a style card through the connector
 Every change to the samples deletes the style card, so the card always
 describes the samples the student has now; their Claude builds a new one
 the next time it writes. The card goes into every answer their Claude
-writes and every essay WorkIt Auto Apply writes (W11), which is why the
+writes and every essay HireLoop Auto Apply writes (W11), which is why the
 student can read and change it on Application Info. Samples go to no
-model of WorkIt's but WorkIt Auto Apply's essays, with the student's
+model of HireLoop's but HireLoop Auto Apply's essays, with the student's
 identity masked.
 """
 

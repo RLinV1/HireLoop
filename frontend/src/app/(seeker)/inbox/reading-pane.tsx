@@ -41,7 +41,7 @@ import { PickApplication } from "../applications/pick-application";
  * interview's or a due date, is in the banner and on Add to Calendar.
  *
  * Emails that change no stage were filed onto their job when they arrived
- * (backend `needs_review`), so most emails ask nothing. WorkIt keeps no
+ * (backend `needs_review`), so most emails ask nothing. HireLoop keeps no
  * email bodies (docs/email_tracker.md): the text is what the tracker kept,
  * and Reply opens Gmail on a search for the subject until the message id is
  * kept (build step 3).
@@ -70,7 +70,7 @@ export function ReadingPane({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {/* Both worded, not icons (KAN-427): an arrow out of a box said
-              "opens another site" for a page in WorkIt, and a bare calendar
+              "opens another site" for a page in HireLoop, and a bare calendar
               glyph left Add to Calendar to a hover. Each keeps a glyph
               before its word, the pair drawn alike: View Application the
               Applications Tracker's own ListChecks (../seeker-sidebar.tsx). */}
@@ -349,14 +349,14 @@ function IconLink({
 }
 
 /** Gmail, searching for the email's subject: until Gmail is connected
- *  WorkIt has no message id, and the search finds the message in one
+ *  HireLoop has no message id, and the search finds the message in one
  *  click in whichever Gmail account is signed in. */
 function gmailSearch(subject: string) {
   return `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`subject:"${subject}"`)}`;
 }
 
 /** Google Calendar's own new-event page, filled in from the email: an hour
- *  at its time, or the whole day for a due date. Nothing of WorkIt's signs
+ *  at its time, or the whole day for a due date. Nothing of HireLoop's signs
  *  in; the student saves it in their own calendar. */
 function calendarLink(email: Email, job: EmailJob) {
   const stamp = (date: Date) =>
@@ -378,7 +378,7 @@ function calendarLink(email: Email, job: EmailJob) {
     action: "TEMPLATE",
     text: `${email.title} · ${job.company}`,
     dates,
-    details: `${job.role} at ${job.company}. Added from WorkIt.`,
+    details: `${job.role} at ${job.company}. Added from HireLoop.`,
   });
   return `https://calendar.google.com/calendar/render?${params}`;
 }

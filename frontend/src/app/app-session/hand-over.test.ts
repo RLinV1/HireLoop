@@ -71,7 +71,7 @@ test("the page runs only for a load no page started", () => {
     true,
   );
   assert.equal(loadNoPageStarted(headers({})), true);
-  // A link or script on another site, on WorkIt itself, or a frame.
+  // A link or script on another site, on HireLoop itself, or a frame.
   assert.equal(loadNoPageStarted(headers({ "sec-fetch-site": "cross-site" })), false);
   assert.equal(loadNoPageStarted(headers({ "sec-fetch-site": "same-origin" })), false);
   assert.equal(loadNoPageStarted(headers({ "sec-fetch-site": "same-site" })), false);

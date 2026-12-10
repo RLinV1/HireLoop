@@ -4,7 +4,7 @@ Revision ID: a7c3e9d1f467
 Revises: d9b579e66623
 Create Date: 2026-10-31 18:00:00.000000
 
-One row per job system WorkIt has turned off, by the Fill engine's id
+One row per job system HireLoop has turned off, by the Fill engine's id
 ("workday"). The extension reads the list (GET /extension/config) and stops
 filling those job systems, and the queue stops taking their postings, with
 no Store release. A new table, so old code ignores it and it is safe to

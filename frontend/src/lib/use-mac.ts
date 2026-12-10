@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Whether this browser runs on a Mac, for the offers of WorkIt Auto Apply
+ * Whether this browser runs on a Mac, for the offers of HireLoop Auto Apply
  * (lib/auto-apply-desktop.ts), which only a Mac can run. False on the server
  * and in the first render, so hydration matches, then the browser's answer.
  * An iPad asking for the desktop site reports a Mac, so a touch screen is

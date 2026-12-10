@@ -23,7 +23,7 @@ import { SeenNow } from "./seen-now";
 export const metadata: Metadata = {
   title: "Written Answers",
   description:
-    "Answer the written questions the forms the WorkIt Chrome extension fills ask, in your own words or pasted.",
+    "Answer the written questions the forms the HireLoop Chrome extension fills ask, in your own words or pasted.",
 };
 
 /**
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
  *
  * ONE SAVE FOR BOTH. An answer saved here goes through the API's own save
  * for the connector (backend/app/routers/pasted_answers.py, which calls
- * `pipeline.save_answers`), so WorkIt's checks run on it exactly as on
+ * `pipeline.save_answers`), so HireLoop's checks run on it exactly as on
  * Claude's, and the open tab fills it on its next poll. Nothing here talks
  * to the extension.
  *
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
  *
  * WRITE WITH CLAUDE (../write-with-claude.tsx), beside the heading while
  * any question waits, starts the student's own Claude on them instead.
- * While their Claude has no WorkIt connector (GET .../connector) it is
+ * While their Claude has no HireLoop connector (GET .../connector) it is
  * Connect Claude: this is where the optional Claude step lives, since
  * Auto Apply's notice asks only for the extension (../extension-notice.tsx).
  *
@@ -79,7 +79,7 @@ export const metadata: Metadata = {
  * ../info/written-answers-link.tsx), so Your Answers and their Remove are
  * never out of reach, the gap KAN-822 first closed.
  *
- * THE CHROME EXTENSION'S ANSWERS. The line under Back says so: WorkIt Auto
+ * THE CHROME EXTENSION'S ANSWERS. The line under Back says so: HireLoop Auto
  * Apply keeps its own answers on each application's page (What You Sent),
  * and without the line a student with both read this as every answer.
  */
@@ -104,18 +104,18 @@ export default async function WrittenAnswersPage() {
         />
         {postings &&
           postings.length > 0 &&
-          // Connect first while their Claude has no WorkIt connector; a failed read shows Write with Claude.
+          // Connect first while their Claude has no HireLoop connector; a failed read shows Write with Claude.
           (claude.added === false ? (
             <ConnectClaude link={claudeConnectorLink()} className="shrink-0" />
           ) : (
             <WriteWithClaude className="shrink-0" />
           ))}
       </div>
-      {/* Whose answers these are (2026-11-27): the Chrome extension's forms'. WorkIt Auto Apply keeps its own on each
+      {/* Whose answers these are (2026-11-27): the Chrome extension's forms'. HireLoop Auto Apply keeps its own on each
           application's page (What You Sent), and a student with both read the two as one list. */}
       <p className="text-note text-ink-meta mt-3 flex items-center gap-1.5">
         <PuzzlePieceIcon aria-hidden className="size-4 shrink-0" />
-        For the forms the WorkIt Chrome extension fills. WorkIt Auto Apply keeps its answers on each
+        For the forms the HireLoop Chrome extension fills. HireLoop Auto Apply keeps its answers on each
         application&apos;s page.
       </p>
 

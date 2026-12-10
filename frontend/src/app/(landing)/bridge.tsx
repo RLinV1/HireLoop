@@ -32,7 +32,7 @@ import { TOUR_TABS, type TourTab } from "./tour-tabs";
  * rise out of the city) through a pinned stretch: a flood of job postings
  * rises, the ones that will not fit floating while they rest
  * ("Thousands of internships open every season"), the few that fit are
- * kept and sorted ("WorkIt finds the ones that fit you"), they stack into
+ * kept and sorted ("HireLoop finds the ones that fit you"), they stack into
  * one with the four steps under it ("Then it helps with every step after
  * that"), and as the tour comes up its tabs fly in from those four steps
  * (`useTabFlight`). Below lg, and with reduced motion, it is a still version
@@ -106,7 +106,7 @@ const CUES: Cue[] = [
 /** One line at a time: each is gone before the next comes in. */
 const LINES: { text: string; at: [number, number, number, number] }[] = [
   { text: "Thousands of internships open every season.", at: [0.1, 0.16, 0.42, 0.45] },
-  { text: "WorkIt finds the ones that fit you.", at: [0.45, 0.49, 0.61, 0.64] },
+  { text: "HireLoop finds the ones that fit you.", at: [0.45, 0.49, 0.61, 0.64] },
   // Every range stays inside 0 to 1: motion hands scroll-linked opacity to
   // the browser's own animations, which refuse a keyframe offset past 1
   // ("Offsets must be null or in the range [0,1]"), and the page crashed.

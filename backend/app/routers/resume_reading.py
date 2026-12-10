@@ -23,7 +23,7 @@ GET /admin/resume-reading  ?days=1..90 (default 14)
     the reader, the model, the reason, the seconds, the entries and skills
     found, and the tokens.
     Counts, times and account ids only: the log holds no resume text.
-    Admins only (WORKIT_ADMINS, 403 to anyone else), as /admin/fill-health.
+    Admins only (HIRELOOP_ADMINS, 403 to anyone else), as /admin/fill-health.
 """
 
 import datetime

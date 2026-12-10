@@ -29,9 +29,6 @@ coverage/
 .next/
 out/
 
-# OpenNext and Wrangler build output (frontend/, KAN-294). Unanchored, as above.
-.open-next/
-.wrangler/
 
 # production
 build/
@@ -62,8 +59,6 @@ yarn-error.log*
 # would swallow the template silently.
 !.env.example
 
-# vercel
-.vercel
 
 # typescript
 *.tsbuildinfo

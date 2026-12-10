@@ -9,7 +9,7 @@ before a new endpoint joins the chain (spec: "the provider switch"). It reads
 the same SCOUT_* settings as the API, so point them at the endpoint under
 test. It costs real model calls (about 25) and writes nothing to any database.
 
-Each case plays a student who answers WorkIt's questions with prepared lines,
+Each case plays a student who answers HireLoop's questions with prepared lines,
 one per turn, through the same `intake.turn` the route calls. A case passes
 when every reply came back in the entry schema, intake asked at most three
 follow-ups, the draft holds the fields the case expects (and its title, when

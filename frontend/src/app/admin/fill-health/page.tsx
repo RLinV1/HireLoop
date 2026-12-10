@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Fill Health" };
  * is the table per job system per day (UTC): fills, the share with no
  * failed field, the share of fields left needing the student, and the top
  * error names. A job system that breaks shows as its No Failed Field share
- * dropping. Only WorkIt's admins (the API's WORKIT_ADMINS) see it; anyone
+ * dropping. Only HireLoop's admins (the API's HIRELOOP_ADMINS) see it; anyone
  * else gets the 404, as /admin/fill-reports.
  *
  * It moves through time as Scrape Health does (KAN-879): the page reads all

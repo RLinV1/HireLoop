@@ -26,7 +26,7 @@ export function googleClient(): { id: string; secret: string } | null {
 }
 
 /**
- * Starts a Google sign-in (or a Settings link) through WorkIt's own
+ * Starts a Google sign-in (or a Settings link) through HireLoop's own
  * callback: stores a fresh state and nonce in a short-lived httpOnly cookie
  * and returns Google's consent URL to redirect to. Null when the Google
  * client isn't configured. See lib/google-oauth.ts for why.

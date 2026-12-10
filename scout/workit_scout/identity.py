@@ -154,7 +154,7 @@ class Identity:
 class Masked:
     """
     Identity data behind placeholders that can be put back, for one model
-    call whose answer must hold the real values: WorkIt Auto Apply's Model
+    call whose answer must hold the real values: HireLoop Auto Apply's Model
     route (`LLM.complete_schema`), whose answers the desktop app types into
     forms. The map from placeholder to value lives in memory for that one
     call; it is never stored or logged. Each distinct value gets its own

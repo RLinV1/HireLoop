@@ -2,7 +2,7 @@
 Fix reports (KAN-369): a report a coding agent can act on. A student's report
 carries the form's structure, the fill's timeline and the form's HTML with
 values taken out; it names its sender, who alone (and the admins) may read
-it. Admins (WORKIT_ADMINS) list, triage and export it as a Markdown fix
+it. Admins (HIRELOOP_ADMINS) list, triage and export it as a Markdown fix
 brief. backend/CLAUDE.md's "Fix reports" has the rules.
 """
 
@@ -65,13 +65,13 @@ def _as(account_id: uuid.UUID, email: str):
 
 @pytest.fixture
 async def people(database, monkeypatch):
-    """Two students and an admin, each with an auth.users row; the admin is on WORKIT_ADMINS."""
+    """Two students and an admin, each with an auth.users row; the admin is on HIRELOOP_ADMINS."""
     ids = {name: uuid.uuid4() for name in ("sam", "pat", "admin")}
     async with database() as session:
         for account_id in ids.values():
             await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": account_id})
         await session.commit()
-    monkeypatch.setattr(get_settings(), "workit_admins", "dev@example.com, someone-else@example.com")
+    monkeypatch.setattr(get_settings(), "hireloop_admins", "dev@example.com, someone-else@example.com")
     yield ids
     app.dependency_overrides.pop(get_current_account, None)
 

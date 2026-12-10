@@ -339,7 +339,7 @@ class LLM:
     ) -> tuple[Any, Spent]:
         """
         `complete_json` for a caller whose schema is JSON Schema data, not a
-        Pydantic class: WorkIt Auto Apply's prompts, through the Model route
+        Pydantic class: HireLoop Auto Apply's prompts, through the Model route
         (KAN-723). The caller has checked the schema
         (`Draft202012Validator.check_schema`). A reply that is not JSON, fails
         the schema or is cut off moves down the chain, as a 429 does, since

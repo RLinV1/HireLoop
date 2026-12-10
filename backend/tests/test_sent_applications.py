@@ -1,6 +1,6 @@
 """
-What an application sent (W11, routers/sent_applications.py): WorkIt Auto
-Apply keeps each form's questions and answers on WorkIt at the student's
+What an application sent (W11, routers/sent_applications.py): HireLoop Auto
+Apply keeps each form's questions and answers on HireLoop at the student's
 Submit, so nothing of it stays on their Mac. Real Postgres.
 """
 

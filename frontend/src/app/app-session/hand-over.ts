@@ -1,7 +1,7 @@
 /**
  * The checks and the page of /app-session (D36, `route.ts`), kept free of
  * Next and Supabase so `hand-over.test.ts` runs them under node's own test
- * runner. docs/auth.md, "WorkIt Auto Apply's web view", has the flow.
+ * runner. docs/auth.md, "HireLoop Auto Apply's web view", has the flow.
  */
 
 /** A web view code as the API makes it: `secrets.token_urlsafe(32)`. */
@@ -46,7 +46,7 @@ export function inAppNext(next: unknown): string {
  * Whether the hand-over page may run for this GET: a load no page started.
  * The app's own load of its web view sends `Sec-Fetch-Site: none`, as a
  * typed address does; a link or a script on any page, another site's or
- * WorkIt's own, sends `cross-site`, `same-site` or `same-origin`, and a
+ * HireLoop's own, sends `cross-site`, `same-site` or `same-origin`, and a
  * frame another `Sec-Fetch-Dest`. A browser that sends neither header
  * (Safari before 16.4) is let through: the residual docs/auth.md names.
  * This is what keeps another site from signing a visitor's browser in to
@@ -97,9 +97,9 @@ export const REFERRER_POLICY = "same-origin";
 /** The hand-over page: a form the script posts at once, and nothing else. */
 export const PAGE = `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>WorkIt</title></head>
+<head><meta charset="utf-8"><title>HireLoop</title></head>
 <body>
-<p>Opening WorkIt…</p>
+<p>Opening HireLoop…</p>
 <form id="hand-over" method="post" action="/app-session">
 <input type="hidden" name="code"><input type="hidden" name="next">
 </form>

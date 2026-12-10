@@ -1,8 +1,8 @@
 # Fill report 7f3c2a10: greenhouse, First Name reads back wrong
 
-> A WorkIt student sent this from the extension's panel. It is written for a coding agent: fix the fill
+> A HireLoop student sent this from the extension's panel. It is written for a coding agent: fix the fill
 > so the fields below fill and read back right, and add the fixture as a test. Every value the student
-> typed or WorkIt planned was taken out in their browser before it was sent: «planned» and «shown» stand
+> typed or HireLoop planned was taken out in their browser before it was sent: «planned» and «shown» stand
 > for the planned answer and what the page showed, «redacted», «email» and «phone» for other personal text.
 
 ## Summary
@@ -15,8 +15,8 @@
 
 ## Reproduce
 
-1. Open https://job-boards.greenhouse.io/acme/jobs/123 in Chrome with the WorkIt extension loaded.
-2. Press Autofill This Page in the WorkIt panel. Never press the employer's Submit.
+1. Open https://job-boards.greenhouse.io/acme/jobs/123 in Chrome with the HireLoop extension loaded.
+2. Press Autofill This Page in the HireLoop panel. Never press the employer's Submit.
 3. Look at First Name (`first_name`) at `#first_name`.
 4. Offline: load `fill-report-7f3c2a10.html` (the form as the student's page had it, values out) in the engine's tests; `question-set.json` beside it is the form's Question set.
 

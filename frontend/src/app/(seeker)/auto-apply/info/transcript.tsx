@@ -24,7 +24,7 @@ import { SectionAction } from "../../profile/section-action";
  * Some forms require one; the autofiller attaches it to a form's
  * transcript upload, as it attaches the resume. Upload picks a PDF or
  * DOCX (the resume's checks); Replace picks a new one in its place;
- * Remove deletes it. WorkIt never reads its text.
+ * Remove deletes it. HireLoop never reads its text.
  *
  * **Remove waits on its toast** (KAN-562): the card drops the file at once
  * and a toast offers Undo, but the DELETE is sent only when the toast
@@ -96,7 +96,7 @@ export function Transcript() {
     body.append("file", file);
     try {
       const { transcript: t, error: err } = await uploadTranscript(body);
-      if (err || !t) setError(err ?? "WorkIt couldn't save it. Try again.");
+      if (err || !t) setError(err ?? "HireLoop couldn't save it. Try again.");
       else setTranscript(t);
     } catch {
       setError("Could not reach the server. Check your connection and try again.");

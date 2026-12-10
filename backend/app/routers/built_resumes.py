@@ -746,8 +746,8 @@ async def download_tex(
 
 AI = AIMessages(
     spent="You've used today's Tailor runs. They reset at midnight UTC.",
-    offline="WorkIt can't read this posting's keywords right now. Try again in a minute.",
-    lost="WorkIt couldn't make sense of this posting's keywords. Try again.",
+    offline="HireLoop can't read this posting's keywords right now. Try again in a minute.",
+    lost="HireLoop couldn't make sense of this posting's keywords. Try again.",
 )
 
 

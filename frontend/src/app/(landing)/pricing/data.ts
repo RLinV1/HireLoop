@@ -4,7 +4,7 @@
  * The team picked these prices on 2026-10-21 against Simplify+, Jobright
  * Turbo and Teal+ ($29 to $39.99 a month): half their price, for students.
  * The page shows them plainly, with no "not final" note: the team had that
- * note taken off. WorkIt has no billing yet, so every account is on Free;
+ * note taken off. HireLoop has no billing yet, so every account is on Free;
  * while `PAID_PLANS_ON_SALE` is false a paid plan's button says "Start free,
  * then Plus" and leads to the free sign-up. Set it to true only once billing
  * ships and the limits below are enforced.
@@ -14,7 +14,7 @@
  * The API has no Auto Apply limit and no paid caps yet. Scout has no row
  * while it is off in the app (catalog.ts, `HIDDEN`). A Tailor use is one
  * Tailor run, or the
- * first keyword check against a job posting WorkIt has not read before
+ * first keyword check against a job posting HireLoop has not read before
  * (`backend/app/routers/built_resumes.py`); neither counts when it fails.
  */
 export const PAID_PLANS_ON_SALE = false;
@@ -132,7 +132,7 @@ export const billingFaqs = [
       "For Auto Apply, one application filled for you. For Tailor, one Tailor run on a job posting; checking a resume's keywords against a new job posting can count as one too. A Tailor run that fails does not count.",
   },
   {
-    question: "Does WorkIt submit applications for me?",
+    question: "Does HireLoop submit applications for me?",
     answer:
       "No. Auto Apply fills one application at a time in your Chrome. You check each one and click Submit yourself.",
   },
@@ -149,6 +149,6 @@ export const billingFaqs = [
   {
     question: "Is there a student discount?",
     answer:
-      "Every plan is already priced for students. WorkIt lists internships and new-grad jobs only.",
+      "Every plan is already priced for students. HireLoop lists internships and new-grad jobs only.",
   },
 ];

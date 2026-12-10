@@ -1,10 +1,10 @@
 """
-WorkIt Auto Apply's Send report (D26, KAN-837; W1 of docs/desktop_application_auto_apply.md): the support form in
+HireLoop Auto Apply's Send report (D26, KAN-837; W1 of docs/desktop_application_auto_apply.md): the support form in
 the app's window, opened from Settings or from an Application's tile. The student picks what it is about, writes
-what happened and says whether WorkIt may email them; when they include an Application, the app also sends its
+what happened and says whether HireLoop may email them; when they include an Application, the app also sends its
 Record and its Trace, with the student's private values masked in the app (apply-agent/src/apply/report.py). Never
 sent automatically. The team reads it to fix the problem it shows, then deletes it: a report has no retention period,
-since the privacy policy says WorkIt keeps it until its problem is fixed.
+since the privacy policy says HireLoop keeps it until its problem is fixed.
 
 POST /apply-app/reports  ApplyReportRequest (app/schemas/apply_reports.py), from a student's account
      Stores it with its sender and answers {"id"} (201). 403 for an account that is not a student's. 413 past

@@ -10,7 +10,7 @@ application. The prompt (prompt.py) says when and how to build one.
   student has no samples (a card describes their own writing, never a
   guess), or when it is empty or over CARD_MAX characters.
 
-A student adds, replaces and removes samples on WorkIt
+A student adds, replaces and removes samples on HireLoop
 (routers/writing_samples.py), never through the connector, and any change
 drops the card (queries/writing.py). Kept apart from tools.py, which other
 connector work changes, and registered next to it in server.py.
@@ -40,7 +40,7 @@ def register(server: MCPServer) -> None:
     @server.tool(
         title="Get my writing samples",
         description=(
-            "The student's own writing samples on WorkIt, word for word, oldest first, and the style card "
+            "The student's own writing samples on HireLoop, word for word, oldest first, and the style card "
             "saved from them (null when none is). Samples is empty when the student gave none."
         ),
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
@@ -70,7 +70,7 @@ def register(server: MCPServer) -> None:
         async with get_sessionmaker()() as db:
             student = await account.current_student(db)
             if not await writing.sample_texts(db, student.id):
-                raise ToolError("The student has no writing samples on WorkIt, so there is nothing to build a card from.")
+                raise ToolError("The student has no writing samples on HireLoop, so there is nothing to build a card from.")
             await writing.save_style_card(db, student.id, card.strip())
             await db.commit()
         return CardSaved(saved=True)

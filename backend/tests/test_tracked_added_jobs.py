@@ -1,7 +1,7 @@
 """
 Apply's adds by link (KAN-542, ADR 0008): Apply puts a job on the student's
 Applications Tracker with POST /jobs/added-by-link and "track_only": true.
-A job WorkIt lists comes back as that posting; a closed one is tracked as it
+A job HireLoop lists comes back as that posting; a closed one is tracked as it
 is; any other becomes one added job (added_by_student), which only students
 with an application on it see. The extension's Write with Claude on the same
 route is tests/test_added_jobs.py. Against real Postgres (backend/CLAUDE.md,

@@ -13,17 +13,17 @@ names another):
    cut at its last paragraph that fits. Only the samples an import brought
    (`imported`) are replaced, and only when they differ, since any change
    to them deletes the style card; one the student added or edited in
-   WorkIt stays, and the brought ones take only the room it leaves;
+   HireLoop stays, and the brought ones take only the room it leaves;
 7. the style card: voice.md as Apply wrote it (its leading HTML comment left
    out), saved after the samples it was measured from, when it is under
    CARD_MAX;
 8. company briefs (KAN-382): each company-briefs/<company>.md section (the
-   company's, and each team's but the unnamed `Team: ""`) as WorkIt's brief
-   for that company (or team), keyed by WorkIt's company_key. Apply keeps no
+   company's, and each team's but the unnamed `Team: ""`) as HireLoop's brief
+   for that company (or team), keyed by HireLoop's company_key. Apply keeps no
    quote, so the quote is the sentence on the fact's page that names the
-   fact's product and holds every number the fact states; then WorkIt's own
+   fact's product and holds every number the fact states; then HireLoop's own
    check (briefs.check, which reads each page again) keeps or drops each
-   fact, and WorkIt's own rule (MIN_FACTS, or MIN_TEAM_FACTS for a team, and
+   fact, and HireLoop's own rule (MIN_FACTS, or MIN_TEAM_FACTS for a team, and
    a higher score than the kept brief) decides whether the brief is kept.
 """
 
@@ -203,7 +203,7 @@ def find_quote(page: str, name: str, fact: str) -> str | None:
 
 
 async def _quoted(company: str, facts: list[dict], team: str, websites: list[str]) -> tuple[list[dict], int]:
-    """WorkIt's fact shape, with the quote from its page; and how many have none."""
+    """HireLoop's fact shape, with the quote from its page; and how many have none."""
     def allowed(host: str) -> bool:
         return briefs.own_domain(host, company, websites) or briefs.news_site(host)
 
@@ -236,7 +236,7 @@ async def _websites(session: AsyncSession, key: str) -> list[str]:
 
 
 async def _listed(session: AsyncSession) -> set[str]:
-    """The company keys WorkIt's postings and companies go by."""
+    """The company keys HireLoop's postings and companies go by."""
     names = await session.scalars(select(Job_Post.company_name).distinct()
                                   .union(select(Company_Profile.company_name)))
     return {briefs.company_key(n) for n in names if n}
@@ -244,7 +244,7 @@ async def _listed(session: AsyncSession) -> set[str]:
 
 async def set_briefs(session: AsyncSession, apply_dir: Path) -> list[dict]:
     """Step 8: per section, {company, team, kept, dropped, saved, listed}:
-    listed is whether a WorkIt posting or company goes by its key (else
+    listed is whether a HireLoop posting or company goes by its key (else
     the brief is kept for a posting yet to come under that name)."""
     folder = apply_dir / BRIEFS
     report: list[dict] = []

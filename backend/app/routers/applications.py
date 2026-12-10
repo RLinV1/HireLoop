@@ -30,13 +30,13 @@ DELETE /jobs/{job_id}/saved  takes it back out of saved: 204, and also when
                              (queued, applied...): that is a record, not a
                              bookmark.
 POST /jobs/saved-by-link     {"url": "<the page's link>"}: the extension's
-                             Save to WorkIt on a site it can't fill
+                             Save to HireLoop on a site it can't fill
                              (KAN-401). Saves the feed's listed job whose
                              apply link is that page (the same link first,
                              else the same one without query, fragment and
                              trailing slash) as POST /jobs/{job_id}/saved
                              does, and answers {"job_id", "stage"}. 404
-                             "WorkIt doesn't list this job yet." when no
+                             "HireLoop doesn't list this job yet." when no
                              listed job has that link.
 
 The Applications board reads saved and applied jobs through auto apply's
@@ -45,7 +45,7 @@ list, GET /applicants/{id}/applications?stage=saved&stage=applied
 
 POST /jobs/added-by-link     {"url", "company", "title", "track_only"?}:
                              the extension's Write with Claude on a form
-                             whose job WorkIt doesn't list (KAN-515). The
+                             whose job HireLoop doesn't list (KAN-515). The
                              listed job the link is (listed_job_by_link),
                              else the job a student added from that form
                              (by the same three rules), else a new one
@@ -56,7 +56,7 @@ POST /jobs/added-by-link     {"url", "company", "title", "track_only"?}:
                              its stage), as Write with Claude gives a listed
                              job (KAN-470). Answers {"job_id", "stage"}. 404
                              with the reason for a form auto apply can't
-                             fill, on a job system WorkIt turned off
+                             fill, on a job system HireLoop turned off
                              (KAN-467), or for a closed job's link (never
                              reopened or rewritten from a request); 409 for
                              a company's own posting; 429 past
@@ -174,14 +174,14 @@ async def post_saved_by_link(
     db: AsyncSession = Depends(get_session),
 ) -> JobSavedByLink:
     """Saves the job whose apply link is the page the student is on: the
-    extension's Save to WorkIt on a site it can't fill (KAN-401)."""
+    extension's Save to HireLoop on a site it can't fill (KAN-401)."""
     applicant_id = _applicant_only(account)
     job_id = await listed_job_by_link(db, body.url)
     if job_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "WorkIt doesn't list this job yet.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "HireLoop doesn't list this job yet.")
     stage = await save_job(db, applicant_id, job_id)
     if stage is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "WorkIt doesn't list this job yet.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "HireLoop doesn't list this job yet.")
     return JobSavedByLink(job_id=job_id, stage=stage)
 
 
@@ -192,13 +192,13 @@ async def post_listed_by_link(
     db: AsyncSession = Depends(get_session),
 ) -> JobByLink:
     """The listed job whose apply link is the page the student is on, and
-    their stage for it: the extension's Track on WorkIt asks before it
+    their stage for it: the extension's Track on HireLoop asks before it
     offers to track (KAN-424). Writes nothing. A POST so the page's link
     travels in the body, never a URL's query."""
     applicant_id = _applicant_only(account)
     job_id = await listed_job_by_link(db, body.url)
     if job_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "WorkIt doesn't list this job yet.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "HireLoop doesn't list this job yet.")
     return JobByLink(job_id=job_id, stage=await application_stage_of(db, applicant_id, job_id))
 
 
@@ -208,7 +208,7 @@ async def post_added_by_link(
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> JobSavedByLink:
-    """The job of the form the student is on, added from the page when WorkIt
+    """The job of the form the student is on, added from the page when HireLoop
     doesn't list it, with their application at needs_you: Write with Claude
     on a form they opened themselves (KAN-515), so their Claude can write its
     questions through the connector. With `track_only`, Apply's writes and
@@ -220,7 +220,7 @@ async def post_added_by_link(
             raise HTTPException(status.HTTP_404_NOT_FOUND, refusal(body.url))
         system = job_system_of(body.url)
         if system in await fetch_disabled_job_systems(db):
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"WorkIt can't fill {JOB_SYSTEMS[system]} right now. Try this job again later.")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"HireLoop can't fill {JOB_SYSTEMS[system]} right now. Try this job again later.")
     job_id = await listed_job_by_link(db, body.url)
     if job_id is None:
         known = await job_with_link(db, body.url)
@@ -228,14 +228,14 @@ async def post_added_by_link(
             # A closed scraped job: reopening it would change it for every
             # student and send queued applications back into their batches.
             # Tracking it changes neither: the job stays closed, as it is.
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "This job has closed on WorkIt.")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This job has closed on HireLoop.")
         if known is not None:
             job_id = known[0]
         else:
             await take_daily(db, applicant_id, Capped.ADDED_JOB)
             job_id = await add_job(db, body.url, body.company, body.title)
             if job_id is None:
-                raise HTTPException(status.HTTP_409_CONFLICT, "That link is a company's own job posting on WorkIt.")
+                raise HTTPException(status.HTTP_409_CONFLICT, "That link is a company's own job posting on HireLoop.")
     keep = track if body.track_only else hold_for_writing
     return JobSavedByLink(job_id=job_id, stage=await keep(db, applicant_id, job_id, body.company, body.title))
 

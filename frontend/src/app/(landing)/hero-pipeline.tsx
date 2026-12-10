@@ -16,7 +16,7 @@ import { StudioBox, studioGround } from "./layout-parts";
 
 /**
  * The whole pipeline (KAN-923's hero, redrawn 2026-11-21; under That's why
- * WorkIt exists since 2026-11-23, why-exists.tsx): one application start
+ * HireLoop exists since 2026-11-23, why-exists.tsx): one application start
  * to finish, as four cells of the page's own drafting grid. Each cell is a product, in the
  * order a search meets them, with its mark and name over one framed box
  * (`StudioBox`, on the product's own sky, as its section further down the

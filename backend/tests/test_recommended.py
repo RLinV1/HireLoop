@@ -120,7 +120,7 @@ async def test_the_embedding_input_follows_the_spec(student, gemini, database):
         "bullets": ["Wrote ROS nodes for arms.", f"Mailed {email} weekly reports."],
     })
     await _add(client, me, "entries", {
-        "section": "projects", "title": "WorkIt", "link": "https://github.com/sam/workit",
+        "section": "projects", "title": "HireLoop", "link": "https://github.com/sam/workit",
         "start_month": "2024-01", "end_month": "2024-05",
         "bullets": ["Built a job board."],
     })
@@ -131,7 +131,7 @@ async def test_the_embedding_input_follows_the_spec(student, gemini, database):
         "Experience: Robotics Intern, Acme\n"
         "- Wrote ROS nodes for arms.\n"
         "- Mailed [email] weekly reports.\n"
-        "Projects: WorkIt\n"
+        "Projects: HireLoop\n"
         "- Built a job board."
     )]
 

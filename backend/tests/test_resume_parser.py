@@ -84,7 +84,7 @@ EXPECTED = {
             ("Stony Brook University Campus Residences", "Resident Assistant", "Stony Brook, NY",
              "2024-08-01", None, 3),
         ],
-        "projects": ["WorkIt | Full Stack Recruiting Platform", "Stony Brook Academic Advising Bot"],
+        "projects": ["HireLoop | Full Stack Recruiting Platform", "Stony Brook Academic Advising Bot"],
         "skill_count": 18,
     },
     # KAN-263: "Leadership Activities", two heading words with no "&", was no
@@ -442,9 +442,9 @@ def test_a_lone_research_header_is_experience():
 
 
 def test_project_subtitle_after_bar_stays_in_the_name():
-    parsed = parse_resume("Projects\nWorkIt | Recruiting Platform\n• Built it.\n")
+    parsed = parse_resume("Projects\nHireLoop | Recruiting Platform\n• Built it.\n")
     assert [(p.project_name, p.technologies) for p in parsed.projects] == [
-        ("WorkIt | Recruiting Platform", []),
+        ("HireLoop | Recruiting Platform", []),
     ]
 
 
@@ -624,7 +624,7 @@ def test_a_school_named_on_its_date_line_keeps_its_name_and_gives_back_the_lines
 
 
 @pytest.mark.parametrize(("line", "start", "end"), [
-    # how WorkIt's own PDF writes a month: "Acme Corp Aug." was the company
+    # how HireLoop's own PDF writes a month: "Acme Corp Aug." was the company
     ("Acme Corp  Aug. 2024 – May 2025", "2024-08-01", "2025-05-01"),
     ("Acme Corp  May 2024 to Aug 2024", "2024-05-01", "2024-08-01"),
     ("Acme Corp  06/2024 - 08/2024", "2024-06-01", "2024-08-01"),

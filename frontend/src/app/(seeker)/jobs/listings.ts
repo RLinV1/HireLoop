@@ -88,7 +88,7 @@ export type JobListing = {
    *  extension fills (Greenhouse for now; the API's
    *  `app/auto_apply/hosts.py` decides). Auto Apply shows only where true. */
   auto_apply: boolean;
-  /** WorkIt's score against the seeker's resume, 0-100, and why: only on
+  /** HireLoop's score against the seeker's resume, 0-100, and why: only on
    *  the Best Match order (`getRecommendedPage`), whose API adds them. The
    *  card's match rail draws its placeholder without them. */
   match?: number;
@@ -296,8 +296,8 @@ export async function getJobsView(): Promise<JobsView> {
  *  (./layout.tsx), and a layout is not drawn again when a filter or the sort
  *  changes, so a filter change never asks for it (KAN-916). The API keeps the
  *  answer until the job postings change (backend
- *  app/queries/jobs/kept_options.py). Next keeps nothing: production's data
- *  cache is off (frontend/open-next.config.ts), so the `revalidate` this
+ *  app/queries/jobs/kept_options.py). Next keeps nothing: the data
+ *  cache is off, so the `revalidate` this
  *  once passed reached the API every time (0.8 to 6.7 s on 2026-11-18). */
 export async function getJobLocations(): Promise<JobLocationOption[]> {
   await connection();
@@ -371,7 +371,7 @@ export async function getJobListing(
   try {
     // Read once per page: Next shares one fetch between the page and its
     // generateMetadata in a render. Nothing keeps it longer, since
-    // production's data cache is off (frontend/open-next.config.ts). Since
+    // the data cache is off. Since
     // the job page has a loading.tsx, a prefetch of a job link runs its
     // generateMetadata, which reads this, so job links prefetch on hover only
     // (components/intent-link.tsx, KAN-916): prefetched in view, one

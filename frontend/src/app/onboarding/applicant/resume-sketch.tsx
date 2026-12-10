@@ -14,13 +14,13 @@ import { cn } from "@/lib/cn";
 /**
  * Onboarding's right half once the student answers "Do you have a resume?"
  * (2026-11-17): a resume drawn as a sketch in Jake's layout, the template
- * WorkIt renders, with only the student's name in words and every other
+ * HireLoop renders, with only the student's name in words and every other
  * line a bar, as the Generate loader's page is drawn
  * (`(seeker)/resumes/generate-running.tsx`). Two scenes on it:
  *
  *   upload  the student's resume read whole, on a 3.2s beat that loops:
  *           violet corners frame the page and breathe, a scan crosses it,
- *           every line flashes violet as the scan passes, and what WorkIt
+ *           every line flashes violet as the scan passes, and what HireLoop
  *           finds (Education, Experience, Skills) pops out beside it. The
  *           scan takes turns between two looks, a beat each
  *           (`ScanLooks`): a dot matrix with a shimmering wave, and a

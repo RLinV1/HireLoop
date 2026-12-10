@@ -233,7 +233,7 @@ def test_a_key_apply_does_not_hold_signs_nothing(tmp_path, monkeypatch, capsys):
 
 
 def test_publish_signs_the_minified_engine_not_the_plain_bundle(tmp_path, monkeypatch, capsys):
-    """Fault: the engine WorkIt Auto Apply downloads was published as the submodule's dist/engine.js as it is: the
+    """Fault: the engine HireLoop Auto Apply downloads was published as the submodule's dist/engine.js as it is: the
     plain bundle, with every name and no copyright notice, while the extension ships the same engine minified."""
     key, engine, held = tmp_path / "key.pem", tmp_path / "engine.js", tmp_path / "engine_download.py"
     held.write_text(f'PUBLIC_KEY = "{publish_engine.make_key(key)}"\n')

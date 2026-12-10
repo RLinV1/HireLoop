@@ -17,7 +17,7 @@ import type { WrittenQuestion } from "./questions";
 /**
  * One written question with a box for the student's answer, their own draft
  * or text pasted from any AI (KAN-385). Check and Save sends it to the API,
- * which runs WorkIt's checks on it (backend/app/auto_apply/checks.py) before
+ * which runs HireLoop's checks on it (backend/app/auto_apply/checks.py) before
  * it saves: a failing answer comes back with each reason in the warning
  * amber under the box, is not saved and never reaches the form. A passing
  * one is saved, and the open batch tab fills it within about ten seconds,

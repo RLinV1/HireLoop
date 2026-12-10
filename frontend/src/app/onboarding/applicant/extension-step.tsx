@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { extensionState, type ExtensionState } from "@/lib/autofill-extension";
 
 /**
- * Where the student adds the WorkIt extension (KAN-378). Unset until the
+ * Where the student adds the HireLoop extension (KAN-378). Unset until the
  * extension has a Chrome Web Store listing; the step then says where to get
  * it instead of offering a button.
  */
@@ -59,12 +59,12 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
     <ol className="flex flex-col gap-4">
       <Line
         n={1}
-        title="Add WorkIt to Chrome"
+        title="Add HireLoop to Chrome"
         done={installed}
         status={state === null ? null : installed ? "Added" : "Not Added Yet"}
       >
         {installed ? (
-          <p>WorkIt sees the extension.</p>
+          <p>HireLoop sees the extension.</p>
         ) : (
           <>
             <p>
@@ -85,7 +85,7 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
               </ButtonLink>
             ) : (
               <p className="text-body text-ink-meta mt-2">
-                The extension isn&apos;t in the Chrome Web Store yet. Ask the WorkIt team for it.
+                The extension isn&apos;t in the Chrome Web Store yet. Ask the HireLoop team for it.
               </p>
             )}
             <p className="text-body text-ink-meta mt-2">
@@ -102,12 +102,12 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
       >
         <p className="flex items-start gap-2">
           <ToolbarPinIcon className="text-ink-meta mt-0.5 size-5 shrink-0" />
-          Click the puzzle piece beside the address bar, then the pin beside WorkIt.
+          Click the puzzle piece beside the address bar, then the pin beside HireLoop.
         </p>
       </Line>
       {installed && !state.signedIn && (
         <p role="alert" className="text-body text-warning">
-          The extension can&apos;t see your WorkIt sign-in. Reload this page.
+          The extension can&apos;t see your HireLoop sign-in. Reload this page.
         </p>
       )}
     </ol>

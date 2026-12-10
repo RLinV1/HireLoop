@@ -27,7 +27,7 @@ PUT  /applicants/{id}/applications/{job_id}/written-answers
      application, 409 when its form is no longer open.
 
 GET  /applicants/{id}/cover-letters
-     Every cover letter WorkIt wrote (KAN-766, Documents' Cover Letters
+     Every cover letter HireLoop wrote (KAN-766, Documents' Cover Letters
      tab): each saved written answer whose Question type is `cover-letter`
      (its plan's type, or else its label's class), at any stage, last saved
      first, as [{"job_id", "name", "label", "text", "own", "answered_at",
@@ -103,7 +103,7 @@ async def cover_letters(
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> list[CoverLetter]:
-    """Every cover letter WorkIt wrote, as a written answer, last saved first."""
+    """Every cover letter HireLoop wrote, as a written answer, last saved first."""
     assert_applicant_owns(account, applicant_id)
     return await pipeline.cover_letters(db, applicant_id)
 

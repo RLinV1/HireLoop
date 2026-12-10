@@ -1,6 +1,6 @@
 """
 Fix report alerts (KAN-478): a new report group (a signature no alert has
-named yet) emails WorkIt's admins, at most once an hour, through the SES
+named yet) emails HireLoop's admins, at most once an hour, through the SES
 sender. A report in a group already named sends nothing; a send SES
 refuses is tried again next run.
 """
@@ -30,8 +30,8 @@ def mailbox(monkeypatch):
         return accept["ok"]
 
     monkeypatch.setattr(fill_report_alerts, "send_email", send_email)
-    # Ids name no inbox: only the emails on WORKIT_ADMINS are mailed.
-    monkeypatch.setattr(get_settings(), "workit_admins", f"dev@example.com, {uuid.uuid4()}, Lead@Example.com")
+    # Ids name no inbox: only the emails on HIRELOOP_ADMINS are mailed.
+    monkeypatch.setattr(get_settings(), "hireloop_admins", f"dev@example.com, {uuid.uuid4()}, Lead@Example.com")
     return sent, accept
 
 
@@ -61,7 +61,7 @@ async def test_new_groups_email_the_admins_at_most_once_an_hour(database, mailbo
     assert await _alert(database, NOW) == 2
     assert [to for to, _, _ in sent] == ["dev@example.com", "lead@example.com"]
     _, subject, html = sent[0]
-    assert subject == "WorkIt: 2 new fix report groups"
+    assert subject == "HireLoop: 2 new fix report groups"
     assert "greenhouse" in html and "text" in html and "Readback" in html and "2 reports" in html
     assert "workday" in html and "1 report" in html
     assert "/admin/fill-reports?signature=greenhouse%3Atext%3AReadback" in html

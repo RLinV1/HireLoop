@@ -13,9 +13,8 @@ export type SurveyState = { sent: boolean; error: string | null };
  * session: the answer is anonymous. The student's address goes along as
  * `x-workit-client-ip` only for the API's per-sender cap, which keeps it in
  * memory and never stores it (backend/app/routers/uninstall_answers.py).
- * The address is Cloudflare's `cf-connecting-ip`, as the site is served
- * from Cloudflare (docs/adr/0004-host-on-cloudflare.md); with none (local
- * dev), none is sent.
+ * The address is `cf-connecting-ip` when a Cloudflare proxy sits in front
+ * of the site; with none (the default self-host), none is sent.
  */
 export async function sendAnswer(_: SurveyState, form: FormData): Promise<SurveyState> {
   const body = answerBody(form);

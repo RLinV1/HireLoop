@@ -25,7 +25,7 @@ const MAX_ANSWER = 20_000;
 
 const INTRO =
   "Your answers to the short questions forms ask once, such as how you heard about a company. " +
-  "WorkIt fills each one into every later form that asks it, from the extension and from WorkIt " +
+  "HireLoop fills each one into every later form that asks it, from the extension and from HireLoop " +
   "Auto Apply. Answers its AI drafted show Needs Review until you check them.";
 
 /**
@@ -33,9 +33,9 @@ const INTRO =
  * one answer at a time through PATCH .../answer-bank, the list changed in
  * place from each reply (no read again). Edit and Add save the student's own
  * words; Reviewed takes a draft's flag off, its answer unchanged; Remove
- * deletes at once and its toast offers Undo, which saves it back. WorkIt's
+ * deletes at once and its toast offers Undo, which saves it back. HireLoop's
  * rule alone decides what enters, so a save it keeps out says the rule's
- * reason and keeps the text. WorkIt Auto Apply's window takes the same
+ * reason and keeps the text. HireLoop Auto Apply's window takes the same
  * design (docs/desktop_application_auto_apply.md, W11).
  */
 export function AnswerBank() {
@@ -75,14 +75,14 @@ export function AnswerBank() {
   const dirty = editing !== null && (text !== base || question.trim() !== "");
   useUnsavedChanges(dirty);
 
-  /** Saves one answer; once WorkIt keeps it, it takes its question's place in the list. The reason it didn't, or null. */
+  /** Saves one answer; once HireLoop keeps it, it takes its question's place in the list. The reason it didn't, or null. */
   async function save(saved: BankSave): Promise<string | null> {
     const { keptOut, error: err } = await changeAnswerBank({ save: saved }).catch(() => ({
       keptOut: null,
       error: OFFLINE,
     }));
     if (err) return err;
-    if (keptOut) return `WorkIt keeps this out of your Answer bank. ${keptOut}`;
+    if (keptOut) return `HireLoop keeps this out of your Answer bank. ${keptOut}`;
     const entry: BankEntry = {
       question: saved.question,
       answer: saved.answer,
@@ -113,7 +113,7 @@ export function AnswerBank() {
   }
 
   async function review(entry: BankEntry) {
-    // Sent as a pick: the answer is the one WorkIt's rule let in, so the rule reads its question alone again.
+    // Sent as a pick: the answer is the one HireLoop's rule let in, so the rule reads its question alone again.
     const err = await save({
       question: entry.question,
       answer: entry.answer,
