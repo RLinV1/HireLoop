@@ -1530,6 +1530,17 @@ def _parse_publications(text: str) -> list[Project]:
     return results
 
 
+def _comma_issuer(text: str) -> tuple[str, str | None]:
+    """"CFA Level I, CFA Institute": a name and its issuer joined by a comma
+    and nothing else. Split at the last comma when the issuer is a short
+    capitalized name with no digit ("Certified Scrum Master, 2023" has none)."""
+    name, comma, issuer = text.rpartition(",")
+    issuer = issuer.strip()
+    if comma and name.strip() and issuer[:1].isupper() and len(issuer.split()) <= 6 and not re.search(r"\d", issuer):
+        return name.strip(), issuer
+    return text, None
+
+
 def _parse_certifications(text: str) -> list[Certification]:
     if not text.strip():
         return []
@@ -1545,6 +1556,8 @@ def _parse_certifications(text: str) -> list[Certification]:
         if len(parts) == 1:
             # a PDF gap between the name and its issuer: the dash was lost
             parts = re.split(r'\s{2,}', line, maxsplit=1)
+        if len(parts) == 1:
+            parts = [p for p in _comma_issuer(line) if p]
         cert_name = " – ".join(p.strip() for p in parts[:-1]).strip() if len(parts) > 1 else parts[0].strip()
         issuer = parts[-1].strip() if len(parts) > 1 else None
         if cert_name:
@@ -1597,6 +1610,8 @@ def _parse_awards(text: str) -> list[Award]:
         if year:
             rest = rest[:year.start()].strip().rstrip(",|–—-").strip()
         parts = [p.strip() for p in re.split(r'\s*[|–—]\s*|\s+-\s+|\s{2,}', rest, maxsplit=1)]
+        if len(parts) == 1 and parts[0]:
+            parts = [p or "" for p in _comma_issuer(parts[0])]
         if parts[0]:
             results.append(Award(title=parts[0], issuer=parts[1] if len(parts) > 1 and parts[1] else None, date=when,
                                  year_only=years))
