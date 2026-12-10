@@ -1014,6 +1014,24 @@ def _join_wrapped_degree(lines: list[str]) -> list[str]:
     return out
 
 
+_PROGRAM_SKIP_RE = re.compile(r"[:@]|\b(?:GPA|Dean|Honou?rs?|Cum\s+Laude|Scholarship|Coursework|Courses|Minor)\b", re.IGNORECASE)
+
+
+def _program_name(lines: list[str], school: str) -> str | None:
+    """A school entry with no degree word: the program's name ("Software
+    Engineering Immersive" at a bootcamp) is the line that is not the school,
+    a place, a date, a GPA or a label. It stands in for the field of study."""
+    for ln in lines:
+        text = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", ln))).split("|")[0].strip()
+        text = re.split(r"\s{2,}", text)[0].strip()
+        if (not text or school.casefold() in text.casefold() or text.casefold() in school.casefold()
+                or _place_alone(text) or BULLET_RE.match(text) or _PROGRAM_SKIP_RE.search(text)
+                or not text[0].isupper() or len(text.split()) > 6 or text.endswith(".")):
+            continue
+        return text
+    return None
+
+
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
@@ -1108,6 +1126,10 @@ def _parse_education(text: str) -> list[Education]:
                 # ended the field, and the honors were dropped (KAN-813)
                 if field and (honor := _HONOR_AFTER_FIELD_RE.match(degree_text, m.end("field"))):
                     field = f"{field}, {honor.group(1)}"
+        # "Hack Reactor / Software Engineering Immersive": a program with no
+        # degree word names what was studied
+        if degree is None and field is None:
+            field = _program_name(lines, inst)
         # "B.S. in Computer Science | Minor in Writing & Rhetoric": the minor goes
         # after the major, since an entry has no field of its own for it, and it
         # was dropped
