@@ -193,6 +193,20 @@ async def test_a_refused_login_stores_nothing(database, key, smtp):
         assert await s.get(GmailConnection, applicant_id) is None
 
 
+async def test_repeated_refused_logins_answer_429(database, key, smtp, monkeypatch):
+    from app.routers import gmail as routes
+    monkeypatch.setattr(routes, "failed_app_passwords", routes.FailedAttempts(limit=2, window_seconds=600))
+    applicant_id = await _seed(database)
+    url = f"/applicants/{applicant_id}/gmail/app-password"
+    wrong = {"address": "sam@gmail.com", "app_password": "wrongwrongwrongw"}
+    async with _client(applicant_id) as c:
+        assert (await c.put(url, json=wrong)).status_code == 400
+        assert (await c.put(url, json=wrong)).status_code == 400
+        blocked = await c.put(url, json=wrong)
+        assert blocked.status_code == 429 and int(blocked.headers["Retry-After"]) > 0
+    assert len(smtp) == 2  # the third never reached Gmail
+
+
 async def test_no_key_answers_503(database, smtp, monkeypatch):
     monkeypatch.setattr(get_settings(), "gmail_encryption_key", "")
     applicant_id = await _seed(database)

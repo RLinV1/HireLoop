@@ -5,7 +5,9 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
     GET    /applicants/{id}/gmail               GmailStatus (never the secret)
     PUT    /applicants/{id}/gmail/app-password  {address, app_password}: checks
                                                 the login with Gmail, stores it
-                                                encrypted (400 when Gmail refuses)
+                                                encrypted (400 when Gmail refuses;
+                                                429 with Retry-After after 5
+                                                refusals in 10 minutes)
     GET    /applicants/{id}/gmail/oauth/start   {url}: Google's consent page
     GET    /gmail/oauth/callback                Google's redirect (no sign-in;
                                                 the signed state names the
@@ -40,6 +42,7 @@ from app.schemas.gmail import (
     TestResult,
 )
 from app.services import gmail
+from app.services.rate_limit import FailedAttempts
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +100,11 @@ async def get_gmail(
     return _status(await session.get(GmailConnection, applicant_id))
 
 
+# Each try logs in to Gmail from the server's address, so a stolen token could
+# use this route to test app passwords. 5 refusals per applicant / 10 minutes.
+failed_app_passwords = FailedAttempts(limit=5, window_seconds=600)
+
+
 @router.put(_PATH + "/app-password", response_model=GmailStatus)
 async def connect_app_password(
     body: AppPasswordConnect,
@@ -105,13 +113,17 @@ async def connect_app_password(
 ) -> GmailStatus:
     password = "".join(body.app_password.split())
     address = str(body.address).strip().lower()
+    key = str(applicant_id)
+    failed_app_passwords.check(key)
     try:
         gmail.encrypt("")  # 503 before Google sees anything
         await gmail.check_app_password(address, password)
     except gmail.GmailNotConfigured as exc:
         raise _unavailable(exc) from exc
     except gmail.GmailRefused as exc:
+        failed_app_passwords.failed(key)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    failed_app_passwords.succeeded(key)
     return _status(await _save(session, applicant_id, "smtp", address, password))
 
 

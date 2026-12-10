@@ -149,6 +149,7 @@ def auth(monkeypatch):
 
     monkeypatch.setattr(routes, "request_tokens", fake)
     monkeypatch.setattr(routes, "failed_sign_ins", helper.FailedSignIns(limit=2))
+    monkeypatch.setattr(routes, "failed_sign_ins_by_ip", helper.FailedSignIns(limit=3))
     return calls, replies
 
 
@@ -187,7 +188,18 @@ async def test_wrong_passwords_answer_401_then_429(client, auth):
     assert (await client.post("/autofill/session", json=body)).status_code == 401
     third = await client.post("/autofill/session", json=body)
     assert third.status_code == 429
+    assert int(third.headers["Retry-After"]) > 0
     assert not replies  # the third never reached Supabase
+
+
+async def test_one_address_is_stopped_across_many_emails(client, auth):
+    _, replies = auth
+    replies += [(400, {"error_code": "invalid_credentials"})] * 3
+    for n in range(3):
+        body = {"email": f"u{n}@example.com", "password": "nope"}
+        assert (await client.post("/autofill/session", json=body)).status_code == 401
+    fourth = await client.post("/autofill/session", json={"email": "u9@example.com", "password": "nope"})
+    assert fourth.status_code == 429 and "Retry-After" in fourth.headers
 
 
 async def test_an_unconfirmed_email_says_so(client, auth):
