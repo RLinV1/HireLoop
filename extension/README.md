@@ -1,177 +1,172 @@
-# Job Application Helper (Chrome extension)
+# HireLoop extension
 
-A Manifest V3 Chrome extension that fills job application forms from the data
-you saved on **your own self-hosted WorkIt server**: your profile, contact
-details and links, your Application answers (work authorization, sponsorship,
-EEO self-identification...), your experience bank and your default resume.
+A Manifest V3 Chrome extension that fills job application forms from the
+data you saved in **your own HireLoop server**: your profile, contact details
+and links, your Application answers (work authorization, sponsorship, EEO
+self-identification), your experience bank and your default resume.
 
-You stay in charge of every application:
+You stay in charge of every application.
 
 - It fills only empty fields, and only with facts you saved. A field your data
-  doesn't answer is left blank and listed under **Needs you**; it never guesses.
+  does not answer stays blank and is listed under **Needs you**. It never
+  guesses.
 - Written questions ("Why do you want to work here?") get a **drafted answer**
-  from your saved experience, which you edit and insert yourself.
-- It **never presses Submit** (or Next), never touches captchas, passwords or
-  consent checkboxes, and never fills someone else's details (references,
-  emergency contacts, referrers) with yours.
+  from your saved experience. You edit it and insert it yourself.
+- It **never presses Submit** or Next. It never touches CAPTCHAs, passwords or
+  consent checkboxes. It never puts your details into someone else's fields
+  (references, emergency contacts, referrers).
+- It talks to **one host**: the server you configured.
 
-This is original work written for this repository. It talks to the WorkIt
-backend's API (the MIT-licensed `backend/` here, originally from the WorkIt
-project); it shares no code with any other autofill extension.
+It is written for this repository and shares no code with any other autofill
+extension. The server side is `backend/app/routers/autofill.py`.
 
 ## Install (load unpacked)
 
-1. Open `chrome://extensions` in Chrome (or any Chromium browser, version 116+).
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick this `extension/` folder.
-4. Pin "Job Application Helper" to the toolbar.
+1. Open `chrome://extensions` in Chrome or another Chromium browser (116 or
+   newer).
+2. Turn on **Developer mode**.
+3. Choose **Load unpacked** and pick this `extension/` folder.
+4. Pin the extension to the toolbar.
 
-No build step: the extension is plain JavaScript.
+There is no build step. The extension is plain JavaScript.
 
-## Configure
+## Connect it to your server
 
-1. Run your WorkIt server (see `selfhost/` at the repo root). The extension
-   needs the **API** address, e.g. `http://localhost:8000`, not the web app's
-   (`http://localhost:3000`).
-2. Click the toolbar icon, enter the API address, and press **Connect**.
-   Chrome asks to let the extension reach that one address: allow it. Plain
-   `http://` is accepted only for this computer and private networks; anywhere
-   else use `https://`.
-3. Sign in with your WorkIt email and password. (Signed up with Google? Set a
-   password on the web app first.)
-
-The server side lives in `backend/app/routers/autofill.py`:
+1. Run HireLoop (`selfhost/README.md`). The extension needs the **API**
+   address, such as `http://localhost:8000`, not the web app's address.
+2. Click the toolbar icon, enter the API address and press **Connect**.
+   Chrome asks to let the extension reach that one address. Allow it. Plain
+   `http://` works only for this computer and private networks. Use `https://`
+   for anything else.
+3. Sign in with your HireLoop email and password. If you signed up with
+   Google, set a password in the web app first.
 
 | Route | Use |
 | --- | --- |
-| `GET /autofill/config` | public check that the address is a WorkIt API |
-| `POST /autofill/session`, `POST /autofill/session/refresh` | email + password sign-in and token refresh, through the API to Supabase Auth |
-| `POST /autofill/session/logout` | Sign out: ends the session at Supabase Auth, so the stored refresh token stops working |
-| `GET /autofill/me` | your profile, Application answers, experience bank and the resume to attach |
-| `POST /autofill/draft` | a drafted answer to one written question (counts one AI use a day, `AI_AUTOFILL_CAP`) |
-| `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting |
-| `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code |
+| `GET /autofill/config` | Public check that the address is a HireLoop API. |
+| `POST /autofill/session`, `POST /autofill/session/refresh` | Email and password sign-in, and token refresh, through the API to Supabase Auth. |
+| `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
+| `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
+| `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit. |
+| `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting. |
+| `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
 
-It also uses `GET /applicants/{id}/resumes/{id}/bytes` (resume file) and
-`POST /jobs/added-by-link` with `track_only` (Track this application).
+It also reads your resume file (`GET /applicants/{id}/resumes/{id}/bytes`) and
+adds a job to your tracker (`POST /jobs/added-by-link` with `track_only`).
 
-Server settings (`selfhost/.env` with Docker Compose, else the backend's
-`.env`): `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE` (daily drafted answers).
-Compose passes the stack's `ANON_KEY` as `SUPABASE_ANON_KEY`, the key the API
-sends to Supabase Auth on sign-in; without it the service key is used,
-server-side only.
+Server settings in `selfhost/.env`: `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE`
+set the daily limit on drafted answers. Compose passes `ANON_KEY` to the API
+as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 
-## Use
+## Use it
 
-1. Open a job application form (Greenhouse, Lever, Ashby, Workday,
-   SmartRecruiters or a company's own form).
+1. Open a job application form on Greenhouse, Lever, Ashby, Workday,
+   SmartRecruiters or a company's own page.
 2. Click the toolbar icon and **Fill this page**, or press **Alt+Shift+F**
    (change it at `chrome://extensions/shortcuts`).
 3. A panel opens on the right:
-   - **Needs you**: required fields your data doesn't answer, and why.
-   - **Written questions**: press **Draft answer**, edit the draft, then
-     **Insert into form**. Placeholders such as `[name]` mean the AI never saw
-     that detail: replace them. Or press **Ask Claude** to have your own
-     Claude write them (and a cover letter, if ticked): say "Answer my
-     HireLoop questions" in Claude, and each answer appears in its box to
-     edit and insert. Set it up once under **Connect Claude** in the popup
+   - **Needs you**: required fields your data does not answer, with the reason.
+   - **Written questions**: press **Draft answer**, edit it, then **Insert
+     into form**. A placeholder such as `[name]` means the AI never saw that
+     detail. Replace it. Or press **Ask Claude** to have your own Claude
+     write them (and a cover letter, if ticked): say "Answer my HireLoop
+     questions" in Claude, and each answer appears in its box to edit and
+     insert. Set it up once under **Connect Claude** in the popup
      (`docs/claude-mcp.md`).
-   - **Filled**: everything it filled, outlined green on the page. Click a row
-     to scroll to the field. Check each one.
+   - **Filled**: everything it filled, outlined on the page. Click a row to
+     scroll to the field. Check each one.
    - **Track this application**: adds the job to your applications tracker.
-4. On multi-step forms (Workday), press **Fill again** (or the shortcut) after
-   you move to each next step.
+4. On multi-step forms (Workday), press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
 
-Outline colors: green filled, amber typed but check the suggestion, red needs
-you, blue written question.
+Outline colors: green is filled, amber is typed and worth a check, red needs
+you, blue is a written question.
 
-## Privacy
+## Privacy and safety rules
 
-- The extension talks to **one host**: the server you configured. No
-  analytics, no telemetry, no third-party requests, no remotely loaded code.
-- It has no access to any site until you press the button or the shortcut on
-  that tab (`activeTab`); there is no always-on content script.
-- Your access token is kept in `chrome.storage.session` (memory, cleared when
-  the browser closes); your refresh token in the extension's own IndexedDB so
-  you stay signed in. Neither is readable by the scripts it injects into web
-  pages (`chrome.storage.local`, which they can read, holds only the server's
-  address and your email). **Sign out** ends the session on your server too, so
-  the refresh token stops working, then removes both; **Forget server** also
+- No analytics, no telemetry, no third-party requests and no remotely loaded
+  code. Only the service worker uses the network, and only to the configured
+  server. `test/no-remote.test.js` checks this.
+- It has no access to a site until you press the button or the shortcut on
+  that tab (`activeTab`). There is no always-on content script.
+- The access token lives in `chrome.storage.session` (cleared when the browser
+  closes). The refresh token lives in the extension's own IndexedDB. Scripts
+  injected into pages cannot read either. `chrome.storage.local`, which they
+  can read, holds only the server address and your email. **Sign out** ends the
+  session on your server and removes both tokens. **Forget server** also
   removes the host permission.
 - Your data is fetched when you fill a page and cached in session storage for
-  two minutes. Nothing from the page is sent anywhere except, when you press
-  **Draft answer**, the question and the page's text to your own server, which
-  passes them to the AI model your server is configured with (identity details
-  are removed first by the server's model layer). **Track this application**
-  sends the page's address, company and title to your server.
+  two minutes. Nothing from the page goes anywhere, except when you press
+  **Draft answer**: the question and the page text go to your server, which
+  passes them to the model it is set up with, after the server removes
+  identity details. **Track this application** sends the page address,
+  company and title to your server.
+- "Open form" links in the panel accept only `http` and `https` addresses.
 
 ## Limits
 
-- Forms inside another site's embedded frame (a company page embedding a
-  Greenhouse board) can't be reached with `activeTab`; the panel links the
-  embedded form so you can open it in its own tab.
-- Custom dropdowns are best effort: when a list doesn't open or no option
-  clearly matches your saved answer, the field is left for you.
+- A form inside another site's frame cannot be reached with `activeTab`. The
+  panel links the embedded form so you can open it in its own tab. A frame
+  from the same site is filled and gets its own panel.
+- Custom dropdowns are best effort. If a list does not open or no option
+  clearly matches, the field is left for you.
 - Work history with several entries (Workday's "My Experience") is not filled
-  entry by entry; only current company, title and school-level facts are.
-  Dates split into separate month, day and year boxes are left for you.
-- Fields inside closed shadow roots can't be reached. A form in a frame from
-  another site isn't filled (see above); a frame from the same site is, and
-  gets its own panel.
+  entry by entry. Dates split into month, day and year boxes are left for you.
+- Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.
+- The sign-in brake is five failures per email in 15 minutes, kept in the
+  API's memory. It resets when the API restarts.
 
-## Develop and test
-
-```sh
-cd extension
-npm install          # jsdom (unit tests) and playwright-core (browser check)
-npm test             # node --test: matcher, options, profile, filler, panel on HTML fixtures
-npm run lint         # syntax check of every script
-CHROME_PATH=/path/to/chromium npm run test:browser
-CHROME_PATH=/path/to/chromium npm run test:e2e   # against a running stack, below
-```
-
-`test:browser` loads the unpacked extension in Chromium (branded Chrome no
-longer loads unpacked extensions from the command line; use Chromium or Chrome
-for Testing), points it at a stand-in API, signs in through the popup and fills
-the fixture pages in `test/fixtures/` (hand-written forms in the style of each
-job system). Its copy of the manifest grants the two local hosts up front,
-since a test can't answer Chrome's permission prompt or click the toolbar.
-
-`test:e2e` (`test/browser/real.mjs`) runs against a real stack started with
-`docker compose -f selfhost/docker-compose.yml up -d --wait`: it makes an
-applicant through the API (profile, Application answers, experience bank,
-resume PDF), signs in through the popup and fills every fixture, including
-`react-app.html` (React 18 and react-select, bundled on the fly with
-esbuild), `workday-multistep.html`, `hard-generic.html` and
-`iframe-host.html`. It checks each field, React's state, the resume's bytes,
-that nothing is submitted and that unknowns are flagged, then tracking in
-the web app, token refresh, sign-out, the sign-in brake and a stopped API.
-Optional settings:
-
-- `STUB_LLM_HOST=172.18.0.1` (the compose network's gateway: `docker network
-  inspect workit_default`) with `SCOUT_BASE_URL=http://172.18.0.1:18901/v1`,
-  `SCOUT_MODEL=stub-model` and a small `AI_AUTOFILL_CAP` (8) in
-  `selfhost/.env`: drafted answers through a stand-in model that records the
-  prompts (`test/browser/stub-llm.mjs`), to check no identity reaches it.
-- `JWT_EXPIRY=90` (also in `selfhost/.env`): waits for a token to expire and
-  checks the extension refreshes it.
-- `HIRELOOP_COMPOSE=selfhost/docker-compose.yml` (absolute path): stops and
-  restarts the API to check the "can't reach your server" path.
-
-Layout:
+## How it is built
 
 ```
 manifest.json
-src/background.js        service worker: sign-in, tokens, API calls, injection
-src/shared/server.js     server address checks (popup + worker)
-src/popup/               connect, sign in, fill
-src/content/             injected on demand:
-  text.js profile.js matcher.js options.js job.js scan.js fill.js panel.js main.js
-test/                    node --test unit tests, fixtures, browser check
+src/background.js      service worker: sign-in, tokens, API calls, injection
+src/shared/server.js   server address checks, shared by popup and worker
+src/popup/             connect, sign in, fill
+src/content/           injected on demand: text, profile, matcher, options,
+                       job, scan, fill, panel, main
+test/                  unit tests, fixtures, browser runs
 ```
+
+The content scripts read a page's fields (`scan`), match each to your data
+(`matcher`, `options`, `profile`), fill what is safe (`fill`) and draw the
+review panel (`panel`). `job` finds the company and title for tracking.
+
+## Test
+
+```sh
+cd extension
+npm install
+npm test             # node --test: matcher, options, profile, job, fill, panel, no-remote
+npm run lint         # syntax check of every script
+CHROME_PATH=/path/to/chromium npm run test:browser
+CHROME_PATH=/path/to/chromium npm run test:e2e
+```
+
+- `test/*.test.js` are unit tests that run in jsdom against the HTML in
+  `test/fixtures/`. The fixtures are hand-written forms in the style of each
+  hiring system, plus harder ones: React with react-select, a six-step
+  Workday form, a page with nested shadow DOM and delayed sections, and
+  frames.
+- `test:browser` (`test/browser/run.mjs`) loads the unpacked extension in
+  Chromium against a stand-in API and fills the fixtures. Use Chromium or
+  Chrome for Testing: branded Chrome no longer loads unpacked extensions from
+  the command line. The test copy of the manifest grants the local hosts up
+  front, because a test cannot answer Chrome's permission prompt.
+- `test:e2e` (`test/browser/real.mjs`) runs against a running Compose stack.
+  It creates an applicant through the API, signs in through the popup, fills
+  every fixture and checks each field, the resume bytes, that nothing was
+  submitted, tracking, token refresh, sign-out, the sign-in brake and a
+  stopped API.
+
+Optional settings for `test:e2e`: `STUB_LLM_HOST` with `SCOUT_BASE_URL`,
+`SCOUT_MODEL` and a small `AI_AUTOFILL_CAP` in `selfhost/.env` route drafts
+through a stand-in model (`test/browser/stub-llm.mjs`) that records prompts,
+so you can check no identity reaches it. `JWT_EXPIRY=90` in `selfhost/.env`
+and the test checks a refresh. `HIRELOOP_COMPOSE` (the absolute path of
+`selfhost/docker-compose.yml`) lets the test stop and restart the API.
 
 ## License
 
-MIT, see `LICENSE` (copyright line to be completed by the repository owner).
+MIT, see `LICENSE`.

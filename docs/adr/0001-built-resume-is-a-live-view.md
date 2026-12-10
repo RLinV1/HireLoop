@@ -1,7 +1,26 @@
-# A built resume is a live view of the experience bank, and what was sent is kept apart
+# 0001. A built resume is a live view of the experience bank
 
-A built resume stores only a choice of entries, bullets and bullet variants, their order and a template; it shows the experience bank's current text, so fixing a typo in the bank fixes it in every built resume. What the student actually downloaded or applied with is stored separately as a sent resume and never changes. Tailoring adds bullet variants to the entry rather than overwriting bullets or copying the resume.
+Status: accepted.
 
-## Considered Options
+## Context
 
-- **Frozen copy per resume** (the KAN-176 prototype): each resume kept its own copy of the content. Rejected because a fix in the bank never reached existing resumes, tailoring every job multiplied copies, and the recommender could not treat the bank as the one truth about a student.
+A resume could keep its own copy of its content. Then a fix in the bank would
+never reach existing resumes, tailoring for every job would multiply copies,
+and the recommender could not treat the bank as the one truth about a user.
+
+## Decision
+
+A built resume stores only a choice: which entries, bullets and bullet
+variants show, their order, and a template. It shows the bank's current text,
+so fixing a typo in the bank fixes it on every built resume. What the user
+downloaded or applied with is stored apart as a sent resume and never changes
+(`../sent_resume.md`). Tailoring adds bullet variants to an entry. It never
+overwrites a bullet or copies the resume.
+
+## Consequences
+
+- A frozen copy per resume was rejected for the reasons above.
+- Every read of a built resume joins its choices to the bank
+  (`backend/app/services/resume_view.py`).
+- A record of what was sent needs its own storage, because the live view
+  cannot say what an employer received.

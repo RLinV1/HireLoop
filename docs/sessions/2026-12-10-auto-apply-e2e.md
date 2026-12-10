@@ -55,8 +55,7 @@
 
 The 131 skipped tests: 121 need Tectonic's package bundle
 (relay.fullyjustified.net is blocked in this sandbox; the binary downloaded),
-the rest need the removed proprietary engine or are skipped upstream
-(KAN-319).
+the rest need the removed proprietary engine or are skipped upstream.
 
 ## Decisions
 - Real job sites weren't fetched: the sandbox blocks them (greenhouse, lever,

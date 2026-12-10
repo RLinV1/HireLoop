@@ -1,170 +1,214 @@
-# Self-hosting WorkIt
+# Self-hosting HireLoop
 
-Everything WorkIt needs runs from one Compose file on your own server: the
-web app, the API, Postgres, and the parts of Supabase the app uses (Auth and
-Storage). Nothing is hosted elsewhere and nothing reports to the original
-project's servers (`NO-PHONE-HOME.md`).
-
-```
-browser ──▶ web (Next.js, :3000) ──▶ api (FastAPI) ──▶ db (Postgres + pgvector)
-   │                  │                   │
-   └────▶ supabase gateway (:54321) ◀─────┘     auth (GoTrue) · storage · mailpit
-          (signed file links, OAuth)             optional: ollama (local model)
-```
+HireLoop is a self-hosted job search app. One Compose file runs all of it on
+your own machine: the web app, the API, Postgres and the parts of Supabase
+the app uses (Auth and Storage). Nothing is hosted for you and nothing
+reports to anyone else (`NO-PHONE-HOME.md`).
 
 ## Requirements
 
-- A Linux machine (or macOS/Windows with Docker Desktop) with **Docker Engine
-  24+ and the Compose plugin** (`docker compose version`).
-- **About 4 GB of RAM** and 10 GB of disk for the stack. Add 4 to 8 GB of RAM
-  and 5 GB of disk if you run the model locally with Ollama.
-- Internet access while building (npm, PyPI, GitHub for Tectonic, Google
-  Fonts) and for whatever model provider you choose.
+- Linux, or macOS or Windows with Docker Desktop. You need **Docker Engine 24
+  or newer with the Compose plugin** (`docker compose version`).
+- About 4 GB of RAM and 10 GB of disk. A local model with Ollama adds 4 to
+  8 GB of RAM and about 5 GB of disk.
+- Internet access while you build (npm, PyPI, GitHub for Tectonic, Google
+  Fonts) and for any model provider you pick.
 
-For a public deployment you also need:
-
-- **A domain name and HTTPS** (a reverse proxy in front, below).
-- **An AI model**: an API key for any OpenAI-compatible provider (Groq,
-  OpenAI, Gemini, OpenRouter, a vLLM server, ...), or the bundled Ollama.
-- **SMTP (optional)**: for signup confirmation and password-reset emails.
-  Without it, set `AUTH_AUTOCONFIRM=true` (below).
-
-## Quick start (one computer)
+## Quick start
 
 ```sh
-git clone <this repository> workit && cd workit
+git clone <this repository> hireloop && cd hireloop
 sh selfhost/supabase/generate-keys.sh      # writes selfhost/.env with fresh secrets
-# edit selfhost/.env: choose a model (below); everything else has defaults
+# edit selfhost/.env: pick a model (below); everything else has a default
 docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
 
-The first build takes several minutes. Then open **http://localhost:3000** and
-sign up. Confirmation emails land in Mailpit at **http://localhost:8025**;
-click the link there, then sign in.
+The first build takes several minutes. Then open **http://localhost:3000**
+and sign up. The confirmation email lands in Mailpit at
+**http://localhost:8025**. Open the link there, then sign in.
 
-What `up` starts, in order: `db` → `auth` → `migrate` (applies the database
-migrations, then exits) and `storage` → `supabase-buckets` (creates the
-storage buckets, then exits) → `supabase` (the gateway) → `api` → `web`.
-Each waits for the one before to be healthy. Check with:
+Check it with `docker compose -f selfhost/docker-compose.yml ps` and
+`curl http://localhost:8000/health/db`.
+
+### Load some jobs
+
+The `jobs` service fills the Jobs page by itself. Each time the stack starts
+it scrapes the company job boards in `scraper/boards.csv` and imports what it
+keeps, then does it again every `JOBS_REFRESH_HOURS` (3 by default) while the
+stack runs. Nothing else schedules it.
+
+- The first round takes a while (thousands of boards, read politely). Jobs
+  appear in batches. Follow it with
+  `docker compose -f selfhost/docker-compose.yml logs -f jobs`.
+- It reads each hiring system's public API as `hireloop-scraper/0.1`,
+  honours every robots.txt and paces each host. A board whose robots.txt
+  disallows bots (all of SmartRecruiters') is skipped.
+- Tailor's keywords for new postings come from the bundled Ollama only
+  (`--profile local-llm`, model `JOBS_OLLAMA_MODEL`), never your `SCOUT_*`
+  model. Without Ollama the step is skipped, and Tailor reads keywords when
+  you ask it to.
+- `JOBS_REFRESH_HOURS=0` runs one round at start and stops. Refresh now with
+  `docker compose -f selfhost/docker-compose.yml restart jobs`; stop
+  refreshing with `stop jobs` in place of `restart jobs`.
+
+You can also run a cycle yourself, or load the snapshot bundled in the image
+to fill the page at once (for example offline):
 
 ```sh
-docker compose -f selfhost/docker-compose.yml ps
-curl http://localhost:8000/health/db       # {"status":"ok","database":"reachable"}
+C="docker compose -f selfhost/docker-compose.yml"
+# One scrape cycle of the company job boards in the database:
+$C exec api .venv/bin/python -m app.scripts.scrape_worker
+# Or load the snapshot bundled in the image (safe to repeat, updates in place):
+$C exec api .venv/bin/python -m app.scripts.import_jobs
 ```
 
-All ports are bound to 127.0.0.1, so nothing is reachable from other machines
+`scrape_worker` takes `--dry-run`, `--full` and `--workers N`. How jobs flow from boards to the Jobs page: `docs/job-pipeline.md`.
+
+## What each service does
+
+| Service | What it does |
+|---|---|
+| `db` | Postgres 17 with Supabase's roles and schemas, pgvector and pg_trgm. Volume `db-data`. |
+| `auth` | Supabase Auth (GoTrue). Signs ES256 access tokens. |
+| `storage` | Supabase Storage on local disk. Holds resumes and photos. Volume `storage-data`. |
+| `supabase-buckets` | Runs once: creates the storage buckets, then exits. |
+| `supabase` | A Caddy gateway: `/auth/v1` goes to `auth`, `/storage/v1` to `storage`. |
+| `mailpit` | Catches the emails Auth sends. Web UI on port 8025. |
+| `migrate` | Runs once on every `up`: applies the database migrations, then exits. |
+| `api` | The Python API (`backend/`). Also serves the Claude connection at `/mcp` and the extension's routes. |
+| `web` | The Next.js app (`frontend/`). It calls the API from its server side. |
+| `jobs` | Scrapes and imports job postings at start and every `JOBS_REFRESH_HOURS` (see "Load some jobs"). |
+| `ollama` | Optional local model. Starts only with `--profile local-llm`. |
+
+Start order: `db`, then `auth`, then `migrate` and `storage`, then
+`supabase-buckets` and `supabase`, then `api`, then `web`. Each waits until
+the one before is healthy. If `migrate` fails, the API does not start. Read
+`docker compose -f selfhost/docker-compose.yml logs migrate`.
+
+All ports bind to 127.0.0.1, so nothing is reachable from other machines
 until you add a reverse proxy.
 
-| Port (host) | Service | Who needs it |
+| Host port | Service | Used by |
 |---|---|---|
-| 3000 | web app | people (through your proxy) |
-| 54321 | Supabase gateway | browsers: signed file links (photos, resumes), OAuth (through your proxy) |
-| 8000 | API | the browser extension and the Claude MCP server (`docs/claude-mcp.md`), if you use them; debugging |
+| 3000 | web app | you |
+| 54321 | Supabase gateway | your browser: signed file links and OAuth |
+| 8000 | API | the browser extension, Claude, debugging |
 | 8025 | Mailpit | you, while you have no SMTP |
-| 54322 | Postgres | you: debugging, backups |
+| 54322 | Postgres | you: debugging and backups |
 
 ## Configuration
 
-All settings are in `selfhost/.env`, which `generate-keys.sh` creates from
-`selfhost/.env.example` (every variable is explained there). Compose passes
-them to the containers; the repository's root `.env` is not used. After a
-change: `docker compose -f selfhost/docker-compose.yml up -d`. Values the web
-app is built with (`SITE_URL`, the keys, `TURNSTILE_SITE_KEY`,
-`BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`, `DESKTOP_DOWNLOAD_URL`) need
-`up -d --build` instead.
+Every setting lives in `selfhost/.env`. `generate-keys.sh` creates it from
+`selfhost/.env.example`, which explains each variable. Compose passes the
+values to the containers. The repository's root `.env` is not used.
 
-`generate-keys.sh` fills only the secrets (`POSTGRES_PASSWORD`, `JWT_*`,
-`ANON_KEY`, `SERVICE_ROLE_KEY`, `GMAIL_ENCRYPTION_KEY`) and never overwrites one that is set. Keep
-`selfhost/.env` private and back it up: without it the database and the
-signed-in sessions can't be opened.
+- After a change, run `docker compose -f selfhost/docker-compose.yml up -d`.
+- Values the web app is built with (`SITE_URL`, the keys, `TURNSTILE_SITE_KEY`,
+  `BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`) need `up -d --build`.
+- `generate-keys.sh` fills only the secrets and never overwrites one that is
+  set. `--rotate-jwt` makes a new signing key and signs everyone out.
+- Keep `selfhost/.env` private and back it up. Without it you cannot open the
+  database or the saved sessions. Never change `POSTGRES_PASSWORD` after the
+  first start: it only applies when the database volume is created.
 
-### The AI model
+## The AI model
 
 Scout (the job assistant), Tailor and resume reading call one
-OpenAI-compatible chat endpoint. Pick one:
+OpenAI-compatible chat endpoint. Pick one option.
 
-**a) Bring your own key.** Prompts go to that provider. In `selfhost/.env`:
+**A. Your own API key.** Prompts go to that provider. Example for Groq:
 
 ```sh
-# Groq
 SCOUT_BASE_URL=https://api.groq.com/openai/v1
 SCOUT_MODEL=openai/gpt-oss-120b
 SCOUT_REASONING_EFFORT=low
 SCOUT_API_KEY=<your key>
-
-# or OpenAI
-SCOUT_BASE_URL=https://api.openai.com/v1
-SCOUT_MODEL=gpt-5-mini
-SCOUT_REASONING_EFFORT=minimal
-SCOUT_API_KEY=<your key>
-
-# or Gemini
-SCOUT_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-SCOUT_MODEL=gemini-3.5-flash-lite
-SCOUT_REASONING_EFFORT=minimal
-SCOUT_API_KEY=<your key>
 ```
 
-then `docker compose -f selfhost/docker-compose.yml up -d api`. For a
-fallback chain across providers, set `SCOUT_ENDPOINTS` (one line of JSON;
-format in `.env.example` and `scout/CLAUDE.md`).
+Any OpenAI-compatible provider works (OpenAI, Gemini, OpenRouter, a vLLM
+server). Then run `docker compose -f selfhost/docker-compose.yml up -d api`.
+For a fallback chain across providers, set `SCOUT_ENDPOINTS` (one line of
+JSON; the format is in `.env.example` and `scout/CLAUDE.md`).
 
-**b) Local model with Ollama.** Nothing leaves the machine. Leave the
-`SCOUT_*` values empty and start the optional `ollama` service, then pull the
-model once (about 3.5 GB):
+**B. A local model with Ollama.** Nothing leaves the machine. Leave the
+`SCOUT_*` values empty, start the `ollama` service and pull the model once
+(about 3.5 GB):
 
 ```sh
 docker compose -f selfhost/docker-compose.yml --profile local-llm up -d
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
 ```
 
-Use `qwen3.5:9b` (and `SCOUT_MODEL=qwen3.5:9b`) on a machine with 16 GB or
-more; it is noticeably better at tool calls. For a GPU, add the usual
+On a machine with 16 GB or more, use `qwen3.5:9b` and set
+`SCOUT_MODEL=qwen3.5:9b`. It is better at tool calls. For a GPU, add the usual
 `deploy.resources.reservations.devices` block to the `ollama` service in a
-`docker-compose.override.yml`. Pass `--profile local-llm` to every later `up`
-too, or set `COMPOSE_PROFILES=local-llm` in your shell.
+`docker-compose.override.yml`. Pass `--profile local-llm` to every later `up`,
+or set `COMPOSE_PROFILES=local-llm`.
 
-With no model reachable, the app still works; the AI features answer that
-they are offline.
+With no model reachable, the app still works. The AI features say they are
+offline.
 
-### Email
+**Claude.** HireLoop runs an MCP server at `<API>/mcp`, so your own Claude
+app (Desktop or Code) can read your profile and the questions the extension
+sends with **Ask Claude**, and save answers and cover letters back. No
+Anthropic API key is needed, and HireLoop calls no model for this. Claude
+Code connects over HTTP with OAuth or a personal token; Claude Desktop
+connects through a small stdio bridge started with `docker exec`. Setup:
+`docs/claude-mcp.md`. Ollama or an API key stays the built-in option for
+everything else.
 
-- **Default:** every email goes to Mailpit (http://localhost:8025); nothing
-  reaches a real inbox. Fine for trying it out.
-- **Real email:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
-  `SMTP_ADMIN_EMAIL` (the From address) and `SMTP_SENDER_NAME`, then
+## Email
+
+Two separate systems send mail.
+
+**Sign-up and password-reset mail goes through Auth (SMTP).**
+
+- **Default: Mailpit.** Every email lands at http://localhost:8025. Nothing
+  reaches a real inbox. This is fine for a single machine.
+- **Your own SMTP server:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+  `SMTP_PASS`, `SMTP_ADMIN_EMAIL` and `SMTP_SENDER_NAME`, then run
   `up -d auth`.
-- **No email at all:** `SMTP_HOST=` and `AUTH_AUTOCONFIRM=true`, then
-  `up -d auth api`. New accounts are confirmed as they are made and can sign
-  in at once (the "Check your inbox" page still appears; just go to Sign In).
-  Anyone who can open your signup page can then make an account with any
-  address, and password reset won't work, so use this on private servers.
+- **No email:** set `SMTP_HOST=` and `AUTH_AUTOCONFIRM=true`, then
+  `up -d auth api`. New accounts are confirmed as they are made. Password
+  reset will not work. Use this only on a private machine, because anyone who
+  can open the sign-up page can make an account.
 
-Details: `selfhost/supabase/README.md`, "Email".
+**Job-alert mail from the API uses AWS SES through boto3.** It is off while
+`SES_FROM_EMAIL` is empty, which is the default. Fill it in (and give the
+API AWS credentials) only if you want alert emails. Details:
+`selfhost/supabase/README.md`, "Email".
 
-## Production: domain and HTTPS
+**Gmail notifications.** Each user can connect their own Gmail (an app
+password, or OAuth through your own Google client) to get emails when an
+application is submitted, needs their input or fails. The secret is stored
+encrypted under `GMAIL_ENCRYPTION_KEY`, which `generate-keys.sh` writes; an
+empty key turns it off. Setup: `docs/gmail-notifications.md`. Reading Gmail
+to track applications is not built (`docs/email_tracker.md`).
 
-Run a reverse proxy on the host that terminates TLS and forwards to the two
-local ports. Browsers need to reach **the web app** and **the Supabase
-gateway**; give each a hostname (or put the gateway under a path, below).
+## Running it on your own server (personal use)
 
-1. DNS: point `jobs.example.com` and `supabase.example.com` at the server.
-2. `selfhost/.env`:
+You can run the stack on a home server or a VPS for yourself and people you
+trust. Browsers need to reach the web app and the Supabase gateway, so put a
+reverse proxy that handles HTTPS in front of both.
+
+1. Give each a hostname, for example `jobs.example.com` and
+   `supabase.example.com`.
+2. Set in `selfhost/.env`:
 
    ```sh
    SITE_URL=https://jobs.example.com
    SUPABASE_PUBLIC_URL=https://supabase.example.com
-   # only if you publish the API for the extension / Claude connector:
+   # only if the extension or Claude must reach the API from outside:
    API_PUBLIC_URL=https://api.example.com
    ```
 
-   `SUPABASE_PUBLIC_URL` is what the API puts in front of the file links it
-   gives browsers (profile photos, resume downloads) and what Auth uses for
-   its own links, so it must be the gateway's public HTTPS address.
-   Leave `SUPABASE_JWT_ISSUER` unset.
-3. Rebuild and restart: `docker compose -f selfhost/docker-compose.yml up -d --build --wait`.
-4. The proxy. With [Caddy](https://caddyserver.com) (automatic certificates),
-   `/etc/caddy/Caddyfile`:
+   `SUPABASE_PUBLIC_URL` is what the API puts in front of file links (photos,
+   resume downloads) and what Auth uses in its own links. It must be the
+   gateway's address as your browser sees it. Leave `SUPABASE_JWT_ISSUER`
+   unset.
+3. Rebuild: `docker compose -f selfhost/docker-compose.yml up -d --build --wait`.
+4. Proxy to the local ports. With [Caddy](https://caddyserver.com), which
+   gets certificates by itself:
 
    ```
    jobs.example.com {
@@ -173,78 +217,52 @@ gateway**; give each a hostname (or put the gateway under a path, below).
    supabase.example.com {
        reverse_proxy 127.0.0.1:54321
    }
-   # optional
    api.example.com {
        reverse_proxy 127.0.0.1:8000
    }
    ```
 
-   With nginx, one `server` block per hostname with
-   `proxy_pass http://127.0.0.1:3000;` (or `:54321`, `:8000`),
-   `proxy_set_header Host $host;`, `proxy_set_header X-Forwarded-Proto $scheme;`,
-   `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and
-   `client_max_body_size 10m;` (uploads are up to 5 MB), plus certificates
-   from certbot.
-
-   One hostname only? Serve the gateway under a path, e.g.
-   `SUPABASE_PUBLIC_URL=https://jobs.example.com/supabase` and in Caddy
-   `handle_path /supabase/* { reverse_proxy 127.0.0.1:54321 }` before the
-   catch-all `reverse_proxy 127.0.0.1:3000`.
-5. Use real SMTP (above) or keep `AUTH_AUTOCONFIRM=false` and accept that
-   only you can confirm accounts. Consider Cloudflare Turnstile
-   (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) against bot signups.
-6. Keep Mailpit, Postgres (54322) and, unless you need it, the API (8000)
-   off the internet: they are bound to 127.0.0.1 and your proxy doesn't
-   forward them.
-
-Optional Google sign-in: `selfhost/supabase/README.md`, "Google sign-in". The
-sign-in page shows Google and LinkedIn buttons either way; until a provider
-is set up, pressing one shows "provider is not enabled".
+   With nginx, use one `server` block per hostname with `proxy_pass`, the
+   `Host` and `X-Forwarded-*` headers, and `client_max_body_size 10m;`.
+5. Use real SMTP, or accept that only you can confirm accounts. Keep Mailpit,
+   Postgres and, unless you need it, the API off the internet. They bind to
+   127.0.0.1 and your proxy should not forward them.
+6. Optional Google sign-in: `selfhost/supabase/README.md`, "Google sign-in".
 
 ## Backups
 
-Your data is in three Docker volumes (prefixed with the project name,
-`workit_`): `db-data` (Postgres: accounts, profiles, everything),
-`storage-data` (uploaded resumes and photos) and `ollama-data` (downloaded
-models; skip it). Plus `selfhost/.env`.
+Your data is in the Compose volumes `db-data` (accounts and everything else),
+`storage-data` (uploaded resumes and photos) and `ollama-data` (models; skip
+it). Back up `selfhost/.env` too. Volume names start with the Compose project
+name: run `docker volume ls` to see them.
 
 ```sh
 mkdir -p backups
+C="docker compose -f selfhost/docker-compose.yml"
 # Database, consistent while running:
-docker compose -f selfhost/docker-compose.yml exec -T db \
-  pg_dump -U postgres -Fc postgres > backups/workit-$(date +%F).dump
-# Files:
-docker run --rm -v workit_storage-data:/data:ro -v "$PWD/backups":/out alpine \
+$C exec -T db pg_dump -U postgres -Fc postgres > backups/db-$(date +%F).dump
+# Files (replace <project> with the prefix from docker volume ls):
+docker run --rm -v <project>_storage-data:/data:ro -v "$PWD/backups":/out alpine \
   tar czf /out/storage-$(date +%F).tgz -C /data .
 cp selfhost/.env backups/env-$(date +%F)
 ```
 
-Restore onto a fresh install (same `selfhost/.env`):
+To restore, start only `db` on a fresh install with the same `selfhost/.env`,
+feed the dump to `pg_restore --clean --if-exists` through `$C exec -T db`,
+untar the files into the `storage-data` volume, then run `$C up -d --wait`.
 
-```sh
-docker compose -f selfhost/docker-compose.yml up -d --wait db
-docker compose -f selfhost/docker-compose.yml exec -T db \
-  pg_restore -U postgres -d postgres --clean --if-exists < backups/workit-YYYY-MM-DD.dump
-docker run --rm -v workit_storage-data:/data -v "$PWD/backups":/in alpine \
-  tar xzf /in/storage-YYYY-MM-DD.tgz -C /data
-docker compose -f selfhost/docker-compose.yml up -d --wait
-```
-
-Store backups off the server, and keep them as private as the database:
-they contain people's resumes.
+Backups hold your resumes and the whole database. Keep them private.
 
 ## Upgrading
 
 ```sh
-# back up first (above)
+# back up first
 git pull
 docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
 
-`migrate` applies any new database migrations before the new API starts.
-If it fails, the API does not start; read
-`docker compose -f selfhost/docker-compose.yml logs migrate`. Supabase image
-versions are pinned in `docker-compose.yml` and change only with the
+`migrate` applies new database migrations before the new API starts. Supabase
+image versions are pinned in `docker-compose.yml` and change only with the
 repository.
 
 ## Everyday commands
@@ -258,51 +276,18 @@ $C down                     # stop, keep data
 $C down -v                  # stop and DELETE all data
 ```
 
-## Building on a restricted network
+## Restricted networks
 
-- Behind a TLS-intercepting proxy, set `EXTRA_CA_FILE=/path/to/ca-bundle.crt`
-  in `selfhost/.env`; the image builds trust it for downloads only.
-- If GitHub release downloads or Tectonic's package relay
-  (`relay.fullyjustified.net`) are blocked, `TECTONIC_BUILD=skip` builds the
-  API without Tectonic. Everything else works, but resume PDFs can't be
-  rendered.
+Behind a TLS-intercepting proxy, set `EXTRA_CA_FILE=/path/to/ca-bundle.crt`
+in `selfhost/.env`. If Tectonic's downloads are blocked, set
+`TECTONIC_BUILD=skip`: everything works except rendering resume PDFs.
 
-## What's not included
+## The browser extension
 
-- The browser extension is built and loaded separately (`extension/`). Point
-  it at your API's public address (`API_PUBLIC_URL`).
-- Job-alert emails use AWS SES (`SES_FROM_EMAIL`); off by default.
-
-## Job listings
-
-The `jobs` service fills the Jobs page by itself. Each time the stack starts
-it scrapes the company job boards in `scraper/boards.csv` and imports what it
-keeps into Postgres, then does it again every `JOBS_REFRESH_HOURS` (3 by
-default) while the stack runs. There is no scheduled job anywhere else.
-
-- The first round takes a while (thousands of boards, read politely). Jobs
-  appear in batches as it goes. Follow it with
-  `docker compose -f selfhost/docker-compose.yml logs -f jobs`.
-- It reads each hiring system's public API over plain HTTP as
-  `hireloop-scraper/0.1`, honours every robots.txt and paces each host. A
-  board whose robots.txt disallows bots (all of SmartRecruiters') is skipped.
-- Tailor's keywords for new postings come from the bundled Ollama only
-  (`--profile local-llm`, model `JOBS_OLLAMA_MODEL`). Your `SCOUT_*` model
-  is never used for this, and there is no hosted fallback: without Ollama
-  the step is skipped and Tailor reads keywords when a student asks.
-- `JOBS_REFRESH_HOURS=0` runs one round at start and stops. To refresh now,
-  `docker compose -f selfhost/docker-compose.yml restart jobs`. To stop
-  refreshing, `docker compose -f selfhost/docker-compose.yml stop jobs`.
-- Offline, or to fill the page at once, load the snapshot bundled in the
-  image instead (safe to re-run, it updates in place):
-
-  ```sh
-  docker compose -f selfhost/docker-compose.yml exec api .venv/bin/python -m app.scripts.import_jobs
-  ```
-- Application emails (submitted, needs your input, errors) go from each
-  user's own Gmail: see `docs/gmail-notifications.md`.
+The extension is built and loaded by hand, not by Compose. See
+`extension/README.md`. Point it at your API address (`API_PUBLIC_URL`).
 
 ## Credits and license
 
-WorkIt is MIT-licensed; see `LICENSE` for the copyright notice, which must
-stay with any copy.
+HireLoop is MIT-licensed and built on the MIT-licensed code of WorkIt. See
+`LICENSE`: its copyright notices must stay with every copy.

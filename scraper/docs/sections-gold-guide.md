@@ -1,50 +1,42 @@
 # The gold test set's labeling guide
 
-You are building a gold test set for a job-description parser. For every line of
-every posting in your packet, decide which ONE section it belongs to **by what it
+For every line of a posting, decide which ONE section it belongs to **by what it
 says**, as a careful human reader would. Ignore how the employer formatted it.
-
-## The eleven sections
+Label blind, without running the parser.
 
 | Label | What belongs there |
 |---|---|
-| `company` | The company: what it does, its products, mission, values, culture, funding, investors, customers, size, history, awards, "why join us" pitches about the company in general, "About <Company>" text. |
-| `role` | What this role or team is, in summary: the team's purpose, a narrative overview of the job, what the intern/new grad will broadly work on, the program's structure described as an overview, "About the role". |
-| `responsibilities` | Specific duties and tasks the hire will do, or what they will learn/do on the job ("Develop features", "Write tests", "What you'll learn: X"). Usually verb-led items. |
-| `requirements` | Must-have qualifications and eligibility: degree or enrollment, graduation date, years of experience, required skills, work authorization, citizenship, export-control eligibility, must be able to relocate/travel/work on-site, language requirements. |
-| `preferred` | Nice-to-have qualifications: "preferred", "bonus", "nice to have", "a plus", "ideally". |
-| `pay` | This role's pay: salary or hourly ranges and amounts, how pay is structured (base + bonus + equity amounts), "the pay range for this role is…". A pay-transparency sentence that STATES an amount is `pay`. |
-| `benefits` | Perks and benefits: insurance, 401(k), PTO, parental leave, stipends for meals/commute/equipment, wellness, relocation assistance offered, equity as a general perk without an amount, company events. |
-| `logistics` | Where and when: location, office, hybrid/remote arrangement, schedule, hours per week, start date, term dates, duration, hiring timeline, program dates. |
-| `apply` | How to apply and the hiring process: application steps, interview stages, referral instructions, deadlines to apply, what to submit. |
-| `legal` | Boilerplate notices: equal opportunity / EEO, accommodations, privacy notices, fraud/scam warnings, background-check notices, E-Verify, pay-transparency boilerplate WITHOUT an amount, AI-use notices, LinkedIn tags like "#LI-Hybrid", state-specific applicant notices. |
-| `intro` | Use ONLY for a posting's very first lines when they are a generic tagline that is neither about the company nor the role (rare). Prefer `company` or `role` whenever the line is about one of them. |
+| `company` | What the company does, products, mission, values, culture, funding, customers, size, "why join us" about the company, "About <Company>". |
+| `role` | What this role or team is, in summary: its purpose, a narrative overview, what the hire will broadly work on, "About the role". |
+| `responsibilities` | Specific duties, or what the hire will do or learn ("Develop features", "What you'll learn: X"). Usually verb-led. |
+| `requirements` | Must-haves: degree or enrollment, graduation date, years, required skills, work authorization, citizenship, export-control eligibility, must relocate or work on site, languages. |
+| `preferred` | Nice-to-haves: "preferred", "bonus", "a plus", "ideally". |
+| `pay` | This role's pay: ranges, amounts, how pay is structured. A pay-transparency sentence that STATES an amount is `pay`. |
+| `benefits` | Perks: insurance, 401(k), PTO, leave, stipends, wellness, relocation help, equity as a perk with no amount, events. |
+| `logistics` | Where and when: location, office, hybrid or remote, schedule, hours, start date, term dates, duration, program dates, hiring timeline. |
+| `apply` | How to apply and the process: steps, interview stages, referrals, deadlines, what to submit. |
+| `legal` | Boilerplate: EEO, accommodations, privacy, fraud warnings, background checks, E-Verify, pay-transparency boilerplate WITHOUT an amount, AI-use notices, tags like "#LI-Hybrid". |
+| `intro` | Only a posting's very first lines when they are a generic tagline about neither company nor role (rare). |
 
 ## Rules
 
-- **Heading lines** (short titles like "What You'll Do", "About Us:", "Benefits") get the
-  label of the content they introduce. "Products we've built to make an impact:" introduces
-  the company's products, so it is `company`, even though it says "impact".
-- **One label per line.** If a line mixes two things, pick what most of the line is about.
-  A sentence that mainly states pay is `pay` even if it mentions benefits.
-- **Judge each line on its own merits**, not by the heading above it. A pay sentence sitting
-  under "Benefits" is still `pay`; an EEO sentence under "Requirements" is still `legal`; a
-  company blurb under "Responsibilities" is still `company`.
-- Export control: "must be eligible to access export-controlled technology", ITAR/US-person
-  requirements are `requirements` (the student must meet them). A generic export-control
-  compliance notice with no requirement on the applicant is `legal`.
+- A heading line gets the label of the content it introduces.
+- One label per line; if it mixes two, pick what most of it is about.
+- Judge each line on its own, not by the heading above it: pay under "Benefits" is
+  `pay`, an EEO line under "Requirements" is `legal`.
+- Export control or ITAR eligibility the applicant must meet is `requirements`; a
+  generic compliance notice is `legal`.
 - Hiring timelines and term dates are `logistics`; interview steps are `apply`.
-- "What you'll learn" items are `responsibilities`. Mentorship/program perks offered TO the
-  intern ("you'll get a mentor", "intern events") are `benefits`.
-- Bullet items listing team names or product areas are `company` if about the company's
-  products, `role` if describing the teams this role could join.
-- Do not invent labels outside the eleven above.
+- "What you'll learn" is `responsibilities`. Perks offered to the intern (a mentor,
+  intern events) are `benefits`.
+- Bullets listing team names or product areas are `company` if about the company's
+  products, `role` if about teams this role could join.
+- Use no label outside these eleven.
 
-## Adding postings
+## Adding a posting
 
-Label every non-blank line of a new posting with this guide, blind (without
-running the parser), and add it to `tests/fixtures/sections_gold.json`: its
-`text`, its provider as `ats` (Workday postings are scored as their own group),
-and a `labels` list as long as `text.split("\n")`, null for each blank line.
-Then run the report (`tests/test_sections_gold.py`'s docstring) and adjust the
-floors only upward.
+Label every non-blank line, then add it to `tests/fixtures/sections_gold.json`: its
+`text`, its provider as `ats` (Workday postings score as their own group), and a
+`labels` list as long as `text.split("\n")` with null for each blank line. Run the
+report (`tests/test_sections_gold.py`'s docstring) and raise the floors only
+upward.
