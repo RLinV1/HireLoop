@@ -1,0 +1,140 @@
+"""Keep the Jobs page fresh inside the self-hosted stack: scrape and import
+when the stack starts, then again on a timer while it runs.
+
+    uv run python -m app.scripts.job_refresh            # loop: now, then every JOBS_REFRESH_HOURS
+    uv run python -m app.scripts.job_refresh --once     # one round, then exit
+
+Each round is one scrape cycle (`app.scraper.worker.run_cycle`): it reads
+every due board in `scraper/boards.csv` over plain HTTP, honouring each
+host's robots.txt, and publishes what it keeps straight into Postgres through
+`import_feed`. Then it reads Tailor's keywords for up to
+JOBS_KEYWORDS_PER_ROUND postings that have none.
+
+**The keyword step is local only.** It asks one endpoint, the Ollama at
+JOBS_OLLAMA_URL (the stack's `ollama` service by default), and never Scout's
+SCOUT_* chain, so a hosted model set up for Scout is never used here and
+there is no hosted fallback. With no Ollama running (the `local-llm` profile
+off), the step logs one warning and the round goes on.
+
+A failed round is logged and the loop waits for the next one: one bad board
+or a database restart must not stop jobs from refreshing. The cycle lease
+(`scraper_cycle_leases`) keeps a manual `scrape_worker` run and this loop
+from overlapping; the one that loses the lease does nothing that round.
+
+Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
+stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
+"1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
+100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+import os
+import signal
+
+from workit_scout.llm import LLM
+from workit_scout.settings import Endpoint
+
+from app.db import get_engine
+from app.scraper.worker import run_cycle
+from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
+
+logger = logging.getLogger("job_refresh")
+
+DEFAULT_HOURS = 3.0
+DEFAULT_OLLAMA_URL = "http://ollama:11434/v1"
+DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    value = float(raw)
+    if value < 0:
+        raise ValueError(f"{name} must be 0 or more, got {raw}")
+    return value
+
+
+def _env_int(name: str, default: int) -> int:
+    return int(_env_float(name, default))
+
+
+def local_endpoint() -> Endpoint:
+    """The keyword step's one model: the local Ollama, never Scout's chain."""
+    url = os.environ.get("JOBS_OLLAMA_URL", "").strip() or DEFAULT_OLLAMA_URL
+    model = os.environ.get("JOBS_OLLAMA_MODEL", "").strip() or DEFAULT_OLLAMA_MODEL
+    return Endpoint(url, model, None, "none")
+
+
+def local_llm() -> LLM:
+    """A chain of that one endpoint: no key and no second endpoint, so
+    nothing falls back to a hosted model."""
+    return LLM([local_endpoint()])
+
+
+async def one_round(*, full: bool, keywords_limit: int) -> dict:
+    """One scrape cycle, then keywords. Returns the cycle's summary, with the
+    number of postings that got keywords under "keywords"."""
+    engine = get_engine()
+    try:
+        summary = await run_cycle(engine, full=full)
+        summary["keywords"] = 0
+        if keywords_limit and not summary.get("lease_held"):
+            async with engine.connect() as conn:
+                summary["keywords"] = await _extract_keywords(
+                    conn, local_llm(), limit=keywords_limit
+                )
+        return summary
+    finally:
+        await engine.dispose()
+
+
+async def main(*, once: bool) -> None:
+    hours = _env_float("JOBS_REFRESH_HOURS", DEFAULT_HOURS)
+    keywords_limit = _env_int("JOBS_KEYWORDS_PER_ROUND", KEYWORDS_PER_RUN)
+    full = os.environ.get("JOBS_REFRESH_FULL_FIRST", "").strip() == "1"
+    # Hours 0: one round, then idle until stopped. Exiting would make
+    # Compose's `restart: unless-stopped` start another round at once.
+    idle_after_first = hours == 0
+
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:  # Windows: Ctrl+C still raises KeyboardInterrupt
+            pass
+
+    while not stop.is_set():
+        try:
+            summary = await one_round(full=full, keywords_limit=keywords_limit)
+            logger.info("Round done: %s", summary)
+        except Exception:  # one failed round must not end the loop
+            logger.exception("Round failed; trying again at the next one")
+        full = False
+        if once:
+            return
+        if idle_after_first:
+            logger.info("JOBS_REFRESH_HOURS is 0: no more rounds until restarted")
+            await stop.wait()
+            return
+        logger.info("Next round in %.1f hours", hours)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=hours * 3600)
+        except TimeoutError:
+            pass
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+    )
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--once", action="store_true", help="one round, then exit")
+    args = parser.parse_args()
+    asyncio.run(main(once=args.once))
