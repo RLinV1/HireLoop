@@ -28,18 +28,19 @@ from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
 from app.config import get_settings
-from app.connector import briefs, style, tools
+from app.connector import briefs, hireloop, style, tools
 from app.connector.oauth import SCOPE, Provider
 
-NAME = "WorkIt"
+NAME = "HireLoop"
 
 
 def build_server() -> MCPServer:
     api = get_settings().connector_api_url.rstrip("/")
     return MCPServer(
         NAME,
-        title="WorkIt",
-        description="Your WorkIt job applications: the questions each one asks, and the answers you save for them.",
+        title="HireLoop",
+        description="Your self-hosted HireLoop: your profile and experience, the application questions you send "
+        "from the browser extension, and the answers and cover letters you save for them.",
         website_url=get_settings().connector_web_url,
         auth_server_provider=Provider(),
         auth=AuthSettings(
@@ -58,9 +59,11 @@ def build_server() -> MCPServer:
 
 
 server = build_server()
-tools.register(server)
-briefs.register(server)
-style.register(server)
+hireloop.register(server)
+if get_settings().connector_legacy_tools:
+    tools.register(server)
+    briefs.register(server)
+    style.register(server)
 
 
 def _app():
@@ -68,8 +71,9 @@ def _app():
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=True,
-        # DNS-rebinding protection is for servers on the user's own machine;
-        # this one is public and every call carries a token.
+        # Every call carries a token, and the self-hosted API is reached by
+        # many names (localhost, the compose name, a LAN address), so the
+        # Host check would refuse legitimate ones.
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
 

@@ -118,6 +118,80 @@ async function forget() {
   if (reply.ok) draw(reply.data);
 }
 
+// Connect Claude: a personal token for the HireLoop MCP server, and the two
+// setups that use it (docs/claude-mcp.md). The token is shown once, here
+// only; the service worker refuses these requests from a page.
+const CONTAINER = "workit-api-1";
+
+function claudeCodeSetup(mcpUrl, token) {
+  return `claude mcp add --transport http hireloop ${mcpUrl} --header "Authorization: Bearer ${token}"`;
+}
+
+function claudeDesktopSetup(token) {
+  const config = {
+    mcpServers: {
+      hireloop: {
+        command: "docker",
+        args: ["exec", "-i", "-e", `HIRELOOP_TOKEN=${token}`, CONTAINER, ".venv/bin/python", "-m", "app.connector.stdio"],
+      },
+    },
+  };
+  return JSON.stringify(config, null, 2);
+}
+
+function drawClaude(state) {
+  $("claude-state").textContent = state.has_token
+    ? `A token is active until ${new Date(state.expires_at).toLocaleDateString()}.`
+    : "No token yet.";
+  $("claude-new").textContent = state.has_token ? "Make a new token" : "Make a Claude token";
+  $("claude-revoke").hidden = !state.has_token;
+}
+
+$("claude").addEventListener("toggle", async () => {
+  if (!$("claude").open) return;
+  const reply = await send({ type: "claudeToken" });
+  if (reply.ok) drawClaude(reply.data);
+  else $("claude-state").textContent = reply.error;
+});
+
+$("claude-new").addEventListener("click", (event) => {
+  busy(event.currentTarget, async () => {
+    const reply = await send({ type: "claudeNewToken" });
+    if (!reply.ok) return say(reply.error, true);
+    const { token, mcp_url: mcpUrl, expires_at: expiresAt } = reply.data;
+    $("claude-code").value = claudeCodeSetup(mcpUrl, token);
+    $("claude-desktop").value = claudeDesktopSetup(token);
+    $("claude-setup").hidden = false;
+    drawClaude({ has_token: true, expires_at: expiresAt });
+    say("");
+  });
+});
+
+$("claude-revoke").addEventListener("click", (event) => {
+  busy(event.currentTarget, async () => {
+    const reply = await send({ type: "claudeRevokeToken" });
+    if (!reply.ok) return say(reply.error, true);
+    $("claude-setup").hidden = true;
+    $("claude-code").value = "";
+    $("claude-desktop").value = "";
+    drawClaude({ has_token: false });
+    say("Token revoked. Claude can no longer reach your HireLoop with it.");
+  });
+});
+
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    const area = $(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(area.value);
+      say("Copied.");
+    } catch {
+      area.select();
+      say("Press Ctrl+C (or Cmd+C) to copy.");
+    }
+  });
+}
+
 $("disconnect").addEventListener("click", forget);
 $("change-server").addEventListener("click", forget);
 
