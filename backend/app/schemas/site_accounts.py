@@ -26,6 +26,9 @@ class SiteAccountSummary(BaseModel):
     created_at: datetime.datetime
     updated_at: datetime.datetime
     last_filled_at: datetime.datetime | None
+    # When a password was last sent in the clear (site_account_reveals). Only
+    # GET /site-accounts fills it; elsewhere it is None.
+    last_revealed_at: datetime.datetime | None = None
 
 
 class SiteAccountSecret(SiteAccountSummary):

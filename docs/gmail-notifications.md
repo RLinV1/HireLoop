@@ -12,7 +12,10 @@ HireLoop then emails them, from their Gmail to their Gmail, when:
 The extension can also send its own notice for a form HireLoop's queue does
 not track: `POST /applicants/{id}/gmail/notify {kind, title?, company?, detail?, link?}`.
 It answers `{"sent": false}` (never an error) when Gmail is not connected or
-the user turned that kind off.
+the user turned that kind off. The `link` must be http or https, at most 2048
+characters, with no user name or password in it, no space or control character
+and a plain ASCII host (`schemas/gmail.py` `check_link`; else 422). The email
+prints "Link goes to: <host>" above the link, so the user sees where it leads.
 
 Each user picks which of the three kinds they get, and can send a test email.
 
