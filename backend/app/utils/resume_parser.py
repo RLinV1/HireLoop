@@ -818,7 +818,20 @@ def _org_below(date_line: str, below: str, markers: bool) -> bool:
     place, rest = _extract_location(below)
     if place and rest:
         return True
-    return markers and len(below) <= 60 and _is_header_line(below)
+    return (markers and len(below) <= 60 and _is_header_line(below)) or (not markers and _name_like(below))
+
+
+_NAME_SMALL_WORDS = {"of", "and", "the", "for", "in", "at", "on", "&", "de", "la", "to"}
+
+
+def _name_like(line: str) -> bool:
+    """An organization's name as a line of its own where no glyph marks the
+    bullets ("National Society of Black Engineers"): two to eight words, each
+    capitalized but the small ones, no digit and no full stop. A bullet is a
+    sentence and has lowercase words ("Organized a career fair")."""
+    words = line.split()
+    return (2 <= len(words) <= 8 and not re.search(r"\d", line)
+            and all(w[0].isupper() or w.lower() in _NAME_SMALL_WORDS for w in words))
 
 
 def _role_comma_org(text: str) -> tuple[str, str] | None:
