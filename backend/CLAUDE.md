@@ -1015,6 +1015,23 @@ Find files with a directory listing; these are the rules for where code goes.
   `PUT` and `DELETE /applicants/{id}/style-card`, W11) and the connector's
   tools (their Claude reads the samples and saves the card). A card needs
   a sample, from either writer. Tests: `tests/test_writing_samples.py`.
+- **HireLoop's MCP tools are `connector/hireloop.py`** (`../docs/claude-mcp.md`):
+  the server below offers them, and only them unless
+  `CONNECTOR_LEGACY_TOOLS` is set (the test suite sets it, `tests/conftest.py`),
+  since the upstream batch-apply tools read a queue only WorkIt's own
+  extension fed. A tool name must not repeat a legacy one: the SDK keeps
+  the first tool registered under a name, so a HireLoop `save_answers`
+  shadowed the legacy one and broke 41 tests (2026-12-10). The extension
+  hands a form over through `routers/claude_requests.py` (table
+  `claude_requests`), and Claude's saves land on that row for the panel to
+  read back. **Personal tokens** (`connector/personal.py`) are rows in
+  `connector_tokens` under one fixed client whose secret nobody knows, so
+  `Provider.load_access_token` takes them unchanged and `/token` can never
+  mint one; one per applicant, a new one revokes the old. Claude Desktop
+  reaches the server through `connector/stdio.py`, a standard-library stdio
+  bridge it starts with `docker exec`, because its remote connectors come
+  from Anthropic's cloud and can't open a self-hosted localhost. Tests:
+  `tests/test_hireloop_mcp.py`.
 - **The connector is an MCP server inside this API** (`app/connector/`,
   KAN-377): the official MCP SDK at
   `/mcp`, with WorkIt as its own OAuth server (`connector/oauth.py`; the

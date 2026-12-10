@@ -46,6 +46,8 @@ os.environ["DATABASE_URL"] = os.environ["DIRECT_URL"] = _test_url.render_as_stri
 os.environ["CONNECTOR_API_URL"] = "http://localhost:8000"
 os.environ["CONNECTOR_WEB_URL"] = "http://localhost:3000"
 os.environ["CONNECTOR_LOOPBACK_REDIRECTS"] = "false"
+# The upstream batch-apply tools stay tested; HireLoop's stack leaves them off.
+os.environ["CONNECTOR_LEGACY_TOOLS"] = "true"
 # Email links and the From address as upstream runs them (the config defaults
 # are self-host ones: localhost and no email), so the email tests check the
 # behavior with these set.

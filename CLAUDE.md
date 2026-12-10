@@ -313,6 +313,12 @@ with the failure it prevents.
   member an Admin of all three), and GitHub and Cloudflare hold copies a sync or a workflow
   writes; how to pull a `.env`, change a value and load the first values.
   Read it before adding, changing or sharing any secret.
+- `docs/claude-mcp.md` — HireLoop's MCP server, built: the applicant's own
+  Claude (Desktop, Code) connects with a personal token or OAuth, reads the
+  profile and the questions the extension sends with Ask Claude, and saves
+  answers and cover letters the panel shows to insert. No API key, no model
+  call on the server. Read it before changing `backend/app/connector/`,
+  the `/autofill/claude` routes or the panel's Ask Claude box.
 - `docs/search.md` — how the Jobs page's search reads a query.
 - `docs/architecture.md` — how the halves fit together, for a reader new to
   the repo.

@@ -59,7 +59,7 @@ until you add a reverse proxy.
 |---|---|---|
 | 3000 | web app | people (through your proxy) |
 | 54321 | Supabase gateway | browsers: signed file links (photos, resumes), OAuth (through your proxy) |
-| 8000 | API | the browser extension and the Claude connector, if you use them; debugging |
+| 8000 | API | the browser extension and the Claude MCP server (`docs/claude-mcp.md`), if you use them; debugging |
 | 8025 | Mailpit | you, while you have no SMTP |
 | 54322 | Postgres | you: debugging, backups |
 

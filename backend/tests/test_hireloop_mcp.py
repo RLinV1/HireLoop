@@ -1,0 +1,235 @@
+"""
+HireLoop's MCP server (app/connector/hireloop.py, docs/claude-mcp.md): the
+extension hands a form's questions over (routers/claude_requests.py), the
+applicant's own Claude reads them with a personal token and saves answers,
+and the extension reads them back. Also the stdio bridge Claude Desktop runs.
+"""
+
+import io
+import json
+import typing
+import uuid
+
+import httpx
+import pytest
+
+from app.connector import stdio
+from app.deps import get_current_account
+from app.main import app
+from app.schemas.auth import AccountType, AuthenticatedAccount
+from tests.test_built_resumes import _seed_applicant
+
+pytestmark = pytest.mark.anyio
+
+API = "http://localhost:8000"
+HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+
+
+@pytest.fixture
+async def running():
+    async with app.router.lifespan_context(app):
+        yield
+    app.dependency_overrides.pop(get_current_account, None)
+
+
+@pytest.fixture
+async def applicant(database) -> uuid.UUID:
+    async with database() as session:
+        return await _seed_applicant(session)
+
+
+def _signed_in_as(account_id: uuid.UUID, kind: AccountType = AccountType.APPLICANT) -> None:
+    app.dependency_overrides[get_current_account] = lambda: AuthenticatedAccount(
+        id=account_id, email="sam@example.com", full_name="Sam Seeker",
+        account_type=kind, onboarding_completed=True,
+    )
+
+
+def _api() -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=API)
+
+
+async def _token(applicant_id: uuid.UUID) -> str:
+    _signed_in_as(applicant_id)
+    async with _api() as api:
+        res = await api.post("/autofill/claude/token")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["token"].startswith("hl_") and body["mcp_url"] == f"{API}/mcp"
+    return body["token"]
+
+
+async def _call(token: str, method: str, params: dict | None = None) -> httpx.Response:
+    async with _api() as api:
+        return await api.post("/mcp", headers={**HEADERS, "Authorization": f"Bearer {token}"},
+                              json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
+
+
+async def _tool(token: str, name: str, args: dict | None = None) -> dict:
+    res = await _call(token, "tools/call", {"name": name, "arguments": args or {}})
+    assert res.status_code == 200, res.text
+    return res.json()["result"]
+
+
+QUESTIONS = [
+    {"id": "q1", "question": "Why do you want to work here?", "max_length": 40, "required": True},
+    {"id": "q2", "question": "Tell us about a project you are proud of."},
+]
+
+
+async def _ask(applicant_id: uuid.UUID, **extra) -> str:
+    _signed_in_as(applicant_id)
+    async with _api() as api:
+        res = await api.post("/autofill/claude/requests", json={
+            "page_url": "https://boards.greenhouse.io/initech/jobs/1", "company": "Initech",
+            "title": "Backend Intern", "posting": "We build payment systems.", "questions": QUESTIONS, **extra,
+        })
+    assert res.status_code == 201, res.text
+    return res.json()["id"]
+
+
+async def test_a_personal_token_reaches_the_server_and_lists_hireloop_tools(running, applicant):
+    token = await _token(applicant)
+    res = await _call(token, "tools/list")
+    names = {t["name"] for t in res.json()["result"]["tools"]}
+    assert {"get_my_profile", "get_pending_questions", "save_question_answers", "save_cover_letter"} <= names
+    prompts = await _call(token, "prompts/list")
+    assert "answer_my_hireloop_questions" in {p["name"] for p in prompts.json()["result"]["prompts"]}
+
+
+async def test_a_new_token_revokes_the_old_one_and_delete_revokes_it(running, applicant):
+    first = await _token(applicant)
+    second = await _token(applicant)
+    assert (await _call(first, "tools/list")).status_code == 401
+    assert (await _call(second, "tools/list")).status_code == 200
+    async with _api() as api:
+        assert (await api.get("/autofill/claude/token")).json()["has_token"] is True
+        assert (await api.delete("/autofill/claude/token")).status_code == 204
+        assert (await api.get("/autofill/claude/token")).json()["has_token"] is False
+    assert (await _call(second, "tools/list")).status_code == 401
+
+
+async def test_the_personal_client_can_never_trade_for_a_token(running, applicant):
+    await _token(applicant)
+    async with _api() as api:
+        res = await api.post("/token", data={
+            "grant_type": "authorization_code", "client_id": "hireloop-personal-token",
+            "client_secret": "guess", "code": "x", "redirect_uri": "http://localhost/personal-token",
+            "code_verifier": "v" * 50,
+        })
+    assert res.status_code in (400, 401)
+
+
+async def test_profile_carries_contact_details_and_experience(running, applicant):
+    token = await _token(applicant)
+    got = (await _tool(token, "get_my_profile"))["structuredContent"]
+    assert got["name"] == "Sam Seeker"
+    assert got["phone"] == "555-010-2030"
+    assert got["links"] == {"github": "https://github.com/samseeker"}
+    assert isinstance(got["experience"], str) and got["resumes"] == []
+
+
+async def test_questions_go_to_claude_and_answers_come_back(running, applicant):
+    token = await _token(applicant)
+    request_id = await _ask(applicant, cover_letter=True)
+
+    pending = (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"]
+    assert [f["request_id"] for f in pending] == [request_id]
+    assert [q["id"] for q in pending[0]["questions"]] == ["q1", "q2"]
+    assert pending[0]["wants_cover_letter"] is True and pending[0]["company"] == "Initech"
+
+    too_long = await _tool(token, "save_question_answers", {"request_id": request_id, "answers": [
+        {"id": "q1", "answer": "x" * 41}]})
+    assert too_long["isError"] and "at most 40" in too_long["content"][0]["text"]
+    unknown = await _tool(token, "save_question_answers", {"request_id": request_id, "answers": [
+        {"id": "q9", "answer": "Hello"}]})
+    assert unknown["isError"]
+
+    saved = (await _tool(token, "save_question_answers", {"request_id": request_id, "answers": [
+        {"id": "q1", "answer": "I like payments."}]}))["structuredContent"]
+    assert saved == {"saved": 1, "still_unanswered": ["q2"]}
+
+    _signed_in_as(applicant)
+    async with _api() as api:
+        partial = (await api.get(f"/autofill/claude/requests/{request_id}")).json()
+    assert partial["answers"] == {"q1": "I like payments."} and partial["done"] is False
+
+    await _tool(token, "save_question_answers", {"request_id": request_id, "answers": [
+        {"id": "q2", "answer": "I built a budgeting app."}]})
+    still = (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"]
+    assert still[0]["questions"] == [] and still[0]["wants_cover_letter"] is True
+
+    await _tool(token, "save_cover_letter", {"request_id": request_id, "cover_letter": "Dear Initech, ..."})
+    assert (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"] == []
+
+    _signed_in_as(applicant)
+    async with _api() as api:
+        done = (await api.get(f"/autofill/claude/requests/{request_id}")).json()
+    assert done["done"] is True and done["cover_letter"] == "Dear Initech, ..."
+
+
+async def test_another_applicants_form_is_out_of_reach(running, applicant, database):
+    async with database() as session:
+        other = await _seed_applicant(session)
+    theirs = await _ask(other)
+    token = await _token(applicant)
+    assert (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"] == []
+    res = await _tool(token, "save_question_answers", {"request_id": theirs, "answers": [{"id": "q1", "answer": "Hi"}]})
+    assert res["isError"]
+    _signed_in_as(applicant)
+    async with _api() as api:
+        assert (await api.get(f"/autofill/claude/requests/{theirs}")).status_code == 404
+        assert (await api.delete(f"/autofill/claude/requests/{theirs}")).status_code == 404
+
+
+async def test_a_cancelled_request_leaves_claudes_list(running, applicant):
+    token = await _token(applicant)
+    request_id = await _ask(applicant)
+    _signed_in_as(applicant)
+    async with _api() as api:
+        assert (await api.delete(f"/autofill/claude/requests/{request_id}")).status_code == 204
+    assert (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"] == []
+
+
+async def test_requests_are_checked_at_the_door(running, applicant):
+    _signed_in_as(applicant)
+    async with _api() as api:
+        empty = await api.post("/autofill/claude/requests", json={"page_url": "https://x.example/apply"})
+        twins = await api.post("/autofill/claude/requests", json={
+            "page_url": "https://x.example/apply", "questions": [QUESTIONS[0], QUESTIONS[0]]})
+    assert empty.status_code == 422 and twins.status_code == 422
+    _signed_in_as(applicant, AccountType.COMPANY)
+    async with _api() as api:
+        assert (await api.post("/autofill/claude/token")).status_code == 403
+
+
+async def test_the_stdio_bridge_turns_lines_into_posts(monkeypatch):
+    sent: list[dict] = []
+
+    class Answer(io.BytesIO):
+        headers: typing.ClassVar[dict] = {"Content-Type": "application/json"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout):
+        sent.append({"url": request.full_url, "auth": request.get_header("Authorization"),
+                     "body": json.loads(request.data)})
+        return Answer(json.dumps({"jsonrpc": "2.0", "id": 7, "result": {"ok": True}}).encode())
+
+    out = io.StringIO()
+    monkeypatch.setattr(stdio.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(stdio.sys, "stdout", out)
+    stdio.forward("http://localhost:8080/mcp", "hl_abc", '{"jsonrpc":"2.0","id":7,"method":"tools/list"}')
+    assert sent == [{"url": "http://localhost:8080/mcp", "auth": "Bearer hl_abc",
+                     "body": {"jsonrpc": "2.0", "id": 7, "method": "tools/list"}}]
+    assert json.loads(out.getvalue()) == {"jsonrpc": "2.0", "id": 7, "result": {"ok": True}}
+
+
+def test_the_stdio_bridge_reads_event_streams_too():
+    body = b'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{}}\n\n'
+    assert stdio._messages(body, "text/event-stream") == [{"jsonrpc": "2.0", "id": 1, "result": {}}]
+    assert stdio._messages(b"", "application/json") == []
