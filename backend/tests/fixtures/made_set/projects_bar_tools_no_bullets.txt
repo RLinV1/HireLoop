@@ -1,0 +1,33 @@
+EDUCATION
+Harbor City University  Baltimore, MD
+B.S. in Computer Engineering; GPA: 3.42/4.00  Aug 2023 - Expected May 2027
+PROFESSIONAL EXPERIENCE
+Academic Success Center
+Peer Tutor  Aug 2025 - Present
+Tutored 15 students a week in calculus, statistics and introductory economics
+Created practice sets that the center now gives every new tutor
+Granite Peak Capital  Denver, CO
+Financial Analyst Intern  May 2024 - Aug 2024
+Built a three-statement model in Excel for a $40M acquisition target
+Prepared weekly market summaries for the investment committee
+TECHNICAL PROJECTS
+Course Planner | TypeScript, Next.js, PostgreSQL
+courseplanner.example.com
+Built a planner that checks prerequisites and suggests a four-year course plan
+Used by 450 students during registration week
+Study Room Finder | Kotlin, Firebase
+Made an Android app that shows open library study rooms in real time
+Portfolio Optimizer | Python, NumPy  2023
+Built a mean-variance optimizer that rebalances a 20-stock portfolio monthly
+Back-tested the strategy over ten years of daily prices
+LEADERSHIP & ACTIVITIES
+Robotics Club
+Treasurer  Sep 2024 - Present
+Managed a $12,000 annual budget and wrote two successful grant requests
+LICENSES & CERTIFICATIONS
+Tableau Desktop Specialist – Tableau
+TECHNICAL SKILLS
+TypeScript, Kotlin, Python, C++, Next.js, TensorFlow, Django, Excel, PostgreSQL, Tableau, Firebase, NumPy
+INTERESTS
+
+Board games, hiking and volunteering at the animal shelter

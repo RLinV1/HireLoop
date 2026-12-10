@@ -687,6 +687,10 @@ def _header_start(lines: list[str], anchor: int) -> int:
     lines that lack a bullet marker — looking further back risks pulling
     those fragments in as the company name."""
     start = anchor
+    # "Name | C++, Python  Jan 2025 - Apr 2025" holds the whole header: the
+    # line above is the last bullet of the entry before, not a header
+    if split_tools(_strip_dates(lines[anchor]))[1]:
+        return anchor
     # a place alone above a bare date line is part of the header
     # (Title / Company / Location / Dates)
     if (anchor > 1 and _is_bare_date_line(lines[anchor])
@@ -1250,7 +1254,16 @@ def _split_undated_projects(lines: list[str]) -> list[list[str]]:
     a new sentence after a finished bullet; a PDF-wrapped bullet line does
     neither."""
     if not any(BULLET_RE.match(ln) for ln in lines):
-        return [lines]
+        # no markers: "Name | C++, Python" still opens a project (HTML export)
+        out = []
+        for i, ln in enumerate(lines):
+            if out and i > 0 and _is_header_line(ln) and len(ln) <= 90 and split_tools(_strip_dates(ln))[1]:
+                out.append([ln])
+            elif out:
+                out[-1].append(ln)
+            else:
+                out.append([ln])
+        return out
     out: list[list[str]] = []
     for i, ln in enumerate(lines):
         starts = i > 0 and not BULLET_RE.match(ln) and _is_header_line(ln) and (

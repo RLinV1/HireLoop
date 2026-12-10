@@ -201,6 +201,10 @@ alone is January of it and marked `year_only`.
 - **Undated projects** split in `_split_undated_projects`: where bullets carry
   markers, a plain line is a new project when it holds a "|" or opens a new
   sentence after a finished bullet.
+- **With no bullet markers a "Name | tools" line still opens a project**
+  (`_split_undated_projects`; an HTML export has no glyphs and no full
+  stops), and a dated "Name | tools  Dates" line holds its whole header, so the
+  line above it stays the last bullet of the entry before (`_header_start`).
 - **A project's tools** follow the last "|" as a comma list, sit in parentheses,
   or stand on their own line (`is_tools_line`: three short comma items or more, no
   full stop). They go to `Project.technologies`, which import saves as the

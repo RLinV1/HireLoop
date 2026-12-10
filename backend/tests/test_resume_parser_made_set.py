@@ -78,6 +78,62 @@ EXPECTED = {
         "leadership": [("Robotics Club", "Treasurer", None, "2024-09-01", None, 1)],
         "awards": [("Best Design Award", "Product Design Society", "2024-01-01")],
     },
+    # HTML export, no bullet glyphs or full stops: "Name | tools" lines start the projects
+    "projects_bar_tools_no_bullets.txt": {
+        "education": [
+            (
+                "Harbor City University",
+                "B.S.",
+                "Computer Engineering",
+                3.42,
+                "2023-08-01",
+                "2027-05-01",
+                "Baltimore, MD",
+            ),
+        ],
+        "experience": [
+            ("Academic Success Center", "Peer Tutor", None, "2025-08-01", None, 2),
+            (
+                "Granite Peak Capital",
+                "Financial Analyst Intern",
+                "Denver, CO",
+                "2024-05-01",
+                "2024-08-01",
+                2,
+            ),
+        ],
+        "projects": [
+            (
+                "Course Planner",
+                ["TypeScript", "Next.js", "PostgreSQL"],
+                None,
+                None,
+                "courseplanner.example.com",
+            ),
+            ("Study Room Finder", ["Kotlin", "Firebase"], None, None, None),
+            ("Portfolio Optimizer", ["Python", "NumPy"], None, "2023-01-01", None),
+        ],
+        "leadership": [("Robotics Club", "Treasurer", None, "2024-09-01", None, 1)],
+    },
+    # a dated project's name line is no continuation of the bullet above it
+    "projects_dated_bar_no_bullets.txt": {
+        "projects": [
+            (
+                "Wind Turbine Blade Study",
+                ["MATLAB", "SolidWorks"],
+                "2025-01-01",
+                "2025-04-01",
+                None,
+            ),
+            (
+                "Study Room Finder",
+                ["Kotlin", "Firebase"],
+                "2025-01-01",
+                "2025-04-01",
+                None,
+            ),
+        ],
+    },
 }
 
 
