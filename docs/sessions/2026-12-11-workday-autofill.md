@@ -56,3 +56,8 @@ Workday was untested because this sandbox can't reach Workday sites.
 - Left for the applicant on Workday: how they heard, phone device type,
   previously worked here, terms, and Workday's own "Autofill with Resume" /
   "Use My Last Application" choice.
+
+## Windows fix (same day)
+The first stack start on Raymond's Windows PC failed: the `extra_ca` build
+secret defaulted to `/dev/null`, which Windows doesn't have ("failed to stat
+/dev/null"). It now defaults to the empty `selfhost/no-extra-ca.pem`.
