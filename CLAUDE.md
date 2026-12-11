@@ -42,9 +42,10 @@ Only WorkIt's MIT code is in this repo. WorkIt's browser extension
 from upstream or from its git history, and never give them to a tool.
 HireLoop's `extension/` and its auto-apply code are original work.
 
-From 2026-12-11 on, new features are written fresh: never copy, port or pull
-in code from upstream WorkIt (`workitjobs/workit`), not even its MIT parts.
-The MIT-derived code already here stays, with its credit.
+HireLoop's copy of WorkIt is frozen at its 2026-12-10 snapshot and evolves on
+its own. Never pull in, merge or sync updates from upstream WorkIt
+(`workitjobs/workit`). Changing the WorkIt-derived code already here is fine;
+keep its credit.
 
 HireLoop never calls WorkIt's servers and never sends them data. A new
 outbound call needs an off switch and a line in `selfhost/NO-PHONE-HOME.md`.
