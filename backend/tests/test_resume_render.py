@@ -42,6 +42,7 @@ from app.services.resume_render import (
     MARGINS,
     NAME_SIZES,
     PROJECT_TOOLS,
+    STYLES,
     TEMPLATE,
     TITLE_SIZES,
     WRAPPED_LINE,
@@ -725,6 +726,8 @@ def test_a_page_setting_off_the_lists_never_reaches_the_latex(settings) -> None:
     *(PageSettings(alignment=alignment) for alignment in ALIGNMENTS),
     PageSettings(font_size=12, line_spacing=1.3, side_margin=1.0, top_margin=1.0, alignment="justified"),
     PageSettings(font_size=10, line_spacing=1.15, side_margin=0.75, top_margin=0.75, alignment="justified"),
+    *(PageSettings(style=style) for style in STYLES),
+    PageSettings(style="compact", entry_spacing=6, section_spacing=12, heading_size=14, accent="#1E3A5F"),
 ], ids=repr)
 def test_each_page_setting_compiles_offline_and_its_boxes_read_as_lines(page) -> None:
     _tectonic_or_skip()
@@ -897,6 +900,7 @@ def test_the_api_takes_exactly_what_the_page_can_print() -> None:
     assert set(get_args(fields["education_first"].annotation)) == set(EDUCATION_FIRST)
     assert set(get_args(fields["experience_first"].annotation)) == set(EXPERIENCE_FIRST)
     assert set(get_args(fields["project_tools"].annotation)) == set(PROJECT_TOOLS)
+    assert set(get_args(fields["style"].annotation)) == set(STYLES)
     scales = {"name_size": NAME_SIZES, "heading_size": HEADING_SIZES, "title_size": TITLE_SIZES, "body_size": BODY_SIZES}
     for field, (low, high) in scales.items():
         for size in (low, low + 0.5, high):
@@ -1233,3 +1237,52 @@ def test_a_source_compiled_before_is_answered_without_compiling(monkeypatch) -> 
         assert len(compiled) == 3 and len({first.pdf, other.pdf, bigger.pdf}) == 3
     finally:
         resume_render.forget_compiles()
+
+
+# --- Templates (STYLES): the looks over Jake's page --------------------------
+
+
+@pytest.mark.parametrize("style", [s for s in STYLES if s != "jakes"])
+def test_each_template_keeps_its_markers_off_the_page(style) -> None:
+    from app.services.resume_render import compile_document, jakes
+
+    _tectonic_or_skip()
+    page = PageSettings(style=style)
+    marked = compile_document(jakes_document(jakes.body(VIEW, IDENTITY, page=page), page))
+    plain = compile_document(jakes_document(jakes.body(VIEW, IDENTITY, marks=False, page=page), page))
+
+    assert marked.boxes and not plain.boxes
+    assert _content_streams(marked.pdf) == _content_streams(plain.pdf)
+
+
+def test_each_template_prints_its_own_page_with_every_field_as_text() -> None:
+    _tectonic_or_skip()
+    pdfs = {style: render(VIEW, IDENTITY, "jakes", PageSettings(style=style)) for style in STYLES}
+
+    assert len({r.pdf for r in pdfs.values()}) == len(STYLES)
+    for style, rendered in pdfs.items():
+        text = extract_text(io.BytesIO(rendered.pdf))
+        # One column of real text: a hiring system reads every field
+        assert IDENTITY.name in text, style
+        assert {b.item_id for b in rendered.boxes} == {b.item_id for b in pdfs["jakes"].boxes}, style
+        assert rendered.page_count == 1, style
+    assert "EXPERIENCE" in extract_text(io.BytesIO(pdfs["modern"].pdf))
+
+
+def test_the_compact_template_fits_more_on_a_page() -> None:
+    _tectonic_or_skip()
+    view = _long_view()
+    jakes_page = render(view, IDENTITY, "jakes", PageSettings())
+    compact = render(view, IDENTITY, "jakes", PageSettings(style="compact"))
+
+    assert compact.page_count <= jakes_page.page_count
+    assert compact.lines_over < jakes_page.lines_over or compact.page_count < jakes_page.page_count
+
+
+def test_jakes_page_is_untouched_by_templates() -> None:
+    # The default style adds no line: his page stays byte for byte
+    assert jakes_document("x", PageSettings(style="jakes")) == jakes_document("x")
+    assert r"\MakeUppercase" in jakes_document("x", PageSettings(style="modern"))
+    assert r"\centering" in jakes_document("x", PageSettings(style="classic"))
+    with pytest.raises(ValueError):
+        PageSettings(style="two_column")

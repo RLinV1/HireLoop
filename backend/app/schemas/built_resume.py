@@ -193,6 +193,9 @@ class PageSettings(BaseModel):
     # The header fields this resume leaves out (KAN-436, resume_render's
     # HEADER_FIELDS): checked off in the editor's Header panel
     hidden_header: list[HeaderField] = Field([], max_length=len(HEADER_FIELD_NAMES))
+    # The look the builder calls the Template (resume_render's STYLES):
+    # single-column and plain text in each
+    style: Literal["jakes", "modern", "classic", "compact"] = "jakes"
 
     @model_validator(mode="after")
     def _every_section_once(self) -> "PageSettings":
