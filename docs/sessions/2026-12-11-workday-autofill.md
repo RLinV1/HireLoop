@@ -44,6 +44,11 @@ Workday was untested because this sandbox can't reach Workday sites.
   presses, never submitted.
 
 ## Open
+- `test:e2e` (`real.mjs`) and `test:personas` need a running stack and were
+  not run here. `real.mjs`'s Workday check now expects the signature date
+  filled; both press Fill on each step while the extension also follows the
+  steps, which a second run treats as a no-op or "kept". Run both once on a
+  stack.
 - Not yet run on a real Workday tenant. The mock is from public knowledge of
   Workday's DOM; the first live run's `.json` shapes should be used to
   correct it (ids, how the date spin buttons take typing, where prompt
