@@ -1,0 +1,34 @@
+// Checks that every file Release Please bumps holds the same version as
+// .release-please-manifest.json. Node standard library only.
+// Run from the repo root: node .github/scripts/check-version.mjs
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+const read = (file) => JSON.parse(readFileSync(path.resolve(file), "utf8"));
+const expected = read(".release-please-manifest.json")["."];
+const config = read("release-please-config.json");
+
+const lookup = (json, jsonpath) => {
+  if (jsonpath === "$.version") return json.version;
+  if (jsonpath === "$.packages[''].version")
+    return json.packages?.[""]?.version;
+  throw new Error(`unknown jsonpath ${jsonpath}`);
+};
+
+const checks = [
+  { path: "package.json", jsonpath: "$.version" },
+  ...config.packages["."]["extra-files"],
+];
+const wrong = checks
+  .map((c) => ({ ...c, found: lookup(read(c.path), c.jsonpath) }))
+  .filter((c) => c.found !== expected);
+
+if (wrong.length) {
+  console.error(
+    `Version ${expected} expected (.release-please-manifest.json). Found:`,
+  );
+  for (const w of wrong)
+    console.error(`  ${w.path} ${w.jsonpath} = ${w.found}`);
+  process.exit(1);
+}
+console.log(`All ${checks.length} version fields are ${expected}.`);

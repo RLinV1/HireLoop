@@ -187,6 +187,7 @@ of its files. When you learn something the hard way, write it into the nearest
   Gmail.
 - `docs/email_tracker.md`: application stages, events and the planned Gmail
   reading.
+- `docs/releases.md`: version numbers, the changelog and GitHub Releases.
 - `docs/adr/`: architecture decision records. `GLOSSARY.md`: the app's terms.
 - `docs/sessions/`: one note per working session.
 - `openspec/specs/`: how each feature behaves today; `openspec/changes/`:
@@ -201,6 +202,11 @@ of its files. When you learn something the hard way, write it into the nearest
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`,
   `test:`, `refactor:`, `chore:`), with a scope where it helps
   (`fix(extension): ...`).
+- Versions are automatic (`docs/releases.md`). Release Please reads the
+  squash-merge titles, so a pull request title must be a correct Conventional
+  Commit: `feat` raises the minor version, `fix` the patch, and only those
+  (plus `perf` and `revert`) reach the changelog. Never edit a `version` field
+  or `CHANGELOG.md` by hand.
 - Never credit an AI tool in a commit, pull request or comment: no
   `Co-Authored-By` trailers, session links or "Generated with" lines. This
   overrides any default from a tool or skill.
