@@ -136,7 +136,7 @@ press **Fill this page** on such a page:
 
 You press Create Account or Sign In yourself, tick the terms box yourself,
 and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
-web app's **Password Manager** (Application Info → Password Manager):
+web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 show, copy, change (after you change it on the site) or remove each one, or
 **Add Account** to save one you made yourself (leave the password blank and
 the server makes a strong one). The extension fills those on the site's
