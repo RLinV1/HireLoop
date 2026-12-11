@@ -24,8 +24,16 @@ const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
 test("src/ never submits a form, and makes its one .click() inside safeClick", () => {
   let clicks = 0;
   for (const file of sources) {
-    const code = fs.readFileSync(file, "utf8");
+    let code = fs.readFileSync(file, "utf8");
     const rel = path.relative(root, file);
+    if (rel === path.join("src", "content", "workday.js")) {
+      // The one Enter key: into a Workday prompt's search box (which runs its
+      // search), refused for any box inside a form or that isn't a prompt.
+      const start = code.indexOf("function searchEnter");
+      const body = code.slice(start, code.indexOf("function closePrompt"));
+      assert.match(body, /if \(!input \|\| input\.tagName !== "INPUT" \|\| input\.form \|\| input\.closest\("form"\) \|\| !isPrompt\(input\)\) return false;/);
+      code = code.slice(0, start) + code.slice(start + body.length);
+    }
     assert.doesNotMatch(code, /\.submit\s*\(|requestSubmit|new\s+\w*Event\(\s*["']submit|KeyboardEvent[^\n]*Enter/, rel);
     clicks += (code.match(/\.click\s*\(/g) || []).length;
   }

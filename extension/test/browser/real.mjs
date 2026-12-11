@@ -418,7 +418,9 @@ await check("workday multi-step: each step filled after the applicant moves on; 
 
   await fill(page);
   assert.equal(await val(page, "#selfId-name"), "Jordan Avery Rivera");
-  for (const id of ["#selfId-date-Month", "#selfId-date-Day", "#selfId-date-Year"]) assert.equal(await val(page, id), "", id);
+  // A self-identification form's signature date gets today's date, marked to check.
+  for (const id of ["#selfId-date-Month", "#selfId-date-Day", "#selfId-date-Year"]) assert.match(await val(page, id), /^\d+$/, id);
+  assert.equal(await mark(page, "#selfId-date-Month"), "review");
   for (const id of ["#disability-yes", "#disability-no", "#disability-decline"]) assert.equal(await checked(page, id), false, id);
   for (const [id, v] of [["Month", "12"], ["Day", "10"], ["Year", "2026"]]) {
     await page.fill(`#selfId-date-${id}`, v);

@@ -128,6 +128,20 @@
     return view;
   }
 
+  /**
+   * On Workday, once the applicant has asked for a fill, each next step is
+   * filled when they reach it (they press Save and Continue; the helper never
+   * does). Closing the panel stops it.
+   */
+  function followWorkday() {
+    if (ns.stopFollowing) return;
+    const stop = ns.workday.followSteps(document, () => run(), { busy: () => Boolean(ns.running) });
+    ns.stopFollowing = () => {
+      stop();
+      ns.stopFollowing = null;
+    };
+  }
+
   async function run() {
     // One fill at a time per frame: a second injection while one runs is a no-op.
     if (ns.running) return;
@@ -151,7 +165,10 @@
       embedded: isTop ? ns.scan.embeddedForms(document) : [],
       targetOf: ns.fill.targetOf,
       onRefill: () => run(),
-      onClose: () => ns.fill.clearMarks(document),
+      onClose: () => {
+        ns.fill.clearMarks(document);
+        if (ns.stopFollowing) ns.stopFollowing();
+      },
     };
 
     const bundle = await ask({ type: "bundle" });
@@ -171,14 +188,23 @@
     // its boxes are filled from the account saved on the applicant's server
     // and left out of the general fill below.
     const account = await fillAccount(job);
-    const accountEls = new Set(account ? account.results.map((r) => r.d.el) : []);
-    const results = (await ns.fill.fillPage(() => ns.scan.scan(document), facts, { getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile }))
-      .filter((r) => !accountEls.has(r.d.el));
+    const skip = new Set(account ? account.results.map((r) => r.d.el) : []);
+    // Workday's own parts first (repeatable panels, prompts, split dates);
+    // the general fill leaves every element they dealt with alone.
+    const workday = ns.workday && ns.workday.isWorkday(document) ? await ns.workday.fillWorkday(document, data, facts) : null;
+    if (workday) workday.handled.forEach((el) => skip.add(el));
+    const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el));
+    const results = [
+      ...(workday ? workday.results : []),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile })),
+    ];
+    if (workday && isTop) followWorkday();
 
     ns.panel.render(document, {
       ...base,
       results,
       account,
+      notice: workday ? "Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit." : undefined,
       webUrl: profileUrl,
       onDraft: async (r) => {
         const reply = await ask({
