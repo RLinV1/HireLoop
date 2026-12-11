@@ -54,6 +54,10 @@
   const TEXTUAL = ["text", "email", "tel", "url", "number", "textarea", "combobox", "editable", "select", "listbox"];
   const CHOICE = ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "checkbox", "text"];
   const DATE = ["text", "date", "month", "select", "combobox", "listbox"];
+  // Self-identification answers are options, never words: a text box such as
+  // Workday's "Employee ID (if applicable)" (id selfIdentifiedDisabilityData--employeeId)
+  // must not read as the disability question (2026-12-11).
+  const EEO = ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "checkbox"];
   const RULES = [
     { key: "resume", any: /\b(resume|résumé|cv|curriculum vitae)\b/, not: /\bcover\b/, kinds: ["file"] },
     { key: "cover_letter_file", any: /\bcover letter\b/, kinds: ["file"] },
@@ -103,14 +107,14 @@
     { key: "willing_to_relocate", any: /\brelocat/, kinds: CHOICE },
     { key: "onsite_ok", any: /\b(on ?site|in (the )?office|in person|hybrid|commut)/, kinds: CHOICE },
     { key: "age_18_or_over", any: /\b(18|eighteen)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, kinds: CHOICE },
-    { key: "pronouns", any: /\bpronoun/ },
-    { key: "transgender", any: /\btransgender\b|\btrans\b/ },
-    { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/ },
-    { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/ },
-    { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/ },
-    { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b/ },
-    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/ },
-    { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/ },
+    { key: "pronouns", any: /\bpronoun/, kinds: EEO },
+    { key: "transgender", any: /\btransgender\b|\btrans\b/, kinds: EEO },
+    { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, kinds: EEO },
+    { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/, kinds: EEO },
+    { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/, kinds: EEO },
+    { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b/, kinds: EEO },
+    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, kinds: EEO },
+    { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/, kinds: EEO },
 
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
     { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, kinds: TEXTUAL },

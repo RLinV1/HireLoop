@@ -1,14 +1,34 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Apply | Senior Platform Engineer | Initech Careers</title>
 <style>
-body{font:14px sans-serif;max-width:820px;margin:20px auto}
-[data-automation-id^="formField-"]{margin:8px 0}
-[role=group][aria-labelledby$="-panel"]{border:1px solid #ccc;padding:8px;margin:8px 0}
-[data-automation-id=activeListContainer],[data-automation-id=promptPopup]{border:1px solid #888;background:#fff;position:absolute;z-index:10;min-width:240px}
-[role=option]{padding:4px 8px;cursor:pointer}
-[data-automation-id=selectedItem]{display:inline-block;background:#eef;padding:2px 6px;margin:2px;border-radius:8px}
+body{font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2933;background:#f4f5f7;margin:0}
+[data-automation-id=applyFlowPage]{max-width:860px;margin:0 0 0 40px;padding:28px 32px 40px;background:#fff;min-height:100vh;box-shadow:0 0 0 1px #e4e7eb}
+[data-automation-id=jobPostingHeader]{font-size:22px;margin:0 0 14px;color:#0b2a4a}
+#progress{display:flex;gap:6px;padding:0;margin:0 0 22px;list-style:none;counter-reset:s}
+#progress li{flex:1;font-size:12px;color:#7b8794;border-top:4px solid #d9dee4;padding-top:6px}
+#progress [data-automation-id=progressBarActiveStep]{color:#0b5cab;border-color:#0b5cab;font-weight:600}
+#progress [data-automation-id=progressBarCompletedStep]{color:#3e4c59;border-color:#7cc4fa}
+h2#step-title{font-size:20px;margin:0 0 8px}
+h3{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid #e4e7eb}
+h4{margin:4px 0 8px;font-size:14px}
+[data-automation-id^="formField-"]{margin:10px 0;display:flex;flex-direction:column;gap:4px;max-width:420px}
+fieldset[data-automation-id^="formField-"]{border:none;padding:0}
+label,legend{font-size:13px;font-weight:600;color:#3e4c59}
+input[type=text],textarea{font:inherit;padding:7px 10px;border:1px solid #9aa5b1;border-radius:4px;background:#fff}
+textarea{min-height:64px}
+input[role=spinbutton]{width:4.5em;margin-right:6px}
+button{font:inherit;padding:6px 14px;border:1px solid #9aa5b1;border-radius:4px;background:#fff;cursor:pointer}
+button[aria-haspopup]{text-align:left;min-width:220px}
+[data-automation-id=pageFooter]{display:flex;gap:12px;margin-top:28px;padding-top:16px;border-top:1px solid #e4e7eb}
+#next{background:#0b5cab;color:#fff;border-color:#0b5cab;font-weight:600}
+[role=group][aria-labelledby$="-panel"]{border:1px solid #e4e7eb;border-radius:6px;padding:12px 16px;margin:10px 0;background:#fbfcfd}
+[data-automation-id=activeListContainer],[data-automation-id=promptPopup]{border:1px solid #9aa5b1;border-radius:4px;background:#fff;position:absolute;z-index:10;min-width:260px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+[data-automation-id=activeListContainer] ul{list-style:none;margin:0;padding:4px 0}
+[role=option]{padding:6px 10px;cursor:pointer}
+[role=option]:hover{background:#e6f1fb}
+[data-automation-id=selectedItem]{display:inline-block;background:#e6f1fb;color:#0b5cab;padding:2px 8px;margin:2px;border-radius:12px;font-size:12px}
 .err{color:#b91c1c}
-input[role=spinbutton]{width:3.5em}
+#loading{color:#7b8794;margin:20px 0}
 </style>
 </head>
 <body>

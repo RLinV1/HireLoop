@@ -203,3 +203,10 @@ test("a bot trap is never filled (Workday's 'for robots only' website box, live 
   assert.equal(match({ ...base, label: "Leave this field blank" }).key, "never");
   assert.equal(match({ ...base, label: "Website" }).key, "portfolio_url");
 });
+
+test("a text box whose id names a self-identification form is not that question", () => {
+  const { match } = require("../src/content/matcher.js");
+  const d = { kind: "text", label: "Employee ID (if applicable)", aria: "", name: "", id: "selfIdentifiedDisabilityData--employeeId", placeholder: "", autocomplete: "", automation: "employeeId" };
+  assert.notEqual(match(d).key, "disability_status");
+  assert.equal(match({ ...d, kind: "listbox", label: "Disability Status" }).key, "disability_status");
+});
