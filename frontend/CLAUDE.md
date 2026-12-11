@@ -97,6 +97,7 @@ Env lives in `frontend/.env.local` (template: `.env.example`). Next reads
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Bot check on signup and sign-in. Leave empty and the widget and the check are off. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, server | Google sign-in through the app's own callback. Unset, Google goes through Supabase. |
 | `CONNECTOR_API_URL` | server | The API's public address for the Claude connection's links, when it is not `API_URL`. Same value as the backend's. |
+| `UPDATE_CHECK` | server | `off` stops the account menu's check for a newer release (`lib/update-check.ts`, `docs/releases.md`). On by default. |
 | `NEXT_PUBLIC_EXTENSION_INSTALL_URL` | build time | Where "Add to Chrome" links. Empty means this site's `/extension-setup`. |
 
 - **`NEXT_PUBLIC_*` values are inlined at build time.** In Docker they are

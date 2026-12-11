@@ -34,6 +34,7 @@ script.
 | `claude.ai` | browser (links only) | "Add to Claude" links | `CLAUDE_CONNECTOR_LINK` | Links only. Nothing loads. |
 | Company job boards and hiring systems (Greenhouse, Ashby, Lever, Workable and others) | `jobs` service | Reading job postings, as `hireloop-scraper/0.1`, honouring robots.txt | `JOBS_REFRESH_HOURS`; `docker compose ... stop jobs` | No. It runs at start-up and every 3 hours. |
 | Employer pages | backend page fetch | Company brief checks | Only when used | n/a |
+| `api.github.com` | web server | Whether a newer HireLoop release exists, shown in the account menu (`docs/releases.md`). Sends only the request: no data about you or your stack. | `UPDATE_CHECK=off` | No. At most once every 12 hours. |
 | `www.google.com/s2/favicons` | browser | Favicon logos for companies whose job board names only a website | none | No. It tells Google the company domain and your IP when such a logo is drawn. |
 | Hosts of the hiring systems' logo images | browser | Company logos the scraper found | none | No. Images load straight from those hosts. |
 | `fonts.googleapis.com`, `fonts.gstatic.com` | `next build` only | Fonts are downloaded at build time and self-hosted | none | Build time only. Browsers never contact Google Fonts. |

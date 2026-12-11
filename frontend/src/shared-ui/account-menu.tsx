@@ -102,6 +102,8 @@ type AccountMenuProps = {
   signOutLabel?: string;
   /** The menu opened or closed (the window asks Apply then whether a run goes). */
   onOpenChange?: (open: boolean) => void;
+  /** Small print under the last row, set apart by a rule (the website's version line). */
+  footer?: ReactNode;
 };
 
 export function AccountMenu({
@@ -116,6 +118,7 @@ export function AccountMenu({
   signOutNote,
   signOutLabel = "Sign Out",
   onOpenChange,
+  footer,
 }: AccountMenuProps) {
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
@@ -215,6 +218,12 @@ export function AccountMenu({
               </span>
               Sign In
             </DropdownMenuItem>
+          </>
+        )}
+        {footer && (
+          <>
+            <DropdownMenuSeparator />
+            <div className="text-note text-ink-meta px-2 py-1.5">{footer}</div>
           </>
         )}
       </DropdownMenuContent>
