@@ -2,7 +2,9 @@
 
 ## Purpose
 
-TBD - created by archiving change fix-eeo-text-box-match. Update Purpose after archive.
+How HireLoop's Chrome extension fills job applications from the user's own
+HireLoop data, for the user to review. It never submits. Design notes:
+`extension/README.md`.
 
 ## Requirements
 
