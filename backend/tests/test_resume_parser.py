@@ -9,6 +9,8 @@ down what it *should* parse to here, then fix the parser until every case passes
 """
 from pathlib import Path
 
+from datetime import date
+
 import pytest
 
 from app.utils import resume_parser
@@ -964,3 +966,51 @@ def test_year_first_and_since_dates():
     text = resume_parser._clean_text("Data Analyst  2021/04 - 2023/03\nStore Manager  since 2021")
     assert "Apr 2021 - Mar 2023" in text
     assert "2021 – Present" in text
+
+
+# Certifications: a name, maybe its issuer, maybe a date, in any order of
+# pipes, dashes, commas and PDF gaps (2026-12-11: "AWS Cloud Quest: Cloud
+# Practitioner | January 2025" read as a name of "-" and the whole line as
+# the issuer, with no date)
+@pytest.mark.parametrize(("line", "name", "issuer", "when", "year_only"), [
+    ("AWS Cloud Quest: Cloud Practitioner | January 2025",
+     "AWS Cloud Quest: Cloud Practitioner", "Amazon Web Services", date(2025, 1, 1), []),
+    # a dash bullet, then a PDF gap
+    ("-  AWS Cloud Quest: Cloud Practitioner | January 2025",
+     "AWS Cloud Quest: Cloud Practitioner", "Amazon Web Services", date(2025, 1, 1), []),
+    ("• Certified Scrum Master – Scrum Alliance | Mar 2023", "Certified Scrum Master", "Scrum Alliance",
+     date(2023, 3, 1), []),
+    ("Certified Scrum Master - Scrum Alliance  2023", "Certified Scrum Master", "Scrum Alliance",
+     date(2023, 1, 1), ["date"]),
+    ("Tableau Desktop Specialist | Tableau | Jun 2024", "Tableau Desktop Specialist", "Tableau",
+     date(2024, 6, 1), []),
+    ("CFA Level I, CFA Institute, 2022", "CFA Level I", "CFA Institute", date(2022, 1, 1), ["date"]),
+    ("CompTIA Security+ (2024)", "CompTIA Security+", "CompTIA", date(2024, 1, 1), ["date"]),
+    ("Microsoft Certified: Azure Fundamentals, Issued Feb 2024", "Microsoft Certified: Azure Fundamentals",
+     "Microsoft", date(2024, 2, 1), []),
+    # issued, then expires: the date it was earned
+    ("Basic Life Support (BLS), American Heart Association  Jan 2024 – Jan 2026",
+     "Basic Life Support (BLS)", "American Heart Association", date(2024, 1, 1), []),
+    # a level after a dash stays in the name
+    ("AWS Certified Developer – Associate | May 2024", "AWS Certified Developer – Associate",
+     "Amazon Web Services", date(2024, 5, 1), []),
+    ("Certified Scrum Master", "Certified Scrum Master", None, None, []),
+    ("Project Management Professional (PMP)", "Project Management Professional (PMP)", None, None, []),
+])
+def test_a_certification_line_reads_as_name_issuer_and_date(line, name, issuer, when, year_only):
+    cert = parse_resume(f"CERTIFICATIONS\n{line}\n").certifications[0]
+    assert (cert.cert_name, cert.issuer, cert.date, cert.year_only) == (name, issuer, when, year_only)
+
+
+def test_a_dash_or_pipe_alone_is_never_a_certification():
+    certs = parse_resume("CERTIFICATIONS\n-\n|  January 2025\nGoogle Data Analytics Certificate\n").certifications
+    assert [(c.cert_name, c.issuer) for c in certs] == [("Google Data Analytics Certificate", "Google")]
+
+
+def test_a_certifications_date_lands_in_the_bank_as_its_end_month():
+    from app.services.bank_import import draft_entries
+    parsed = parse_resume("CERTIFICATIONS\nAWS Cloud Quest: Cloud Practitioner | January 2025\nCompTIA A+, 2021\n")
+    first, second = [d for d in draft_entries(parsed, date(2026, 12, 11)) if d.section.value == "certifications"]
+    assert (first.title, first.issuer, first.start_month, first.end_month, first.end_kind.value) == (
+        "AWS Cloud Quest: Cloud Practitioner", "Amazon Web Services", None, date(2025, 1, 1), "month")
+    assert (second.end_month, second.year_only) == (date(2021, 1, 1), ["end_month"])

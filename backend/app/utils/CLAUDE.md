@@ -209,6 +209,15 @@ profile's empty fields.
   last comma splits when what follows is a short capitalized name with no digit
   (`_comma_issuer`: "CFA Level I, CFA Institute"). Awards split the same way
   ("NSF Graduate Research Fellowship, National Science Foundation").
+  **A certification's bullet and date come off first** (`_cert_date`): a dash
+  bullet then a PDF gap ("-  AWS Cloud Quest ... | January 2025") once read as
+  a name of "-" with the whole line as its issuer. The date is the one it was
+  earned (the first of "Jan 2024 – Jan 2026"), with "Issued"/"Expires" and a
+  credential ID dropped; it lands in the bank as `end_month`. A pipe line is
+  "Name | Issuer"; a level after a dash ("– Associate") stays in the name. With
+  no issuer written, one is filled only when the name opens with the issuer's
+  own name or mark (`_CERT_ISSUERS`: "AWS ..." is Amazon Web Services), never
+  guessed from a topic. A line with no letter or digit is no certification.
 - **A role's organization on its own line** under "Title  Dates", where the
   section's bullets carry no glyph, is read by its shape (`_name_like`): two to
   eight words, each capitalized but "of/and/the...", no digit. A bullet is a
