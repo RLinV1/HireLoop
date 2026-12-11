@@ -1794,27 +1794,91 @@ def _paren_issuer(text: str) -> tuple[str, str | None]:
     return name, inside
 
 
+# The issuer a certification's name opens with, when the line names none:
+# "AWS Cloud Quest: Cloud Practitioner" is Amazon Web Services'. Only a name
+# that starts with the issuer's own name or mark, never a guess from a topic.
+_CERT_ISSUERS = (
+    (r"AWS|Amazon Web Services", "Amazon Web Services"),
+    (r"Microsoft|Azure", "Microsoft"),
+    (r"Google Cloud", "Google Cloud"),
+    (r"Google", "Google"),
+    (r"CompTIA", "CompTIA"),
+    (r"Cisco", "Cisco"),
+    (r"Oracle", "Oracle"),
+    (r"Salesforce", "Salesforce"),
+    (r"HubSpot", "HubSpot"),
+    (r"IBM", "IBM"),
+    (r"Red Hat", "Red Hat"),
+    (r"Meta", "Meta"),
+)
+_CERT_ISSUER_RES = [(re.compile(rf"(?:{lead})\b"), issuer) for lead, issuer in _CERT_ISSUERS]
+# A level after a dash is part of the name ("AWS Certified Developer –
+# Associate"), not its issuer
+_CERT_LEVELS = {"associate", "professional", "specialty", "foundational", "practitioner", "expert",
+                "fundamentals", "foundation", "advanced", "intermediate", "beginner"}
+# The words around a date: "Issued Feb 2024", "Expires: 2026", "Credential ID 8F3K2"
+_CERT_DATE_WORDS_RE = re.compile(
+    r"[,|–—-]?\s*\b(?:issued|earned|obtained|completed|awarded|certified|expires?|expiry|expiration|"
+    r"valid\s+(?:until|through|thru))\b\s*(?:on|in)?\s*:?\s*$", re.IGNORECASE)
+_CERT_ID_RE = re.compile(r"[,|–—-]?\s*\b(?:credential|license|licence|certificate)\s*(?:id|no\.?|number|#)\s*:?\s*\S+",
+                         re.IGNORECASE)
+
+
+def _cert_date(line: str) -> tuple[str, date | None, list[str]]:
+    """A certification line less its date, the date it was earned, and
+    ["date"] when that is a year alone. Of a range ("Jan 2024 – Jan 2026",
+    issued then expires) the first date is the one it was earned."""
+    start, end = _parse_date_range(line)
+    years = _years_only(line)
+    when, field = (start, "start_date") if start else (end, "end_date")
+    rest = _strip_dates(line)
+    # "CompTIA Security+ (2024)", "Certified Scrum Master  2023": a year alone
+    rest = re.sub(r'\s*\(((?:19|20)\d{2})\)\s*$', r' \1', rest)
+    if year := YEAR_ONLY_RE.search(rest):
+        if when is None:
+            when, years, field = date(int(year.group(1)), 1, 1), ["end_date"], "end_date"
+        rest = rest[:year.start()]
+    for _ in range(2):  # "Issued Jan 2024, Expires Jan 2026" leaves both words
+        rest = _CERT_DATE_WORDS_RE.sub("", rest.strip().rstrip(",|–—-").strip())
+    return rest.strip().rstrip(",|–—-").strip(), when, ["date"] if when and field in years else []
+
+
 def _parse_certifications(text: str) -> list[Certification]:
-    if not text.strip():
-        return []
+    """One certification per line: "Name – Issuer", "Name | Issuer | Date",
+    "Name, Issuer, Year", "Name (Issuer)"; the issuer and the date are
+    optional. A bullet or a separator is never the name."""
     results: list[Certification] = []
     for line in text.splitlines():
-        line = line.strip()
+        line = re.sub(r'^[–—*|]\s+', '', BULLET_RE.sub("", line.strip())).strip()
+        line = _CERT_ID_RE.sub("", line).strip()
         if not line:
             continue
-        # Split on em-dash, en-dash, or " - ". The issuer is the last part:
-        # "AWS Certified Solutions Architect – Professional – Amazon Web
-        # Services" keeps "Professional" in its name.
-        parts = re.split(r'\s*[–—]\s*|\s+-\s+', line)
-        if len(parts) == 1:
-            # a PDF gap between the name and its issuer: the dash was lost
-            parts = re.split(r'\s{2,}', line, maxsplit=1)
-        if len(parts) == 1:
-            parts = [p for p in _comma_issuer(line) if p]
-        cert_name = " – ".join(p.strip() for p in parts[:-1]).strip() if len(parts) > 1 else parts[0].strip()
-        issuer = parts[-1].strip() if len(parts) > 1 else None
-        if cert_name:
-            results.append(Certification(cert_name=cert_name, issuer=issuer))
+        line, when, years = _cert_date(line)
+        if "|" in line:
+            # "Name | Issuer": the name first, the issuer next
+            parts = [p.strip() for p in line.split("|") if p.strip(" –—-")]
+            parts = parts[:2]
+        else:
+            # Split on em-dash, en-dash, or " - ". The issuer is the last part:
+            # "AWS Certified Solutions Architect – Professional – Amazon Web
+            # Services" keeps "Professional" in its name.
+            parts = [p.strip() for p in re.split(r'\s*[–—]\s*|\s+-\s+', line) if p.strip()]
+            if len(parts) == 1:
+                # a PDF gap between the name and its issuer: the dash was lost
+                parts = re.split(r'\s{2,}', parts[0], maxsplit=1)
+            if len(parts) == 1:
+                parts = [p for p in _comma_issuer(parts[0]) if p]
+            if len(parts) > 1 and parts[-1].lower() in _CERT_LEVELS:
+                parts = [" – ".join(parts)]
+            if len(parts) > 2:
+                parts = [" – ".join(parts[:-1]), parts[-1]]
+        if not parts or not re.search(r'[A-Za-z0-9]', parts[0]):
+            continue
+        cert_name = parts[0]
+        issuer = parts[1] if len(parts) > 1 else None
+        if issuer is None:
+            issuer = next((name for lead, name in _CERT_ISSUER_RES if lead.match(cert_name)), None)
+        results.append(Certification(cert_name=cert_name, issuer=issuer, date=when, year_only=years))
     return results
 
 

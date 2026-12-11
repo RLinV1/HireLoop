@@ -64,11 +64,15 @@ class Project(PydanticBase):
     # The dates given as a year alone (KAN-808): "start_date", "end_date"
     year_only: list[str] = []
 
+_Date = date  # the fields below are named "date", which hides the type
+
 class Certification(PydanticBase):
     cert_name: str
     issuer: str | None = None
-
-_Date = date  # the field below is named "date", which hides the type
+    # the date it was earned ("Issued Jan 2024"), not when it expires
+    date: _Date | None = None
+    # ["date"] when it is a year alone (KAN-808)
+    year_only: list[str] = []
 
 class Award(PydanticBase):
     title: str
