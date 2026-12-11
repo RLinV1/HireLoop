@@ -80,3 +80,16 @@ Seen: Tailor on qwen3.5:4b kept 0 changes in all four runs (`propose` drops
 or the model returns none); worth its own look. The API logs a missing
 `/app/autofiller_extension/fill-engine` rules table at start-up: a WorkIt
 leftover path that HireLoop never ships (clean-room rule); worth removing.
+
+### Real posting clip (Ashby, Quora)
+
+A run of `live.mjs` with `RECORD` on Raymond's Windows machine filled 12
+fields of a live Quora posting on Ashby for the test applicant and submitted
+nothing (17 write attempts blocked). The clip was left out of the home-page
+video because it shows two problems: the extension typed "B.S." into the
+graduation date field and left the date picker open, and Ashby showed
+"Jordan_Rivera_Resume.pdf failed to upload" because live.mjs blocks the
+upload POST. Open: fix the Ashby date-field fill, let live.mjs allow Ashby's
+resume upload (it is not a submit), then re-record and splice it in.
+Raymond's machine: a stash "local compose health tweak before demo" on main
+(`git stash pop` on main restores it).
