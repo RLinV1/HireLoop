@@ -506,5 +506,8 @@
     return results;
   }
 
-  return { fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, setText, setNativeValue, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle };
+  return {
+    fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
+    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle, wait,
+  };
 });
