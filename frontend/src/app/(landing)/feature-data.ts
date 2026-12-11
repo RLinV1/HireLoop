@@ -252,7 +252,7 @@ export const resumeFeature = {
       tilt: 2,
     },
   ] satisfies BankEntry[],
-  /** Jake's Resume is the template the app renders; the other two are looks to come. */
+  /** Three of the builder's templates (`TEMPLATES` in the resume editor). */
   templates: [
     { id: "jakes", label: "Jake's" },
     { id: "modern", label: "Modern" },

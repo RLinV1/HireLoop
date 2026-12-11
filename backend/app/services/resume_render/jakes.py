@@ -86,8 +86,10 @@ def _header(identity: HeaderIdentity, marks: bool, printed: Printed, page: PageS
     ]
     # The page's settings, each only when it differs, so Jake's own page
     # writes his own header
-    size = type_size(page.name_size) if page.name_size else r"\Huge"
-    shape = rf"\textbf{{{size} \scshape {escape(identity.name)}}}"
+    # Compact sets the name a size down; Modern drops the small capitals
+    size = type_size(page.name_size) if page.name_size else (r"\LARGE" if page.style == "compact" else r"\Huge")
+    caps = "" if page.style == "modern" else r" \scshape"
+    shape = rf"\textbf{{{size}{caps} {escape(identity.name)}}}"
     if page.accent != DEFAULT_PAGE.accent:
         shape = rf"\textcolor{{wiaccent}}{{{shape}}}"
     name = slot("full_name", shape, identity.name)

@@ -61,8 +61,9 @@ import { Tip } from "@/components/ui/tip";
  * commits when it is let go (or per arrow key), showing the value under the
  * pointer meanwhile, never once per stop it crosses; a typed size applies on
  * Enter or on leaving the field. The editor's `applyPage` also drops a
- * compile a newer setting replaced. **Not here yet, since each needs renderer
- * work:** a template choice, the page size (A4) and the skills layout.
+ * compile a newer setting replaced. The Template (2026-12-11) is the API's
+ * `style`: a look over Jake's page. **Not here yet, since each needs renderer
+ * work:** the page size (A4) and the skills layout.
  */
 export const DEFAULT_PAGE: PageSettings = {
   font_size: 11,
@@ -95,6 +96,7 @@ export const DEFAULT_PAGE: PageSettings = {
   experience_first: "role",
   project_tools: "below",
   hidden_header: [],
+  style: "jakes",
 };
 
 /** The fonts a student can pick, serif then sans, each with the look it stands
@@ -137,6 +139,18 @@ export const FONTS: Option<FontFamily>[] = [
 // \small and \large in each of article's sizes, as jakes.tex prints them
 const SMALL: Record<number, number> = { 10: 9, 11: 10, 12: 10.95 };
 const LARGE: Record<number, number> = { 10: 12, 11: 12, 12: 14.4 };
+/** LaTeX's \LARGE, the Compact template's name (`resume_render.STYLES`). */
+const XLARGE: Record<number, number> = { 10: 17.28, 11: 17.28, 12: 20.74 };
+
+/** The templates (the API's `STYLES`): looks over Jake's page, each one
+ *  column of plain text, which hiring systems read best. A template sets the
+ *  headings and the name; every other setting still applies. */
+export const TEMPLATES: Option<PageSettings["style"]>[] = [
+  { value: "jakes", label: "Jake's", note: "Small caps, ruled" },
+  { value: "modern", label: "Modern", note: "Bold capitals" },
+  { value: "classic", label: "Classic", note: "Centered headings" },
+  { value: "compact", label: "Compact", note: "Fits more" },
+];
 
 export type TextRole = {
   key: "name_size" | "heading_size" | "title_size" | "body_size";
@@ -153,14 +167,25 @@ export type TextRole = {
 /** Each kind of text with a size of its own, top to bottom as the page prints
  *  them. */
 export const TEXT_ROLES: Record<"name" | "heading" | "title" | "body", TextRole> = {
-  name: { key: "name_size", label: "Your Name", min: 14, max: 36, step: 1, follows: () => 24.88 },
+  name: {
+    key: "name_size",
+    label: "Your Name",
+    min: 14,
+    max: 36,
+    step: 1,
+    follows: (page) => (page.style === "compact" ? (XLARGE[page.font_size] ?? 17.28) : 24.88),
+  },
   heading: {
     key: "heading_size",
     label: "Section Headings",
     min: 9,
     max: 18,
     step: 1,
-    follows: (page) => LARGE[page.font_size] ?? 12,
+    // Compact sets its headings at the entry titles' size
+    follows: (page) =>
+      page.style === "compact"
+        ? (page.title_size ?? page.font_size)
+        : (LARGE[page.font_size] ?? 12),
   },
   title: {
     key: "title_size",
@@ -662,10 +687,21 @@ export function FormatOptions({
     ...DEFAULT_PAGE,
     section_order: page.section_order,
     hidden_header: page.hidden_header,
+    style: page.style,
   };
   const changed = JSON.stringify({ ...reset, ...page }) !== JSON.stringify(reset);
   return (
     <div className="divide-border-subtle flex shrink-0 flex-col divide-y">
+      <Group title="Template">
+        <Setting label="Template">
+          <OptionMenu
+            label="Template"
+            value={page.style}
+            options={TEMPLATES}
+            onPick={(style) => onChange({ ...page, style })}
+          />
+        </Setting>
+      </Group>
       <Group title="Font">
         <Setting label="Font Family">
           <OptionMenu

@@ -200,6 +200,17 @@ EXPERIENCE_FIRST = ("role", "company")
 # Where a project's tools print (2026-11-17): on a line under its name, or
 # after it ("Gitlytics | Python, Flask"), as Jake's own sample does
 PROJECT_TOOLS = ("below", "after_name")
+# A resume's look over Jake's template (2026-12-11): the builder calls it the
+# Template. Every one is a single column of plain text, the layout hiring
+# systems read best; they differ only in how headings and the name are set
+# and how tight the page is. `jakes` is his page as published.
+#   (heading shape, heading alignment, heading case, heading size, space over a heading)
+STYLES = {
+    "jakes": (r"\scshape", r"\raggedright", "", r"\large", -4),
+    "modern": (r"\bfseries", r"\raggedright", r"\MakeUppercase", r"\large", -4),
+    "classic": (r"\scshape", r"\centering", "", r"\large", -2),
+    "compact": (r"\bfseries", r"\raggedright", "", r"\normalsize", -8),
+}
 # Every section, as the page prints them unless the student drags them; the
 # bank's sections (resume_view.SECTIONS), then the skills
 SECTION_ORDER = ("education", "experience", "projects", "leadership", "awards", "certifications", "skills")
@@ -281,6 +292,8 @@ class PageSettings:
     # The header fields this resume leaves out (KAN-436), in HEADER_FIELDS'
     # order: the values stay on the profile, for every other resume
     hidden_header: tuple[str, ...] = ()
+    # The look (STYLES), shown in the builder as the Template
+    style: str = "jakes"
 
     def __post_init__(self) -> None:
         # Stored as JSON lists, and frozen here; the hidden fields in one
@@ -297,7 +310,7 @@ class PageSettings:
             (self.show_divider, (True, False)), (self.header_alignment, HEADER_ALIGNMENTS),
             (self.font_family, ("latin_modern", *FONT_FAMILIES)), (self.date_format, DATE_FORMATS),
             (self.education_first, EDUCATION_FIRST), (self.experience_first, EXPERIENCE_FIRST),
-            (self.project_tools, PROJECT_TOOLS),
+            (self.project_tools, PROJECT_TOOLS), (self.style, tuple(STYLES)),
         )
         sizes = (
             (self.name_size, NAME_SIZES), (self.heading_size, HEADING_SIZES),
@@ -672,8 +685,13 @@ def _page_lines(page: PageSettings) -> list[str]:
     if page.accent != DEFAULT_PAGE.accent:
         lines.append(rf"\definecolor{{wiaccent}}{{rgb}}{{{ACCENTS[page.accent]}}}")
     if (page.accent != DEFAULT_PAGE.accent or not page.show_divider or page.heading_size
-            or page.section_spacing != DEFAULT_PAGE.section_spacing):
+            or page.section_spacing != DEFAULT_PAGE.section_spacing or page.style != DEFAULT_PAGE.style):
         lines.append(_section_format(page))
+    if page.style == "compact":
+        # Tighter bullets: less space between them, in the bullet lists only
+        # (the second level). Their list's top and end stay Jake's: tighter
+        # ones ran an entry's last bullet into the next heading
+        lines.append(r"\setlist[itemize,2]{itemsep=-2pt}")
     if page.entry_spacing != DEFAULT_PAGE.entry_spacing:
         lines.append(rf"\renewcommand{{\resumeItemListEnd}}{{\end{{itemize}}\vspace{{{page.entry_spacing - 5}pt}}}}")
     if page.bullet == "dash":
@@ -684,13 +702,16 @@ def _page_lines(page: PageSettings) -> list[str]:
 
 def _section_format(page: PageSettings) -> str:
     '''Jake's \\titleformat for sections, with the page's space over them, its
-    accent, and the rule under them or none.'''
+    accent, and the rule under them or none, in the style's shape, alignment,
+    case and size (STYLES).'''
     accent = r"\color{wiaccent}" if page.accent != DEFAULT_PAGE.accent else ""
     rule_color = accent or r"\color{black}"
     rule = rf"{rule_color}\titlerule " if page.show_divider else ""
-    space = page.section_spacing - 4
-    size = type_size(page.heading_size) if page.heading_size else r"\large"
-    return rf"\titleformat{{\section}}{{\vspace{{{space}pt}}\scshape\raggedright{size}{accent}}}{{}}{{0em}}{{}}[{rule}\vspace{{-5pt}}]"
+    shape, align, case, default_size, over = STYLES[page.style]
+    space = page.section_spacing + over
+    size = type_size(page.heading_size) if page.heading_size else default_size
+    return (rf"\titleformat{{\section}}{{\vspace{{{space}pt}}{shape}{align}{size}{accent}}}{{}}{{0em}}{{{case}}}"
+            rf"[{rule}\vspace{{-5pt}}]")
 
 
 def jakes_document(body: str, page: PageSettings = DEFAULT_PAGE) -> str:

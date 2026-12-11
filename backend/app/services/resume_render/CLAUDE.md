@@ -59,6 +59,18 @@ project tools placement, hidden header fields and section order.
   fontspec, so each compile stays offline and fast. The lines sit behind
   `\ifdefined\XeTeXversion` so the `.tex` still compiles on pdfLaTeX. Sizes are
   typed, so each has a scale in half points (`NAME_SIZES` and the rest).
+- **Templates are looks over Jake's page** (`STYLES`, `page.style`, the
+  builder's Template menu, 2026-12-11): `jakes`, `modern` (bold capital
+  headings, no small-caps name), `classic` (centered headings) and `compact`
+  (normal-size headings, `\LARGE` name, tighter bullets). Each is one column of
+  plain text, so hiring systems read every field. A style only changes
+  `_section_format`, the name in `jakes._header` and a few preamble lines in
+  `_page_lines`; the body, markers and boxes are Jake's, so Fit to One Page and
+  the editor work unchanged. `built_resumes.template` stays `jakes`. Never
+  tighten a list's top or end space for a style: `\vspace{-7pt}` after a
+  bullet list ran the last bullet into the next heading. A new style needs
+  its own row in `STYLES`, the schema's `Literal`, `TEMPLATES` in the
+  editor's `page-format.tsx`, and a page in `sample.warm_documents`.
 - **Only two styles per heading choice** (role or company first; tools below or
   after the name). Each choice doubles the layouts the PDF, the Word file and
   Fit to One Page must print.
@@ -195,6 +207,13 @@ answers 503 ("This Resume Isn't Loading Right Now"). The build needs internet
 once; the running container does not.
 
 ## Tests
+
+**No Tectonic bundle (a cloud sandbox blocks relay.fullyjustified.net)?**
+Install `texlive-xetex texlive-latex-extra lmodern` and put a stand-in at
+`vendor/tectonic/tectonic` (gitignored) that runs `xelatex -output-directory
+<outdir>` once (`--reruns 0`) or twice. Every render test then runs, except
+the bundle fonts (Tinos, Arimo and the rest), which only the real cache has.
+Put the real binary back before you build the image.
 
 `tests/test_resume_render.py` checks text, page count, missing characters, the
 unchanged content stream with and without markers, and boxes against where
