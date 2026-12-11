@@ -82,14 +82,19 @@ def local_llm(chosen: str | None = None) -> LLM:
 
 async def chosen_model(conn) -> str | None:
     """The model saved in Settings > AI Models, or None (no row, or a
-    database not migrated yet)."""
+    database not migrated yet).
+
+    The read's transaction ends here: `_extract_keywords` begins its own on
+    the same connection, and an autobegun one left open made every round
+    with a keyword limit fail ("already initialized a Transaction")."""
     try:
         return (
             await conn.execute(text("SELECT ollama_model FROM ai_settings WHERE id = 1"))
         ).scalar_one_or_none()
     except Exception:
-        await conn.rollback()
         return None
+    finally:
+        await conn.rollback()
 
 
 async def one_round(*, full: bool, keywords_limit: int) -> dict:

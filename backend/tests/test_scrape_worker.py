@@ -751,3 +751,34 @@ async def test_the_catalog_sync_takes_more_boards_than_one_statement_holds(datab
             "SELECT count(*), max(company) FILTER (WHERE token = 'board4199') FROM scraper_schedules"
         ))).one()
     assert (count, renamed) == (4200, "Renamed")
+
+
+async def test_bulk_log_tasks_mixes_failed_and_done_rows():
+    """One failed board in a batch of good ones must not drop the batch.
+
+    A multi-row INSERT whose rows have different keys fails to compile on
+    Postgres ("explicitly rendered as a boundparameter"), so every row must
+    carry the same keys.
+    """
+    import datetime
+    import uuid
+
+    from sqlalchemy.dialects import postgresql
+
+    from app.scraper.tasks import bulk_log_tasks
+
+    class _Conn:
+        async def execute(self, stmt):
+            stmt.compile(dialect=postgresql.asyncpg.dialect())
+
+            class _R:
+                rowcount = 2
+
+            return _R()
+
+    now = datetime.datetime.now(datetime.UTC)
+    rows = [
+        {"schedule_id": uuid.uuid4(), "status": "done", "started_at": now, "finished_at": now, "boards_s": 0.4},
+        {"schedule_id": uuid.uuid4(), "status": "failed", "started_at": now, "finished_at": now, "error": "timeout"},
+    ]
+    assert await bulk_log_tasks(_Conn(), rows) == 2
