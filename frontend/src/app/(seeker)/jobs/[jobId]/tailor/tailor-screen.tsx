@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ArrowRightIcon, CheckIcon, PlusIcon, SparkleIcon } from "@/components/icons";
 import { Skeleton } from "@/components/shadcn/skeleton";
@@ -18,6 +18,7 @@ import { matchColor } from "@/lib/match";
 import { markResumesStale } from "@/lib/resumes-stale";
 import {
   matchTailor,
+  tailorRequestStatus,
   type Keyword,
   type TailorMatch,
   type TailorRunResult,
@@ -107,6 +108,10 @@ export function TailorScreen({
   const [reading, setReading] = useState(false);
   const [running, setRunning] = useState(false);
   const [phase, setPhase] = useState<Phase>("retrieving");
+  /** The run waits on the student's own Claude (My Claude in Settings > AI
+   *  Models); `stopWaiting` ends the wait, the run stays for Claude. */
+  const [claude, setClaude] = useState(false);
+  const stopWaiting = useRef(false);
   const [error, setError] = useState<{ message: string; status: number | null } | null>(null);
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [uploads, setUploads] = useState<ResumeItem[]>([]);
@@ -206,10 +211,22 @@ export function TailorScreen({
           typeof detail === "string" ? detail : (detail as { message?: unknown } | null)?.message;
         return failed(typeof message === "string" ? message : "Tailor failed.", res.status);
       }
+      let waiting: string | null = null;
       for await (const event of readEvents<TailorStreamEvent>(res.body)) {
         if (event.type === "phase") setPhase(event.phase);
         else if (event.type === "error") return failed(event.message, event.status);
+        else if (event.type === "waiting") waiting = event.request_id;
         else result = event.result;
+      }
+      if (waiting) {
+        setClaude(true);
+        setPhase("claude");
+        stopWaiting.current = false;
+        const done = await waitForClaude(waiting, () => stopWaiting.current);
+        setClaude(false);
+        if (done === "stopped") return setRunning(false);
+        if ("error" in done) return failed(done.error, null);
+        result = done.result;
       }
     } catch {
       return failed("Tailor couldn't reach HireLoop. Try again in a minute.", null);
@@ -347,9 +364,46 @@ export function TailorScreen({
           />
         )}
       </div>
-      <TailorRunning open={running} phase={phase} resume={matchedChoice?.label} />
+      <TailorRunning
+        open={running}
+        phase={phase}
+        resume={matchedChoice?.label}
+        claude={claude}
+        onStop={() => {
+          stopWaiting.current = true;
+        }}
+      />
     </>
   );
+}
+
+/** How often the screen asks whether the student's Claude saved the run. */
+const CLAUDE_POLL_MS = 3000;
+/** How long it waits before it tells the student to come back later. The
+ *  run itself waits a day (`tailor_run.CLAUDE_WAIT`). */
+const CLAUDE_WAIT_MS = 30 * 60 * 1000;
+
+/** Polls a run left for the student's Claude until it is saved, fails, or
+ *  the student stops waiting. A stopped wait leaves the run for Claude: the
+ *  tailored resume then shows on the Resumes page once Claude saves it. */
+async function waitForClaude(
+  requestId: string,
+  stopped: () => boolean,
+): Promise<{ result: TailorRunResult } | { error: string } | "stopped"> {
+  const until = Date.now() + CLAUDE_WAIT_MS;
+  while (Date.now() < until) {
+    if (stopped()) return "stopped";
+    const { data, error } = await tailorRequestStatus(requestId);
+    if (data?.status === "done" && data.result) return { result: data.result };
+    if (data?.status === "failed")
+      return { error: data.error ?? "Your Claude's Tailor run failed." };
+    if (error && !data) return { error };
+    await new Promise((resolve) => setTimeout(resolve, CLAUDE_POLL_MS));
+  }
+  return {
+    error:
+      "Your Claude hasn't saved this run yet. It will still be saved to Resumes when Claude finishes it.",
+  };
 }
 
 /** The step's two columns at one height: what the student picks, and the

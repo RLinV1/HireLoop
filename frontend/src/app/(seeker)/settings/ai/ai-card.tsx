@@ -172,16 +172,16 @@ export function AICard({ initial }: { initial: AISettings }) {
         >
           <span className="font-semibold">My Claude (MCP)</span>
           <span className="text-note text-ink-meta block">
-            The best writing, on your own Claude plan. Claude Desktop or Claude Code must be open,
-            and you press Ask Claude in the extension.
+            The best writing, on your own Claude plan. Claude Desktop or Claude Code must be open.
+            Tailor Resume waits for your Claude, and you press Ask Claude in the extension.
           </span>
         </RadioRow>
         <div className="bg-brand-tint/60 rounded-control text-body text-ink px-4 py-3">
           <p className="font-semibold">Which should I use?</p>
           <ul className="text-note mt-1 list-disc pl-5">
             <li>
-              Have a Claude plan? Use <b>My Claude</b> for answers and cover letters, and keep a
-              small local model for everything else.
+              Have a Claude plan? Use <b>My Claude</b> for Tailor, answers and cover letters, and
+              keep a small local model for everything else.
             </li>
             <li>
               Want it all private and hands-off? Use the <b>Local Model</b>
@@ -357,8 +357,9 @@ export function AICard({ initial }: { initial: AISettings }) {
           </h4>
           <p className="text-note text-ink-meta">
             Your own Claude app connects to HireLoop&apos;s MCP server at {claude.mcp_url}. It reads
-            your profile and the questions you send with Ask Claude, then saves answers and cover
-            letters back. No API key: it uses your Claude plan.
+            your profile, the questions you send with Ask Claude and the resumes you tailor, then
+            saves answers, cover letters and tailored resumes back. No API key: it uses your Claude
+            plan.
           </p>
         </div>
         <ol className="text-note text-ink list-decimal pl-5">
@@ -370,6 +371,10 @@ export function AICard({ initial }: { initial: AISettings }) {
           <li>
             On an application, press <b>Ask Claude</b> in the extension&apos;s panel, then tell
             Claude &quot;Answer my HireLoop questions&quot;.
+          </li>
+          <li>
+            On a job, press <b>Tailor Resume</b>, then tell Claude &quot;Tailor my HireLoop
+            resume&quot;. The Tailor screen opens the result when Claude saves it.
           </li>
         </ol>
         <div className="flex flex-wrap gap-2">

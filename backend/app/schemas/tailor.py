@@ -168,3 +168,23 @@ class TailorFailed(BaseModel):
     type: Literal["error"] = "error"
     status: int
     message: str
+
+
+class TailorWaiting(BaseModel):
+    """A streamed run's last line when the applicant's writer is My Claude
+    (Settings > AI Models): the run waits as `request_id` for their own
+    Claude to write it over MCP. The Tailor screen polls
+    GET .../tailor/requests/{request_id} for the result."""
+
+    type: Literal["waiting"] = "waiting"
+    request_id: UUID
+
+
+class TailorRequestStatus(BaseModel):
+    """GET .../tailor/requests/{id}: a run left for the applicant's Claude.
+    `result` once `done`; `error` once `failed`."""
+
+    id: UUID
+    status: Literal["pending", "done", "failed"]
+    error: str | None = None
+    result: TailorRunResult | None = None

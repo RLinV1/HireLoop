@@ -2,6 +2,7 @@
 
 import { SparkleIcon } from "@/components/icons";
 import { StepsDialog } from "@/components/steps-dialog";
+import { Button } from "@/components/ui/button";
 
 /** The run's phases, in order, by the streamed run's lines
  *  (`TailorStreamEvent`): the first until the API sends `asking`, and the
@@ -12,7 +13,14 @@ const PHASE = {
   generating: "Building your tailored resume",
   compiling: "Opening your resume",
 } as const;
-export type Phase = keyof typeof PHASE;
+/** The same run written by the student's own Claude (Settings > AI
+ *  Models, My Claude): the screen waits until Claude saves it over MCP. */
+const CLAUDE_PHASE = {
+  retrieving: "Reading your resume and the job",
+  claude: "Waiting for your Claude to rewrite your bullets",
+  compiling: "Opening your resume",
+} as const;
+export type Phase = keyof typeof PHASE | keyof typeof CLAUDE_PHASE;
 
 /** The little page's rows, top to bottom: a section's heading, or a bullet
  *  at a share of the column. Only bullets are rewritten, as in a real run. */
@@ -84,18 +92,49 @@ export function TailorRunning({
   open,
   phase,
   resume,
+  claude = false,
+  onStop,
 }: {
   open: boolean;
   phase: Phase;
   resume: string | undefined;
+  /** The run waits on the student's own Claude: its steps, a note on what
+   *  to ask Claude, and Stop Waiting. */
+  claude?: boolean;
+  onStop?: () => void;
 }) {
+  const title = `Tailoring ${resume ?? "Your Resume"}`;
+  if (claude) {
+    return (
+      <StepsDialog
+        open={open}
+        title={title}
+        art={<RewritingPage />}
+        steps={CLAUDE_PHASE}
+        at={phase in CLAUDE_PHASE ? (phase as keyof typeof CLAUDE_PHASE) : "claude"}
+        footer={
+          <div className="mt-5 flex flex-col items-center gap-3 text-center">
+            <p className="text-label text-ink-muted">
+              In Claude, run the prompt <strong>Tailor my HireLoop resume</strong>, or ask it to
+              tailor your HireLoop resume. This opens on its own once Claude saves it.
+            </p>
+            {onStop && (
+              <Button variant="ghost" size="sm" onClick={onStop}>
+                Stop Waiting
+              </Button>
+            )}
+          </div>
+        }
+      />
+    );
+  }
   return (
     <StepsDialog
       open={open}
-      title={`Tailoring ${resume ?? "Your Resume"}`}
+      title={title}
       art={<RewritingPage />}
       steps={PHASE}
-      at={phase}
+      at={phase in PHASE ? (phase as keyof typeof PHASE) : "retrieving"}
     />
   );
 }

@@ -44,27 +44,27 @@ POST /applicants/{id}/tailor/stream TailorRun -> NDJSON
      once its answer is back, then {"type": "done", "result":
      TailorRunResult} or {"type": "error", "status", "message"} with the
      JSON route's status and message for a failure after the first line.
+     With My Claude as the writer (Settings > AI Models), the line after
+     the checks is {"type": "waiting", "request_id"} instead: the run is
+     left for the applicant's own Claude (`tailor_requests`), which saves
+     it over MCP (`save_tailored_resume`). The stream then ends.
+GET  /applicants/{id}/tailor/requests/{request_id} -> TailorRequestStatus
+     A run left for Claude: pending, done (with the TailorRunResult the
+     screen opens) or failed (with why). 404 one not the applicant's.
 """
 
-import logging
-import re
 import uuid
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
-from app.config import get_settings
 from app.db import get_session, get_sessionmaker
 from app.deps import assert_applicant_owns, get_current_account
-from app.models.built_resume import Built_Resume
-from app.models.jobs import Job_Post
-from app.queries import applications
+from app.models.tailor_requests import Tailor_Request
 from app.schemas.auth import AuthenticatedAccount
-from app.schemas.built_resume import BuiltResumeResponse
 from app.schemas.tailor import (
     TailorDone,
     TailorFailed,
@@ -72,64 +72,29 @@ from app.schemas.tailor import (
     TailorMatchRequest,
     TailorPhase,
     TailorReading,
+    TailorRequestStatus,
     TailorRun,
     TailorRunResult,
-    TailorSource,
+    TailorWaiting,
 )
-from app.services import built_resumes, keywords, postings, tailor
-from app.services.ai_messages import AIMessages
-from app.services.bank import NotFound, load_bank
+from app.services import built_resumes, keywords, tailor, tailor_run
+from app.services.bank import load_bank
 from app.services.identity import load_identity
 from app.services.models import get_large_llm, get_small_llm
-from app.services.resume_view import Choices, all_chosen, build_view
+from app.services.resume_view import all_chosen, build_view
+from app.services.tailor_run import AI, Refused
 
-# KAN-319: the Tailor limit is lifted for now; restore with the lines in run().
+# KAN-319: the Tailor limit is lifted for now; restore a check in _steps.
 # from app.services.usage import Feature, count_use, uses_left
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/applicants/{applicant_id}/tailor", tags=["tailor"])
 
-EMPTY_BANK = "Your experience bank is empty. Add what you did first, then Tailor."
-ALREADY_TAILORED = "Another run for this posting saved first. Open its tailored resume to see it."
-OWN_SOURCE = "Tailor starts from another resume, not this posting's tailored one. Pick the resume you started from."
-NOTHING_READ = (
-    "HireLoop couldn't read anything from this resume. Pick another, or add what you did on Experiences first."
-)
-AI = AIMessages(
-    spent="You've used today's Tailor runs. They reset at midnight UTC.",
-    offline="Tailor can't reach HireLoop's AI right now. Try again in a minute.",
-    lost="Tailor couldn't make sense of the AI's answer. Try again.",
-)
+# Kept here for the tests that name them.
+_name = tailor_run.name
 
 
-async def _posting(session: AsyncSession, posting_id: uuid.UUID) -> Job_Post:
-    job = await postings.listed(session, posting_id, keywords=True)
-    if job is None:
-        raise HTTPException(404, "Job posting not found")
-    return job
-
-
-def _own(body: TailorSource) -> list[uuid.UUID]:
-    """The built source whose resume-local skills the run reads, if any."""
-    return [body.built_resume_id] if body.built_resume_id else []
-
-
-async def _source(session: AsyncSession, applicant_id: uuid.UUID, body: TailorSource) -> tuple[Choices, str, dict]:
-    """The picked resume's choices, and the template and page settings a new
-    tailored resume takes: a built resume's own, else the defaults (an upload
-    has none)."""
-    try:
-        if body.built_resume_id is not None:
-            resume = await built_resumes.get_resume(session, applicant_id, body.built_resume_id)
-            return await built_resumes.load_choices(session, resume.id), resume.template, resume.page_settings
-        assert body.uploaded_resume_id is not None  # TailorSource checks one is given
-        choices = await tailor.upload_source(session, applicant_id, body.uploaded_resume_id)
-        return choices, built_resumes.DEFAULT_TEMPLATE, {}
-    except NotFound:
-        raise HTTPException(404, "Resume not found")
-    except tailor.NothingRead:
-        raise HTTPException(409, NOTHING_READ)
+def _http(exc: Refused) -> HTTPException:
+    return HTTPException(exc.status, exc.detail)
 
 
 @router.post("/match", response_model=TailorMatch)
@@ -141,10 +106,13 @@ async def match(
     session: AsyncSession = Depends(get_session),
 ) -> TailorMatch:
     assert_applicant_owns(account, applicant_id)
-    job = await _posting(session, body.job_posting_id)
-    # Before the bank loads: an uploaded source that owns nothing is read into it.
-    choices, _, _ = await _source(session, applicant_id, body)
-    bank = await load_bank(session, applicant_id, local_to=_own(body))
+    try:
+        job = await tailor_run.posting(session, body.job_posting_id)
+        # Before the bank loads: an uploaded source that owns nothing is read into it.
+        choices, _, _ = await tailor_run.source_of(session, applicant_id, body)
+    except Refused as exc:
+        raise _http(exc) from exc
+    bank = await load_bank(session, applicant_id, local_to=tailor_run.own(body))
     try:
         found, _ = await keywords.ensure(job, keywords_llm)
     except ScoutUnavailable as exc:
@@ -166,7 +134,7 @@ async def match(
     )
 
 
-@router.post("", response_model=TailorRunResult)
+@router.post("", response_model=TailorRunResult | TailorWaiting)
 async def run(
     body: TailorRun,
     applicant_id: uuid.UUID,
@@ -174,12 +142,29 @@ async def run(
     llm: LLM = Depends(get_large_llm),
     keywords_llm: LLM = Depends(get_small_llm),
     session: AsyncSession = Depends(get_session),
-) -> TailorRunResult:
+) -> TailorRunResult | TailorWaiting:
     assert_applicant_owns(account, applicant_id)
     async for step in _steps(session, applicant_id, account, llm, keywords_llm, body):
-        if isinstance(step, TailorRunResult):
+        if isinstance(step, TailorRunResult | TailorWaiting):
             return step
     raise AssertionError("a run always ends with its result")
+
+
+@router.get("/requests/{request_id}", response_model=TailorRequestStatus)
+async def claude_request(
+    applicant_id: uuid.UUID,
+    request_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> TailorRequestStatus:
+    assert_applicant_owns(account, applicant_id)
+    row = await session.get(Tailor_Request, request_id)
+    if row is None or row.applicant_id != applicant_id:
+        raise HTTPException(404, "Tailor run not found")
+    return TailorRequestStatus(
+        id=row.id, status=row.status, error=row.error,
+        result=TailorRunResult.model_validate(row.result) if row.status == "done" and row.result else None,
+    )
 
 
 @router.post("/stream")
@@ -204,11 +189,16 @@ async def run_streamed(
     return StreamingResponse(_ndjson(_streamed(first, steps, session)), media_type="application/x-ndjson")
 
 
+Line = TailorPhase | TailorDone | TailorFailed | TailorWaiting
+
+
 async def _streamed(
-    first: TailorPhase, steps: AsyncIterator[TailorPhase | TailorRunResult], session: AsyncSession
-) -> AsyncIterator[TailorPhase | TailorDone | TailorFailed]:
+    first: TailorPhase | TailorWaiting, steps: AsyncIterator[TailorPhase | TailorRunResult | TailorWaiting],
+    session: AsyncSession,
+) -> AsyncIterator[Line]:
     """The run's lines after its checks passed: each phase, then `done` with
-    the result, or `error` with what the JSON route would have answered."""
+    the result, or `error` with what the JSON route would have answered, or
+    `waiting` when the run was left for the applicant's Claude."""
     try:
         yield first
         try:
@@ -224,7 +214,7 @@ async def _streamed(
         await session.close()
 
 
-async def _ndjson(events: AsyncIterator[TailorPhase | TailorDone | TailorFailed]) -> AsyncIterator[bytes]:
+async def _ndjson(events: AsyncIterator[Line]) -> AsyncIterator[bytes]:
     async for event in events:
         yield event.model_dump_json().encode() + b"\n"
 
@@ -232,138 +222,32 @@ async def _ndjson(events: AsyncIterator[TailorPhase | TailorDone | TailorFailed]
 async def _steps(
     session: AsyncSession, applicant_id: uuid.UUID, account: AuthenticatedAccount,
     llm: LLM, keywords_llm: LLM, body: TailorRun,
-) -> AsyncIterator[TailorPhase | TailorRunResult]:
+) -> AsyncIterator[TailorPhase | TailorRunResult | TailorWaiting]:
     """One run: a phase line before and after the model call, then the
-    result. `llm` (large) writes the proposals; `keywords_llm` (small) reads
-    the posting's keywords, as every extraction does. Raises HTTPException as the JSON route answers; the stream turns
-    one raised after its first line into an `error` line."""
-    # KAN-319: the Tailor limit is lifted for now. Check before anything else
-    # left = await uses_left(session, applicant_id, Feature.TAILOR)
-    # if left <= 0:
-    #     raise HTTPException(429, AI.spent)
-    left = get_settings().ai_tailor_cap
-
-    job = await _posting(session, body.job_posting_id)
-    # One tailored resume per posting: a second run replaces it in place
-    # (below). It was made once until 2026-10-26, refused here with a 409;
-    # the student now goes Back to Choose Keywords and runs again.
-    existing = await built_resumes.tailored_for(session, applicant_id, job.id)
-    if existing is not None and body.built_resume_id == existing.id:
-        # It would read the lines it is about to clear.
-        raise HTTPException(422, OWN_SOURCE)
-    # Before the bank loads: an uploaded source that owns nothing is read into it.
-    source, template, page_settings = await _source(session, applicant_id, body)
-    bank = await load_bank(session, applicant_id, local_to=_own(body))
-    if not bank.entries:
-        raise HTTPException(409, EMPTY_BANK)
+    result; or, with My Claude as the writer, one `waiting` line. `llm`
+    (large) writes the proposals; `keywords_llm` (small) reads the posting's
+    keywords, as every extraction does. Raises HTTPException as the JSON
+    route answers; the stream turns one raised after its first line into
+    an `error` line. The rules live in services/tailor_run.py."""
     try:
-        found, extracted = await keywords.ensure(job, keywords_llm)
-    except ScoutUnavailable as exc:
-        raise HTTPException(503, AI.failure(exc)) from exc
-    if extracted:
-        # The cache is the posting's, not this run's: keep it even if the
-        # run fails below. The run's one use counts the extraction too.
-        await session.commit()
-
-    # The picked resume as it shows, read once: the rank, the prompt, the
-    # proposals and the match all read it, so they agree on what it holds.
-    view = build_view(bank, source)
-    # scores each bullet the resume shows, used to order each entry's bullets
-    ranks = await tailor.rank_bullets(session, view, tailor.posting_text(job, found))
-    matched, missing = keywords.match(view, found)
-    # Only missing keywords can be picked: any other name is ignored.
-    asked = {name.casefold() for name in body.skills}
-    picked = [k.keyword for k in missing if k.keyword.casefold() in asked]
+        prep = await tailor_run.prepare(session, applicant_id, body, keywords_llm)
+        if await tailor_run.writer(session, applicant_id) == "claude":
+            row = await tailor_run.ask_claude(session, applicant_id, body, prep)
+            await session.commit()
+            yield TailorWaiting(request_id=row.id)
+            return
+    except Refused as exc:
+        raise _http(exc) from exc
 
     identity = await load_identity(session, account)
     yield TailorPhase(phase="asking")
     try:
         reading = await llm.complete_json(
-            tailor.prompt(job, found, view, ranks, picked), TailorReading,
-            identity=identity, max_tokens=tailor.REPLY_TOKENS)
+            prep.prompt(), TailorReading, identity=identity, max_tokens=tailor.REPLY_TOKENS)
     except ScoutUnavailable as exc:
         raise HTTPException(503, AI.failure(exc)) from exc
     yield TailorPhase(phase="generating")
-    # What the truth rule takes as said: the resume's skills, the picks and
-    # the keywords the resume already shows. Propose and the save read one list.
-    known = tailor.known(view, picked, matched)
-    changes, dropped = tailor.propose(bank, view, reading, ranks, found, known)
-
-    # Saved with no confirmation: the editor marks each change and reverts it.
-    # A posting's tailored resume is replaced in place, so its id (the
-    # review's address), its name (perhaps renamed) and its star stay; only
-    # after the model answered, so a failed run leaves it as it was.
-    if existing is not None:
-        resume = existing
-        await tailor.clear_run(session, resume.id)
-    else:
-        resume = Built_Resume(
-            id=uuid.uuid4(), applicant_id=applicant_id, name=_name(account.full_name, job), template=template,
-            page_settings=page_settings, job_posting_id=job.id)
-        session.add(resume)
-        await session.flush()
     try:
-        variants = await tailor.save_variants(session, bank, job.id, changes, known, found)
-    except tailor.BreaksTruthRule as exc:
-        # propose() already dropped these; this is the save's own guard.
-        await session.rollback()
-        raise HTTPException(422, str(exc))
-    choices = tailor.with_changes(bank, source, changes, variants)
-    placed = tailor.place_skills(view, picked, reading.placements)
-    choices, new = await tailor.place_on(session, applicant_id, resume.id, choices, placed)
-    await built_resumes.write_choices(session, resume.id, choices)
-    # The job goes on the Tracker as saved, in the same commit
-    # (KAN-217): a student who tailored for it is preparing to apply, so it
-    # leaves the Jobs page and waits on the tracker with its resume. A job
-    # already queued or applied keeps its stage.
-    await applications.keep_saved(session, applicant_id, job.id)
-    # KAN-319: the Tailor limit is lifted for now.
-    # await count_use(session, applicant_id, Feature.TAILOR)
-    try:
-        await session.commit()
-    except IntegrityError:
-        # Two first runs at once: the other saved first (one per posting).
-        await session.rollback()
-        raise HTTPException(409, ALREADY_TAILORED)
-    except SQLAlchemyError:
-        await session.rollback()
-        logger.exception("Failed to save the tailored resume")
-        raise HTTPException(500, "Failed to save the tailored resume")
-
-    await session.refresh(resume)
-    tailored = await load_bank(session, applicant_id, local_to=[resume.id])
-    after_matched, after_missing = keywords.match(build_view(tailored, choices), found)
-    default_id = await built_resumes.default_built_id(session, applicant_id)
-    yield TailorRunResult(
-        resume=BuiltResumeResponse(
-            id=resume.id, name=resume.name, template=resume.template, job_posting_id=resume.job_posting_id,
-            is_default=resume.id == default_id, created_at=resume.created_at,
-            edited_at=resume.updated_at, posting_title=job.title, posting_company=job.company_name,
-            posting_logo_url=job.company_logo_url, posting_company_domain=job.company_domain,
-        ),
-        weak_match=tailor.weak_match(job),
-        matched=matched,
-        missing=missing,
-        after_matched=after_matched,
-        after_missing=after_missing,
-        edits=tailor.edits(view, source, changes, variants, placed, new),
-        dropped=dropped,
-        uses_left=left,  # KAN-319: was left - 1
-    )
-
-
-# A bracketed part of a title, with the space before it: "(Seattle, WA)",
-# "[Remote]", "{2027}". Basic on purpose: a nested or unclosed bracket stays.
-_BRACKETED = re.compile(r"\s*(\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\})")
-# The name's cap: what Rename accepts (`schemas/built_resume.py`'s `Name`).
-_NAME_LIMIT = 80
-
-
-def _name(student: str, job: Job_Post) -> str:
-    """The tailored resume's default name, "{student} {company} {title}
-    Resume", the title without its bracketed parts. Over the cap, the title
-    is cut, so the name still ends in "Resume"."""
-    title = " ".join(_BRACKETED.sub("", job.title).split()) or job.title.strip()
-    lead = " ".join(part for part in (student.strip(), (job.company_name or "").strip()) if part)
-    room = _NAME_LIMIT - len(" Resume") - (len(lead) + 1 if lead else 0)
-    return " ".join(part for part in (lead, title[: max(room, 0)].rstrip(), "Resume") if part)
+        yield await tailor_run.save(session, applicant_id, account.full_name, prep, reading)
+    except Refused as exc:
+        raise _http(exc) from exc

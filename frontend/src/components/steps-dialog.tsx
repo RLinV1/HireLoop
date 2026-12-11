@@ -12,7 +12,8 @@ import { cn } from "@/lib/cn";
  * each done, a spinner on the one running and a small dot on those to come.
  * Tailor's run and Generate (KAN-444) each draw it, their steps set by what
  * the API streams, never by a timer. It cannot be closed (Esc and a click
- * outside do nothing): neither wait can be stopped.
+ * outside do nothing): neither wait can be stopped, except through what
+ * `footer` offers.
  *
  * The list stays: one sentence over a thin four-part bar was tried for
  * Tailor on 2026-11-01, and the user wanted to watch the steps finish. What
@@ -25,6 +26,7 @@ export function StepsDialog<S extends string>({
   art,
   steps,
   at,
+  footer,
 }: {
   open: boolean;
   title: string;
@@ -33,6 +35,9 @@ export function StepsDialog<S extends string>({
   steps: Record<S, string>;
   /** The step running now. */
   at: S;
+  /** Under the steps: a note and a way out, for a wait the student may
+   *  stop (Tailor with My Claude waits on the student's own Claude). */
+  footer?: ReactNode;
 }) {
   const keys = Object.keys(steps) as S[];
   const now = keys.indexOf(at);
@@ -74,6 +79,7 @@ export function StepsDialog<S extends string>({
               );
             })}
           </ol>
+          {footer}
         </div>
       </DialogContent>
     </Dialog>
