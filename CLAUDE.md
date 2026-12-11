@@ -122,6 +122,33 @@ People run HireLoop on macOS, Windows and Linux.
   CRLF.
 - Build paths with `node:path`, never by joining strings with `/`.
 
+## OpenSpec: one change per pull request
+
+Every pull request, fix or feature, carries one OpenSpec change, so each one
+has written documentation (`openspec/README.md` has the commands).
+
+1. Start: `openspec new change <kebab-name>` (or the `openspec-propose`
+   skill). Write `proposal.md` and `tasks.md`; add `design.md` only when the
+   how is not obvious.
+2. Specs: when user-visible behavior changes, add a delta under
+   `specs/<capability>/spec.md` (ADDED, MODIFIED or REMOVED requirements with
+   WHEN/THEN scenarios). Reuse an existing capability (`openspec list
+--specs`) before making a new one. A pure refactor, tooling or docs change
+   sets `skip_specs: true` in the change's `.openspec.yaml` instead.
+3. Build it, ticking `tasks.md` as you go. A request to fix or build
+   something covers planning and building: don't stop after the proposal to
+   wait for a second go-ahead, as the `openspec-propose` skill would.
+4. Archive in the same pull request, as its last commit:
+   `openspec archive <name> --yes`. This merges the deltas into
+   `openspec/specs/` and moves the change to `changes/archive/`. Pull requests
+   auto-merge, so a change left unarchived would sit in `changes/` forever.
+5. CI (`.github/workflows/openspec.yml`) runs `openspec validate --all
+--strict`; fix what it reports.
+
+OpenSpec collects anonymous usage stats unless `OPENSPEC_TELEMETRY=0` or
+`openspec config set telemetry.enabled false`; turn it off. It is a developer
+tool only and never runs inside the HireLoop stack.
+
 ## Documentation
 
 **Every code change updates the nearest `CLAUDE.md`, or the doc it points to,
@@ -156,6 +183,8 @@ of its files. When you learn something the hard way, write it into the nearest
   reading.
 - `docs/adr/`: architecture decision records. `GLOSSARY.md`: the app's terms.
 - `docs/sessions/`: one note per working session.
+- `openspec/specs/`: how each feature behaves today; `openspec/changes/`:
+  the change each pull request makes (above).
 
 ## Conventions
 
