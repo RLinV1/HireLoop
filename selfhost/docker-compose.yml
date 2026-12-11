@@ -380,6 +380,8 @@ services:
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
       CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Ask GitHub every 12 hours whether a newer release exists (docs/releases.md).
+      UPDATE_CHECK: ${UPDATE_CHECK:-on}
     ports:
       - ${WEB_BIND:-127.0.0.1}:${WEB_HOST_PORT:-3000}:3000
     healthcheck:

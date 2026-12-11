@@ -5,6 +5,9 @@
 
 const $ = (id) => document.getElementById(id);
 
+// The version Release Please writes into manifest.json (docs/releases.md).
+$("version").textContent = `v${chrome.runtime.getManifest().version}`;
+
 function send(message) {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage(message, (reply) => {

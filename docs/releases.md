@@ -45,6 +45,20 @@ the version goes into `extra-files` and that script.
 The Python packages (`backend/`, `scout/`, `scraper/`) keep `0.1.0`: they are
 internal, and bumping them would also change `backend/uv.lock`.
 
+## Where people see the version
+
+- The web app's account menu (the photo at the top right) ends with
+  "HireLoop vX.Y.Z", linked to the Releases page. The number is
+  `frontend/package.json`'s, read at build time (`src/lib/update-check.ts`).
+- When a newer GitHub Release exists, a second line says "vX.Y.Z is out" and
+  links to its notes. The web server asks `api.github.com` for the latest
+  release at most every 12 hours and waits at most 3 seconds; with no answer it
+  shows nothing. `UPDATE_CHECK=off` in `selfhost/.env` turns the check off
+  (`selfhost/NO-PHONE-HOME.md`). A fork that publishes its own releases sets
+  `UPDATE_CHECK_REPO=owner/repo`.
+- The extension's popup shows its version beside its name, from
+  `manifest.json`.
+
 ## One-time setup on GitHub
 
 Release Please opens its pull request with the workflow's own token. In the

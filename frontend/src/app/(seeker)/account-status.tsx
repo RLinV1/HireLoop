@@ -6,6 +6,7 @@ import { getAvatar } from "@/lib/avatar-actions";
 import { getCurrentAccount, getSessionUser } from "@/lib/session";
 
 import { AccountChip } from "../../shared-ui/shell.tsx";
+import { VersionNote } from "./version-note";
 
 /**
  * The seeker bar's account, at its right-hand end. It streams in behind its
@@ -71,7 +72,12 @@ export async function SeekerAccount() {
   if (!account) {
     const user = await getSessionUser();
     return (
-      <AccountMenu items={MENU_ITEMS} onSignOut={signOut} label="Signed In, account menu">
+      <AccountMenu
+        items={MENU_ITEMS}
+        onSignOut={signOut}
+        label="Signed In, account menu"
+        footer={<VersionNote />}
+      >
         <AccountChip email={user?.email} />
       </AccountMenu>
     );
@@ -84,6 +90,7 @@ export async function SeekerAccount() {
       src={avatar.url}
       items={MENU_ITEMS}
       onSignOut={signOut}
+      footer={<VersionNote />}
     >
       <AccountChip name={account.full_name} email={account.email} src={avatar.url} />
     </AccountMenu>
