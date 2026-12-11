@@ -1,22 +1,47 @@
-body { margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; }
-main { width: 300px; padding: 12px 14px; }
-h1 { font-size: 15px; margin: 0 0 8px; }
-label { display: block; margin: 8px 0 3px; font-weight: 600; }
-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
-button { font: inherit; cursor: pointer; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; padding: 6px 10px; margin-top: 10px; }
-button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-button.big { width: 100%; padding: 9px; font-size: 14px; }
-button.link { border: none; background: none; color: #1d4ed8; padding: 0; margin: 0 8px 0 0; }
+:root { --brand: #6d3fd8; --brand-dark: #5a2fc0; --ink: #111827; --muted: #6b7280; --line: #e5e7eb; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; }
+main { width: 320px; padding: 14px 16px 12px; }
+
+/* Opened as a page (setup, or the toolbar popup in a tab): a centered card. */
+@media (min-width: 480px) {
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px;
+    background: radial-gradient(circle at top, #f1ebff 0, #f7f7fb 45%, #f7f7fb 100%); }
+  main { width: 100%; max-width: 440px; padding: 28px 30px 22px; background: #fff; border: 1px solid var(--line);
+    border-radius: 16px; box-shadow: 0 10px 30px rgba(17, 24, 39, .08); }
+  .brand { flex-direction: column; text-align: center; gap: 10px; margin-bottom: 18px; padding-bottom: 18px; }
+  .brand img { width: 56px; height: 56px; }
+  h1 { font-size: 22px; }
+  h2 { text-align: center; }
+  section > .hint:first-of-type { text-align: center; }
+}
+
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.brand img { flex: none; }
+h1 { font-size: 16px; margin: 0; letter-spacing: -.01em; }
+.tagline { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+h2 { font-size: 15px; margin: 4px 0 6px; }
+label { display: block; margin: 10px 0 4px; font-weight: 600; }
+input { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+button { font: inherit; cursor: pointer; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 8px; padding: 7px 12px; margin-top: 10px; }
+button:hover { background: #f3f4f6; }
+button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--brand-dark); }
+button.big { width: 100%; padding: 10px; font-size: 14px; margin-top: 14px; }
+button.link { border: none; background: none; color: var(--brand); padding: 0; margin: 0 8px 0 0; }
+button.link:hover { background: none; text-decoration: underline; }
 button:disabled { opacity: .6; cursor: default; }
-.hint { color: #6b7280; font-size: 12px; margin: 6px 0; }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+.who { margin: 0 0 4px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-a { color: #1d4ed8; margin-right: 8px; }
-#message { min-height: 1em; margin: 8px 0 0; }
+a { color: var(--brand); margin-right: 8px; }
+#message { min-height: 1em; margin: 10px 0 0; text-align: center; }
 #message.error { color: #b91c1c; }
 kbd { border: 1px solid #d1d5db; border-radius: 4px; padding: 0 4px; background: #f9fafb; }
-details { margin-top: 10px; border-top: 1px solid #e5e7eb; padding-top: 8px; }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 summary { cursor: pointer; font-weight: 600; }
-textarea { width: 100%; box-sizing: border-box; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid #d1d5db; border-radius: 6px; padding: 6px; resize: vertical; }
+textarea { width: 100%; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px; resize: vertical; }
 .ats-score { font-size: 14px; margin: 8px 0 0; }
 .ats-score strong { font-size: 22px; }
 #ats-tips { margin: 6px 0 0; padding-left: 18px; }

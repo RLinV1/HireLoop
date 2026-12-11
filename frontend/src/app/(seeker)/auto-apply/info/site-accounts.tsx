@@ -1,11 +1,19 @@
 "use client";
 
+import {
+  CopySimpleIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from "@phosphor-icons/react/ssr";
 import { useCallback, useEffect, useState } from "react";
 
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
+import { IconButton } from "@/components/ui/icon-button";
 import { TextInput } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -303,19 +311,41 @@ function AccountRow({ account, onRemoved }: { account: SiteAccount; onRemoved: (
           )}
         </div>
         {mode === "view" && (
-          <div className="flex shrink-0 gap-2">
-            <Button variant="secondary" size="sm" onClick={show}>
-              {password ? "Hide" : "Show"}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={copy}>
-              Copy
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setMode("change")}>
-              Change
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setMode("remove")}>
-              Remove
-            </Button>
+          // Icons, as a password manager's row reads (the user, 2026-12-11);
+          // each keeps its words as its label and tooltip.
+          <div className="flex shrink-0 items-center gap-3">
+            <IconButton
+              place="row"
+              label={password ? `Hide password for ${name}` : `Show password for ${name}`}
+              tooltip={password ? "Hide" : "Show"}
+              onClick={show}
+            >
+              {password ? <EyeSlashIcon /> : <EyeIcon />}
+            </IconButton>
+            <IconButton
+              place="row"
+              label={`Copy password for ${name}`}
+              tooltip="Copy"
+              onClick={copy}
+            >
+              <CopySimpleIcon />
+            </IconButton>
+            <IconButton
+              place="row"
+              label={`Change password for ${name}`}
+              tooltip="Change"
+              onClick={() => setMode("change")}
+            >
+              <PencilSimpleIcon />
+            </IconButton>
+            <IconButton
+              place="row"
+              label={`Remove ${name}`}
+              tooltip="Remove"
+              onClick={() => setMode("remove")}
+            >
+              <TrashIcon />
+            </IconButton>
           </div>
         )}
       </div>

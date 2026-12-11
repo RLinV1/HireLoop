@@ -101,8 +101,6 @@ export const INFO_PARTS = [
   // W11: the one-off answers every later form takes, a list the student edits one answer at a time.
   { key: "answer-bank", label: "Answer Bank", Icon: NotebookIcon },
   { key: "files", label: "Files", Icon: FolderSimpleIcon },
-  // The job-site sign-ins the extension made or the student saved (./site-accounts.tsx).
-  { key: "passwords", label: "Password Manager", Icon: KeyIcon },
 ] as const;
 
 export type InfoPartKey = (typeof INFO_PARTS)[number]["key"];
@@ -124,8 +122,10 @@ export const MOVED_PARTS: Record<string, string> = {
   transcript: `${partHref("files")}#section-transcript`,
   "writing-samples": `${partHref("files")}#writing-samples`,
   // Workday Sign-Up's old address: the Password Manager took its place.
-  workday: partHref("passwords"),
-  "site-accounts": partHref("passwords"),
+  // The Password Manager is its own page since 2026-12-11 ((seeker)/passwords).
+  workday: "/passwords",
+  "site-accounts": "/passwords",
+  passwords: "/passwords",
 };
 
 /** Where an old hash on the bare root leads (./page.tsx): the HireLoop

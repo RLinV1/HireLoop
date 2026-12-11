@@ -240,6 +240,8 @@ def _raw_drafts(parsed: ParsedResume, today: datetime.date) -> list[dict]:
             "section": bank_section.certifications,
             "title": _clip(cert.cert_name),
             "issuer": _clip(cert.issuer),
+            # the date it was earned is its end, as the model reads it
+            **_span(None, cert.date, ["end_date"] if "date" in cert.year_only else []),
         })
     drafts += _other_drafts(parsed)
     return drafts
@@ -651,7 +653,8 @@ Projects only: tools, the list of tools the resume names for the project, \
 after its name, in parentheses or on a line of their own under it \
 ("Next.js, TypeScript, FastAPI"), each as written. A line that only lists \
 tools is never a bullet, and the tools are never part of the title. \
-Certifications only: issuer. Awards only: award_date, in place of start and \
+Certifications only: issuer, and the month it was earned as end_month \
+(end_kind "month"). Awards only: award_date, in place of start and \
 end. Leave other sections' fields empty.
 - skills: each skill the resume lists, with its group ("Languages", "Tools") \
 when the resume gives one.

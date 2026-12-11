@@ -56,6 +56,11 @@ The frontend and extension parts are built against the contract below.
   (so Delete Account removes it). The same text twice is 409 (`text_hash`, the
   resume rule; a PDF with no text layer is matched by file hash). At most 20
   uploads (409); typed, written and Claude's letters do not count.
+- **Write a Cover Letter's job list.** "A Saved Job" lists every posting the
+  user saved or applied to, open ones first and closed ones marked
+  "(closed)": the API still writes from a tracked closed posting. The list is
+  read each time the dialog opens. With none, the dialog says so and points to
+  the Jobs page or Paste a Posting (an empty picker once left users stuck).
 - **Write one inside HireLoop.** `POST .../letters/generate` (and the
   extension's `POST /autofill/cover-letter`). The writer is the user's
   Settings > AI Models choice, or the body's `writer`:
