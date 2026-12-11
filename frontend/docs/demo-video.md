@@ -1,7 +1,7 @@
 # The landing page's demo video
 
 The home page's "See HireLoop work" section (`src/app/(landing)/demo-video.tsx`)
-plays `public/demo/hireloop-demo.mp4` with `public/demo/hireloop-demo-poster.jpg`
+plays `public/demo/hireloop-demo.mp4` muted and looping, captions burned in, with `public/demo/hireloop-demo-poster.jpg`
 as its poster. Both are files the app serves itself; nothing loads from
 another host.
 
@@ -19,25 +19,45 @@ another host.
    (`docker compose -f selfhost/docker-compose.yml stop jobs`): its keyword
    reading shares the one local model and slows Tailor and the cover letter.
 
-2. Record (from `extension/`, with ffmpeg on PATH for the MP4):
+2. For the voice (optional; without it the video has captions only), make
+   a Python environment with `kokoro-onnx` and `soundfile`, and download
+   `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx project's
+   `model-files-v1.0` GitHub release into one folder. The voice runs on your
+   computer (`extension/test/browser/demo-tts.py`).
+
+3. Record (from `extension/`, with ffmpeg on PATH for the MP4):
 
    ```bash
+   DEMO_TTS_PYTHON=/path/to/venv/bin/python DEMO_TTS_MODELS=/path/to/kokoro \
    CHROME_PATH=/path/to/chromium npm run demo -- ../demo-out
    ```
 
    It signs up a fresh account, so every run starts clean, and keeps it.
-   Output: `hireloop-demo.webm` (the raw recording), `hireloop-demo.mp4`
-   (1280 px wide, the model's waits played 12 times as fast, each marked on
-   screen as sped up), `hireloop-demo-poster.jpg` and one PNG per step.
+   Setup (sign-up, the first onboarding questions) and every model wait are
+   recorded but cut from the MP4, so the cut is about 85 seconds. Each
+   caption is also spoken, and holds on screen as long as its line. The
+   lines are `LINES` in `demo.mjs`. Output: `hireloop-demo.mp4`,
+   `hireloop-demo-poster.jpg`, the raw `hireloop-demo.webm`,
+   `timeline.json` (cuts and where each line falls) and one PNG per scene.
 
-3. Copy the MP4 and the poster to `frontend/public/demo/`. Keep the MP4
+4. Copy the MP4 and the poster to `frontend/public/demo/`. Keep the MP4
    under about 15 MB: it ships in the repo and in the web image.
+
+## A real posting
+
+`test/browser/live.mjs <posting URL>` with `RECORD=<file.webm>` records the
+extension filling a real public posting with a made-up test applicant, then
+scrolling through the filled form. It blocks every request to the job site
+that is not a GET, so nothing is sent, and never presses Submit. Run it on
+your own computer (hiring-system hosts are usually blocked in a cloud
+sandbox) and only on a posting the owner of the demo chose.
 
 ## Rules
 
-- The video shows only mock application pages (the extension's test
-  fixtures, served on the recording machine) and says so on screen. Never
-  record the extension on a real hiring system's page for this.
+- The practice pages (`test/fixtures/demo-application.html`,
+  `demo-create-account.html`, a made-up company with no hiring system's
+  branding) say so on screen. A real posting goes in only through
+  `live.mjs`, as above.
 - The extension never presses Submit or Create Account in the recording;
   `demo.mjs` fails a step if a fixture saw a submit.
 - Nothing in the video is staged: every result is what the stack and the
