@@ -42,6 +42,11 @@ Only WorkIt's MIT code is in this repo. WorkIt's browser extension
 from upstream or from its git history, and never give them to a tool.
 HireLoop's `extension/` and its auto-apply code are original work.
 
+HireLoop's copy of WorkIt is frozen at its 2026-12-10 snapshot and evolves on
+its own. Never pull in, merge or sync updates from upstream WorkIt
+(`workitjobs/workit`). Changing the WorkIt-derived code already here is fine;
+keep its credit.
+
 HireLoop never calls WorkIt's servers and never sends them data. A new
 outbound call needs an off switch and a line in `selfhost/NO-PHONE-HOME.md`.
 
@@ -62,8 +67,9 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review. It
-  never submits (a real person always presses Submit; `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA, and talks only to the server the
-  user configured. `extension/README.md`.
+  never presses Submit or Create Account (a real person always does;
+  `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
+  and talks only to the server the user configured. `extension/README.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `docs/`: design notes that span the repo (below).
@@ -122,6 +128,33 @@ People run HireLoop on macOS, Windows and Linux.
   CRLF.
 - Build paths with `node:path`, never by joining strings with `/`.
 
+## OpenSpec: one change per pull request
+
+Every pull request, fix or feature, carries one OpenSpec change, so each one
+has written documentation (`openspec/README.md` has the commands).
+
+1. Start: `openspec new change <kebab-name>` (or the `openspec-propose`
+   skill). Write `proposal.md` and `tasks.md`; add `design.md` only when the
+   how is not obvious.
+2. Specs: when user-visible behavior changes, add a delta under
+   `specs/<capability>/spec.md` (ADDED, MODIFIED or REMOVED requirements with
+   WHEN/THEN scenarios). Reuse an existing capability (`openspec list
+--specs`) before making a new one. A pure refactor, tooling or docs change
+   sets `skip_specs: true` in the change's `.openspec.yaml` instead.
+3. Build it, ticking `tasks.md` as you go. A request to fix or build
+   something covers planning and building: don't stop after the proposal to
+   wait for a second go-ahead, as the `openspec-propose` skill would.
+4. Archive in the same pull request, as its last commit:
+   `openspec archive <name> --yes`. This merges the deltas into
+   `openspec/specs/` and moves the change to `changes/archive/`. Pull requests
+   auto-merge, so a change left unarchived would sit in `changes/` forever.
+5. CI (`.github/workflows/openspec.yml`) runs `openspec validate --all
+--strict`; fix what it reports.
+
+OpenSpec collects anonymous usage stats unless `OPENSPEC_TELEMETRY=0` or
+`openspec config set telemetry.enabled false`; turn it off. It is a developer
+tool only and never runs inside the HireLoop stack.
+
 ## Documentation
 
 **Every code change updates the nearest `CLAUDE.md`, or the doc it points to,
@@ -156,11 +189,15 @@ of its files. When you learn something the hard way, write it into the nearest
   reading.
 - `docs/adr/`: architecture decision records. `GLOSSARY.md`: the app's terms.
 - `docs/sessions/`: one note per working session.
+- `openspec/specs/`: how each feature behaves today; `openspec/changes/`:
+  the change each pull request makes (above).
 
 ## Conventions
 
-- Branch off `main` with a short descriptive name (`feat/cover-letter-upload`).
-  Open a pull request to `main`.
+- One pull request per change, each with its own OpenSpec change (above).
+  Branch off `main` with a short descriptive name (`feat/cover-letter-upload`)
+  and open a pull request to `main`. Pull requests merge once their checks
+  pass.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`,
   `test:`, `refactor:`, `chore:`), with a scope where it helps
   (`fix(extension): ...`).

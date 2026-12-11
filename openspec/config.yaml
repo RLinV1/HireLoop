@@ -1,0 +1,31 @@
+schema: spec-driven
+
+# Project context: constraints an agent cannot infer by reading the code.
+# The full rules are in the root CLAUDE.md and each folder's CLAUDE.md.
+context: |
+  HireLoop is a self-hosted, open-source (MIT) job search app. It runs only on
+  the user's own machine or with Docker Compose (selfhost/). There is no hosted
+  HireLoop; never plan or describe one.
+  Parts: backend/ (FastAPI, SQLAlchemy, Alembic; owns the database), frontend/
+  (Next.js, no ORM), scout/ (LLM layer, no DB, no HTTP), scraper/ (standard
+  library only), extension/ (Manifest V3 Chrome extension), selfhost/.
+  Clean-room: never read WorkIt's autofiller_extension/, apply-agent/ or
+  fill-engine. HireLoop never calls WorkIt's servers.
+  The extension never presses Submit or Create Account and never touches a
+  CAPTCHA; a real person always does.
+  Every schema change is an Alembic migration. Never apply migrations.
+  A new outbound network call needs an off switch and a line in
+  selfhost/NO-PHONE-HOME.md.
+  Must work on macOS, Windows and Linux.
+  Job terms: a hiring system (Greenhouse, Workday) hosts company job boards,
+  which list job postings. HireLoop's /jobs is "the Jobs page".
+  Capabilities are named after user-facing features in kebab-case
+  (resume-parser, extension-autofill, jobs-page, releases).
+
+rules:
+  proposal:
+    - Keep it short. Say what the user sees change, and what is out of scope.
+    - Name the pull request's Conventional Commit type and scope.
+  tasks:
+    - Include a task for tests and one for the nearest CLAUDE.md or doc.
+    - Include a docs/sessions/ handoff note task.
