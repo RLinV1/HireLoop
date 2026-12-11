@@ -33,6 +33,8 @@ script.
 | `accounts.google.com` | browser, auth | Google sign-in | `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes (false). |
 | `claude.ai` | browser (links only) | "Add to Claude" links | `CLAUDE_CONNECTOR_LINK` | Links only. Nothing loads. |
 | Company job boards and hiring systems (Greenhouse, Ashby, Lever, Workable and others) | `jobs` service | Reading job postings, as `hireloop-scraper/0.1`, honouring robots.txt | `JOBS_REFRESH_HOURS`; `docker compose ... stop jobs` | No. It runs at start-up and every 3 hours. |
+| `raw.githubusercontent.com` | `jobs` service | Simplify's and Jobright's public GitHub lists of software postings (`backend/app/scraper/lists.py`), four files a round, honouring robots.txt | `JOBS_LISTS=0` | No. It runs with each round. |
+| `jobright.ai` | browser (links only) | Apply Now on a posting only Jobright's list names opens Jobright's page for it | `JOBS_LISTS=0` | Links only. |
 | Employer pages | backend page fetch | Company brief checks | Only when used | n/a |
 | `api.github.com` | web server | Whether a newer HireLoop release exists, shown in the account menu (`docs/releases.md`). Sends only the request: no data about you or your stack. | `UPDATE_CHECK=off` | No. At most once every 12 hours. |
 | `www.google.com/s2/favicons` | browser | Favicon logos for companies whose job board names only a website | none | No. It tells Google the company domain and your IP when such a logo is drawn. |

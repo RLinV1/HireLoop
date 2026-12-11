@@ -324,8 +324,9 @@ services:
   # Keeps the Jobs page fresh (app/scripts/job_refresh.py): scrapes the
   # company job boards in scraper/boards.csv and imports what it keeps every
   # time the stack starts, then again every JOBS_REFRESH_HOURS while it runs.
-  # Plain HTTP to each hiring system, honouring robots.txt; nothing goes
-  # anywhere else. Tailor's keywords come from the local Ollama only (the
+  # Plain HTTP to each hiring system, honouring robots.txt, and to
+  # raw.githubusercontent.com for Simplify's and Jobright's public lists
+  # (JOBS_LISTS=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only (the
   # `local-llm` profile), never from SCOUT_*: with no Ollama the step is
   # skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
   # `docker compose ... stop jobs` stops refreshing.
@@ -342,6 +343,7 @@ services:
       DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
       JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
+      JOBS_LISTS: ${JOBS_LISTS:-1}
       JOBS_KEYWORDS_PER_ROUND: ${JOBS_KEYWORDS_PER_ROUND:-100}
       JOBS_OLLAMA_URL: ${JOBS_OLLAMA_URL:-http://ollama:11434/v1}
       # Empty: the model picked in Settings > AI Models, else qwen3.5:4b.

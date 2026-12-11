@@ -56,6 +56,7 @@ def test_row_shape(resolver, role_resolver):
         "min_years_experience": None,
         "start_term": None,
         "sponsorship": None,
+        "source": None,
         # No pay stated: the NOT NULL columns keep their defaults, amounts empty.
         "salary": None,
         "salary_min": None,

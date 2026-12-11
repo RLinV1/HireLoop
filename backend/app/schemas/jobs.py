@@ -112,6 +112,11 @@ class JobListing(BaseModel):
     # it sponsors, it doesn't, or US citizens only. None when it says nothing,
     # which is most postings. Defaulted so an older feed.json still parses.
     sponsorship: dto.visa_sponsorship | None = None
+    # The public list the job came from, "simplify" or "jobright"
+    # (app/scraper/lists.py); None for a job read from the employer's own
+    # board. Jobright's link is jobright.ai's page for the job, not the
+    # employer's form, so the page says where the link goes.
+    source: Literal["simplify", "jobright"] | None = None
     # Match score (0-100) and highlights, filled when a signed-in applicant
     # with a non-empty bank views the feed; None/[] for everyone else.
     match: int | None = None

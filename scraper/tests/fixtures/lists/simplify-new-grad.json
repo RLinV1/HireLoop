@@ -1,0 +1,121 @@
+[
+ {
+  "source": "Simplify",
+  "category": "Software",
+  "company_name": "neurohire.ai",
+  "id": "e977f127-2424-41f3-a8c8-0ae82962209a",
+  "title": "Software Engineering",
+  "active": true,
+  "date_updated": 1797011823,
+  "date_posted": 1797011778,
+  "url": "https://apply.workable.com/neurohire-dot-a-i/j/631557F101/apply",
+  "locations": [
+   "Remote in Canada"
+  ],
+  "company_url": "https://simplify.jobs/c/Neurohire-Ai",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": [
+   "Master's"
+  ]
+ },
+ {
+  "source": "Simplify",
+  "category": "Software",
+  "company_name": "_nology",
+  "id": "0196bcaf-4539-41d6-92c3-0c55e7866133",
+  "title": "Java Software Engineer",
+  "active": true,
+  "date_updated": 1797006782,
+  "date_posted": 1797006708,
+  "url": "https://apply.workable.com/nology/j/9CD3F3714E/apply",
+  "locations": [
+   "London, UK",
+   "Edinburgh, UK",
+   "Newcastle upon Tyne, UK",
+   "Glasgow, UK"
+  ],
+  "company_url": "https://simplify.jobs/c/Nology",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": []
+ },
+ {
+  "source": "Simplify",
+  "category": "AI/ML/Data",
+  "company_name": "Argonne National Laboratory",
+  "id": "96acdd45-7977-4350-a48d-2f45d986b9c5",
+  "title": "Predoctoral Appointee",
+  "active": true,
+  "date_updated": 1797003181,
+  "date_posted": 1796947200,
+  "url": "https://argonne.wd1.myworkdayjobs.com/Argonne_Careers/job/Lemont-IL-USA/Predoctoral-Appointee---SI-Analytics-Services_423826",
+  "locations": [
+   "Lemont, IL"
+  ],
+  "company_url": "https://simplify.jobs/c/Argonne-National-Laboratory",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": [
+   "Master's"
+  ]
+ },
+ {
+  "date_updated": 1781590639,
+  "sponsorship": "Does Not Offer Sponsorship",
+  "active": true,
+  "degrees": [],
+  "url": "https://jobs.ashbyhq.com/people-culture-talent/c1049c49-aea6-4862-a711-a4c78cf6e959",
+  "company_name": "People Culture Talent",
+  "title": "Full-Stack Engineer",
+  "locations": [
+   "San Francisco, CA"
+  ],
+  "category": "Software Engineering",
+  "source": "rahmanMian",
+  "id": "22a341c0-1428-4064-a7c3-2c01961fcee3",
+  "date_posted": 1781590639,
+  "company_url": "",
+  "is_visible": true
+ },
+ {
+  "source": "Simplify",
+  "category": "Software",
+  "company_name": "Huntington Bancshares",
+  "id": "79595e18-e878-4da9-b5bb-9785904f26ad",
+  "title": "Technology Delivery Analyst",
+  "active": false,
+  "date_updated": 1796917503,
+  "date_posted": 1796860800,
+  "url": "https://huntington.wd12.myworkdayjobs.com/HNBcareers/job/Columbus-OH/Technology-Delivery-Analyst--Elevate-_R0077458",
+  "locations": [
+   "Columbus, OH"
+  ],
+  "company_url": "https://simplify.jobs/c/Huntington-Bancshares",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": [
+   "Bachelor's"
+  ]
+ },
+ {
+  "source": "Simplify",
+  "category": "Software",
+  "company_name": "Wonderschool",
+  "id": "e5fee829-850f-4ae1-9f1f-eda2ab36fdbe",
+  "title": "Early Career Software Engineer - Applied AI",
+  "active": true,
+  "date_updated": 1776993121,
+  "date_posted": 1776993120,
+  "url": "https://job-boards.greenhouse.io/wonderschool/jobs/6359139003",
+  "locations": [
+   "SF"
+  ],
+  "company_url": "https://simplify.jobs/c/Wonderschool",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": [
+   "Bachelor's"
+  ]
+ }
+]

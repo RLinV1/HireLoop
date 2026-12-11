@@ -339,6 +339,15 @@ you keep it**, by hand. Postings themselves are always read from the employer.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.
 
+**Simplify's and Jobright's lists are also read as postings** (`lists.py`),
+by the backend's `jobs` service only, for postings on company sites and
+boards not in this catalog. That is the one exception to "postings are read
+from the employer": those postings carry the list's facts and no description,
+and a board's copy always wins (`backend/app/scraper/lists.py`). Jobright's
+links are jobright.ai pages behind a bot check, so they are kept as they are.
+Its repos are named `2026-...` and renamed some seasons; update `SIMPLIFY` and
+`JOBRIGHT` with `SOURCES`.
+
 ## `feed.json` is the backend's only view of the CLI scraper
 
 Every CLI run writes `feed.json` from the same roles as the page. `feed.row()`

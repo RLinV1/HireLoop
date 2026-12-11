@@ -7,7 +7,9 @@ when the stack starts, then again on a timer while it runs.
 Each round is one scrape cycle (`app.scraper.worker.run_cycle`): it reads
 every due board in `scraper/boards.csv` over plain HTTP, honouring each
 host's robots.txt, and publishes what it keeps straight into Postgres through
-`import_feed`. Then it reads Tailor's keywords for up to
+`import_feed`. Then it reads the software postings Simplify's and Jobright's
+public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
+Then it reads Tailor's keywords for up to
 JOBS_KEYWORDS_PER_ROUND postings that have none.
 
 **The keyword step is local only.** It asks one endpoint, the Ollama at
@@ -25,6 +27,7 @@ Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
 100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL. With
+JOBS_LISTS (default on; "0" skips the Simplify and Jobright lists). With
 JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
 """
@@ -42,6 +45,7 @@ from workit_scout.llm import LLM
 from workit_scout.settings import Endpoint
 
 from app.db import get_engine
+from app.scraper.lists import refresh_lists
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
 
@@ -97,13 +101,25 @@ async def chosen_model(conn) -> str | None:
         await conn.rollback()
 
 
-async def one_round(*, full: bool, keywords_limit: int) -> dict:
-    """One scrape cycle, then keywords. Returns the cycle's summary, with the
-    number of postings that got keywords under "keywords"."""
+def lists_on() -> bool:
+    return os.environ.get("JOBS_LISTS", "").strip().lower() not in {"0", "off", "false", "no"}
+
+
+async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> dict:
+    """One scrape cycle, then the public lists, then keywords. Returns the
+    cycle's summary, with the lists' under "lists" and the number of postings
+    that got keywords under "keywords"."""
     engine = get_engine()
     try:
         summary = await run_cycle(engine, full=full)
         summary["keywords"] = 0
+        if lists and not summary.get("lease_held"):
+            # After the boards, so a posting a board read found wins. A failed
+            # list step must not cost the round its keywords.
+            try:
+                summary["lists"] = await refresh_lists(engine)
+            except Exception:
+                logger.exception("Reading the Simplify and Jobright lists failed")
         if keywords_limit and not summary.get("lease_held"):
             async with engine.connect() as conn:
                 chosen = await chosen_model(conn)
@@ -133,7 +149,7 @@ async def main(*, once: bool) -> None:
 
     while not stop.is_set():
         try:
-            summary = await one_round(full=full, keywords_limit=keywords_limit)
+            summary = await one_round(full=full, keywords_limit=keywords_limit, lists=lists_on())
             logger.info("Round done: %s", summary)
             if summary.get("boards_failed") and not summary.get("boards_ok") and not summary.get("boards_unchanged"):
                 # Every board stayed unread, which is no site's doing: the

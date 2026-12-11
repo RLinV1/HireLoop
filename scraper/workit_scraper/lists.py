@@ -1,0 +1,207 @@
+"""Software job postings straight from two public GitHub lists: Simplify's and
+Jobright's.
+
+Board reads (`providers`) only reach companies in `boards.csv` on a hiring
+system HireLoop can read. These lists also name postings on company sites
+(Amazon, Apple, Microsoft) and boards not yet in the catalog, so the stack's
+`jobs` service adds what they list as postings of their own, marked with their
+source (`backend/app/scraper/lists.py`). A posting a board read already found
+wins over the same posting from a list.
+
+- **Simplify** publishes each list as JSON (`.github/scripts/listings.json`)
+  with the employer's own apply link. We keep the Software category only.
+- **Jobright** publishes only a Markdown table in each README. Its links go to
+  jobright.ai's own page for the job, which is behind a bot check, so the
+  employer's link is not known and the jobright.ai link is kept.
+
+Both are read from raw.githubusercontent.com through `web.get`, behind
+robots.txt, once per round. Nothing is copied into the repo. The internship
+lists are renamed each season: update `SIMPLIFY` and `JOBRIGHT` when a new
+repo starts.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import urllib.error
+from dataclasses import dataclass, field
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from . import polite, web
+
+RAW = "https://raw.githubusercontent.com"
+
+# (url, is an internship list)
+SIMPLIFY = (
+    (f"{RAW}/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json", True),
+    (f"{RAW}/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json", False),
+)
+JOBRIGHT = (
+    (f"{RAW}/jobright-ai/2026-Software-Engineer-Internship/master/README.md", True),
+    (f"{RAW}/jobright-ai/2026-Software-Engineer-New-Grad/master/README.md", False),
+)
+
+# Simplify's software categories; it renamed "Software Engineering" to
+# "Software", and older rows keep the old name.
+SIMPLIFY_SOFTWARE = frozenset({"Software", "Software Engineering"})
+# Simplify keeps a listing active until someone reports it closed, so very old
+# ones are often gone. Older than this is left out.
+MAX_AGE_DAYS = 120
+WORK_MODEL = {"on site": "onsite", "onsite": "onsite", "hybrid": "hybrid", "remote": "remote"}
+# Query keys that only say who sent the click.
+_TRACKING = re.compile(r"^(utm_.*|ref|source|src|gh_src|lever-source.*)$", re.IGNORECASE)
+_MONTHS = {m: i for i, m in enumerate(
+    ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+_LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<url>[^)\s]+)\)")
+
+
+@dataclass(frozen=True)
+class Listed:
+    source: str  # "simplify" or "jobright"
+    title: str
+    company: str
+    apply_url: str
+    student: bool
+    locations: tuple[str, ...] = ()
+    posted_at: str | None = None  # ISO 8601, UTC
+    start_term: str | None = None
+    work_style: str | None = None  # "onsite", "hybrid", "remote"
+    company_domain: str | None = None
+
+
+@dataclass
+class ListRead:
+    """What one round found: the postings, and the sources read whole. A source
+    that failed proves nothing, so none of its postings may close."""
+
+    jobs: list[Listed] = field(default_factory=list)
+    complete: set[str] = field(default_factory=set)
+    failed: dict[str, str] = field(default_factory=dict)
+
+
+def clean_url(url: str) -> str:
+    """The link without click-tracking keys, so the same posting from two
+    sources compares equal."""
+    parts = urlsplit(url.strip())
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if not _TRACKING.match(k)]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def _domain(url: str) -> str | None:
+    host = (urlsplit(url).hostname or "").lower()
+    host = host.removeprefix("www.")
+    return host if "." in host else None
+
+
+def parse_simplify(data: object, *, student: bool, now: dt.datetime) -> list[Listed]:
+    if not isinstance(data, list):
+        raise ValueError("Simplify's listings.json is not a list")
+    oldest = (now - dt.timedelta(days=MAX_AGE_DAYS)).timestamp()
+    out = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        if not item.get("active") or not item.get("is_visible", True):
+            continue
+        if item.get("category") not in SIMPLIFY_SOFTWARE:
+            continue
+        posted = item.get("date_posted")
+        if not isinstance(posted, (int, float)) or posted < oldest:
+            continue
+        url, title, company = item.get("url"), item.get("title"), item.get("company_name")
+        if not (isinstance(url, str) and url.startswith("http") and title and company):
+            continue
+        terms = item.get("terms") or []
+        out.append(Listed(
+            source="simplify",
+            title=str(title).strip(),
+            company=str(company).strip(),
+            apply_url=clean_url(url),
+            student=student,
+            locations=tuple(str(p).strip() for p in item.get("locations") or () if str(p).strip()),
+            posted_at=dt.datetime.fromtimestamp(posted, dt.UTC).isoformat(),
+            start_term=str(terms[0]) if student and terms else None,
+        ))
+    return out
+
+
+def _posted(text: str, today: dt.date) -> str | None:
+    """"Dec 11" has no year: the latest such day on or before today."""
+    match = re.fullmatch(r"([A-Za-z]{3})\w*\s+(\d{1,2})", text.strip())
+    if not match or match.group(1).lower() not in _MONTHS:
+        return None
+    month, day = _MONTHS[match.group(1).lower()], int(match.group(2))
+    for year in (today.year, today.year - 1):
+        try:
+            date = dt.date(year, month, day)
+        except ValueError:
+            continue
+        if date <= today:
+            return dt.datetime(year, month, day, tzinfo=dt.UTC).isoformat()
+    return None
+
+
+def parse_jobright(markdown: str, *, student: bool, today: dt.date) -> list[Listed]:
+    """The README's table: Company | Job Title | Location | Work Model | Date
+    Posted. A row whose company cell is "↳" is the company above's."""
+    out = []
+    company = domain = None
+    for line in markdown.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 5:
+            continue
+        title_link = _LINK.search(cells[1])
+        if not title_link:
+            continue  # the header and its rule
+        if cells[0] != "↳":
+            found = _LINK.search(cells[0])
+            company = (found.group("text") if found else cells[0]).strip("* ").strip()
+            domain = _domain(found.group("url")) if found else None
+        if not company:
+            continue
+        out.append(Listed(
+            source="jobright",
+            title=title_link.group("text").strip(),
+            company=company,
+            apply_url=clean_url(title_link.group("url")),
+            student=student,
+            locations=(cells[2],) if cells[2] else (),
+            posted_at=_posted(cells[4], today),
+            work_style=WORK_MODEL.get(cells[3].lower()),
+            company_domain=domain,
+        ))
+    return out
+
+
+def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) -> ListRead:
+    """Read every list once. Never raises for one list: it lands in `failed`."""
+    now = now or dt.datetime.now(dt.UTC)
+    robots = robots or polite.Robots()
+    result = ListRead()
+    sources = [("simplify", url, student) for url, student in SIMPLIFY]
+    sources += [("jobright", url, student) for url, student in JOBRIGHT]
+    ok = {"simplify": True, "jobright": True}
+    for source, url, student in sources:
+        try:
+            if not robots.allows(url):
+                raise PermissionError("robots.txt disallows it")
+            robots.pace(url)
+            body = web.get(url, timeout=60)
+            if source == "simplify":
+                jobs = parse_simplify(json.loads(body), student=student, now=now)
+            else:
+                jobs = parse_jobright(body.decode("utf-8", "replace"), student=student,
+                                      today=now.date())
+            if not jobs:
+                raise ValueError("listed no software postings")
+            result.jobs.extend(jobs)
+        except (OSError, ValueError, PermissionError, urllib.error.HTTPError) as error:
+            ok[source] = False
+            result.failed[url] = str(error) or type(error).__name__
+    result.complete = {source for source, whole in ok.items() if whole}
+    return result
