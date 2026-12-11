@@ -1,9 +1,10 @@
 name: Release
 
-# Release Please keeps a "chore: release X.Y.Z" pull request open on main. It
-# bumps the version and CHANGELOG.md from the Conventional Commit titles of the
-# pull requests merged since the last release. Merging it tags vX.Y.Z, makes the
-# GitHub Release and attaches the Chrome extension zip. docs/releases.md.
+# Every update gets its own version (Raymond, 2026-12-11). On each push to
+# main, Release Please opens a "chore: release X.Y.Z" pull request with the
+# version bump and CHANGELOG.md entry, this workflow merges it at once, and a
+# second Release Please run tags vX.Y.Z and makes the GitHub Release. The
+# Chrome extension zip is attached to it. docs/releases.md.
 
 on:
   push:
@@ -22,10 +23,37 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      release_created: ${{ steps.pr.outputs.release_created || steps.release.outputs.release_created }}
+      tag_name: ${{ steps.pr.outputs.tag_name || steps.release.outputs.tag_name }}
     steps:
+      # Opens or updates the release pull request. A docs, test, refactor or
+      # chore commit alone opens none, so nothing is released for it.
+      - id: pr
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # Merged with this workflow's own token, so the merge starts no new
+      # workflow run: the next step makes the release instead.
+      - name: Merge the release pull request
+        if: steps.pr.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ fromJSON(steps.pr.outputs.pr).number }}
+          TITLE: ${{ fromJSON(steps.pr.outputs.pr).title }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if gh api -X PUT "repos/${{ github.repository }}/pulls/$NUMBER/merge" \
+                -f merge_method=squash -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+
       - id: release
+        if: steps.pr.outputs.pr
         uses: googleapis/release-please-action@v4
         with:
           config-file: release-please-config.json
