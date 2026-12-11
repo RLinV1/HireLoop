@@ -71,11 +71,13 @@ async def bulk_log_tasks(conn: AsyncConnection, results: list[dict]) -> int:
             "status": r["status"],
             "started_at": r["started_at"],
             "finished_at": r["finished_at"],
+            # Every row carries the same keys: a multi-row INSERT with a key
+            # missing from some rows fails to compile ("explicitly rendered
+            # as a boundparameter"), which dropped a whole batch of boards
+            # whenever one board in it failed and the others did not.
+            "boards_s": r.get("boards_s"),
+            "error": _sanitize_error(r["error"]) if r.get("error") else None,
         }
-        if r.get("boards_s") is not None:
-            row["boards_s"] = r["boards_s"]
-        if r.get("error"):
-            row["error"] = _sanitize_error(r["error"])
         rows.append(row)
     result = await conn.execute(insert(_tasks).values(rows))
     return result.rowcount

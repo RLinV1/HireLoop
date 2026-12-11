@@ -281,6 +281,7 @@ CHROME_PATH=/path/to/chromium npm run test:e2e
 CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
 npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
 CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
+CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (video + screenshots)
 ```
 
 - `test/*.test.js` are unit tests that run in jsdom against the HTML in
@@ -323,6 +324,15 @@ CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real loc
   site that is not a GET, so nothing is sent. Use it only on a posting's
   public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
 
+- `demo` (`test/browser/demo.mjs`) records the landing page's demo video
+  against a running stack: a fresh account signs up, reads a resume in
+  onboarding, then the Jobs page, the ATS score, Tailor and a cover letter
+  (on the stack's model, so start it with `--profile local-llm` and a pulled
+  model), the builder, AI Models, Application Info, the Password Manager,
+  and the extension filling a mock Greenhouse form and a mock Workday
+  Create Account page. It asserts that nothing was submitted and never
+  presses Submit or Create Account. `frontend/docs/demo-video.md` turns its
+  output into the landing page's files.
 - `test:workday-live <Workday posting URL>` (`test/browser/workday-live.mjs`)
   is the real Workday check, for your own computer with the stack running.
   It opens a Chromium window with the extension signed in to your HireLoop

@@ -12,6 +12,7 @@
     "test:personas": "node test/browser/personas.mjs",
     "test:ollama": "node test/browser/ollama.mjs",
     "test:workday-live": "node test/browser/workday-live.mjs",
+    "demo": "node test/browser/demo.mjs",
     "package": "node scripts/package.mjs"
   },
   "devDependencies": {

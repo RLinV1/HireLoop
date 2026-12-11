@@ -9,6 +9,7 @@ import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 import { PrimaryButton, SecondaryButton } from "./buttons";
 import { ClosingCta } from "./closing-cta";
 import { getStarted, hero, homeDescription, site, testimonial } from "./data";
+import { DemoVideo } from "./demo-video";
 import { DraftLines } from "./draft-lines";
 import { GrowIn } from "./grow-in";
 import { CONTAINER, PANEL, PANEL_INSET, studioGround, TYPE } from "./layout-parts";
@@ -166,6 +167,11 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* The recorded walk through the app (demo-video.tsx): the hero
+          waited for a visual of its own, and a real run says what HireLoop
+          does faster than any drawing (the user's ask, 2026-12-11). */}
+      <DemoVideo />
 
       {/* Real employers, drifting: logo-strip.tsx. The page's one word on
           where the jobs come from: a hiring-systems section at the foot

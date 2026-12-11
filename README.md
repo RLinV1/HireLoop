@@ -10,6 +10,16 @@ Everything runs on your own machine or server with Docker Compose, including
 the database, auth and file storage (self-hosted Supabase). Nothing is sent to
 any hosted service unless you configure one, such as an LLM API key.
 
+## See it work
+
+[![HireLoop demo: sign up, read a resume, ATS score, tailor, cover letter, and the extension filling an application](frontend/public/demo/hireloop-demo-poster.jpg)](frontend/public/demo/hireloop-demo.mp4)
+
+A recorded run on a local install with a local model: resume reading, the
+Jobs page, the ATS score, Tailor My Resume, a cover letter, the Password
+Manager and the extension filling a mock application and stopping before
+Submit. The same video plays on the app's home page. How it is made:
+[frontend/docs/demo-video.md](frontend/docs/demo-video.md).
+
 ## Quick start
 
 ```bash

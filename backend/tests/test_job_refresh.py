@@ -127,3 +127,25 @@ async def test_a_round_that_read_no_board_says_to_check_the_network(monkeypatch,
     monkeypatch.setattr(job_refresh, "one_round", fake_round)
     await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
     assert "EXTRA_CA_FILE" in caplog.text
+
+
+async def test_chosen_model_ends_its_read_so_keywords_can_begin() -> None:
+    # _extract_keywords calls conn.begin() on the same connection; a read
+    # left in its autobegun transaction made that raise every round.
+    class Result:
+        def scalar_one_or_none(self):
+            return "qwen3.5:4b"
+
+    class Conn:
+        open = False
+
+        async def execute(self, statement):
+            self.open = True
+            return Result()
+
+        async def rollback(self):
+            self.open = False
+
+    conn = Conn()
+    assert await job_refresh.chosen_model(conn) == "qwen3.5:4b"
+    assert conn.open is False
