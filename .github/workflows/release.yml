@@ -40,9 +40,12 @@ jobs:
         if: steps.pr.outputs.pr
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ fromJSON(steps.pr.outputs.pr).number }}
-          TITLE: ${{ fromJSON(steps.pr.outputs.pr).title }}
+          # Raw JSON, read with jq: fromJSON() in env fails the whole run
+          # whenever no release pull request exists, even with the step skipped.
+          PR_JSON: ${{ steps.pr.outputs.pr }}
         run: |
+          NUMBER=$(jq -r .number <<<"$PR_JSON")
+          TITLE=$(jq -r .title <<<"$PR_JSON")
           for attempt in 1 2 3 4 5; do
             if gh api -X PUT "repos/${{ github.repository }}/pulls/$NUMBER/merge" \
                 -f merge_method=squash -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
