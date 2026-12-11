@@ -119,7 +119,7 @@ from app.schemas.bank import (
 from app.services import bank as service
 from app.services import built_resumes, header_fill, stored_files
 from app.services.bank import bank_response, entry_response
-from app.services.models import get_llm
+from app.services.models import get_reading_llm
 from app.services.resume_reading import read_upload
 from app.services.text_extraction import extract
 
@@ -447,7 +447,7 @@ async def import_resume(
     body: ImportRequest,
     applicant_id: uuid.UUID = Depends(owned_applicant),
     account: AuthenticatedAccount = Depends(get_current_account),
-    llm: LLM = Depends(get_llm),
+    llm: LLM = Depends(get_reading_llm),
     session: AsyncSession = Depends(get_session),
 ) -> ImportResponse:
     resume = await _resume_to_import(session, applicant_id, body.resume_id)
@@ -471,6 +471,8 @@ async def import_resume(
         entries_added=imported.entries_added,
         skills_added=imported.skills_added,
         read_by=reading.read_by,
+        read_model=reading.model if reading.read_by == "model" else None,
+        read_reason=reading.reason,
         uses_left=left,
         header=header,
     )

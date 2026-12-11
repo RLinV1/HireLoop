@@ -196,7 +196,7 @@ async def test_an_upload_writes_its_reading_into_the_bank(student, upload):
     assert body["status"] == "parsed"
     assert body["bank"] == {
         "found": 8, "entries_added": 6, "skills_added": 2, "entries_replaced": 0, "skills_replaced": 0,
-        "read_by": "parser", "uses_left": 1,
+        "read_by": "parser", "read_model": None, "read_reason": "model_unavailable", "uses_left": 1,
         # No header above the first heading: nothing for the profile
         "header": {"added": {}, "offers": [], "overflow": False},
     }
@@ -852,7 +852,8 @@ async def test_a_confirmed_preview_replaces_matching_entries_instead_of_adding_c
     new = res.json()["id"]
     assert res.json()["bank"] == {
         "found": 4, "entries_added": 2, "skills_added": 2, "entries_replaced": 1, "skills_replaced": 1,
-        "read_by": "parser", "uses_left": 1, "header": {"added": {}, "offers": [], "overflow": False},
+        "read_by": "parser", "read_model": None, "read_reason": "model_unavailable", "uses_left": 1,
+        "header": {"added": {}, "offers": [], "overflow": False},
     }
 
     held = _held((await client.get(bank)).json())
@@ -940,6 +941,13 @@ MODEL_READING = {
 UNREADABLE_TEXT = "Sam Seeker\nsam.seeker@example.com\n(631) 555-0142\nlinkedin.com/in/samseeker\nLab Assistant at Riverside Materials Lab since January 2025."
 
 
+@pytest.fixture(autouse=True)
+def _one_reading_a_day(monkeypatch):
+    """These tests count against a cap of one AI reading a day, the old
+    default, so a spent reading shows as 0 left."""
+    monkeypatch.setattr(get_settings(), "ai_parsing_cap", 1)
+
+
 @pytest.fixture
 def parsing_caps(monkeypatch):
     """Set the parsing cap and the daily pool for one test."""
@@ -986,7 +994,7 @@ async def test_an_upload_is_read_by_the_model_and_checked_against_its_text(stude
     assert res.status_code == 200
     assert res.json()["bank"] == {
         "found": 5, "entries_added": 3, "skills_added": 2, "entries_replaced": 0, "skills_replaced": 0,
-        "read_by": "model", "uses_left": 0,
+        "read_by": "model", "read_model": "model-0", "read_reason": None, "uses_left": 0,
         # The header is the parser's alone (KAN-436): the street is never
         # kept, only its city
         "header": {

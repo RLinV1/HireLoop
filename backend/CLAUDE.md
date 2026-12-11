@@ -278,7 +278,8 @@ what the account may do. It never hashes a password or signs a token. Read
 
 - **Every AI feature takes its model from `app/services/models.py`**, never
   builds its own. A feature asks for a size: `get_llm` (default chain: Scout,
-  intake, reading uploads), `get_large_llm` (Tailor, the editor assistant),
+  intake), `get_reading_llm` (the default chain with resume reading's own
+  model from Settings > AI Models: every upload's reading), `get_large_llm` (Tailor, the editor assistant),
   `get_small_llm` (keyword extraction). Each is a FastAPI dependency, so a
   test swaps it. Each is built on first use, so the API starts with no model
   set up; a changed `.env` needs a restart.

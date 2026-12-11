@@ -124,7 +124,10 @@ class Settings(BaseSettings):
     ai_scout_cap: int = 3
     ai_intake_cap: int = 15
     ai_tailor_cap: int = 2
-    ai_parsing_cap: int = 1
+    # Resume readings by the model a day per person. Was 1 (a hosted free
+    # tier's limit); on your own Ollama a reading costs nothing, and at the
+    # cap uploads quietly fell back to the rules (AI_PARSING_CAP).
+    ai_parsing_cap: int = 25
     # The editor assistant (KAN-221): its share is on top of the spec's
     # four, which already sum to the pool, so a busy day can overshoot it by 10%.
     ai_assistant_cap: int = 10

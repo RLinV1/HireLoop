@@ -156,6 +156,8 @@ export type ResumePreview = {
   skills: PreviewSkill[];
   duplicate_of: { resume_id: string; name: string } | null;
   read_by: "parser" | "model";
+  read_model?: string | null;
+  read_reason?: string | null;
 };
 
 // The parse preview (KAN-372, ADR 0006): the API reads the file as an upload
@@ -196,8 +198,11 @@ export async function uploadResume(
   try {
     const { id, token } = await getApplicantSession();
     if (reading) {
-      const { entries, skills, read_by } = reading;
-      formData.append("reading", JSON.stringify({ entries, skills, read_by }));
+      const { entries, skills, read_by, read_model, read_reason } = reading;
+      formData.append(
+        "reading",
+        JSON.stringify({ entries, skills, read_by, read_model, read_reason }),
+      );
     }
     const query = replaceMatching ? "?replace=matching" : "";
     const res = await apiUpload(`/applicants/${id}/resumes${query}`, formData, token);

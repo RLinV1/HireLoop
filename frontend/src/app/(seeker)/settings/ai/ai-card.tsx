@@ -5,9 +5,11 @@ import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RadioRow } from "@/components/ui/radio-row";
+import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import {
   chooseLocalModel,
+  chooseReadingModel,
   getAISettings,
   getModelDownloads,
   makeClaudeToken,
@@ -19,6 +21,8 @@ import {
   type RecommendedModel,
   type Writer,
 } from "@/lib/ai-actions";
+
+import { readingNote } from "@/lib/import-summary";
 
 import { formatBytes, needsLine, suggestModel } from "./suggest";
 
@@ -105,6 +109,15 @@ export function AICard({ initial }: { initial: AISettings }) {
     });
   }
 
+  function useForReading(model: string | null) {
+    setError(null);
+    start(async () => {
+      const { error } = await chooseReadingModel(model);
+      if (error) return setError(error);
+      await refresh();
+    });
+  }
+
   function download(model: string) {
     setError(null);
     start(async () => {
@@ -184,16 +197,10 @@ export function AICard({ initial }: { initial: AISettings }) {
               keep a small local model for everything else.
             </li>
             <li>
-              Want it all private and hands-off? Use the <b>Local Model</b>
-              {suggested ? (
-                <>
-                  : <b>{suggested.label}</b> suits{" "}
-                  {local.server_memory_gb
-                    ? `this computer (${Math.round(local.server_memory_gb)} GB)`
-                    : "most laptops"}
-                </>
-              ) : null}
-              .
+              Want it all private and hands-off? Use the <b>Local Model</b>, sized to the computer
+              that runs it: <b>Light</b> for a laptop with 8 GB of memory, <b>Standard</b> for 16 GB
+              or a graphics card with 8 GB, and <b>Strong</b> for a 24 GB graphics card or a Mac
+              with 32 GB or more. A bigger model reads and writes better, but runs slower.
             </li>
             <li>
               Resume reading, job keywords, the ATS score and Scout run on your server, so they
@@ -280,6 +287,13 @@ export function AICard({ initial }: { initial: AISettings }) {
             )}
           </div>
         )}
+
+        <ReadingModel
+          local={local}
+          last={state.last_reading}
+          disabled={pending || !local.in_use || local.installed.length === 0}
+          onChange={useForReading}
+        />
 
         <div className="flex flex-col gap-4">
           <p className="text-label text-ink font-semibold">Recommended</p>
@@ -436,9 +450,75 @@ export function AICard({ initial }: { initial: AISettings }) {
   );
 }
 
+const SAME = "__same__";
+
+/** Resume reading's own model: any installed one, a custom one too, or the
+ *  same as everything else. Says who read the newest resume, so a reading
+ *  that fell back to the rules is plain to see. */
+function ReadingModel({
+  local,
+  last,
+  disabled,
+  onChange,
+}: {
+  local: AISettings["local"];
+  last: AISettings["last_reading"];
+  disabled: boolean;
+  onChange: (model: string | null) => void;
+}) {
+  const names = local.installed.map((m) => m.name);
+  // A saved choice Ollama no longer has still shows, so the field is honest
+  if (local.reading_model && !names.some((n) => sameModel(local.reading_model, n))) {
+    names.push(local.reading_model);
+  }
+  return (
+    <div className="flex flex-col gap-2" id="resume-reading">
+      <p className="text-label text-ink font-semibold">Resume Reading</p>
+      <p className="text-note text-ink-meta">
+        The model that reads an uploaded resume into your experiences. Pick any installed model, one
+        you made with ollama create too. To add one, download it by name below or run{" "}
+        <code>ollama pull</code>.
+      </p>
+      <SelectField
+        id="ai-reading-model"
+        label="Model for Resume Reading"
+        value={local.reading_model ?? SAME}
+        disabled={disabled}
+        onValueChange={(v) => onChange(v === SAME ? null : v)}
+        options={[
+          {
+            value: SAME,
+            label: `Same as the main model${local.active_model ? ` (${local.active_model})` : ""}`,
+          },
+          ...names.map((n) => ({ value: n, label: n })),
+        ]}
+      />
+      <p className="text-note text-ink-meta">
+        {local.reading_active_model ? (
+          <>
+            Resumes are read with <b className="text-ink">{local.reading_active_model}</b>. If it
+            does not answer, the rules read them instead, and the upload note says so.
+          </>
+        ) : (
+          <>No local model is set up, so the rules read every resume.</>
+        )}
+      </p>
+      {last && (
+        <p className="text-note text-ink" role="status">
+          Your last resume ({new Date(last.at).toLocaleString()}):{" "}
+          {readingNote({ read_by: last.read_by, read_model: last.model, read_reason: last.reason })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function sameModel(a: string | null, b: string): boolean {
   if (!a) return false;
-  const norm = (n: string) => (n.includes(":") ? n : `${n}:latest`);
+  const norm = (n: string) => {
+    const lower = n.toLowerCase();
+    return lower.includes(":") ? lower : `${lower}:latest`;
+  };
   return norm(a) === norm(b);
 }
 

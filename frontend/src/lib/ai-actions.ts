@@ -46,6 +46,10 @@ export type AISettings = {
     env_model: string | null;
     chosen_model: string | null;
     active_model: string | null;
+    /** Resume reading's own model (null: the same as active_model), and
+     *  the one it reads with now. */
+    reading_model: string | null;
+    reading_active_model: string | null;
     hosted: string[];
     installed: InstalledModel[];
     server_memory_gb: number | null;
@@ -53,6 +57,13 @@ export type AISettings = {
   claude: { has_token: boolean; expires_at: string | null; mcp_url: string };
   recommended: RecommendedModel[];
   pulls: PullStatus[];
+  /** The newest resume reading: who read it, and if the rules did, why. */
+  last_reading: {
+    read_by: "parser" | "model";
+    reason: string | null;
+    model: string | null;
+    at: string;
+  } | null;
 };
 
 type Result<T> = { data: T | null; error: string | null };
@@ -85,6 +96,15 @@ export async function setWriter(writer: Writer): Promise<{ error: string | null 
 export async function chooseLocalModel(model: string | null): Promise<{ error: string | null }> {
   const { error } = await call(
     "/local-model",
+    { method: "PUT", body: JSON.stringify({ model }) },
+    false,
+  );
+  return { error };
+}
+
+export async function chooseReadingModel(model: string | null): Promise<{ error: string | null }> {
+  const { error } = await call(
+    "/reading-model",
     { method: "PUT", body: JSON.stringify({ model }) },
     false,
   );

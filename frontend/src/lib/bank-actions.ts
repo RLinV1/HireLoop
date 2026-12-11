@@ -276,6 +276,9 @@ export type ImportResult = {
   /** Who read the resume: the model, or the heuristic parser behind it
    *  (KAN-732). */
   read_by: "parser" | "model";
+  /** The model that read it, and why the rules read it instead. */
+  read_model?: string | null;
+  read_reason?: string | null;
   /** AI readings the student has left today. */
   uses_left: number;
   /** What the resume's header filled on the profile (KAN-436). Absent

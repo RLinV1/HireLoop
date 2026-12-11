@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
 import type { Section } from "@/lib/bank-actions";
+import { readingNote } from "@/lib/import-summary";
 import type { PreviewEntry, ResumePreview } from "@/lib/resume-actions";
 
 import { draftOfPreview, previewOfDraft, rowOfPreview } from "./preview-entry";
@@ -229,7 +230,7 @@ function Reading({
       Icon={FileIcon}
       label={name}
       tag={false}
-      hint="Check that every detail from your resume is here, and make any edits you want before you save."
+      hint={`Check that every detail from your resume is here, and make any edits you want before you save. ${readingNote(preview)}`}
     >
       {/* Named main, as the Experiences page's column is, so the row and
           the editor lay out as they do there. */}

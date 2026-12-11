@@ -50,6 +50,10 @@ class LocalStatus(BaseModel):
     env_model: str | None = None
     chosen_model: str | None = None
     active_model: str | None = None
+    # Resume reading's own choice (null: the same as above), and the model
+    # it reads with now.
+    reading_model: str | None = None
+    reading_active_model: str | None = None
     # Hosts of the endpoints that are not Ollama, in chain order.
     hosted: list[str] = []
     installed: list[InstalledModel] = []
@@ -63,12 +67,23 @@ class ClaudeStatus(BaseModel):
     mcp_url: str
 
 
+class LastReading(BaseModel):
+    """The applicant's newest resume reading (models/resume_readings.py)."""
+
+    read_by: Literal["model", "parser"]
+    # Why the rules read it: one of PARSER_REASONS; null for the model's.
+    reason: str | None = None
+    model: str | None = None
+    at: datetime.datetime
+
+
 class AISettings(BaseModel):
     writer: Writer
     local: LocalStatus
     claude: ClaudeStatus
     recommended: list[RecommendedModel]
     pulls: list[PullStatus]
+    last_reading: LastReading | None = None
 
 
 class WriterUpdate(BaseModel):
@@ -78,7 +93,7 @@ class WriterUpdate(BaseModel):
 
 class ModelChoice(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    # Null goes back to SCOUT_MODEL.
+    # Null goes back to SCOUT_MODEL (for resume reading: to the model above).
     model: str | None = Field(default=None, max_length=200)
 
 

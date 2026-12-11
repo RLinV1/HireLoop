@@ -5,6 +5,8 @@ How AI features run (Settings > AI Models, docs/ai-models.md).
 feature asks on the stack's Ollama (app/services/local_models.py). The
 Ollama is the self-hoster's own machine, shared by every account, so the
 choice is not per user. No row, or a null model, means SCOUT_MODEL.
+`reading_model` overrides it for resume reading only (any installed model,
+a custom one too); null reads with the same model as everything else.
 
 `ai_preferences` is per applicant: whether their written answers and cover
 letters go to the local model or to their own Claude through the MCP server
@@ -22,6 +24,9 @@ class AI_Settings(BaseModel):
     __tablename__ = "ai_settings"
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("1"))
     ollama_model: Mapped[str | None] = mapped_column(String(200))
+    # The model resume reading asks instead (Settings > AI Models, "Resume
+    # Reading"); null means the same as `ollama_model`.
+    reading_model: Mapped[str | None] = mapped_column(String(200))
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("applicant_profiles.id", ondelete="SET NULL")
     )

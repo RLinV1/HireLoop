@@ -39,7 +39,12 @@ logger = logging.getLogger(__name__)
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 
 # What Ollama accepts as a model name: `name`, `name:tag`, `namespace/name:tag`.
-MODEL_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)?(:[A-Za-z0-9][A-Za-z0-9._-]*)?$")
+# Any name Ollama takes: `qwen3.5:4b`, a namespaced `user/model:tag`, your own
+# `ollama create MyResumeReader`, or a GGUF from Hugging Face
+# (`hf.co/user/Repo-GGUF:Q4_K_M`). A URL, a path or a space never matches.
+MODEL_NAME = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*){0,2}(:[A-Za-z0-9][A-Za-z0-9._-]*)?$"
+)
 
 
 @dataclass(frozen=True)
@@ -185,6 +190,26 @@ def set_chosen(model: str | None) -> None:
     _chosen = model
 
 
+# Resume reading's own model (Settings > AI Models, "Resume Reading"): None
+# reads with the stack's choice above.
+_reading: str | None = None
+
+
+def reading_chosen() -> str | None:
+    return _reading
+
+
+def set_reading(model: str | None) -> None:
+    global _reading
+    _reading = model
+
+
+def reading_model() -> str | None:
+    """The model resume reading asks on Ollama: its own choice, else the
+    stack's."""
+    return _reading or _chosen
+
+
 def apply(chain: list[Endpoint], model: str | None = None) -> list[Endpoint]:
     """`chain` with every Ollama endpoint asking `model` (the saved choice
     when not given). Endpoints that are not Ollama are kept as they are; a
@@ -213,6 +238,7 @@ async def load_chosen(session) -> None:
         logger.warning("Could not read ai_settings; using SCOUT_MODEL", exc_info=True)
         return
     set_chosen(row.ollama_model if row else None)
+    set_reading(row.reading_model if row else None)
 
 
 # ---------------------------------------------------------------- talking to Ollama
@@ -265,6 +291,7 @@ async def version(url: str) -> str | None:
 def same_model(a: str, b: str) -> bool:
     """`qwen3.5` and `qwen3.5:latest` name one model."""
     def norm(n: str) -> str:
+        n = n.lower()
         return n if ":" in n else f"{n}:latest"
 
     return norm(a) == norm(b)

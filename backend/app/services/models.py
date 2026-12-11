@@ -5,9 +5,10 @@ from the SCOUT_* settings, so routers and scripts never build their own.
 A feature asks for a size, never a model by name (`workit_scout.settings`):
 
 - `get_llm`, the default chain (SCOUT_ENDPOINTS, or the four single
-  SCOUT_* fields): Scout, intake, and reading every upload (KAN-732: upload,
-  the parse preview, Import Updated Resume, Import Again), which wants the
-  chain's first model (Gemini) for long resumes Groq's free tier refuses.
+  SCOUT_* fields): Scout and intake.
+- `get_reading_llm`, the default chain asking resume reading's own model
+  (Settings > AI Models, "Resume Reading") on Ollama: reading every upload
+  (KAN-732: upload, the parse preview, Import Updated Resume, Import Again).
 - `get_large_llm` (SCOUT_ENDPOINTS_LARGE, then the default chain): Tailor's
   rewrite, the editor assistant.
 - `get_small_llm` (SCOUT_ENDPOINTS_SMALL, then the default chain): every
@@ -48,6 +49,10 @@ def _llm(size: Size | None, chosen: str | None) -> LLM:
 
 def get_llm() -> LLM:
     return _llm(None, local_models.chosen())
+
+
+def get_reading_llm() -> LLM:
+    return _llm(None, local_models.reading_model())
 
 
 def get_large_llm() -> LLM:
