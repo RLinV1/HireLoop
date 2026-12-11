@@ -2,7 +2,9 @@
 
 ## Purpose
 
-TBD - created by archiving change resume-reading-model. Update Purpose after archive.
+How a user picks where HireLoop's AI runs (Settings > AI Models): the local
+Ollama model for each task, and what the page tells the user about it.
+Design notes: `docs/ai-models.md`.
 
 ## Requirements
 
