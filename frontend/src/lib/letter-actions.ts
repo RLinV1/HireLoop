@@ -144,9 +144,13 @@ export async function downloadLetter(
   }
 }
 
-export type LetterJob = { id: string; title: string; company: string };
+export type LetterJob = { id: string; title: string; company: string; open: boolean };
 
-/** The jobs the user saved or applied to, for "Write for a Job". */
+/** The jobs the user saved or applied to, for "Write for a Job": open
+ *  postings first, then closed ones. A closed posting stays a pick, since
+ *  its text is still stored and the API writes from a tracked posting
+ *  (services/postings.py `reachable`). Dropping closed ones left the list
+ *  empty with no hint when every saved posting had closed. */
 export async function listLetterJobs(): Promise<Result<LetterJob[]>> {
   const { applications, error } = await getApplications([
     "saved",
@@ -158,8 +162,13 @@ export async function listLetterJobs(): Promise<Result<LetterJob[]>> {
   if (!applications) return { data: null, error };
   return {
     data: applications
-      .filter((a) => a.open)
-      .map((a) => ({ id: a.job.id, title: a.job.title, company: a.job.company })),
+      .map((a) => ({
+        id: a.job.id,
+        title: a.job.title,
+        company: a.job.company,
+        open: a.open,
+      }))
+      .sort((a, b) => Number(b.open) - Number(a.open)),
     error: null,
   };
 }

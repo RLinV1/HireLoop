@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { GrowTextarea } from "@/components/grow-textarea";
@@ -67,8 +68,11 @@ export function WriteLetterDialog({
     };
   }, [open]);
 
+  // Read the saved jobs each time the dialog opens: it stays mounted on the
+  // Cover Letters page, so a list read once went stale after the user saved
+  // a job on the Jobs page.
   useEffect(() => {
-    if (!open || jobs) return;
+    if (!open) return;
     let live = true;
     void listLetterJobs().then(({ data, error }) => {
       if (!live) return;
@@ -80,7 +84,7 @@ export function WriteLetterDialog({
     return () => {
       live = false;
     };
-  }, [open, jobs]);
+  }, [open]);
 
   const bases = letters.filter((l) => l.status === "ready" && l.text.trim());
   const canWrite =
@@ -138,6 +142,18 @@ export function WriteLetterDialog({
               <p role="alert" className="text-note text-danger">
                 {jobsError}
               </p>
+            ) : jobs.length === 0 ? (
+              <p className="text-note text-ink-meta">
+                No saved jobs yet. Save one on the{" "}
+                <Link href="/jobs" className="underline">
+                  Jobs page
+                </Link>
+                , or{" "}
+                <button type="button" className="underline" onClick={() => setMode("paste")}>
+                  paste a posting
+                </button>
+                .
+              </p>
             ) : (
               <SelectField
                 id="letter-job"
@@ -147,7 +163,7 @@ export function WriteLetterDialog({
                 placeholder="Pick a job"
                 options={jobs.map((job) => ({
                   value: job.id,
-                  label: `${job.title} at ${job.company}`,
+                  label: `${job.title} at ${job.company}${job.open ? "" : " (closed)"}`,
                 }))}
               />
             )
