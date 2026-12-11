@@ -67,8 +67,9 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review. It
-  never submits (a real person always presses Submit; `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA, and talks only to the server the
-  user configured. `extension/README.md`.
+  never presses Submit or Create Account (a real person always does;
+  `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
+  and talks only to the server the user configured. `extension/README.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `docs/`: design notes that span the repo (below).
@@ -193,8 +194,10 @@ of its files. When you learn something the hard way, write it into the nearest
 
 ## Conventions
 
-- Branch off `main` with a short descriptive name (`feat/cover-letter-upload`).
-  Open a pull request to `main`.
+- One pull request per change, each with its own OpenSpec change (above).
+  Branch off `main` with a short descriptive name (`feat/cover-letter-upload`)
+  and open a pull request to `main`. Pull requests merge once their checks
+  pass.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`,
   `test:`, `refactor:`, `chore:`), with a scope where it helps
   (`fix(extension): ...`).
