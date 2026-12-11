@@ -19,39 +19,62 @@
   const HOST_ID = "jfh-panel-host";
   const CSS = `
     :host { all: initial; }
-    .panel { position: fixed; top: 12px; right: 12px; z-index: 2147483647; width: 360px; max-height: calc(100vh - 24px);
-      display: flex; flex-direction: column; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 10px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.18); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    .panel.min .body, .panel.min .foot { display: none; }
-    header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
-    header h1 { font-size: 14px; margin: 0; flex: 1; }
-    button { font: inherit; cursor: pointer; border: 1px solid #d1d5db; background: #f9fafb; color: #111827; border-radius: 6px; padding: 4px 8px; }
-    button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    .panel { --brand: #6d3fd8; --brand-dark: #5b30c0; --tint: #efeaff; --ink: #121a28; --muted: #465266; --line: #ececf1;
+      position: fixed; top: 12px; right: 12px; z-index: 2147483647; width: 372px; max-height: calc(100vh - 24px);
+      display: flex; flex-direction: column; background: #fff; color: var(--ink); border: 1px solid #e3e0ee; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 2px 6px rgba(30,20,70,.06), 0 18px 48px -8px rgba(30,20,70,.28);
+      font: 13px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .panel.min .body, .panel.min .foot, .panel.min .stats { display: none; }
+    header { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; color: #fff;
+      background: linear-gradient(135deg, #7c4ff0 0%, #6d3fd8 55%, #5b30c0 100%); }
+    .mark { width: 30px; height: 30px; flex: none; border-radius: 9px; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+    .titles { flex: 1; min-width: 0; }
+    header h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+    .job { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    button { font: inherit; cursor: pointer; border: 1px solid #d9d9d9; background: #fff; color: var(--ink); border-radius: 8px; padding: 5px 10px; }
+    button:hover { background: #f5f5f7; }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+    button.primary:hover { background: var(--brand-dark); }
     button:disabled { opacity: .6; cursor: default; }
-    button.icon { border: none; background: none; font-size: 16px; padding: 2px 6px; }
-    .body { overflow: auto; padding: 8px 12px; }
-    .summary { color: #374151; margin: 4px 0 8px; }
-    details { margin: 6px 0; border-top: 1px solid #f3f4f6; padding-top: 6px; }
-    summary { cursor: pointer; font-weight: 600; }
+    button.icon { border: none; background: none; color: #fff; font-size: 17px; line-height: 1; padding: 4px 7px; border-radius: 8px; }
+    button.icon:hover { background: rgba(255,255,255,.18); }
+    .stats { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); background: #fbfaff; }
+    .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .chip { border-radius: 10px; padding: 6px 8px; background: #fff; border: 1px solid var(--line); }
+    .chip b { display: block; font-size: 18px; line-height: 1.1; }
+    .chip span { font-size: 11px; color: var(--muted); }
+    .chip.ok b { color: #15803d; } .chip.need b { color: #dc2626; } .chip.ask b { color: #2563eb; }
+    .bar { height: 6px; border-radius: 99px; background: #ebe7f7; margin-top: 10px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8b5cf6, #6d3fd8); }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .body { overflow: auto; padding: 6px 14px 10px; }
+    .summary { color: var(--muted); margin: 4px 0 8px; }
+    details { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+    summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "›"; color: var(--muted); transition: transform .15s; display: inline-block; width: 10px; }
+    details[open] > summary::before { transform: rotate(90deg); }
     ul { list-style: none; margin: 6px 0 0; padding: 0; }
-    li { padding: 6px 0; border-bottom: 1px solid #f3f4f6; }
-    .row { display: flex; gap: 6px; align-items: baseline; }
+    li { padding: 7px 0; border-top: 1px solid #f3f2f7; }
+    .row { display: flex; gap: 8px; align-items: baseline; }
     .label { flex: 1; cursor: pointer; }
-    .label:hover { text-decoration: underline; }
-    .value { color: #065f46; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .reason { color: #92400e; font-size: 12px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+    .label:hover { color: var(--brand); }
+    .value { color: #15803d; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .reason { color: #92400e; font-size: 12px; margin-left: 16px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; transform: translateY(-1px); }
     .filled { background: #16a34a; } .review { background: #d97706; } .needs { background: #dc2626; } .question { background: #2563eb; } .kept { background: #9ca3af; }
-    textarea { width: 100%; box-sizing: border-box; min-height: 110px; font: inherit; margin-top: 6px; border: 1px solid #d1d5db; border-radius: 6px; padding: 6px; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 110px; font: inherit; margin-top: 6px; border: 1px solid #d9d9d9; border-radius: 8px; padding: 8px; }
+    textarea:focus, input:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
     .actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-    .note { font-size: 12px; color: #6b7280; }
+    .note { font-size: 12px; color: var(--muted); }
     .warn { font-size: 12px; color: #b45309; margin-top: 4px; }
     .error { color: #b91c1c; }
-    .foot { padding: 8px 12px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #4b5563; }
+    .foot { padding: 10px 14px 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); background: #fff; }
+    .foot button.primary { width: 100%; padding: 9px; font-size: 13.5px; margin-bottom: 8px; }
     .track { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-    .track input { font: inherit; padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; min-width: 0; }
-    a { color: #1d4ed8; }
-    .claude { margin-top: 8px; padding: 8px; border: 1px dashed #c7d2fe; border-radius: 8px; background: #f8faff; }
+    .track input { font: inherit; padding: 6px 8px; border: 1px solid #d9d9d9; border-radius: 8px; min-width: 0; }
+    a { color: var(--brand); }
+    .claude { margin-top: 8px; padding: 10px; border: 1px solid #e2d9ff; border-radius: 10px; background: #f8f5ff; }
     .claude label { display: block; margin-top: 4px; }
   `;
 
@@ -113,6 +136,27 @@
    * them, a form whose cover letter field found no saved letter shows a
    * "Write a cover letter" box. `view.letterPollMs` sets the poll gap.
    */
+  /** HireLoop's mark: a loop around a check, white on the header's violet. */
+  function mark(doc) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = doc.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of ["M19.5 12a7.5 7.5 0 1 1-2.2-5.3", "M19.5 4.5v3.2h-3.2", "M8.3 12.2l2.5 2.5 4.9-5"]) {
+      const p = doc.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      p.setAttribute("fill", "none");
+      p.setAttribute("stroke", "#fff");
+      p.setAttribute("stroke-width", "2.2");
+      p.setAttribute("stroke-linecap", "round");
+      p.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(p);
+    }
+    return h(doc, "span", { class: "mark" }, svg);
+  }
+
   function render(doc, view) {
     let host = doc.getElementById(HOST_ID);
     if (host && !states.has(host)) {
@@ -149,15 +193,28 @@
       remove(doc);
       view.onClose && view.onClose();
     } }, "×");
-    panel.appendChild(h(doc, "header", {}, h(doc, "h1", {}, "HireLoop"),
-      h(doc, "button", { onclick: () => view.onRefill && view.onRefill(), title: "Scan and fill this page again (for the next step of a multi-step form)" }, "Fill again"),
+    const jobLine = view.job && (view.job.title || view.job.company)
+      ? [view.job.title, view.job.company].filter(Boolean).join(" · ") : "Review what was filled";
+    panel.appendChild(h(doc, "header", {}, mark(doc),
+      h(doc, "div", { class: "titles" }, h(doc, "h1", {}, "HireLoop"), h(doc, "div", { class: "job", title: jobLine }, jobLine)),
       minimize, close));
+    if (!view.error) {
+      const filledCount = filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length;
+      const total = filledCount + needs.length + questions.length;
+      panel.appendChild(h(doc, "div", { class: "stats" },
+        h(doc, "div", { class: "chips" },
+          h(doc, "div", { class: "chip ok" }, h(doc, "b", {}, String(filledCount)), h(doc, "span", {}, "Filled")),
+          h(doc, "div", { class: "chip need" }, h(doc, "b", {}, String(needs.length)), h(doc, "span", {}, "Needs you")),
+          h(doc, "div", { class: "chip ask" }, h(doc, "b", {}, String(questions.length)), h(doc, "span", {}, "Questions"))),
+        h(doc, "div", { class: "bar", role: "progressbar", "aria-label": "Filled", "aria-valuemin": "0", "aria-valuemax": String(total || 1), "aria-valuenow": String(filledCount) },
+          h(doc, "i", { style: `width:${total ? Math.round((filledCount / total) * 100) : 0}%` }))));
+    }
 
     const body = h(doc, "div", { class: "body" });
     if (view.error) {
       body.appendChild(h(doc, "p", { class: "error" }, view.error));
     } else {
-      body.appendChild(h(doc, "p", { class: "summary" },
+      body.appendChild(h(doc, "p", { class: "summary sr", role: "status" },
         `Filled ${filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length} · needs you ${needs.length} · questions ${questions.length}`
         + (kept.length ? ` · already filled ${kept.length}` : "")));
       if (!results.length) {
@@ -212,7 +269,8 @@
     }
     panel.appendChild(body);
     panel.appendChild(h(doc, "div", { class: "foot" },
-      "Review every field, then submit the form yourself. This helper never submits, and leaves blank anything your saved data doesn't answer."));
+      h(doc, "button", { class: "primary", onclick: () => view.onRefill && view.onRefill(), title: "Scan and fill this page again (for the next step of a multi-step form)" }, "Fill again"),
+      h(doc, "div", {}, "Review every field, then submit the form yourself. This helper never submits, and leaves blank anything your saved data doesn't answer.")));
     shadow.appendChild(panel);
     return shadow;
   }

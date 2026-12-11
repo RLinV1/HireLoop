@@ -67,3 +67,22 @@ already exists"), so only migrate builds it now (api and jobs have
 `pull_policy: never`); and the storage healthcheck's `localhost` resolved to
 IPv6 `::1` while storage listens on IPv4, so every container healthcheck
 calls `127.0.0.1`.
+
+## Live eBay run and follow-ups (afternoon)
+- First live Workday run (eBay, Raymond's PC) reached Create Account only.
+  Email and both passwords filled; Create Account not pressed. **Bug found:
+  the helper filled Workday's bot trap** ("Enter website. This input is for
+  robots only, do not enter if you're human.", automation id `beecatcher`).
+  `matcher.js` now has `BOT_TRAP`: such a field is "never".
+- `workday-live.mjs` found the tab with `chrome.tabs.query({url})`, which a
+  Workday URL with a query doesn't match ("reading 'id'"); it now matches by
+  prefix.
+- Look, at Raymond's ask ("more like Simplify", HireLoop's own violet): the
+  review panel has a violet header with the mark and the job, three counts
+  (Filled / Needs you / Questions) with a progress bar, card sections, and
+  Fill again as the one full-width action at the foot. The popup, opened as
+  a tab, is a centered card with the logo.
+- Password Manager is its own sidebar row, **Passwords** (`/passwords`);
+  `/auto-apply/info/passwords` forwards there. Its row actions are icon
+  buttons (show, copy, change, remove) with words as labels and tooltips.
+- Not yet: a full live Workday run through Review.

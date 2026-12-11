@@ -131,7 +131,14 @@ async function tick() {
   // steps fill themselves (the extension follows Workday's steps); a page
   // load (a new step's URL) needs a fresh start.
   if (!state.panel) {
-    const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
+    // A Workday URL with a query or fragment doesn't match chrome.tabs.query's
+    // url pattern ("reading 'id'" on a live run, 2026-12-11): find the tab by prefix.
+    const tabId = await worker.evaluate(async (url) => {
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs.find((t) => t.url === url) || tabs.find((t) => t.url && t.url.split(/[?#]/)[0] === url.split(/[?#]/)[0]);
+      return tab ? tab.id : null;
+    }, page.url());
+    if (tabId == null) return;
     await worker.evaluate((id) => self.inject(id), tabId);
   }
   await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 30000 }).catch(() => {});

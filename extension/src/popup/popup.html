@@ -7,32 +7,40 @@
 </head>
 <body>
   <main>
-    <h1>HireLoop</h1>
+    <header class="brand">
+      <img src="../../icons/icon48.png" alt="" width="32" height="32">
+      <div>
+        <h1>HireLoop</h1>
+        <p class="tagline">Fills job applications from your own HireLoop. You always press Submit.</p>
+      </div>
+    </header>
 
     <section id="connect" hidden>
+      <h2>Connect to your HireLoop</h2>
       <p class="hint">Your self-hosted HireLoop API address (not the web app's).</p>
       <form id="connect-form">
         <label for="api-url">API address</label>
         <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
-        <button type="submit" class="primary">Connect</button>
+        <button type="submit" class="primary big">Connect</button>
       </form>
       <p class="hint">Chrome will ask to let the extension reach this one address. It reaches no other server.</p>
     </section>
 
     <section id="sign-in" hidden>
+      <h2>Sign in</h2>
       <p class="hint">Server: <span id="server-a"></span> <button type="button" class="link" id="change-server">Change</button></p>
       <form id="sign-in-form">
         <label for="email">Email</label>
         <input id="email" type="email" autocomplete="username" required>
         <label for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password" required>
-        <button type="submit" class="primary">Sign in</button>
+        <button type="submit" class="primary big">Sign in</button>
       </form>
       <p class="hint">Signed up with Google? Set a password on the web app first.</p>
     </section>
 
     <section id="ready" hidden>
-      <p>Signed in as <strong id="who"></strong></p>
+      <p class="who">Signed in as <strong id="who"></strong></p>
       <button type="button" class="primary big" id="fill">Fill this page</button>
       <p class="hint">Shortcut: <kbd id="shortcut">Alt+Shift+F</kbd>. On a multi-step form, use it again on each step.</p>
       <p class="hint">The helper fills what your saved data answers, flags the rest, and never submits.</p>
