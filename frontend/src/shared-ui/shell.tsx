@@ -3,6 +3,7 @@ import {
   CalendarDotsIcon,
   FileTextIcon,
   HouseIcon,
+  KeyIcon,
   ListChecksIcon,
   StackIcon,
   TrayIcon,
@@ -118,7 +119,7 @@ export function AccountChip({
 /**
  * The rail's sections, in the order the work goes (the reasons for each are
  * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Auto Apply, Tracker,
- * Experiences, Documents, then Inbox and Calendar while they are live, and
+ * Experiences, Documents, Passwords (the Password Manager), then Inbox and Calendar while they are live, and
  * Profile. One list, so the website's rail and the window's never differ.
  */
 export function seekerRail({
@@ -137,6 +138,7 @@ export function seekerRail({
         { href: "/applications", label: "Tracker", Icon: ListChecksIcon },
         { href: "/experiences", label: "Experiences", Icon: StackIcon },
         { href: "/resumes", also: ["/cover-letters"], label: "Documents", Icon: FileTextIcon },
+        { href: "/passwords", label: "Passwords", Icon: KeyIcon },
         ...(inbox ? [{ href: "/inbox", label: "Inbox", Icon: TrayIcon }] : []),
         ...(calendar ? [{ href: "/calendar", label: "Calendar", Icon: CalendarDotsIcon }] : []),
         { href: "/profile", label: "Profile", Icon: UserCircleIcon },

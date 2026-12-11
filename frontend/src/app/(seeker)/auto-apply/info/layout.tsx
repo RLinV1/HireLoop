@@ -17,7 +17,6 @@ import { InfoNav } from "./info-nav";
 import { InfoPart, InfoParts } from "./info-part";
 import { AnswerCards } from "./info-screen";
 import { Transcript } from "./transcript";
-import { SiteAccounts } from "./site-accounts";
 import { InfoDiscardBar, InfoUnsaved } from "./unsaved";
 import { WritingSamples } from "./writing-samples";
 import { WrittenAnswersLink } from "./written-answers-link";
@@ -85,9 +84,6 @@ export default function ApplicationInfoLayout({ children }: { children: ReactNod
           <InfoPart name="files">
             <Transcript />
             <WritingSamples />
-          </InfoPart>
-          <InfoPart name="passwords">
-            <SiteAccounts />
           </InfoPart>
           {/* The part's page: nothing, or the 404 of an unknown part. */}
           {children}

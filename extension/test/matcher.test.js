@@ -194,3 +194,12 @@ test("a request to list things is no state or other fact", () => {
   assert.notEqual(keys["Please list your active nursing license number(s) and state(s)."], "state");
   assert.equal(keys["State"], "state");
 });
+
+test("a bot trap is never filled (Workday's 'for robots only' website box, live 2026-12-11)", () => {
+  const { match } = require("../src/content/matcher.js");
+  const base = { kind: "text", aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" };
+  assert.equal(match({ ...base, label: "Enter website. This input is for robots only, do not enter if you're human." }).key, "never");
+  assert.equal(match({ ...base, label: "Website", automation: "beecatcher" }).key, "never");
+  assert.equal(match({ ...base, label: "Leave this field blank" }).key, "never");
+  assert.equal(match({ ...base, label: "Website" }).key, "portfolio_url");
+});

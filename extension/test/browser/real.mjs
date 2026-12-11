@@ -628,7 +628,7 @@ await check("web app: the Password Manager lists the site, shows the password on
     await web.press("#password", "Enter");
     await web.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
   }
-  await web.goto(`${WEB}/auto-apply/info/passwords`);
+  await web.goto(`${WEB}/passwords`);
   const card = web.locator("#section-site-accounts");
   await card.getByText("127.0.0.1").first().waitFor({ timeout: 30000 });
   assert.ok(!(await card.textContent()).includes(siteAccount.password), "hidden until Show");

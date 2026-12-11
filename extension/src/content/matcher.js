@@ -19,6 +19,13 @@
     /\b(emergency|references?|referee|referr(er|ers|ing|al|als|ed)|supervisor'?s?|manager'?s?|recruiter'?s?|parent'?s?|guardian'?s?|spouse'?s?|friend'?s?|relatives?'?|employee'?s? name|name of (the |your |a |an )?(employee|person|contact|colleague)|who (referred|told|recommended|introduced)|employee who)\b/;
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|search|coupon|promo)\b/;
+  // A bot trap ("honeypot"): a box people never see that only a bot fills.
+  // Workday's Create Account has one labelled "Enter website. This input is
+  // for robots only, do not enter if you're human." (automation id
+  // beecatcher); the helper filled it with the portfolio link on a live
+  // eBay posting (2026-12-11), which can get an account flagged.
+  const BOT_TRAP =
+    /\b(for (robots|bots)( only)?|(robots|bots) only|if you'?re (a )?human|if you are (a )?human|humans? (should|must) (not|leave)|leave (this )?(field |box )?(blank|empty)|do not (fill|enter|type)( (this|anything|in))?|honey ?pot|bee ?catcher|bot ?trap)\b/;
 
   const DATE_PART = /^(month|day|year|mm|dd|yy|yyyy)$/;
 
@@ -164,6 +171,7 @@
   function match(d) {
     const h = hay(d);
     if (NEVER_TOUCH.test(h.all) || d.kind === "password") return { key: "never", via: "rule" };
+    if (BOT_TRAP.test(h.all)) return { key: "never", via: "bot-trap" };
 
     if (d.kind === "file") {
       const rule = firstRule(h.primary, d, h.all) || firstRule(h.secondary, d, h.all);
