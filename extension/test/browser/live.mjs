@@ -1,7 +1,7 @@
 // Fills one live job page with the extension and stops: it never presses
 // Submit or Create Account, and it blocks every request that would send
-// data to the job site (anything but GET/HEAD to a host other than the
-// local stack). Prints what was filled and saves a screenshot.
+// data to the job site (anything but GET/HEAD, or a GraphQL query that only
+// reads, such as Ashby's job and form, to a host other than the local stack). Prints what was filled and saves a screenshot.
 //
 //   docker compose -f selfhost/docker-compose.yml up -d --wait
 //   CHROME_PATH=/path/to/chromium node test/browser/live.mjs <job page URL>
@@ -32,11 +32,21 @@ const args = process.env.PROXY ? [`--proxy-server=${process.env.PROXY}`, "--prox
 const recordDir = process.env.RECORD ? `${work}/video` : null;
 const { context, worker, extensionId } = await launch(copy, work, { args, video: recordDir });
 
+function isGraphqlRead(req) {
+  if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
+  try {
+    const body = JSON.parse(req.postData() || "");
+    return [body].flat().every((op) => typeof op.query === "string" && /^\s*query\b/.test(op.query));
+  } catch {
+    return false;
+  }
+}
+
 const blocked = [];
 await context.route("**/*", (route) => {
   const req = route.request();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
-  if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method())) {
+  if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method()) && !isGraphqlRead(req)) {
     blocked.push(`${req.method()} ${req.url().slice(0, 120)}`);
     return route.abort();
   }
@@ -47,7 +57,7 @@ await context.route("**/*", (route) => {
 const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
 await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
-await popup.fill("#api-url", API);
+await popup.fill("#api-url", API.replace("//127.0.0.1", "//localhost"));
 await popup.click("#connect-form button[type=submit]");
 await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });
 await popup.fill("#email", PERSON.email);

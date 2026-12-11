@@ -321,8 +321,13 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
 - `test/browser/live.mjs <https URL>` fills one live job page with a fresh
   test applicant on a running stack and prints each field and the panel. It
   never presses anything on the page and blocks every request to the job
-  site that is not a GET, so nothing is sent. Use it only on a posting's
-  public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
+  site that is not a GET or a read-only GraphQL `query` (Ashby loads its job
+  and form that way; every `mutation`, such as a saved value or an upload,
+  stays blocked), so nothing is sent. Use it only on a posting's public form;
+  on Ashby, open the posting's `/application` URL. `PROXY` sets a proxy,
+  `SHOT` the screenshot path. On Windows, where Node resolves `localhost` to
+  IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the popup still gets
+  `localhost`, the one host the extension may reach.
 
 - `demo` (`test/browser/demo.mjs`) records the landing page's demo video
   against a running stack: a fresh account signs up, reads a resume in
