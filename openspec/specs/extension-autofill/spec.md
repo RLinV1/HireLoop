@@ -1,4 +1,10 @@
-## MODIFIED Requirements
+# extension-autofill Specification
+
+## Purpose
+
+TBD - created by archiving change fix-eeo-text-box-match. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Self-identification answers fill option fields only
 The extension SHALL match the self-identification facts (gender, race,
