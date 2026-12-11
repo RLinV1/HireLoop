@@ -409,10 +409,10 @@ async def test_the_writing_rules_are_a_prompt(running, applicant):
         prompts = (await client.list_prompts()).prompts
         got = [await client.get_prompt(p.name) for p in prompts]
 
-    # One titled prompt per tool set (HireLoop's, and the upstream batch
-    # tools' this suite turns on), each with a message; its wording is a
-    # person's read, not a test's.
-    assert len(prompts) == 2 and all(p.title for p in prompts)
+    # One titled prompt per job (HireLoop's questions and Tailor, and the
+    # upstream batch tools' this suite turns on), each with a message; its
+    # wording is a person's read, not a test's.
+    assert len(prompts) == 3 and all(p.title for p in prompts)
     assert all(g.messages and g.messages[0].content.text for g in got)
 
 

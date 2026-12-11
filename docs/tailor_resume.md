@@ -85,6 +85,31 @@ Rewordings pass the handle check, the truth rule and the overlap check
 (`keeps_its_bullet`). **A rewording that changes only case, spacing or
 punctuation is no change** (`same_words`), so it is skipped, not marked.
 
+## Tailor with my Claude
+
+When Settings > AI Models says **My Claude** (`ai_preferences.writer =
+'claude'`), the run is written by the user's own Claude over the MCP server
+(`claude-mcp.md`) instead of the stack's model. The code is in
+`backend/app/services/tailor_run.py`, shared with the local run:
+
+1. The press runs every check and reads the same view, ranks and prompt
+   (`prepare`). Instead of calling a model, it saves a `tailor_requests` row
+   with the prompt and the handle map, and the stream sends one line,
+   `{"type": "waiting", "request_id"}`.
+2. The Tailor screen shows "Waiting for your Claude" with what to ask Claude,
+   and polls `GET .../tailor/requests/{id}` every 3 seconds. Stop Waiting
+   closes the dialog; the run stays for Claude.
+3. Claude calls `get_pending_tailoring` (the instructions and the prompt text)
+   and `save_tailored_resume` with the same JSON as the local model's reply.
+4. `finish_claude` runs `prepare` again and refuses (409, the row marked
+   `failed`) if the resume's handles changed since the press, so a handle
+   never lands on another bullet. Otherwise `save` applies the reading under
+   the truth rule, exactly as a local run, and keeps the `TailorRunResult` on
+   the row. The screen then opens the review as usual.
+
+Keyword extraction still uses the local model (it is cached on the posting
+before the run is handed over). A run waits 24 hours; ten may wait at once.
+
 ## Skill placement
 
 The prompt numbers each shown skill once, by group. For each picked skill the

@@ -15,11 +15,17 @@ extension's one-click **Draft answer**.
 | `get_pending_questions` | read | The forms you sent with **Ask Claude** that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
 | `save_question_answers` | write | Answers to one form's questions, by question id. |
 | `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
+| `get_pending_tailoring` | read | Tailor runs you started on the Jobs page with My Claude as your writer: the instructions, the posting and your resume's bullets by handle. Runs older than 24 hours drop off. |
+| `save_tailored_resume` | write | Claude's rewordings and skill placements for one run. HireLoop checks each against your resume (the truth rule), drops any that adds a fact, and saves the job's tailored resume. |
 
 The prompt **Answer my HireLoop questions** (`answer_my_hireloop_questions`)
 tells Claude how to work through them: facts only from your profile, the
 form's length limits, the job page treated as data, and questions it can't
 answer left for you.
+
+The prompt **Tailor my HireLoop resume** (`tailor_my_hireloop_resume`) works
+through pending Tailor runs the same way (`tailor_resume.md`, "Tailor with my
+Claude").
 
 ## How it works with the extension
 

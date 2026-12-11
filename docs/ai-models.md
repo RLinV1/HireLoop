@@ -10,16 +10,18 @@ endpoint with a key is still possible through `SCOUT_*`, see
 | | Local Model (Ollama) | My Claude (MCP) |
 |---|---|---|
 | What runs it | The stack's Ollama | The user's Claude Desktop or Claude Code, on their own plan |
-| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Written answers and cover letters the user sends with **Ask Claude** in the extension |
+| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers and cover letters the user sends with **Ask Claude** in the extension |
 | Needs | Enough memory for the model | Claude open, a personal token (`claude-mcp.md`) |
-| Privacy | Nothing leaves the machine | The profile and questions go to the user's own Claude |
+| Privacy | Nothing leaves the machine | The profile, questions and the resume being tailored go to the user's own Claude |
 
-The page's advice, in short: with a Claude plan, use My Claude for answers
-and cover letters and keep a small local model for the rest; for a private,
+The page's advice, in short: with a Claude plan, use My Claude for Tailor,
+answers and cover letters and keep a small local model for the rest; for a private,
 hands-off setup use the local model the page suggests for the machine.
 Features that run on the server (resume reading, keywords, the ATS score,
 Scout) always use the local model, because the server can't call the user's
-Claude.
+Claude. Tailor with My Claude leaves the run for Claude to pick up and waits
+(`tailor_resume.md`, "Tailor with my Claude"); its keyword step still uses
+the local model.
 
 The choice is per user (`ai_preferences.writer`, `local` or `claude`). The
 extension can read it from `GET /applicants/{id}/ai` to pick its default;

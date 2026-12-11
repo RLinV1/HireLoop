@@ -71,7 +71,18 @@ export type TailorRunResult = {
 export type TailorStreamEvent =
   | { type: "phase"; phase: "asking" | "generating" }
   | { type: "done"; result: TailorRunResult }
-  | { type: "error"; status: number; message: string };
+  | { type: "error"; status: number; message: string }
+  /** My Claude is the writer (Settings > AI Models): the run waits for the
+   *  student's own Claude over MCP. Poll `tailorRequestStatus`. */
+  | { type: "waiting"; request_id: string };
+
+/** A run left for the student's Claude (`TailorRequestStatus`). */
+export type TailorRequestStatus = {
+  id: string;
+  status: "pending" | "done" | "failed";
+  error: string | null;
+  result: TailorRunResult | null;
+};
 
 function post<T>(path: string, body: unknown): Promise<Result<T>> {
   return applicantCall<T>(`/tailor${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -84,4 +95,12 @@ export async function matchTailor(
   source: TailorSource,
 ): Promise<Result<TailorMatch>> {
   return post<TailorMatch>("/match", { job_posting_id: postingId, ...source });
+}
+
+/** Where a run left for the student's Claude stands: pending, done (with
+ *  the result the screen opens) or failed (with why). */
+export async function tailorRequestStatus(requestId: string): Promise<Result<TailorRequestStatus>> {
+  return applicantCall<TailorRequestStatus>(`/tailor/requests/${encodeURIComponent(requestId)}`, {
+    method: "GET",
+  });
 }
