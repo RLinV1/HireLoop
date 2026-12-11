@@ -1,0 +1,233 @@
+"use strict";
+
+// Workday's application flow (test/fixtures/workday-apply.html, built from
+// how Workday's pages behave): repeatable panels added with Add, prompts
+// searched with Enter, split dates, a checkbox-set question, and the step
+// name that tells the helper the applicant moved on. The helper never
+// presses Save and Continue, Submit, Back or a panel's Delete.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, sampleData } = require("./helpers.js");
+const { scan } = require("../src/content/scan.js");
+const fill = require("../src/content/fill.js");
+const workday = require("../src/content/workday.js");
+const { buildFacts } = require("../src/content/profile.js");
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const RESUME = { name: "Sam_Seeker_Resume.pdf", type: "application/pdf", bytes: new Uint8Array([37, 80, 68, 70]) };
+
+function applicant() {
+  const data = sampleData();
+  const [intern, tutor, school] = data.bank.entries;
+  intern.location = "New York, NY";
+  intern.bullets = [{ position: 1, text: "Cut API latency 40% with a Redis cache." }, { position: 0, text: "Built a billing service in Python." }];
+  tutor.bullets = [{ position: 0, text: "Tutored 30 students a week in calculus." }];
+  school.organization = null;
+  data.bank.entries.push({ section: "education", title: "Suffolk County Community College", organization: null, degree: "Associate of Science", field_of_study: "Mathematics", gpa: null, start_month: "2021-09-01", end_month: "2023-05-01", end_kind: "month", bullets: [] });
+  data.bank.skills = [{ name: "Python" }, { name: "SQL" }, { name: "Kubernetes" }, { name: "Underwater Basket Weaving" }];
+  return data;
+}
+
+/** One applicant at one Workday page: the helper fills, the test plays the applicant. */
+async function flow() {
+  const dom = load("workday-apply.html", { url: "https://initech.wd5.myworkdayjobs.com/en-US/careers/job/apply" });
+  const doc = dom.window.document;
+  const W = dom.window.__workday;
+  const data = applicant();
+  const facts = buildFacts(data);
+  // jsdom draws nothing, so every element would count as hidden by checkVisibility.
+  Object.defineProperty(dom.window.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
+  async function run() {
+    const wd = await workday.fillWorkday(doc, data, facts, { now: "2026-12-11T12:00:00" });
+    const own = (d) => !wd.handled.has(d.el) && !(d.els || []).some((el) => wd.handled.has(el));
+    const rest = await fill.fillPage(() => scan(doc).filter(own), facts, { wait: () => Promise.resolve(), getResume: async () => RESUME });
+    return [...wd.results, ...rest];
+  }
+  async function next(want) {
+    doc.getElementById("next").click();
+    for (let i = 0; i < 40 && W.step !== want; i++) await wait(50);
+    assert.equal(W.step, want, `still on step ${W.step}: ${doc.getElementById("errors").textContent}`);
+  }
+  const v = (id) => doc.getElementById(id).value;
+  const t = (id) => doc.getElementById(id).textContent;
+  const pills = (id) => Array.from(doc.getElementById(id).closest("[data-automation-id=multiSelectContainer]").querySelectorAll("[data-automation-id=selectedItem]")).map((p) => p.getAttribute("title"));
+  return { dom, doc, W, run, next, v, t, pills };
+}
+
+test("isWorkday knows a tenant's host and Workday-built pages; stepName reads the active step", () => {
+  const doc = load("workday-apply.html").window.document;
+  assert.equal(workday.isWorkday(doc), true);
+  assert.equal(workday.stepName(doc), "My Information");
+  const plain = load("generic.html").window.document;
+  assert.equal(workday.isWorkday(plain), false);
+  assert.equal(workday.isWorkday(load("generic.html", { url: "https://acme.wd1.myworkdaysite.com/recruiting/acme/jobs" }).window.document), true);
+});
+
+test("searchEnter goes only to a prompt's search box outside a form", () => {
+  const doc = load("generic.html").window.document;
+  doc.body.insertAdjacentHTML("beforeend", `<div data-automation-id="multiSelectContainer"><input id="p" data-automation-id="searchBox"></div>
+    <form><div data-automation-id="multiSelectContainer"><input id="inform" data-automation-id="searchBox"></div></form><input id="plain">`);
+  const keys = [];
+  doc.addEventListener("keydown", (e) => keys.push(`${e.target.id}:${e.key}`));
+  assert.equal(workday.searchEnter(doc.getElementById("p")), true);
+  assert.equal(workday.searchEnter(doc.getElementById("inform")), false);
+  assert.equal(workday.searchEnter(doc.getElementById("plain")), false);
+  assert.deepEqual(keys, ["p:Enter"]);
+});
+
+test("workday apply flow: every step filled from the applicant's data, never moved on or submitted", async () => {
+  const { doc, W, run, next, v, t, pills } = await flow();
+
+  // My Information
+  let results = await run();
+  assert.equal(v("name--legalName--firstName"), "Sam");
+  assert.equal(v("name--legalName--lastName"), "Seeker");
+  assert.equal(v("address--addressLine1"), "1 Main St");
+  assert.equal(v("address--city"), "Stony Brook");
+  assert.equal(t("address--countryRegion"), "New York");
+  assert.equal(v("address--postalCode"), "11790");
+  assert.equal(v("emailAddress--emailAddress"), "sam@example.com");
+  assert.equal(v("phoneNumber--phoneNumber"), "631-555-0100");
+  assert.equal(t("country--country"), "United States of America", "prefilled country kept");
+  assert.deepEqual(pills("phoneNumber--countryPhoneCode"), ["United States of America (+1)"], "prefilled prompt kept");
+  assert.deepEqual(pills("source--source"), [], "how they heard isn't saved: left");
+  const src = results.find((r) => r.d.el.id === "source--source");
+  assert.equal(src.status, "needs");
+  assert.equal(W.presses, 0);
+  // The applicant answers the rest and presses Save and Continue.
+  doc.getElementById("source--source").click();
+  doc.querySelector("[data-automation-label='Job Board']").click();
+  doc.querySelector("[data-automation-label='LinkedIn']").click();
+  doc.getElementById("candidateIsPreviousWorker-1").click();
+  doc.getElementById("phoneNumber--phoneType").click();
+  doc.querySelector("[data-automation-label='Mobile']").click();
+  await next(1);
+
+  // My Experience: two jobs, two schools, skills, resume, websites.
+  results = await run();
+  const jobs = workday.panelsOf(doc, "workExperience");
+  assert.equal(jobs.length, 2, "one Work Experience panel per job, added with Add");
+  const job = (n, f) => doc.getElementById(`${jobs[n].prefix}${f}`);
+  assert.equal(job(0, "jobTitle").value, "Software Intern");
+  assert.equal(job(0, "companyName").value, "Acme");
+  assert.equal(job(0, "location").value, "New York, NY");
+  assert.equal(job(0, "currentlyWorkHere").checked, true);
+  assert.equal(doc.getElementById(`${jobs[0].prefix}startDate-dateSectionMonth`).value, "06");
+  assert.equal(doc.getElementById(`${jobs[0].prefix}startDate-dateSectionYear`).value, "2025");
+  assert.equal(job(0, "roleDescription").value, "• Built a billing service in Python.\n• Cut API latency 40% with a Redis cache.");
+  assert.equal(job(1, "jobTitle").value, "Tutor");
+  assert.equal(job(1, "currentlyWorkHere").checked, false);
+  assert.equal(W.values[`${jobs[1].prefix}startDate`], "01/2023");
+  assert.equal(W.values[`${jobs[1].prefix}endDate`], "05/2024");
+
+  const schools = workday.panelsOf(doc, "education");
+  assert.equal(schools.length, 2);
+  const school = (n, f) => doc.getElementById(`${schools[n].prefix}${f}`);
+  assert.deepEqual(pills(`${schools[0].prefix}school`), ["Stony Brook University"], "school found by a search on Enter");
+  assert.equal(school(0, "degree").textContent, "Bachelor's Degree");
+  assert.deepEqual(pills(`${schools[0].prefix}fieldOfStudy`), ["Computer Science"]);
+  assert.equal(school(0, "gradeAverage").value, "3.8");
+  assert.equal(W.values[`${schools[0].prefix}firstYearAttended`], "2023");
+  assert.equal(W.values[`${schools[0].prefix}lastYearAttended`], "2027");
+  assert.deepEqual(pills(`${schools[1].prefix}school`), [], "a school not on Workday's list is left");
+  assert.equal(results.find((r) => r.d.el.id === `${schools[1].prefix}school`).status, "needs");
+  assert.equal(school(1, "degree").textContent, "Associate's Degree");
+  assert.deepEqual(pills(`${schools[1].prefix}fieldOfStudy`), ["Mathematics"]);
+
+  assert.deepEqual(pills("skills--skills"), ["Python", "SQL", "Kubernetes"]);
+  assert.match(results.find((r) => r.d.el.id === "skills--skills").reason, /3 of your 4/);
+  // jsdom has no DataTransfer to attach with; the browser run checks the file itself.
+  assert.ok(results.some((r) => r.key === "resume" && r.d.el.id === "resumeAttachments--attachments"));
+  assert.equal(v("socialNetworkAccounts--linkedInAccount"), "https://linkedin.com/in/sam");
+  const sites = workday.panelsOf(doc, "webAddress");
+  assert.equal(sites.length, 1, "GitHub in Websites; LinkedIn has its own box");
+  assert.equal(doc.getElementById(`${sites[0].prefix}url`).value, "https://github.com/sam");
+  assert.equal(W.presses, 1, "only the applicant's own press");
+  // The second school is the applicant's to pick.
+  const box = doc.getElementById(`${schools[1].prefix}school`);
+  box.value = "Ohio";
+  box.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await wait(400);
+  doc.querySelector("[data-automation-label='Ohio State University']").click();
+  W.values["resumeAttachments--attachments"] = RESUME.name; // as if attached (see above)
+  await next(2);
+
+  // Application Questions
+  results = await run();
+  assert.equal(t("primaryQuestionnaire--q1"), "Yes");
+  assert.equal(t("primaryQuestionnaire--q2"), "No");
+  assert.equal(t("primaryQuestionnaire--q3"), "Yes");
+  assert.equal(t("primaryQuestionnaire--q4"), "Select One", "on-site not saved: left");
+  assert.equal(v("primaryQuestionnaire--q5"), "", "a written question is drafted only on request");
+  doc.getElementById("primaryQuestionnaire--q4").click();
+  doc.querySelector("[data-automation-label='Yes']").click();
+  doc.getElementById("primaryQuestionnaire--q5").value = "I like platforms.";
+  doc.getElementById("primaryQuestionnaire--q5").dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+  await next(3);
+
+  // Voluntary Disclosures
+  await run();
+  assert.equal(t("personalInfoUS--ethnicity"), "Asian (Not Hispanic or Latino) (United States of America)");
+  assert.equal(t("personalInfoUS--gender"), "I do not wish to answer");
+  assert.equal(t("personalInfoUS--veteranStatus"), "I am not a veteran");
+  assert.equal(doc.getElementById("termsAndConditions--acceptTermsAndAgreements").checked, false, "consent is the applicant's");
+  doc.getElementById("termsAndConditions--acceptTermsAndAgreements").click();
+  await next(4);
+
+  // Self Identify: name, today's date (to check), the disability box.
+  results = await run();
+  assert.equal(v("selfIdentifiedDisabilityData--name"), "Sam Seeker");
+  assert.equal(W.values["selfIdentifiedDisabilityData--dateSignedOn"], "12/11/2026");
+  assert.equal(results.find((r) => r.key === "date").status, "review");
+  assert.deepEqual([0, 1, 2].map((i) => doc.getElementById(`disabilityStatus-${i}`).checked), [false, true, false]);
+  assert.equal(v("selfIdentifiedDisabilityData--employeeId"), "");
+  await next(5);
+
+  // Review: nothing to fill, and the helper never pressed a footer button.
+  results = await run();
+  assert.deepEqual(results.map((r) => `${r.d.label}:${r.status}`), []);
+  assert.equal(W.submitted, false);
+  assert.equal(W.presses, 5, "only the applicant's five Save and Continue presses");
+});
+
+test("a second fill of My Experience adds no panels and keeps what is there", async () => {
+  const { W, run, next } = await flow();
+  // My Information already answered, as the applicant would have.
+  Object.assign(W.values, { "source--source": ["LinkedIn"], candidateIsPreviousWorker: "No", "name--legalName--firstName": "Sam", "name--legalName--lastName": "Seeker", "address--addressLine1": "1", "address--city": "x", "address--countryRegion": "Ohio", "address--postalCode": "1", "phoneNumber--phoneType": "Mobile", "phoneNumber--phoneNumber": "1" });
+  await next(1);
+  await run();
+  const before = JSON.stringify(W.counts);
+  const again = await run();
+  assert.equal(JSON.stringify(W.counts), before);
+  assert.ok(again.filter((r) => r.key === "workExperience" || r.key === "education").every((r) => r.status === "kept"));
+});
+
+test("Workday's resume parse already filled the panels: left as they are", async () => {
+  const { doc, W, run, next } = await flow();
+  Object.assign(W.values, { "source--source": ["LinkedIn"], candidateIsPreviousWorker: "No", "name--legalName--firstName": "Sam", "name--legalName--lastName": "Seeker", "address--addressLine1": "1", "address--city": "x", "address--countryRegion": "Ohio", "address--postalCode": "1", "phoneNumber--phoneType": "Mobile", "phoneNumber--phoneNumber": "1" });
+  await next(1);
+  doc.querySelector("[aria-label='Add Work Experience']").click();
+  await wait(300);
+  const [panel] = workday.panelsOf(doc, "workExperience");
+  const title = doc.getElementById(`${panel.prefix}jobTitle`);
+  title.value = "Parsed Title";
+  await run();
+  assert.equal(workday.panelsOf(doc, "workExperience").length, 1);
+  assert.equal(title.value, "Parsed Title");
+  assert.equal(doc.getElementById(`${panel.prefix}companyName`).value, "");
+});
+
+test("followSteps calls back once per new step, after Workday draws it", async () => {
+  const { doc, W, next } = await flow();
+  const seen = [];
+  const stop = workday.followSteps(doc, (name) => seen.push(name), { settle: 100 });
+  Object.assign(W.values, { "source--source": ["LinkedIn"], candidateIsPreviousWorker: "No", "name--legalName--firstName": "Sam", "name--legalName--lastName": "Seeker", "address--addressLine1": "1", "address--city": "x", "address--countryRegion": "Ohio", "address--postalCode": "1", "phoneNumber--phoneType": "Mobile", "phoneNumber--phoneNumber": "1" });
+  doc.getElementById("address--city").value = "Stony Brook";
+  doc.getElementById("address--city").dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+  await wait(250);
+  assert.deepEqual(seen, [], "typing on the same step is not a new step");
+  await next(1);
+  await wait(300);
+  assert.deepEqual(seen, ["My Experience"]);
+  stop();
+});

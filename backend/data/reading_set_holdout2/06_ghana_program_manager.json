@@ -1,0 +1,95 @@
+{
+ "file": "06_ghana_program_manager.docx",
+ "layout": "docx_underline",
+ "person": {
+  "name": "Kwame Asante",
+  "email": "kwame.asante@example.com",
+  "phone": "+233 20 555 0188",
+  "location": "Accra, Ghana",
+  "linkedin": "linkedin.com/in/kwameasante",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/kwameasante"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Summary",
+   "bullets": [
+    "Programme manager with 9 years in health and education projects across northern and southern Ghana."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Program Manager",
+   "organization": "Hope Gate Foundation",
+   "location": "Accra, Ghana",
+   "start": "2019-01",
+   "end": "present",
+   "bullets": [
+    "Manage a USD 1.8 million portfolio of 6 school health projects",
+    "Supervise 14 field staff and report quarterly to 3 donors"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Project Officer",
+   "organization": "Northern Ghana Health Alliance",
+   "location": "Tamale, Ghana",
+   "start": "2015-09",
+   "end": "2018-12",
+   "bullets": [
+    "Ran vaccination awareness campaigns in 40 communities",
+    "Collected and cleaned survey data for 5 baseline studies"
+   ]
+  },
+  {
+   "section": "leadership",
+   "title": "Volunteer Mentor",
+   "organization": "Girls in Tech Ghana",
+   "location": "Accra, Ghana",
+   "start": "2020-03",
+   "end": "present",
+   "bullets": [
+    "Mentor 8 young women a year on university applications"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Ghana",
+   "location": "Accra, Ghana",
+   "degree": "MPhil",
+   "field_of_study": "Development Studies",
+   "start": "2012-09",
+   "end": "2014-07"
+  },
+  {
+   "section": "education",
+   "title": "Kwame Nkrumah University of Science and Technology",
+   "location": "Kumasi, Ghana",
+   "degree": "BA",
+   "field_of_study": "Sociology",
+   "start": "2008-08",
+   "end": "2012-06"
+  },
+  {
+   "section": "certifications",
+   "title": "Project Management Professional (PMP)",
+   "issuer": "Project Management Institute"
+  },
+  {
+   "section": "awards",
+   "title": "Community Impact Award",
+   "organization": "Ghana NGO Forum",
+   "date": "2021-11"
+  }
+ ],
+ "skills": [
+  "Grant reporting",
+  "Monitoring and evaluation",
+  "Stakeholder engagement",
+  "KoboToolbox"
+ ]
+}

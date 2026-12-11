@@ -952,7 +952,7 @@ SETTINGS = {"font_size": 12, "line_spacing": 1.15, "side_margin": 0.75, "top_mar
             "section_order": ["skills", "education", "experience", "projects", "leadership", "awards", "certifications"],
             "font_family": "tinos", "name_size": 22, "heading_size": 13, "title_size": 11.5, "body_size": None,
             "date_format": "year", "education_first": "degree", "experience_first": "company",
-            "project_tools": "after_name", "hidden_header": []}
+            "project_tools": "after_name", "hidden_header": [], "style": "jakes"}
 
 
 async def test_page_settings_render_from_the_copy_and_save_on_their_own(student):
@@ -993,7 +993,7 @@ async def test_a_page_setting_off_the_lists_is_refused(student):
     client, me = student
     await _fill_bank(client, me)
     resume_id = await _generate(client, me)
-    for bad in ({"font_size": 13}, {"side_margin": 0.1}, {"accent": "#123456"}, {"bullet": "star"}, {"header_alignment": "justify"}, {"section_order": ["skills"]}, {"line_spacing": 2}, {"alignment": "center"}):
+    for bad in ({"font_size": 13}, {"side_margin": 0.1}, {"accent": "#123456"}, {"bullet": "star"}, {"header_alignment": "justify"}, {"section_order": ["skills"]}, {"line_spacing": 2}, {"alignment": "center"}, {"style": "two_column"}):
         res = await client.put(f"{me}/built-resumes/{resume_id}/page-settings", json=bad)
         assert res.status_code == 422
 
@@ -1110,3 +1110,16 @@ async def test_a_skill_moved_to_another_group_renders_from_the_copy_as_it_saves(
     after = (await client.get(f"{me}/built-resumes/{resume_id}/render")).json()
     assert [(b["item_id"], b["kind"], b["text"]) for b in res.json()["render"]["boxes"]] == [
         (b["item_id"], b["kind"], b["text"]) for b in after["boxes"]]
+
+
+async def test_a_template_saves_with_the_page_and_prints_in_the_download(student):
+    _tectonic_or_skip()
+    client, me = student
+    await _fill_bank(client, me)
+    resume_id = await _generate(client, me)
+
+    page = {"style": "modern", "accent": "#1E3A5F"}
+    assert (await client.put(f"{me}/built-resumes/{resume_id}/page-settings", json=page)).status_code == 204
+    saved = (await client.get(f"{me}/built-resumes/{resume_id}/render")).json()
+    assert saved["page_settings"]["style"] == "modern"
+    assert r"\MakeUppercase" in (await client.get(f"{me}/built-resumes/{resume_id}/tex")).text

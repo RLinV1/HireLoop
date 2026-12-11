@@ -74,9 +74,10 @@ _TERM = (
     r'(?:'
     # jobs and lab roles
     rf'(?:{_PREFIX}\s+(?:&|and)\s+)?(?:{_PREFIX}\s+)?Experiences?|'
-    r'Internships?|Employment(?:\s+History)?|Work\s+History|Professional\s+Background|Research|'
+    r'Internships?|Employment(?:\s+History)?|(?:Work|Career)\s+History|Professional\s+Background|Research|'
+    r'Academic\s+(?:Appointments|Positions)|'
     # papers, which import keeps as projects
-    r'(?:Research\s+)?Publications?|Papers|(?:Conference\s+)?Presentations|Patents|'
+    r'(?:(?:Research|Selected)\s+)?Publications?|Papers|(?:Conference\s+)?Presentations|Patents|'
     # clubs, activities and volunteering; "Leadership Activities" has no "&"
     # between its words, and was no heading until KAN-263
     r'(?:(?:Campus|Student|Community)\s+)?Leadership'
@@ -85,14 +86,14 @@ _TERM = (
     r'(?:Campus|Community|Athletic)\s+Involvement|Involvement|Activities|'
     r'Volunteer(?:ing|\s+Work)?|Community\s+(?:Service|Engagement)|'
     r'(?:Professional\s+)?(?:Affiliations|Memberships)|(?:Student\s+)?Organizations|Athletics|'
-    r'Education|Educational\s+(?:Background|Qualifications)|Academic\s+Background|'
+    r'Education|Educational\s+(?:Background|Qualifications)|Academic\s+(?:Background|Qualifications)|'
     r'(?:Professional\s+)?Training|(?:Relevant\s+)?Coursework|Relevant\s+Courses|'
     r'(?:(?:Personal|Academic|Technical|Engineering|University|Course|Related\s+Course|'
     r'Selected|Side|Research|Software|Independent|Class)\s+)?Projects?|Portfolio|Hackathons|'
     r'(?:Technical\s+|Core\s+)?Skills(?:\s+Summary)?|Technologies|Technical\s+Proficiencies|'
     r'(?:Core\s+)?Competencies|(?:Programming\s+)?Languages|Tools|'
-    r'(?:Professional\s+)?Certifications?|Certificates|Licenses|'
-    r'Awards?|Honors?|Achievements|Scholarships|Recognition|'
+    r'(?:Professional\s+)?Certifications?|Certificates|Licen[cs]es|'
+    r'Awards?|Honors?|Achievements|Scholarships|Recognition|Grants?|Fellowships|'
     # found but not saved
     r'(?:Professional\s+)?Summary|Summary\s+of\s+Qualifications|Qualifications|'
     r'(?:Career\s+)?Objective|Profile|About\s+Me|Interests|Hobbies|'
@@ -100,7 +101,8 @@ _TERM = (
     r')'
 )
 SECTION_RE = re.compile(rf'{_TERM}(?:\s+(?:&|and)\s+{_TERM})*(?:\s+(?:&|and)\s+\w+)?', re.IGNORECASE)
-COURSEWORK_RE = re.compile(r'(?:Relevant\s+)?(?:Coursework|Courses)\b', re.IGNORECASE)
+# "Modules:" (the UK) and "Units:" (Kenya, Australia) list courses too
+COURSEWORK_RE = re.compile(r'(?:Relevant\s+|Key\s+|Core\s+)?(?:Coursework|Courses|Modules)\b|Units(?=\s*:)', re.IGNORECASE)
 # "E X P E R I E N C E": one letter at a time, words two spaces apart
 _SPACED_RE = re.compile(r'[A-Za-z](?: [A-Za-z&])+(?:\s{2,}[A-Za-z](?: [A-Za-z&])+)*')
 
@@ -168,11 +170,18 @@ _DOCTOR_OF = r'Doctor\s+of\s+(?:Philosophy|(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z
 # "Certificate in Web Development" is a degree line; a bare "Certificate" is not
 _CERTIFICATE = r'(?:(?:Graduate|Professional)\s+)?Certificate(?=\s+in\s)'
 
+# Degrees outside the US: India's and Pakistan's B.E., the UK's B.Ed. and
+# LL.B., B.Pharm., B.Com.; and the words other countries use (a Diploma,
+# Licenciatura, Licence, Bacharelado, Laurea). "B.E." needs its dots, or "be"
+# would count (held-out set, 2026-12-11)
+_WORLD_ABBR = r'B\.E\.|B\.?Ed\.?|M\.?Ed\.?|B\.?Com\.?|M\.?Com\.?|LL\.?B\.?|LL\.?M\.?|B\.?Pharm\.?|Pharm\.?D\.?|B\.?Arch\.?|M\.?P\.?H\.?|B\.?S\.?N\.?|M\.?S\.?N\.?'
+_WORLD_WORDS = r'(?:Postgraduate\s+|Graduate\s+|Advanced\s+)?Diploma|Licenciatura|Licence|Bacharelado|Laurea'
+
 DEGREE_RE = re.compile(
     # A.A./A.S. need the dot, or the word "as" would count as a degree
     r'\b((?:B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
     r'B\.?Sc\.?|M\.?Sc\.?|B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|'
-    r'B\.?Tech\.?|M\.?Tech\.?|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
+    r'B\.?Tech\.?|M\.?Tech\.?|' + _WORLD_ABBR + '|' + _WORLD_WORDS + '|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
     # the whole "Bachelor of Science" or "Bachelor of Computer Science", not
     # just "Bachelor": up to three capitalized words after "of", case
     # sensitive inside, so "in" ends it
@@ -187,7 +196,8 @@ DEGREE_RE = re.compile(
 INSTITUTION_RE = re.compile(r'\b(?:University|College|School|Institute|Academy)\b', re.IGNORECASE)
 DEGREE_FIELD_RE = re.compile(
     r'\b(?:(?P<abbr>B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|B\.?Sc\.?|M\.?Sc\.?|'
-    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|B\.?Tech\.?|M\.?Tech\.?)(?!\w)|'
+    r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|B\.?Tech\.?|M\.?Tech\.?|'
+    + _WORLD_ABBR + r')(?!\w)|' + _WORLD_WORDS + r'|'
     r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
     r'Doctor\s+of\s+Philosophy|' + _CERTIFICATE + r')'
     r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?' + _HONS +
@@ -195,7 +205,8 @@ DEGREE_FIELD_RE = re.compile(
     r'(?:\s+(?:Candidate|Student))?'
     # "B.S. in X", "B.S., X", "Bachelor's in X", and after an abbreviation
     # the field with nothing between: "B.S. Computer Science"
-    r'(?:\s+in\s+|,\s*|(?(abbr)\s+(?=[A-Z])|(?!)))(?P<field>[^|;,\n]+)',
+    # "Licenciatura en X", "Bacharelado em X": Spanish and Portuguese say "in" so
+    r'(?:\s+(?:in|en|em)\s+|,\s*|(?(abbr)\s+(?=[A-Z])|(?!)))(?P<field>[^|;,\n]+)',
     re.IGNORECASE,
 )
 # "Specialization in AI/ML", "Concentration: Finance": kept after the major,
@@ -223,7 +234,16 @@ ROLE_KEYWORDS = re.compile(
     # roles outside tech: "Roosevelt High School | Science Teacher" put the
     # school in the title (persona set, 2026-12-10)
     r'Teacher|Professor|Lecturer|Nurse|Accountant|Recruiter|Programmer|Writer|Paralegal|'
-    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer|Co-op)\b',
+    r'Pharmacist|Therapist|Clerk|Cashier|Supervisor|Agent|Planner|Producer|Co-op|'
+    # trades, care, law, the forces and the shop floor: "Team Leader, Van Dijk
+    # Warenhuis" and "Electrical Apprentice, Bahari Power" kept their
+    # employer in the title (held-out set, 2026-12-11)
+    r'Leader|Apprentice|Trainee|Executive|Worker|Handler|Controller|Scholar|Postdoc|'
+    r'Electrician|Mechanic|Inspector|Auditor|Owner|Lieutenant|Commander|Sergeant|'
+    r'Receptionist|Bookkeeper|Attorney|Lawyer|Counsel|Physician|Midwife|Paramedic|'
+    r'Librarian|Merchandiser|Barista|Chef|Cook|Foreman|Superintendent|Estimator|'
+    r'Surveyor|Machinist|Welder|Plumber|Carpenter|Teller|Underwriter|Actuary|Economist|'
+    r'Counsellor|Counselor|Psychologist|Interpreter|Translator|Journalist|Trainer|Educator|Generalist)\b',
     re.IGNORECASE,
 )
 
@@ -260,6 +280,8 @@ COUNTRIES = {
     "Singapore", "Malaysia", "Indonesia", "Philippines", "Thailand", "Vietnam", "Australia",
     "New Zealand",
 }
+# A place that is a city and a country at once ("Tuas Port Services, Singapore")
+_CITY_STATES = r'Singapore|Hong Kong|Monaco|Luxembourg|Macau|Macao'
 # Where a place has no PDF gap before it ("Atlantic Retail Group Lisbon,
 # Portugal", "Flipkart Bengaluru, Karnataka", "Harbour Bank Sydney NSW"),
 # `_extract_location` reads a one-word city only before one of these
@@ -393,10 +415,37 @@ def heading_form(line: str) -> str:
         return ""
     if _SPACED_RE.fullmatch(s):
         s = " ".join(word.replace(" ", "") for word in re.split(r"\s{2,}", s))
+    elif _UNEVEN_SPACED_RE.fullmatch(s) and re.search(r"(?:^|\s)[B-Z](?=\s)|\b[A-Z]{1,2} [A-Z]{1,2} ", s):
+        s = _unspaced_heading(s)
     # "Education:", "EXPERIENCE ____", "— Experience —", "■ Experience", "01 Experience"
     s = re.sub(r"^[^A-Za-z]+|[^A-Za-z]+$", "", s)
     # "Honors / Awards" is "Honors & Awards"
     return re.sub(r"\s*/\s*", " & ", s)
+
+
+# "P ROFESSIONAL  BA C K G R O U N D", "T ECHNICAL SK I L L S": a letter-spaced
+# or small-caps heading as a PDF's text comes out, with gaps inside words and
+# not always two between them. Only capitals, spaces and "&".
+_UNEVEN_SPACED_RE = re.compile(r'[A-Z&]+(?: {1,3}[A-Z&]+){1,30}')
+
+
+def _unspaced_heading(s: str) -> str:
+    """An unevenly spaced capital line as the heading it spells, when its
+    letters split into a heading in at most three words ("TECHNICALSKILLS" is
+    "TECHNICAL SKILLS"); else the line with its gaps closed word by word."""
+    letters = re.sub(r"\s", "", s)
+    if len(letters) <= 40:
+        if SECTION_RE.fullmatch(letters):
+            return letters
+        for i in range(2, len(letters) - 1):
+            if SECTION_RE.fullmatch(f"{letters[:i]} {letters[i:]}"):
+                return f"{letters[:i]} {letters[i:]}"
+        for i in range(2, len(letters) - 3):
+            for j in range(i + 2, len(letters) - 1):
+                three = f"{letters[:i]} {letters[i:j]} {letters[j:]}"
+                if SECTION_RE.fullmatch(three):
+                    return three
+    return " ".join(word.replace(" ", "") for word in re.split(r"\s{2,}", s))
 
 
 def learned_key(heading: str) -> str:
@@ -454,6 +503,10 @@ _SEASON_STARTS = {"spring": "Jan", "summer": "Jun", "fall": "Sep", "autumn": "Se
 _SEASON_ENDS = {"spring": "May", "summer": "Aug", "fall": "Dec", "autumn": "Dec", "winter": "Feb"}
 # "06/2024": a month and year in numbers
 _NUMERIC_MONTH_RE = re.compile(r'\b(0?[1-9]|1[0-2])/(\d{4})\b')
+# "2021/04": year first, as Japan and China write it
+_YEAR_SLASH_MONTH_RE = re.compile(r'(?<![\d/])((?:19|20)\d{2})/(0?[1-9]|1[0-2])(?![\d/])')
+# "since 2021", "since March 2022": a start with no end is a role held today
+_SINCE_RE = re.compile(rf'\bsince\s+((?:{MONTH}\s+)?(?:19|20)\d{{2}})\b(?=\s*\)?\s*$)', re.IGNORECASE | re.MULTILINE)
 # "01.02.2019" (day.month.year), "2021-03" and "2021-03-15" (ISO), "03.2021":
 # a numeric date is its month and year; the day is dropped, as everywhere
 _DMY_DATE_RE = re.compile(r'(?<![\d.])(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.((?:19|20)\d{2})(?![\d.])')
@@ -478,12 +531,23 @@ def _clean_text(text: str) -> str:
     text = _BULLET_GLYPHS_RE.sub('•', text)
     # "* Built a ..." (a plain-text resume's bullet)
     text = re.sub(r'^(\s*)\*\s+', r'\1• ', text, flags=re.MULTILINE)
+    # "– Run a warehouse", "> Grew revenue": a dash or arrow as the bullet
+    # glyph. Not the end of a wrapped range ("– Present", "– Jun 2026"); before,
+    # a role's bullets ran into one line (held-out set, 2026-12-11)
+    text = _DASH_BULLET_RE.sub(r'\1• ', text)
     # a private-use glyph between two dates is the dash a designer template's
     # font draws with no code of its own
     text = _PUA_DASH_RE.sub(' – ', text)
+    # the same fonts' other glyphs: a hyphen inside a word ("FZ-LLC"), and a
+    # bracket before a range ("UAE (March 2022 – Present)"), which is dropped
+    text = re.sub(r'(?<=[A-Za-z])[\ue000-\uf8ff](?=[A-Za-z])', '-', text)
+    text = re.sub(rf'[\ue000-\uf8ff](?=(?:{MONTH}\s+)?(?:19|20)\d{{2}})', '', text, flags=re.IGNORECASE)
+    text = re.sub(r'(?<=\d{4})[\ue000-\uf8ff]', '', text)
     text = _DMY_DATE_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[3]}", text)
     text = _ISO_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[1]}", text)
     text = _NUMERIC_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[1]) - 1]} {m[2]}", text)
+    text = _YEAR_SLASH_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[2]) - 1]} {m[1]}", text)
+    text = _SINCE_RE.sub(r'\1 – Present', text)
     text = _DOT_MONTH_RE.sub(lambda m: f"{_MONTHS[int(m[1]) - 1]} {m[2]}", text)
     text = _TO_DATE_RE.sub(r'\1Present', text)
     text = _SEASON_START_RE.sub(lambda m: f"{_SEASON_STARTS[m[1].lower()]} {m[2]}", text)
@@ -507,6 +571,9 @@ def _clean_text(text: str) -> str:
     return text.strip()
 
 
+_DASH_BULLET_RE = re.compile(
+    rf'^([ \t]*)[–—>»][ \t]+(?=[A-Za-z])(?!(?:Present|Current|Now|Expected|Today|{MONTH}\s*\d{{4}})\b)',
+    re.IGNORECASE | re.MULTILINE)
 _DASHLESS_RANGE_RE = re.compile(
     rf'\b({MONTH}\s+\d{{4}})[ \t]+(?=(?:{MONTH}\s+\d{{4}}|Present|Current)\b)', re.IGNORECASE)
 
@@ -557,11 +624,13 @@ _SECTION_WORDS = [
     ("projects", ("project", "portfolio", "hackathon")),
     ("leadership", ("leadership", "activit", "extracurricular", "involvement", "volunteer",
                     "community", "affiliation", "membership", "organization", "athletic")),
-    ("awards", ("award", "honor", "achievement", "scholarship", "recognition")),
-    ("certifications", ("certif", "license")),
-    ("education", ("education", "coursework", "course", "training", "academic background")),
+    ("awards", ("award", "honor", "achievement", "scholarship", "recognition", "grant", "fellowship")),
+    ("certifications", ("certif", "license", "licence")),
+    ("education", ("education", "coursework", "course", "training", "academic background",
+                   "academic qualification")),
     # a lab role reads like a job: organization, role, dates, bullets
-    ("experience", ("experience", "internship", "employment", "work", "background", "research")),
+    ("experience", ("experience", "internship", "employment", "work", "background", "research",
+                    "career history", "appointment", "academic position")),
     ("skills", ("skill", "technolog", "proficienc", "competenc", "language", "tool")),
 ]
 
@@ -633,6 +702,10 @@ def _extract_location(text: str) -> tuple[str | None, str]:
         location = ms.group(1).strip()
         remainder = text[:ms.start()].strip().rstrip(",|–—-").strip()
         return location, remainder
+    # a city-state is its own place: "Pacific Link Logistics, Singapore"
+    ms = re.search(rf'(?:\s{{2,}}|,\s*)({_CITY_STATES})\s*$', text)
+    if ms:
+        return ms.group(1), text[:ms.start()].strip().rstrip(",|–—-").strip()
     # "Remote" after a PDF gap is the location too
     ms = re.search(r'(?:\s{2,}|,\s*)(Remote|Hybrid)\s*$', text, re.IGNORECASE)
     if ms:
@@ -658,8 +731,33 @@ def _extract_location(text: str) -> tuple[str | None, str]:
     # state, or "Sydney NSW"
     m = _GAPLESS_PLACE_RE.search(text)
     if m:
-        return m.group(1), text[:m.start(1)].strip().rstrip(",|–—-").strip()
+        start = m.start(1)
+        # "Abu Dhabi, UAE", "Be'er Sheva, Israel": a two-word city the
+        # gazetteer knows keeps its first word (held-out set, 2026-12-11)
+        two = re.search(r"([A-ZÀ-Ý][\w'’-]*)\s+$", text[:start])
+        if two and "," in m.group(1) and _known_city(f"{two.group(1)} {m.group(1).split(',')[0]}"):
+            start = two.start(1)
+        return text[start:].strip(), text[:start].strip().rstrip(",|–—-").strip()
+    # Pass 4: "Van Dijk Warenhuis, Rotterdam": a city alone after an
+    # organization, when the gazetteer knows it as a city of 100,000 or more.
+    # Not after a role ("Software Engineer, Mobile" keeps its team).
+    m = re.search(r",\s*([A-ZÀ-Ý][\w'’-]+(?: [A-ZÀ-Ý][\w'’-]+)?)\s*$", text)
+    if m:
+        before = text[:m.start()].rsplit(",", 1)[-1]
+        if before.strip() and not ROLE_KEYWORDS.search(before) and _big_city(m.group(1)):
+            return m.group(1), text[:m.start()].strip().rstrip(",|–—-").strip()
     return None, text
+
+
+def _known_city(name: str) -> bool:
+    from app.services.location_resolver import load_gazetteer, normalize
+    return bool(load_gazetteer().cities.get(normalize(name), ([], []))[0])
+
+
+def _big_city(name: str) -> bool:
+    from app.services.location_resolver import load_gazetteer, normalize
+    own = load_gazetteer().cities.get(normalize(name), ([], []))[0]
+    return any(c.population >= 100_000 for c in own)
 
 
 def _is_header_line(line: str) -> bool:
@@ -677,7 +775,12 @@ def _has_date(line: str) -> bool:
 
 def _strip_dates(line: str) -> str:
     # also drops a "|" left dangling where the dates were ("Title | May 2024")
-    return BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", line)).strip().rstrip(",|–—-").strip()
+    # and the brackets around them ("Kraków, Poland  (Mar 2021 – Present)")
+    line = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", line))
+    line = re.sub(r'\s*\(\s*\)', '', line)
+    if "(" not in line:  # its opening bracket was a glyph with no code
+        line = re.sub(r'\s*\)\s*$', '', line)
+    return line.strip().rstrip(",|–—-").strip()
 
 
 _LEAD_RANGE = (rf'(?:{MONTH}\s+)?\d{{4}}\s*(?:[–\-—]|\bto\b)\s*(?:(?:Expected|Anticipated)\s+)?'
@@ -864,6 +967,9 @@ def _org_below(date_line: str, below: str, markers: bool) -> bool:
     place, rest = _extract_location(below)
     if place and rest:
         return True
+    # "Mombasa, Kenya" alone under "Title, Company  Dates" is the role's place
+    if place:
+        return False
     return (markers and len(below) <= 60 and _is_header_line(below)) or (not markers and _name_like(below))
 
 
@@ -903,12 +1009,31 @@ def _entry_in_one_line(lines: list[str], anchor: int) -> bool:
     text = _extract_location(_strip_dates(lines[anchor]))[1]
     if not text:
         return False
-    if _role_comma_org(text):
+    # "Legal Assistant — Étude Maître Garnier, Villeurbanne  Sept 2017 – Aug
+    # 2020": the line names role and employer; the sentence above is the
+    # last of the role before (held-out set, 2026-12-11)
+    if _role_comma_org(text) or _split_dash_title_company(text):
         return True
     below = lines[anchor + 1].strip() if anchor + 1 < len(lines) else ""
     return bool(below and not BULLET_RE.match(below) and not _has_date(below) and not below.endswith(".")
                 and len(below.split()) <= 8
                 and ROLE_KEYWORDS.search(below) and not ROLE_KEYWORDS.search(text))
+
+
+def _org_above_gutter(lines: list[str], anchor: int) -> bool:
+    """Whether the line above a dates-left line ("Aug 2012 to Apr 2017
+    Warehouse Supervisor") is its company's line: "Company, Place", no
+    bullet, no date, no full stop, after a bullet or a dated line or nothing.
+    Before, it joined the last bullet of the role above (held-out set)."""
+    if anchor == 0:
+        return False
+    above = lines[anchor - 1].strip()
+    if BULLET_RE.match(above) or _has_date(above) or above.endswith(".") or not _is_header_line(above):
+        return False
+    place, rest = _extract_location(above)
+    if not (place and rest):
+        return False
+    return anchor == 1 or bool(BULLET_RE.match(lines[anchor - 2].strip())) or _has_date(lines[anchor - 2])
 
 
 def _split_entries(text: str, org_below: bool = False, school_first: bool = False,
@@ -946,6 +1071,10 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
         for a in anchors)
 
     def start_of(anchor: int) -> int:
+        if _date_last(lines[anchor])[1] and not below_first and _org_above_gutter(lines, anchor):
+            # "Jurong Cold Storage Pte Ltd, Singapore" over "Aug 2012 to Apr
+            # 2017  Warehouse Supervisor": a dates-left layout's company line
+            return anchor - 1
         if (below_first or _date_last(lines[anchor])[1]
                 or (org_below and anchor > 0 and _entry_in_one_line(lines, anchor))
                 or (named_on_date_line and not _is_bare_date_line(lines[anchor]))):
@@ -1291,8 +1420,11 @@ def _parse_experience(text: str) -> list[Experience]:
         # Otherwise: line above = company, date_line = title.
         next_idx = date_idx + 1
         next_line = lines[next_idx].strip() if next_idx < len(lines) else ""
+        # a dated line below is the next entry, not this one's title ("HR
+        # Assistant, Wawel Logistics  (Jun 2018 – Feb 2021)", one role a line)
         title_below = bool(next_line
                            and not BULLET_RE.match(next_line)
+                           and not _has_date(next_line)
                            and ROLE_KEYWORDS.search(next_line))
         # "Remote | May 2026 – Aug 2026": a bar between the place and the
         # dates is no text of its own
@@ -1372,7 +1504,7 @@ def _parse_experience(text: str) -> list[Experience]:
             bullet_start = next_idx + 1
         else:
             # Layout: Company / Title+Date / bullets  (or single-line)
-            title = BARE_DATE_RE.sub("", DATE_RANGE_RE.sub("", date_line)).strip().rstrip(",").rstrip("–—-").strip()
+            title = _strip_dates(date_line).rstrip(",").rstrip("–—-").strip()
             title = re.sub(r'\s*[;,]?\s*\(.*?\)\s*$', '', title).strip()
             if not title:
                 title = date_line.strip()
@@ -1382,6 +1514,15 @@ def _parse_experience(text: str) -> list[Experience]:
             header = lines[date_idx - 1].strip() if date_idx > 0 else ""
             if header:
                 location, company = _extract_location(header)
+                # "Clinical Pharmacist" / "Rand Central Hospital, Johannesburg,
+                # South Africa (Feb 2018 – Present)": the role is above and the
+                # organization holds the dates. The role keyword gives it away
+                # (held-out set, 2026-12-11)
+                if (company and ROLE_KEYWORDS.search(company) and not ROLE_KEYWORDS.search(title)
+                        and not _title_comma_company(header) and not _split_title_company(header)):
+                    org_place, org = _extract_location(title)
+                    title, company = company, org
+                    location = location or org_place
             if date_idx == 0:
                 cleaned = DATE_RANGE_RE.sub("", date_line).strip()
                 location, company = _extract_location(cleaned)
@@ -1390,6 +1531,8 @@ def _parse_experience(text: str) -> list[Experience]:
                     # company line of its own
                     title = company
                     company = results[-1].company_name
+                    # and its place, when the line gave none
+                    location = location or results[-1].location
                 elif not title or title == company:
                     title = company
             bullet_start = date_idx + 1
@@ -1629,9 +1772,26 @@ def _comma_issuer(text: str) -> tuple[str, str | None]:
     capitalized name with no digit ("Certified Scrum Master, 2023" has none)."""
     name, comma, issuer = text.rpartition(",")
     issuer = issuer.strip()
-    if comma and name.strip() and issuer[:1].isupper() and len(issuer.split()) <= 6 and not re.search(r"\d", issuer):
+    # "Council for the Regulation of Engineering in Nigeria": a long body's
+    # name has small words; its capitalized words stay few (held-out set)
+    big = [w for w in issuer.split() if w.lower() not in _SMALL_WORDS]
+    if comma and name.strip() and issuer[:1].isupper() and len(big) <= 6 and not re.search(r"\d", issuer):
         return name.strip(), issuer
-    return text, None
+    return _paren_issuer(text)
+
+
+def _paren_issuer(text: str) -> tuple[str, str | None]:
+    """"TOEIC (ETS)", "Dangerous Goods Handling (SCAL Academy)": the issuer in
+    brackets at the end. Not the name's own initials ("Project Management
+    Professional (PMP)") and nothing with a digit (a year, a score)."""
+    m = re.fullmatch(r"(.+?)\s*\(([A-Z][^()\d]*)\)", text.strip())
+    if not m:
+        return text, None
+    name, inside = m.group(1).strip(), m.group(2).strip()
+    initials = "".join(w[0] for w in re.findall(r"[A-Za-z][\w'-]*", name) if w[0].isupper())
+    if inside.replace(".", "").replace(" ", "").upper() in (initials.upper(), name.upper()):
+        return text, None
+    return name, inside
 
 
 def _parse_certifications(text: str) -> list[Certification]:
@@ -1697,6 +1857,8 @@ def _parse_awards(text: str) -> list[Award]:
         _, when = _parse_date_range(line)
         years = ["date"] if "end_date" in _years_only(line) else []
         rest = _strip_dates(line)
+        # "President's Club | Distribuidora Aztlán (2014)": the year in brackets
+        rest = re.sub(r'\s*\(((?:19|20)\d{2})\)\s*$', r' \1', rest)
         year = YEAR_ONLY_RE.search(rest)
         if when is None and year:
             when, years = date(int(year.group(1)), 1, 1), ["date"]
@@ -1753,7 +1915,7 @@ _HEADER_PLACE_RE = re.compile(
     r"([A-Z][A-Za-z.'\-]*(?:\s+[A-Z][A-Za-z.'\-]*){0,3}),\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?$")
 _HEADER_STREET_RE = re.compile(r'^\d+\s+[\w .\'-]+?,\s*(?=[A-Z])')
 # How the pieces of a contact line are set apart
-_HEADER_SPLIT_RE = re.compile(r'\s*[|•·◆♦⋄✉☎]\s*|\t|\s{2,}|\s+[–—]\s+')
+_HEADER_SPLIT_RE = re.compile(r'\s*[|•·◆♦⋄✉☎]\s*|;\s+|\t|\s{2,}|\s+[–—/]\s+')
 # A label before a value ("Email: ...", "LinkedIn: ...")
 _HEADER_LABEL_RE = re.compile(
     r'^(?:e-?mail|phone|tel|mobile|cell|linkedin|github|portfolio|website|web|address|location|links?)\s*:\s*',
@@ -1795,6 +1957,8 @@ def header_lines(raw_text: str) -> list[str]:
 def _world_place(piece: str) -> str | None:
     """A place the US rule skipped, when its last part is a province, a
     state, or a country or region the gazetteer knows."""
+    if re.fullmatch(_CITY_STATES, piece.strip()):
+        return piece.strip()
     m = _HEADER_WORLD_PLACE_RE.fullmatch(piece)
     if not m:
         return None

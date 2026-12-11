@@ -1,0 +1,98 @@
+{
+ "file": "10_southafrica_pharmacist_parens.pdf",
+ "layout": "parens",
+ "person": {
+  "name": "Thandiwe Nkosi",
+  "email": "thandiwe.nkosi@example.com",
+  "phone": "+27 82 555 0145",
+  "location": "Johannesburg, South Africa",
+  "linkedin": "linkedin.com/in/thandiwenkosi-pharm",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/thandiwenkosi-pharm"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Clinical Pharmacist",
+   "organization": "Rand Central Hospital",
+   "location": "Johannesburg, South Africa",
+   "start": "2018-02",
+   "end": "present",
+   "bullets": [
+    "Review medication charts on two medical wards daily",
+    "Cut antibiotic prescribing errors by a third with a ward-round checklist"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Community Pharmacist",
+   "organization": "Greenleaf Pharmacy",
+   "location": "Pretoria, South Africa",
+   "start": "2015-01",
+   "end": "2018-01",
+   "bullets": [
+    "Dispensed around 150 scripts a day and counselled patients on chronic medicines",
+    "Ran the pharmacy's blood pressure and glucose screening days"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Community Service Pharmacist",
+   "organization": "Tembisa Provincial Hospital",
+   "location": "Tembisa, South Africa",
+   "start": "2014-01",
+   "end": "2014-12",
+   "bullets": [
+    "Managed the outpatient dispensary and the ARV stock"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of the Highveld",
+   "location": "Johannesburg, South Africa",
+   "degree": "B.Pharm.",
+   "start": "2009",
+   "end": "2012"
+  },
+  {
+   "section": "leadership",
+   "title": "Volunteer Pharmacist",
+   "organization": "Soweto Mobile Health Clinic",
+   "start": "2016",
+   "end": "2019",
+   "bullets": [
+    "Screened and counselled patients at monthly outreach clinics"
+   ]
+  },
+  {
+   "section": "leadership",
+   "title": "Treasurer",
+   "organization": "Young Pharmacists Group",
+   "start": "2017",
+   "end": "2018",
+   "bullets": [
+    "Kept the books for a 200-member group"
+   ]
+  },
+  {
+   "section": "certifications",
+   "title": "Registered Pharmacist",
+   "issuer": "South African Pharmacy Council"
+  },
+  {
+   "section": "certifications",
+   "title": "Basic Life Support",
+   "issuer": "Resuscitation Council of Southern Africa"
+  }
+ ],
+ "skills": [
+  "Dispensing",
+  "Clinical Pharmacy",
+  "Pharmacovigilance",
+  "Medication Reconciliation",
+  "Excel"
+ ]
+}

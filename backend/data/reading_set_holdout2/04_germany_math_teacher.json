@@ -1,0 +1,73 @@
+{
+ "file": "04_germany_math_teacher.docx",
+ "layout": "docx_plain",
+ "person": {
+  "name": "Jonas Keller",
+  "email": "jonas.keller@example.com",
+  "phone": "+49 151 555 0123",
+  "location": "Hamburg, Germany",
+  "linkedin": null,
+  "github": null,
+  "portfolio": null,
+  "links": []
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Profile",
+   "bullets": [
+    "Secondary-school teacher of mathematics and physics who builds lessons around problem solving."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Mathematics Teacher",
+   "organization": "Gymnasium Altona",
+   "location": "Hamburg, Germany",
+   "start": "2018-03",
+   "end": "present",
+   "bullets": [
+    "Teach mathematics to grades 8 to 12, including two Abitur courses",
+    "Lead the school's mathematics olympiad club of 25 students"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Student Teacher",
+   "organization": "Gymnasium Bergedorf",
+   "location": "Hamburg, Germany",
+   "start": "2016-02",
+   "end": "2018-02",
+   "bullets": [
+    "Taught 12 lessons a week under a mentor teacher",
+    "Wrote a unit on probability that the department kept"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Universität Hamburg",
+   "location": "Hamburg, Germany",
+   "degree": "M.Ed.",
+   "field_of_study": "Mathematics and Physics",
+   "start": "2011-10",
+   "end": "2016-01",
+   "coursework": [
+    "Real Analysis",
+    "Linear Algebra",
+    "Didactics of Mathematics"
+   ]
+  },
+  {
+   "section": "awards",
+   "title": "Teaching Innovation Prize",
+   "organization": "Hamburg Ministry of Education",
+   "date": "2022-06"
+  }
+ ],
+ "skills": [
+  "GeoGebra",
+  "Python",
+  "Moodle",
+  "Differentiated instruction"
+ ]
+}

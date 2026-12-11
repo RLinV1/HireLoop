@@ -1,0 +1,92 @@
+{
+ "file": "07_italy_aerospace_engineer.pdf",
+ "layout": "smallcaps",
+ "person": {
+  "name": "Matteo Ferraro",
+  "email": "matteo.ferraro@example.com",
+  "phone": "+39 345 555 0191",
+  "location": "Turin, Italy",
+  "linkedin": "linkedin.com/in/matteoferraro",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/matteoferraro"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Profile",
+   "bullets": [
+    "Structural analysis engineer for composite airframe parts, with a master's thesis on wing-box buckling."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Structural Analysis Engineer",
+   "organization": "Aeroplan Torino S.p.A.",
+   "location": "Turin, Italy",
+   "start": "2020",
+   "end": "present",
+   "bullets": [
+    "Run finite-element checks on fuselage frames for two regional aircraft programmes",
+    "Wrote the stress report template now used by 12 engineers"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Trainee Engineer",
+   "organization": "Alpina Composites S.r.l.",
+   "location": "Cameri, Italy",
+   "start": "2019",
+   "end": "2020",
+   "bullets": [
+    "Tested carbon-fibre coupons and logged results for certification"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "CubeSat Attitude Controller",
+   "start": "2018",
+   "end": "2019",
+   "tools": [
+    "MATLAB",
+    "Simulink"
+   ],
+   "bullets": [
+    "Designed a magnetorquer controller that settled in under 90 seconds in simulation"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Politecnico di Torino",
+   "location": "Turin, Italy",
+   "degree": "M.Sc.",
+   "field_of_study": "Aerospace Engineering",
+   "start": "2017",
+   "end": "2019"
+  },
+  {
+   "section": "education",
+   "title": "Politecnico di Torino",
+   "location": "Turin, Italy",
+   "degree": "B.Sc.",
+   "field_of_study": "Aerospace Engineering",
+   "start": "2014",
+   "end": "2017"
+  },
+  {
+   "section": "awards",
+   "title": "Best Master's Thesis in Aerospace Structures",
+   "organization": "Politecnico di Torino",
+   "date": "2019"
+  }
+ ],
+ "skills": [
+  "Abaqus",
+  "MATLAB",
+  "CATIA",
+  "Python",
+  "Composite materials"
+ ]
+}

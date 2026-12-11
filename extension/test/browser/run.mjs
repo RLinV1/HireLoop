@@ -196,6 +196,84 @@ try {
     assert.equal(await page.$eval("[data-automation-id=file-upload-input-ref]", (el) => el.files.length), 1);
   });
 
+  await check("workday apply flow: panels, prompts and dates filled; each next step fills itself; never moved on", async () => {
+    const page = await fill("workday-apply.html");
+    const W = () => page.evaluate(() => ({ step: window.__workday.step, presses: window.__workday.presses, submitted: window.__workday.submitted }));
+    const vals = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__workday.values)));
+    const pills = (id) => page.$$eval(`[id="${id}"]`, (els) => Array.from(els[0].closest("[data-automation-id=multiSelectContainer]").querySelectorAll("[data-automation-id=selectedItem]")).map((p) => p.title));
+    // Plays the applicant: presses Save and Continue (through Workday's
+    // click_filter, as a mouse does) and waits for the helper to fill the
+    // next step by itself.
+    const next = async (want, firstId) => {
+      await page.click("#next-filter");
+      await page.waitForFunction((w) => window.__workday.step === w, want, { timeout: 5000 }).catch(async () => {
+        throw new Error(`still on step ${(await W()).step}: ${await page.textContent("#errors")}`);
+      });
+      await page.waitForFunction((id) => { const el = document.getElementById(id); return el && el.getAttribute("data-jfh"); }, firstId, { timeout: 15000 });
+      await page.waitForTimeout(800);
+    };
+
+    let v = await vals();
+    assert.equal(v["name--legalName--firstName"], "Sam");
+    assert.equal(v["address--countryRegion"], "New York");
+    assert.equal(v["phoneNumber--phoneNumber"], "631-555-0100");
+    assert.deepEqual(await pills("phoneNumber--countryPhoneCode"), ["United States of America (+1)"]);
+    assert.equal(await page.getAttribute("[id='source--source']", "data-jfh"), "needs");
+    await page.click("[id='source--source']");
+    await page.click("[data-automation-label='Job Board']");
+    await page.click("[data-automation-label='LinkedIn']");
+    await page.check("#candidateIsPreviousWorker-1");
+    await page.click("[id='phoneNumber--phoneType']");
+    await page.click("[data-automation-label='Mobile']");
+    await next(1, "skills--skills");
+
+    // My Experience, filled with no second press of Fill.
+    await page.waitForFunction(() => document.querySelectorAll("[id$='--jobTitle']").length === 2 && document.querySelector("[id$='--jobTitle']").value, null, { timeout: 15000 });
+    v = await vals();
+    const job = Object.keys(v).filter((k) => /^workExperience-\d+--jobTitle$/.test(k)).map((k) => k.replace("jobTitle", ""));
+    assert.deepEqual(job.map((p) => v[`${p}jobTitle`]), ["Software Intern", "Tutor"]);
+    assert.deepEqual(job.map((p) => v[`${p}companyName`]), ["Acme", "Library"]);
+    assert.equal(v[`${job[0]}currentlyWorkHere`], true);
+    assert.equal(v[`${job[0]}startDate`], "06/2025");
+    assert.equal(v[`${job[1]}startDate`], "01/2023");
+    assert.equal(v[`${job[1]}endDate`], "05/2024");
+    const edu = Object.keys(v).find((k) => /^education-\d+--degree$/.test(k)).replace("degree", "");
+    assert.deepEqual(v[`${edu}school`], ["Stony Brook University"]);
+    assert.equal(v[`${edu}degree`], "Bachelor's Degree");
+    assert.deepEqual(v[`${edu}fieldOfStudy`], ["Computer Science"]);
+    assert.equal(v[`${edu}lastYearAttended`], "2027");
+    assert.deepEqual(v["skills--skills"], ["Python", "SQL"]);
+    assert.equal(v["resumeAttachments--attachments"], "Sam_Seeker_Resume.pdf");
+    assert.equal(v["socialNetworkAccounts--linkedInAccount"], "https://linkedin.com/in/sam");
+    assert.equal((await W()).presses, 1);
+    await page.screenshot({ path: path.join(work, "workday-apply-experience.png"), fullPage: true });
+    console.log(`# screenshot: ${path.join(work, "workday-apply-experience.png")}`);
+    await next(2, "primaryQuestionnaire--q1");
+
+    v = await vals();
+    assert.equal(v["primaryQuestionnaire--q1"], "Yes");
+    assert.equal(v["primaryQuestionnaire--q2"], "No");
+    await page.click("[id='primaryQuestionnaire--q4']");
+    await page.click("[data-automation-id=activeListContainer] [data-automation-label='Yes']");
+    await page.fill("[id='primaryQuestionnaire--q5']", "I like platforms.");
+    await next(3, "personalInfoUS--ethnicity");
+
+    v = await vals();
+    assert.equal(v["personalInfoUS--ethnicity"], "Asian (Not Hispanic or Latino) (United States of America)");
+    assert.equal(v["termsAndConditions--acceptTermsAndAgreements"], undefined, "consent is the applicant's");
+    await page.check("[id='termsAndConditions--acceptTermsAndAgreements']");
+    await next(4, "selfIdentifiedDisabilityData--name");
+
+    v = await vals();
+    assert.equal(v["selfIdentifiedDisabilityData--name"], "Sam Seeker");
+    assert.match(v["selfIdentifiedDisabilityData--dateSignedOn"], /^\d\d\/\d\d\/\d{4}$/);
+    assert.equal(v.disabilityStatus, "No, I do not have a disability and have not had one in the past");
+    await page.click("#next-filter");
+    await page.waitForFunction(() => window.__workday.step === 5, null, { timeout: 5000 });
+    await page.waitForTimeout(1500);
+    assert.deepEqual(await W(), { step: 5, presses: 5, submitted: false }, "the helper pressed nothing; Submit is the applicant's");
+  });
+
   await check("smartrecruiters-like page: shadow-root fields filled", async () => {
     const page = await fill("smartrecruiters-like.html");
     const value = (f) => page.$eval(`[data-field=${f}]`, (el) => el.shadowRoot.querySelector("input").value);

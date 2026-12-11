@@ -1,0 +1,105 @@
+{
+ "file": "05_nigeria_civil_engineer_table_docx.docx",
+ "layout": "docx_table",
+ "person": {
+  "name": "Chinedu Okafor",
+  "email": "chinedu.okafor@example.com",
+  "phone": "+234 805 555 0166",
+  "location": "Lagos, Nigeria",
+  "linkedin": "linkedin.com/in/chinedu-okafor-eng",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/chinedu-okafor-eng"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Project Engineer",
+   "organization": "Niger Delta Construction Ltd",
+   "location": "Lagos, Nigeria",
+   "start": "2020",
+   "end": "present",
+   "bullets": [
+    "Deliver roads and drainage packages worth up to NGN 3 billion",
+    "Supervise 3 site engineers and 40 workers"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Site Engineer",
+   "organization": "Abuja Roads & Bridges Nig. Ltd",
+   "location": "Abuja, Nigeria",
+   "start": "2017",
+   "end": "2020",
+   "bullets": [
+    "Set out and inspected earthworks and concrete for 14 km of urban road",
+    "Prepared monthly valuations for the client's quantity surveyor"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Graduate Engineer",
+   "organization": "Eko Structural Consultants",
+   "location": "Lagos, Nigeria",
+   "start": "2015",
+   "end": "2017",
+   "bullets": [
+    "Designed reinforced concrete slabs and beams in STAAD.Pro"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Lagos",
+   "location": "Lagos, Nigeria",
+   "degree": "B.Eng.",
+   "field_of_study": "Civil Engineering",
+   "start": "2010",
+   "end": "2015"
+  },
+  {
+   "section": "projects",
+   "title": "Lekki-Epe Drainage Rehabilitation",
+   "start": "2019",
+   "end": "2020",
+   "tools": [
+    "AutoCAD",
+    "Civil 3D"
+   ],
+   "bullets": [
+    "Redesigned 6 km of storm drains to cut flooding at three junctions"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Ikorodu Link Bridge Design",
+   "start": "2016",
+   "end": "2017",
+   "tools": [
+    "STAAD.Pro",
+    "AutoCAD"
+   ],
+   "bullets": [
+    "Designed a 30 m single-span bridge for a state tender"
+   ]
+  },
+  {
+   "section": "certifications",
+   "title": "Registered Engineer",
+   "issuer": "Council for the Regulation of Engineering in Nigeria"
+  },
+  {
+   "section": "certifications",
+   "title": "Project Management Professional (PMP)",
+   "issuer": "Project Management Institute"
+  }
+ ],
+ "skills": [
+  "AutoCAD",
+  "Civil 3D",
+  "Primavera P6",
+  "STAAD.Pro",
+  "MS Project"
+ ]
+}

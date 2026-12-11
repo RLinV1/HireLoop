@@ -93,7 +93,15 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
    - **Track this application**: adds the job to your applications tracker.
-4. On multi-step forms (Workday), press **Fill again** after each step.
+4. On Workday, fill once on the first step. After you press **Save and
+   Continue**, the next step fills by itself (closing the panel stops this).
+   On My Experience it adds one Work Experience panel per job and one
+   Education panel per school from your experience bank (with Workday's own
+   **Add** button, which only adds an empty panel), types the dates into the
+   month and year boxes, searches Workday's school, field of study and skills
+   lists, and adds your GitHub or website under Websites. If Workday already
+   read your resume into those panels, it leaves them as they are. On other
+   multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
 
 Outline colors: green is filled, amber is typed and worth a check, red needs
@@ -187,8 +195,11 @@ Routes (`backend/app/routers/site_accounts.py`):
   whose words say it sends or moves on) and cancels any form submission that
   the page's own scripts start during the click. A dropdown opened by such a
   button is left for you. Nothing in `src/` calls `form.submit()` or
-  `requestSubmit()`. `test/never-submit.test.js` checks all of this; do not
-  weaken it.
+  `requestSubmit()`. The one key it sends is Enter, into a Workday prompt's
+  own search box outside any form, which runs that list's search
+  (`searchEnter` in `src/content/workday.js`). The one other button it
+  presses on purpose is a Workday section's **Add**, which adds an empty
+  panel. `test/never-submit.test.js` checks all of this; do not weaken it.
 
 ## Limits
 
@@ -208,8 +219,16 @@ Routes (`backend/app/routers/site_accounts.py`):
   (Greenhouse's location search was unreachable from the test machine).
   Attaching the resume uploads it to Greenhouse's storage right away, as it
   does when you attach it yourself; that is not a submission.
-- Work history with several entries (Workday's "My Experience") is not filled
-  entry by entry. Dates split into month, day and year boxes are left for you.
+- Workday is checked on a mock flow built from how Workday's pages behave
+  (`test/fixtures/workday-apply.html`): the sandbox that builds HireLoop
+  can't reach Workday sites. Run `npm run test:workday-live` on your own
+  computer to check a real one (below). On Workday, "How did you hear about
+  us", "Phone Device Type", "previously worked here" and the terms box are
+  left for you. A date the helper can't place is left too; a
+  self-identification form's signature date gets today's date, marked to
+  check. Skills are searched one by one (at most 15) and only an exact match
+  is picked.
+- Dates split into month, day and year boxes outside Workday are left for you.
 - Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
@@ -260,6 +279,7 @@ npm run lint         # syntax check of every script
 CHROME_PATH=/path/to/chromium npm run test:browser
 CHROME_PATH=/path/to/chromium npm run test:e2e
 CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
+npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
 CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
 CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (video + screenshots)
 ```
@@ -313,6 +333,18 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   Create Account page. It asserts that nothing was submitted and never
   presses Submit or Create Account. `frontend/docs/demo-video.md` turns its
   output into the landing page's files.
+- `test:workday-live <Workday posting URL>` (`test/browser/workday-live.mjs`)
+  is the real Workday check, for your own computer with the stack running.
+  It opens a Chromium window with the extension signed in to your HireLoop
+  (`HIRELOOP_EMAIL` and `HIRELOOP_PASSWORD`, or sign in in its tab). You
+  apply as you would: sign in or create the account, Apply Manually, Save and
+  Continue. The script never touches the job site; it starts the fill on
+  each account page and step, and saves a screenshot, the step's field
+  shapes (ids, automation ids, labels and marks, never values) and a
+  `report.txt` to `OUT`. Stop before Submit unless you mean to apply.
+  Workday saves each step as a draft application at that company, as it does
+  when you apply by hand. No Chromium? `npx playwright-core install
+  chromium`, or set `CHROME_PATH`.
 
 Optional settings for `test:e2e`: `STUB_LLM_HOST` with `SCOUT_BASE_URL`,
 `SCOUT_MODEL` and a small `AI_AUTOFILL_CAP` in `selfhost/.env` route drafts

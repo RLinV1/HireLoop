@@ -1,0 +1,93 @@
+{
+ "file": "10_sweden_biostatistician.docx",
+ "layout": "docx_table",
+ "person": {
+  "name": "Elin Lindqvist",
+  "email": "elin.lindqvist@example.com",
+  "phone": "+46 70 555 01 23",
+  "location": "Uppsala, Sweden",
+  "linkedin": "linkedin.com/in/elinlindqvist",
+  "github": "github.com/elindqvist",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/elinlindqvist",
+   "github.com/elindqvist"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Summary",
+   "bullets": [
+    "Biostatistician for clinical trials, with a focus on survival analysis and adaptive designs."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Biostatistician",
+   "organization": "Nordic Trials Institute",
+   "location": "Uppsala, Sweden",
+   "start": "2021-09",
+   "end": "present",
+   "bullets": [
+    "Write statistical analysis plans for 6 phase II and III trials",
+    "Validate all tables and figures with double programming in R"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Research Assistant",
+   "organization": "Uppsala University",
+   "location": "Uppsala, Sweden",
+   "start": "2018-01",
+   "end": "2019-06",
+   "bullets": [
+    "Cleaned and merged registry data for a cohort of 40,000 patients"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Uppsala University",
+   "location": "Uppsala, Sweden",
+   "degree": "M.Sc.",
+   "field_of_study": "Biostatistics",
+   "start": "2017-08",
+   "end": "2019-06",
+   "coursework": [
+    "Survival Analysis",
+    "Bayesian Inference",
+    "Longitudinal Data Analysis"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Lund University",
+   "location": "Lund, Sweden",
+   "degree": "B.Sc.",
+   "field_of_study": "Mathematics",
+   "start": "2014-08",
+   "end": "2017-06"
+  },
+  {
+   "section": "projects",
+   "title": "Lindqvist E, Berg M, Holm K. Joint modelling of longitudinal biomarkers and survival in early-stage trials. Statistics in Medicine. 2023.",
+   "end": "2023"
+  },
+  {
+   "section": "projects",
+   "title": "Lindqvist E, Holm K. Sample size re-estimation in adaptive trials. Pharmaceutical Statistics. 2021.",
+   "end": "2021"
+  },
+  {
+   "section": "certifications",
+   "title": "ICH-GCP Certificate",
+   "issuer": "Uppsala Clinical Research Centre"
+  }
+ ],
+ "skills": [
+  "R",
+  "SAS",
+  "Stan",
+  "Python"
+ ]
+}

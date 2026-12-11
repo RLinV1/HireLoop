@@ -1,0 +1,76 @@
+{
+ "file": "02_ireland_teacher_company_first.pdf",
+ "layout": "company_first",
+ "person": {
+  "name": "Aoife Brennan",
+  "email": "aoife.brennan@example.com",
+  "phone": "+353 85 555 0127",
+  "location": "Cork, Ireland",
+  "linkedin": null,
+  "github": null,
+  "portfolio": null,
+  "links": []
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Class Teacher, 4th Class",
+   "organization": "Scoil Mhuire National School",
+   "location": "Ballincollig, Co. Cork",
+   "start": "2021",
+   "end": "present",
+   "bullets": [
+    "Teach a class of 28 pupils across the full primary curriculum",
+    "Lead the school's Green Schools committee",
+    "Run a weekly Irish conversation club for 3rd and 4th class"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Substitute Teacher",
+   "organization": "St. Joseph's Primary School",
+   "location": "Mallow, Co. Cork",
+   "start": "2018",
+   "end": "2021",
+   "bullets": [
+    "Covered classes from junior infants to 6th class",
+    "Taught learning-support groups during two long-term absences"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Student Teacher (Placement)",
+   "organization": "Gaelscoil Charraig Uí Leighin",
+   "location": "Cork, Ireland",
+   "start": "2016",
+   "end": "2017",
+   "bullets": [
+    "Planned and taught lessons through Irish for 1st class"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Maynooth University",
+   "location": "Maynooth, Ireland",
+   "degree": "Postgraduate Diploma",
+   "field_of_study": "Special Educational Needs",
+   "start": "2019",
+   "end": "2020"
+  },
+  {
+   "section": "education",
+   "title": "University College Cork",
+   "location": "Cork, Ireland",
+   "degree": "B.Ed.",
+   "field_of_study": "Primary Teaching",
+   "start": "2013",
+   "end": "2017"
+  }
+ ],
+ "skills": [
+  "Google Classroom",
+  "Seesaw",
+  "Differentiated Instruction",
+  "Classroom Management"
+ ]
+}

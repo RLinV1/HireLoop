@@ -132,6 +132,10 @@ export type PageSettings = {
   /** The header fields this resume leaves out (KAN-436): the Header
    *  panel's check boxes. The values stay on the profile. */
   hidden_header: HideableField[];
+  /** The Template (the API's `style`, 2026-12-11): Jake's, Modern, Classic
+   *  or Compact, each one column of plain text. The API answers Jake's for
+   *  a resume saved before templates. */
+  style: "jakes" | "modern" | "classic" | "compact";
 };
 
 /** The header fields a resume can leave out (the API's `HEADER_FIELDS`):

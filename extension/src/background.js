@@ -16,6 +16,7 @@ const CONTENT_FILES = [
   "src/content/scan.js",
   "src/content/fill.js",
   "src/content/account.js",
+  "src/content/workday.js",
   "src/content/panel.js",
   "src/content/main.js",
 ];

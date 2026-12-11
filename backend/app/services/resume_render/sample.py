@@ -16,6 +16,7 @@ from app.services.resume_render import (
     FONT_SIZES,
     HEADING_SIZES,
     NAME_SIZES,
+    STYLES,
     TITLE_SIZES,
     HeaderIdentity,
     PageSettings,
@@ -121,11 +122,13 @@ VIEW = ResumeView(
 )
 
 
-def document(font_size: int = PageSettings.font_size, family: str = PageSettings.font_family) -> str:
+def document(
+    font_size: int = PageSettings.font_size, family: str = PageSettings.font_family, style: str = PageSettings.style,
+) -> str:
     from app.services.resume_render import jakes
 
-    page = PageSettings(font_size=font_size, font_family=family)
-    return jakes_document(jakes.body(VIEW, IDENTITY), page)
+    page = PageSettings(font_size=font_size, font_family=family, style=style)
+    return jakes_document(jakes.body(VIEW, IDENTITY, page=page), page)
 
 
 SIZES = ("tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge")
@@ -153,6 +156,8 @@ def fonts(font_size: int = PageSettings.font_size) -> str:
 def warm_documents() -> list[str]:
     '''Every document the warm-up compiles: the sample and the fonts in each
     size a page can pick (`FONT_SIZES`), and the sample in each family, whose
-    files are scalable, so one size holds them all.'''
+    files are scalable, so one size holds them all, and the sample in each
+    template (STYLES), whose headings and names use weights `fonts` covers.'''
     sizes = [tex for size in FONT_SIZES for tex in (document(size), fonts(size))]
-    return [*sizes, *(document(family=family) for family in FONT_FAMILIES)]
+    styles = [document(style=style) for style in STYLES if style != PageSettings.style]
+    return [*sizes, *(document(family=family) for family in FONT_FAMILIES), *styles]

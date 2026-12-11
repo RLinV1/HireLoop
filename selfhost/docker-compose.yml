@@ -127,7 +127,7 @@ services:
       GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}/auth/v1/callback
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9999/health"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -161,7 +161,7 @@ services:
     volumes:
       - storage-data:/var/lib/storage
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/status"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -195,7 +195,7 @@ services:
     ports:
       - 127.0.0.1:${SUPABASE_HOST_PORT:-54321}:8000
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8000/auth/v1/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/auth/v1/health"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -223,9 +223,12 @@ services:
   # Applies the database migrations (alembic upgrade head), then exits. The
   # api starts only once it has succeeded; it runs again on every `up`, which
   # is how an upgrade migrates.
+  # migrate alone builds the api image; api and jobs run that same image.
+  # (Three services building one tag at once collide on Windows: "image
+  # hireloop-api:local already exists".)
   migrate:
     image: hireloop-api:${HIRELOOP_VERSION:-local}
-    build: &api-build
+    build:
       context: ..
       dockerfile: selfhost/api.Dockerfile
       args:
@@ -249,7 +252,7 @@ services:
   # browser extension (selfhost/README.md).
   api:
     image: hireloop-api:${HIRELOOP_VERSION:-local}
-    build: *api-build
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       migrate:
@@ -311,7 +314,7 @@ services:
     ports:
       - 127.0.0.1:${API_HOST_PORT:-8000}:8080
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=4)"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"]
       interval: 10s
       timeout: 5s
       start_period: 30s
@@ -327,7 +330,7 @@ services:
   # `docker compose ... stop jobs` stops refreshing.
   jobs:
     image: hireloop-api:${HIRELOOP_VERSION:-local}
-    build: *api-build
+    pull_policy: never
     restart: unless-stopped
     command: [".venv/bin/python", "-m", "app.scripts.job_refresh"]
     depends_on:
@@ -404,7 +407,8 @@ volumes:
   ollama-data:
 
 # Optional CA bundle for builds behind a TLS-intercepting proxy
-# (EXTRA_CA_FILE in .env). Empty by default and then unused.
+# (EXTRA_CA_FILE in .env). Unset, it is the empty no-extra-ca.pem beside
+# this file (not /dev/null, which Windows lacks) and then unused.
 secrets:
   extra_ca:
-    file: ${EXTRA_CA_FILE:-/dev/null}
+    file: ${EXTRA_CA_FILE:-./no-extra-ca.pem}

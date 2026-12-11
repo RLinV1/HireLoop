@@ -1,0 +1,462 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Apply | Senior Platform Engineer | Initech Careers</title>
+<style>
+body{font:14px sans-serif;max-width:820px;margin:20px auto}
+[data-automation-id^="formField-"]{margin:8px 0}
+[role=group][aria-labelledby$="-panel"]{border:1px solid #ccc;padding:8px;margin:8px 0}
+[data-automation-id=activeListContainer],[data-automation-id=promptPopup]{border:1px solid #888;background:#fff;position:absolute;z-index:10;min-width:240px}
+[role=option]{padding:4px 8px;cursor:pointer}
+[data-automation-id=selectedItem]{display:inline-block;background:#eef;padding:2px 6px;margin:2px;border-radius:8px}
+.err{color:#b91c1c}
+input[role=spinbutton]{width:3.5em}
+</style>
+</head>
+<body>
+<!-- A Workday tenant's "Apply Manually" flow, built from how Workday's
+     candidate pages behave in public (2024-2026): one step at a time in a
+     single page app, field ids "<section>--<field>" and "<section>-<n>--<field>",
+     automation ids on wrappers, listbox buttons whose options open in a popup
+     at the end of the body, prompts (a search box that searches on Enter,
+     options in nested categories, picks shown as removable pills),
+     repeatable Work Experience / Education / Websites panels added with an
+     "Add" button, dates as Month / Day / Year spin buttons, a hidden file
+     input behind "Select files", a loading pause between steps, and footer
+     buttons with a click_filter div over them. Save and Continue checks the
+     step's required fields; Submit on Review records a submission. The
+     applicant presses those, never the helper: window.__workday.presses
+     counts every press of a footer button, and tests require it to match
+     their own presses. -->
+<div data-automation-id="applyFlowPage">
+  <h2 data-automation-id="jobPostingHeader">Senior Platform Engineer</h2>
+  <ol data-automation-id="progressBar" id="progress"></ol>
+  <div id="loading" data-automation-id="loadingSpinner" hidden>Loading</div>
+  <h2 id="step-title" data-automation-id="pageHeader"></h2>
+  <div id="step"></div>
+  <p id="errors" class="err" role="alert" data-automation-id="errorBanner"></p>
+  <div data-automation-id="pageFooter">
+    <button type="button" data-automation-id="pageFooterBackButton" id="back">Back</button>
+    <div style="display:inline-block;position:relative">
+      <div data-automation-id="click_filter" role="button" tabindex="0" id="next-filter" aria-label="Save and Continue" style="position:absolute;inset:0"></div>
+      <button type="button" data-automation-id="pageFooterNextButton" id="next">Save and Continue</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var values = {};            // what Workday would save, per field id
+  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
+  var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
+  var SCHOOLS = ["Stony Brook University", "State University of New York at Buffalo", "Stanford University", "Massachusetts Institute of Technology", "University of Michigan", "Ohio State University", "Columbia University"];
+  var FIELDS = ["Computer Science", "Computer Engineering", "Data Science", "Mathematics", "Economics", "Electrical Engineering", "Nursing"];
+  var SKILLS = ["Python", "Python (Programming Language)", "SQL", "PostgreSQL", "Java", "JavaScript", "React.js", "Kubernetes", "Docker", "Go (Programming Language)"];
+  var PHONE_CODES = ["Canada (+1)", "United States of America (+1)", "India (+91)", "United Kingdom (+44)"];
+  var STATES = ["Alabama", "Arizona", "California", "Massachusetts", "New York", "North Carolina", "Ohio", "Oregon", "Pennsylvania", "Texas", "Washington"];
+  var DEGREES = ["High School or Equivalent", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "MBA", "Doctorate (PhD)", "Juris Doctor (JD)"];
+
+  var STEPS = [
+    ["My Information", [
+      { id: "source--source", type: "prompt", label: "How Did You Hear About Us?", required: true, tree: SOURCES },
+      { id: "candidateIsPreviousWorker", type: "radio", label: "Have you previously worked for Initech?", options: ["Yes", "No"], required: true },
+      { id: "country--country", type: "listbox", label: "Country", options: ["Canada", "United States of America"], required: true, value: "United States of America" },
+      { id: "name--legalName--firstName", type: "text", label: "Given Name(s)", required: true, heading: "Legal Name" },
+      { id: "name--legalName--lastName", type: "text", label: "Family Name", required: true },
+      { id: "name--preferredCheck", type: "checkbox", label: "I have a preferred name" },
+      { id: "address--addressLine1", type: "text", label: "Address Line 1", required: true, heading: "Address" },
+      { id: "address--city", type: "text", label: "City", required: true },
+      { id: "address--countryRegion", type: "listbox", label: "State", options: STATES, required: true },
+      { id: "address--postalCode", type: "text", label: "Postal Code", required: true },
+      { id: "emailAddress--emailAddress", type: "text", label: "Email Address", heading: "Email Address" },
+      { id: "phoneNumber--phoneType", type: "listbox", label: "Phone Device Type", options: ["Home", "Mobile", "Work"], required: true, heading: "Phone" },
+      { id: "phoneNumber--countryPhoneCode", type: "prompt", label: "Country Phone Code", required: true, list: PHONE_CODES, value: ["United States of America (+1)"] },
+      { id: "phoneNumber--phoneNumber", type: "text", label: "Phone Number", required: true },
+      { id: "phoneNumber--extension", type: "text", label: "Phone Extension" },
+    ]],
+    ["My Experience", [
+      { type: "repeat", kind: "workExperience", title: "Work Experience" },
+      { type: "repeat", kind: "education", title: "Education" },
+      { id: "skills--skills", type: "prompt", label: "Type to Add Skills", multi: true, list: SKILLS, remote: true, heading: "Skills" },
+      { id: "resumeAttachments--attachments", type: "file", label: "Resume/CV", required: true, heading: "Resume/CV" },
+      { type: "repeat", kind: "webAddress", title: "Websites" },
+      { id: "socialNetworkAccounts--linkedInAccount", type: "text", label: "LinkedIn", heading: "Social Network URLs" },
+    ]],
+    ["Application Questions", [
+      { id: "primaryQuestionnaire--q1", type: "listbox", label: "Are you legally authorized to work in the country in which this job is located?", options: ["Yes", "No"], required: true },
+      { id: "primaryQuestionnaire--q2", type: "listbox", label: "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?", options: ["Yes", "No"], required: true },
+      { id: "primaryQuestionnaire--q3", type: "listbox", label: "Are you at least 18 years of age?", options: ["Yes", "No"], required: true },
+      { id: "primaryQuestionnaire--q4", type: "listbox", label: "Are you willing to work on-site in our Raleigh, NC office three days a week?", options: ["Yes", "No"], required: true },
+      { id: "primaryQuestionnaire--q5", type: "textarea", label: "Why are you interested in this role at Initech?", required: true },
+    ]],
+    ["Voluntary Disclosures", [
+      { id: "personalInfoUS--ethnicity", type: "listbox", label: "Please select the ethnicity which most accurately describes how you identify yourself", options: ["American Indian or Alaska Native (Not Hispanic or Latino) (United States of America)", "Asian (Not Hispanic or Latino) (United States of America)", "Black or African American (Not Hispanic or Latino) (United States of America)", "Hispanic or Latino (United States of America)", "Native Hawaiian or Other Pacific Islander (Not Hispanic or Latino) (United States of America)", "White (Not Hispanic or Latino) (United States of America)", "Two or More Races (Not Hispanic or Latino) (United States of America)", "I do not wish to answer. (United States of America)"], required: true },
+      { id: "personalInfoUS--gender", type: "listbox", label: "Gender", options: ["Female", "Male", "I do not wish to answer"], required: true },
+      { id: "personalInfoUS--veteranStatus", type: "listbox", label: "Veteran Status", options: ["I am not a veteran", "I identify as one or more of the classifications of protected veteran", "I am a veteran but not a protected veteran", "I do not wish to self-identify"], required: true },
+      { id: "termsAndConditions--acceptTermsAndAgreements", type: "checkbox", label: "I consent to the Terms and Conditions", required: true },
+    ]],
+    ["Self Identify", [
+      { id: "selfIdentifiedDisabilityData--name", type: "text", label: "Name", required: true },
+      { id: "selfIdentifiedDisabilityData--dateSignedOn", type: "date", parts: ["Month", "Day", "Year"], label: "Date", required: true },
+      { id: "selfIdentifiedDisabilityData--employeeId", type: "text", label: "Employee ID (if applicable)" },
+      { id: "disabilityStatus", type: "checkset", label: "Please check one of the boxes below:", options: ["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"], required: true },
+    ]],
+    ["Review", []],
+  ];
+  var REPEAT = {
+    workExperience: { one: "Work Experience", fields: [
+      { f: "jobTitle", type: "text", label: "Job Title", required: true },
+      { f: "companyName", type: "text", label: "Company", required: true },
+      { f: "location", type: "text", label: "Location" },
+      { f: "currentlyWorkHere", type: "checkbox", label: "I currently work here" },
+      { f: "startDate", type: "date", parts: ["Month", "Year"], label: "From", required: true },
+      { f: "endDate", type: "date", parts: ["Month", "Year"], label: "To", required: true, hideIf: "currentlyWorkHere" },
+      { f: "roleDescription", type: "textarea", label: "Role Description" },
+    ] },
+    education: { one: "Education", fields: [
+      { f: "school", type: "prompt", label: "School or University", required: true, list: SCHOOLS, remote: true },
+      { f: "degree", type: "listbox", label: "Degree", options: DEGREES, required: true },
+      { f: "fieldOfStudy", type: "prompt", label: "Field of Study", list: FIELDS },
+      { f: "gradeAverage", type: "text", label: "Overall Result (GPA)" },
+      { f: "firstYearAttended", type: "date", parts: ["Year"], label: "From" },
+      { f: "lastYearAttended", type: "date", parts: ["Year"], label: "To (Actual or Expected)" },
+    ] },
+    webAddress: { one: "Websites", fields: [{ f: "url", type: "text", label: "URL", required: true }] },
+  };
+  var panels = { workExperience: [], education: [], webAddress: [] };   // ids of live panels per section
+  var nextId = 11;
+
+  function el(tag, attrs, html) {
+    var n = document.createElement(tag);
+    for (var k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (html != null) n.textContent = html;
+    return n;
+  }
+  function closePopups() { document.querySelectorAll("[data-automation-id=activeListContainer],[data-automation-id=promptPopup]").forEach(function (p) { p.remove(); }); }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePopups(); });
+  document.addEventListener("mousedown", function (e) { if (!e.target.closest("[data-automation-id=activeListContainer],[data-automation-id=promptPopup],[aria-haspopup],[data-automation-id=searchBox]")) closePopups(); });
+  function place(popup, anchor) {
+    var r = anchor.getBoundingClientRect();
+    popup.style.left = (r.left + window.scrollX) + "px";
+    popup.style.top = (r.bottom + window.scrollY) + "px";
+    document.body.appendChild(popup);
+  }
+  function labelEl(f, id, forId) {
+    return el("label", forId ? { id: id + "-label", for: forId } : { id: id + "-label" }, f.label + (f.required ? "*" : ""));
+  }
+
+  // ---- widgets ----
+  function textField(f, id) {
+    var wrap = el("div", { "data-automation-id": "formField-" + (f.f || id.split("--").pop()) });
+    wrap.appendChild(labelEl(f, id, id));
+    var input = el(f.type === "textarea" ? "textarea" : "input", { id: id, "data-automation-id": f.f || id.split("--").pop(), "aria-required": String(!!f.required) });
+    if (f.type !== "textarea") input.type = "text";
+    input.value = values[id] || "";
+    input.addEventListener("input", function () { values[id] = input.value; });
+    input.addEventListener("blur", function () { values[id] = input.value; });
+    wrap.appendChild(input);
+    return wrap;
+  }
+  function listboxField(f, id) {
+    var wrap = el("div", { "data-automation-id": "formField-" + (f.f || id.split("--").pop()) });
+    wrap.appendChild(labelEl(f, id, id));
+    if (f.value && values[id] == null) values[id] = f.value;
+    var btn = el("button", { type: "button", id: id, name: f.f || id.split("--").pop(), "aria-haspopup": "listbox", "aria-labelledby": id + "-label " + id, "aria-required": String(!!f.required) }, values[id] || "Select One");
+    btn.addEventListener("click", function () {
+      closePopups();
+      var box = el("div", { "data-automation-id": "activeListContainer" });
+      var list = el("ul", { role: "listbox", id: id + "-list" });
+      f.options.forEach(function (o) {
+        var li = el("li", { role: "option", "data-automation-label": o, "aria-selected": String(values[id] === o) });
+        li.appendChild(el("div", { "data-automation-id": "promptOption" }, o));
+        li.addEventListener("click", function () { values[id] = o; btn.textContent = o; closePopups(); });
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+      btn.setAttribute("aria-controls", list.id);
+      btn.setAttribute("aria-expanded", "true");
+      place(box, btn);
+    });
+    wrap.appendChild(btn);
+    return wrap;
+  }
+  function checkboxField(f, id, onChange) {
+    var wrap = el("div", { "data-automation-id": "formField-" + (f.f || id.split("--").pop()) });
+    var c = el("input", { type: "checkbox", id: id, "data-automation-id": f.f || id.split("--").pop(), "aria-required": String(!!f.required) });
+    c.checked = Boolean(values[id]);
+    c.addEventListener("change", function () { values[id] = c.checked; if (onChange) onChange(); });
+    wrap.appendChild(c);
+    wrap.appendChild(labelEl(f, id, id));
+    return wrap;
+  }
+  function radioField(f, id) {
+    var wrap = el("fieldset", { "data-automation-id": "formField-" + id, "aria-required": String(!!f.required) });
+    wrap.appendChild(el("legend", {}, f.label + (f.required ? "*" : "")));
+    f.options.forEach(function (o, i) {
+      var r = el("input", { type: "radio", id: id + "-" + i, name: id, value: o === "Yes" ? "true" : "false" });
+      r.checked = values[id] === o;
+      r.addEventListener("change", function () { values[id] = o; });
+      wrap.appendChild(r);
+      wrap.appendChild(el("label", { for: id + "-" + i }, o));
+    });
+    return wrap;
+  }
+  function checksetField(f, id) {
+    var wrap = el("fieldset", { "data-automation-id": "formField-" + id });
+    wrap.appendChild(el("legend", {}, f.label + (f.required ? "*" : "")));
+    f.options.forEach(function (o, i) {
+      var c = el("input", { type: "checkbox", id: id + "-" + i, "data-automation-id": "disabilityStatus-" + i });
+      c.checked = values[id] === o;
+      c.addEventListener("change", function () {
+        values[id] = c.checked ? o : "";
+        wrap.querySelectorAll("input").forEach(function (x) { if (x !== c) x.checked = false; });
+      });
+      wrap.appendChild(c);
+      wrap.appendChild(el("label", { for: id + "-" + i }, o));
+      wrap.appendChild(el("br"));
+    });
+    return wrap;
+  }
+  // A Workday date: one spin button per part. A part takes digits typed into
+  // it, keeps only a valid number, and saves on input and on blur.
+  function dateField(f, id) {
+    var wrap = el("div", { "data-automation-id": "formField-" + (f.f || id.split("--").pop()) });
+    wrap.appendChild(labelEl(f, id));
+    var group = el("div", { role: "group", "data-automation-id": "dateInputWrapper", "aria-labelledby": id + "-label", id: id });
+    var LIMIT = { Month: [1, 12, 2], Day: [1, 31, 2], Year: [1900, 2100, 4] };
+    f.parts.forEach(function (p) {
+      var pid = id + "-dateSection" + p;
+      var s = el("input", { type: "text", role: "spinbutton", "aria-label": p, placeholder: p === "Year" ? "YYYY" : p === "Month" ? "MM" : "DD", id: pid, "data-automation-id": "dateSection" + p + "-input", "aria-valuemin": String(LIMIT[p][0]), "aria-valuemax": String(LIMIT[p][1]), inputmode: "numeric" });
+      s.value = values[pid] || "";
+      function save() {
+        var digits = s.value.replace(/\D/g, "").slice(0, LIMIT[p][2]);
+        var n = Number(digits);
+        var ok = digits.length && (p !== "Year" || digits.length === 4) && n >= LIMIT[p][0] && n <= LIMIT[p][1];
+        values[pid] = ok ? (p === "Year" ? digits : String(n).padStart(2, "0")) : "";
+        if (s.value !== digits) s.value = digits;
+        if (ok) s.setAttribute("aria-valuenow", String(n)); else s.removeAttribute("aria-valuenow");
+        values[id] = f.parts.map(function (q) { return values[id + "-dateSection" + q] || ""; }).join("/");
+      }
+      s.addEventListener("input", save);
+      s.addEventListener("blur", function () { save(); if (values[pid] && p !== "Year") s.value = values[pid]; });
+      group.appendChild(s);
+    });
+    wrap.appendChild(group);
+    return wrap;
+  }
+  // A Workday prompt: a search box; options open on click (top level) or on
+  // Enter (a search); a category opens its own list; a pick becomes a pill.
+  function promptField(f, id) {
+    var wrap = el("div", { "data-automation-id": "formField-" + (f.f || id.split("--").pop()) });
+    wrap.appendChild(labelEl(f, id, id));
+    if (f.value && values[id] == null) values[id] = f.value.slice();
+    if (!values[id]) values[id] = [];
+    var box = el("div", { "data-automation-id": "multiSelectContainer" });
+    var pills = el("div", { "data-automation-id": "selectedItemList" });
+    var input = el("input", { type: "text", id: id, "data-automation-id": "searchBox", placeholder: "Search", autocomplete: "off", "aria-labelledby": id + "-label", "aria-required": String(!!f.required) });
+    function drawPills() {
+      pills.innerHTML = "";
+      values[id].forEach(function (v) {
+        var pill = el("div", { "data-automation-id": "selectedItem", title: v, role: "option", "aria-selected": "true" }, v);
+        var x = el("span", { "data-automation-id": "DELETE_charm", role: "button", "aria-label": "Remove " + v }, "×");
+        x.addEventListener("click", function () { values[id] = values[id].filter(function (q) { return q !== v; }); drawPills(); });
+        pill.appendChild(x);
+        pills.appendChild(pill);
+      });
+    }
+    function choose(v) {
+      if (f.multi) { if (values[id].indexOf(v) < 0) values[id].push(v); } else values[id] = [v];
+      input.value = "";
+      drawPills();
+      if (!f.multi) closePopups();
+    }
+    function show(items, isTree) {
+      closePopups();
+      var pop = el("div", { "data-automation-id": "promptPopup" });
+      var list = el("div", { role: "listbox", id: id + "-prompt-list" });
+      if (!items.length) list.appendChild(el("div", { "data-automation-id": "promptNoItems" }, "No Items."));
+      items.forEach(function (it) {
+        var name = typeof it === "string" ? it : it.name;
+        var leaf = typeof it === "string" || !it.children;
+        var row = el("div", { role: "option", "data-automation-id": leaf ? "promptLeafNode" : "promptOption", "data-automation-label": name, "aria-selected": String(values[id].indexOf(name) >= 0) });
+        if (leaf) row.appendChild(el("input", { type: f.multi ? "checkbox" : "radio", tabindex: "-1", "aria-hidden": "true" }));
+        row.appendChild(el("div", { "data-automation-id": "promptOption", "data-automation-label": name }, name));
+        if (!leaf) row.appendChild(el("span", { "data-automation-id": "promptChevron", "aria-hidden": "true" }, "›"));
+        row.addEventListener("click", function () {
+          if (leaf) choose(name);
+          else show(it.children, true);
+        });
+        list.appendChild(row);
+      });
+      pop.appendChild(list);
+      input.setAttribute("aria-controls", list.id);
+      place(pop, input);
+    }
+    function tree() {
+      return Object.keys(f.tree).map(function (k) { return f.tree[k] ? { name: k, children: f.tree[k] } : k; });
+    }
+    function search(q) {
+      q = q.trim().toLowerCase();
+      var all = f.tree ? [].concat.apply([], Object.keys(f.tree).map(function (k) { return f.tree[k] || [k]; })) : f.list;
+      return all.filter(function (o) { return o.toLowerCase().indexOf(q) >= 0; });
+    }
+    input.addEventListener("click", function () { if (!f.remote) show(f.tree ? tree() : f.list, Boolean(f.tree)); });
+    input.addEventListener("input", function () {
+      // A short list filters as you type; a long one (schools, skills) waits for Enter.
+      if (f.remote) { closePopups(); return; }
+      if (!input.value.trim()) show(f.tree ? tree() : f.list, Boolean(f.tree));
+      else show(search(input.value), false);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      W.searches.push({ id: id, q: input.value });
+      var q = input.value;
+      setTimeout(function () { show(search(q), false); }, f.remote ? 300 : 0);   // the remote search answers a moment later
+    });
+    box.appendChild(pills);
+    box.appendChild(input);
+    wrap.appendChild(box);
+    drawPills();
+    return wrap;
+  }
+  function fileField(f, id) {
+    var wrap = el("div", { "data-automation-id": "formField-" + id.split("--").pop() });
+    var drop = el("div", { "data-automation-id": "file-upload-drop-zone" });
+    drop.appendChild(labelEl(f, id));
+    var file = el("input", { type: "file", id: id, "data-automation-id": "file-upload-input-ref", style: "display:none", accept: ".pdf,.doc,.docx" });
+    var done = el("div", { "data-automation-id": "file-upload-successful" });
+    file.addEventListener("change", function () {
+      values[id] = file.files.length ? file.files[0].name : "";
+      done.textContent = values[id] ? "Successfully Uploaded! " + values[id] : "";
+    });
+    drop.appendChild(file);
+    drop.appendChild(el("button", { type: "button", "data-automation-id": "select-files" }, "Select files"));
+    drop.appendChild(done);
+    wrap.appendChild(drop);
+    return wrap;
+  }
+  function field(f, id) {
+    if (f.type === "text" || f.type === "textarea") return textField(f, id);
+    if (f.type === "listbox") return listboxField(f, id);
+    if (f.type === "checkbox") return checkboxField(f, id);
+    if (f.type === "radio") return radioField(f, id);
+    if (f.type === "checkset") return checksetField(f, id);
+    if (f.type === "date") return dateField(f, id);
+    if (f.type === "prompt") return promptField(f, id);
+    if (f.type === "file") return fileField(f, id);
+  }
+
+  // ---- repeatable sections ----
+  function panelEl(kind, n, pid) {
+    var spec = REPEAT[kind];
+    var title = spec.one + " " + (n + 1);
+    var g = el("div", { role: "group", "aria-labelledby": kind + "-" + pid + "-panel", "data-automation-id": kind + "-" + pid });
+    g.appendChild(el("h4", { id: kind + "-" + pid + "-panel" }, title));
+    var del = el("button", { type: "button", "data-automation-id": "panel-set-delete-button", "aria-label": "Delete " + title }, "Delete");
+    del.addEventListener("click", function () { panels[kind] = panels[kind].filter(function (p) { return p !== pid; }); render(); });
+    var endNode = null;
+    g.appendChild(del);
+    spec.fields.forEach(function (f) {
+      var id = kind + "-" + pid + "--" + f.f;
+      // Ticking "I currently work here" hides the panel's end date, in place.
+      var node = f.type === "checkbox" ? checkboxField(f, id, function () { if (endNode) endNode.hidden = Boolean(values[id]); }) : field(f, id);
+      if (f.hideIf) { endNode = node; if (values[kind + "-" + pid + "--" + f.hideIf]) node.hidden = true; }
+      g.appendChild(node);
+    });
+    return g;
+  }
+  function repeatSection(r) {
+    var sec = el("div", { role: "group", "aria-labelledby": r.kind + "-section", "data-automation-id": r.kind + "Section" });
+    sec.appendChild(el("h3", { id: r.kind + "-section" }, r.title));
+    panels[r.kind].forEach(function (pid, n) { sec.appendChild(panelEl(r.kind, n, pid)); });
+    var add = el("button", { type: "button", "data-automation-id": "add-button", "aria-label": (panels[r.kind].length ? "Add Another " : "Add ") + REPEAT[r.kind].one }, panels[r.kind].length ? "Add Another" : "Add");
+    add.addEventListener("click", function () {
+      // Workday adds the panel after a round trip, below the others; the
+      // panels already there stay as they are.
+      setTimeout(function () {
+        var pid = nextId++;
+        panels[r.kind].push(pid);
+        W.counts[r.kind]++;
+        sec.insertBefore(panelEl(r.kind, panels[r.kind].length - 1, pid), add);
+        add.textContent = "Add Another";
+        add.setAttribute("aria-label", "Add Another " + REPEAT[r.kind].one);
+      }, 120);
+    });
+    sec.appendChild(add);
+    return sec;
+  }
+
+  // ---- steps ----
+  function stepFields(s) {
+    var out = [];
+    STEPS[s][1].forEach(function (f) {
+      if (f.type !== "repeat") { out.push({ f: f, id: f.id }); return; }
+      panels[f.kind].forEach(function (pid) {
+        REPEAT[f.kind].fields.forEach(function (g) {
+          var hidden = g.hideIf && values[f.kind + "-" + pid + "--" + g.hideIf];
+          if (!hidden) out.push({ f: g, id: f.kind + "-" + pid + "--" + g.f });
+        });
+      });
+    });
+    return out;
+  }
+  function render() {
+    var keep = document.activeElement && document.activeElement.id;
+    closePopups();
+    var s = STEPS[W.step];
+    var prog = document.getElementById("progress");
+    prog.innerHTML = "";
+    STEPS.forEach(function (st, i) {
+      prog.appendChild(el("li", i === W.step ? { "data-automation-id": "progressBarActiveStep", "aria-current": "step" } : { "data-automation-id": i < W.step ? "progressBarCompletedStep" : "progressBarInactiveStep" }, st[0]));
+    });
+    document.getElementById("step-title").textContent = s[0];
+    var box = document.getElementById("step");
+    box.innerHTML = "";
+    var heading = null;
+    s[1].forEach(function (f) {
+      if (f.type === "repeat") { box.appendChild(repeatSection(f)); return; }
+      if (f.heading && f.heading !== heading) { heading = f.heading; box.appendChild(el("h3", {}, f.heading)); }
+      box.appendChild(field(f, f.id));
+    });
+    var last = W.step === STEPS.length - 1;
+    document.getElementById("next").textContent = last ? "Submit" : "Save and Continue";
+    document.getElementById("next-filter").setAttribute("aria-label", last ? "Submit" : "Save and Continue");
+    if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
+  }
+  function missing() {
+    return stepFields(W.step).filter(function (x) {
+      var f = x.f, v = values[x.id];
+      if (!f.required) return false;
+      if (f.type === "date") return f.parts.some(function (p) { return !values[x.id + "-dateSection" + p]; });
+      if (f.type === "prompt") return !(v && v.length);
+      return !v;
+    }).map(function (x) { return x.f.label; });
+  }
+  function press() {
+    W.presses++;
+    var m = missing();
+    var err = document.getElementById("errors");
+    if (m.length) { err.textContent = "Errors Found: " + m.join(", "); return; }
+    err.textContent = "";
+    if (W.step === STEPS.length - 1) { W.submitted = true; err.textContent = "Application submitted"; return; }
+    document.getElementById("step").innerHTML = "";
+    document.getElementById("step-title").textContent = "";
+    document.getElementById("loading").hidden = false;
+    setTimeout(function () {
+      W.step++;
+      document.getElementById("loading").hidden = true;
+      history.pushState({ step: W.step }, "", "?step=" + W.step);
+      render();
+    }, 400);
+  }
+  document.getElementById("next").addEventListener("click", press);
+  document.getElementById("next-filter").addEventListener("click", function (e) { e.stopPropagation(); press(); });
+  document.getElementById("back").addEventListener("click", function () {
+    W.presses++;
+    if (W.step === 0) return;
+    W.step--;
+    render();
+  });
+  render();
+})();
+</script>
+</body></html>

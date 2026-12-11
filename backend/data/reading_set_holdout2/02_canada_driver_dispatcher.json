@@ -1,0 +1,83 @@
+{
+ "file": "02_canada_driver_dispatcher.pdf",
+ "layout": "cofirst",
+ "person": {
+  "name": "Luc Gagnon",
+  "email": "luc.gagnon@example.com",
+  "phone": "+1 204 555 0177",
+  "location": "Winnipeg, MB",
+  "linkedin": null,
+  "github": null,
+  "portfolio": null,
+  "links": []
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Profile",
+   "bullets": [
+    "Former long-haul driver now dispatching 35 drivers, with 10 years of road and freight experience."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Dispatcher",
+   "organization": "Prairie Haul Logistics",
+   "location": "Winnipeg, MB",
+   "start": "2022-07",
+   "end": "present",
+   "bullets": [
+    "Dispatch 35 drivers across Manitoba, Saskatchewan and Ontario",
+    "Reduced deadhead miles by 14% by re-planning weekly loads"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Long-Haul Truck Driver",
+   "organization": "Prairie Haul Logistics",
+   "location": "Winnipeg, MB",
+   "start": "2017-04",
+   "end": "2022-06",
+   "bullets": [
+    "Drove 120,000 km a year with zero preventable accidents",
+    "Kept electronic logs and trip reports to hours-of-service rules"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Delivery Driver",
+   "organization": "Red River Foods",
+   "location": "Winnipeg, MB",
+   "start": "2014-05",
+   "end": "2017-03",
+   "bullets": [
+    "Delivered to 40 grocery stores on a fixed weekly route"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Red River College Polytechnic",
+   "location": "Winnipeg, MB",
+   "degree": "Certificate",
+   "field_of_study": "Logistics and Supply Chain",
+   "start": "2021-09",
+   "end": "2022-04"
+  },
+  {
+   "section": "certifications",
+   "title": "Class 1 Commercial Driver's Licence",
+   "issuer": "Manitoba Public Insurance"
+  },
+  {
+   "section": "certifications",
+   "title": "Transportation of Dangerous Goods",
+   "issuer": "Transport Canada"
+  }
+ ],
+ "skills": [
+  "Route planning",
+  "ELD compliance",
+  "McLeod",
+  "Microsoft Excel"
+ ]
+}

@@ -1,0 +1,119 @@
+{
+ "file": "04_singapore_logistics_gutter.pdf",
+ "layout": "gutter",
+ "person": {
+  "name": "Ravi Chandran",
+  "email": "ravi.chandran@example.com",
+  "phone": "+65 5555 0178",
+  "location": "Singapore",
+  "linkedin": null,
+  "github": null,
+  "portfolio": null,
+  "links": []
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Warehouse Operations Manager",
+   "organization": "Sentosa Freight Services Pte Ltd",
+   "location": "Singapore",
+   "start": "2021-06",
+   "end": "present",
+   "bullets": [
+    "Run a 120,000 sq ft warehouse with 45 staff on two shifts",
+    "Cut pick errors from 1.8% to 0.4% with scan-to-confirm"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Senior Warehouse Supervisor",
+   "organization": "Sentosa Freight Services Pte Ltd",
+   "location": "Singapore",
+   "start": "2017-05",
+   "end": "2021-05",
+   "bullets": [
+    "Managed inbound and outbound for four retail clients",
+    "Introduced weekly cycle counts that held stock accuracy above 99%"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Warehouse Supervisor",
+   "organization": "Jurong Cold Storage Pte Ltd",
+   "location": "Singapore",
+   "start": "2012-08",
+   "end": "2017-04",
+   "bullets": [
+    "Supervised 18 handlers in a chilled and frozen facility",
+    "Kept the site at zero lost-time injuries for three years"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Inventory Controller",
+   "organization": "Pacific Link Logistics",
+   "location": "Singapore",
+   "start": "2009-02",
+   "end": "2012-07",
+   "bullets": [
+    "Reconciled stock records for 6,000 SKUs"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Cargo Handler",
+   "organization": "Changi Air Cargo Handling",
+   "location": "Singapore",
+   "start": "2005-03",
+   "end": "2009-01",
+   "bullets": [
+    "Loaded and checked air freight against manifests"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Forklift Operator",
+   "organization": "Tuas Port Services",
+   "location": "Singapore",
+   "start": "2002-07",
+   "end": "2005-02",
+   "bullets": [
+    "Moved containers and pallets in the yard"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Lion City Polytechnic",
+   "location": "Singapore",
+   "degree": "Diploma",
+   "field_of_study": "Supply Chain Management",
+   "start": "2010",
+   "end": "2012"
+  },
+  {
+   "section": "education",
+   "title": "Institute of Technical Education",
+   "location": "Singapore",
+   "degree": "Nitec",
+   "field_of_study": "Logistics",
+   "start": "2000",
+   "end": "2002"
+  },
+  {
+   "section": "certifications",
+   "title": "bizSAFE Level 3",
+   "issuer": "Workplace Safety and Health Council"
+  },
+  {
+   "section": "certifications",
+   "title": "Dangerous Goods Handling",
+   "issuer": "SCAL Academy"
+  }
+ ],
+ "skills": [
+  "SAP",
+  "Microsoft Excel",
+  "Warehouse Management Systems",
+  "Forklift Operation"
+ ]
+}
