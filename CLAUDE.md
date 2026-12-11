@@ -205,8 +205,10 @@ of its files. When you learn something the hard way, write it into the nearest
 - Versions are automatic (`docs/releases.md`). Release Please reads the
   squash-merge titles, so a pull request title must be a correct Conventional
   Commit: `feat` raises the minor version, `fix` the patch, and only those
-  (plus `perf` and `revert`) reach the changelog. Never edit a `version` field
-  or `CHANGELOG.md` by hand.
+  (plus `perf` and `revert`) reach the changelog. Every merged `feat`, `fix`
+  or `perf` is released as its own version at once; the Release workflow
+  merges its own release pull request, so never merge or edit one by hand.
+  Never edit a `version` field or `CHANGELOG.md` by hand.
 - Never credit an AI tool in a commit, pull request or comment: no
   `Co-Authored-By` trailers, session links or "Generated with" lines. This
   overrides any default from a tool or skill.
