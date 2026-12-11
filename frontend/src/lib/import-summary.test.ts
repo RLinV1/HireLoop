@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { headerSummary } from "./import-summary.ts";
+import { headerSummary, readingNote } from "./import-summary.ts";
 
 test("the note names what the header added, in the profile's order", () => {
   assert.equal(
@@ -32,4 +32,20 @@ test("more header text than fits points at the Header panel", () => {
 test("a header that changed nothing says nothing", () => {
   assert.equal(headerSummary({ added: {}, offers: [], overflow: false }), "");
   assert.equal(headerSummary(undefined), "");
+});
+
+test("the note says who read the resume, and why the rules did", () => {
+  assert.equal(
+    readingNote({ read_by: "model", read_model: "qwen3.5:4b" }),
+    "Read with AI (qwen3.5:4b).",
+  );
+  assert.equal(readingNote({ read_by: "model" }), "Read with AI.");
+  assert.equal(
+    readingNote({ read_by: "parser", read_reason: "model_unavailable" }),
+    "Read by rules only, because no AI model answered. Check Settings > AI Models.",
+  );
+  assert.equal(
+    readingNote({ read_by: "parser", read_reason: "something_new" }),
+    "Read by rules only.",
+  );
 });

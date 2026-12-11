@@ -80,8 +80,10 @@ Awards included.
   entries and skills.
 - **Reading by model first** (`adr/0006`): every reading asks the model, and the
   heuristic parser is the fallback and fills what the model left out. It costs
-  one AI reading a day per user (`AI_PARSING_CAP`), counted only when the
-  model's reading is saved. Onboarding shows a preview first and saves what the
+  one AI reading per upload, up to `AI_PARSING_CAP` a day per user (25 by
+  default), counted only when the model's reading is saved. Which local model
+  reads is Settings > AI Models, "Resume Reading" (`ai-models.md`), and every
+  upload note says whether AI or the rules read it, and why. Onboarding shows a preview first and saves what the
   user confirmed (`adr/0005`).
 - **The parser's own output is not stored.** `resumes.parsed_json` was dropped,
   because two stores of the same facts drift apart.

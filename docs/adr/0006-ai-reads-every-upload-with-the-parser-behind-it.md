@@ -24,7 +24,9 @@ the only model, "the model" is the local one.
 
 Rules:
 
-- **One AI reading per user per UTC day** (`ai_parsing_cap`,
+- **A daily cap of AI readings per user** (`ai_parsing_cap`, 25 since
+  2026-12-11; it was 1, a hosted free tier's limit, and on a self-hosted
+  Ollama it made a second upload fall back to the rules without saying why;
   `ai_parsing_share`). Only a reading the model made counts. At the limit the
   parser reads, with no error.
 - **Checked against the text, not trusted.** A title, organization, location,

@@ -16,7 +16,10 @@ endpoint with a key is still possible through `SCOUT_*`, see
 
 The page's advice, in short: with a Claude plan, use My Claude for Tailor,
 answers and cover letters and keep a small local model for the rest; for a private,
-hands-off setup use the local model the page suggests for the machine.
+hands-off setup use a local model sized by tier (Light for 8 GB of memory,
+Standard for 16 GB or an 8 GB graphics card, Strong for a 24 GB card or a 32
+GB Mac). The advice is general on purpose: the memory the API reads is the
+Docker VM's, not the computer's, so it only drives the "Suggested" badge.
 Features that run on the server (resume reading, keywords, the ATS score,
 Scout) always use the local model, because the server can't call the user's
 Claude. Tailor with My Claude leaves the run for Claude to pick up and waits
@@ -54,6 +57,40 @@ applicant may change it.
 - The page reads the API machine's memory to mark models that fit and
   suggest one. On Docker Desktop that is the VM's memory, and Ollama may run
   elsewhere, so it is a hint.
+
+### Resume reading's own model
+
+Resume reading may use a different model from everything else
+(`ai_settings.reading_model`, "Resume Reading" on the page): any model
+Ollama has installed, including one the user made with `ollama create` or a
+GGUF pulled from Hugging Face (`hf.co/user/repo:tag`). Null reads with the
+stack's model. `PUT .../ai/reading-model` checks the model is installed,
+like `local-model`. `models.get_reading_llm()` builds the chain with it, and
+the four reading routes (upload, preview, Import Updated Resume, Import
+Again) take that dependency.
+
+Who read a resume is always shown. Upload, preview and import answers carry
+`read_by`, `read_model` and `read_reason` (`PARSER_REASONS`), and the notes
+say "Read with AI (qwen3.5:4b)." or "Read by rules only, because no AI model
+answered." The page shows the user's newest reading from the reading log
+(`last_reading`). At `AI_PARSING_CAP` readings a day (25) the rules read.
+
+Model names: `local_models.MODEL_NAME` takes any name Ollama takes (upper
+case, up to three `/` parts, a tag) and refuses URLs, paths and spaces.
+
+### Use an Ollama you already run
+
+Ollama installed on the host (not the stack's `local-llm` container): set in
+`selfhost/.env`
+
+```
+SCOUT_BASE_URL=http://host.docker.internal:11434/v1
+OLLAMA_URL=http://host.docker.internal:11434
+```
+
+and restart the stack. Docker Desktop (Windows, macOS) resolves
+`host.docker.internal`; on Linux add `extra_hosts: host-gateway` or use the
+host's address.
 
 ### For a feature that wants a recommended model
 

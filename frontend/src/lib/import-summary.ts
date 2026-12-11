@@ -4,17 +4,45 @@ function count(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** One sentence on what an import wrote into the experience bank, for My
+/** Why the rules read a resume, by the API's reason (PARSER_REASONS in
+ *  backend/app/models/resume_readings.py). */
+const RULES_BECAUSE: Record<string, string> = {
+  no_text: "the file has no text to read",
+  no_uses_left: "today's AI readings are used up",
+  model_unavailable: "no AI model answered. Check Settings > AI Models",
+  timeout: "the AI model took too long",
+  wrong_shape: "the AI model's answer could not be used",
+  nothing_backed: "the AI model's reading did not match the resume's text",
+};
+
+type ReadBy = {
+  read_by: "parser" | "model";
+  read_model?: string | null;
+  read_reason?: string | null;
+};
+
+/** Who read a resume, as a sentence: "Read with AI (qwen3.5:4b)." or "Read
+ *  by rules only, because no AI model answered. ...". */
+export function readingNote(reading: ReadBy): string {
+  if (reading.read_by === "model") {
+    return reading.read_model ? `Read with AI (${reading.read_model}).` : "Read with AI.";
+  }
+  const why = reading.read_reason ? RULES_BECAUSE[reading.read_reason] : undefined;
+  return why ? `Read by rules only, because ${why}.` : "Read by rules only.";
+}
+
+/** What an import wrote into the experience bank, and who read it, for My
  *  Profile's upload note and intake's import card alike. */
 export function importSummary(result: ImportResult, filename: string | null): string {
   const from = filename ?? "your resume";
-  const how = result.read_by === "model" ? ", read with AI" : "";
-  if (result.found === 0) return `HireLoop couldn't find any entries in ${from}${how}.`;
+  const how = readingNote(result);
+  if (result.found === 0) return `HireLoop couldn't find any entries in ${from}. ${how}`;
   const added = [
     result.entries_added ? count(result.entries_added, "entry", "entries") : "",
     result.skills_added ? count(result.skills_added, "skill", "skills") : "",
   ].filter(Boolean);
-  return `Added ${added.join(" and ")} from ${from}${how}.`;
+  if (!added.length) return `Everything in ${from} is already in your bank. ${how}`;
+  return `Added ${added.join(" and ")} from ${from}. ${how}`;
 }
 
 /** How the upload note names each profile field the header fills. */

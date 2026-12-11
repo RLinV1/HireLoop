@@ -266,7 +266,10 @@ async def test_a_confirmed_preview_logs_no_second_reading(student, database):
     assert [r["route"] for r in await _rows(database)] == ["preview"]
 
 
-async def test_a_model_reading_is_logged_and_the_next_one_says_none_was_left(student, database):
+async def test_a_model_reading_is_logged_and_the_next_one_says_none_was_left(student, database, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_parsing_cap", 1)  # one a day, so the second finds none
     client, applicant_id = student
     fake_models.use(ScriptedLLM([json.dumps(READING)]))
     resumes = f"/applicants/{applicant_id}/resumes"

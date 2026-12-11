@@ -10,9 +10,9 @@ import pkgutil
 
 import pytest
 
-from app.services.models import get_large_llm, get_llm, get_small_llm
+from app.services.models import get_large_llm, get_llm, get_reading_llm, get_small_llm
 
-SIZES = {get_llm: "default", get_large_llm: "large", get_small_llm: "small"}
+SIZES = {get_llm: "default", get_reading_llm: "reading", get_large_llm: "large", get_small_llm: "small"}
 
 
 def _sizes(module: str, name: str) -> set[str]:
@@ -38,12 +38,12 @@ FEATURES = [
     ("tailor", "run", {"large", "small"}),
     ("tailor", "run_streamed", {"large", "small"}),
     ("tailor", "match", {"small"}),
-    # Every upload's reading (KAN-732) takes the default chain, Gemini first:
-    # a long resume is more than Groq's free tier takes in a minute.
-    ("bank", "import_resume", {"default"}),
-    ("resumes", "upload_resume", {"default"}),
-    ("resumes", "preview_resume", {"default"}),
-    ("resumes", "replace_resume", {"default"}),
+    # Every upload's reading (KAN-732) takes the default chain with resume
+    # reading's own model (Settings > AI Models, "Resume Reading").
+    ("bank", "import_resume", {"reading"}),
+    ("resumes", "upload_resume", {"reading"}),
+    ("resumes", "preview_resume", {"reading"}),
+    ("resumes", "replace_resume", {"reading"}),
     ("assistant", "ask", {"large"}),
     # The browser form helper's drafted answers to written questions.
     ("autofill", "draft", {"large"}),

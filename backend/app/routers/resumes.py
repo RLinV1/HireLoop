@@ -105,7 +105,7 @@ from app.services import (
     skill_catalog,
     stored_files,
 )
-from app.services.models import get_llm
+from app.services.models import get_reading_llm
 from app.services.resume_reading import read_upload
 from app.services.stored_files import BUCKET
 from app.services.text_extraction import UploadRejected
@@ -164,7 +164,7 @@ async def preview_resume(
     applicant_id: uuid.UUID,
     file: UploadFile,
     account: AuthenticatedAccount = Depends(get_current_account),
-    llm: LLM = Depends(get_llm),
+    llm: LLM = Depends(get_reading_llm),
     session: AsyncSession = Depends(get_session),
 ):
     """The parse preview (KAN-372, ADR 0006): the file read as an upload
@@ -192,6 +192,8 @@ async def preview_resume(
         duplicate_of=None if same is None else PreviewDuplicate(
             resume_id=same.id, name=same.original_filename or "Uploaded resume"),
         read_by=reading.read_by,
+        read_model=reading.model if reading.read_by == "model" else None,
+        read_reason=reading.reason,
     )
     # The AI reading, if any, is spent whether or not the student confirms,
     # and the reading log keeps every preview's row (KAN-898): the confirm
@@ -212,7 +214,9 @@ def _confirmed(reading: str) -> bank_import.Reading:
     except ValidationError as exc:
         raise HTTPException(422, "The confirmed reading is not a valid reading") from exc
     skills = bank_import.skill_pairs([(s.name, s.group) for s in confirmed.skills])
-    return bank_import.Reading(confirmed.entries, skills, confirmed.read_by)
+    return bank_import.Reading(
+        confirmed.entries, skills, confirmed.read_by,
+        reason=confirmed.read_reason, model=confirmed.read_model)
 
 
 # Depends grabs get_session before function runs and passes the session into function.
@@ -232,7 +236,7 @@ async def upload_resume(
     # file again (KAN-732): JSON, `ConfirmedReading`.
     reading: str | None = Form(None),
     account: AuthenticatedAccount = Depends(get_current_account),
-    llm: LLM = Depends(get_llm),
+    llm: LLM = Depends(get_reading_llm),
     session: AsyncSession = Depends(get_session)
 ):
     assert_applicant_owns(account, applicant_id)
@@ -333,7 +337,7 @@ async def replace_resume(
     resume_id: uuid.UUID,
     file: UploadFile,
     account: AuthenticatedAccount = Depends(get_current_account),
-    llm: LLM = Depends(get_llm),
+    llm: LLM = Depends(get_reading_llm),
     session: AsyncSession = Depends(get_session),
 ):
     """Import Updated Resume: a newer version of the file on this row, read
@@ -426,6 +430,8 @@ def _imported(
             entries_replaced=imported.entries_replaced,
             skills_replaced=imported.skills_replaced,
             read_by=read.read_by,
+            read_model=read.model if read.read_by == "model" else None,
+            read_reason=read.reason,
             uses_left=left,
             header=header,
         ).model_dump(),

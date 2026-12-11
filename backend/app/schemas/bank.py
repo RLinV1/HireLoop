@@ -378,6 +378,11 @@ class ImportResult(BaseModel):
     # Who read the resume: the model, or the heuristic parser behind it
     # (KAN-732, ADR 0007).
     read_by: Literal["parser", "model"] = "parser"
+    # The model that read it, and when the parser's reading was saved, why
+    # (models/resume_readings.py's PARSER_REASONS), so the page can say
+    # "read with AI (qwen3.5:4b)" or "read by rules only: Ollama is down".
+    read_model: str | None = None
+    read_reason: str | None = None
     # AI readings the student has left today; at 0 the parser reads.
     uses_left: int
     # What the resume's header filled on the profile, and offers (KAN-436)
@@ -411,6 +416,11 @@ class ResumePreview(BaseModel):
     skills: list[PreviewSkill]
     duplicate_of: PreviewDuplicate | None = None
     read_by: Literal["parser", "model"] = "parser"
+    # The model that read it, and when the parser's reading was saved, why
+    # (models/resume_readings.py's PARSER_REASONS), so the page can say
+    # "read with AI (qwen3.5:4b)" or "read by rules only: Ollama is down".
+    read_model: str | None = None
+    read_reason: str | None = None
 
 
 class ImportResponse(ImportResult):
@@ -477,3 +487,7 @@ class ConfirmedReading(BaseModel):
     entries: list[DraftEntry] = Field(default_factory=list, max_length=200)
     skills: list[ModelSkill] = Field(default_factory=list, max_length=500)
     read_by: Literal["parser", "model"] = "parser"
+    # Shown back on the upload's note only; the reading log keeps the real
+    # row from the preview.
+    read_model: str | None = Field(default=None, max_length=200)
+    read_reason: str | None = Field(default=None, max_length=24)

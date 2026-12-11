@@ -12,6 +12,10 @@ server. The model choice and downloads live in services/local_models.py.
                                             must be installed (409 if not).
                                             {model: null} goes back to
                                             SCOUT_MODEL. One for the stack.
+    PUT   /applicants/{id}/ai/reading-model {model}: the model resume reading
+                                            asks instead (any installed one,
+                                            a custom one too); {model: null}
+                                            reads with the model above.
     POST  /applicants/{id}/ai/pulls         {model}: starts a download in
                                             Ollama (202); 503 if Ollama is down
     GET   /applicants/{id}/ai/pulls         [PullStatus]: download progress
@@ -26,6 +30,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -33,10 +38,12 @@ from app.connector import personal
 from app.db import get_session
 from app.deps import owned_applicant
 from app.models.ai_settings import AI_Preference, AI_Settings
+from app.models.resume_readings import Resume_Reading
 from app.schemas.ai_settings import (
     AISettings,
     ClaudeStatus,
     InstalledModel,
+    LastReading,
     LocalStatus,
     ModelChoice,
     PullRequest,
@@ -66,6 +73,7 @@ async def _local() -> tuple[LocalStatus, list[local_models.Installed]]:
     hosted = [urlsplit(e.base_url).hostname or e.base_url for e in chain if e not in ollama]
     env_model = ollama[0].model if ollama else None
     chosen = local_models.chosen()
+    reading = local_models.reading_chosen()
     try:
         installed = await local_models.installed(url)
         reachable = True
@@ -80,6 +88,8 @@ async def _local() -> tuple[LocalStatus, list[local_models.Installed]]:
             env_model=env_model,
             chosen_model=chosen,
             active_model=(chosen or env_model) if ollama else None,
+            reading_model=reading,
+            reading_active_model=(reading or chosen or env_model) if ollama else None,
             hosted=hosted,
             installed=[InstalledModel(**vars(m)) for m in installed],
             server_memory_gb=_memory_gb(),
@@ -118,6 +128,24 @@ async def read_ai_settings(
             for m in local_models.RECOMMENDED
         ],
         pulls=_pulls(),
+        last_reading=await _last_reading(session, applicant_id),
+    )
+
+
+async def _last_reading(session: AsyncSession, applicant_id: uuid.UUID) -> LastReading | None:
+    """The applicant's newest resume reading, from the reading log: who read
+    it, with which model, and if the rules read it, why."""
+    row = (await session.execute(
+        select(Resume_Reading)
+        .where(Resume_Reading.applicant_id == applicant_id)
+        .order_by(Resume_Reading.created_at.desc())
+        .limit(1)
+    )).scalar_one_or_none()
+    if row is None:
+        return None
+    return LastReading(
+        read_by=row.read_by, reason=row.reason,
+        model=row.model if row.read_by == "model" else None, at=row.created_at,
     )
 
 
@@ -135,32 +163,56 @@ async def update_writer(
     await session.commit()
 
 
+async def _installed_name(model: str | None) -> str | None:
+    """`model` as Ollama names it, once it is installed: 422 for a name
+    that is not one, 503 when Ollama is down, 409 when it is not there."""
+    if model is None:
+        return None
+    if not local_models.MODEL_NAME.match(model):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That is not a model name.")
+    url = local_models.ollama_url(get_scout_settings().chain())
+    try:
+        names = [m.name for m in await local_models.installed(url)]
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Ollama is not running.")
+    match = next((n for n in names if local_models.same_model(model, n)), None)
+    if match is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Download the model first.")
+    return match
+
+
+async def _row(session: AsyncSession) -> AI_Settings:
+    row = await session.get(AI_Settings, 1)
+    if row is None:
+        row = AI_Settings(id=1)
+        session.add(row)
+    return row
+
+
 @router.put(f"{_PATH}/local-model", status_code=status.HTTP_204_NO_CONTENT)
 async def choose_local_model(
     body: ModelChoice,
     applicant_id: uuid.UUID = Depends(owned_applicant),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    model = body.model or None
-    if model is not None:
-        if not local_models.MODEL_NAME.match(model):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That is not a model name.")
-        url = local_models.ollama_url(get_scout_settings().chain())
-        try:
-            names = [m.name for m in await local_models.installed(url)]
-        except (httpx.HTTPError, ValueError):
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Ollama is not running.")
-        match = next((n for n in names if local_models.same_model(model, n)), None)
-        if match is None:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Download the model first.")
-        model = match
-    row = await session.get(AI_Settings, 1)
-    if row is None:
-        row = AI_Settings(id=1)
-        session.add(row)
+    model = await _installed_name(body.model or None)
+    row = await _row(session)
     row.ollama_model, row.updated_by = model, applicant_id
     await session.commit()
     local_models.set_chosen(model)
+
+
+@router.put(f"{_PATH}/reading-model", status_code=status.HTTP_204_NO_CONTENT)
+async def choose_reading_model(
+    body: ModelChoice,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    model = await _installed_name(body.model or None)
+    row = await _row(session)
+    row.reading_model, row.updated_by = model, applicant_id
+    await session.commit()
+    local_models.set_reading(model)
 
 
 @router.post(f"{_PATH}/pulls", response_model=PullStatus, status_code=status.HTTP_202_ACCEPTED)

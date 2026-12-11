@@ -29,9 +29,11 @@ HOSTED = Endpoint("https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "key"
 def _clean(monkeypatch):
     monkeypatch.delenv("OLLAMA_URL", raising=False)
     local_models.set_chosen(None)
+    local_models.set_reading(None)
     local_models._pulls.clear()
     yield
     local_models.set_chosen(None)
+    local_models.set_reading(None)
     local_models._pulls.clear()
 
 
@@ -122,14 +124,31 @@ def test_same_model_reads_latest():
 
 
 def test_model_name_refuses_odd_input():
-    for bad in ["", "Qwen", "a b", "../x", "x:", "http://x"]:
+    for bad in ["", "a b", "../x", "x:", "http://x", "/x", "a/b/c/d"]:
         assert not local_models.MODEL_NAME.match(bad), bad
+
+
+def test_model_name_takes_custom_models():
+    for good in ["MyResumeReader", "me/reader:v2", "hf.co/bartowski/Qwen3-4B-GGUF:Q4_K_M", "qwen3.5:4b"]:
+        assert local_models.MODEL_NAME.match(good), good
+    assert local_models.same_model("MyReader", "myreader:latest")
 
 
 async def test_chosen_model_reaches_every_size(ollama):
     models._llm.cache_clear()
     assert [e.model for e, _ in models.get_llm()._endpoints] == ["qwen3.5:4b"]
     local_models.set_chosen("qwen3.5:9b")
+    for get in (models.get_llm, models.get_large_llm, models.get_small_llm):
+        assert [e.model for e, _ in get()._endpoints] == ["qwen3.5:9b"]
+    models._llm.cache_clear()
+
+
+async def test_reading_model_reaches_only_resume_reading(ollama):
+    models._llm.cache_clear()
+    local_models.set_chosen("qwen3.5:9b")
+    assert [e.model for e, _ in models.get_reading_llm()._endpoints] == ["qwen3.5:9b"]
+    local_models.set_reading("my-reader:latest")
+    assert [e.model for e, _ in models.get_reading_llm()._endpoints] == ["my-reader:latest"]
     for get in (models.get_llm, models.get_large_llm, models.get_small_llm):
         assert [e.model for e, _ in get()._endpoints] == ["qwen3.5:9b"]
     models._llm.cache_clear()
@@ -269,5 +288,45 @@ async def test_someone_elses_settings_are_refused(database, ollama):
         async with _client() as c:
             res = await c.get(f"/applicants/{uuid.uuid4()}/ai")
         assert res.status_code in (403, 404)
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_choose_a_reading_model(database, ollama):
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.put(f"/applicants/{applicant_id}/ai/reading-model", json={"model": "my-reader"})
+            assert res.status_code == 409  # not installed
+            res = await c.put(f"/applicants/{applicant_id}/ai/reading-model", json={"model": "QWEN3.5:4b"})
+            assert res.status_code == 204
+            assert local_models.reading_chosen() == "qwen3.5:4b"  # Ollama's own spelling
+            body = (await c.get(f"/applicants/{applicant_id}/ai")).json()
+            assert body["local"]["reading_model"] == "qwen3.5:4b"
+            assert body["local"]["reading_active_model"] == "qwen3.5:4b"
+            assert body["last_reading"] is None
+        async with database() as s:
+            assert (await s.get(AI_Settings, 1)).reading_model == "qwen3.5:4b"
+        async with _client() as c:
+            res = await c.put(f"/applicants/{applicant_id}/ai/reading-model", json={"model": None})
+            assert res.status_code == 204
+        assert local_models.reading_chosen() is None
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_last_reading_says_who_read(database, ollama):
+    from app.models.resume_readings import Resume_Reading
+
+    applicant_id = await _applicant(database)
+    async with database() as s:
+        s.add(Resume_Reading(applicant_id=applicant_id, route="upload", read_by="parser",
+                             reason="model_unavailable", duration_ms=5, entries=3, skills=4))
+        await s.commit()
+    try:
+        async with _client() as c:
+            last = (await c.get(f"/applicants/{applicant_id}/ai")).json()["last_reading"]
+        assert last["read_by"] == "parser" and last["reason"] == "model_unavailable"
+        assert last["model"] is None
     finally:
         app.dependency_overrides.pop(get_current_account, None)
