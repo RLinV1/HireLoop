@@ -1,0 +1,101 @@
+{
+ "file": "12_japan_analyst_latex.pdf",
+ "layout": "latex_smallcaps",
+ "person": {
+  "name": "Haruto Nakamura",
+  "email": "haruto.nakamura@example.com",
+  "phone": "+81 90 5555 0142",
+  "location": "Tokyo, Japan",
+  "linkedin": null,
+  "github": "github.com/hnakamura-data",
+  "portfolio": null,
+  "links": [
+   "github.com/hnakamura-data"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Data Analyst",
+   "organization": "Sakura Commerce K.K.",
+   "location": "Tokyo, Japan",
+   "start": "2021-04",
+   "end": "present",
+   "bullets": [
+    "Built weekly demand forecasts in Python for 14,000 SKUs",
+    "Replaced 30 manual Excel reports with Metabase dashboards",
+    "Taught SQL to 12 colleagues in the merchandising team"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Junior Data Analyst",
+   "organization": "Sakura Commerce K.K.",
+   "location": "Tokyo, Japan",
+   "start": "2019-04",
+   "end": "2021-03",
+   "bullets": [
+    "Cleaned and joined sales and returns data for monthly reviews",
+    "Found a duplicate-order bug that had inflated revenue by 1.8%"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Data Science Intern",
+   "organization": "Hoshino Logistics Co., Ltd.",
+   "location": "Yokohama, Japan",
+   "start": "2018-08",
+   "end": "2018-09",
+   "bullets": [
+    "Modelled truck idle time from GPS logs"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Kita-Kanto University",
+   "location": "Saitama, Japan",
+   "degree": "Bachelor of Engineering",
+   "field_of_study": "Information Science",
+   "start": "2015-04",
+   "end": "2019-03",
+   "coursework": [
+    "Statistics",
+    "Linear Algebra",
+    "Database Systems",
+    "Machine Learning"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Typhoon Delay Predictor",
+   "start": "2020-06",
+   "end": "2020-11",
+   "bullets": [
+    "Predicted rail delays from weather data with 0.84 AUC"
+   ],
+   "tools": [
+    "Python",
+    "scikit-learn",
+    "BigQuery"
+   ]
+  },
+  {
+   "section": "certifications",
+   "title": "AWS Certified Cloud Practitioner",
+   "issuer": "Amazon Web Services"
+  },
+  {
+   "section": "certifications",
+   "title": "JLPT N1",
+   "issuer": "Japan Foundation"
+  }
+ ],
+ "skills": [
+  "Python",
+  "SQL",
+  "Pandas",
+  "Tableau",
+  "BigQuery",
+  "Excel"
+ ]
+}

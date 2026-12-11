@@ -1,0 +1,105 @@
+{
+ "file": "15_nl_store_manager_tabs.docx",
+ "layout": "docx_tabstops",
+ "person": {
+  "name": "Sanne de Vries",
+  "email": "sanne.devries@example.com",
+  "phone": "+31 6 555 01234",
+  "location": "Utrecht, Netherlands",
+  "linkedin": "linkedin.com/in/sannedevries-retail",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/sannedevries-retail"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Store Manager",
+   "organization": "Bloemhof Home & Living",
+   "location": "Utrecht",
+   "start": "2021",
+   "end": "present",
+   "bullets": [
+    "Lead a team of 34 and a store with annual sales of EUR 6.2 million",
+    "Raised customer satisfaction from 7.9 to 8.7 in two years",
+    "Cut stock losses by 18% with weekly cycle counts",
+    "Coach three assistant managers"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Assistant Store Manager",
+   "organization": "Bloemhof Home & Living",
+   "location": "Amersfoort",
+   "start": "2018",
+   "end": "2021",
+   "bullets": [
+    "Built the staff rota for 22 people",
+    "Ran the 2019 store refit with no closing days"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Department Manager",
+   "organization": "Van Dijk Warenhuis",
+   "location": "Rotterdam",
+   "start": "2015",
+   "end": "2018",
+   "bullets": [
+    "Managed the kitchenware department and a team of 8",
+    "Won regional sales contest in 2017"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Team Leader",
+   "organization": "Van Dijk Warenhuis",
+   "location": "Rotterdam",
+   "start": "2012",
+   "end": "2015"
+  },
+  {
+   "section": "experience",
+   "title": "Sales Associate",
+   "organization": "Albers Supermarkten",
+   "location": "Delft",
+   "start": "2009",
+   "end": "2012"
+  },
+  {
+   "section": "experience",
+   "title": "Cashier",
+   "organization": "Albers Supermarkten",
+   "location": "Delft",
+   "start": "2007",
+   "end": "2009"
+  },
+  {
+   "section": "experience",
+   "title": "Stock Assistant",
+   "organization": "Kruidenier Smit",
+   "location": "Delft",
+   "start": "2005",
+   "end": "2007"
+  },
+  {
+   "section": "education",
+   "title": "Hogeschool Rotterdam",
+   "location": "Rotterdam, Netherlands",
+   "degree": "Bachelor of Business Administration",
+   "field_of_study": "Retail Management",
+   "start": "2008",
+   "end": "2012"
+  }
+ ],
+ "skills": [
+  "Team leadership",
+  "Inventory management",
+  "Scheduling",
+  "Visual merchandising",
+  "Customer service",
+  "P&L management"
+ ]
+}

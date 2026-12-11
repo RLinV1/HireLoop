@@ -1,0 +1,114 @@
+{
+ "file": "09_mexico_sales_rep_company_bar.pdf",
+ "layout": "company_bar",
+ "person": {
+  "name": "Jorge Alberto Mendoza",
+  "email": "jorge.mendoza@example.com",
+  "phone": "+52 81 5555 0134",
+  "location": "Monterrey, Mexico",
+  "linkedin": "linkedin.com/in/jorgemendoza-ventas",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/jorgemendoza-ventas"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Senior Sales Representative",
+   "organization": "Ventas del Norte S.A. de C.V.",
+   "location": "Monterrey, Mexico",
+   "start": "2021-08",
+   "end": "present",
+   "bullets": [
+    "Manage 85 retail accounts across Nuevo León and Tamaulipas",
+    "Grew territory revenue 31% in 2022"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Territory Sales Representative",
+   "organization": "Grupo Alimentos Sierra",
+   "location": "Saltillo, Mexico",
+   "start": "2016-03",
+   "end": "2021-07",
+   "bullets": [
+    "Opened 40 new supermarket accounts in Coahuila",
+    "Held a 96% quota attainment average over five years"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Sales Representative",
+   "organization": "Distribuidora Aztlán",
+   "location": "Monterrey, Mexico",
+   "start": "2012-01",
+   "end": "2016-02",
+   "bullets": [
+    "Sold industrial cleaning supplies to hotels and factories"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Account Executive",
+   "organization": "Telecom Regio",
+   "location": "Monterrey, Mexico",
+   "start": "2008-06",
+   "end": "2011-12",
+   "bullets": [
+    "Closed business phone and internet contracts for small firms"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Sales Advisor",
+   "organization": "Muebles Cumbre",
+   "location": "Guadalajara, Mexico",
+   "start": "2005-02",
+   "end": "2008-05",
+   "bullets": [
+    "Advised walk-in customers and closed furniture orders"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Sales Trainee",
+   "organization": "Casa Comercial Lupita",
+   "location": "Monterrey, Mexico",
+   "start": "2003-10",
+   "end": "2005-01",
+   "bullets": [
+    "Learned stock, pricing and till work on the shop floor"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Universidad Regiomontana del Norte",
+   "location": "Monterrey, Mexico",
+   "degree": "Licenciatura",
+   "field_of_study": "Administración de Empresas",
+   "start": "1999",
+   "end": "2003"
+  },
+  {
+   "section": "awards",
+   "title": "Top Sales Representative of the Year",
+   "organization": "Grupo Alimentos Sierra",
+   "date": "2019"
+  },
+  {
+   "section": "awards",
+   "title": "President's Club",
+   "organization": "Distribuidora Aztlán",
+   "date": "2014"
+  }
+ ],
+ "skills": [
+  "Salesforce",
+  "CRM",
+  "Negotiation",
+  "Key Account Management",
+  "Excel"
+ ]
+}

@@ -1,0 +1,92 @@
+{
+ "file": "17_spain_finance_edufirst.pdf",
+ "layout": "edu_first_loc_on_title",
+ "person": {
+  "name": "Javier Morales Ferrer",
+  "email": "javier.morales@example.com",
+  "phone": "+34 655 555 014",
+  "location": "Madrid, Spain",
+  "linkedin": "linkedin.com/in/javiermoralesferrer",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/javiermoralesferrer"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "Universidad Mediterránea de Economía",
+   "location": "Valencia, Spain",
+   "degree": "Master",
+   "field_of_study": "Quantitative Finance",
+   "start": "2016-09",
+   "end": "2017-06"
+  },
+  {
+   "section": "education",
+   "title": "Universidad Mediterránea de Economía",
+   "location": "Valencia, Spain",
+   "degree": "B.A.",
+   "field_of_study": "Business Administration",
+   "gpa": "8.4",
+   "start": "2012-09",
+   "end": "2016-06"
+  },
+  {
+   "section": "experience",
+   "title": "Senior Financial Analyst",
+   "organization": "Iberia Capital Partners",
+   "location": "Madrid, Spain",
+   "start": "2022-01",
+   "end": "present",
+   "bullets": [
+    "Value mid-cap European industrials with DCF and comparable models",
+    "Cover 14 stocks and present to the investment committee each month",
+    "Automated the quarterly earnings model update in Python"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Financial Analyst",
+   "organization": "Banco Meridiano",
+   "location": "Madrid, Spain",
+   "start": "2018-09",
+   "end": "2021-12",
+   "bullets": [
+    "Prepared credit reviews for 60 corporate clients",
+    "Reduced reporting close from 9 days to 5"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Audit Associate",
+   "organization": "Lorente & Asociados Auditores",
+   "location": "Barcelona, Spain",
+   "start": "2017-09",
+   "end": "2018-08",
+   "bullets": [
+    "Audited accounts for SMEs in retail and manufacturing"
+   ]
+  },
+  {
+   "section": "certifications",
+   "title": "Chartered Financial Analyst (CFA) Charter",
+   "issuer": "CFA Institute"
+  },
+  {
+   "section": "awards",
+   "title": "Top Graduate of the Class of 2016",
+   "organization": "Universidad Mediterránea de Economía",
+   "date": "2016-06"
+  }
+ ],
+ "skills": [
+  "Financial modelling",
+  "Valuation",
+  "Bloomberg",
+  "Excel",
+  "Python",
+  "Credit analysis"
+ ]
+}

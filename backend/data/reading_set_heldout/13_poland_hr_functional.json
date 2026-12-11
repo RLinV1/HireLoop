@@ -1,0 +1,65 @@
+{
+ "file": "13_poland_hr_functional.pdf",
+ "layout": "functional",
+ "person": {
+  "name": "Agnieszka Kowalczyk",
+  "email": "agnieszka.kowalczyk@example.com",
+  "phone": "+48 555 014 227",
+  "location": "Kraków, Poland",
+  "linkedin": "linkedin.com/in/akowalczyk-hr",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/akowalczyk-hr"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "HR Generalist",
+   "organization": "Tatra Foods S.A.",
+   "location": "Kraków, Poland",
+   "start": "2021-03",
+   "end": "present"
+  },
+  {
+   "section": "experience",
+   "title": "HR Assistant",
+   "organization": "Wawel Logistics Sp. z o.o.",
+   "location": "Kraków, Poland",
+   "start": "2018-06",
+   "end": "2021-02"
+  },
+  {
+   "section": "experience",
+   "title": "Recruitment Intern",
+   "organization": "Orlik Staffing",
+   "location": "Wrocław, Poland",
+   "start": "2017-07",
+   "end": "2017-09"
+  },
+  {
+   "section": "education",
+   "title": "Jagiellonian University",
+   "location": "Kraków, Poland",
+   "degree": "M.A.",
+   "field_of_study": "Work and Organisational Psychology",
+   "start": "2013",
+   "end": "2018"
+  },
+  {
+   "section": "certifications",
+   "title": "Labour Law for HR Specialists",
+   "issuer": "SGH Warsaw School of Economics"
+  }
+ ],
+ "skills": [
+  "Recruitment",
+  "Payroll administration",
+  "Labour law",
+  "Onboarding",
+  "HR reporting",
+  "Excel",
+  "Conflict resolution"
+ ]
+}

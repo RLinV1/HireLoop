@@ -1,0 +1,91 @@
+{
+ "file": "11_us_pm_sidebar.pdf",
+ "layout": "sidebar_colour",
+ "person": {
+  "name": "Dana Whitfield",
+  "email": "dana.whitfield@example.com",
+  "phone": "(512) 555-0147",
+  "location": "Austin, TX",
+  "linkedin": "linkedin.com/in/danawhitfield",
+  "github": null,
+  "portfolio": "danawhitfield.example.com",
+  "links": [
+   "linkedin.com/in/danawhitfield",
+   "danawhitfield.example.com"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Senior Product Manager",
+   "organization": "Brightline Health",
+   "location": "Austin, TX",
+   "start": "2022-04",
+   "end": "present",
+   "bullets": [
+    "Own the scheduling roadmap for 1,200 clinics and a team of 9 engineers",
+    "Launched self-serve rescheduling, cutting front-desk calls by 31%",
+    "Run quarterly planning with Sales, Support and Compliance"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Product Manager",
+   "organization": "Cartwheel Software",
+   "location": "Denver, CO",
+   "start": "2019-08",
+   "end": "2022-03",
+   "bullets": [
+    "Shipped the usage-based billing module that reached $4M ARR in its first year",
+    "Interviewed 60+ customers to reshape the onboarding flow"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Associate Product Manager",
+   "organization": "Cartwheel Software",
+   "location": "Denver, CO",
+   "start": "2017-07",
+   "end": "2019-07",
+   "bullets": [
+    "Wrote specs and acceptance tests for the mobile app rebuild",
+    "Set up the first A/B testing process for the growth team"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Business Analyst",
+   "organization": "Hollis & Pike Consulting",
+   "location": "Chicago, IL",
+   "start": "2015-06",
+   "end": "2017-06",
+   "bullets": [
+    "Built pricing models for retail and logistics clients"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Illinois Urbana-Champaign",
+   "location": "Champaign, IL",
+   "degree": "B.S.",
+   "field_of_study": "Industrial Engineering",
+   "gpa": "3.62",
+   "start": "2011-08",
+   "end": "2015-05"
+  },
+  {
+   "section": "certifications",
+   "title": "Certified Scrum Product Owner",
+   "issuer": "Scrum Alliance"
+  }
+ ],
+ "skills": [
+  "Roadmapping",
+  "SQL",
+  "Figma",
+  "A/B testing",
+  "Jira",
+  "Amplitude",
+  "Stakeholder management"
+ ]
+}

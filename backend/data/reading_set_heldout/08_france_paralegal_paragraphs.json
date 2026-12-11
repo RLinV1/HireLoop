@@ -1,0 +1,83 @@
+{
+ "file": "08_france_paralegal_paragraphs.pdf",
+ "layout": "paragraphs",
+ "person": {
+  "name": "Camille Fournier",
+  "email": "camille.fournier@example.com",
+  "phone": "+33 6 12 55 01 78",
+  "location": "Lyon, France",
+  "linkedin": "linkedin.com/in/camille-fournier-legal",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/camille-fournier-legal"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Paralegal",
+   "organization": "Cabinet Laurent & Associés",
+   "location": "Lyon, France",
+   "start": "2020-09",
+   "end": "present",
+   "bullets": [
+    "Draft shareholder agreements and board minutes for 30 small companies.",
+    "Keep the court calendar for four partners and chase every filing deadline.",
+    "Prepare English summaries of French contracts for foreign clients."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Legal Assistant",
+   "organization": "Étude Maître Garnier",
+   "location": "Villeurbanne, France",
+   "start": "2017-09",
+   "end": "2020-08",
+   "bullets": [
+    "Opened and closed 200 client files a year in the case system.",
+    "Prepared bundles for employment tribunal hearings."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Legal Intern",
+   "organization": "Étude Maître Garnier",
+   "location": "Villeurbanne, France",
+   "start": "2017-01",
+   "end": "2017-06",
+   "bullets": [
+    "Researched case law for a property dispute."
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Université du Rhône",
+   "location": "Lyon, France",
+   "degree": "Master 2",
+   "field_of_study": "Droit des affaires",
+   "start": "2015",
+   "end": "2017"
+  },
+  {
+   "section": "education",
+   "title": "Université du Rhône",
+   "location": "Lyon, France",
+   "degree": "Licence",
+   "field_of_study": "Droit",
+   "start": "2012",
+   "end": "2015"
+  },
+  {
+   "section": "certifications",
+   "title": "TOEIC",
+   "issuer": "ETS"
+  }
+ ],
+ "skills": [
+  "Legal Research",
+  "Contract Drafting",
+  "Case Management",
+  "Microsoft Office"
+ ]
+}

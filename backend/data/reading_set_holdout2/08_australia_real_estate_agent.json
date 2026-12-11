@@ -1,0 +1,80 @@
+{
+ "file": "08_australia_real_estate_agent.pdf",
+ "layout": "pipe",
+ "person": {
+  "name": "Tahlia Brennan",
+  "email": "tahlia.brennan@example.com",
+  "phone": "+61 400 555 012",
+  "location": "Brisbane, QLD",
+  "linkedin": "linkedin.com/in/tahliabrennan",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/tahliabrennan"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "ABOUT ME",
+   "bullets": [
+    "Licensed sales agent known for honest advice and strong results in Brisbane's southern suburbs."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Sales Agent",
+   "organization": "Bayside Property Group",
+   "location": "Brisbane, QLD",
+   "start": "2020-02",
+   "end": "present",
+   "bullets": [
+    "Sold 38 properties worth AUD 21 million in 2023",
+    "Grew the personal buyer database from 200 to 1,100 contacts"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Property Manager",
+   "organization": "Coastline Realty",
+   "location": "Gold Coast, QLD",
+   "start": "2017-03",
+   "end": "2020-01",
+   "bullets": [
+    "Managed a rent roll of 140 properties",
+    "Kept arrears under 1.5% for three years"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Griffith University",
+   "location": "Brisbane, QLD",
+   "degree": "Bachelor of Business",
+   "field_of_study": "Marketing",
+   "start": "2013-02",
+   "end": "2016-11"
+  },
+  {
+   "section": "certifications",
+   "title": "Full Real Estate Agent Licence",
+   "issuer": "Queensland Office of Fair Trading"
+  },
+  {
+   "section": "certifications",
+   "title": "Certificate IV in Property Services",
+   "issuer": "REIQ"
+  },
+  {
+   "section": "awards",
+   "title": "Top Listing Agent",
+   "organization": "Bayside Property Group",
+   "date": "2022"
+  }
+ ],
+ "skills": [
+  "Negotiation",
+  "Appraisals",
+  "Auction calling",
+  "VaultRE"
+ ]
+}

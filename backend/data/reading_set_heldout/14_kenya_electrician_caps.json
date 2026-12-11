@@ -1,0 +1,72 @@
+{
+ "file": "14_kenya_electrician_caps.pdf",
+ "layout": "centered_caps_rules",
+ "person": {
+  "name": "Kevin Mutua",
+  "email": "kevin.mutua@example.com",
+  "phone": "+254 555 014 882",
+  "location": "Mombasa, Kenya",
+  "linkedin": null,
+  "github": null,
+  "portfolio": null,
+  "links": []
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Electrical Apprentice",
+   "organization": "Bahari Power Contractors Ltd",
+   "location": "Mombasa, Kenya",
+   "start": "2022-02",
+   "end": "present",
+   "bullets": [
+    "Install conduit, sockets and distribution boards on commercial sites",
+    "Test circuits with a multimeter and insulation tester before handover",
+    "Assisted on a 40 kW rooftop solar installation"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Industrial Attachment Trainee",
+   "organization": "Pwani Electric Supply Co.",
+   "location": "Mombasa, Kenya",
+   "start": "2021-05",
+   "end": "2021-08",
+   "bullets": [
+    "Read single-line diagrams and helped fault-find on street lighting"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Coast Technical Institute",
+   "location": "Mombasa, Kenya",
+   "degree": "Diploma",
+   "field_of_study": "Electrical and Electronic Engineering",
+   "start": "2019",
+   "end": "2021",
+   "coursework": [
+    "Circuit Theory",
+    "Electrical Installation",
+    "Machines",
+    "Power Systems"
+   ]
+  },
+  {
+   "section": "certifications",
+   "title": "NITA Grade III Electrical Installation",
+   "issuer": "National Industrial Training Authority"
+  },
+  {
+   "section": "certifications",
+   "title": "First Aid Certificate",
+   "issuer": "Kenya Red Cross Society"
+  }
+ ],
+ "skills": [
+  "Conduit wiring",
+  "Circuit testing",
+  "Blueprint reading",
+  "Solar PV installation",
+  "Safety compliance"
+ ]
+}

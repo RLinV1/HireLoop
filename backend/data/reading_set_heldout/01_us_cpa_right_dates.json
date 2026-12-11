@@ -1,0 +1,81 @@
+{
+ "file": "01_us_cpa_right_dates.pdf",
+ "layout": "right_dates",
+ "person": {
+  "name": "Rebecca Lindqvist",
+  "email": "rebecca.lindqvist@example.com",
+  "phone": "(614) 555-0142",
+  "location": "Columbus, OH",
+  "linkedin": "linkedin.com/in/rlindqvist",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/rlindqvist"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Senior Accountant",
+   "organization": "Brightwell Manufacturing",
+   "location": "Columbus, OH",
+   "start": "2020-01",
+   "end": "present",
+   "bullets": [
+    "Own the month-end close for three plants and finish it in 5 working days",
+    "Rebuilt the fixed-asset schedule in NetSuite, removing $1.2M of stale assets",
+    "Train two staff accountants and review their reconciliations"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Staff Accountant",
+   "organization": "Hartman & Pike LLP",
+   "location": "Columbus, OH",
+   "start": "2016-08",
+   "end": "2019-12",
+   "bullets": [
+    "Prepared 60+ corporate and partnership returns each busy season",
+    "Worked on audit fieldwork for four mid-size clients"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Accounting Intern",
+   "organization": "State Auditor's Office",
+   "location": "Columbus, OH",
+   "start": "2015-06",
+   "end": "2015-08",
+   "bullets": [
+    "Tested payroll samples for a county audit"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "The Ohio State University",
+   "location": "Columbus, OH",
+   "degree": "B.S.",
+   "field_of_study": "Accounting",
+   "gpa": "3.7",
+   "start": "2012-08",
+   "end": "2016-05"
+  },
+  {
+   "section": "certifications",
+   "title": "Certified Public Accountant (CPA)",
+   "issuer": "Ohio Accountancy Board"
+  },
+  {
+   "section": "certifications",
+   "title": "QuickBooks ProAdvisor",
+   "issuer": "Intuit"
+  }
+ ],
+ "skills": [
+  "NetSuite",
+  "Excel",
+  "QuickBooks",
+  "SAP",
+  "GAAP"
+ ]
+}

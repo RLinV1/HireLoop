@@ -1,0 +1,94 @@
+{
+ "file": "06_brazil_designer_pipe.pdf",
+ "layout": "pipe",
+ "person": {
+  "name": "Camila Rocha Almeida",
+  "email": "camila.rocha@example.com",
+  "phone": "+55 11 95555-0142",
+  "location": "São Paulo, Brazil",
+  "linkedin": "linkedin.com/in/camilarochadesign",
+  "github": null,
+  "portfolio": "camilarocha.example.com",
+  "links": [
+   "linkedin.com/in/camilarochadesign",
+   "camilarocha.example.com"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Designer Gráfico Sênior",
+   "organization": "Agência Pixel Verde",
+   "start": "2019-03",
+   "end": "present",
+   "bullets": [
+    "Lead design on 12 brand identity projects a year",
+    "Mentor three junior designers and run the weekly critique"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Designer Gráfico Pleno",
+   "organization": "Estúdio Cobalto",
+   "start": "2016-02",
+   "end": "2019-02",
+   "bullets": [
+    "Designed packaging for food and cosmetics clients",
+    "Cut print-proof rounds from four to two with a preflight checklist"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Estagiária de Design",
+   "organization": "Editora Horizonte",
+   "start": "2014-08",
+   "end": "2015-12",
+   "bullets": [
+    "Laid out book covers and magazine spreads"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Universidade Federal do Vale Verde",
+   "degree": "Bacharelado",
+   "field_of_study": "Design Gráfico",
+   "start": "2010",
+   "end": "2014"
+  },
+  {
+   "section": "projects",
+   "title": "Café Serra Azul Rebrand",
+   "tools": [
+    "Illustrator",
+    "Photoshop"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Bienal do Livro Poster Series",
+   "tools": [
+    "InDesign",
+    "Procreate"
+   ]
+  },
+  {
+   "section": "awards",
+   "title": "Gold Award, Packaging Design",
+   "organization": "ADG Brasil",
+   "date": "2021"
+  },
+  {
+   "section": "awards",
+   "title": "Silver Award, Brand Identity",
+   "organization": "Clube de Criação",
+   "date": "2018"
+  }
+ ],
+ "skills": [
+  "Adobe Illustrator",
+  "Photoshop",
+  "InDesign",
+  "Figma",
+  "Branding"
+ ]
+}

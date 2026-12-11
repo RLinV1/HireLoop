@@ -1,0 +1,93 @@
+{
+ "file": "11_vietnam_it_support.pdf",
+ "layout": "table",
+ "person": {
+  "name": "Tran Minh Quan",
+  "email": "quan.tran@example.com",
+  "phone": "+84 905 550 123",
+  "location": "Da Nang, Vietnam",
+  "linkedin": "linkedin.com/in/tranminhquan",
+  "github": "github.com/mquan-it",
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/tranminhquan",
+   "github.com/mquan-it"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "OBJECTIVE",
+   "bullets": [
+    "IT support technician who resolves tickets fast and documents every fix."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "IT Support Technician",
+   "organization": "Song Han Tech JSC",
+   "location": "Da Nang, Vietnam",
+   "start": "2021-06",
+   "end": "present",
+   "bullets": [
+    "Resolve 25 helpdesk tickets a day for 300 staff",
+    "Set up laptops with Intune, cutting new-hire setup from 3 hours to 45 minutes"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Helpdesk Intern",
+   "organization": "Mekong Telecom",
+   "location": "Ho Chi Minh City, Vietnam",
+   "start": "2019-08",
+   "end": "2021-05",
+   "bullets": [
+    "Reset accounts and fixed printer and VPN problems for 8 offices"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Office Network Rebuild",
+   "start": "2022-03",
+   "end": "2022-05",
+   "tools": [
+    "Ubiquiti UniFi",
+    "VLANs"
+   ],
+   "bullets": [
+    "Replaced a flat network with 4 VLANs for a 60-person office"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Danang University of Science and Technology",
+   "location": "Da Nang, Vietnam",
+   "degree": "B.Eng.",
+   "field_of_study": "Information Technology",
+   "start": "2015-09",
+   "end": "2019-06"
+  },
+  {
+   "section": "certifications",
+   "title": "CompTIA A+",
+   "issuer": "CompTIA"
+  },
+  {
+   "section": "certifications",
+   "title": "CCNA",
+   "issuer": "Cisco"
+  },
+  {
+   "section": "certifications",
+   "title": "Microsoft 365 Fundamentals",
+   "issuer": "Microsoft"
+  }
+ ],
+ "skills": [
+  "Windows Server",
+  "Active Directory",
+  "Microsoft Intune",
+  "Networking",
+  "Linux"
+ ]
+}

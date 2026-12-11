@@ -1,0 +1,81 @@
+{
+ "file": "01_us_dental_hygienist.pdf",
+ "layout": "datecol",
+ "person": {
+  "name": "Dana Whitfield",
+  "email": "dana.whitfield@example.com",
+  "phone": "(919) 555-0142",
+  "location": "Raleigh, NC",
+  "linkedin": "linkedin.com/in/danawhitfield",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/danawhitfield"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "PROFESSIONAL SUMMARY",
+   "bullets": [
+    "Licensed dental hygienist with 8 years of experience in family and periodontal practice."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Registered Dental Hygienist",
+   "organization": "Brightwater Family Dentistry",
+   "location": "Raleigh, NC",
+   "start": "2019-06",
+   "end": "present",
+   "bullets": [
+    "Treat 8 to 9 patients a day, including scaling, root planing and sealants",
+    "Trained 4 new assistants on digital X-ray safety"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Dental Hygienist",
+   "organization": "Triangle Periodontal Associates",
+   "location": "Durham, NC",
+   "start": "2016-08",
+   "end": "2019-05",
+   "bullets": [
+    "Assisted with 300+ periodontal maintenance visits per year",
+    "Introduced a recall reminder script that raised return visits by 12%"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Wake Technical Community College",
+   "location": "Raleigh, NC",
+   "degree": "A.A.S.",
+   "field_of_study": "Dental Hygiene",
+   "start": "2014-08",
+   "end": "2016-05",
+   "gpa": "3.8"
+  },
+  {
+   "section": "certifications",
+   "title": "CPR/BLS Provider",
+   "issuer": "American Heart Association"
+  },
+  {
+   "section": "certifications",
+   "title": "Local Anesthesia Certification",
+   "issuer": "North Carolina Dental Board"
+  },
+  {
+   "section": "awards",
+   "title": "Hygienist of the Year",
+   "organization": "Brightwater Family Dentistry",
+   "date": "2023"
+  }
+ ],
+ "skills": [
+  "Periodontal charting",
+  "Digital radiography",
+  "Patient education",
+  "Dentrix"
+ ]
+}

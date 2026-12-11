@@ -1,0 +1,85 @@
+{
+ "file": "19_pakistan_veteran_ops_bars.pdf",
+ "layout": "heading_bars",
+ "person": {
+  "name": "Usman Tariq",
+  "email": "usman.tariq@example.com",
+  "phone": "+92 300 555 0142",
+  "location": "Lahore, Pakistan",
+  "linkedin": "linkedin.com/in/usmantariq-logistics",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/usmantariq-logistics"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Operations Coordinator",
+   "organization": "Indus Freight Services (Pvt) Ltd",
+   "location": "Lahore, Pakistan",
+   "start": "2022",
+   "end": "present",
+   "bullets": [
+    "Plan daily dispatch for 85 trucks across Punjab",
+    "Cut late deliveries from 14% to 6% with a route review",
+    "Train 20 drivers on safety and load checks"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Logistics Officer (Captain)",
+   "organization": "Army Service Corps, Pakistan Army",
+   "location": "Rawalpindi, Pakistan",
+   "start": "2017",
+   "end": "2021",
+   "bullets": [
+    "Managed a depot holding 4,000 stock lines with zero audit findings",
+    "Led a 40-vehicle supply convoy during flood relief",
+    "Supervised 120 staff"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Platoon Commander (Lieutenant)",
+   "organization": "Army Service Corps, Pakistan Army",
+   "location": "Quetta, Pakistan",
+   "start": "2013",
+   "end": "2017"
+  },
+  {
+   "section": "education",
+   "title": "Margalla University of Engineering",
+   "location": "Islamabad, Pakistan",
+   "degree": "B.E.",
+   "field_of_study": "Mechanical Engineering",
+   "start": "2009",
+   "end": "2013"
+  },
+  {
+   "section": "certifications",
+   "title": "Project Management Professional (PMP)",
+   "issuer": "Project Management Institute"
+  },
+  {
+   "section": "certifications",
+   "title": "Certified in Planning and Inventory Management (CPIM)",
+   "issuer": "ASCM"
+  },
+  {
+   "section": "awards",
+   "title": "Commander's Commendation",
+   "organization": "Army Service Corps",
+   "date": "2019"
+  }
+ ],
+ "skills": [
+  "Supply chain",
+  "Fleet management",
+  "Inventory control",
+  "Team leadership",
+  "Route planning",
+  "Excel"
+ ]
+}
