@@ -321,18 +321,22 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
 - `test/browser/live.mjs <https URL>` fills one live job page with a fresh
   test applicant on a running stack and prints each field and the panel. It
   never presses anything on the page and blocks every request to the job
-  site that is not a GET, so nothing is sent. Use it only on a posting's
-  public form. `PROXY` sets a proxy, `SHOT` the screenshot path.
+  site that is not a GET or a read-only GraphQL `query` (Ashby loads its job
+  and form that way; every `mutation`, such as a saved value or an upload,
+  stays blocked), so nothing is sent. Use it only on a posting's public form;
+  on Ashby, open the posting's `/application` URL. `PROXY` sets a proxy,
+  `SHOT` the screenshot path. On Windows, where Node resolves `localhost` to
+  IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the popup still gets
+  `localhost`, the one host the extension may reach.
 
-- `demo` (`test/browser/demo.mjs`) records the landing page's demo video
-  against a running stack: a fresh account signs up, reads a resume in
-  onboarding, then the Jobs page, the ATS score, Tailor and a cover letter
-  (on the stack's model, so start it with `--profile local-llm` and a pulled
-  model), the builder, AI Models, Application Info, the Password Manager,
-  and the extension filling a mock Greenhouse form and a mock Workday
-  Create Account page. It asserts that nothing was submitted and never
-  presses Submit or Create Account. `frontend/docs/demo-video.md` turns its
-  output into the landing page's files.
+- `demo` (`test/browser/demo.mjs`) records the home page's narrated demo
+  video against a running stack (with `--profile local-llm` and a pulled
+  model): resume reading, the Jobs page, the ATS score, Tailor, a cover
+  letter, and the extension filling a practice application and Create
+  Account page. It never presses Submit or Create Account. Setup and model
+  waits are cut; `DEMO_TTS_PYTHON` and `DEMO_TTS_MODELS` add a local voice.
+  `frontend/docs/demo-video.md` has the steps. `live.mjs` takes `RECORD` to
+  film a fill on a real posting.
 - `test:workday-live <Workday posting URL>` (`test/browser/workday-live.mjs`)
   is the real Workday check, for your own computer with the stack running.
   It opens a Chromium window with the extension signed in to your HireLoop
