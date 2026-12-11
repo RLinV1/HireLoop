@@ -8,7 +8,9 @@
 //
 // Settings (environment): HIRELOOP_API (default http://localhost:8000),
 // PROXY (a proxy for the job site, e.g. http://127.0.0.1:3128),
-// SHOT (screenshot path, default live.png).
+// SHOT (screenshot path, default live.png), RECORD (a .webm path: records
+// the job page from load to the filled form, scrolling through it, for the
+// demo video; frontend/docs/demo-video.md).
 import { testCopy, launch } from "./harness.mjs";
 import { Api, seedApplicant, PERSON } from "./stack.mjs";
 
@@ -27,7 +29,8 @@ console.log(`# applicant ${seeded.id} (${PERSON.email})`);
 
 const { work, copy } = testCopy(["http://localhost/*", `https://${jobHost}/*`], { openPanel: true });
 const args = process.env.PROXY ? [`--proxy-server=${process.env.PROXY}`, "--proxy-bypass-list=localhost;127.0.0.1"] : [];
-const { context, worker, extensionId } = await launch(copy, work, { args });
+const recordDir = process.env.RECORD ? `${work}/video` : null;
+const { context, worker, extensionId } = await launch(copy, work, { args, video: recordDir });
 
 const blocked = [];
 await context.route("**/*", (route) => {
@@ -62,6 +65,17 @@ await worker.evaluate((id) => self.inject(id), tabId);
 await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 60000 });
 await page.waitForTimeout(2000);
 
+if (process.env.RECORD) {
+  // Down the filled form and back, slowly, so the video shows every field.
+  await page.mouse.move(600, 500);
+  const height = await page.evaluate(() => document.body.scrollHeight);
+  for (let y = 0; y < height; y += 420) {
+    await page.mouse.wheel(0, 420);
+    await page.waitForTimeout(900);
+  }
+  await page.waitForTimeout(1500);
+}
+
 const panel = await page.$eval("#jfh-panel-host", (host) => (host.shadowRoot.querySelector(".panel") || host.shadowRoot).textContent.replace(/\s+/g, " ").trim());
 console.log(`# panel: ${panel.slice(0, 3000)}`);
 
@@ -81,4 +95,12 @@ for (const f of fields) console.log(`  ${f}`);
 await page.screenshot({ path: process.env.SHOT || "live.png", fullPage: true });
 console.log(`# blocked outgoing requests: ${blocked.length}`);
 for (const b of blocked) console.log(`  ${b}`);
+const video = process.env.RECORD && page.video();
+const recorded = video && (await video.path());
+await popup.close();
 await context.close();
+if (recorded) {
+  const fs = await import("node:fs");
+  fs.copyFileSync(recorded, process.env.RECORD);
+  console.log(`# video: ${process.env.RECORD}`);
+}

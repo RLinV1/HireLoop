@@ -91,10 +91,12 @@ export function testCopy(hosts, { openPanel = false } = {}) {
   return { work, copy };
 }
 
-export async function launch(copy, work, { args = [] } = {}) {
+export async function launch(copy, work, { args = [], video = null } = {}) {
   const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
     executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
     headless: true,
+    // `video`: a folder; each page's recording lands there (1440x900).
+    ...(video ? { viewport: { width: 1440, height: 900 }, recordVideo: { dir: video, size: { width: 1440, height: 900 } } } : {}),
     args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`, "--no-sandbox", ...args],
   });
   let [worker] = context.serviceWorkers();
