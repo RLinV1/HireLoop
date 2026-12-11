@@ -110,6 +110,7 @@ def test_row_becomes_the_feed_shape():
         "min_years_experience": None,
         "start_term": "Summer 2027",
         "sponsorship": dto.visa_sponsorship.sponsors,
+        "source": None,
         # Not scored: no signed-in applicant viewed this listing.
         "match": None,
         "highlights": [],

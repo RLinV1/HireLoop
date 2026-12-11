@@ -39,6 +39,7 @@ LISTING_COLUMNS = (
     Job_Post.salary_max,
     Job_Post.salary_currency,
     Job_Post.salary_period,
+    Job_Post.source,
     FORM_URL.label("form_url"),
 )
 
@@ -73,6 +74,8 @@ def to_listing(row: Row, description: str | None = None) -> JobListing:
         # NOT NULL with defaults, so they mean something only beside an amount.
         salary_currency=row.salary_currency if paid else None,
         salary_period=row.salary_period if paid else None,
+        # Not every caller's query reads it (auto apply's, recommendations').
+        source=getattr(row, "source", None),
     )
 
 

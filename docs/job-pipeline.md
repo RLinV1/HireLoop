@@ -50,6 +50,26 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
+**Simplify and Jobright.** After the boards, each round also reads the
+software postings in Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
+`SimplifyJobs/Summer2027-Internships`, the Software category, active, posted in
+the last 120 days) and Jobright's (`jobright-ai/2026-Software-Engineer-New-Grad`,
+`jobright-ai/2026-Software-Engineer-Internship`, the last 7 days). They name
+postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does not
+read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
+`jobright` and the list's facts, with no description.
+
+- A posting a board read found wins: same link, same posting number, or same
+  company and title. Simplify's wins over Jobright's, because Simplify's link is the
+  employer's form and Jobright's is jobright.ai's page for the job (its bot check
+  hides the employer's link).
+- A list posting closes when a list read whole no longer names it
+  (`gone_from_board`), or when a board now has it (`replaced`).
+- Neither repo has a license file. HireLoop copies nothing from them into the repo;
+  each user's own stack reads the public files. `JOBS_LISTS=0` turns it off.
+- Code: `backend/app/scraper/lists.py` (dedupe, import, closing) and
+  `scraper/workit_scraper/lists.py` (reading the lists).
+
 ## 2. Finding companies
 
 No hiring system publishes a directory of its boards, so HireLoop keeps its own list,

@@ -350,6 +350,15 @@ catalog of boards is `../scraper/boards.csv`.
   whole batch; keep the stored value when a page has none.
 - Design: `../docs/job-pipeline.md`, `../scraper/CLAUDE.md`.
 
+**Simplify's and Jobright's lists** (`app/scraper/lists.py`, reader
+`../scraper/workit_scraper/lists.py`) add the software postings those public
+GitHub lists name, after each round's board cycle, with
+`job_postings.source` set (migration `a7c3e9f1b250`). A board's job always
+wins (same link, posting number, or company and title); only a list read whole
+closes its own jobs; `import_feed`'s close step never touches a job with a
+source, and a board import that finds the same link clears the source.
+`JOBS_LISTS=0` turns it off. Rules and why: the module docstring.
+
 **The stack runs the cycle itself.** The Compose `jobs` service runs
 `app/scripts/job_refresh.py`: one round when the stack starts, then one every
 `JOBS_REFRESH_HOURS` (3 by default; `0` runs one round and stops). A round is

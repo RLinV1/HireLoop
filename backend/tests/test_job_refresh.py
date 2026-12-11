@@ -47,7 +47,7 @@ def test_the_model_saved_in_settings_is_used_unless_env_names_one(monkeypatch) -
 async def test_a_failed_round_does_not_end_the_loop(monkeypatch) -> None:
     calls: list[bool] = []
 
-    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+    async def fake_round(*, full: bool, keywords_limit: int, **_) -> dict:
         calls.append(full)
         if len(calls) == 1:
             raise RuntimeError("database restarting")
@@ -73,7 +73,7 @@ async def test_a_failed_round_does_not_end_the_loop(monkeypatch) -> None:
 async def test_once_runs_one_round(monkeypatch) -> None:
     calls: list[int] = []
 
-    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+    async def fake_round(*, full: bool, keywords_limit: int, **_) -> dict:
         calls.append(keywords_limit)
         return {}
 
@@ -87,7 +87,7 @@ async def test_zero_hours_runs_one_round_then_idles(monkeypatch) -> None:
     # Exiting would let Compose restart the container straight into another round.
     calls: list[bool] = []
 
-    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+    async def fake_round(*, full: bool, keywords_limit: int, **_) -> dict:
         calls.append(full)
         return {}
 
@@ -121,7 +121,7 @@ async def test_a_held_lease_skips_keywords(monkeypatch) -> None:
 
 
 async def test_a_round_that_read_no_board_says_to_check_the_network(monkeypatch, caplog) -> None:
-    async def fake_round(*, full: bool, keywords_limit: int) -> dict:
+    async def fake_round(*, full: bool, keywords_limit: int, **_) -> dict:
         return {"boards_ok": 0, "boards_unchanged": 0, "boards_failed": 40}
 
     monkeypatch.setattr(job_refresh, "one_round", fake_round)
@@ -149,3 +149,36 @@ async def test_chosen_model_ends_its_read_so_keywords_can_begin() -> None:
     conn = Conn()
     assert await job_refresh.chosen_model(conn) == "qwen3.5:4b"
     assert conn.open is False
+
+
+async def test_lists_can_be_turned_off(monkeypatch) -> None:
+    seen: list[bool] = []
+
+    async def fake_round(*, full: bool, keywords_limit: int, lists: bool = True) -> dict:
+        seen.append(lists)
+        return {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setenv("JOBS_LISTS", "0")
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    monkeypatch.delenv("JOBS_LISTS")
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert seen == [False, True]
+
+
+async def test_a_failed_list_step_keeps_the_round(monkeypatch) -> None:
+    async def fake_cycle(engine, *, full: bool) -> dict:
+        return {"boards_ok": 3}
+
+    async def broken_lists(engine) -> dict:
+        raise RuntimeError("raw.githubusercontent.com unreachable")
+
+    class FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
+    monkeypatch.setattr(job_refresh, "refresh_lists", broken_lists)
+    summary = await job_refresh.one_round(full=False, keywords_limit=0)
+    assert summary == {"boards_ok": 3, "keywords": 0}

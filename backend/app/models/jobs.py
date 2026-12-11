@@ -101,6 +101,11 @@ class Job_Post(BaseModel):
     # shows it (services/postings.py LISTED). The feed import neither closes
     # nor claims it, unless the feed lists its link: then it is a scraped job.
     added_by_student: Mapped[bool] = mapped_column(server_default=text("false"))
+    # The public list a scraped job came from (a7c3e9f1b250): "simplify" or
+    # "jobright" (app/scraper/lists.py). NULL for a job read from the
+    # employer's own board and for a company's own job. Only the list step
+    # writes or closes a job that has one.
+    source: Mapped[str | None] = mapped_column(Text)
     # The posting's meaning as a vector
     embedding: Mapped[list[float] | None] = mapped_column(
         VECTOR(dto.EMBEDDING_DIMENSIONS), deferred=True
@@ -151,6 +156,10 @@ class Job_Post(BaseModel):
             name="job_postings_closed_reason"
         ),
         CheckConstraint(
+            "source IS NULL OR source IN ('simplify', 'jobright')",
+            name="job_postings_source"
+        ),
+        CheckConstraint(
             "company_domain IS NULL OR company_domain ~ "
             "'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'",
             name="job_postings_company_domain"
@@ -176,6 +185,8 @@ class Job_Post(BaseModel):
         ),
         # The kept results' key reads the newest change (queries/jobs/kept.py)
         Index("job_postings_updated_at_idx", "updated_at"),
+        # The list step's own jobs (a7c3e9f1b250, app/scraper/lists.py)
+        Index("job_postings_source_idx", "source", postgresql_where=text("source IS NOT NULL")),
 
         # The feed's order over the listed jobs only (f45841235b98, KAN-916):
         # GET /jobs reads a page by walking it, where every page sorted all

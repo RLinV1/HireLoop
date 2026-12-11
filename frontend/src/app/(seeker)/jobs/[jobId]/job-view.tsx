@@ -446,7 +446,14 @@ export function JobViewBody({
           />
         ) : (
           <p className="text-body text-ink-meta mt-3">
-            This posting has no description here. Apply Now opens it on {job.company}&apos;s site.
+            {job.source === "jobright"
+              ? "This posting has no description here. Apply Now opens it on Jobright, which links to the company's own application."
+              : `This posting has no description here. Apply Now opens it on ${job.company}'s site.`}
+          </p>
+        )}
+        {job.source && (
+          <p className="text-body text-ink-meta mt-3">
+            Found on {job.source === "simplify" ? "Simplify" : "Jobright"}&apos;s public list.
           </p>
         )}
       </section>

@@ -88,6 +88,10 @@ export type JobListing = {
    *  extension fills (Greenhouse for now; the API's
    *  `app/auto_apply/hosts.py` decides). Auto Apply shows only where true. */
   auto_apply: boolean;
+  /** The public list it came from (the API's `app/scraper/lists.py`), or
+   *  null for a posting read from the employer's own job board. Jobright's
+   *  link is jobright.ai's page for the job, not the employer's form. */
+  source?: "simplify" | "jobright" | null;
   /** HireLoop's score against the seeker's resume, 0-100, and why: only on
    *  the Best Match order (`getRecommendedPage`), whose API adds them. The
    *  card's match rail draws its placeholder without them. */

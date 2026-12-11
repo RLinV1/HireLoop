@@ -130,8 +130,11 @@ _FEED_COLUMNS = (
     "experience_level", "work_style", "location_raw", "location_label", "posted_at",
     "job_type", "min_years_experience", "start_term", "sponsorship",
     "salary", "salary_min", "salary_max", "salary_currency", "salary_period",
+    # A board's import writes None, so the employer's own board claims a job
+    # a list added under the same link (app/scraper/lists.py).
+    "source",
 )
-# asyncpg allows 32,767 parameters a statement; a row here binds 21.
+# asyncpg allows 32,767 parameters a statement; a row here binds 22.
 _CHUNK = 1000
 # Keyword extractions a run makes by default, among its own new and changed
 # jobs: one model call each, so a run that changes thousands of jobs leaves
@@ -293,6 +296,7 @@ def prepare(
             "min_years_experience": listing.min_years_experience,
             "start_term": listing.start_term,
             "sponsorship": listing.sponsorship,
+            "source": listing.source,
             **_pay(listing),
         })
     return Prepared(rows, places, role_tags, unresolved, untagged, no_place, duplicates)
@@ -490,9 +494,11 @@ async def _close_missing(
     closings: dict[str, str] | None = None,
 ) -> None:
     # Not a job a student added from its form (KAN-515): the feed never had it.
+    # Nor a job a public list added (app/scraper/lists.py): the list step
+    # closes its own, so a board feed never names them.
     published_scraped = and_(
         _jobs.c.company_id.is_(None), _jobs.c.status == dto.job_post_status.published,
-        _jobs.c.added_by_student.is_(False),
+        _jobs.c.added_by_student.is_(False), _jobs.c.source.is_(None),
     )
     missing = and_(published_scraped, _jobs.c.apply_url != all_(_text_array(urls)))
 
