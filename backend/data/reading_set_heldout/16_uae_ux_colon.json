@@ -1,0 +1,92 @@
+{
+ "file": "16_uae_ux_colon.pdf",
+ "layout": "titlecase_colon",
+ "person": {
+  "name": "Layla Haddad",
+  "email": "layla.haddad@example.com",
+  "phone": "+971 55 555 0173",
+  "location": "Dubai, UAE",
+  "linkedin": "linkedin.com/in/laylahaddad-ux",
+  "github": null,
+  "portfolio": "laylahaddad.example.com",
+  "links": [
+   "linkedin.com/in/laylahaddad-ux",
+   "laylahaddad.example.com"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "UX Researcher",
+   "organization": "Najm Fintech FZ-LLC",
+   "location": "Dubai, UAE",
+   "start": "2022-03",
+   "end": "present",
+   "bullets": [
+    "Run 3 to 5 generative studies a quarter for the payments app",
+    "Built a research repository used by 25 designers and PMs",
+    "Cut usability test turnaround from 3 weeks to 6 days"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "UX Research Associate",
+   "organization": "Desert Rose Studio",
+   "location": "Abu Dhabi, UAE",
+   "start": "2021-09",
+   "end": "2022-02",
+   "bullets": [
+    "Recruited and moderated 20 sessions in Arabic and English"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Secondary School Teacher",
+   "organization": "Al Noor International School",
+   "location": "Sharjah, UAE",
+   "start": "2014-08",
+   "end": "2021-06",
+   "bullets": [
+    "Taught English literature to grades 9 to 12",
+    "Led the school's student feedback council"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "American University of Sharjah",
+   "location": "Sharjah, UAE",
+   "degree": "Bachelor of Arts",
+   "field_of_study": "English Literature",
+   "start": "2010-09",
+   "end": "2014-06"
+  },
+  {
+   "section": "projects",
+   "title": "Metro Wayfinding Diary Study",
+   "start": "2022-03",
+   "end": "2022-05",
+   "bullets": [
+    "Followed 14 commuters for two weeks and mapped 9 pain points"
+   ],
+   "tools": [
+    "Dovetail",
+    "Miro",
+    "Figma"
+   ]
+  },
+  {
+   "section": "certifications",
+   "title": "Google UX Design Professional Certificate",
+   "issuer": "Coursera"
+  }
+ ],
+ "skills": [
+  "User interviews",
+  "Diary studies",
+  "Usability testing",
+  "Survey design",
+  "Affinity mapping",
+  "Dovetail",
+  "Figma"
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "file": "03_india_event_planner.pdf",
+ "layout": "sideright",
+ "person": {
+  "name": "Ananya Iyer",
+  "email": "ananya.iyer@example.com",
+  "phone": "+91 98555 01234",
+  "location": "Bengaluru, India",
+  "linkedin": "linkedin.com/in/ananyaiyer",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/ananyaiyer"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "CAREER OBJECTIVE",
+   "bullets": [
+    "Event planner with 6 years of experience running weddings and corporate events of up to 1,200 guests."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Senior Event Manager",
+   "organization": "Utsav Events Pvt. Ltd.",
+   "location": "Bengaluru, India",
+   "start": "2020",
+   "end": "present",
+   "bullets": [
+    "Plan and run 40+ weddings and corporate events a year",
+    "Negotiate with 60 vendors and keep every event within budget"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Event Coordinator",
+   "organization": "Shaadi Stories",
+   "location": "Mumbai, India",
+   "start": "2017",
+   "end": "2020",
+   "bullets": [
+    "Coordinated on-site teams of up to 30 people",
+    "Built the checklist used for all destination weddings"
+   ]
+  },
+  {
+   "section": "leadership",
+   "title": "Volunteer Coordinator",
+   "organization": "Bangalore Literacy Drive",
+   "location": "Bengaluru, India",
+   "start": "2018",
+   "end": "2019",
+   "bullets": [
+    "Organised a book fair that raised funds for 12 school libraries"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Christ University",
+   "location": "Bengaluru, India",
+   "degree": "BBA",
+   "field_of_study": "Hospitality and Event Management",
+   "start": "2014",
+   "end": "2017",
+   "gpa": "8.4"
+  },
+  {
+   "section": "certifications",
+   "title": "Certified Meeting Professional",
+   "issuer": "Events Industry Council"
+  }
+ ],
+ "skills": [
+  "Vendor negotiation",
+  "Budgeting",
+  "Guest management",
+  "Canva"
+ ]
+}

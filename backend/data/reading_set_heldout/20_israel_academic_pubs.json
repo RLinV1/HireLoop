@@ -1,0 +1,105 @@
+{
+ "file": "20_israel_academic_pubs.pdf",
+ "layout": "academic_cv",
+ "person": {
+  "name": "Dr. Noa Ben-David",
+  "email": "noa.bendavid@example.com",
+  "phone": "+972 50 555 0166",
+  "location": "Haifa, Israel",
+  "linkedin": null,
+  "github": null,
+  "portfolio": "noabendavid.example.org",
+  "links": [
+   "noabendavid.example.org"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Senior Lecturer",
+   "organization": "Carmel Institute of Technology",
+   "location": "Haifa, Israel",
+   "start": "2021",
+   "end": "present",
+   "bullets": [
+    "Lead a group of 6 doctoral students on water reuse and photocatalysis",
+    "Teach Environmental Chemistry and Process Design"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Visiting Scholar",
+   "organization": "Lakeshore University",
+   "location": "Ann Arbor, MI",
+   "start": "2019",
+   "end": "2019"
+  },
+  {
+   "section": "experience",
+   "title": "Postdoctoral Fellow",
+   "organization": "Carmel Institute of Technology",
+   "location": "Haifa, Israel",
+   "start": "2016",
+   "end": "2019",
+   "bullets": [
+    "Designed a pilot greywater reactor now used on two kibbutzim"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Negev Valley University",
+   "location": "Be'er Sheva, Israel",
+   "degree": "Ph.D.",
+   "field_of_study": "Environmental Engineering",
+   "start": "2012",
+   "end": "2016"
+  },
+  {
+   "section": "education",
+   "title": "Negev Valley University",
+   "location": "Be'er Sheva, Israel",
+   "degree": "M.Sc.",
+   "field_of_study": "Environmental Engineering",
+   "start": "2010",
+   "end": "2012"
+  },
+  {
+   "section": "education",
+   "title": "Galilee College of Science",
+   "location": "Safed, Israel",
+   "degree": "B.Sc.",
+   "field_of_study": "Chemical Engineering",
+   "start": "2007",
+   "end": "2010"
+  },
+  {
+   "section": "awards",
+   "title": "Early Career Research Grant",
+   "organization": "Israel Water Research Fund",
+   "date": "2022"
+  },
+  {
+   "section": "projects",
+   "title": "Ben-David, N., Katz, R. (2021). Photocatalytic removal of pharmaceutical residues from greywater. Water Research Letters, 12(3), 214-229.",
+   "end": "2021"
+  },
+  {
+   "section": "projects",
+   "title": "Ben-David, N. (2019). Scaling a membrane reactor for small communities. Journal of Environmental Process Design, 7(1), 33-48.",
+   "end": "2019"
+  },
+  {
+   "section": "projects",
+   "title": "Katz, R., Ben-David, N., Aziz, M. (2017). Sunlight-driven oxidation of antibiotics in treated wastewater. Chemosphere Reports, 4, 101-112.",
+   "end": "2017"
+  }
+ ],
+ "skills": [
+  "Water treatment",
+  "Photocatalysis",
+  "Grant writing",
+  "Python",
+  "MATLAB",
+  "Teaching"
+ ]
+}

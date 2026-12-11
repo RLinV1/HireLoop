@@ -1,0 +1,72 @@
+{
+ "file": "18_scotland_social_worker_table.docx",
+ "layout": "docx_heading_table",
+ "person": {
+  "name": "Fiona MacLeod",
+  "email": "fiona.macleod@example.com",
+  "phone": "+44 7700 900123",
+  "location": "Glasgow, Scotland",
+  "linkedin": null,
+  "github": null,
+  "portfolio": null,
+  "links": []
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Social Worker, Children and Families",
+   "organization": "Glasgow City Health and Social Care Partnership",
+   "location": "Glasgow, Scotland",
+   "start": "2019-08",
+   "end": "present",
+   "bullets": [
+    "Carry a caseload of 18 children and write court reports",
+    "Lead child protection case conferences with schools, police and health visitors",
+    "Mentor two newly qualified social workers"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Support Worker",
+   "organization": "Cairn Housing Association",
+   "location": "Paisley, Scotland",
+   "start": "2016-06",
+   "end": "2019-07",
+   "bullets": [
+    "Supported 11 young people moving into their first tenancy"
+   ]
+  },
+  {
+   "section": "leadership",
+   "title": "Volunteer Coordinator",
+   "organization": "Strathclyde Students' Union Volunteering Society",
+   "location": "Glasgow, Scotland",
+   "start": "2017-09",
+   "end": "2018-06",
+   "bullets": [
+    "Placed 60 student volunteers with local charities"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Strathclyde",
+   "location": "Glasgow, Scotland",
+   "degree": "BA (Hons)",
+   "field_of_study": "Social Work",
+   "start": "2015-09",
+   "end": "2019-06"
+  },
+  {
+   "section": "certifications",
+   "title": "Registered Social Worker",
+   "issuer": "Scottish Social Services Council"
+  }
+ ],
+ "skills": [
+  "Risk assessment",
+  "Child protection",
+  "Case recording",
+  "Motivational interviewing",
+  "Multi-agency working"
+ ]
+}

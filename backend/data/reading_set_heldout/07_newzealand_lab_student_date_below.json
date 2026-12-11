@@ -1,0 +1,90 @@
+{
+ "file": "07_newzealand_lab_student_date_below.pdf",
+ "layout": "date_below",
+ "person": {
+  "name": "Isla Thompson",
+  "email": "isla.thompson@example.com",
+  "phone": "+64 21 555 0190",
+  "location": "Dunedin, New Zealand",
+  "linkedin": "linkedin.com/in/islathompson-bio",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/islathompson-bio"
+  ]
+ },
+ "entries": [
+  {
+   "section": "education",
+   "title": "University of Otago",
+   "location": "Dunedin, New Zealand",
+   "degree": "B.Sc.",
+   "field_of_study": "Biochemistry",
+   "start": "2021-02",
+   "end": "2024-11",
+   "coursework": [
+    "Molecular Biology",
+    "Enzymology",
+    "Genetics",
+    "Biostatistics"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Summer Research Student",
+   "organization": "Department of Biochemistry, University of Otago",
+   "location": "Dunedin, New Zealand",
+   "start": "2022",
+   "end": "2022",
+   "bullets": [
+    "Purified recombinant proteins with Ni-NTA columns",
+    "Ran SDS-PAGE gels and wrote up results for the lab group meeting"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Laboratory Assistant (Casual)",
+   "organization": "Southern Diagnostics Ltd",
+   "location": "Dunedin, New Zealand",
+   "start": "2023-03",
+   "end": "present",
+   "bullets": [
+    "Prepare buffers and media and log reagent stock",
+    "Process around 60 patient samples a week under supervision"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "Enzyme Kinetics of Lactate Dehydrogenase",
+   "start": "2023-07",
+   "end": "2023-11",
+   "tools": [
+    "HPLC",
+    "SDS-PAGE"
+   ],
+   "bullets": [
+    "Measured Km and Vmax across five pH values",
+    "Presented the poster at the department symposium"
+   ]
+  },
+  {
+   "section": "awards",
+   "title": "Otago Summer Research Scholarship",
+   "organization": "University of Otago",
+   "date": "2022"
+  },
+  {
+   "section": "awards",
+   "title": "Dean's List",
+   "organization": "University of Otago",
+   "date": "2023"
+  }
+ ],
+ "skills": [
+  "PCR",
+  "HPLC",
+  "Western Blot",
+  "R",
+  "Microsoft Excel"
+ ]
+}

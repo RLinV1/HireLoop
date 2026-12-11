@@ -1,0 +1,83 @@
+{
+ "file": "12_egypt_journalist.pdf",
+ "layout": "parens",
+ "person": {
+  "name": "Nour El-Sayed",
+  "email": "nour.elsayed@example.com",
+  "phone": "+20 100 555 0123",
+  "location": "Cairo, Egypt",
+  "linkedin": "linkedin.com/in/nourelsayed",
+  "github": null,
+  "portfolio": "nourelsayed.example.com",
+  "links": [
+   "linkedin.com/in/nourelsayed",
+   "nourelsayed.example.com"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Professional Profile",
+   "bullets": [
+    "Reporter covering economy and energy, with investigative and data-driven stories."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Senior Reporter",
+   "organization": "Cairo Chronicle",
+   "location": "Cairo, Egypt",
+   "start": "2020-01",
+   "end": "present",
+   "bullets": [
+    "Cover economy and energy; 3 front-page features a month",
+    "Led a six-month investigation into fuel subsidy leakage"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Staff Writer",
+   "organization": "Nile Weekly",
+   "location": "Alexandria, Egypt",
+   "start": "2016-09",
+   "end": "2019-12",
+   "bullets": [
+    "Wrote 4 city and business stories a week",
+    "Started the paper's weekly explainer column"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Cairo University",
+   "location": "Giza, Egypt",
+   "degree": "B.A.",
+   "field_of_study": "Mass Communication",
+   "start": "2012-09",
+   "end": "2016-06"
+  },
+  {
+   "section": "awards",
+   "title": "Press Syndicate Award for Investigative Reporting",
+   "organization": "Egyptian Press Syndicate",
+   "date": "2021-12"
+  },
+  {
+   "section": "awards",
+   "title": "Young Journalist Prize",
+   "organization": "Arab Media Forum",
+   "date": "2018"
+  },
+  {
+   "section": "certifications",
+   "title": "Data Journalism Certificate",
+   "issuer": "Google News Initiative"
+  }
+ ],
+ "skills": [
+  "Investigative reporting",
+  "Data journalism",
+  "Arabic",
+  "English",
+  "Interviewing"
+ ]
+}

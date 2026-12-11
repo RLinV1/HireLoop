@@ -516,6 +516,18 @@ its first run: 205/355 fields (57.7%), 35/47 entries, header 57/78. Scores since
 the newest `docs/sessions/` note.
 `make_reading_set`, `make_hard_reading_set`, `make_persona_set` and `make_varied_set`
 build them.
+**Held-out sets measure real accuracy; the four above were tuned against and
+overstate it** (all at 100% while unseen resumes scored about 62%).
+`data/reading_set_heldout/` (20 resumes, `make_heldout_set_a`/`_b`) and
+`data/reading_set_holdout2/` (12, `make_holdout2_set`) were written by agents
+that never read this parser: other careers (nurse, electrician, pharmacist,
+store manager...), other countries, and layouts the others lack. The held-out
+set was tuned against on 2026-12-11 (61.9% to 90.9%); **`reading_set_holdout2`
+was not, and must stay untuned**: score it before and after a change, never
+fix a miss it shows in a way that fits only that resume. When it has been
+tuned against too, make a new blind set (an agent that may not open this
+parser) and say so in the session note.
+
 A key whose `person` gives a place or links is also scored on the **header**
 (`read_header`: email, phone, place, LinkedIn, GitHub, other site), the rules
 alone, since the model never sees it. Run it by hand, never in

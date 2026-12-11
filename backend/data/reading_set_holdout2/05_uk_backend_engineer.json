@@ -1,0 +1,85 @@
+{
+ "file": "05_uk_backend_engineer.pdf",
+ "layout": "numbered",
+ "person": {
+  "name": "Callum Fraser",
+  "email": "callum.fraser@example.com",
+  "phone": "+44 7700 900123",
+  "location": "Edinburgh, UK",
+  "linkedin": "linkedin.com/in/callumfraser",
+  "github": "github.com/cfraser",
+  "portfolio": "callumfraser.example.com",
+  "links": [
+   "linkedin.com/in/callumfraser",
+   "github.com/cfraser",
+   "callumfraser.example.com"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Personal Profile",
+   "bullets": [
+    "Backend engineer with five years building payment APIs in Go and Python."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Backend Engineer",
+   "organization": "Lochside Payments Ltd",
+   "location": "Edinburgh, UK",
+   "start": "2021-09",
+   "end": "present",
+   "bullets": [
+    "Own the card-authorisation service handling 2 million requests a day",
+    "Cut p99 latency from 480 ms to 190 ms by batching database writes"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Junior Software Developer",
+   "organization": "Thistle Insurance",
+   "location": "Glasgow, UK",
+   "start": "2019-07",
+   "end": "2021-08",
+   "bullets": [
+    "Built quote endpoints in Django used by 3 sales teams",
+    "Wrote the integration tests that now gate every release"
+   ]
+  },
+  {
+   "section": "projects",
+   "title": "pgqueue",
+   "tools": [
+    "Go",
+    "PostgreSQL"
+   ],
+   "link": "github.com/cfraser/pgqueue",
+   "bullets": [
+    "Open-source job queue backed by Postgres, with 400 GitHub stars"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "University of Glasgow",
+   "location": "Glasgow, UK",
+   "degree": "BSc (Hons)",
+   "field_of_study": "Computer Science",
+   "start": "2015-09",
+   "end": "2019-06"
+  },
+  {
+   "section": "certifications",
+   "title": "AWS Certified Developer - Associate",
+   "issuer": "Amazon Web Services"
+  }
+ ],
+ "skills": [
+  "Go",
+  "Python",
+  "PostgreSQL",
+  "Docker",
+  "Kubernetes",
+  "AWS"
+ ]
+}

@@ -1,0 +1,86 @@
+{
+ "file": "09_chile_barista_store_lead.pdf",
+ "layout": "icons",
+ "person": {
+  "name": "Camila Rojas",
+  "email": "camila.rojas@example.com",
+  "phone": "+56 9 5550 1234",
+  "location": "Santiago, Chile",
+  "linkedin": "linkedin.com/in/camilarojas",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/camilarojas"
+  ]
+ },
+ "entries": [
+  {
+   "section": "custom",
+   "title": "Profile",
+   "bullets": [
+    "Barista who became a store lead, good with busy mornings, new hires and tight stock counts."
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Store Lead",
+   "organization": "Café Alameda",
+   "location": "Santiago, Chile",
+   "start": "2023",
+   "end": "present",
+   "bullets": [
+    "Schedule a team of 9 baristas across two shifts",
+    "Cut milk and pastry waste by 20% with daily counts"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Barista",
+   "organization": "Café Alameda",
+   "location": "Santiago, Chile",
+   "start": "2021",
+   "end": "2023",
+   "bullets": [
+    "Served about 250 customers a day at the morning rush",
+    "Trained 6 new baristas on the espresso machine"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Barista",
+   "organization": "Tostaduría Andes",
+   "location": "Valparaíso, Chile",
+   "start": "2019-03",
+   "end": "2021-01",
+   "bullets": [
+    "Prepared filter and espresso drinks for a specialty roastery"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Universidad de Valparaíso",
+   "location": "Valparaíso, Chile",
+   "degree": "Technical Degree",
+   "field_of_study": "Business Administration",
+   "start": "2017",
+   "end": "2019"
+  },
+  {
+   "section": "certifications",
+   "title": "Barista Foundation",
+   "issuer": "Specialty Coffee Association"
+  },
+  {
+   "section": "awards",
+   "title": "Regional Latte Art Champion",
+   "organization": "Café Fest Chile",
+   "date": "2022"
+  }
+ ],
+ "skills": [
+  "Espresso",
+  "Inventory counts",
+  "Team scheduling",
+  "Customer service"
+ ]
+}

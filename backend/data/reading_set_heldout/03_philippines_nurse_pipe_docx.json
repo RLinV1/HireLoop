@@ -1,0 +1,65 @@
+{
+ "file": "03_philippines_nurse_pipe_docx.docx",
+ "layout": "docx_pipe",
+ "person": {
+  "name": "Maria Cristina Santos",
+  "email": "mc.santos@example.com",
+  "phone": "+63 917 555 0183",
+  "location": "Quezon City, Philippines",
+  "linkedin": "linkedin.com/in/mcsantos-rn",
+  "github": null,
+  "portfolio": null,
+  "links": [
+   "linkedin.com/in/mcsantos-rn"
+  ]
+ },
+ "entries": [
+  {
+   "section": "experience",
+   "title": "Staff Nurse (Medical-Surgical Ward)",
+   "organization": "Bayanihan General Hospital",
+   "start": "2019-03",
+   "end": "present",
+   "bullets": [
+    "Care for 8 to 10 post-operative patients per shift",
+    "Give IV medications and monitor vital signs and drains",
+    "Precept new nurses during their first 12 weeks"
+   ]
+  },
+  {
+   "section": "experience",
+   "title": "Staff Nurse",
+   "organization": "Laguna Community Hospital",
+   "start": "2016-06",
+   "end": "2019-02",
+   "bullets": [
+    "Worked rotating shifts in the emergency room",
+    "Triaged an average of 40 patients a night"
+   ]
+  },
+  {
+   "section": "education",
+   "title": "Far Eastern Metro University",
+   "degree": "Bachelor of Science",
+   "field_of_study": "Nursing",
+   "start": "2012-06",
+   "end": "2016-03"
+  },
+  {
+   "section": "certifications",
+   "title": "Registered Nurse (RN) License",
+   "issuer": "Professional Regulation Commission"
+  },
+  {
+   "section": "certifications",
+   "title": "Basic Life Support (BLS)",
+   "issuer": "American Heart Association"
+  }
+ ],
+ "skills": [
+  "Patient Assessment",
+  "IV Therapy",
+  "Wound Care",
+  "Electronic Medical Records"
+ ]
+}

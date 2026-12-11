@@ -926,3 +926,41 @@ def test_a_projects_year_alone_and_bare_link_line():
     assert _bullet_count(planner.description) == 2
     assert parsed.others[0].lines == [
         "Computer science student who likes building tools people use every day, looking for a summer 2027 software internship."]
+
+
+# --- Held-out set, 2026-12-11: rules found on resumes the parser was never tuned on
+
+
+def test_uneven_letter_spaced_heading_is_read():
+    assert resume_parser.section_of("P ROFESSIONAL  BA C K G R O U N D") == "experience"
+    assert resume_parser.section_of("T ECHNICAL SK I L L S") == "skills"
+    assert resume_parser.section_of("A CADEMIC  Q UALIFICATIONS") == "education"
+    # a name in capitals is no heading
+    assert resume_parser.section_of("HARUT  O NAKAMURA") is None
+
+
+def test_dash_and_arrow_bullets_are_bullets():
+    text = resume_parser._clean_text("– Run a warehouse\n> Grew revenue 31%\n– Present")
+    assert text.splitlines() == ["• Run a warehouse", "• Grew revenue 31%", "– Present"]
+
+
+def test_issuer_in_brackets_but_not_initials():
+    assert resume_parser._comma_issuer("TOEIC (ETS)") == ("TOEIC", "ETS")
+    pmp = "Project Management Professional (PMP)"
+    assert resume_parser._comma_issuer(pmp) == (pmp, None)
+    long = "Registered Engineer, Council for the Regulation of Engineering in Nigeria"
+    assert resume_parser._comma_issuer(long)[1] == "Council for the Regulation of Engineering in Nigeria"
+
+
+def test_city_states_and_known_cities_are_places():
+    assert resume_parser._extract_location("Tuas Port Services, Singapore") == ("Singapore", "Tuas Port Services")
+    assert resume_parser._extract_location("Desert Rose Studio, Abu Dhabi, UAE") == ("Abu Dhabi, UAE", "Desert Rose Studio")
+    assert resume_parser._extract_location("Van Dijk Warenhuis, Rotterdam") == ("Rotterdam", "Van Dijk Warenhuis")
+    # after a role, a city's name is the team's
+    assert resume_parser._extract_location("Software Engineer, Mobile")[0] is None
+
+
+def test_year_first_and_since_dates():
+    text = resume_parser._clean_text("Data Analyst  2021/04 - 2023/03\nStore Manager  since 2021")
+    assert "Apr 2021 - Mar 2023" in text
+    assert "2021 – Present" in text
