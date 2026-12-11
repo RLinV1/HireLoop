@@ -56,3 +56,27 @@
   model with the user's own Tailor and cover letters and slows them on a
   CPU-only machine. Consider pausing it while a user request runs.
 - Real Claude Desktop with the MCP server is still untried.
+
+## Later the same day: a short, narrated cut
+
+Raymond watched the first video and asked for narration, muted by default
+on the home page, a much shorter cut, no raw HTML form, and the extension on
+a real posting recorded on his computer.
+
+- `demo.mjs` rewritten: setup and model waits are recorded but cut (about
+  85 s left); every caption is also spoken by a local Kokoro voice
+  (`demo-tts.py`, optional) and holds for its line; the audio is placed by
+  the cut's timeline. Lines live in `LINES`.
+- Practice pages with their own styling, a made-up company and an on-screen
+  "practice page" note: `test/fixtures/demo-application.html`,
+  `demo-create-account.html` (same markup as the test fixtures).
+- Home page: the video autoplays muted and loops; the tag is written as
+  plain HTML because React leaves `muted` out of server HTML.
+- `live.mjs` takes `RECORD=<file.webm>` to film a fill on a real posting
+  (via `launch(..., { video })` in `harness.mjs`). Run on Raymond's machine
+  for the Quora posting on Ashby he chose.
+
+Seen: Tailor on qwen3.5:4b kept 0 changes in all four runs (`propose` drops
+or the model returns none); worth its own look. The API logs a missing
+`/app/autofiller_extension/fill-engine` rules table at start-up: a WorkIt
+leftover path that HireLoop never ships (clean-room rule); worth removing.

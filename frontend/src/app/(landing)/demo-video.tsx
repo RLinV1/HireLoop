@@ -3,15 +3,28 @@ import { cn } from "@/lib/cn";
 import { CONTAINER, TYPE } from "./layout-parts";
 
 /**
- * "See HireLoop work": the recorded walk through the app, under the hero.
- * The video is made by `extension/test/browser/demo.mjs` against a real
- * local stack (sign-up, resume reading, Jobs page, ATS score, tailoring
- * and a cover letter on a local model, the extension filling a mock
- * application and stopping before Submit) and saved as
- * `public/demo/hireloop-demo.mp4` with its first frame as the poster
- * (`frontend/docs/demo-video.md` says how to record it again). It is a
- * plain file served by the app itself: nothing loads from another host,
- * and `preload="none"` keeps the page light until a visitor presses play.
+ * The video's tag as plain HTML. React leaves `muted` out of server HTML
+ * (it sets only the property, after hydration), and a browser decides on
+ * autoplay from the attribute, so the tag is written out here to make the
+ * video start muted, as the user asked (2026-12-11). The controls unmute it.
+ */
+const VIDEO_HTML = [
+  '<video class="block h-full w-full" autoplay muted loop playsinline controls preload="metadata"',
+  ' poster="/demo/hireloop-demo-poster.jpg" aria-label="HireLoop demo video, with captions">',
+  '<source src="/demo/hireloop-demo.mp4" type="video/mp4">',
+  '<a href="/demo/hireloop-demo.mp4">Download the HireLoop demo video</a>',
+  "</video>",
+].join("");
+
+/**
+ * "See HireLoop work": the narrated demo, under the hero. Made by
+ * `extension/test/browser/demo.mjs` on a real local stack (resume reading,
+ * the Jobs page, the ATS score, Tailor and a cover letter on a local model,
+ * the extension filling an application and stopping before Submit) and
+ * saved as `public/demo/hireloop-demo.mp4` with a poster frame
+ * (`frontend/docs/demo-video.md` says how to record it again). It plays
+ * muted, looping, with its captions burned in, so it reads without sound.
+ * A plain file the app serves itself: nothing loads from another host.
  */
 export function DemoVideo() {
   return (
@@ -21,19 +34,13 @@ export function DemoVideo() {
           See HireLoop work
         </h2>
         <p className={cn(TYPE.lead, "text-ink-muted mx-auto mt-4 max-w-2xl")}>
-          About four minutes on a real local install: read a resume, score it for a job, tailor it, write
+          A minute and a half on a real install: read a resume, score it for a job, tailor it, write
           a cover letter, then let the extension fill an application and stop before Submit.
         </p>
-        <video
-          className="border-border mx-auto mt-10 aspect-[16/10] w-full max-w-5xl rounded-2xl border bg-black shadow-[var(--mk-shadow-float)]"
-          controls
-          playsInline
-          preload="none"
-          poster="/demo/hireloop-demo-poster.jpg"
-        >
-          <source src="/demo/hireloop-demo.mp4" type="video/mp4" />
-          <a href="/demo/hireloop-demo.mp4">Download the HireLoop demo video</a>
-        </video>
+        <div
+          className="border-border mx-auto mt-10 aspect-[16/10] w-full max-w-5xl overflow-hidden rounded-2xl border bg-black shadow-[var(--mk-shadow-float)]"
+          dangerouslySetInnerHTML={{ __html: VIDEO_HTML }}
+        />
       </div>
     </section>
   );
