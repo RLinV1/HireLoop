@@ -1,0 +1,64 @@
+# Releases
+
+HireLoop has one version number for the whole app: the web app, the API and
+the Chrome extension ship together. It follows semantic versioning
+(`MAJOR.MINOR.PATCH`) and is set from commit titles by
+[Release Please](https://github.com/googleapis/release-please), which runs
+in GitHub Actions. Nothing here runs inside the HireLoop stack.
+
+## How a release happens
+
+1. Every pull request is squash-merged with a Conventional Commit title
+   (`feat(extension): ...`, `fix(parser): ...`).
+2. On each push to `main`, `.github/workflows/release.yml` updates one open
+   pull request titled `chore: release X.Y.Z`. It raises the version and adds
+   the new `CHANGELOG.md` entry, grouped as Features, Fixes, Speed and Reverts.
+   `docs`, `test`, `refactor` and `chore` commits are left out of the
+   changelog.
+3. Merging that pull request tags `vX.Y.Z`, makes the GitHub Release with the
+   same notes, and attaches `hireloop-extension-X.Y.Z.zip`.
+
+## How the number moves
+
+While the version is below 1.0.0:
+
+| Commit                                  | Bump                   |
+| --------------------------------------- | ---------------------- |
+| `fix:`, `perf:`                         | patch, 0.2.0 → 0.2.1   |
+| `feat:`                                 | minor, 0.2.1 → 0.3.0   |
+| `feat!:` or a `BREAKING CHANGE:` footer | minor too, until 1.0.0 |
+
+From 1.0.0 on, a breaking change raises the major number. To force a version,
+put `Release-As: 1.0.0` in a commit body.
+
+## Where the version lives
+
+`.release-please-manifest.json` holds the current version. Release Please
+writes the same number into `package.json`, `frontend/package.json`,
+`frontend/package-lock.json`, `extension/package.json`,
+`extension/package-lock.json` and `extension/manifest.json` (the list is
+`extra-files` in `release-please-config.json`). Never edit these by hand.
+`.github/workflows/versions.yml` runs `.github/scripts/check-version.mjs` on
+every pull request and fails if any of them disagree. A new file that carries
+the version goes into `extra-files` and that script.
+
+The Python packages (`backend/`, `scout/`, `scraper/`) keep `0.1.0`: they are
+internal, and bumping them would also change `backend/uv.lock`.
+
+## One-time setup on GitHub
+
+Release Please opens its pull request with the workflow's own token. In the
+repository's Settings > Actions > General > Workflow permissions, choose
+"Read and write permissions" and tick "Allow GitHub Actions to create and
+approve pull requests". Without it the Release workflow fails with
+"GitHub Actions is not permitted to create or approve pull requests".
+
+A pull request opened by that token does not start other workflows, so the
+release pull request shows no OpenSpec or Versions check. It needs no
+OpenSpec change: its changelog entry is the record.
+
+## First release
+
+Version 0.1.0 is everything built before numbered releases (summed up by hand
+in `CHANGELOG.md`). `bootstrap-sha` in the config makes Release Please start
+counting after that point; it matters only until the first tag exists.

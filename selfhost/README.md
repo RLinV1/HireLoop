@@ -290,11 +290,19 @@ it, `--rotate-jwt` included.
 
 ## Upgrading
 
+HireLoop has numbered releases (`v0.2.0`, ...). Each one is listed on the
+repository's Releases page with what changed, and in `CHANGELOG.md`. To move to
+the newest release:
+
 ```sh
 # back up first
-git pull
+git fetch --tags
+git checkout "$(git describe --tags --abbrev=0 origin/main)"   # or: git pull, for main
 docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
+
+Each release also attaches the Chrome extension zip
+(`hireloop-extension-<version>.zip`); load the new one from the same release.
 
 `migrate` applies new database migrations before the new API starts. Supabase
 image versions are pinned in `docker-compose.yml` and change only with the

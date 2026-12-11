@@ -260,8 +260,10 @@ Every field to paste (listing text, single purpose, permission reasons, data
 use, reviewer test steps) is in `store/LISTING.md`. The graphics are in
 `store/assets/`, rebuilt by `node extension/store/make-assets.mjs`
 (`store/README.md`). The privacy policy is `PRIVACY.md`; the listing links to
-it on GitHub. A new release raises `version` in `manifest.json` and
-`package.json` together, or the package script stops.
+it on GitHub. Never edit `version` by hand: Release Please raises it in `manifest.json`,
+`package.json` and `package-lock.json` with the rest of HireLoop, and each
+GitHub Release attaches the zip (`docs/releases.md`). The package script stops
+if `manifest.json` and `package.json` disagree.
 
 Keep the permissions as they are: `activeTab`, `scripting` and `storage`,
 plus the optional host permission asked for one server address at run time.
