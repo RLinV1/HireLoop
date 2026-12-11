@@ -61,3 +61,9 @@ Workday was untested because this sandbox can't reach Workday sites.
 The first stack start on Raymond's Windows PC failed: the `extra_ca` build
 secret defaulted to `/dev/null`, which Windows doesn't have ("failed to stat
 /dev/null"). It now defaults to the empty `selfhost/no-extra-ca.pem`.
+Two more Windows failures on the same start, fixed in PR 24: api, jobs and
+migrate built one image tag at once and collided ("image hireloop-api:local
+already exists"), so only migrate builds it now (api and jobs have
+`pull_policy: never`); and the storage healthcheck's `localhost` resolved to
+IPv6 `::1` while storage listens on IPv4, so every container healthcheck
+calls `127.0.0.1`.
