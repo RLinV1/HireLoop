@@ -4,6 +4,23 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.2.0](https://github.com/RLinV1/HireLoop/compare/v0.1.0...v0.2.0) (2026-12-11)
+
+
+### Features
+
+* **ai:** pick the resume reading model, and say whether AI or the rules read it ([#32](https://github.com/RLinV1/HireLoop/issues/32)) ([22b2328](https://github.com/RLinV1/HireLoop/commit/22b23283335099d405192179206e7c945ff0fdf3))
+* **jobs:** add software postings from Simplify's and Jobright's public lists ([#31](https://github.com/RLinV1/HireLoop/issues/31)) ([4d791fb](https://github.com/RLinV1/HireLoop/commit/4d791fbb2cb428be370a3810c6f08439ec48f323))
+* **release:** numbered releases with a changelog ([#34](https://github.com/RLinV1/HireLoop/issues/34)) ([c35d3af](https://github.com/RLinV1/HireLoop/commit/c35d3af6c2f22bec411d62fb35b1cc41874f9cce))
+* **release:** release every update as its own version ([#39](https://github.com/RLinV1/HireLoop/issues/39)) ([5860379](https://github.com/RLinV1/HireLoop/commit/5860379fea0136b6a686fd307a985773b15f5e31))
+* **release:** show the version and say when an update is out ([#35](https://github.com/RLinV1/HireLoop/issues/35)) ([fca6ee7](https://github.com/RLinV1/HireLoop/commit/fca6ee7bf41d3594a3a18846bab71b527d076547))
+
+
+### Fixes
+
+* **extension:** match self-identification answers to option fields only ([#33](https://github.com/RLinV1/HireLoop/issues/33)) ([2ee6428](https://github.com/RLinV1/HireLoop/commit/2ee6428b8ab6d322e887699119646ebed13a3b1f))
+* **release:** read the release pull request with jq ([#40](https://github.com/RLinV1/HireLoop/issues/40)) ([57affe9](https://github.com/RLinV1/HireLoop/commit/57affe9bfed341584cd8d575fcb19a212b585ee2))
+
 ## 0.1.0 (2026-12-11)
 
 The first HireLoop version, before releases were numbered: the Jobs page with
