@@ -4,6 +4,14 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.11.0](https://github.com/RLinV1/HireLoop/compare/v0.10.1...v0.11.0) (2026-12-12)
+
+
+### Features
+
+* **landing:** job sites as a scrolling bar and placeholder reviews on /demo ([#75](https://github.com/RLinV1/HireLoop/issues/75)) ([47ec59e](https://github.com/RLinV1/HireLoop/commit/47ec59e77aedaba3522073e551cbf70aa2b3f91e))
+* **profile:** open the answer sections collapsed ([#76](https://github.com/RLinV1/HireLoop/issues/76)) ([e24dde4](https://github.com/RLinV1/HireLoop/commit/e24dde47b30263593afd2a5ef136d7826510fdc5))
+
 ## [0.10.1](https://github.com/RLinV1/HireLoop/compare/v0.10.0...v0.10.1) (2026-12-12)
 
 
