@@ -9,12 +9,12 @@ import { useToast } from "@/components/ui/toast";
 import { type AutofillAnswers, type ProfileQuestion } from "@/lib/autofill-answers";
 import { saveAutofillAnswers } from "@/lib/autofill-answers-actions";
 
-import { FIELD_GRID, FIELD_LABEL } from "../../profile/field-styles";
-import { SectionAction } from "../../profile/section-action";
-import { useUnsavedChanges } from "../../settings/unsaved-changes";
-import { AnsweredCount } from "./answered-count";
-import { INFO_CARD, InfoCardHead } from "./card-head";
-import { SaveRow } from "./save-row";
+import { FIELD_GRID, FIELD_LABEL } from "./field-styles";
+import { SectionAction } from "./section-action";
+import { useUnsavedChanges } from "../settings/unsaved-changes";
+import { AnsweredCount } from "../auto-apply/info/answered-count";
+import { INFO_CARD, InfoCardHead } from "../auto-apply/info/card-head";
+import { SaveRow } from "../auto-apply/info/save-row";
 
 /** The picker's value for an unanswered question: Base UI's Select shows its
  *  placeholder for "", and clearing an answer needs an item to pick. */
@@ -45,7 +45,7 @@ const UNANSWERED = "unanswered";
  * SAVE IS A BUTTON, NEVER EACH PICK. These answers go into real
  * applications (visa sponsorship, authorization to work), and an open
  * picker can change on a stray click: nothing is kept until Save. Unsaved
- * answers hold a leave guard (./unsaved.tsx).
+ * answers hold a leave guard (../auto-apply/info/unsaved.tsx).
  *
  * `concealed` KEEPS THE FORM CLOSED UNTIL SHOW (KAN-550), the one card that
  * does not open with its page: the card says how many are answered, as
@@ -125,7 +125,7 @@ export function ApplicationQuestions({
       id={`section-${id}`}
       aria-labelledby={id}
       // Read by the leave guard, which opens the part that holds the
-      // changes it asks about (./unsaved.tsx).
+      // changes it asks about (../auto-apply/info/unsaved.tsx).
       data-unsaved={isChanged || undefined}
       className={INFO_CARD}
     >

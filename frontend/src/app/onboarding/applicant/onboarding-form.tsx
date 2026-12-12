@@ -126,7 +126,7 @@ import {
  * AUTHORIZATION asks the two questions forms ask first; CONTACT the home
  * location and the links (./contact-fields). Never the voluntary
  * self-identification (KAN-387), nor, since 2026-11-16, Citizenship and
- * Visa Status, Security Clearance or Availability: Application Info asks
+ * Visa Status, Security Clearance or Availability: My Profile asks
  * them all.
  *
  * CONTACT'S FIND JOBS SAVES EVERYTHING, THEN OPENS THE JOBS PAGE: the
@@ -202,7 +202,7 @@ const QUESTIONS: Record<Page, { title: string; line: string }> = {
   },
   Authorization: {
     title: "Can you work in the U.S.?",
-    line: "Applications ask this first. You can change it later in Application Info.",
+    line: "Applications ask this first. You can change it later on your Profile.",
   },
   Sponsorship: {
     title: "Will you need visa sponsorship?",

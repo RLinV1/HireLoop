@@ -35,17 +35,28 @@ import { INFO_ROOT, partHref, partOf, type InfoPartKey } from "./sections";
  * the first part that has opens before the bar asks. Closing the tab or a reload gets the browser's own warning. Not
  * caught, as in Settings: the browser's Back, and a move a button makes
  * with no link.
+ *
+ * MY PROFILE USES IT TOO (2026-12-12), with `root="/profile"`, for its
+ * application answer cards. A page with no parts scrolls the first card
+ * with changes into view instead of opening a part.
  */
-export function InfoUnsaved({ children }: { children: ReactNode }) {
+export function InfoUnsaved({
+  root = INFO_ROOT,
+  children,
+}: {
+  /** The page's path: a link under it is not a way out. */
+  root?: string;
+  children: ReactNode;
+}) {
   return (
     <UnsavedChangesProvider>
-      <LinkGuard />
+      <LinkGuard root={root} />
       {children}
     </UnsavedChangesProvider>
   );
 }
 
-function LinkGuard() {
+function LinkGuard({ root }: { root: string }) {
   const router = useRouter();
   const guard = useLeaveGuard();
   const hasUnsaved = useHasUnsaved();
@@ -57,7 +68,7 @@ function LinkGuard() {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
       if (!link || link.target === "_blank" || link.origin !== window.location.origin) return;
-      const inside = link.pathname === INFO_ROOT || link.pathname.startsWith(`${INFO_ROOT}/`);
+      const inside = link.pathname === root || link.pathname.startsWith(`${root}/`);
       if (inside || !hasUnsaved()) return;
       event.preventDefault();
       event.stopPropagation();
@@ -68,15 +79,21 @@ function LinkGuard() {
     // Capture: ahead of the link's own handler, which would navigate.
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [router, guard, hasUnsaved]);
+  }, [root, router, guard, hasUnsaved]);
 
   return null;
 }
 
 /** Opens the first part that holds unsaved changes, unless the open part
- *  holds some: the menu's own move, in place (./info-nav.tsx). */
+ *  holds some: the menu's own move, in place (./info-nav.tsx). On a page
+ *  with no parts (My Profile), scrolls the first such card into view. */
 function showUnsaved() {
-  const parts = [...document.querySelectorAll<HTMLElement>("[data-unsaved]")]
+  const forms = [...document.querySelectorAll<HTMLElement>("[data-unsaved]")];
+  if (forms.length > 0 && !forms[0].closest("[data-info-part]")) {
+    forms[0].scrollIntoView({ block: "start", behavior: "smooth" });
+    return;
+  }
+  const parts = forms
     .map((form) => form.closest<HTMLElement>("[data-info-part]")?.dataset.infoPart)
     .filter((part): part is InfoPartKey => part != null);
   const open = partOf(window.location.pathname);
