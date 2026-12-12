@@ -101,7 +101,10 @@ class PageScoreRequest(BaseModel):
 
 
 class HelperData(BaseModel):
-    """GET /autofill/me: what the signed-in student saved, in one read."""
+    """GET /autofill/me: what the signed-in student saved, in one read, as
+    the resume the form gets shows it: its header's name and contact details
+    over the profile's, and its own entries and skills. Everything the resume
+    does not show (Application answers, EEO, other links) is the profile's."""
 
     applicant_id: uuid.UUID
     profile: ApplicantProfileResponse
@@ -109,6 +112,12 @@ class HelperData(BaseModel):
     bank: BankResponse
     resume: HelperResume | None
     web_url: str
+    # The profile fields the resume's header replaced (docs/extension-resume.md,
+    # "Filling from the resume"): "name", "email", "phone", "location",
+    # "linkedin_url", "github_url", "portfolio_url". `bank_from_resume`: the
+    # bank is that resume's entries and skills, not every one saved.
+    from_resume: list[str] = []
+    bank_from_resume: bool = False
 
 
 class DraftRequest(BaseModel):

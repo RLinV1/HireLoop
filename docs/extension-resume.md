@@ -48,9 +48,39 @@ page's title and visible text are used. An application form usually holds no
 description, so the panel then says so instead of scoring keywords: open
 the posting page and press Fill there, or save the job in HireLoop.
 
+## Filling from the resume
+
+`GET /autofill/me?page_url=&resume_kind=&resume_id=` answers the
+applicant's data as the resume the form gets shows it (the named one when it
+is theirs, else the pick above). Raymond asked for this on 2026-12-12: the
+fill should match the starred resume, not what was typed in HireLoop.
+
+- **An upload's header wins.** `services/resume_contact.read_contact` reads
+  the lines above the first section heading (at most 8): the name (a
+  2-4 word line, no digits or "@", title-cased when all caps), email, phone,
+  a "City, ST" place, LinkedIn, GitHub and one other website. Each one it
+  finds replaces the profile's; the rest stay the profile's. `from_resume`
+  lists what was replaced.
+- **A built resume keeps the profile's details**, because its header prints
+  the profile's.
+- **The bank is that resume's** (`bank_for_resume`): an upload's own entries
+  and skills (ADR 0004), or the entries and skills a built resume shows, in
+  its order. A resume with no entries keeps the whole bank, so job and school
+  fields never go empty only because of the pick. `bank_from_resume` says
+  which.
+- **Application answers are always the profile's**: work authorization,
+  sponsorship, EEO, address, how you heard.
+
+The service worker asks for the tab's resume and page and caches one copy by
+that key. A switch in the panel blanks every text field the old resume
+filled that nobody has changed, then fills again. Workday's repeated
+job and school panels already added are not redone.
+
 ## Still open
 
 - When no posting matches, the score could reuse a description the
   extension saw on the posting page earlier in the same tab.
+- A header laid out in two columns or as an image can give no name; the
+  profile's is used then.
 - Matching is by address only; a company's own careers page that embeds
   another hiring system's form matches nothing.

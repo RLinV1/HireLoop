@@ -57,7 +57,16 @@ const api = http.createServer((req, res) => {
       res.writeHead(204);
       return res.end();
     }
-    if (req.url === "/autofill/me") return json(res, 200, data);
+    if (req.url === "/autofill/me" || req.url.startsWith("/autofill/me?")) {
+      // As the server answers for the resume the form gets: the switched-to
+      // one's own header details (docs/extension-resume.md).
+      if (req.url.includes(`resume_id=${OTHER_RESUME}`)) {
+        Object.assign(data.profile, { full_name: "Sam Q Seeker", first_name: "Samuel", last_name: "Seeker", contact_email: "samuel@resume.dev" });
+        data.resume = { id: OTHER_RESUME, kind: "built", filename: "Data Resume.pdf", is_default: false };
+        data.from_resume = ["name", "email"];
+      }
+      return json(res, 200, data);
+    }
     if (req.url === `/autofill/resumes/uploaded/${data.resume.id}/file` || req.url === `/autofill/resumes/built/${OTHER_RESUME}/file`) {
       res.writeHead(200, { "Content-Type": "application/pdf" });
       return res.end(PDF);
@@ -218,10 +227,18 @@ try {
     const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
     await worker.evaluate(([id, other]) => self.handle({ type: "chooseResume", choice: { kind: "built", id: other, name: "Data Resume" } }, { id: chrome.runtime.id, url: "http://127.0.0.1/x", tab: { id } }), [tabId, OTHER_RESUME]);
     await page.$eval("#resume", (el) => { el.value = ""; });
+    // The applicant's switch blanks what the old resume gave; here by hand.
+    await page.$eval("#first_name", (el) => { el.value = ""; });
+    await page.$eval("#email", (el) => { el.value = ""; });
     await worker.evaluate((id) => self.inject(id), tabId);
     await page.waitForTimeout(800);
     const name = await page.$eval("#resume", (el) => (el.files.length ? el.files[0].name : null));
     assert.equal(name, "Data Resume.pdf");
+    assert.equal(await page.$eval("#first_name", (el) => el.value), "Samuel", "the fill follows the switched-to resume");
+    assert.equal(await page.$eval("#email", (el) => el.value), "samuel@resume.dev");
+    const me = seen.filter((x) => x.url.startsWith("/autofill/me?")).at(-1);
+    assert.match(me.url, new RegExp(`resume_kind=built&resume_id=${OTHER_RESUME}`));
+    assert.match(me.url, /page_url=http%3A%2F%2F127\.0\.0\.1/);
   });
 
   await check("workday-like step: listbox picked, next step left to the applicant", async () => {
