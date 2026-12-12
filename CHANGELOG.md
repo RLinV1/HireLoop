@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.10.0](https://github.com/RLinV1/HireLoop/compare/v0.9.0...v0.10.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** open HireLoop in Chrome's side panel with a polished review ([#71](https://github.com/RLinV1/HireLoop/issues/71)) ([73dad36](https://github.com/RLinV1/HireLoop/commit/73dad367af8bb36abe091783e8348a54d11b634e))
+
 ## [0.9.0](https://github.com/RLinV1/HireLoop/compare/v0.8.1...v0.9.0) (2026-12-12)
 
 
