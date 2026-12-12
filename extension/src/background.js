@@ -2,10 +2,10 @@
 // and only to the self-hosted server the applicant configured. It keeps the
 // sign-in tokens, answers the popup and the on-demand content script, and
 // injects the filler into the active tab when asked (toolbar or shortcut).
-/* global importScripts, jfhServer */
+/* global importScripts, jfhServer, __jfh */
 "use strict";
 
-importScripts("shared/server.js");
+importScripts("shared/server.js", "content/submitted.js");
 
 const CONTENT_FILES = [
   "src/content/text.js",
@@ -18,6 +18,7 @@ const CONTENT_FILES = [
   "src/content/account.js",
   "src/content/workday.js",
   "src/shared/ats.js",
+  "src/content/submitted.js",
   "src/content/panel.js",
   "src/content/main.js",
 ];
@@ -355,6 +356,104 @@ async function coverLetterFile(message) {
   return { type, base64: toBase64(await res.arrayBuffer()) };
 }
 
+// --- Auto-track (openspec/specs/extension-autofill) ---
+// The applicant's own Submit, seen by the content script, leaves a pending
+// note for its tab. When the page then says the application went in (the
+// content script sees it, or this worker reads the page the tab moved to),
+// the job goes on their tracker as Applied, once. Never presses anything.
+const PENDING_MS = 10 * 60 * 1000;
+
+/** Auto-track is on unless the applicant turned it off in the popup. */
+async function autoTrackOn() {
+  const { autoTrack } = await local.get("autoTrack");
+  return autoTrack !== false;
+}
+
+async function pendingSubmits() {
+  const { pendingSubmits: all = {} } = await session.get("pendingSubmits");
+  const now = Date.now();
+  for (const [tab, p] of Object.entries(all)) if (!p || now - p.at > PENDING_MS) delete all[tab];
+  return all;
+}
+
+async function setPending(tabId, value) {
+  const all = await pendingSubmits();
+  if (value) all[tabId] = value;
+  else delete all[tabId];
+  await session.set({ pendingSubmits: all });
+}
+
+/** The job a content script names, at the address Chrome gives for its frame. */
+function submittedJob(message, sender) {
+  if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+  const job = message.job || {};
+  return __jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || "");
+}
+
+/** Adds the job to the tracker and marks it applied; the server keeps one per link. */
+async function trackApplied(job) {
+  const added = await api("/jobs/added-by-link", {
+    method: "POST",
+    body: { url: job.url, company: job.company, title: job.title, track_only: true },
+  });
+  return api(`/jobs/${added.job_id}/applied`, { method: "POST" });
+}
+
+function badge(tabId, text, title) {
+  chrome.action.setBadgeText({ tabId, text }).catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: text === "!" ? "#b42318" : "#6d3fd8" }).catch(() => {});
+  chrome.action.setTitle({ tabId, title }).catch(() => {});
+}
+
+/** One submit, tracked once: the first sign that it went in wins. */
+async function confirmSubmit(tabId, fallback) {
+  const pending = (await pendingSubmits())[tabId];
+  const job = (pending && pending.job) || fallback;
+  if (!job) return false;
+  await setPending(tabId, null);
+  // The page and this worker can both see one confirmation: count it once.
+  const { trackedLinks = {} } = await session.get("trackedLinks");
+  const now = Date.now();
+  for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
+  if (trackedLinks[job.url]) return false;
+  trackedLinks[job.url] = now;
+  await session.set({ trackedLinks });
+  if (!(await autoTrackOn())) return false;
+  try {
+    await trackApplied(job);
+    badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
+    return true;
+  } catch (err) {
+    delete trackedLinks[job.url];
+    await session.set({ trackedLinks });
+    badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
+    return false;
+  }
+}
+
+/** Reads the tab (each frame Chrome still lets this extension in) for a
+ *  confirmation, after a full-page submit took the content script away. */
+async function checkTab(tabId) {
+  if (!(await pendingSubmits())[tabId]) return;
+  let frames;
+  try {
+    frames = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => ({ url: location.href, text: ((document.body && document.body.innerText) || "").slice(0, 20000) }),
+    });
+  } catch {
+    return; // The tab left the site, or Chrome no longer lets the extension in.
+  }
+  if (frames.some((f) => f.result && __jfh.submitted.isConfirmation(f.result))) await confirmSubmit(tabId, null);
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === "complete") checkTab(tabId).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  setPending(tabId, null).catch(() => {});
+});
+
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requestPath(id) {
@@ -519,6 +618,15 @@ async function handle(message, sender) {
         },
       });
     }
+    case "submitAttempt": {
+      const job = submittedJob(message, sender);
+      await setPending(sender.tab.id, { job, at: Date.now() });
+      // A form in a frame can move on without the tab loading again.
+      for (const ms of [5000, 15000]) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
+      return true;
+    }
+    case "submitConfirmed":
+      return confirmSubmit(sender.tab && sender.tab.id, submittedJob(message, sender));
     case "track":
       return api("/jobs/added-by-link", {
         method: "POST",

@@ -711,7 +711,7 @@
     } }, "Track this application");
     return h(doc, "details", {}, h(doc, "summary", {}, "Track this application"),
       h(doc, "div", { class: "track" }, company, title), h(doc, "div", { class: "actions" }, button), status,
-      h(doc, "div", { class: "note" }, "Adds this job to your applications tracker as saved. Mark it applied there once you submit."));
+      h(doc, "div", { class: "note" }, "When you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the extension's popup). This button adds it now, as saved, if that didn't work."));
   }
 
   return { render, remove, HOST_ID };

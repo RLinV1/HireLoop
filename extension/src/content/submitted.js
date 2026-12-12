@@ -1,0 +1,162 @@
+// Auto-track (openspec/specs/extension-autofill): tells when the applicant's
+// own Submit went through, so the job lands on their applications tracker
+// as Applied. It only watches: it never presses Submit or anything else.
+// Pure helpers plus a watcher; the service worker loads the helpers too
+// (importScripts) to read a page it reached after a full-page submit.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { submitted: api });
+})(globalThis, function () {
+  "use strict";
+
+  // What hiring systems say once an application is in. Checked only after
+  // the applicant pressed a submit control themselves, and only when the
+  // page didn't already say it before that press.
+  const PHRASES = [
+    /thank(s| you) for (applying|your application|submitting)/i,
+    /\bapplication (has been |was )?(successfully )?(submitted|received|sent)\b/i,
+    /\b(we('ve| have)|we) (successfully )?received your application\b/i,
+    /\byour application (has been|was|is) (successfully )?(submitted|sent|received|complete)/i,
+    /\bsuccessfully (submitted|applied)\b/i,
+    /\byou('ve| have) (successfully )?applied\b/i,
+  ];
+
+  // Addresses hiring systems move to once the application is in.
+  const PATHS = [
+    { host: /(^|\.)greenhouse\.io$/, path: /\/confirmation\b|application_confirmation/i },
+    { host: /(^|\.)lever\.co$/, path: /\/thanks\/?$/i },
+    { host: /(^|\.)ashbyhq\.com$/, path: /\/application\/(success|submitted)\b/i },
+    { host: /\.myworkdayjobs\.com$|\.myworkdaysite\.com$/, path: /\/(applicationSubmitted|submitted)\b/i },
+    { host: /(^|\.)smartrecruiters\.com$/, path: /\/(confirmation|thank-?you)\b/i },
+  ];
+
+  function said(text) {
+    const t = String(text || "").replace(/\s+/g, " ");
+    return PHRASES.some((re) => re.test(t));
+  }
+
+  function confirmedUrl(url) {
+    try {
+      const u = new URL(url);
+      return PATHS.some((p) => p.host.test(u.hostname) && p.path.test(u.pathname + u.search));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Whether a page reached after the applicant's submit says the
+   * application went in: its address, or its words. `before` is the page's
+   * text when they pressed Submit (in the same page); words it already had
+   * then count for nothing.
+   */
+  function isConfirmation({ url, text, before }) {
+    if (url && confirmedUrl(url)) return true;
+    if (!said(text)) return false;
+    return before == null || !said(before);
+  }
+
+  /**
+   * The posting's own link for an application form's address, so the form,
+   * its later steps and the posting are one job on the tracker: Lever's
+   * /apply, Ashby's /application and Workday's /apply/... come off; query
+   * and fragment are kept for the server's own matching rules.
+   */
+  function postingUrl(url) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch {
+      return String(url || "");
+    }
+    if (/(^|\.)lever\.co$/.test(u.hostname)) u.pathname = u.pathname.replace(/\/apply\/?$/i, "");
+    else if (/(^|\.)ashbyhq\.com$/.test(u.hostname)) u.pathname = u.pathname.replace(/\/application(\/.*)?$/i, "");
+    else if (/\.myworkdayjobs\.com$|\.myworkdaysite\.com$/.test(u.hostname)) u.pathname = u.pathname.replace(/\/apply(\/.*)?$/i, "");
+    u.hash = "";
+    return u.href;
+  }
+
+  /** The job to track: never blank, as the server refuses a blank one. */
+  function trackedJob(job, url) {
+    let host = "";
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      host = "";
+    }
+    return {
+      url: postingUrl(url),
+      company: String((job && job.company) || host || "Unknown company").trim().slice(0, 200),
+      title: String((job && job.title) || "Job application").trim().slice(0, 300),
+    };
+  }
+
+  const WATCH_MS = 90 * 1000;
+
+  /**
+   * Watches `doc` for the applicant's own submit: a trusted click on a
+   * control `isSubmitControl` names, or a trusted form submit. Each one
+   * calls `onAttempt()` and then watches the page (its words and address)
+   * for WATCH_MS; `onConfirmed()` is called once when it says the
+   * application went in. Answers a function that stops watching. `trusted`
+ * is for tests: only a person's own click or submit counts.
+   */
+  function watch(doc, { isSubmitControl, onAttempt, onConfirmed, now = () => Date.now(), trusted = (e) => e.isTrusted }) {
+    const win = doc.defaultView;
+    let until = 0;
+    let before = null;
+    let done = false;
+    let observer = null;
+    let timer = null;
+
+    const textOf = () => (doc.body && (doc.body.innerText || doc.body.textContent)) || "";
+
+    function check() {
+      if (done || now() > until) return stopLooking();
+      if (isConfirmation({ url: win.location.href, text: textOf(), before })) {
+        done = true;
+        stopLooking();
+        onConfirmed();
+      }
+    }
+
+    function stopLooking() {
+      if (observer) observer.disconnect();
+      if (timer) win.clearInterval(timer);
+      observer = null;
+      timer = null;
+    }
+
+    function arm() {
+      if (done) return;
+      if (!until || now() > until) before = textOf();
+      until = now() + WATCH_MS;
+      onAttempt();
+      if (!observer && win.MutationObserver) {
+        observer = new win.MutationObserver(check);
+        observer.observe(doc.documentElement, { childList: true, subtree: true, characterData: true });
+      }
+      // Addresses change without a DOM change (history.pushState).
+      if (!timer) timer = win.setInterval(check, 1000);
+    }
+
+    const onClick = (event) => {
+      if (!trusted(event)) return;
+      const el = event.target && event.target.closest && event.target.closest("button, input, a, [role='button'], label");
+      if (el && isSubmitControl(el)) arm();
+    };
+    const onSubmit = (event) => {
+      if (trusted(event)) arm();
+    };
+    doc.addEventListener("click", onClick, true);
+    doc.addEventListener("submit", onSubmit, true);
+    return () => {
+      doc.removeEventListener("click", onClick, true);
+      doc.removeEventListener("submit", onSubmit, true);
+      stopLooking();
+    };
+  }
+
+  return { isConfirmation, confirmedUrl, said, postingUrl, trackedJob, watch, WATCH_MS };
+});

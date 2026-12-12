@@ -6,10 +6,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const { load } = require("./helpers.js");
+const { load, worker: sharedWorker } = require("./helpers.js");
 const panel = require("../src/content/panel.js");
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -91,44 +88,10 @@ test("with no resume saved the box says how to add one", async () => {
   panel.remove(doc);
 });
 
-// The service worker in a sandbox with a fake chrome and a mocked fetch.
+// The service worker in a sandbox (test/helpers.js), on a Workday form by default.
 function worker(fetchImpl) {
-  const area = (o) => ({
-    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in o).map((k) => [k, o[k]])),
-    set: async (v) => Object.assign(o, v),
-    remove: async () => {},
-  });
-  const session = { accessToken: "tok", expiresAt: Date.now() / 1000 + 3600 };
-  let handler = null;
-  const sandbox = {
-    chrome: {
-      storage: { local: area({ apiUrl: "http://localhost:8000" }), session: area(session) },
-      runtime: { id: "me", getURL: () => "chrome-extension://me/", onMessage: { addListener: (f) => { handler = f; } } },
-      commands: { onCommand: { addListener() {} } },
-      tabs: { onRemoved: { addListener() {} } },
-      permissions: { contains: async () => true },
-      scripting: {},
-    },
-    indexedDB: { open: () => {
-      const req = {};
-      setTimeout(() => req.onsuccess && req.onsuccess(), 0);
-      req.result = { transaction: () => {
-        const tx = {};
-        setTimeout(() => tx.oncomplete && tx.oncomplete(), 0);
-        tx.objectStore = () => ({ get: () => ({ result: undefined }) });
-        return tx;
-      } };
-      return req;
-    } },
-    fetch: fetchImpl,
-    importScripts: (f) => vm.runInContext(fs.readFileSync(path.join(__dirname, "../src", f), "utf8"), ctx),
-    URL, URLSearchParams, btoa, console, setTimeout,
-  };
-  const ctx = vm.createContext(sandbox);
-  ctx.globalThis = ctx;
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
-  return (message, tab = 1, url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/X_R1/apply") =>
-    new Promise((resolve) => handler(message, { id: "me", url, tab: { id: tab } }, resolve));
+  const send = sharedWorker(fetchImpl);
+  return (message, tab = 1, url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/X_R1/apply") => send(message, tab, url);
 }
 
 const json = (body) => ({ ok: true, status: 200, json: async () => body, headers: new Map([["content-type", "application/json"]]) });

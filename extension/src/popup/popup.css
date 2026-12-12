@@ -47,3 +47,6 @@ textarea { width: 100%; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, mon
 .ats-score strong { font-size: 22px; }
 #ats-tips { margin: 6px 0 0; padding-left: 18px; }
 #ats-tips li { margin: 3px 0; }
+
+label.check { display: flex; gap: 6px; align-items: center; font-weight: 600; margin: 10px 0 2px; }
+label.check input { margin: 0; }
