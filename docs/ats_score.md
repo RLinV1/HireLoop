@@ -14,7 +14,7 @@ server. The number comes from rules; the model can only add advice.
   (`/resumes/uploaded/[id]`), in a card under the resume: a tailored resume
   is scored against its own posting, any other against a posting the user
   pastes.
-- **Extension panel and popup**: the resume the form gets (tailored, else
+- **Extension panel**: the resume the form gets (tailored, else
   starred, or the one switched to in the panel), against the saved posting
   the page belongs to, else the page's own text (`extension-resume.md`).
 

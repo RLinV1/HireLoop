@@ -43,17 +43,17 @@ submits. **Stop waiting** takes the form back from Claude.
 
 ## Make a token
 
-Open the extension's popup, sign in, open **Connect Claude** and press
+Open the HireLoop side panel, sign in, open **Connect Claude** and press
 **Make a Claude token** (or press **Make a Token** in the web app's
 Settings > AI Models, which shows the same setups; both make the same
-token, and a new one stops the old). The popup shows the token once, inside ready-to-copy
+token, and a new one stops the old). The side panel shows the token once, inside ready-to-copy
 setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
 one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
 hash of it.
 
 ## Claude Code
 
-Paste the command from the popup into a terminal:
+Paste the command from the side panel into a terminal:
 
 ```
 claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer hl_..."
@@ -72,7 +72,7 @@ on the API, which the compose stack sets by default.
 Claude Desktop's **Settings → Connectors → Add custom connector** connects
 from Anthropic's cloud, so it can't reach a self-hosted
 `http://localhost` address. Use a local server instead: open **Settings →
-Developer → Edit Config** and add the JSON from the popup to
+Developer → Edit Config** and add the JSON from the side panel to
 `claude_desktop_config.json`:
 
 ```json

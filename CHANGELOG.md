@@ -4,6 +4,42 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.11.0](https://github.com/RLinV1/HireLoop/compare/v0.10.1...v0.11.0) (2026-12-12)
+
+
+### Features
+
+* **landing:** job sites as a scrolling bar and placeholder reviews on /demo ([#75](https://github.com/RLinV1/HireLoop/issues/75)) ([47ec59e](https://github.com/RLinV1/HireLoop/commit/47ec59e77aedaba3522073e551cbf70aa2b3f91e))
+* **profile:** open the answer sections collapsed ([#76](https://github.com/RLinV1/HireLoop/issues/76)) ([e24dde4](https://github.com/RLinV1/HireLoop/commit/e24dde47b30263593afd2a5ef136d7826510fdc5))
+
+## [0.10.1](https://github.com/RLinV1/HireLoop/compare/v0.10.0...v0.10.1) (2026-12-12)
+
+
+### Fixes
+
+* **onboarding:** start the resume reading's entries collapsed ([#73](https://github.com/RLinV1/HireLoop/issues/73)) ([12233cd](https://github.com/RLinV1/HireLoop/commit/12233cd612527062f5a09935f9f899a71c25c5b3))
+
+## [0.10.0](https://github.com/RLinV1/HireLoop/compare/v0.9.0...v0.10.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** open HireLoop in Chrome's side panel with a polished review ([#71](https://github.com/RLinV1/HireLoop/issues/71)) ([73dad36](https://github.com/RLinV1/HireLoop/commit/73dad367af8bb36abe091783e8348a54d11b634e))
+
+## [0.9.0](https://github.com/RLinV1/HireLoop/compare/v0.8.1...v0.9.0) (2026-12-12)
+
+
+### Features
+
+* **landing:** See HireLoop work page with the demo video and supported job sites ([#66](https://github.com/RLinV1/HireLoop/issues/66)) ([962ff16](https://github.com/RLinV1/HireLoop/commit/962ff16abd672b646546dc8443aae8537cec234a))
+
+## [0.8.1](https://github.com/RLinV1/HireLoop/compare/v0.8.0...v0.8.1) (2026-12-12)
+
+
+### Fixes
+
+* **jobs:** give logos to jobs the scrape cycle didn't read ([#68](https://github.com/RLinV1/HireLoop/issues/68)) ([319ea55](https://github.com/RLinV1/HireLoop/commit/319ea5551057168bf073eb365a155027b82822d6))
+
 ## [0.8.0](https://github.com/RLinV1/HireLoop/compare/v0.7.0...v0.8.0) (2026-12-12)
 
 

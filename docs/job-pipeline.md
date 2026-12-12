@@ -157,7 +157,9 @@ a `company_domain`. The card shows, first that loads: Brandfetch's icon by that
 domain (only when `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` is set), the logo the
 employer uploaded to its board, the website's own icon as the stack keeps it
 (`GET /company-logos/<domain>`, read once from the company's site and stored in
-`company_logos`), else the company's initials. `COMPANY_LOGOS=0` reads no logo
+`company_logos`), else the company's initials. Jobs the cycle didn't read
+(resting boards, Simplify's and Jobright's lists) get theirs after each round
+from `backend/app/scraper/logo_backfill.py`. `COMPANY_LOGOS=0` reads no logo
 at all (`scraper/docs/logos.md`, `selfhost/NO-PHONE-HOME.md`).
 
 ## 4. Import

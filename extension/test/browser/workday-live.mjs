@@ -121,7 +121,6 @@ async function tick() {
     apply: Boolean(document.querySelector("[data-automation-id='applyFlowPage'], [data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']")),
     account: Boolean(document.querySelector("input[type=password]")),
     step: ((document.querySelector("[data-automation-id='progressBarActiveStep'], [data-automation-id='pageHeader']") || {}).textContent || "").replace(/\s+/g, " ").trim(),
-    panel: Boolean(document.getElementById("jfh-panel-host")),
     loading: Boolean(document.querySelector("[data-automation-id='loadingSpinner']")),
   })).catch(() => null);
   if (!state || state.loading || (!state.apply && !state.account)) return;
@@ -130,7 +129,8 @@ async function tick() {
   // The first application step or an account page: start the fill. Later
   // steps fill themselves (the extension follows Workday's steps); a page
   // load (a new step's URL) needs a fresh start.
-  if (!state.panel) {
+  const review = popup.locator('.review:not([hidden]) #jfh-panel-host');
+  if (!(await review.count())) {
     // A Workday URL with a query or fragment doesn't match chrome.tabs.query's
     // url pattern ("reading 'id'" on a live run, 2026-12-11): find the tab by prefix.
     const tabId = await worker.evaluate(async (url) => {
@@ -141,13 +141,13 @@ async function tick() {
     if (tabId == null) return;
     await worker.evaluate((id) => self.inject(id), tabId);
   }
-  await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 30000 }).catch(() => {});
+  await review.waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(5000);
   lastKey = key;
   count++;
   const name = `${String(count).padStart(2, "0")}-${(state.step || (state.account ? "account" : "page")).replace(/[^\w]+/g, "-").slice(0, 40)}`;
   const shape = await page.evaluate(shapeOfPage);
-  shape.panel = await page.$eval("#jfh-panel-host", (h) => (h.shadowRoot.querySelector(".panel") || h.shadowRoot).textContent.replace(/\s+/g, " ").trim().slice(0, 4000)).catch(() => "");
+  shape.panel = await review.evaluate( (h) => (h.shadowRoot.querySelector(".panel") || h.shadowRoot).textContent.replace(/\s+/g, " ").trim().slice(0, 4000)).catch(() => "");
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(shape, null, 2));
   await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true }).catch(() => {});
   report.write(`\n== ${name} (${shape.url})\n`);

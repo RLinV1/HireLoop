@@ -1,5 +1,5 @@
 // The self-hosted server's address: checked, normalized, and turned into the
-// one host permission the extension asks for. Pure; shared by the popup and
+// one host permission the extension asks for. Pure; shared by the side panel and
 // the service worker, and unit tested.
 (function (root, factory) {
   const api = factory();

@@ -1,5 +1,5 @@
-// The review panel drawn over the page, in a closed shadow root so the
-// page's styles and scripts can't reach it: what was filled, what needs the
+// The review inside Chrome's side panel. Each document gets a separate
+// shadow root for its controls, styles and unsaved edits. Shows
 // applicant, and the written questions with drafted answers to edit and
 // insert. Every value is shown as text (never as HTML).
 (function (root, factory) {
@@ -19,74 +19,86 @@
 
   const HOST_ID = "jfh-panel-host";
   const CSS = `
-    :host { all: initial; }
-    .panel { --brand: #6d3fd8; --brand-dark: #5b30c0; --tint: #efeaff; --ink: #121a28; --muted: #465266; --line: #ececf1;
-      position: fixed; top: 12px; right: 12px; z-index: 2147483647; width: 372px; max-height: calc(100vh - 24px);
-      display: flex; flex-direction: column; background: #fff; color: var(--ink); border: 1px solid #e3e0ee; border-radius: 16px; overflow: hidden;
-      box-shadow: 0 2px 6px rgba(30,20,70,.06), 0 18px 48px -8px rgba(30,20,70,.28);
-      font: 13px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    .panel.min .body, .panel.min .foot, .panel.min .stats { display: none; }
-    header { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; color: #fff;
-      background: linear-gradient(135deg, #7c4ff0 0%, #6d3fd8 55%, #5b30c0 100%); }
-    .mark { width: 30px; height: 30px; flex: none; border-radius: 9px; background: rgba(255,255,255,.18); display: grid; place-items: center; }
-    .titles { flex: 1; min-width: 0; }
-    header h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
-    .job { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    button { font: inherit; cursor: pointer; border: 1px solid #d9d9d9; background: #fff; color: var(--ink); border-radius: 8px; padding: 5px 10px; }
-    button:hover { background: #f5f5f7; }
+    :host { display: block; height: 100%; }
+    *, *::before, *::after { box-sizing: border-box; }
+    .panel { --brand: #6d3fd8; --brand-dark: #5426b8; --tint: #f2eeff; --ink: #181825; --muted: #535669; --line: #e6e6ed;
+      height: 100%; min-width: 0;
+      display: flex; flex-direction: column; background: #fff; color: var(--ink); color-scheme: light;
+      overflow-wrap: anywhere; text-align: left;
+      font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .job { padding: 16px 18px 0; min-width: 0; }
+    .job .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand); }
+    .job .title { margin-top: 2px; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .job .company { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button { font: inherit; font-weight: 500; cursor: pointer; border: 1px solid #d6d6e0; background: #fff; color: var(--ink);
+      border-radius: 7px; padding: 6px 10px; }
+    button:hover { background: #f6f5fa; }
     button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
     button.primary:hover { background: var(--brand-dark); }
     button:disabled { opacity: .6; cursor: default; }
-    button.icon { border: none; background: none; color: #fff; font-size: 17px; line-height: 1; padding: 4px 7px; border-radius: 8px; }
-    button.icon:hover { background: rgba(255,255,255,.18); }
-    .stats { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); background: #fbfaff; }
-    .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .chip { border-radius: 10px; padding: 6px 8px; background: #fff; border: 1px solid var(--line); }
-    .chip b { display: block; font-size: 18px; line-height: 1.1; }
-    .chip span { font-size: 11px; color: var(--muted); }
-    .chip.ok b { color: #15803d; } .chip.need b { color: #dc2626; } .chip.ask b { color: #2563eb; }
-    .bar { height: 6px; border-radius: 99px; background: #ebe7f7; margin-top: 10px; overflow: hidden; }
-    .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8b5cf6, #6d3fd8); }
+    .stats { padding: 12px 18px 16px; border-bottom: 1px solid var(--line); }
+    .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .chip { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin: 0; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid transparent; font-size: 11.5px; font-weight: 500; color: var(--muted); text-align: left; }
+    button.chip:hover { border-color: currentColor; }
+    .chip b { font-size: 20px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+    .chip.ok { background: #effaf3; } .chip.ok b { color: #13733e; }
+    .chip.need { background: #fdf1f1; } .chip.need b { color: #bc3030; }
+    .chip.ask { background: #eff4fe; } .chip.ask b { color: #215dcc; }
+    span.chip { opacity: .7; }
+    .bar { height: 6px; border-radius: 6px; background: #edeaf6; margin-top: 12px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #8b5cf6, var(--brand)); transition: width .3s; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .body { overflow: auto; padding: 6px 14px 10px; }
-    .summary { color: var(--muted); margin: 4px 0 8px; }
-    details { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
-    summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; }
+    .body { overflow: auto; overscroll-behavior: contain; flex: 1; padding: 0 18px 16px; scrollbar-width: thin; }
+    details { border-bottom: 1px solid var(--line); }
+    details[open] { padding-bottom: 12px; }
+    summary { cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; padding: 13px 0; }
+    summary:hover { color: var(--brand-dark); }
     summary::-webkit-details-marker { display: none; }
-    summary::before { content: "›"; color: var(--muted); transition: transform .15s; display: inline-block; width: 10px; }
-    details[open] > summary::before { transform: rotate(90deg); }
-    ul { list-style: none; margin: 6px 0 0; padding: 0; }
-    li { padding: 7px 0; border-top: 1px solid #f3f2f7; }
+    summary::after { content: ""; flex: none; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+      width: 7px; height: 7px; margin: 0 4px 3px auto; transform: rotate(45deg); }
+    details[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li + li { margin-top: 10px; }
     .row { display: flex; gap: 8px; align-items: baseline; }
-    .label { flex: 1; cursor: pointer; }
-    .label:hover { color: var(--brand); }
-    .value { color: #15803d; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-    .reason { color: #92400e; font-size: 12px; margin-left: 16px; }
+    .label { flex: 1; min-width: 0; padding: 0; background: none; border: none; font-weight: 400; text-align: left; }
+    .label:hover { color: var(--brand-dark); text-decoration: underline; background: none; }
+    .value { color: #13733e; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .reason { color: #92400e; font-size: 12px; margin: 2px 0 0 16px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; transform: translateY(-1px); }
     .filled { background: #16a34a; } .review { background: #d97706; } .needs { background: #dc2626; } .question { background: #2563eb; } .kept { background: #9ca3af; }
-    textarea { width: 100%; box-sizing: border-box; min-height: 110px; font: inherit; margin-top: 6px; border: 1px solid #d9d9d9; border-radius: 8px; padding: 8px; }
-    textarea:focus, input:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
-    .actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    textarea { width: 100%; resize: vertical; min-height: 110px; font: inherit; margin-top: 6px; border: 1px solid #d9d9d9; border-radius: 8px; padding: 8px; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+    .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
     .note { font-size: 12px; color: var(--muted); }
-    .warn { font-size: 12px; color: #b45309; margin-top: 4px; }
+    .warn { font-size: 12px; color: #92400e; margin-top: 4px; }
     .error { color: #b91c1c; }
-    .foot { padding: 10px 14px 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); background: #fff; }
-    .foot button.primary { width: 100%; padding: 9px; font-size: 13.5px; margin-bottom: 8px; }
-    .track { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .foot { padding: 12px 18px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
+    .foot .actions { margin: 0 0 7px; gap: 8px; }
+    .foot button { padding: 9px 12px; font-size: 13px; }
+    .foot button.primary { flex: 1; }
+    .track { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .track input { font: inherit; padding: 6px 8px; border: 1px solid #d9d9d9; border-radius: 8px; min-width: 0; }
-    a { color: var(--brand); }
-    .claude { margin-top: 8px; padding: 10px; border: 1px solid #e2d9ff; border-radius: 10px; background: #f8f5ff; }
+    a { color: var(--brand-dark); }
+    .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f7f5ff; }
     .claude label { display: block; margin-top: 4px; }
-    .resume { margin-top: 8px; border-color: #e2d9ff; background: #fbfaff; }
-    .resume .pick { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-    .resume .name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tag { font-size: 11px; border-radius: 99px; padding: 1px 7px; background: var(--tint); color: var(--brand-dark); white-space: nowrap; }
-    .resume select { width: 100%; margin-top: 6px; font: inherit; padding: 5px 6px; border: 1px solid #d9d9d9; border-radius: 8px; background: #fff; }
-    .ats { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
-    .ats b { font-size: 26px; line-height: 1; letter-spacing: -.02em; }
-    .ats .strong { color: #15803d; } .ats .fair { color: #b45309; } .ats .weak { color: #dc2626; }
+    .resume .pick { display: flex; align-items: center; gap: 8px; }
+    .resume .name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag { font-size: 12px; border-radius: 5px; padding: 1px 7px; background: var(--tint); color: var(--brand-dark); }
+    .resume select { width: 100%; margin: 8px 0 2px; font: inherit; padding: 6px; border: 1px solid #d6d6e0; border-radius: 7px; background: #fff; }
+    .resume .breakdown { border: none; padding-bottom: 0; }
+    .breakdown summary { padding: 10px 0 0; font-size: 12px; color: var(--muted); }
+    .breakdown[open] summary { padding-bottom: 6px; }
+    .ats { display: flex; align-items: baseline; gap: 7px; font-size: 13px; }
+    .ats b { font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
+    .ats .strong { color: #13733e; } .ats .fair { color: #92400e; } .ats .weak { color: #bc3030; }
     .tips { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
-    .tips li { border: none; padding: 2px 0; font-size: 12px; }
+    .tips li { margin: 0; padding: 2px 0; font-size: 12px; }
+    @media (max-height: 460px) {
+      .panel { overflow: auto; }
+      .body { flex: none; overflow: visible; }
+    }
   `;
 
   function h(doc, tag, attrs = {}, ...children) {
@@ -116,32 +128,15 @@
     return Boolean(text.display(r.d.label || r.d.aria || r.d.placeholder || r.d.name || "") || profile.LABELS[r.key]);
   }
 
-  function flash(el) {
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
-    el.setAttribute("data-jfh-flash", "");
-    setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
-  }
-
-  // Each panel's closed shadow root and its minimized flag, by host element.
-  // Kept on the content script's global (never the page's), because every
-  // injection (the shortcut or the popup pressed again) runs this file anew
-  // and must redraw the panel an earlier run made.
-  const states = (globalThis.__jfhPanelStates = globalThis.__jfhPanelStates || new WeakMap());
-
-  function remove(doc) {
-    const old = doc.getElementById(HOST_ID);
-    if (old) {
-      states.delete(old);
-      old.remove();
-    }
+  function remove(parent) {
+    parent.querySelector(`#${HOST_ID}`)?.remove();
   }
 
   /**
    * Draws the panel. `view`: {results, job, webUrl, error, notice, embedded,
    * onDraft(r) -> Promise<{answer, missing, placeholders, uses_left}>,
    * onInsert(r, text), onTrack({company, title}) -> Promise<string>,
-   * onRefill(), onClose(), targetOf(d),
+   * onRefill(), onShow(index),
    * onAskClaude({questions: [{id, r}], coverLetter}) -> Promise<{id}>,
    * onClaudeAnswers(id) -> Promise<{answers, cover_letter, done}>,
    * onCancelClaude(id) -> Promise}. The three Claude hooks are optional:
@@ -153,44 +148,22 @@
    * them, a form whose cover letter field found no saved letter shows a
    * "Write a cover letter" box. `view.letterPollMs` sets the poll gap.
    */
-  /** HireLoop's mark: a loop around a check, white on the header's violet. */
-  function mark(doc) {
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "20");
-    svg.setAttribute("height", "20");
-    svg.setAttribute("aria-hidden", "true");
-    for (const d of ["M19.5 12a7.5 7.5 0 1 1-2.2-5.3", "M19.5 4.5v3.2h-3.2", "M8.3 12.2l2.5 2.5 4.9-5"]) {
-      const p = doc.createElementNS(NS, "path");
-      p.setAttribute("d", d);
-      p.setAttribute("fill", "none");
-      p.setAttribute("stroke", "#fff");
-      p.setAttribute("stroke-width", "2.2");
-      p.setAttribute("stroke-linecap", "round");
-      p.setAttribute("stroke-linejoin", "round");
-      svg.appendChild(p);
-    }
-    return h(doc, "span", { class: "mark" }, svg);
+  function jump(doc, tone, name, count, target) {
+    const show = () => {
+      target.open = true;
+      target.querySelector("summary").focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+    };
+    return h(doc, count ? "button" : "span", {
+      class: `chip ${tone}`, onclick: count ? show : null,
+    }, h(doc, "b", {}, String(count)), h(doc, "span", {}, name));
   }
 
-  function render(doc, view) {
-    let host = doc.getElementById(HOST_ID);
-    if (host && !states.has(host)) {
-      // A host this extension didn't draw (or lost): start over.
-      host.remove();
-      host = null;
-    }
-    if (!host) {
-      host = doc.createElement("div");
-      host.id = HOST_ID;
-      const shadow = host.attachShadow({ mode: "closed" });
-      states.set(host, { shadow, minimized: false });
-      (doc.body || doc.documentElement).appendChild(host);
-    }
-    const state = states.get(host);
-    const { shadow } = state;
-    shadow.replaceChildren();
+  function render(doc, view, parent = doc.body) {
+    remove(parent);
+    const host = h(doc, "div", { id: HOST_ID });
+    parent.appendChild(host);
+    const shadow = host.attachShadow({ mode: "closed" });
     shadow.appendChild(h(doc, "style", {}, CSS));
 
     const results = view.results || [];
@@ -201,28 +174,18 @@
     const kept = by("kept");
     const unmatched = by("unmatched").filter(named);
 
-    const panel = h(doc, "div", { class: `panel${state.minimized ? " min" : ""}`, role: "dialog", "aria-label": "HireLoop" });
-    const minimize = h(doc, "button", { class: "icon", title: "Minimize", "aria-label": "Minimize", onclick: () => {
-      state.minimized = !state.minimized;
-      panel.classList.toggle("min", state.minimized);
-    } }, "–");
-    const close = h(doc, "button", { class: "icon", title: "Close", "aria-label": "Close", onclick: () => {
-      remove(doc);
-      view.onClose && view.onClose();
-    } }, "×");
-    const jobLine = view.job && (view.job.title || view.job.company)
-      ? [view.job.title, view.job.company].filter(Boolean).join(" · ") : "Review what was filled";
-    panel.appendChild(h(doc, "header", {}, mark(doc),
-      h(doc, "div", { class: "titles" }, h(doc, "h1", {}, "HireLoop"), h(doc, "div", { class: "job", title: jobLine }, jobLine)),
-      minimize, close));
+    const panel = h(doc, "aside", { class: "panel", "aria-label": "HireLoop" });
+    const jobTitle = (view.job && (view.job.title || view.job.company)) || "Review what was filled";
+    const jobCompany = view.job && view.job.title ? view.job.company || "" : "";
+    const chips = h(doc, "div", { class: "chips" });
+    const filledCount = filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length;
     if (!view.error) {
-      const filledCount = filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length;
       const total = filledCount + needs.length + questions.length;
-      panel.appendChild(h(doc, "div", { class: "stats" },
-        h(doc, "div", { class: "chips" },
-          h(doc, "div", { class: "chip ok" }, h(doc, "b", {}, String(filledCount)), h(doc, "span", {}, "Filled")),
-          h(doc, "div", { class: "chip need" }, h(doc, "b", {}, String(needs.length)), h(doc, "span", {}, "Needs you")),
-          h(doc, "div", { class: "chip ask" }, h(doc, "b", {}, String(questions.length)), h(doc, "span", {}, "Questions"))),
+      panel.appendChild(h(doc, "div", { class: "job" },
+        h(doc, "div", { class: "eyebrow" }, "Application review"),
+        h(doc, "div", { class: "title", title: jobTitle }, jobTitle),
+        jobCompany ? h(doc, "div", { class: "company", title: jobCompany }, jobCompany) : null));
+      panel.appendChild(h(doc, "div", { class: "stats" }, chips,
         h(doc, "div", { class: "bar", role: "progressbar", "aria-label": "Filled", "aria-valuemin": "0", "aria-valuemax": String(total || 1), "aria-valuenow": String(filledCount) },
           h(doc, "i", { style: `width:${total ? Math.round((filledCount / total) * 100) : 0}%` }))));
     }
@@ -232,9 +195,9 @@
       body.appendChild(h(doc, "p", { class: "error" }, view.error));
     } else {
       body.appendChild(h(doc, "p", { class: "summary sr", role: "status" },
-        `Filled ${filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length} · needs you ${needs.length} · questions ${questions.length}`
+        `Filled ${filledCount} · needs you ${needs.length} · questions ${questions.length}`
         + (kept.length ? ` · already filled ${kept.length}` : "")));
-      if (!results.length) {
+      if (!results.length && !view.account) {
         body.appendChild(h(doc, "p", {}, "No form fields found on this page."));
       }
       if (view.embedded && view.embedded.length) {
@@ -244,12 +207,14 @@
       if (view.notice) body.appendChild(h(doc, "p", { class: "note" }, view.notice));
 
       if (view.onResumes) body.appendChild(resumeBox(doc, view, host));
-      if (view.account) body.appendChild(accountBox(doc, view));
+      const account = view.account && accountBox(doc, view);
+      if (account) body.appendChild(account);
 
-      body.appendChild(section(doc, view, "Needs you", needs, true, (r) => [
+      const needsSection = section(doc, view, "Needs you", needs, true, (r) => [
         h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot needs" }), label(doc, view, r)),
         h(doc, "div", { class: "reason" }, r.reason || ""),
-      ]));
+      ]);
+      body.appendChild(needsSection);
       // Each written question's row registers how to show an answer from
       // Claude in it, by the id the Ask Claude box gives the question.
       const claudeSlots = new Map();
@@ -264,10 +229,16 @@
       if (view.onWriteLetter && results.some((r) => r.coverLetter && (r.status === "needs" || r.status === "question" || r.status === "unmatched"))) {
         body.appendChild(letterBox(doc, view, host));
       }
-      body.appendChild(section(doc, view, "Filled — check each one", filled, needs.length + questions.length === 0, (r) => [
+      const filledSection = section(doc, view, "Filled — check each one", filled, needs.length + questions.length === 0, (r) => [
         h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r), h(doc, "span", { class: "value", title: r.value || "" }, r.value || "")),
         r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
-      ]));
+      ]);
+      body.appendChild(filledSection);
+      chips.append(
+        jump(doc, "ok", "Filled", filledCount, filled.length ? filledSection : account),
+        jump(doc, "need", "Needs you", needs.length, needsSection),
+        jump(doc, "ask", "Questions", questions.length, writtenSection),
+      );
       if (kept.length) {
         body.appendChild(section(doc, view, "Already had a value (left as is)", kept, false, (r) => [
           h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot kept" }), label(doc, view, r)),
@@ -287,8 +258,10 @@
     }
     panel.appendChild(body);
     panel.appendChild(h(doc, "div", { class: "foot" },
-      h(doc, "button", { class: "primary", onclick: () => view.onRefill && view.onRefill(), title: "Scan and fill this page again (for the next step of a multi-step form)" }, "Fill again"),
-      h(doc, "div", {}, "Review every field, then submit the form yourself. This helper never submits, and leaves blank anything your saved data doesn't answer.")));
+      h(doc, "div", { class: "actions" },
+        view.onClose ? h(doc, "button", { onclick: view.onClose }, "End review") : null,
+        h(doc, "button", { class: "primary", onclick: () => view.onRefill?.(), title: "Scan and fill this page again" }, "Fill again")),
+      h(doc, "div", {}, "Review every field. This helper never submits.")));
     shadow.appendChild(panel);
     return shadow;
   }
@@ -328,7 +301,7 @@
   }
 
   function label(doc, view, r) {
-    return h(doc, "span", { class: "label", title: "Show on the page", onclick: () => flash(view.targetOf ? view.targetOf(r.d) : r.d.el) }, fieldName(r));
+    return h(doc, "button", { type: "button", class: "label", title: "Show on the page", onclick: () => view.onShow?.(r.d.index) }, fieldName(r));
   }
 
   function section(doc, view, title, items, open, row) {
@@ -436,7 +409,7 @@
     }
 
     return h(doc, "div", { class: "claude" },
-      h(doc, "div", { class: "note" }, "Let your own Claude write these answers from your HireLoop profile (Connect Claude in the extension's popup)."),
+      h(doc, "div", { class: "note" }, "Let your own Claude write these answers from your HireLoop profile (Connect Claude in the side panel)."),
       h(doc, "label", { class: "note" }, letterBox, " Also write a cover letter for this job"),
       h(doc, "div", { class: "actions" }, ask, cancel),
       status, letterArea, h(doc, "div", { class: "actions" }, copy));
@@ -532,10 +505,14 @@
     const status = h(doc, "div", { class: "note" });
     const area = h(doc, "textarea", { "aria-label": `Draft for: ${fieldName(r)}`, hidden: true });
     const warn = h(doc, "div", { class: "warn" });
-    const insert = h(doc, "button", { class: "primary", hidden: true, onclick: () => {
+    const insert = h(doc, "button", { class: "primary", hidden: true, onclick: async () => {
       if (!area.value.trim()) return;
-      view.onInsert(r, area.value);
-      status.textContent = "Inserted into the form. Read it once more there before you submit.";
+      try {
+        await view.onInsert(r, area.value);
+        status.textContent = "Inserted into the form. Read it once more there before you submit.";
+      } catch (err) {
+        status.textContent = err.message;
+      }
     } }, "Insert into form");
     const draft = h(doc, "button", { onclick: async () => {
       draft.disabled = true;
@@ -651,7 +628,7 @@
         ? `Scored against your saved posting "${result.job_title}".`
         : "Scored against this page's text.";
       const parts = [
-        h(doc, "div", { class: "ats", role: "status" }, h(doc, "b", { class: tone }, String(s.score)), h(doc, "span", {}, "/100"), h(doc, "span", { class: tone }, s.band)),
+        h(doc, "span", { class: "ats", role: "status" }, h(doc, "span", {}, h(doc, "b", { class: tone }, String(s.score)), "/100"), h(doc, "span", { class: tone }, s.band), h(doc, "span", {}, "· Details")),
         h(doc, "div", { class: "note" }, against),
       ];
       if (s.total) {
@@ -668,7 +645,9 @@
         } }, "Get AI suggestions");
         parts.push(h(doc, "div", { class: "actions" }, more));
       }
-      score.replaceChildren(...parts);
+      const breakdown = h(doc, "details", { class: "breakdown", open: refine },
+        h(doc, "summary", { title: "Score details and suggestions" }, parts.shift()), ...parts);
+      score.replaceChildren(breakdown);
     }
 
     (async () => {
@@ -711,7 +690,7 @@
     } }, "Track this application");
     return h(doc, "details", {}, h(doc, "summary", {}, "Track this application"),
       h(doc, "div", { class: "track" }, company, title), h(doc, "div", { class: "actions" }, button), status,
-      h(doc, "div", { class: "note" }, "When you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the extension's popup). This button adds it now, as saved, if that didn't work."));
+      h(doc, "div", { class: "note" }, "When you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work."));
   }
 
   return { render, remove, HOST_ID };

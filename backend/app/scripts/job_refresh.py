@@ -9,7 +9,8 @@ every due board in `scraper/boards.csv` over plain HTTP, honouring each
 host's robots.txt, and publishes what it keeps straight into Postgres through
 `import_feed`. Then it reads the software postings Simplify's and Jobright's
 public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
-Then it reads Tailor's keywords for up to
+Then it fills in the logos of jobs that have none (`app.scraper.logo_backfill`;
+COMPANY_LOGOS=0 turns it off). Then it reads Tailor's keywords for up to
 JOBS_KEYWORDS_PER_ROUND postings that have none.
 
 **The keyword step is local only.** It asks one endpoint, the Ollama at
@@ -46,6 +47,7 @@ from workit_scout.settings import Endpoint
 
 from app.db import get_engine
 from app.scraper.lists import refresh_lists
+from app.scraper.logo_backfill import backfill_logos
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
 
@@ -120,6 +122,13 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                 summary["lists"] = await refresh_lists(engine)
             except Exception:
                 logger.exception("Reading the Simplify and Jobright lists failed")
+        if not summary.get("lease_held"):
+            # Jobs the cycle didn't read this round (resting boards, the
+            # lists' jobs) get their logos here. A failure costs only logos.
+            try:
+                summary["logos"] = await backfill_logos(engine)
+            except Exception:
+                logger.exception("Filling in company logos failed")
         if keywords_limit and not summary.get("lease_held"):
             async with engine.connect() as conn:
                 chosen = await chosen_model(conn)

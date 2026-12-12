@@ -340,6 +340,12 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   (`MOVED_PARTS` in `info/sections.ts`): never delete a forward, since
   bookmarks and older extension copies still open them. The
   self-identification card stays closed while reading (`concealed`).
+- **The Privacy Policy and Terms (`(landing)/privacy`, `(landing)/terms`)
+  describe the self-hosted app as it is.** A new outbound call, a new stored
+  secret or a change to what the extension may do updates the Privacy
+  Policy's lists in the same change (its outbound list follows
+  `../selfhost/NO-PHONE-HOME.md`), and every edit to either page bumps
+  `LEGAL_UPDATED` in `legal-page.tsx`. Never describe a hosted HireLoop there.
 - **Never render an unsafe URL or raw HTML from the API.** Links go through
   `safeHref`; there is no `dangerouslySetInnerHTML` outside vetted spots.
 - **Cross-platform scripts.** The team works on macOS, Linux and Windows.

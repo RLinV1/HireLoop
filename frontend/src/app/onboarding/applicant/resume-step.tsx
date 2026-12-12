@@ -43,11 +43,13 @@ import { Field } from "./role-step";
  * in the browser: Save Resume writes it as the student left it, each entry
  * checked again as an Add is.
  *
- * Differences, on purpose: every entry is open, with no chevron, and every
- * card shows all its entries, with no Show All and no section's list
- * (KAN-740), since the student checks all of a reading here and nothing
- * should wait behind a press. Add Entry stays on Experiences, to keep
- * onboarding short.
+ * Differences, on purpose: every card shows all its entries, with no Show
+ * All and no section's list (KAN-740). Each entry starts closed, as on
+ * Experiences: its title, dates and place, with the chevron to open its
+ * details and bullets and the pencil to fix it. Every entry used to be open,
+ * and a reading of six jobs made one long wall of bullets to scroll past;
+ * Raymond asked for them collapsed, opened by a click (2026-12-12). Add Entry
+ * stays on Experiences, to keep onboarding short.
  *
  * The step had a row of its own until then, which hid the location, degree,
  * GPA, coursework, issuer and link; then a pencil and a × on every row,
@@ -138,8 +140,8 @@ function focusOn(id: string) {
  * draws a bank (KAN-732): a card per section, each entry with its pencil,
  * which opens the page's entry form (KAN-740), whose Delete leaves the entry
  * out once the student says yes. Skills keep the page's edit mode: the
- * heading's pencil shows each skill's ×. Every entry is open, unlike the
- * page's, so the whole reading is in view while the student checks it.
+ * heading's pencil shows each skill's ×. Each entry opens closed, as the
+ * page's do: a click on it shows its bullets.
  */
 function Reading({
   name,
@@ -248,7 +250,6 @@ function Reading({
                     <li key={index} className="py-3">
                       <EntryRow
                         entry={rowOfPreview(entry)}
-                        open
                         warn
                         actions={
                           <IconButton

@@ -4,61 +4,139 @@ import Link from "next/link";
 import { LegalPage } from "../legal-page";
 
 export const metadata: Metadata = {
-  title: "Privacy Notice",
-  description: "How this HireLoop instance handles your data.",
+  title: "Privacy Policy",
+  description: "What this HireLoop server stores, where it lives and what it sends out.",
 };
 
 /**
- * A short, generic notice for a self-hosted instance. HireLoop has no company
- * behind it: whoever runs this server is the operator, and the operator should
- * edit this page to add a contact address and anything their setup changes
- * (an AI provider, an email service, a CAPTCHA).
+ * The privacy policy of a self-hosted HireLoop. HireLoop has no company and
+ * no hosted service behind it: whoever runs the server is the operator. Keep
+ * the outbound list in step with `selfhost/NO-PHONE-HOME.md`, and change
+ * `LEGAL_UPDATED` in `../legal-page.tsx` with every edit.
  */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Notice">
+    <LegalPage title="Privacy Policy">
       <p>
-        This HireLoop instance is run by its operator, the person or team who installed it on their
-        own server. HireLoop is open-source software; its authors do not run this instance and do
-        not receive your data.
+        HireLoop is free, open-source software (MIT license) that you run on your own computer or
+        server. There is no HireLoop company and no HireLoop server. The person who installed this
+        copy, the <strong>operator</strong>, runs it. If you installed it yourself, that is you.
+      </p>
+      <p>
+        The HireLoop authors never receive your data. Neither does WorkIt, the open-source project
+        HireLoop is built on. HireLoop has no analytics, no tracking and no ads.
       </p>
 
-      <h2>What Is Stored</h2>
+      <h2>What HireLoop Stores</h2>
+      <ul>
+        <li>Your account: email address and a password hash.</li>
+        <li>
+          Your profile, experience bank, resumes, cover letters, application answers (including any
+          self-identification answers you choose to save) and uploaded files.
+        </li>
+        <li>The jobs you save and the applications you track.</li>
+        <li>
+          If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
+          and a Claude token.
+        </li>
+      </ul>
       <p>
-        Your account (email address and a password hash), the profile, resumes, cover letters,
-        answers and applications you add, the jobs you save, and the files you upload. All of it
-        lives in the database and file storage on the operator&apos;s server.
+        All of it lives in the database and file storage of this server&apos;s own Docker Compose
+        stack (a self-hosted Supabase). Nothing is copied to anyone else&apos;s server.
       </p>
+
+      <h2>How Secrets Are Protected</h2>
+      <ul>
+        <li>
+          Your Gmail app password or Google sign-in token is encrypted with a key kept in the stack.
+          No page or API answer shows it again.
+        </li>
+        <li>
+          Job-site passwords in the password manager are encrypted with their own key in the stack,
+          each one bound to your account.
+        </li>
+        <li>HireLoop keeps only a hash of your Claude token, never the token itself.</li>
+      </ul>
 
       <h2>Who Can See It</h2>
       <p>
-        The operator controls the server and can read what it holds, including backups. Other users
-        of this instance cannot see your data. Ask the operator who else has access.
+        The operator controls the server and its backups, so they can read what it holds. Other
+        users of this server cannot see your data. If someone else runs this server for you, ask
+        them who else has access.
       </p>
 
-      <h2>Services The Operator May Turn On</h2>
+      <h2>AI Features</h2>
       <p>
-        By default the server sends nothing to outside services. The operator may connect an AI
-        model provider (to write drafts and tailor resumes), an email service (for sign-in and
-        alert emails), or a CAPTCHA. If they do, the text those features need is sent to that
-        provider. Ask the operator which ones are on.
+        By default, AI features (reading resumes, tailoring, cover letters) use Ollama, a local
+        model that runs inside the stack. Your text stays on this server. The operator can point
+        HireLoop at a different model service instead; then the text a feature needs goes to that
+        service.
+      </p>
+      <p>
+        You can also connect your own Claude app through HireLoop&apos;s MCP server. Claude then
+        reads only what its tools return, and only when you ask it to. Claude never gets your
+        contact details, your application answers or your resume files. What Claude does with that
+        text is covered by your own agreement with Anthropic. See{" "}
+        <Link href="/docs/mcp">HireLoop Connector for Claude</Link> for the full list.
       </p>
 
-      <h2>The Browser Extension</h2>
+      <h2>Gmail Notifications</h2>
       <p>
-        The HireLoop Chrome extension talks only to the server address you give it. It fills job
-        application forms from your saved data, and you review and submit every application
-        yourself.
+        If you connect your own Gmail, HireLoop sends your notification emails from it, to you.
+        Nothing is sent until you connect, and you can disconnect at any time, which deletes the
+        saved sign-in.
+      </p>
+
+      <h2>The Chrome Extension</h2>
+      <p>
+        The HireLoop extension talks only to the server address you give it. It fills job
+        applications from your own HireLoop data for you to review. It never presses Submit or
+        Create Account, and never solves a CAPTCHA: you always do that yourself. It has no analytics
+        and loads no code from the internet. When you submit an application, it marks the job as
+        Applied in your tracker.
+      </p>
+
+      <h2>What The Server Contacts</h2>
+      <p>These connections send no data about you:</p>
+      <ul>
+        <li>
+          <strong>Company job boards</strong>, to read job postings for the Jobs page, at start-up
+          and every few hours. It honors each site&apos;s robots.txt.
+        </li>
+        <li>
+          <strong>Public job lists on GitHub</strong>, for more software postings.
+        </li>
+        <li>
+          <strong>Company websites</strong>, once a month at most, to fetch each company&apos;s
+          logo.
+        </li>
+        <li>
+          <strong>GitHub</strong>, at most every 12 hours, to see whether a newer HireLoop release
+          exists.
+        </li>
+        <li>
+          <strong>Ollama&apos;s model library</strong>, only when someone presses Download in
+          Settings &gt; AI Models.
+        </li>
+      </ul>
+      <p>
+        The operator can turn each of these off. Other services (Google sign-in, a sign-up CAPTCHA,
+        an email service for alerts) are off unless the operator turns them on. The full list, with
+        each setting, is in <code>selfhost/NO-PHONE-HOME.md</code> in the HireLoop source.
       </p>
 
       <h2>Your Choices</h2>
       <p>
-        You can edit or delete your data in the app. To delete your account or get a copy of
-        everything stored, contact the operator.
+        You can edit or delete your data in the app at any time, disconnect Gmail, and revoke your
+        Claude token. To delete your account or get a copy of everything stored, ask the operator.
+        If you run HireLoop yourself, you have full control of the database and can back it up or
+        erase it.
       </p>
 
+      <h2>Changes</h2>
       <p>
-        See also the <Link href="/terms">Terms</Link>.
+        This policy changes with HireLoop releases. The date at the top shows the last change. See
+        also the <Link href="/terms">Terms of Service</Link>.
       </p>
     </LegalPage>
   );

@@ -1639,6 +1639,16 @@ html[data-tab-flight="flying"] .tour-tabs {
     animation: none;
   }
 }
+/* The demo page's job sites bar (demo/page.tsx): stops while pointed at, so
+   a card can be read, and scrolls by hand when the row stands still. */
+.sites-bar:hover .drift-row {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sites-bar {
+    overflow-x: auto;
+  }
+}
 
 /*
  * The journey cards' small pictures (journey.tsx): each part waits, then

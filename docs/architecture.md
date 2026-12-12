@@ -178,7 +178,7 @@ model with the identity removed and no invented facts. See `extension/README.md`
 `app/connector/` is an MCP server inside the API at `<CONNECTOR_API_URL>/mcp`,
 with OAuth, so the user's own Claude app can connect and write applications
 for them. The user approves at the web app's `/connect/claude`, or makes a
-personal token in the extension's popup. Claude Desktop reaches it through a
+personal token in the HireLoop side panel. Claude Desktop reaches it through a
 stdio bridge started with `docker exec`. The extension's **Ask Claude** hands
 a form's questions over, and Claude saves answers and cover letters back.
 HireLoop calls no model for this: Claude is the user's (`claude-mcp.md`,

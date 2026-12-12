@@ -66,7 +66,8 @@ Python tooling.
   the database. Run it with `python3 -m workit_scraper`; tests with
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
-  applications from the user's own HireLoop data for the user to review. It
+  applications from the user's own HireLoop data for the user to review in
+  Chrome's own side panel (never a card drawn over the page). It
   never presses Submit or Create Account (a real person always does;
   `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.

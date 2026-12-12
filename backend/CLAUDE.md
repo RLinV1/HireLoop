@@ -374,6 +374,15 @@ Before this the Jobs page had no logos at all: the worker wrote `logo_url` and
 `company_domain` as None, and the inherited fallbacks were Brandfetch (needs a
 client ID) and Google.
 
+The cycle alone left most jobs bare: it skips resting boards for days, and the
+lists' jobs name no logo. So each round ends with `app/scraper/logo_backfill.py`,
+which fills every open job with neither column from the board that lists it or
+that its apply link names (up to 300 board pages a round), then the employer's
+own site, then another job of the same company. **An import never writes None
+over a stored logo** (`import_jobs._LOGO_COLUMNS` are coalesced): the lists
+re-import their jobs every round with no logo, which wiped the backfill and
+cleared each job's embedding.
+
 **The stack runs the cycle itself.** The Compose `jobs` service runs
 `app/scripts/job_refresh.py`: one round when the stack starts, then one every
 `JOBS_REFRESH_HOURS` (3 by default; `0` runs one round and stops). A round is
