@@ -218,3 +218,9 @@ test("a graduation date that mentions the degree asks for the date, not the degr
   assert.equal(match(d("Expected completion date of your degree")).key, "graduation");
   assert.equal(match(d("Highest degree earned", { kind: "select" })).key, "degree");
 });
+
+test("a hiring system's own 'Autofill from resume' upload is left alone (Ashby)", () => {
+  const d = (label) => ({ kind: "file", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("Autofill from resume Upload your resume here to autofill key application fields.")).key, null);
+  assert.equal(match(d("Resume")).key, "resume");
+});

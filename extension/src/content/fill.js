@@ -453,6 +453,9 @@
       if (words == null) return { status: "needs", reason: "Your saved answer doesn't fit a text box; type it yourself" };
       if (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(words)) return { status: "needs", reason: "Expects a number" };
       setText(d.el, words);
+      // A date box can open its own calendar on focus (Ashby's stays open over
+      // the next field); Escape closes it, as a person would.
+      if (key === "graduation" || key === "earliest_start") fire(d.el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
       return { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };
