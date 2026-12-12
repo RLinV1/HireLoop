@@ -92,7 +92,11 @@ def read_contact(raw_text: str | None) -> Contact:
     text = "\n".join(lines)
     name, first, middle, last = _name(lines)
     email = m.group(0) if (m := _EMAIL_RE.search(text)) else None
-    phone = m.group(0).strip() if (m := _PHONE_RE.search(text)) else None
+    # Digits inside an email or a web address are no phone number: a test
+    # address such as jordan.rivera.1797067080756@example.com read as one
+    # (live Ashby run, 2026-12-12).
+    bare = _URL_RE.sub(" ", _EMAIL_RE.sub(" ", text))
+    phone = m.group(0).strip() if (m := _PHONE_RE.search(bare)) else None
     linkedin = _https(m.group(0)) if (m := _LINKEDIN_RE.search(text)) else None
     github = _https(m.group(0)) if (m := _GITHUB_RE.search(text)) else None
     portfolio = None
