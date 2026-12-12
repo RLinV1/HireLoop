@@ -125,12 +125,19 @@
     return /^(please )?(select|choose|pick)( one| an option| an answer| a value| your [a-z ]+)?$/.test(w);
   }
 
-  /** The one index whose label passes `test`, or -1 for none or several. */
+  /**
+   * The one index whose label passes `test`, or -1 for none or several.
+   * Options whose words are the same are one answer, and the first of them
+   * is picked: Workday's How Did You Hear About Us? search lists "LinkedIn"
+   * under both Job Board and Social Media (Adobe, 2026-12-12).
+   */
   function only(labels, test) {
     const hits = [];
     labels.forEach((label, i) => {
       if (test(label)) hits.push(i);
     });
+    const same = (i) => labels[i] && labels[i] !== "\u0000" && labels[i] === labels[hits[0]];
+    if (hits.length > 1 && hits.every(same)) return hits[0];
     return hits.length === 1 ? hits[0] : -1;
   }
 
@@ -230,6 +237,21 @@
    * `facts` is the applicant's other facts, for answers that depend on two
    * (race and Hispanic or Latino).
    */
+  const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+  /**
+   * Month `m` (1-12) in a list of months: by name ("May", "Jun") or, in a
+   * list of exactly twelve numbers, by number. A day list (1-31) is not one.
+   */
+  function chooseMonth(labels, m) {
+    if (!(m >= 1 && m <= 12)) return -1;
+    const named = only(labels, (w) => w.length >= 3 && MONTHS[m - 1].startsWith(w));
+    if (named >= 0) return named;
+    const numbers = labels.filter((w) => /^\d{1,2}$/.test(w));
+    if (numbers.length !== 12) return -1;
+    return only(labels, (w) => /^\d{1,2}$/.test(w) && Number(w) === m);
+  }
+
   function choose(key, value, options, facts = {}) {
     if (value == null || value === "" || !options || !options.length) return -1;
     const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
@@ -253,10 +275,11 @@
       if (place >= 0) return place;
     }
     if (key === "degree") return chooseDegree(real, value);
-    if (key === "graduation") {
+    if (key === "graduation" || key === "graduation_year") {
       const year = String(value).slice(0, 4);
       return only(real, (w) => w === year);
     }
+    if (key === "graduation_month") return chooseMonth(real, Number(value));
     return byText(real, String(value));
   }
 

@@ -66,7 +66,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
   "use strict";
   var values = {};            // what Workday would save, per field id
   var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
-  var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
+  var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["LinkedIn", "Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
   var SCHOOLS = ["Stony Brook University", "State University of New York at Buffalo", "Stanford University", "Massachusetts Institute of Technology", "University of Michigan", "Ohio State University", "Columbia University"];
   var FIELDS = ["Computer Science", "Computer Engineering", "Data Science", "Mathematics", "Economics", "Electrical Engineering", "Nursing"];
   var SKILLS = ["Python", "Python (Programming Language)", "SQL", "PostgreSQL", "Java", "JavaScript", "React.js", "Kubernetes", "Docker", "Go (Programming Language)"];
@@ -76,7 +76,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
 
   var STEPS = [
     ["My Information", [
-      { id: "source--source", type: "prompt", label: "How Did You Hear About Us?", required: true, tree: SOURCES },
+      { id: "source--source", type: "prompt", label: "How Did You Hear About Us?", required: true, tree: SOURCES, enterOnly: true },
       { id: "candidateIsPreviousWorker", type: "radio", label: "Have you previously worked for Initech?", options: ["Yes", "No"], required: true },
       { id: "country--country", type: "listbox", label: "Country", options: ["Canada", "United States of America"], required: true, value: "United States of America" },
       { id: "name--legalName--firstName", type: "text", label: "Given Name(s)", required: true, heading: "Legal Name" },
@@ -320,8 +320,11 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     }
     input.addEventListener("click", function () { if (!f.remote) show(f.tree ? tree() : f.list, Boolean(f.tree)); });
     input.addEventListener("input", function () {
-      // A short list filters as you type; a long one (schools, skills) waits for Enter.
+      // A short list filters as you type; a long one (schools, skills) waits
+      // for Enter. How Did You Hear About Us? keeps its categories on screen
+      // while you type and searches only on Enter (Adobe, 2026-12-12).
       if (f.remote) { closePopups(); return; }
+      if (f.enterOnly) return;
       if (!input.value.trim()) show(f.tree ? tree() : f.list, Boolean(f.tree));
       else show(search(input.value), false);
     });

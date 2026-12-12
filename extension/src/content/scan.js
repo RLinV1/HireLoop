@@ -258,6 +258,42 @@
     return precedingText(els[0], 1, box) || precedingText(box, 3);
   }
 
+  /**
+   * The heading of the form section a field sits in ("Education"): its
+   * fieldset's legend, a named group, or the nearest heading before it.
+   * Matching uses it only to tell which date a split date box asks for.
+   */
+  function sectionOf(el) {
+    const HEADING = "h1, h2, h3, h4, h5, h6, [role='heading'], legend";
+    // Start from the box that holds the field and its label, so the field's
+    // own words (react-select's "Select...") aren't taken for a heading.
+    const labelEl = (el.labels && el.labels[0]) || (el.getAttribute("aria-labelledby") && el.ownerDocument.getElementById(el.getAttribute("aria-labelledby").split(/\s+/)[0]));
+    let start = el.parentElement;
+    if (labelEl) while (start && !start.contains(labelEl)) start = start.parentElement;
+    for (let n = start || el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 8; n = n.parentElement, i++) {
+      if (n.tagName === "FIELDSET") {
+        const legend = n.querySelector(":scope > legend");
+        if (legend) return cleanLabel(legend.textContent || "");
+      }
+      if (/^(group|region)$/.test(n.getAttribute("role") || "")) {
+        const named = byIds(n, "aria-labelledby") || cleanLabel(n.getAttribute("aria-label") || "");
+        if (named) return named;
+      }
+      for (let s = n.previousElementSibling; s; s = s.previousElementSibling) {
+        // The nearest heading before it, skipping the fields between.
+        if (s.matches(HEADING)) return cleanLabel(s.textContent || "");
+        if (s.querySelector(CONTROL_SELECTOR)) continue;
+        const inner = s.querySelectorAll(HEADING);
+        if (inner.length) return cleanLabel(inner[inner.length - 1].textContent || "");
+        // Greenhouse titles its Education block with a plain paragraph
+        // (live, 2026-12-12): a short line of text with no field in it.
+        const words = cleanLabel(s.textContent || "");
+        if (s.tagName !== "LABEL" && words && words.length <= 40) return words;
+      }
+    }
+    return "";
+  }
+
   function base(el, kind, label) {
     return {
       kind,
@@ -270,6 +306,7 @@
       placeholder: el.getAttribute("placeholder") || "",
       autocomplete: el.getAttribute("autocomplete") || "",
       automation: automationOf(el),
+      section: sectionOf(el),
       required: isRequired(el, label),
       options: [],
       filled: false,

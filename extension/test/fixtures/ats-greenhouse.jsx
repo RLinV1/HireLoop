@@ -69,7 +69,7 @@ function App() {
         <Choice id="degree--0" label="Degree" options={DEGREES} {...c} />
         <Choice id="discipline--0" label="Discipline" options={DISCIPLINES} {...c} />
         <Choice id="end-month--0" label="End date month" options={MONTHS} {...c} />
-        <Choice id="end-year--0" label="End date year" options={YEARS} {...c} />
+        <Text id="end-year--0" label="End date year *" type="number" {...c} />
       </fieldset>
       <Text id="q_linkedin" label="LinkedIn Profile" {...c} />
       <Text id="q_github" label="GitHub Profile" {...c} />

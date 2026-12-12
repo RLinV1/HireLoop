@@ -234,3 +234,26 @@ test("Ashby's unlabelled 'Autofill from resume' upload is skipped; its Resume fi
   assert.equal(match(files[1]).key, "resume");
   assert.ok(keys);
 });
+
+test("an education end date split in month and year is the graduation; a job's is left (Greenhouse, 2026-12-12)", () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <fieldset><legend>Employment</legend>
+      <label for="em">End date month</label><select id="em"><option>May</option></select>
+      <label for="ey">End date year</label><select id="ey"><option>2027</option></select>
+    </fieldset>
+    <div class="education"><hr><p>Education</p>
+      <div><label for="m">End date month*</label><select id="m"><option>May</option></select></div>
+      <div><label for="y">End date year*</label><select id="y"><option>2027</option></select></div>
+      <div><label for="t">End date month</label><input id="t" type="text"></div>
+      <div><label for="n">End date year*</label><input id="n" type="number"></div>
+    </div>
+  </form></body>`).window.document;
+  const key = (id) => match(scan(doc).find((d) => d.el.id === id)).key;
+  assert.equal(key("m"), "graduation_month");
+  assert.equal(key("y"), "graduation_year");
+  assert.equal(key("n"), "graduation_year", "live Greenhouse asks the year in a number box");
+  assert.equal(key("em"), null, "a past job's end date is not the graduation");
+  assert.equal(key("ey"), null);
+  assert.equal(key("t"), null, "a typed month box would get a whole date: left alone");
+});
