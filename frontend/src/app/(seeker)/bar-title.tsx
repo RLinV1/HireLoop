@@ -20,6 +20,7 @@ const TITLES = [
   ["/profile", "Profile"],
   ["/inbox", "Inbox"],
   ["/help", "Help"],
+  ["/passwords", "Password Manager"],
 ] as const;
 
 /** Settings, a modal over the page it opened from (./settings/settings-modal.tsx). */
