@@ -30,7 +30,9 @@ commit on GitHub), so this change makes the indigo move from `main` instead.
 - No screenshots: the cloud machine had no browser.
 
 ## Left
-- Raster art is still violet: `frontend/public/og-image.jpg`,
-  `notifications-handle.png`, the demo video and the store screenshots
-  (`extension/store/make-assets.mjs` now draws indigo; rerun it).
+- The store art, `og-image.jpg`, `notifications-handle.png`, the demo poster
+  and the demo video were recoloured in place with a 3D LUT that applies the
+  same OKLCH hue shift (ffmpeg `lut3d`), since there was no browser to rerun
+  `extension/store/make-assets.mjs`. Rerunning that script, which now draws
+  indigo, gives cleaner store art and share card when a browser is to hand.
 - Look over the pages in a browser, above all the landing pages' art.
