@@ -43,7 +43,7 @@ export async function screencast(context, page, dir, { maxWidth = 2880, maxHeigh
     const list = path.join(dir, "frames.txt");
     fs.writeFileSync(list, lines.join("\n"));
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
-      "-vf", `scale=${width}:-2:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-crf", "14", out]);
+      "-vf", `scale=${width}:-2:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
     return out;
   }
   return { t0, stop };

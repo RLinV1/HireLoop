@@ -436,11 +436,12 @@ await step("end card", async () => {
 });
 
 // ---------- the files ----------
+// The timeline first: a failed encode can then be redone by hand.
+fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken }, null, 2));
 const recorded = await recording.stop(path.join(OUT, "hireloop-demo-raw.mp4"));
 await context.close();
 pages.close();
 if (recorded) {
-  fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken }, null, 2));
   makeMp4(recorded, path.join(OUT, "hireloop-demo.mp4"));
 }
 console.log(`\n${steps.filter((l) => l.startsWith("ok")).length} of ${steps.length} steps ran`);
