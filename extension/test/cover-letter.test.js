@@ -201,6 +201,7 @@ function worker(fetchImpl) {
       storage: { local: area(store.local), session: area(store.session) },
       runtime: { id: "me", getURL: () => "chrome-extension://me/", onMessage: { addListener: (f) => { handler = f; } } },
       commands: { onCommand: { addListener() {} } },
+      tabs: { onRemoved: { addListener() {} } },
       permissions: { contains: async () => true },
       scripting: {},
     },

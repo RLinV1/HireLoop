@@ -164,15 +164,58 @@ class UploadRow:
     storage_path: str | None
 
 
-def pick_resume(rows: Sequence[UploadRow], default_id: uuid.UUID | None) -> tuple[UploadRow, bool] | None:
-    """The upload a form's resume field gets: the default one, else the first
-    row (the caller lists newest first). Rows with no stored file are
-    skipped. Answers the row and whether it is the default."""
-    stored = [r for r in rows if r.storage_path]
-    for row in stored:
-        if row.id == default_id:
-            return row, True
-    return (stored[0], False) if stored else None
+@dataclass(frozen=True)
+class ResumeRow:
+    """One resume the extension may attach: an upload with a stored file
+    (`kind` "uploaded") or a built resume, sent as a PDF (`kind` "built").
+    `job_posting_id` is the posting a built resume was tailored to."""
+
+    kind: str
+    id: uuid.UUID
+    name: str
+    starred: bool = False
+    job_posting_id: uuid.UUID | None = None
+
+
+def pick_resume(rows: Sequence[ResumeRow], posting_id: uuid.UUID | None = None) -> ResumeRow | None:
+    """The resume a form gets (docs/extension-resume.md): the one tailored to
+    this page's posting, else the starred one (the default, built or
+    uploaded), else the newest upload, else the newest built resume. The
+    caller lists each kind newest first, uploads before built resumes."""
+    if posting_id is not None:
+        for row in rows:
+            if row.kind == "built" and row.job_posting_id == posting_id:
+                return row
+    for row in rows:
+        if row.starred:
+            return row
+    uploads = [r for r in rows if r.kind == "uploaded"]
+    return (uploads or list(rows) or [None])[0]
+
+
+def page_url_candidates(url: str) -> list[str]:
+    """The addresses a saved posting's `apply_url` may have for a page: the
+    page itself and each shorter path above it (an application step such as
+    Workday's `.../R0012345/apply/applyManually` sits under its posting), each
+    with and without a leading locale segment (`/en-US/`), which Workday adds
+    to the address a browser shows. Query and fragment are dropped. At most
+    two path segments are kept, so a board's home page never matches."""
+    match = re.match(r"^(https?://[^/?#]+)(/[^?#]*)?", (url or "").strip())
+    if not match:
+        return []
+    origin, path = match.group(1).lower(), match.group(2) or "/"
+    parts = [p for p in path.split("/") if p]
+    variants = [parts]
+    if parts and re.fullmatch(r"[a-z]{2}-[A-Z]{2}", parts[0]):
+        variants.append(parts[1:])
+    found: list[str] = []
+    for segs in variants:
+        for end in range(len(segs), 1, -1):
+            base = f"{origin}/{'/'.join(segs[:end])}"
+            for candidate in (base, base + "/"):
+                if candidate not in found:
+                    found.append(candidate)
+    return found[:40]
 
 
 class FailedSignIns(FailedAttempts):

@@ -53,6 +53,7 @@ FEATURES = [
     ("built_resumes", "keyword_match", {"small"}),
     # The ATS score's refine: posting keywords and suggestions.
     ("ats_score", "score", {"small"}),
+    ("autofill_resumes", "page_score", {"small"}),
     ("company_jobs", "create_job", {"small"}),
     ("company_jobs", "update_job", {"small"}),
     ("company_jobs", "change_job_status", {"small"}),

@@ -17,6 +17,7 @@ const CONTENT_FILES = [
   "src/content/fill.js",
   "src/content/account.js",
   "src/content/workday.js",
+  "src/shared/ats.js",
   "src/content/panel.js",
   "src/content/main.js",
 ];
@@ -227,13 +228,68 @@ function toBase64(buffer) {
   return btoa(out);
 }
 
-async function resume() {
-  const data = await bundle();
-  if (!data.resume) return null;
-  const res = await api(`/applicants/${data.applicant_id}/resumes/${data.resume.id}/bytes`, { accept: "bytes" });
+// The resume a tab's form gets: the one the applicant switched to in that
+// tab's panel, else the server's pick (GET /autofill/me: the starred one).
+// Kept per tab in session storage, which pages cannot read, and dropped when
+// the tab closes or the browser does.
+const RESUME_KINDS = new Set(["uploaded", "built"]);
+
+async function tabChoices() {
+  return (await session.get("resumeChoice")).resumeChoice || {};
+}
+
+async function chosenResume(tabId) {
+  if (tabId == null) return null;
+  return (await tabChoices())[tabId] || null;
+}
+
+async function chooseResume(tabId, choice) {
+  if (tabId == null) throw new ApiError("Not allowed from here.", 0);
+  const all = await tabChoices();
+  if (choice && RESUME_KINDS.has(choice.kind) && REQUEST_ID.test(String(choice.id || ""))) {
+    all[tabId] = { kind: choice.kind, id: choice.id, name: String(choice.name || "Resume").slice(0, 200) };
+  } else {
+    delete all[tabId];
+  }
+  await session.set({ resumeChoice: all });
+  return all[tabId] || null;
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chooseResume(tabId, null).catch(() => {});
+});
+
+/** The resumes the panel offers for a page, with the one this tab uses. */
+async function resumes(tabId, pageUrl) {
+  const q = new URLSearchParams();
+  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  const data = await api(`/autofill/resumes?${q}`);
+  const choice = await chosenResume(tabId);
+  const chosen = choice && data.resumes.find((r) => r.kind === choice.kind && r.id === choice.id);
+  return { ...data, chosen: chosen || data.picked || null };
+}
+
+async function resume(tabId) {
+  let pick = await chosenResume(tabId);
+  if (!pick) {
+    const data = await bundle();
+    if (!data.resume) return null;
+    pick = { kind: data.resume.kind || "uploaded", id: data.resume.id, name: data.resume.filename };
+  }
+  const res = await api(`/autofill/resumes/${pick.kind}/${pick.id}/file`, { accept: "bytes" });
   const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
   const buffer = await res.arrayBuffer();
-  return { name: data.resume.filename, type, base64: toBase64(buffer) };
+  const name = pick.kind === "built" && !/\.pdf$/i.test(pick.name) ? `${pick.name}.pdf` : pick.name;
+  return { name, type, base64: toBase64(buffer) };
+}
+
+/** Where a message's page is: the content script's own page from Chrome, else the popup's active tab. */
+function pageOf(message, sender) {
+  return sender.tab ? sender.url || "" : String(message.pageUrl || "");
+}
+
+function tabOf(message, sender) {
+  return sender.tab ? sender.tab.id : Number.isInteger(message.tabId) ? message.tabId : null;
 }
 
 async function inject(tabId) {
@@ -263,8 +319,6 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab",
   // The personal Claude token is shown and made only in the popup, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  // The ATS score reads the user's resume; only the popup asks for it.
-  "atsScore",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -364,7 +418,11 @@ async function handle(message, sender) {
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh) });
     case "resume":
-      return resume();
+      return resume(tabOf(message, sender));
+    case "resumes":
+      return resumes(tabOf(message, sender), pageOf(message, sender));
+    case "chooseResume":
+      return chooseResume(tabOf(message, sender), message.choice);
     case "draft":
       return api("/autofill/draft", {
         method: "POST",
@@ -430,14 +488,19 @@ async function handle(message, sender) {
     case "claudeRevokeToken":
       return api("/autofill/claude/token", { method: "DELETE", accept: "bytes" }).then(() => true);
     case "atsScore": {
-      // The default resume against the posting the popup read from the tab
-      // (docs/ats_score.md); `refine` asks the server's model too.
-      const { applicant_id: applicantId } = await bundle();
-      return api(`/applicants/${applicantId}/ats-score`, {
+      // One resume (the tab's, unless named) against the open page: its
+      // saved posting when the address matches one, else the page's own
+      // title and text (docs/ats_score.md); `refine` asks the server's model
+      // too. Shown in the panel and the popup, to the applicant only.
+      const choice = message.resume || (await chosenResume(tabOf(message, sender)));
+      return api("/autofill/ats-score", {
         method: "POST",
         body: {
-          title: String(message.title || ""),
-          description: String(message.description || ""),
+          page_url: pageOf(message, sender).slice(0, 2000),
+          title: String(message.title || "").slice(0, 300) || null,
+          posting: String(message.description || "").slice(0, 60000),
+          resume_kind: choice && RESUME_KINDS.has(choice.kind) ? choice.kind : null,
+          resume_id: choice && REQUEST_ID.test(String(choice.id || "")) ? choice.id : null,
           refine: Boolean(message.refine),
         },
       });

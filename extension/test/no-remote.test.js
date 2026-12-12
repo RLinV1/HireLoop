@@ -55,10 +55,13 @@ test("no page can talk to the extension: no window message listeners, no externa
   }
 });
 
+// The ATS score and the resume list are shown in the panel too (the
+// applicant's own view, in a closed shadow root); they read the page's
+// address from Chrome, never from the page.
 test("the service worker's privileged requests stay popup-only", () => {
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
   const set = /const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(bg)[1];
-  for (const type of ["connect", "signIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "atsScore"]) {
+  for (const type of ["connect", "signIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken"]) {
     assert.match(set, new RegExp(`"${type}"`), type);
   }
 });

@@ -31,8 +31,11 @@ POST /autofill/session/logout  Bearer access token -> 204: signs the session
                                Auth can't be reached.
 GET  /autofill/me              HelperData: the profile, the Application
                                answers, the experience bank and the resume a
-                               form gets (`services/autofill.pick_resume`;
-                               its file is GET /applicants/{id}/resumes/{id}/bytes).
+                               form gets (`services/autofill.pick_resume`:
+                               the starred one, built or uploaded, else the
+                               newest upload; its file is
+                               GET /autofill/resumes/{kind}/{id}/file, in
+                               routers/autofill_resumes.py).
                                Applicant accounts only (403 otherwise).
 POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
                                one written question, from the bank's facts
@@ -89,7 +92,7 @@ from app.db import get_session
 from app.deps import get_current_account
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
-from app.queries.autofill import default_upload_id, uploads_newest_first
+from app.queries.autofill import resume_rows
 from app.queries.autofill_answers import fetch_bank
 from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
@@ -111,6 +114,7 @@ from app.services import autofill as helper
 from app.services import letter_writer
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
+from app.services.built_resumes import file_name as built_file_name
 from app.services.identity import load_identity
 from app.services.models import get_large_llm
 from app.services.usage import Feature, count_use, uses_left
@@ -264,13 +268,11 @@ async def get_me(
     if profile is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
     bank = await load_bank(session, applicant_id)
-    picked = helper.pick_resume(
-        await uploads_newest_first(session, applicant_id), await default_upload_id(session, applicant_id)
-    )
+    picked = helper.pick_resume(await resume_rows(session, applicant_id))
     resume = None
     if picked is not None:
-        row, is_default = picked
-        resume = HelperResume(id=row.id, filename=row.filename or "resume.pdf", is_default=is_default)
+        filename = picked.name if picked.kind == "uploaded" else built_file_name(picked.name, "pdf")
+        resume = HelperResume(id=picked.id, kind=picked.kind, filename=filename, is_default=picked.starred)
     return HelperData(
         applicant_id=applicant_id,
         profile=ApplicantProfileResponse.model_validate(profile),

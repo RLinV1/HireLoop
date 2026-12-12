@@ -24,6 +24,7 @@ const { sampleData } = require("../helpers.js");
 
 const API_PORT = 18765;
 const PAGE_PORT = 18766;
+const OTHER_RESUME = "00000000-0000-4000-8000-0000000000cc";
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const seen = [];
 // The stand-in's saved job-site accounts, by host; one strong password.
@@ -57,9 +58,24 @@ const api = http.createServer((req, res) => {
       return res.end();
     }
     if (req.url === "/autofill/me") return json(res, 200, data);
-    if (req.url === `/applicants/${data.applicant_id}/resumes/${data.resume.id}/bytes`) {
+    if (req.url === `/autofill/resumes/uploaded/${data.resume.id}/file` || req.url === `/autofill/resumes/built/${OTHER_RESUME}/file`) {
       res.writeHead(200, { "Content-Type": "application/pdf" });
       return res.end(PDF);
+    }
+    if (req.url.startsWith("/autofill/resumes?")) {
+      const starred = { kind: "uploaded", id: data.resume.id, name: data.resume.filename, starred: true, tailored_here: false, view_url: `http://localhost:3000/resumes/uploaded/${data.resume.id}` };
+      const other = { kind: "built", id: OTHER_RESUME, name: "Data Resume", starred: false, tailored_here: false, view_url: `http://localhost:3000/resumes/${OTHER_RESUME}` };
+      return json(res, 200, { resumes: [starred, other], picked: starred, job_posting_id: null });
+    }
+    if (req.url === "/autofill/ats-score" && req.method === "POST") {
+      const sent = JSON.parse(body);
+      return json(res, 200, {
+        score: 74, resume_kind: sent.resume_kind || "uploaded", resume_id: sent.resume_id || data.resume.id,
+        resume_name: sent.resume_id === OTHER_RESUME ? "Data Resume" : data.resume.filename,
+        job_posting_id: null, job_title: sent.title, checks: [], keywords_from: "rules", refined: false, refine_note: null,
+        keywords: [{ keyword: "Python", kind: "required", found: true }, { keyword: "Go", kind: "required", found: false }],
+        suggestions: [{ priority: "high", text: "The posting asks for Go. If you have used it, name it in your skills.", by: "rules" }],
+      });
     }
     if (req.url === "/autofill/draft") return json(res, 200, { answer: "At Acme I built a billing service in Python.", missing: [], placeholders: [], uses_left: 9 });
     if (req.url === "/site-accounts/for-page" && req.method === "POST") {
@@ -187,6 +203,25 @@ try {
     assert.equal(submitted, false);
     await page.screenshot({ path: path.join(work, "greenhouse-like.png"), fullPage: false });
     console.log(`# screenshot: ${path.join(work, "greenhouse-like.png")}`);
+  });
+
+  await check("the panel's resume switch attaches the other resume and scores it", async () => {
+    const page = await fill("greenhouse-like.html?resume-switch");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(work, "resume-box.png"), fullPage: false });
+    console.log(`# screenshot: ${path.join(work, "resume-box.png")}`);
+    const scored = seen.filter((s) => s.url === "/autofill/ats-score");
+    assert.ok(scored.length >= 1, "the panel scored the resume");
+    assert.equal(JSON.parse(scored.at(-1).body).page_url, page.url(), "the page's address, from Chrome");
+    // The panel is a closed shadow root; switch through the page's own panel select by keyboard is not
+    // reachable from here, so ask the worker as the panel does, then fill again.
+    const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
+    await worker.evaluate(([id, other]) => self.handle({ type: "chooseResume", choice: { kind: "built", id: other, name: "Data Resume" } }, { id: chrome.runtime.id, url: "http://127.0.0.1/x", tab: { id } }), [tabId, OTHER_RESUME]);
+    await page.$eval("#resume", (el) => { el.value = ""; });
+    await worker.evaluate((id) => self.inject(id), tabId);
+    await page.waitForTimeout(800);
+    const name = await page.$eval("#resume", (el) => (el.files.length ? el.files[0].name : null));
+    assert.equal(name, "Data Resume.pdf");
   });
 
   await check("workday-like step: listbox picked, next step left to the applicant", async () => {
@@ -350,7 +385,8 @@ try {
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/applicants/:id/resumes/:id/bytes", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me",
+      "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
       "/autofill/session", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {
