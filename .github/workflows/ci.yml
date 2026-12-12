@@ -290,8 +290,8 @@ jobs:
     name: Trivy config scan (infra/aws)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reports only: see the note at the top of this file. Some findings are
-    # by design (the host's 80/443 are open to the internet).
+    # Reports only: see the note at the top of this file. Findings accepted
+    # by design are listed, with reasons, in infra/aws/.trivyignore.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -304,6 +304,7 @@ jobs:
         with:
           scan-type: config
           scan-ref: infra/aws
+          trivyignores: infra/aws/.trivyignore
           severity: HIGH,CRITICAL
           exit-code: "1"
           hide-progress: true
