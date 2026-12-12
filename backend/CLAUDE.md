@@ -286,8 +286,16 @@ what the account may do. It never hashes a password or signs a token. Read
 - **The model is any OpenAI-compatible endpoint:** `SCOUT_BASE_URL`,
   `SCOUT_MODEL`, `SCOUT_API_KEY`, `SCOUT_REASONING_EFFORT`, or a fallback
   chain in `SCOUT_ENDPOINTS` (and `_LARGE`, `_SMALL`) as one line of JSON.
-  The Compose default is the bundled Ollama (`--profile local-llm`). Format
+  The Compose default is the bundled Ollama (the `ollama` service, used once Local AI is on). Format
   and fallback rules: `../scout/CLAUDE.md`.
+- **Local AI is off until a user turns it on** (`ai_settings.local_enabled`,
+  `PUT /applicants/{id}/ai/local`, Raymond's call on 2026-12-12). Off,
+  `local_models.apply()` drops every Ollama endpoint, an empty chain is
+  `LLM.offline()` (every ask answers "offline" at once, so features fall
+  back as when no model answers), and the `jobs` keyword step is skipped.
+  `models._built` is cached by the switch too, so a change takes effect on
+  the next request. A test that wants Ollama endpoints calls
+  `local_models.set_enabled(True)` first.
 - **The local model is one stack-wide setting** (`services/local_models.py`,
   table `ai_settings`, migration `a7c3e9f1b2d4`, `../docs/ai-models.md`).
   Settings > AI Models saves it; `models.py` puts it on every endpoint that

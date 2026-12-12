@@ -7,7 +7,8 @@
 # Sections:
 #   1. Supabase  (db, auth, storage, supabase gateway, mailpit, supabase-buckets)
 #                selfhost/supabase/README.md
-#   2. HireLoop    (migrate, api, web; ollama with --profile local-llm)
+#   2. HireLoop    (migrate, api, web, ollama; Local AI stays off until a
+#                   user turns it on in Settings > AI Models)
 #                selfhost/README.md
 #
 # Inside this compose network the app reaches Supabase at
@@ -293,7 +294,7 @@ services:
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       # The model (selfhost/README.md, "The AI model"). Unset: the bundled
-      # Ollama (profile local-llm) with qwen3.5:4b.
+      # Ollama (the `ollama` service) with qwen3.5:4b, once Local AI is on.
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}
       SCOUT_MODEL: ${SCOUT_MODEL:-qwen3.5:4b}
       SCOUT_API_KEY: ${SCOUT_API_KEY:-}
@@ -329,9 +330,9 @@ services:
   # time the stack starts, then again every JOBS_REFRESH_HOURS while it runs.
   # Plain HTTP to each hiring system, honouring robots.txt, and to
   # raw.githubusercontent.com for Simplify's and Jobright's public lists
-  # (JOBS_LISTS=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only (the
-  # `local-llm` profile), never from SCOUT_*: with no Ollama the step is
-  # skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
+  # (JOBS_LISTS=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only, never
+  # from SCOUT_*: while Local AI is off (the default) or Ollama is down, the
+  # step is skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
   # `docker compose ... stop jobs` stops refreshing.
   jobs:
     image: hireloop-api:${HIRELOOP_VERSION:-local}
@@ -398,12 +399,13 @@ services:
       start_period: 30s
       retries: 10
 
-  # Optional: a local model for Scout, Tailor and resume reading, so nothing
-  # leaves the machine. Only with `--profile local-llm`; pull the model once:
+  # The local model for Scout, Tailor and resume reading, so nothing leaves
+  # the machine. It always runs, idle and with no model, but nothing asks it
+  # until a user presses Turn On Local AI in Settings > AI Models
+  # (docs/ai-models.md); a model downloads from there too, or with:
   #   docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
   ollama:
     image: ollama/ollama:${OLLAMA_VERSION:-latest}
-    profiles: ["local-llm"]
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama

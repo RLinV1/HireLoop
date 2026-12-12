@@ -391,7 +391,8 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
 
 - `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
   video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
-  beside the page while the extension works, against a running stack (with `--profile local-llm` and a pulled
+  beside the page while the extension works, against a running stack (with
+  Local AI turned on and a pulled
   model): resume reading, the Jobs page, the ATS score, Tailor, a cover
   letter, and the extension filling a practice application and Create
   Account page. It never presses Submit or Create Account. Setup and model

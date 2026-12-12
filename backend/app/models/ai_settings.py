@@ -7,6 +7,8 @@ Ollama is the self-hoster's own machine, shared by every account, so the
 choice is not per user. No row, or a null model, means SCOUT_MODEL.
 `reading_model` overrides it for resume reading only (any installed model,
 a custom one too); null reads with the same model as everything else.
+`local_enabled` is the Local AI switch: off by default, so nothing asks
+Ollama until a user turns it on.
 
 `ai_preferences` is per applicant: whether their written answers and cover
 letters go to the local model or to their own Claude through the MCP server
@@ -14,7 +16,7 @@ letters go to the local model or to their own Claude through the MCP server
 '''
 import uuid
 
-from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, String, text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, SmallInteger, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import BaseModel
@@ -27,6 +29,9 @@ class AI_Settings(BaseModel):
     # The model resume reading asks instead (Settings > AI Models, "Resume
     # Reading"); null means the same as `ollama_model`.
     reading_model: Mapped[str | None] = mapped_column(String(200))
+    # Local AI on the stack's Ollama: off until a user presses Turn On Local
+    # AI. Off, no AI feature asks Ollama (local_models.apply drops it).
+    local_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("applicant_profiles.id", ondelete="SET NULL")
     )

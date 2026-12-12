@@ -83,7 +83,7 @@ Pure functions over a loaded `services.bank.Bank`.
 - **Providers**, picked by `EMBEDDING_PROVIDER`: `none` (default) embeds
   nothing and sends nothing, `embed()` returns `None`. `ollama` calls Ollama's
   `/api/embed` at `OLLAMA_EMBEDDING_URL` with `OLLAMA_EMBEDDING_MODEL` (run
-  `ollama pull qwen3-embedding:4b`; the compose stack's `local-llm` profile
+  `ollama pull qwen3-embedding:4b`; the compose stack's `ollama` service
   starts Ollama). `gemini` calls Gemini's REST `batchEmbedContents` with
   `GEMINI_API_KEY` in a header. Every writer to one database must use the same
   provider and model.

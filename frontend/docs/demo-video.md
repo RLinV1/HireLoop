@@ -11,7 +11,7 @@ another host.
 1. Start the whole stack with the local model and pull it once:
 
    ```bash
-   docker compose -f selfhost/docker-compose.yml --profile local-llm up -d --build --wait
+   docker compose -f selfhost/docker-compose.yml up -d --build --wait
    docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
    ```
 

@@ -151,6 +151,33 @@ async def test_chosen_model_ends_its_read_so_keywords_can_begin() -> None:
     assert conn.open is False
 
 
+async def test_local_on_reads_the_switch_and_defaults_off() -> None:
+    class Conn:
+        def __init__(self, value):
+            self.value, self.open = value, False
+
+        async def execute(self, statement):
+            if isinstance(self.value, Exception):
+                raise self.value
+            self.open = True
+            value = self.value
+
+            class Result:
+                def scalar_one_or_none(self):
+                    return value
+
+            return Result()
+
+        async def rollback(self):
+            self.open = False
+
+    on = Conn(True)
+    assert await job_refresh.local_on(on) is True and on.open is False
+    assert await job_refresh.local_on(Conn(None)) is False  # no row
+    assert await job_refresh.local_on(Conn(False)) is False
+    assert await job_refresh.local_on(Conn(RuntimeError("no column"))) is False
+
+
 async def test_lists_can_be_turned_off(monkeypatch) -> None:
     seen: list[bool] = []
 

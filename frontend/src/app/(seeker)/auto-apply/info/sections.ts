@@ -62,7 +62,7 @@ export const INFO_SECTIONS = [
     Icon: PenNibIcon,
     hash: "#writing-samples",
   },
-  // The sign-ins the extension made on hiring systems' sites (./site-accounts.tsx).
+  // The sign-ins the extension made on hiring systems' sites ((seeker)/passwords/password-manager.tsx).
   {
     key: "site-accounts",
     label: "Password Manager",

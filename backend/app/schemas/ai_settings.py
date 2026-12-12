@@ -40,6 +40,8 @@ class PullStatus(BaseModel):
 class LocalStatus(BaseModel):
     # Ollama's own address as the API reaches it (no key, nothing secret).
     ollama_url: str
+    # The Local AI switch (off by default): off, no feature asks Ollama.
+    enabled: bool = False
     reachable: bool
     version: str | None = None
     # Whether SCOUT_* sends the AI features to this Ollama at all. False when
@@ -95,6 +97,11 @@ class ModelChoice(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     # Null goes back to SCOUT_MODEL (for resume reading: to the model above).
     model: str | None = Field(default=None, max_length=200)
+
+
+class LocalSwitch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
 
 
 class PullRequest(BaseModel):

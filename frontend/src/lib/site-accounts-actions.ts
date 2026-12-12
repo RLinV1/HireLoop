@@ -45,19 +45,29 @@ export async function revealSitePassword(
   return { password: data?.password ?? null, error };
 }
 
-/** The student changed the password on the site itself: save the new one. */
-export async function saveSitePassword(
+/**
+ * The Password Manager's Edit: a new name, email or password for a saved
+ * sign-in. A blank password keeps the saved one. The site stays: a sign-in
+ * for another site is a new row.
+ */
+export async function editSiteAccount(
   id: string,
-  password: string,
-): Promise<{ error: string | null }> {
-  if (!password || password.length > 500)
-    return { error: "Enter the password you set on the site." };
-  const { error } = await siteAccountsCall<SiteAccount>(`/${encodeId(id)}`, {
+  input: { label: string; login: string; password: string },
+): Promise<{ account: SiteAccount | null; error: string | null }> {
+  const login = input.login.trim();
+  if (!login) return { account: null, error: "Enter your email or user name." };
+  if (input.password.length > 500) return { account: null, error: "That password is too long." };
+  const body: { label: string; login: string; password?: string } = {
+    label: input.label.trim(),
+    login,
+  };
+  if (input.password) body.password = input.password;
+  const { data, error } = await siteAccountsCall<SiteAccount>(`/${encodeId(id)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify(body),
   });
-  return { error };
+  return { account: data, error };
 }
 
 export async function deleteSiteAccount(id: string): Promise<{ error: string | null }> {

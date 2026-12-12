@@ -7,7 +7,7 @@
 // submit. It is a recording, not a test: it checks only what it must to
 // move on.
 //
-//   docker compose -f selfhost/docker-compose.yml --profile local-llm up -d --wait
+//   docker compose -f selfhost/docker-compose.yml up -d --wait
 //   CHROME_PATH=/path/to/chromium node test/browser/demo.mjs [out-dir]
 //
 // Settings (environment): HIRELOOP_API, HIRELOOP_WEB, HIRELOOP_MAILPIT,

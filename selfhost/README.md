@@ -57,7 +57,7 @@ stack runs. Nothing else schedules it.
   honours every robots.txt and paces each host. A board whose robots.txt
   disallows bots (all of SmartRecruiters') is skipped.
 - Tailor's keywords for new postings come from the bundled Ollama only
-  (`--profile local-llm`, model `JOBS_OLLAMA_MODEL`), never your `SCOUT_*`
+  (once Local AI is on, model `JOBS_OLLAMA_MODEL`), never your `SCOUT_*`
   model. Without Ollama the step is skipped, and Tailor reads keywords when
   you ask it to.
 - `JOBS_REFRESH_HOURS=0` runs one round at start and stops. Refresh now with
@@ -91,7 +91,7 @@ $C exec api .venv/bin/python -m app.scripts.import_jobs
 | `api` | The Python API (`backend/`). Also serves the Claude connection at `/mcp` and the extension's routes. |
 | `web` | The Next.js app (`frontend/`). It calls the API from its server side. |
 | `jobs` | Scrapes and imports job postings at start and every `JOBS_REFRESH_HOURS` (see "Load some jobs"). |
-| `ollama` | Optional local model. Starts only with `--profile local-llm`. |
+| `ollama` | The local model. Runs idle with no model; nothing uses it until you press **Turn On Local AI** in Settings > AI Models. |
 
 Start order: `db`, then `auth`, then `migrate` and `storage`, then
 `supabase-buckets` and `supabase`, then `api`, then `web`. Each waits until
@@ -144,11 +144,12 @@ For a fallback chain across providers, set `SCOUT_ENDPOINTS` (one line of
 JSON; the format is in `.env.example` and `scout/CLAUDE.md`).
 
 **B. A local model with Ollama.** Nothing leaves the machine. Leave the
-`SCOUT_*` values empty, start the `ollama` service and pull the model once
-(about 3.5 GB):
+`SCOUT_*` values empty. The `ollama` service starts with the stack but stays
+unused, with no model, until you open **Settings > AI Models** and press
+**Turn On Local AI**. Then download a model there with one click (about 3.5
+GB for `qwen3.5:4b`), or from a terminal:
 
 ```sh
-docker compose -f selfhost/docker-compose.yml --profile local-llm up -d
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
 ```
 
@@ -159,8 +160,9 @@ into Ollama and **Use** switches every AI feature to it, with no restart
 (`docs/ai-models.md`). On a machine with 16 GB or more, `qwen3.5:9b` is the
 usual pick. It is better at tool calls. For a GPU, add the usual
 `deploy.resources.reservations.devices` block to the `ollama` service in a
-`docker-compose.override.yml`. Pass `--profile local-llm` to every later `up`,
-or set `COMPOSE_PROFILES=local-llm`.
+`docker-compose.override.yml`. With a hosted provider and no wish for a local
+model, stop the idle service with
+`docker compose -f selfhost/docker-compose.yml stop ollama`.
 
 A local model reads an uploaded resume far slower than a hosted one. An
 upload waits 10 to 40 seconds for the model, then saves the rule-based

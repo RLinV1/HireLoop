@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import {
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -65,6 +72,10 @@ import { readStageChanges, rememberList, subscribeStageChanges } from "./shown-l
  * job that has left: more than the API moved up at worst, and a role it
  * sends twice is dropped by id.
  */
+/** Cards drawn before the rest on a client arrival: more than a tall
+ *  screen holds (a desktop card is about 250px). */
+const FIRST_DRAW = 8;
+
 export function FeedList({
   initial,
   more: initialMore,
@@ -124,6 +135,22 @@ export function FeedList({
   // navigation, where `hydrated` is true at once.
   const hydrated = useHydrated();
   const [fromSnapshot] = useState(() => hydrated && readSnapshot()?.query === query);
+  // THE FIRST SCREENFUL FIRST, ON A CLIENT ARRIVAL (2026-12-12). Opening the
+  // Jobs page from the rail drew all PAGE_SIZE cards before the page could
+  // show, and that render was most of the wait: about 600ms with the CPU
+  // slowed 4x, after the list had already arrived (docs/sessions/
+  // 2026-12-12-faster-jobs-page.md). So a list that mounts in the browser
+  // draws FIRST_DRAW cards, the screenful the seeker sees, and the rest in a
+  // transition right after, which React can pause for a click. Not while
+  // hydrating, where the server's HTML already holds every card and the
+  // first render must match it; not when the fallback drew the cards from a
+  // snapshot, or when kept pages come back on a return: then the list is
+  // already that long on screen, and ScrollMemory may be restoring a place
+  // far down it.
+  const [whole, setWhole] = useState(() => !hydrated || fromSnapshot || mine !== null);
+  useEffect(() => {
+    if (!whole) startTransition(() => setWhole(true));
+  }, [whole]);
 
   const firstIds = first.map((job) => job.id).join();
   useEffect(() => {
@@ -211,7 +238,7 @@ export function FeedList({
   return (
     <>
       <ul ref={list} className="mt-4 flex flex-col gap-3">
-        {first.map((job, i) => (
+        {(whole ? first : first.slice(0, FIRST_DRAW)).map((job, i) => (
           // The cards rise in as the feed arrives, 50ms apart and capped at
           // the sixth, about a screenful, so the list never makes anyone wait.
           <li
@@ -223,7 +250,7 @@ export function FeedList({
             {card(job)}
           </li>
         ))}
-        {loaded.map((job, i) => (
+        {(whole ? loaded : []).map((job, i) => (
           // A loaded page rises in the same way, counted within its own page.
           <li
             key={job.id}
@@ -239,7 +266,9 @@ export function FeedList({
       </ul>
 
       <div className="mt-6 flex flex-col items-center gap-2">
-        {more ? (
+        {/* Not under the first screenful: it would sit there for a moment
+            before the rest of the page's cards push it down. */}
+        {!whole ? null : more ? (
           <Button
             variant="secondary"
             onClick={loadMore}

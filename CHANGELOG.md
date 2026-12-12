@@ -4,6 +4,27 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.12.2](https://github.com/RLinV1/HireLoop/compare/v0.12.1...v0.12.2) (2026-12-12)
+
+
+### Speed
+
+* **jobs:** draw the first screenful of job cards first ([#83](https://github.com/RLinV1/HireLoop/issues/83)) ([b75eb6c](https://github.com/RLinV1/HireLoop/commit/b75eb6c26e55f9fcc9e83356177150c81509c783))
+
+## [0.12.1](https://github.com/RLinV1/HireLoop/compare/v0.12.0...v0.12.1) (2026-12-12)
+
+
+### Fixes
+
+* **ai:** turn on local AI with a button and say why no model can be picked ([#81](https://github.com/RLinV1/HireLoop/issues/81)) ([04ae8e6](https://github.com/RLinV1/HireLoop/commit/04ae8e624999187eb3acc2d6f7a65abf73cea8ee))
+
+## [0.12.0](https://github.com/RLinV1/HireLoop/compare/v0.11.0...v0.12.0) (2026-12-12)
+
+
+### Features
+
+* **passwords:** add and edit in a dialog, search, and one card per sign-in ([#79](https://github.com/RLinV1/HireLoop/issues/79)) ([51c0b58](https://github.com/RLinV1/HireLoop/commit/51c0b58aebc8ef7619b127e46ae621e996eb7483))
+
 ## [0.11.0](https://github.com/RLinV1/HireLoop/compare/v0.10.1...v0.11.0) (2026-12-12)
 
 

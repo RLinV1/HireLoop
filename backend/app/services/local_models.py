@@ -176,6 +176,24 @@ def is_ollama(endpoint: Endpoint, url: str) -> bool:
     return _same_server(endpoint.base_url, url)
 
 
+# ---------------------------------------------------------------- the switch
+
+# Local AI is off until a user turns it on (Settings > AI Models). Off, no AI
+# feature asks the stack's Ollama: `apply()` drops its endpoints, and a chain
+# left empty answers "offline" at once, so features fall back as they do when
+# no model answers.
+_enabled: bool = False
+
+
+def enabled() -> bool:
+    return _enabled
+
+
+def set_enabled(on: bool) -> None:
+    global _enabled
+    _enabled = on
+
+
 # ---------------------------------------------------------------- the chosen model
 
 _chosen: str | None = None
@@ -212,12 +230,15 @@ def reading_model() -> str | None:
 
 def apply(chain: list[Endpoint], model: str | None = None) -> list[Endpoint]:
     """`chain` with every Ollama endpoint asking `model` (the saved choice
-    when not given). Endpoints that are not Ollama are kept as they are; a
-    duplicate made by the swap is tried once."""
+    when not given), or with no Ollama endpoint while local AI is off.
+    Endpoints that are not Ollama are kept as they are; a duplicate made by
+    the swap is tried once. The result may be empty (`LLM.offline()`)."""
+    url = ollama_url(chain)
+    if not _enabled:
+        return [e for e in chain if not is_ollama(e, url)]
     model = model if model is not None else _chosen
     if not model:
         return chain
-    url = ollama_url(chain)
     out: list[Endpoint] = []
     for endpoint in chain:
         if is_ollama(endpoint, url):
@@ -239,6 +260,7 @@ async def load_chosen(session) -> None:
         return
     set_chosen(row.ollama_model if row else None)
     set_reading(row.reading_model if row else None)
+    set_enabled(bool(row and row.local_enabled))
 
 
 # ---------------------------------------------------------------- talking to Ollama
