@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { servePages, testCopy } from "./harness.mjs";
 import { Api, ANSWERS } from "./stack.mjs";
+import { screencast } from "./screencast.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../..");
@@ -92,7 +93,9 @@ const context = await chromium.launchPersistentContext(path.join(work, "profile"
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
   headless: true,
   viewport: SIZE,
-  recordVideo: { dir: path.join(work, "video"), size: SIZE },
+  // Twice the pixels, recorded by screencast.mjs: Playwright's recordVideo
+  // made soft text (2026-12-12).
+  deviceScaleFactor: 2,
   args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`, "--no-sandbox", "--no-proxy-server"],
 });
 let [worker] = context.serviceWorkers();
@@ -102,7 +105,8 @@ const extensionId = new URL(worker.url()).host;
 // One tab carries the whole video (Playwright records each page apart).
 const page = context.pages()[0] || (await context.newPage());
 page.setDefaultTimeout(30000);
-const started = Date.now();
+const recording = await screencast(context, page, path.join(work, "frames"));
+const started = recording.t0;
 const now = () => Date.now() - started;
 
 // ---------- the cut: stretches of the recording that the MP4 leaves out ----------
@@ -432,15 +436,12 @@ await step("end card", async () => {
 });
 
 // ---------- the files ----------
-const video = page.video();
-const recorded = video && (await video.path());
+const recorded = await recording.stop(path.join(OUT, "hireloop-demo-raw.mp4"));
 await context.close();
 pages.close();
 if (recorded) {
-  const webm = path.join(OUT, "hireloop-demo.webm");
-  fs.copyFileSync(recorded, webm);
   fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken }, null, 2));
-  makeMp4(webm, path.join(OUT, "hireloop-demo.mp4"));
+  makeMp4(recorded, path.join(OUT, "hireloop-demo.mp4"));
 }
 console.log(`\n${steps.filter((l) => l.startsWith("ok")).length} of ${steps.length} steps ran`);
 console.log(`# demo account: ${USER.email} / ${USER.password}`);
@@ -448,12 +449,12 @@ fs.rmSync(work, { recursive: true, force: true });
 process.exit(steps.some((l) => l.startsWith("not ok")) ? 1 : 0);
 
 /**
- * The MP4: the recording without the cut stretches, 1280 px wide, with each
+ * The MP4: the recording without the cut stretches, 1920 px wide, with each
  * narration line placed where its caption shows, and a poster frame. One
  * encode per kept stretch, then a lossless join (one filter graph over the
  * whole recording ran out of memory). Needs ffmpeg on PATH.
  */
-function makeMp4(webm, mp4) {
+function makeMp4(raw, mp4) {
   try {
     execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
   } catch {
@@ -486,7 +487,7 @@ function makeMp4(webm, mp4) {
   const list = keep.map(([a, b], i) => {
     const part = path.join(dir, `${i}.mp4`);
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(a / 1000), ...(b === null ? [] : ["-to", String(b / 1000)]),
-      "-i", webm, "-an", "-vf", "scale=1280:-2,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "25", part]);
+      "-i", raw, "-an", "-vf", "scale=1920:-2:flags=lanczos,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-tune", "stillimage", part]);
     return `file '${part}'`;
   });
   fs.writeFileSync(path.join(dir, "list.txt"), list.join("\n"));

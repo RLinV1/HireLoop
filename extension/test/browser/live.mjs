@@ -8,7 +8,7 @@
 //
 // Settings (environment): HIRELOOP_API (default http://localhost:8000),
 // PROXY (a proxy for the job site, e.g. http://127.0.0.1:3128),
-// SHOT (screenshot path, default live.png), RECORD (a .webm path: records
+// SHOT (screenshot path, default live.png), RECORD (an .mp4 path, needs ffmpeg: records
 // the job page from load to the filled form, scrolling through it, for the
 // demo video; frontend/docs/demo-video.md), ALLOW_UPLOAD=1 (let the job
 // site store the test applicant's resume file, as it does the moment a person
@@ -16,6 +16,7 @@
 // a PUT to a storage host. Anything naming submit or apply stays blocked).
 import { testCopy, launch } from "./harness.mjs";
 import { Api, seedApplicant, PERSON } from "./stack.mjs";
+import { screencast } from "./screencast.mjs";
 
 const target = process.argv[2];
 if (!target || !target.startsWith("https://")) {
@@ -32,8 +33,7 @@ console.log(`# applicant ${seeded.id} (${PERSON.email})`);
 
 const { work, copy } = testCopy(["http://localhost/*", `https://${jobHost}/*`], { openPanel: true });
 const args = process.env.PROXY ? [`--proxy-server=${process.env.PROXY}`, "--proxy-bypass-list=localhost;127.0.0.1"] : [];
-const recordDir = process.env.RECORD ? `${work}/video` : null;
-const { context, worker, extensionId } = await launch(copy, work, { args, video: recordDir });
+const { context, worker, extensionId } = await launch(copy, work, { args, video: Boolean(process.env.RECORD) });
 
 function isGraphqlRead(req) {
   if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
@@ -91,6 +91,7 @@ await popup.click("#sign-in-form button[type=submit]");
 await popup.waitForSelector("#ready:not([hidden])", { timeout: 15000 });
 
 const page = await context.newPage();
+const recording = process.env.RECORD ? await screencast(context, page, `${work}/frames`) : null;
 page.on("pageerror", (e) => console.log(`  [pageerror] ${e.message}`));
 await page.goto(target, { waitUntil: "domcontentloaded", timeout: 60000 });
 await page.waitForTimeout(Number(process.env.WAIT || 6000));
@@ -132,12 +133,7 @@ console.log(`# blocked outgoing requests: ${blocked.length}`);
 for (const b of blocked) console.log(`  ${b}`);
 console.log(`# allowed file uploads (ALLOW_UPLOAD): ${uploads.length}`);
 for (const u of uploads) console.log(`  ${u}`);
-const video = process.env.RECORD && page.video();
-const recorded = video && (await video.path());
+const recorded = recording && (await recording.stop(process.env.RECORD));
 await popup.close();
 await context.close();
-if (recorded) {
-  const fs = await import("node:fs");
-  fs.copyFileSync(recorded, process.env.RECORD);
-  console.log(`# video: ${process.env.RECORD}`);
-}
+if (recorded) console.log(`# video: ${recorded}`);
