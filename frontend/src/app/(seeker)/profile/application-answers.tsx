@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { CaretDownIcon } from "@phosphor-icons/react/ssr";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   ListField,
@@ -28,9 +29,10 @@ import {
   type AutofillAnswers,
 } from "@/lib/autofill-answers";
 import { saveAutofillAnswers } from "@/lib/autofill-answers-actions";
+import { cn } from "@/lib/cn";
 import { schoolYear, type SchoolYear } from "@/lib/school-year";
 
-import { FACT_LABEL, FACT_VALUE, FIELD_GRID, GROUP_HEADING } from "./field-styles";
+import { FACT_LABEL, FACT_VALUE, GROUP_HEADING } from "./field-styles";
 import { useUnsavedChanges } from "../settings/unsaved-changes";
 import { AnsweredCount } from "../auto-apply/info/answered-count";
 import { INFO_CARD, InfoCardHead } from "../auto-apply/info/card-head";
@@ -47,8 +49,8 @@ const payOf = (answers: AutofillAnswers) =>
   answers.expected_hourly_pay == null ? "" : String(answers.expected_hourly_pay);
 
 /**
- * Application Answers (KAN-369): the facts screening questions ask, an
- * open form as Application Questions is (2026-11-24, ./application-
+ * Application Answers (KAN-369): the facts screening questions ask, each
+ * group a row that opens closed (Group, below), then an open form as Application Questions is (2026-11-24, ./application-
  * questions.tsx says why), with Settings' Save row pinned to the foot of
  * the screen, since the form runs past one. Groups: Availability, Start
  * Window, Relocation, Address, Languages, Age and Pay, More About You (role
@@ -179,8 +181,8 @@ export function ApplicationAnswers({
       />
 
       <form onSubmit={handleSubmit}>
-        <div className={FIELD_GRID}>
-          <Group title="Availability">
+        <div className={GROUP_LIST}>
+          <Group title="Availability" answered={groups[0]}>
             {AVAILABILITY.map((q) => (
               <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
                 <YesNoChips
@@ -192,7 +194,7 @@ export function ApplicationAnswers({
             ))}
           </Group>
 
-          <Group title="Start Window">
+          <Group title="Start Window" answered={groups[1]}>
             <div className="grid gap-3">
               {/* HireLoop's own date picker, never the browser's
                     (docs/design.md, Components). */}
@@ -220,7 +222,7 @@ export function ApplicationAnswers({
             </Question>
           </Group>
 
-          <Group title="Relocation">
+          <Group title="Relocation" answered={groups[2]}>
             <Question id="answers-relocate-label" label="Are you willing to relocate?">
               <YesNoChips
                 labelledBy="answers-relocate-label"
@@ -244,7 +246,7 @@ export function ApplicationAnswers({
             />
           </Group>
 
-          <Group title="Address">
+          <Group title="Address" answered={groups[3]}>
             <TextField
               id="answers-address_line1"
               label="Street Address"
@@ -264,7 +266,7 @@ export function ApplicationAnswers({
             </Note>
           </Group>
 
-          <Group title="Languages">
+          <Group title="Languages" answered={groups[4]}>
             <ListField
               id="answers-languages"
               label="Languages You Speak and Write Fluently"
@@ -273,7 +275,7 @@ export function ApplicationAnswers({
             />
           </Group>
 
-          <Group title="Age and Pay">
+          <Group title="Age and Pay" answered={groups[5]}>
             <Question id="answers-age-label" label="Are you 18 or older?">
               <YesNoChips
                 labelledBy="answers-age-label"
@@ -302,7 +304,7 @@ export function ApplicationAnswers({
             <Note>HireLoop types pay only from your answers here, never a guess.</Note>
           </Group>
 
-          <Group title="More About You">
+          <Group title="More About You" answered={groups[6]}>
             <Question id="answers-interests-label" label="Kinds of work you want">
               <div
                 role="group"
@@ -352,7 +354,7 @@ export function ApplicationAnswers({
             <Note>Used for &ldquo;How did you hear about us?&rdquo; on applications.</Note>
           </Group>
 
-          <Group title="Communities">
+          <Group title="Communities" answered={groups[7]}>
             <Question id="answers-communities-label" label="Communities you belong to (voluntary)">
               <div
                 role="group"
@@ -390,14 +392,14 @@ export function ApplicationAnswers({
         </div>
 
         <div className="mt-6">
-          <Group title="Screener Facts">
+          <Group title="Screener Facts" answered={groups[8]}>
             <ScreenerCard answers={draft} set={set} />
           </Group>
         </div>
 
         {/* Worked out from the education entries and the start window
               above, so it is facts, not fields. */}
-        <div className="mt-6">
+        <div className="border-border-subtle border-b">
           <SchoolYearGroup year={year} />
         </div>
 
@@ -434,14 +436,64 @@ function SchoolYearGroup({ year }: { year: SchoolYear }) {
   );
 }
 
-/** A group of facts under its name (../../profile/field-styles.ts,
- *  GROUP_HEADING), with no glyph since 2026-11-11: ten glyphs named what
- *  the names already said. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** The groups as one list of rows, each a heading that opens its fields. */
+const GROUP_LIST = "divide-border-subtle border-border-subtle mt-5 flex flex-col divide-y border-t";
+
+/**
+ * A group of facts under its name (../../profile/field-styles.ts,
+ * GROUP_HEADING), with no glyph since 2026-11-11: ten glyphs named what
+ * the names already said.
+ *
+ * EACH GROUP OPENS CLOSED (2026-12-12, the user's call): a row with its
+ * name, whether it is answered and a chevron; a click opens its fields to
+ * change them. The fields stay mounted while closed (`hidden`), so what was
+ * picked and not yet saved is kept, and Save still sends it.
+ */
+function Group({
+  title,
+  answered,
+  children,
+}: {
+  title: string;
+  /** Whether the saved answers fill this group; none for a worked-out one. */
+  answered?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
     <div className="min-w-0">
-      <h3 className={GROUP_HEADING}>{title}</h3>
-      <div className="mt-1.5 grid gap-3">{children}</div>
+      <h3 className={GROUP_HEADING}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((o) => !o)}
+          className="group/row hover:text-brand-ink flex w-full items-center gap-3 py-3.5 text-left"
+        >
+          <span className="flex-1">{title}</span>
+          {answered !== undefined && (
+            <span
+              className={cn(
+                "text-note font-normal",
+                answered ? "text-positive-ink" : "text-ink-meta",
+              )}
+            >
+              {answered ? "Answered" : "Not answered"}
+            </span>
+          )}
+          <CaretDownIcon
+            aria-hidden
+            className={cn(
+              "text-ink-meta size-4 shrink-0 transition-transform duration-150",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      </h3>
+      <div id={id} hidden={!open} className="grid gap-3 pb-5 @xl/main:max-w-2xl">
+        {children}
+      </div>
     </div>
   );
 }
