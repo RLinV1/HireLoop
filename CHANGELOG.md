@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.12.2](https://github.com/RLinV1/HireLoop/compare/v0.12.1...v0.12.2) (2026-12-12)
+
+
+### Speed
+
+* **jobs:** draw the first screenful of job cards first ([#83](https://github.com/RLinV1/HireLoop/issues/83)) ([b75eb6c](https://github.com/RLinV1/HireLoop/commit/b75eb6c26e55f9fcc9e83356177150c81509c783))
+
 ## [0.12.1](https://github.com/RLinV1/HireLoop/compare/v0.12.0...v0.12.1) (2026-12-12)
 
 
