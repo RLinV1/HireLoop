@@ -1,5 +1,5 @@
 // The persona run with a real local model: starts the stack's Ollama
-// (profile local-llm), pulls MODEL, points the API at it with a long enough
+// service, turns Local AI on (Settings > AI Models is off by default), pulls MODEL, points the API at it with a long enough
 // wait for resume readings, scores the model's resume readings against the
 // persona set's answer keys (backend/app/scripts/reading_score.py, inside
 // the API container), then runs test/browser/personas.mjs with DRAFTS=1, so
@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../..");
-const compose = ["compose", "-f", path.join(root, "selfhost", "docker-compose.yml"), "--profile", "local-llm"];
+const compose = ["compose", "-f", path.join(root, "selfhost", "docker-compose.yml")];
 const MODEL = process.env.MODEL || "qwen3.5:4b";
 const SCALE = process.env.WAIT_SCALE || "6";
 const env = {
@@ -47,6 +47,10 @@ function docker(args, opts = {}) {
 
 docker([...compose, "up", "-d", "ollama"]);
 docker([...compose, "exec", "-T", "ollama", "ollama", "pull", MODEL]);
+// Local AI is off until turned on (docs/ai-models.md); the API reads the
+// switch when it starts, just below.
+docker([...compose, "exec", "-T", "db", "psql", "-U", "postgres", "-c",
+  "INSERT INTO ai_settings (id, local_enabled) VALUES (1, true) ON CONFLICT (id) DO UPDATE SET local_enabled = true"]);
 // Recreates the API with the model and the longer wait (the shell's
 // variables win over selfhost/.env for this start only).
 docker([...compose, "up", "-d", "--wait", "api"]);

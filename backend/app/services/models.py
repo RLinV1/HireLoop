@@ -42,9 +42,17 @@ def get_scout_settings() -> ScoutSettings:
     return ScoutSettings(_env_file=ENV_FILE)
 
 
-@lru_cache(maxsize=16)
 def _llm(size: Size | None, chosen: str | None) -> LLM:
-    return LLM(local_models.apply(get_scout_settings().chain(size), chosen))
+    return _built(size, chosen, local_models.enabled())
+
+
+# Keyed by the Local AI switch too, so turning it on or off takes effect on
+# the next request.
+@lru_cache(maxsize=16)
+def _built(size: Size | None, chosen: str | None, enabled: bool) -> LLM:
+    chain = local_models.apply(get_scout_settings().chain(size), chosen)
+    # Local AI off and no hosted endpoint: every ask answers "offline".
+    return LLM(chain) if chain else LLM.offline()
 
 
 def get_llm() -> LLM:

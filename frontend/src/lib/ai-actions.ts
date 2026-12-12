@@ -40,6 +40,8 @@ export type AISettings = {
   writer: Writer;
   local: {
     ollama_url: string;
+    /** The Local AI switch, off by default: off, no feature asks Ollama. */
+    enabled: boolean;
     reachable: boolean;
     version: string | null;
     in_use: boolean;
@@ -97,6 +99,16 @@ export async function chooseLocalModel(model: string | null): Promise<{ error: s
   const { error } = await call(
     "/local-model",
     { method: "PUT", body: JSON.stringify({ model }) },
+    false,
+  );
+  return { error };
+}
+
+/** Turns Local AI (the stack's Ollama) on or off for the whole stack. */
+export async function setLocalEnabled(enabled: boolean): Promise<{ error: string | null }> {
+  const { error } = await call(
+    "/local",
+    { method: "PUT", body: JSON.stringify({ enabled }) },
     false,
   );
   return { error };

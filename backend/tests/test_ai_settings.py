@@ -30,10 +30,12 @@ def _clean(monkeypatch):
     monkeypatch.delenv("OLLAMA_URL", raising=False)
     local_models.set_chosen(None)
     local_models.set_reading(None)
+    local_models.set_enabled(True)
     local_models._pulls.clear()
     yield
     local_models.set_chosen(None)
     local_models.set_reading(None)
+    local_models.set_enabled(False)
     local_models._pulls.clear()
 
 
@@ -112,6 +114,28 @@ def test_apply_swaps_only_ollama_endpoints():
     assert out[1] == HOSTED
 
 
+def test_apply_drops_ollama_while_local_ai_is_off():
+    local_models.set_enabled(False)
+    assert local_models.apply([OLLAMA, HOSTED], "qwen3.5:9b") == [HOSTED]
+    assert local_models.apply([OLLAMA]) == []
+
+
+async def test_local_ai_off_answers_offline_at_once(ollama):
+    from workit_scout.llm import OFFLINE, ScoutUnavailable
+
+    models._built.cache_clear()
+    local_models.set_enabled(False)
+    llm = models.get_llm()
+    assert llm._endpoints == []
+    with pytest.raises(ScoutUnavailable) as err:
+        async for _ in llm.stream([], identity=None):
+            pass
+    assert str(err.value) == OFFLINE
+    local_models.set_enabled(True)
+    assert [e.model for e, _ in models.get_llm()._endpoints] == ["qwen3.5:4b"]
+    models._built.cache_clear()
+
+
 def test_apply_tries_a_swapped_duplicate_once():
     other = Endpoint("http://ollama:11434/v1", "gemma4:e4b", None, "none")
     out = local_models.apply([OLLAMA, other], "qwen3.5:9b")
@@ -135,23 +159,23 @@ def test_model_name_takes_custom_models():
 
 
 async def test_chosen_model_reaches_every_size(ollama):
-    models._llm.cache_clear()
+    models._built.cache_clear()
     assert [e.model for e, _ in models.get_llm()._endpoints] == ["qwen3.5:4b"]
     local_models.set_chosen("qwen3.5:9b")
     for get in (models.get_llm, models.get_large_llm, models.get_small_llm):
         assert [e.model for e, _ in get()._endpoints] == ["qwen3.5:9b"]
-    models._llm.cache_clear()
+    models._built.cache_clear()
 
 
 async def test_reading_model_reaches_only_resume_reading(ollama):
-    models._llm.cache_clear()
+    models._built.cache_clear()
     local_models.set_chosen("qwen3.5:9b")
     assert [e.model for e, _ in models.get_reading_llm()._endpoints] == ["qwen3.5:9b"]
     local_models.set_reading("my-reader:latest")
     assert [e.model for e, _ in models.get_reading_llm()._endpoints] == ["my-reader:latest"]
     for get in (models.get_llm, models.get_large_llm, models.get_small_llm):
         assert [e.model for e, _ in get()._endpoints] == ["qwen3.5:9b"]
-    models._llm.cache_clear()
+    models._built.cache_clear()
 
 
 async def test_pull_reports_progress_and_success(ollama):
@@ -204,10 +228,16 @@ async def test_read_shows_ollama_and_recommendations(database, ollama):
     applicant_id = await _applicant(database)
     try:
         async with _client() as c:
+            # Local AI is off until turned on: no model is in use
+            off = (await c.get(f"/applicants/{applicant_id}/ai")).json()["local"]
+            assert off["enabled"] is False and off["active_model"] is None
+            put = await c.put(f"/applicants/{applicant_id}/ai/local", json={"enabled": True})
+            assert put.status_code == 204
             res = await c.get(f"/applicants/{applicant_id}/ai")
         assert res.status_code == 200
         body = res.json()
         assert body["writer"] == "local"
+        assert body["local"]["enabled"] is True
         assert body["local"]["reachable"] and body["local"]["in_use"]
         assert body["local"]["active_model"] == "qwen3.5:4b"
         assert [m["name"] for m in body["local"]["installed"]] == ["qwen3.5:4b"]
@@ -234,6 +264,7 @@ async def test_choose_pull_then_choose(database, ollama):
     applicant_id = await _applicant(database)
     try:
         async with _client() as c:
+            await c.put(f"/applicants/{applicant_id}/ai/local", json={"enabled": True})
             res = await c.put(f"/applicants/{applicant_id}/ai/local-model", json={"model": "qwen3.5:9b"})
             assert res.status_code == 409  # not downloaded yet
             res = await c.post(f"/applicants/{applicant_id}/ai/pulls", json={"model": "qwen3.5:9b"})
@@ -296,6 +327,7 @@ async def test_choose_a_reading_model(database, ollama):
     applicant_id = await _applicant(database)
     try:
         async with _client() as c:
+            await c.put(f"/applicants/{applicant_id}/ai/local", json={"enabled": True})
             res = await c.put(f"/applicants/{applicant_id}/ai/reading-model", json={"model": "my-reader"})
             assert res.status_code == 409  # not installed
             res = await c.put(f"/applicants/{applicant_id}/ai/reading-model", json={"model": "QWEN3.5:4b"})

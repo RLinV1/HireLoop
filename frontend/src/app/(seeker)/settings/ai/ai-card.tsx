@@ -14,6 +14,7 @@ import {
   getModelDownloads,
   makeClaudeToken,
   revokeClaudeToken,
+  setLocalEnabled,
   setWriter,
   startModelDownload,
   type AISettings,
@@ -24,7 +25,7 @@ import {
 
 import { readingNote } from "@/lib/import-summary";
 
-import { formatBytes, needsLine, suggestModel } from "./suggest";
+import { formatBytes, needsLine, pickerState, suggestModel } from "./suggest";
 
 const TIERS = [
   { key: "light", title: "Light", line: "Any laptop with 8 GB of memory." },
@@ -77,6 +78,7 @@ export function AICard({ initial }: { initial: AISettings }) {
 
   const { local, claude } = state;
   const suggested = suggestModel(state.recommended, local.server_memory_gb);
+  const picker = pickerState(local);
 
   function refresh() {
     return getAISettings().then(({ data, error }) => {
@@ -113,6 +115,15 @@ export function AICard({ initial }: { initial: AISettings }) {
     setError(null);
     start(async () => {
       const { error } = await chooseReadingModel(model);
+      if (error) return setError(error);
+      await refresh();
+    });
+  }
+
+  function switchLocal(enabled: boolean) {
+    setError(null);
+    start(async () => {
+      const { error } = await setLocalEnabled(enabled);
       if (error) return setError(error);
       await refresh();
     });
@@ -212,154 +223,214 @@ export function AICard({ initial }: { initial: AISettings }) {
 
       {/* Local model */}
       <section aria-labelledby="ai-local" className="flex flex-col gap-3">
-        <div>
-          <h4 id="ai-local" className="text-label text-ink font-semibold">
-            Local Model
-          </h4>
-          <p className="text-note text-ink-meta">
-            {local.reachable ? (
-              <>
-                Ollama {local.version ? `${local.version} ` : ""}is running at {local.ollama_url}.
-                {local.active_model ? (
+        {picker.kind === "off" ? (
+          <LocalOff suggested={suggested} disabled={pending} onTurnOn={() => switchLocal(true)} />
+        ) : (
+          <>
+            <div>
+              <h4 id="ai-local" className="text-label text-ink font-semibold">
+                Local Model
+              </h4>
+              <p className="text-note text-ink-meta">
+                {local.reachable ? (
                   <>
-                    {" "}
-                    In use: <b className="text-ink">{local.active_model}</b>
-                    {local.chosen_model ? "" : " (the stack's default)"}.
+                    Ollama {local.version ? `${local.version} ` : ""}is running at{" "}
+                    {local.ollama_url}.
+                    {local.active_model ? (
+                      <>
+                        {" "}
+                        In use: <b className="text-ink">{local.active_model}</b>
+                        {local.chosen_model ? "" : " (the stack's default)"}.
+                      </>
+                    ) : null}
                   </>
-                ) : null}
-              </>
-            ) : (
-              <>
-                Ollama is not running at {local.ollama_url}. Start it with{" "}
-                <code>docker compose -f selfhost/docker-compose.yml --profile local-llm up -d</code>
-                , or install it from ollama.com and set OLLAMA_URL.
-              </>
-            )}
-          </p>
-          {!local.in_use && (
-            <p className="text-note text-warning mt-1">
-              Your stack sends AI features to {local.hosted.join(", ") || "a hosted model"}, so a
-              local model picked here is not used. Clear SCOUT_BASE_URL and SCOUT_ENDPOINTS in
-              selfhost/.env to use Ollama.
-            </p>
-          )}
-        </div>
-
-        {local.installed.length > 0 && (
-          <div>
-            <p className="text-label text-ink mb-1 font-semibold">Installed</p>
-            <ul className="divide-border-subtle flex flex-col divide-y">
-              {local.installed.map((m) => (
-                <li key={m.name} className="flex items-center gap-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-body text-ink font-semibold">{m.name}</p>
-                    <p className="text-note text-ink-meta">
-                      {[m.parameter_size, m.quantization, formatBytes(m.size_bytes)]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  {isActive(m.name) ? (
-                    <Badge tone="positive">In Use</Badge>
+                ) : (
+                  <>Ollama is not running at {local.ollama_url}.</>
+                )}
+              </p>
+              {picker.kind === "no-ollama" && (
+                <div
+                  role="status"
+                  className="bg-warning-tint text-ink rounded-control text-body mt-2 px-4 py-3"
+                >
+                  <p className="font-semibold">You can&apos;t pick a model until Ollama runs.</p>
+                  {picker.bundled ? (
+                    <>
+                      <p className="text-note mt-1">
+                        Ollama is the stack&apos;s <code>ollama</code> service. Start it, then
+                        refresh this page:
+                      </p>
+                      <pre className="bg-surface rounded-control text-note mt-2 overflow-x-auto p-2">
+                        docker compose -f selfhost/docker-compose.yml up -d ollama
+                      </pre>
+                    </>
                   ) : (
+                    <p className="text-note mt-1">
+                      Start Ollama on that computer (install it from ollama.com), or clear
+                      OLLAMA_URL in <code>selfhost/.env</code> to use the stack&apos;s own Ollama.
+                      Then refresh this page.
+                    </p>
+                  )}
+                </div>
+              )}
+              {picker.kind === "no-models" && local.in_use && (
+                <div
+                  role="status"
+                  className="bg-brand-tint/60 text-ink rounded-control text-body mt-2 flex flex-wrap items-center gap-3 px-4 py-3"
+                >
+                  <p className="min-w-0 flex-1">
+                    <span className="font-semibold">No model is installed yet</span>, so there is
+                    nothing to pick.{" "}
+                    {suggested
+                      ? `Download one first. ${suggested.label} (${suggested.name}, ${suggested.download_gb} GB) fits this computer.`
+                      : "Download one from the list below first."}
+                  </p>
+                  {suggested && (
                     <Button
-                      variant="secondary"
                       size="sm"
-                      disabled={pending || !local.in_use}
-                      onClick={() => use(m.name)}
+                      disabled={pending || pulls.some((p) => p.model === suggested.name && !p.done)}
+                      onClick={() => download(suggested.name)}
                     >
-                      Use
+                      Download {suggested.name}
                     </Button>
                   )}
-                </li>
-              ))}
-            </ul>
-            {local.chosen_model && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-1"
-                disabled={pending}
-                onClick={() => use(null)}
-              >
-                Go Back to the Stack&apos;s Default
-              </Button>
-            )}
-          </div>
-        )}
-
-        <ReadingModel
-          local={local}
-          last={state.last_reading}
-          disabled={pending || !local.in_use || local.installed.length === 0}
-          onChange={useForReading}
-        />
-
-        <div className="flex flex-col gap-4">
-          <p className="text-label text-ink font-semibold">Recommended</p>
-          {TIERS.map((tier) => (
-            <div key={tier.key}>
-              <p className="text-note text-ink-meta mb-1">
-                <b className="text-ink">{tier.title}</b>: {tier.line}
-              </p>
-              <ul className="divide-border-subtle flex flex-col divide-y">
-                {state.recommended
-                  .filter((m) => m.tier === tier.key)
-                  .map((m) => (
-                    <ModelRow
-                      key={m.name}
-                      model={m}
-                      installed={installedNames.some((n) => sameModel(n, m.name))}
-                      active={isActive(m.name)}
-                      suggested={suggested?.name === m.name}
-                      fits={
-                        local.server_memory_gb == null
-                          ? null
-                          : m.min_ram_gb <= local.server_memory_gb
-                      }
-                      pull={pulls.find((p) => p.model === m.name)}
-                      disabled={pending || !local.reachable}
-                      canUse={local.in_use}
-                      onDownload={() => download(m.name)}
-                      onUse={() => use(m.name)}
-                    />
-                  ))}
-              </ul>
+                </div>
+              )}
+              {!local.in_use && (
+                <p className="text-note text-warning mt-1">
+                  Your stack sends AI features to {local.hosted.join(", ") || "a hosted model"}, so
+                  a local model picked here is not used. Clear SCOUT_BASE_URL and SCOUT_ENDPOINTS in
+                  selfhost/.env to use Ollama.
+                </p>
+              )}
             </div>
-          ))}
-        </div>
 
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (custom.trim()) download(custom.trim());
-            setCustom("");
-          }}
-        >
-          <div className="flex-1">
-            <TextField
-              id="ai-custom-model"
-              label="Another Model"
-              placeholder="Any name from ollama.com/library, like phi4:14b"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
+            {local.installed.length > 0 && (
+              <div>
+                <p className="text-label text-ink mb-1 font-semibold">Installed</p>
+                <ul className="divide-border-subtle flex flex-col divide-y">
+                  {local.installed.map((m) => (
+                    <li key={m.name} className="flex items-center gap-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-body text-ink font-semibold">{m.name}</p>
+                        <p className="text-note text-ink-meta">
+                          {[m.parameter_size, m.quantization, formatBytes(m.size_bytes)]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                      {isActive(m.name) ? (
+                        <Badge tone="positive">In Use</Badge>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={pending || !local.in_use}
+                          onClick={() => use(m.name)}
+                        >
+                          Use
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {local.chosen_model && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-1"
+                    disabled={pending}
+                    onClick={() => use(null)}
+                  >
+                    Go Back to the Stack&apos;s Default
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <ReadingModel
+              local={local}
+              last={state.last_reading}
+              disabled={pending || !local.in_use || local.installed.length === 0}
+              onChange={useForReading}
             />
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            disabled={pending || !local.reachable || !custom.trim()}
-          >
-            Download
-          </Button>
-        </form>
-        {pulls
-          .filter((p) => !state.recommended.some((m) => m.name === p.model))
-          .map((p) => (
-            <PullLine key={p.model} pull={p} />
-          ))}
+
+            <div className="flex flex-col gap-4">
+              <p className="text-label text-ink font-semibold">Recommended</p>
+              {TIERS.map((tier) => (
+                <div key={tier.key}>
+                  <p className="text-note text-ink-meta mb-1">
+                    <b className="text-ink">{tier.title}</b>: {tier.line}
+                  </p>
+                  <ul className="divide-border-subtle flex flex-col divide-y">
+                    {state.recommended
+                      .filter((m) => m.tier === tier.key)
+                      .map((m) => (
+                        <ModelRow
+                          key={m.name}
+                          model={m}
+                          installed={installedNames.some((n) => sameModel(n, m.name))}
+                          active={isActive(m.name)}
+                          suggested={suggested?.name === m.name}
+                          fits={
+                            local.server_memory_gb == null
+                              ? null
+                              : m.min_ram_gb <= local.server_memory_gb
+                          }
+                          pull={pulls.find((p) => p.model === m.name)}
+                          disabled={pending || !local.reachable}
+                          canUse={local.in_use}
+                          onDownload={() => download(m.name)}
+                          onUse={() => use(m.name)}
+                        />
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (custom.trim()) download(custom.trim());
+                setCustom("");
+              }}
+            >
+              <div className="flex-1">
+                <TextField
+                  id="ai-custom-model"
+                  label="Another Model"
+                  placeholder="Any name from ollama.com/library, like phi4:14b"
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value)}
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                disabled={pending || !local.reachable || !custom.trim()}
+              >
+                Download
+              </Button>
+            </form>
+            {pulls
+              .filter((p) => !state.recommended.some((m) => m.name === p.model))
+              .map((p) => (
+                <PullLine key={p.model} pull={p} />
+              ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              disabled={pending}
+              onClick={() => switchLocal(false)}
+            >
+              Turn Off Local AI
+            </Button>
+          </>
+        )}
       </section>
 
       {/* Claude */}
@@ -446,6 +517,38 @@ export function AICard({ initial }: { initial: AISettings }) {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Local AI before it is turned on: what it is, what it costs, and the one
+ *  button that turns it on. Nothing asks Ollama until then. */
+function LocalOff({
+  suggested,
+  disabled,
+  onTurnOn,
+}: {
+  suggested: RecommendedModel | null;
+  disabled: boolean;
+  onTurnOn: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h4 id="ai-local" className="text-label text-ink flex items-center gap-2 font-semibold">
+        Local Model <Badge tone="neutral">Local AI Is Off</Badge>
+      </h4>
+      <p className="text-note text-ink-meta">
+        Turn it on to run AI on your own computer with Ollama: resume reading, job keywords, the ATS
+        score, Scout, Tailor and drafted answers. Nothing leaves your computer. Until then those
+        features use the rules or your own Claude, and nothing is downloaded.
+      </p>
+      <p className="text-note text-ink-meta">
+        After you turn it on, pick a model below and download it
+        {suggested ? ` (${suggested.label}, ${suggested.download_gb} GB, fits this computer)` : ""}.
+      </p>
+      <Button size="sm" className="self-start" disabled={disabled} onClick={onTurnOn}>
+        Turn On Local AI
+      </Button>
     </div>
   );
 }
