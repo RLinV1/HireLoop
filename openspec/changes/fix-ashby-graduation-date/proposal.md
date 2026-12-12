@@ -11,10 +11,12 @@ clip out of the demo video.
 
 - The degree rule no longer matches a field that names a graduation or
   completion date; such a field gets the graduation date.
-- After filling a graduation or start date, the extension presses Escape on
-  the field, so a calendar the page opened on focus closes.
-- A file field labelled as the hiring system's own autofill ("Autofill from
-  resume" on Ashby) is left alone: uploading there makes Ashby overwrite the
+- After filling a graduation or start date, the extension takes the focus
+  off the field, so a calendar the page opened closes. (Escape closed it but
+  also cleared Ashby's value.)
+- A file field labelled as the hiring system's own autofill, or sitting in a
+  small box that says so while the page has another file field ("Autofill
+  from resume" on Ashby), is left alone: uploading there makes Ashby overwrite the
   form with its own guesses, and it showed an error.
 - `extension/test/browser/live.mjs` gains `ALLOW_UPLOAD=1`, which lets the job
   site store the test applicant's resume file. Anything that names submit or

@@ -180,7 +180,7 @@
     if (d.kind === "file") {
       // Ashby's "Autofill from resume" box reads the file and overwrites the
       // form with its own guesses; HireLoop fills the fields itself.
-      if (/\bauto-?fill\b/.test(h.primary)) return { key: null, via: "site-autofill" };
+      if (d.siteAutofill || /\bauto-?fill\b/.test(h.primary)) return { key: null, via: "site-autofill" };
       const rule = firstRule(h.primary, d, h.all) || firstRule(h.secondary, d, h.all);
       if (rule) return { key: rule.key, via: "label" };
       // A lone file input on a form, labelled "Attach" or not at all, is

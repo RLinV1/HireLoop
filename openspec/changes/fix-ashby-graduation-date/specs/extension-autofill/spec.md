@@ -15,8 +15,9 @@ degree.
 
 ### Requirement: The hiring system's own resume autofill is left alone
 The extension SHALL NOT attach a file to a file field whose label says it
-autofills the application from a resume.
+autofills the application from a resume, or that sits in a small box saying
+so while the page has another file field for the resume.
 
 #### Scenario: Ashby's Autofill from resume box
-- **WHEN** a file field is labelled "Autofill from resume. Upload your resume here to autofill key application fields."
-- **THEN** it is not matched to the resume and nothing is attached to it
+- **WHEN** a page has an unlabelled file field in a box reading "Autofill from resume. Upload your resume here to autofill key application fields." and a file field labelled "Resume"
+- **THEN** the first is not matched and nothing is attached to it, and the second gets the resume

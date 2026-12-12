@@ -224,3 +224,13 @@ test("a hiring system's own 'Autofill from resume' upload is left alone (Ashby)"
   assert.equal(match(d("Autofill from resume Upload your resume here to autofill key application fields.")).key, null);
   assert.equal(match(d("Resume")).key, "resume");
 });
+
+test("Ashby's unlabelled 'Autofill from resume' upload is skipped; its Resume field still gets the file", () => {
+  const keys = keysOf("ashby-autofill.html");
+  const dom = load("ashby-autofill.html");
+  const files = scan(dom.window.document).filter((d) => d.kind === "file");
+  assert.equal(files.length, 2);
+  assert.equal(match(files[0]).key, null);
+  assert.equal(match(files[1]).key, "resume");
+  assert.ok(keys);
+});

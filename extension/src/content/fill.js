@@ -454,8 +454,9 @@
       if (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(words)) return { status: "needs", reason: "Expects a number" };
       setText(d.el, words);
       // A date box can open its own calendar on focus (Ashby's stays open over
-      // the next field); Escape closes it, as a person would.
-      if (key === "graduation" || key === "earliest_start") fire(d.el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+      // the next field). Escape closed it but also cleared Ashby's value
+      // (live Quora posting, 2026-12-12), so take the focus away instead.
+      if ((key === "graduation" || key === "earliest_start") && d.el.blur) d.el.blur();
       return { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };
