@@ -8,7 +8,7 @@
 //
 // Settings (environment): HIRELOOP_API (default http://localhost:8000),
 // PROXY (a proxy for the job site, e.g. http://127.0.0.1:3128),
-// SHOT (screenshot path, default live.png), RECORD (a .webm path: records
+// SHOT (screenshot path, default live.png), RECORD (an .mp4 path, needs ffmpeg: records
 // the job page from load to the filled form, scrolling through it, for the
 // demo video; frontend/docs/demo-video.md), ALLOW_UPLOAD=1 (let the job
 // site store the test applicant's resume file, as it does the moment a person
@@ -16,6 +16,7 @@
 // a PUT to a storage host. Anything naming submit or apply stays blocked).
 import { testCopy, launch, fillAndReview } from "./harness.mjs";
 import { Api, seedApplicant, PERSON } from "./stack.mjs";
+import { screencast } from "./screencast.mjs";
 
 const target = process.argv[2];
 if (!target || !target.startsWith("https://")) {
@@ -32,8 +33,7 @@ console.log(`# applicant ${seeded.id} (${PERSON.email})`);
 
 const { work, copy } = testCopy(["http://localhost/*", `https://${jobHost}/*`], { openPanel: true });
 const args = process.env.PROXY ? [`--proxy-server=${process.env.PROXY}`, "--proxy-bypass-list=localhost;127.0.0.1"] : [];
-const recordDir = process.env.RECORD ? `${work}/video` : null;
-const { context, worker, extensionId } = await launch(copy, work, { args, video: recordDir });
+const { context, worker, extensionId } = await launch(copy, work, { args, video: Boolean(process.env.RECORD) });
 
 function isGraphqlRead(req) {
   if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
@@ -91,6 +91,16 @@ await popup.click("#sign-in-form button[type=submit]");
 await popup.waitForSelector("#ready:not([hidden])", { timeout: 15000 });
 
 const page = await context.newPage();
+// With RECORD the page narrows and the side panel (`popup`) stands beside it,
+// as in a real Chrome window; both are recorded and joined side by side.
+let recording = null;
+let panelRecording = null;
+if (process.env.RECORD) {
+  await page.setViewportSize({ width: 1020, height: 900 });
+  await popup.setViewportSize({ width: 420, height: 900 });
+  recording = await screencast(context, page, `${work}/frames`);
+  panelRecording = await screencast(context, popup, `${work}/panel-frames`, { t0: recording.t0, maxWidth: 840 });
+}
 page.on("pageerror", (e) => console.log(`  [pageerror] ${e.message}`));
 await page.goto(target, { waitUntil: "domcontentloaded", timeout: 60000 });
 await page.waitForTimeout(Number(process.env.WAIT || 6000));
@@ -131,12 +141,16 @@ console.log(`# blocked outgoing requests: ${blocked.length}`);
 for (const b of blocked) console.log(`  ${b}`);
 console.log(`# allowed file uploads (ALLOW_UPLOAD): ${uploads.length}`);
 for (const u of uploads) console.log(`  ${u}`);
-const video = process.env.RECORD && page.video();
-const recorded = video && (await video.path());
+let recorded = null;
+if (recording) {
+  const { execFileSync } = await import("node:child_process");
+  const left = await recording.stop(`${work}/page.mp4`, { width: 1360, height: 1200 });
+  const right = await panelRecording.stop(`${work}/panel.mp4`, { width: 560, height: 1200 });
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", left, "-i", right, "-filter_complex",
+    "[1:v]drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill[r];[0:v][r]hstack=inputs=2:shortest=1,format=yuv420p[v]",
+    "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "16", process.env.RECORD]);
+  recorded = process.env.RECORD;
+}
 await popup.close();
 await context.close();
-if (recorded) {
-  const fs = await import("node:fs");
-  fs.copyFileSync(recorded, process.env.RECORD);
-  console.log(`# video: ${process.env.RECORD}`);
-}
+if (recorded) console.log(`# video: ${recorded}`);

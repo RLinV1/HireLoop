@@ -37,9 +37,24 @@ another host.
    Setup (sign-up, the first onboarding questions) and every model wait are
    recorded but cut from the MP4, so the cut is about 85 seconds. Each
    caption is also spoken, and holds on screen as long as its line. The
-   lines are `LINES` in `demo.mjs`. Output: `hireloop-demo.mp4`,
-   `hireloop-demo-poster.jpg`, the raw `hireloop-demo.webm`,
-   `timeline.json` (cuts and where each line falls) and one PNG per scene.
+   lines are `LINES` in `demo.mjs`. Output: `hireloop-demo.mp4` (1920x1200),
+   `hireloop-demo-poster.jpg`, the raw recordings (`-page.mp4`, `-panel.mp4`,
+   `-raw.mp4`), `timeline.json` (cuts, where each line falls, when the side
+   panel shows) and one PNG per scene.
+
+   **Sharp frames.** `test/browser/screencast.mjs` records each tab as
+   Chrome's own JPEG frames at twice the pixels (deviceScaleFactor 2) and
+   joins them with ffmpeg. Playwright's `recordVideo` encodes VP8 at a low
+   fixed bitrate, and its text came out soft (Raymond, 2026-12-12).
+
+   **The side panel.** The review lives in Chrome's side panel, which a page
+   recording doesn't hold. While the extension works, `demo.mjs` narrows the
+   page to 1020 px and records the side panel page (420 px) too, then lays it
+   over the right edge (`withPanel`).
+
+   **The voice.** `demo-tts.py` speaks "resume" as "résumé" (`SAY_AS`):
+   Kokoro reads the plain word as the verb. Captions keep the plain
+   spelling.
 
 4. Copy the MP4 and the poster to `frontend/public/demo/`. Keep the MP4
    under about 15 MB: it ships in the repo and in the web image.
@@ -55,16 +70,16 @@ Submit. Run it on your own computer (hiring-system hosts are usually blocked
 in a cloud sandbox) and only on a posting the owner of the demo chose. On
 Ashby, use the posting's `/application` URL.
 
-The current video swaps the practice application (the "fill", "flags" and
-"stop" lines) for such a clip: Quora's Full Stack Software Engineer posting
-on Ashby, recorded 2026-12-12, about 92 seconds in all. To redo it, cut the
-clip from just before the fill to the end of the scroll, scale it to
-1280x800, burn a caption for each of its three lines (same style as
-`demo.mjs`: dark rounded box, Inter 20 px, bottom center) and a corner label
-"Real posting: Quora on Ashby. Made-up test applicant. Nothing is
-submitted.", speak the lines with `demo-tts.py`, and join it between the
-practice-page parts with ffmpeg's concat demuxer (encode every part with the
-same codec settings first: H.264, 25 fps, AAC mono 24 kHz).
+`live.mjs` records the page and the side panel side by side (1920x1200,
+needs ffmpeg). An Ashby take of Quora's Full Stack Software Engineer posting
+was in the video from 2026-12-12 until the side panel and the sharper
+recording replaced it; the current video uses the practice pages. To put a
+real posting back, cut the take from just before the fill to the end of the
+scroll, burn a caption per line (dark rounded box, Inter 30 px at 1920 wide,
+bottom center) and a corner label "Real posting: ... Made-up test
+applicant. Nothing is submitted.", speak the lines with `demo-tts.py`, and
+join it between the practice-page parts with ffmpeg's concat demuxer (encode
+every part the same first: H.264, 25 fps, AAC mono 24 kHz).
 
 ## Rules
 

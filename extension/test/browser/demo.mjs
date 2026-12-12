@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { servePages, testCopy, fillAndReview } from "./harness.mjs";
 import { Api, ANSWERS } from "./stack.mjs";
+import { screencast } from "./screencast.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../..");
@@ -40,6 +41,10 @@ const RESUME = path.join(repo, "backend/data/reading_set_personas/08_new_grad.pd
 const PAGE_PORT = 18920;
 const PAGES = `http://127.0.0.1:${PAGE_PORT}`;
 const SIZE = { width: 1440, height: 900 };
+// While the extension works, the page narrows and Chrome's side panel stands
+// beside it, as in a real window: both are recorded and put side by side.
+const NARROW = { width: 1020, height: 900 };
+const PANEL = { width: SIZE.width - NARROW.width, height: SIZE.height };
 
 const USER = {
   first: "Daniel",
@@ -92,7 +97,9 @@ const context = await chromium.launchPersistentContext(path.join(work, "profile"
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
   headless: true,
   viewport: SIZE,
-  recordVideo: { dir: path.join(work, "video"), size: SIZE },
+  // Twice the pixels, recorded by screencast.mjs: Playwright's recordVideo
+  // made soft text (2026-12-12).
+  deviceScaleFactor: 2,
   args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`, "--no-sandbox", "--no-proxy-server"],
 });
 let [worker] = context.serviceWorkers();
@@ -102,7 +109,8 @@ const extensionId = new URL(worker.url()).host;
 // One tab carries the whole video (Playwright records each page apart).
 const page = context.pages()[0] || (await context.newPage());
 page.setDefaultTimeout(30000);
-const started = Date.now();
+const recording = await screencast(context, page, path.join(work, "frames"));
+const started = recording.t0;
 const now = () => Date.now() - started;
 
 // ---------- the cut: stretches of the recording that the MP4 leaves out ----------
@@ -385,15 +393,27 @@ await step("extension: sign in", async () => {
 
 /** Presses Fill for the demo tab, as the shortcut does, and waits for the panel. */
 const sidebar = await context.newPage();
+await sidebar.setViewportSize(PANEL);
 await sidebar.goto(popupUrl);
+const sideRecording = await screencast(context, sidebar, path.join(work, "side-frames"), { t0: started, maxWidth: PANEL.width * 2 });
 await page.bringToFront();
+/** When the side panel is on screen: [from, to] in recording time. */
+const panelShown = [];
+async function showPanel(on) {
+  await page.setViewportSize(on ? NARROW : SIZE);
+  if (on) panelShown.push([now(), null]);
+  else if (panelShown.length) panelShown[panelShown.length - 1][1] = now();
+}
 async function fillPage() {
   const tab = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
   await fillAndReview(worker, sidebar, tab);
 }
 
 await step("extension: fill an application", async () => {
-  await offCamera(() => go(`${PAGES}/demo-application.html`, { settle: 600 }));
+  await offCamera(async () => {
+    await showPanel(true);
+    await go(`${PAGES}/demo-application.html`, { settle: 600 });
+  });
   const act = (async () => {
     await page.waitForTimeout(2600);
     await fillPage();
@@ -426,6 +446,7 @@ await step("extension: create account", async () => {
   await snap("create-account");
   if (pages.posts.length) throw new Error("the form was submitted");
 });
+await offCamera(() => showPanel(false));
 
 await step("end card", async () => {
   await offCamera(() => go("/", { settle: 1500 }));
@@ -434,15 +455,18 @@ await step("end card", async () => {
 });
 
 // ---------- the files ----------
-const video = page.video();
-const recorded = video && (await video.path());
+// The timeline first: a failed encode can then be redone by hand.
+fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken, panelShown }, null, 2));
+const pageRaw = await recording.stop(path.join(OUT, "hireloop-demo-page.mp4"));
+const sideRaw = await sideRecording.stop(path.join(OUT, "hireloop-demo-panel.mp4"), {
+  width: Math.round((1920 * PANEL.width) / SIZE.width),
+  height: 1200,
+});
+const recorded = pageRaw && withPanel(pageRaw, sideRaw, path.join(OUT, "hireloop-demo-raw.mp4"));
 await context.close();
 pages.close();
 if (recorded) {
-  const webm = path.join(OUT, "hireloop-demo.webm");
-  fs.copyFileSync(recorded, webm);
-  fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken }, null, 2));
-  makeMp4(webm, path.join(OUT, "hireloop-demo.mp4"));
+  makeMp4(recorded, path.join(OUT, "hireloop-demo.mp4"));
 }
 console.log(`\n${steps.filter((l) => l.startsWith("ok")).length} of ${steps.length} steps ran`);
 console.log(`# demo account: ${USER.email} / ${USER.password}`);
@@ -450,12 +474,26 @@ fs.rmSync(work, { recursive: true, force: true });
 process.exit(steps.some((l) => l.startsWith("not ok")) ? 1 : 0);
 
 /**
- * The MP4: the recording without the cut stretches, 1280 px wide, with each
+ * The page's recording with the side panel's laid over its right edge while
+ * the panel is shown (`panelShown`), as Chrome draws it beside the page.
+ */
+function withPanel(pageRaw, sideRaw, out) {
+  if (!sideRaw || !panelShown.length) return pageRaw;
+  const x = Math.round((1920 * NARROW.width) / SIZE.width);
+  const on = panelShown.map(([a, b]) => `between(t,${a / 1000},${(b ?? 1e9) / 1000})`).join("+");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", pageRaw, "-i", sideRaw, "-filter_complex",
+    `[1:v]drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill[s];[0:v][s]overlay=x=${x}:y=0:enable='${on}':eof_action=pass,format=yuv420p[v]`,
+    "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
+  return out;
+}
+
+/**
+ * The MP4: the recording without the cut stretches, 1920 px wide, with each
  * narration line placed where its caption shows, and a poster frame. One
  * encode per kept stretch, then a lossless join (one filter graph over the
  * whole recording ran out of memory). Needs ffmpeg on PATH.
  */
-function makeMp4(webm, mp4) {
+function makeMp4(raw, mp4) {
   try {
     execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
   } catch {
@@ -488,7 +526,7 @@ function makeMp4(webm, mp4) {
   const list = keep.map(([a, b], i) => {
     const part = path.join(dir, `${i}.mp4`);
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(a / 1000), ...(b === null ? [] : ["-to", String(b / 1000)]),
-      "-i", webm, "-an", "-vf", "scale=1280:-2,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "25", part]);
+      "-i", raw, "-an", "-vf", "scale=1920:-2:flags=lanczos,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-tune", "stillimage", part]);
     return `file '${part}'`;
   });
   fs.writeFileSync(path.join(dir, "list.txt"), list.join("\n"));

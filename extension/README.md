@@ -389,14 +389,16 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
-- `demo` (`test/browser/demo.mjs`) records the home page's narrated demo
-  video against a running stack (with Local AI turned on and a pulled
+- `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
+  video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
+  beside the page while the extension works, against a running stack (with
+  Local AI turned on and a pulled
   model): resume reading, the Jobs page, the ATS score, Tailor, a cover
   letter, and the extension filling a practice application and Create
   Account page. It never presses Submit or Create Account. Setup and model
   waits are cut; `DEMO_TTS_PYTHON` and `DEMO_TTS_MODELS` add a local voice.
-  `frontend/docs/demo-video.md` has the steps. `live.mjs` takes `RECORD` to
-  film a fill on a real posting.
+  `frontend/docs/demo-video.md` has the steps. `live.mjs` takes `RECORD` (an .mp4) to
+  film a fill on a real posting, page and side panel side by side.
 - `test:workday-live <Workday posting URL>` (`test/browser/workday-live.mjs`)
   is the real Workday check, for your own computer with the stack running.
   It opens a Chromium window with the extension signed in to your HireLoop
