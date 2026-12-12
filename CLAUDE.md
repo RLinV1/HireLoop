@@ -198,9 +198,18 @@ of its files. When you learn something the hard way, write it into the nearest
 ## Conventions
 
 - One pull request per change, each with its own OpenSpec change (above).
-  Branch off `main` with a short descriptive name (`feat/cover-letter-upload`)
-  and open a pull request to `main`. Pull requests merge once their checks
-  pass.
+  Branch off `main` and open a pull request to `main`. Pull requests merge
+  once their checks pass.
+- **Branch names say what the branch does:** `<type>/<topic>`, where `type`
+  is the pull request's Conventional Commit type and `topic` is a few
+  lowercase kebab-case words (`feat/auto-track-submit`,
+  `fix/fresh-clone-ca-file`, `docs/branch-naming-rule`). One branch per pull
+  request; start a new branch for the next change instead of reusing a merged
+  one. A tool-made name such as `claude/project-thread-x1y2z3` never reaches a
+  pull request: create the descriptive branch from it (`git checkout -b
+  fix/<topic>`), push that, and open the pull request from it. Raymond asked
+  for this (2026-12-12) because generic names made it impossible to tell 30
+  branches apart. Delete a branch once its pull request merges.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`,
   `test:`, `refactor:`, `chore:`), with a scope where it helps
   (`fix(extension): ...`).
