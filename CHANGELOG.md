@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.9.0](https://github.com/RLinV1/HireLoop/compare/v0.8.1...v0.9.0) (2026-12-12)
+
+
+### Features
+
+* **landing:** See HireLoop work page with the demo video and supported job sites ([#66](https://github.com/RLinV1/HireLoop/issues/66)) ([962ff16](https://github.com/RLinV1/HireLoop/commit/962ff16abd672b646546dc8443aae8537cec234a))
+
 ## [0.8.1](https://github.com/RLinV1/HireLoop/compare/v0.8.0...v0.8.1) (2026-12-12)
 
 
