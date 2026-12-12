@@ -5,6 +5,8 @@
 - [x] 1.3 Data disk mounted at /var/lib/docker, daily snapshots kept 7 days
 - [x] 1.4 ECR repositories, instance role, GitHub OIDC deploy and plan roles
 - [x] 1.5 Optional Route 53 records and outputs for the GitHub settings
+- [x] 1.6 Plan role limited to the `plan` environment and this stack's resources
+- [x] 1.7 Optional address list for HTTPS on both clouds, so a private instance takes no sign-ups
 
 ## 1b. Google Cloud
 

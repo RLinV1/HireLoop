@@ -6,11 +6,14 @@ name: Infra plan
 # (infra/aws/host/README.md).
 #
 # Skipped until the owner sets AWS_PLAN_ROLE_ARN, and for pull requests from
-# forks (they get no OIDC token for this repository's role).
+# forks (they get no OIDC token for this repository's role). The job runs in
+# the `plan` environment, the only identity the plan role trusts. Give that
+# environment a required reviewer, so no branch can use the role without
+# your approval (infra/aws/host/README.md, "GitHub settings").
 #
 # Inputs, all repository variables (Settings > Secrets and variables >
 # Actions > Variables):
-#   AWS_PLAN_ROLE_ARN  read-only role; trusts pull_request and refs/heads/main
+#   AWS_PLAN_ROLE_ARN  read-only role; trusts the `plan` environment only
 #   AWS_REGION         region of the state bucket
 #   TF_STATE_BUCKET    the bucket infra/aws/bootstrap created
 #   HIRELOOP_TFVARS    the non-secret terraform.tfvars content (domain,
@@ -34,6 +37,7 @@ jobs:
     if: vars.AWS_PLAN_ROLE_ARN != '' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: plan
     permissions:
       id-token: write
       contents: read

@@ -47,7 +47,7 @@ Variables:
 |---|---|
 | `AWS_REGION` | The region, for example `us-east-1`. |
 | `AWS_DEPLOY_ROLE_ARN` | The deploy role's ARN. |
-| `AWS_PLAN_ROLE_ARN` | The read-only plan role's ARN. |
+| `AWS_PLAN_ROLE_ARN` | The read-only plan role's ARN. It works only in the `plan` environment. |
 | `HIRELOOP_INSTANCE_ID` | The instance ID, `i-...`. |
 | `HIRELOOP_ECR_API` | The full URL of the api ECR repository. |
 | `HIRELOOP_ECR_WEB` | The full URL of the web ECR repository. |
@@ -71,6 +71,11 @@ Environment: create an environment named `production` (**Settings >
 Environments**). The deploy role trusts only jobs that run in it. Limit its
 deployment branches to `main`. You can also add yourself as a required
 reviewer if you want to approve each deploy.
+
+Create a second environment named `plan`. The plan role trusts only jobs that
+run in it. Add yourself as a required reviewer: a pull request can change the
+workflow file, so this approval is what stops an unreviewed branch from using
+the role. Each Infra plan run then waits for you to approve it.
 
 The SSM parameter: put your whole `selfhost/.env` in the SecureString
 parameter `/hireloop/selfhost-env`. Make it with
@@ -152,6 +157,10 @@ as a comment on the pull request. Each new push updates the same comment.
   `HIRELOOP_TFVARS`.
 - `HIRELOOP_TFVARS` is written to a file for each run and passed with
   `-var-file`. Variables are not masked in logs, so keep secrets out of it.
+- It runs in the `plan` environment and waits for its required reviewer.
 - It never applies. It also skips pull requests from forks.
+- The plan role reads only what this configuration manages. If you add a
+  resource type and the plan fails with `AccessDenied`, add the read action
+  to `github_plan` in `infra/aws/github_oidc.tf`.
 - The plan shows resource names, ARNs and your account ID. On a public
   repository anyone can read the comment and the log.

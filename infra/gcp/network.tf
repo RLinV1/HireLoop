@@ -18,11 +18,12 @@ resource "google_compute_subnetwork" "this" {
   private_ip_google_access = true
 }
 
-# HTTP and HTTPS from anywhere. Only the `edge` container (Caddy) listens on
-# them.
-resource "google_compute_firewall" "web" {
-  name          = "${var.name}-allow-web"
-  description   = "HireLoop host: HTTP (redirects, certificate checks) and HTTPS"
+# Only the `edge` container (Caddy) listens on 80 and 443. Port 80 stays open
+# to all, because Let's Encrypt checks it from the internet before it issues
+# or renews a certificate; it serves only redirects and that check.
+resource "google_compute_firewall" "http" {
+  name          = "${var.name}-allow-http"
+  description   = "HireLoop host: HTTP (redirects, certificate checks)"
   network       = google_compute_network.this.name
   direction     = "INGRESS"
   source_ranges = ["0.0.0.0/0"]
@@ -30,7 +31,22 @@ resource "google_compute_firewall" "web" {
 
   allow {
     protocol = "tcp"
-    ports    = ["80", "443"]
+    ports    = ["80"]
+  }
+}
+
+# HTTPS only from var.https_source_ranges (everyone by default).
+resource "google_compute_firewall" "https" {
+  name          = "${var.name}-allow-https"
+  description   = "HireLoop host: HTTPS"
+  network       = google_compute_network.this.name
+  direction     = "INGRESS"
+  source_ranges = var.https_source_ranges
+  target_tags   = [local.host_tag]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["443"]
   }
 }
 

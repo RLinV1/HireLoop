@@ -86,13 +86,18 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
+# HTTPS only from var.https_ingress_cidrs (everyone by default). Port 80
+# stays open to all, because Let's Encrypt checks it from the internet before
+# it issues or renews a certificate; it serves only redirects and that check.
 resource "aws_vpc_security_group_ingress_rule" "https" {
+  for_each = toset(var.https_ingress_cidrs)
+
   security_group_id = aws_security_group.host.id
   description       = "HTTPS"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  cidr_ipv4         = "0.0.0.0/0"
+  cidr_ipv4         = each.value
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {

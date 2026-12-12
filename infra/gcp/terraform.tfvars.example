@@ -17,3 +17,7 @@ domain = "jobs.example.com"
 # machine_type      = "e2-medium"
 # data_disk_size    = 40
 # github_repository = "RLinV1/HireLoop"
+
+# Who may reach the site over HTTPS. Anyone who can reach it can sign up.
+# Your own address keeps the instance private (README.md, "Who can sign up").
+# https_source_ranges = ["203.0.113.7/32"]

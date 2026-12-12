@@ -351,3 +351,16 @@ again sooner, pick another `name`.
 - `CONNECTOR_LOOPBACK_REDIRECTS=false` turns off the loopback sign-in
   redirect of the Claude connection, which is meant for a stack on your own
   computer, not one that strangers can reach.
+
+## Who can sign up
+
+Anyone who can open the site can make an account. GoTrue's sign-up switch
+must stay on, because turning it off also blocks the first Google sign-in
+(`docs/auth.md`). To keep the instance to yourself, set
+`https_source_ranges` in `terraform.tfvars` to your own address, for example
+`["203.0.113.7/32"]`, and apply. Port 80 stays open so Let's Encrypt can
+renew certificates; it only redirects. If your address changes, update the
+list and apply again.
+
+For an instance open to others, turn on the bot check (the two `TURNSTILE_` keys
+in `selfhost/.env`) and real SMTP, so each account has to confirm its email.

@@ -24,3 +24,7 @@ state_bucket_name = "hireloop-tfstate-123456789012-us-east-1"
 
 # Set false if the account already has the GitHub Actions OIDC provider.
 # create_github_oidc_provider = true
+
+# Who may reach the site over HTTPS. Anyone who can reach it can sign up.
+# Your own address keeps the instance private (README.md, "Who can sign up").
+# https_ingress_cidrs = ["203.0.113.7/32"]

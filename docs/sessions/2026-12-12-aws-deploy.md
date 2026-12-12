@@ -22,8 +22,14 @@
   Compose, and one box costs about $40 a month in us-east-1.
 - No SSH: port 22 stays closed; SSM Session Manager and Run Command instead.
 - GitHub OIDC roles, no long-lived AWS keys. The deploy role trusts only the
-  `production` environment. The plan role is read-only and is denied the
-  stack's SSM parameters.
+  `production` environment. The plan role trusts only the `plan`
+  environment (give it a required reviewer, since a pull request can edit
+  the workflow), reads only what the configuration manages instead of the
+  whole account, and is denied the stack's SSM parameters.
+- Anyone who can reach the site can sign up, and GoTrue's sign-up switch
+  must stay on for Google sign-in. `https_ingress_cidrs` (AWS) and
+  `https_source_ranges` (Google Cloud) limit port 443 to chosen addresses;
+  port 80 stays open for Let's Encrypt.
 - Terraform is never applied by a workflow. The owner applies from his own
   machine; pull requests get a plan comment.
 - The selfhost `.env` lives in one SSM SecureString that the owner writes.
@@ -40,7 +46,9 @@
 - Not yet applied on AWS. Setup steps are in `infra/aws/README.md`.
 - Terraform was not run in the session (not installed); CI's terraform job
   runs fmt and validate. Commit `.terraform.lock.hcl` after the first init.
-- The backend pytest job had not run on GitHub before; fix what it reports.
+- The backend pytest job now passes on GitHub (it needed Tectonic).
+- The plan role's read list was written by hand and has not run against a
+  real account. If a plan fails with `AccessDenied`, add that read action.
 
 ## How to pick up
 

@@ -111,3 +111,14 @@ variable "snapshot_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "https_source_ranges" {
+  description = "IPv4 ranges that may reach the site over HTTPS. Anyone who can reach it can sign up, so set your own address (\"203.0.113.7/32\") to keep the instance private (README.md, \"Who can sign up\")."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+
+  validation {
+    condition     = length(var.https_source_ranges) > 0 && alltrue([for c in var.https_source_ranges : can(cidrhost(c, 0))])
+    error_message = "https_source_ranges needs at least one valid IPv4 CIDR, such as \"203.0.113.7/32\"."
+  }
+}

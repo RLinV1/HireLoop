@@ -2,8 +2,9 @@
 # GitHub. Two roles:
 #   <name>-github-deploy: pushes images and runs the deploy on the host.
 #     Only jobs in the repository's `production` environment may use it.
-#   <name>-github-plan: read-only, for terraform plan on pull requests and
-#     main. It may take the state lock and nothing more.
+#   <name>-github-plan: for terraform plan on pull requests. Only jobs in
+#     the repository's `plan` environment may use it, and it reads only what
+#     this configuration manages, plus the state lock.
 
 locals {
   github_oidc_host = "token.actions.githubusercontent.com"
@@ -142,30 +143,110 @@ data "aws_iam_policy_document" "github_plan_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # The `plan` environment, not every pull request: a pull request can
+    # change the workflow file, so the environment's required reviewers are
+    # what stops an unreviewed branch from using this role
+    # (host/README.md, "GitHub settings").
     condition {
-      test     = "StringLike"
+      test     = "StringEquals"
       variable = "${local.github_oidc_host}:sub"
-      values = [
-        "repo:${var.github_repository}:pull_request",
-        "repo:${var.github_repository}:ref:refs/heads/main",
-      ]
+      values   = ["repo:${var.github_repository}:environment:plan"]
     }
   }
 }
 
 resource "aws_iam_role" "github_plan" {
   name                 = "${var.name}-github-plan"
-  description          = "GitHub Actions (pull requests, main): read-only terraform plan"
+  description          = "GitHub Actions (plan environment): read-only terraform plan of this stack"
   assume_role_policy   = data.aws_iam_policy_document.github_plan_assume.json
   max_session_duration = 3600
 }
 
-resource "aws_iam_role_policy_attachment" "github_plan_read_only" {
-  role       = aws_iam_role.github_plan.name
-  policy_arn = "arn:${local.partition}:iam::aws:policy/ReadOnlyAccess"
-}
-
+# What `terraform plan` reads to refresh this configuration, and no more.
+# No ReadOnlyAccess: that would let a plan job read the whole account (every
+# bucket, every log). Add an action here when you add a resource type and
+# plan reports AccessDenied for it.
 data "aws_iam_policy_document" "github_plan" {
+  statement {
+    sid = "ReadNetworkAndHost"
+    actions = [
+      "ec2:DescribeAccountAttributes",
+      "ec2:DescribeAddresses",
+      "ec2:DescribeAddressesAttribute",
+      "ec2:DescribeAvailabilityZones",
+      "ec2:DescribeImages",
+      "ec2:DescribeInstanceAttribute",
+      "ec2:DescribeInstanceCreditSpecifications",
+      "ec2:DescribeInstanceTypeOfferings",
+      "ec2:DescribeInstanceTypes",
+      "ec2:DescribeInstances",
+      "ec2:DescribeInternetGateways",
+      "ec2:DescribeNetworkAcls",
+      "ec2:DescribeNetworkInterfaces",
+      "ec2:DescribeRouteTables",
+      "ec2:DescribeSecurityGroupRules",
+      "ec2:DescribeSecurityGroups",
+      "ec2:DescribeSubnets",
+      "ec2:DescribeTags",
+      "ec2:DescribeVolumes",
+      "ec2:DescribeVpcAttribute",
+      "ec2:DescribeVpcs",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "ReadSnapshotPolicy"
+    actions   = ["dlm:GetLifecyclePolicies", "dlm:GetLifecyclePolicy", "dlm:ListTagsForResource"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid = "ReadImageRepositories"
+    actions = [
+      "ecr:DescribeRepositories",
+      "ecr:GetLifecyclePolicy",
+      "ecr:GetRepositoryPolicy",
+      "ecr:ListTagsForResource",
+    ]
+    resources = ["arn:${local.partition}:ecr:${var.region}:${local.account_id}:repository/${var.name}-*"]
+  }
+
+  statement {
+    sid = "ReadOwnRoles"
+    actions = [
+      "iam:GetInstanceProfile",
+      "iam:GetRole",
+      "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:ListRolePolicies",
+    ]
+    resources = [
+      "arn:${local.partition}:iam::${local.account_id}:role/${var.name}-*",
+      "arn:${local.partition}:iam::${local.account_id}:instance-profile/${var.name}-*",
+    ]
+  }
+
+  statement {
+    sid       = "ReadGithubProvider"
+    actions   = ["iam:GetOpenIDConnectProvider", "iam:ListOpenIDConnectProviders"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "ReadDns"
+    actions   = ["route53:GetChange", "route53:GetHostedZone", "route53:ListResourceRecordSets"]
+    resources = ["arn:${local.partition}:route53:::hostedzone/*", "arn:${local.partition}:route53:::change/*"]
+  }
+
+  # The Amazon Linux AMI id is a public AWS parameter.
+  statement {
+    sid       = "ReadAmiParameter"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters"]
+    resources = ["arn:${local.partition}:ssm:${var.region}::parameter/aws/service/*"]
+  }
+
   statement {
     sid       = "ListStateBucket"
     actions   = ["s3:ListBucket"]
@@ -185,9 +266,9 @@ data "aws_iam_policy_document" "github_plan" {
     resources = ["${local.state_object_arn}.tflock"]
   }
 
-  # ReadOnlyAccess includes ssm:GetParameter*, and the AWS managed aws/ssm
-  # key lets anyone in the account decrypt through SSM. Without this deny,
-  # a pull request's plan job could read the selfhost .env.
+  # Kept as a backstop if someone attaches a wider policy later: the AWS
+  # managed aws/ssm key lets anyone in the account decrypt through SSM, so
+  # a plan job must never read the selfhost .env.
   statement {
     sid    = "NoAppSecrets"
     effect = "Deny"

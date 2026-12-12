@@ -308,13 +308,26 @@ yourself:
 - The deploy role can push images and run shell commands as root on the
   host. Only jobs in the `production` environment can use it, so protect that
   environment with a required reviewer and the `main` branch rule.
-- The plan role is read-only. It can write only the state lock file, and it is
-  denied the `/hireloop/` SSM parameters and `kms:Decrypt`. It can still read
-  most of the account's settings, which is one reason to use a dedicated
-  account.
+- The plan role is read-only and trusts only jobs in the `plan` environment,
+  which should have you as a required reviewer. It reads only what this
+  configuration manages, can write only the state lock file, and is denied
+  the `/hireloop/` SSM parameters and `kms:Decrypt`.
 - SSM's default key lets anyone in the account who may call
   `ssm:GetParameter` read the `.env`. In a dedicated account that is only you
   and the host.
 - `CONNECTOR_LOOPBACK_REDIRECTS=false` turns off the loopback sign-in
   redirect of the Claude connection, which is meant for a stack on your own
   computer, not one that strangers can reach.
+
+## Who can sign up
+
+Anyone who can open the site can make an account. GoTrue's sign-up switch
+must stay on, because turning it off also blocks the first Google sign-in
+(`docs/auth.md`). To keep the instance to yourself, set
+`https_ingress_cidrs` in `terraform.tfvars` to your own address, for example
+`["203.0.113.7/32"]`, and apply. Port 80 stays open so Let's Encrypt can
+renew certificates; it only redirects. If your address changes, update the
+list and apply again.
+
+For an instance open to others, turn on the bot check (the two `TURNSTILE_` keys
+in `selfhost/.env`) and real SMTP, so each account has to confirm its email.

@@ -152,3 +152,14 @@ variable "extra_tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "https_ingress_cidrs" {
+  description = "IPv4 ranges that may reach the site over HTTPS. Anyone who can reach it can sign up, so set your own address (\"203.0.113.7/32\") to keep the instance private (README.md, \"Who can sign up\")."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+
+  validation {
+    condition     = length(var.https_ingress_cidrs) > 0 && alltrue([for c in var.https_ingress_cidrs : can(cidrhost(c, 0))])
+    error_message = "https_ingress_cidrs needs at least one valid IPv4 CIDR, such as \"203.0.113.7/32\"."
+  }
+}
