@@ -65,11 +65,12 @@ OpenAI-compatible service works the same way.
 
 **B. Local Ollama, nothing leaves the machine.** Leave the four variables
 empty. The compose file then points at the bundled Ollama
-(`http://ollama:11434/v1`, model `qwen3.5:4b`, effort `none`). Start it with
-the `local-llm` profile and pull the model once:
+(`http://ollama:11434/v1`, model `qwen3.5:4b`, effort `none`). It runs with
+the stack, but the API asks it only after a user presses Turn On Local AI in
+Settings > AI Models (`local_models.enabled()`; off, `apply()` drops Ollama
+from the chain and an empty chain is `LLM.offline()`). Pull the model once:
 
 ```
-docker compose -f selfhost/docker-compose.yml --profile local-llm up -d
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
 ```
 

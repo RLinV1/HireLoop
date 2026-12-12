@@ -58,6 +58,45 @@ applicant may change it.
   suggest one. On Docker Desktop that is the VM's memory, and Ollama may run
   elsewhere, so it is a hint.
 
+### Local AI is off until turned on
+
+The stack's `ollama` service always runs, idle and with no model, but no
+feature asks it until a user presses **Turn On Local AI** on this page
+(Raymond's call, 2026-12-12: nothing local by default). The switch is one
+setting for the stack (`ai_settings.local_enabled`, `PUT .../ai/local`).
+
+- Off (the default): `local_models.apply()` drops every Ollama endpoint
+  from the chain; a hosted endpoint, if any, still answers. An empty chain
+  is `LLM.offline()`, which answers "offline" at once, so resume reading
+  falls back to the rules and other features say the AI is offline, as when
+  no model answers. The `jobs` keyword step is skipped. The page shows only
+  the switch, with what it does and the suggested model's size.
+- On: the page shows the model list, downloads and Resume Reading, and a
+  **Turn Off Local AI** button.
+- A stack that had already picked a model (`ollama_model` set) was turned on
+  by the migration, so an install that used Ollama keeps working.
+- The API can't start or stop a container (it has no Docker access, on
+  purpose), which is why the switch is a setting and the service always
+  runs. To free the idle service's memory on a stack that only uses a hosted
+  provider: `docker compose -f selfhost/docker-compose.yml stop ollama`.
+
+### When there is nothing to pick
+
+Every choice needs an installed model, and a model needs a running Ollama.
+With Local AI on, the page says which is missing (`pickerState` in
+`suggest.ts`) instead of only greying out the controls:
+
+- **Ollama does not answer.** For the stack's own `ollama` service it shows
+  `docker compose -f selfhost/docker-compose.yml up -d ollama`. For an
+  Ollama elsewhere (`OLLAMA_URL`) it says to start that one.
+- **Ollama answers with nothing installed.** It offers the suggested model
+  with one **Download** button.
+
+Before 2026-12-12 the service sat in a `local-llm` Compose profile, so a
+plain `up` left it out while the API still pointed at
+`http://ollama:11434`: the page greyed out every choice with no reason
+given. The profile is gone.
+
 ### Resume reading's own model
 
 Resume reading may use a different model from everything else
@@ -80,7 +119,7 @@ case, up to three `/` parts, a tag) and refuses URLs, paths and spaces.
 
 ### Use an Ollama you already run
 
-Ollama installed on the host (not the stack's `local-llm` container): set in
+Ollama installed on the host (not the stack's `ollama` container): set in
 `selfhost/.env`
 
 ```

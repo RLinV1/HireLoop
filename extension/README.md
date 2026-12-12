@@ -390,7 +390,7 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   `localhost`, the one host the extension may reach.
 
 - `demo` (`test/browser/demo.mjs`) records the home page's narrated demo
-  video against a running stack (with `--profile local-llm` and a pulled
+  video against a running stack (with Local AI turned on and a pulled
   model): resume reading, the Jobs page, the ATS score, Tailor, a cover
   letter, and the extension filling a practice application and Create
   Account page. It never presses Submit or Create Account. Setup and model

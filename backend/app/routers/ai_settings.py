@@ -7,6 +7,9 @@ server. The model choice and downloads live in services/local_models.py.
                                             state, installed and recommended
                                             models, downloads, the Claude token
     PATCH /applicants/{id}/ai               {writer: "local" | "claude"}
+    PUT   /applicants/{id}/ai/local         {enabled}: the Local AI switch, off
+                                            by default. Off, no AI feature
+                                            asks Ollama. One for the stack.
     PUT   /applicants/{id}/ai/local-model   {model}: the model every AI feature
                                             asks on the stack's Ollama; it
                                             must be installed (409 if not).
@@ -45,6 +48,7 @@ from app.schemas.ai_settings import (
     InstalledModel,
     LastReading,
     LocalStatus,
+    LocalSwitch,
     ModelChoice,
     PullRequest,
     PullStatus,
@@ -74,6 +78,7 @@ async def _local() -> tuple[LocalStatus, list[local_models.Installed]]:
     env_model = ollama[0].model if ollama else None
     chosen = local_models.chosen()
     reading = local_models.reading_chosen()
+    on = local_models.enabled() and bool(ollama)
     try:
         installed = await local_models.installed(url)
         reachable = True
@@ -82,14 +87,15 @@ async def _local() -> tuple[LocalStatus, list[local_models.Installed]]:
     return (
         LocalStatus(
             ollama_url=url,
+            enabled=local_models.enabled(),
             reachable=reachable,
             version=await local_models.version(url) if reachable else None,
             in_use=bool(ollama),
             env_model=env_model,
             chosen_model=chosen,
-            active_model=(chosen or env_model) if ollama else None,
+            active_model=(chosen or env_model) if on else None,
             reading_model=reading,
-            reading_active_model=(reading or chosen or env_model) if ollama else None,
+            reading_active_model=(reading or chosen or env_model) if on else None,
             hosted=hosted,
             installed=[InstalledModel(**vars(m)) for m in installed],
             server_memory_gb=_memory_gb(),
@@ -187,6 +193,18 @@ async def _row(session: AsyncSession) -> AI_Settings:
         row = AI_Settings(id=1)
         session.add(row)
     return row
+
+
+@router.put(f"{_PATH}/local", status_code=status.HTTP_204_NO_CONTENT)
+async def switch_local(
+    body: LocalSwitch,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    row = await _row(session)
+    row.local_enabled, row.updated_by = body.enabled, applicant_id
+    await session.commit()
+    local_models.set_enabled(body.enabled)
 
 
 @router.put(f"{_PATH}/local-model", status_code=status.HTTP_204_NO_CONTENT)

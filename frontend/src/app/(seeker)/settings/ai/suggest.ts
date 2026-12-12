@@ -36,3 +36,33 @@ export function needsLine(m: Pick<RecommendedModel, "min_ram_gb" | "min_vram_gb"
     ? `${m.min_ram_gb} GB RAM, no graphics card needed`
     : `${m.min_ram_gb} GB RAM, or a graphics card with ${m.min_vram_gb} GB`;
 }
+
+/** Why the page can or can't offer a model to pick, so it can say so:
+ *  `off` while Local AI is turned off (the default), `no-ollama` when
+ *  Ollama does not answer (with `bundled` true when it is the stack's own
+ *  `ollama` service), `no-models` when it answers but has nothing
+ *  installed, and `ready` otherwise. Pure, so `suggest.test.ts` runs it. */
+export type PickerState =
+  | { kind: "off" }
+  | { kind: "no-ollama"; bundled: boolean }
+  | { kind: "no-models" }
+  | { kind: "ready" };
+
+export function pickerState(local: {
+  enabled: boolean;
+  reachable: boolean;
+  ollama_url: string;
+  installed: readonly unknown[];
+}): PickerState {
+  if (!local.enabled) return { kind: "off" };
+  if (!local.reachable) {
+    let host = "";
+    try {
+      host = new URL(local.ollama_url).hostname;
+    } catch {
+      // not a URL: not the bundled service
+    }
+    return { kind: "no-ollama", bundled: host === "ollama" };
+  }
+  return local.installed.length === 0 ? { kind: "no-models" } : { kind: "ready" };
+}

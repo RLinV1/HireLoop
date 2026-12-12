@@ -220,6 +220,15 @@ class LLM:
         ]
 
     @classmethod
+    def offline(cls) -> "LLM":
+        """A chain with no endpoint, for a stack whose only model is turned
+        off: every ask raises ScoutUnavailable(OFFLINE) at once, as when no
+        endpoint answers."""
+        llm = cls.__new__(cls)
+        llm._endpoints = []
+        return llm
+
+    @classmethod
     def from_settings(cls, s: ScoutSettings, size: Size | None = None) -> "LLM":
         return cls(s.chain(size))
 

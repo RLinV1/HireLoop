@@ -16,8 +16,9 @@ JOBS_KEYWORDS_PER_ROUND postings that have none.
 **The keyword step is local only.** It asks one endpoint, the Ollama at
 JOBS_OLLAMA_URL (the stack's `ollama` service by default), and never Scout's
 SCOUT_* chain, so a hosted model set up for Scout is never used here and
-there is no hosted fallback. With no Ollama running (the `local-llm` profile
-off), the step logs one warning and the round goes on.
+there is no hosted fallback. While Local AI is off (Settings > AI Models,
+the default) the step is skipped; with no Ollama running it logs one
+warning and the round goes on.
 
 A failed round is logged and the loop waits for the next one: one bad board
 or a database restart must not stop jobs from refreshing. The cycle lease
@@ -31,6 +32,8 @@ stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_F
 JOBS_LISTS (default on; "0" skips the Simplify and Jobright lists). With
 JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
+Keywords run only while Local AI is turned on in Settings > AI Models
+(`ai_settings.local_enabled`, off by default).
 """
 
 from __future__ import annotations
@@ -103,6 +106,23 @@ async def chosen_model(conn) -> str | None:
         await conn.rollback()
 
 
+async def local_on(conn) -> bool:
+    """Whether Local AI is turned on in Settings > AI Models. Off (the
+    default, no row, or a database not migrated yet), keywords are skipped:
+    nothing asks Ollama until a user turns it on. Ends its read like
+    `chosen_model`."""
+    try:
+        return bool(
+            (
+                await conn.execute(text("SELECT local_enabled FROM ai_settings WHERE id = 1"))
+            ).scalar_one_or_none()
+        )
+    except Exception:
+        return False
+    finally:
+        await conn.rollback()
+
+
 def lists_on() -> bool:
     return os.environ.get("JOBS_LISTS", "").strip().lower() not in {"0", "off", "false", "no"}
 
@@ -131,10 +151,11 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                 logger.exception("Filling in company logos failed")
         if keywords_limit and not summary.get("lease_held"):
             async with engine.connect() as conn:
-                chosen = await chosen_model(conn)
-                summary["keywords"] = await _extract_keywords(
-                    conn, local_llm(chosen), limit=keywords_limit
-                )
+                if await local_on(conn):
+                    chosen = await chosen_model(conn)
+                    summary["keywords"] = await _extract_keywords(
+                        conn, local_llm(chosen), limit=keywords_limit
+                    )
         return summary
     finally:
         await engine.dispose()
