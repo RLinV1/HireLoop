@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.12.0](https://github.com/RLinV1/HireLoop/compare/v0.11.0...v0.12.0) (2026-12-12)
+
+
+### Features
+
+* **passwords:** add and edit in a dialog, search, and one card per sign-in ([#79](https://github.com/RLinV1/HireLoop/issues/79)) ([51c0b58](https://github.com/RLinV1/HireLoop/commit/51c0b58aebc8ef7619b127e46ae621e996eb7483))
+
 ## [0.11.0](https://github.com/RLinV1/HireLoop/compare/v0.10.1...v0.11.0) (2026-12-12)
 
 
