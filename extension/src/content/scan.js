@@ -156,8 +156,47 @@
     return precedingText(el);
   }
 
+  /**
+   * True for a hiring system's own "Autofill from resume" upload (Ashby's sits
+   * above the form, with no label): it reads the file and overwrites the form
+   * with its own guesses. Only on a page with another file field, so a page
+   * whose one upload is called autofill (Workday's) still gets the resume.
+   */
+  function siteAutofill(el) {
+    const doc = el.ownerDocument;
+    if (doc.querySelectorAll("input[type=file]").length < 2) return false;
+    let n = el.parentElement;
+    for (let i = 0; n && i < 5; i++, n = n.parentElement) {
+      // Stop at a box that holds another file field: its words are not ours.
+      if (n.querySelectorAll("input[type=file]").length > 1) return false;
+      const t = (n.textContent || "").replace(/\s+/g, " ").trim();
+      if (t.length > 300) return false;
+      if (/\bauto-?fill\b/i.test(t)) return true;
+    }
+    return false;
+  }
+
+  // A star the page hides from screen readers (Workday's <abbr aria-hidden>
+  // "*" in a label) still marks the field required for people.
+  function starredLabel(el) {
+    const root = el.getRootNode ? el.getRootNode() : el.ownerDocument;
+    const ids = (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
+    const nodes = ids.map((id) => el.ownerDocument.getElementById(id)).filter((n) => n && n !== el);
+    if (el.labels) nodes.push(...el.labels);
+    if (el.id && root.querySelector) {
+      try {
+        const l = root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        if (l) nodes.push(l);
+      } catch {
+        /* an id CSS can't escape */
+      }
+    }
+    return nodes.some((n) => /[*✱]/.test(n.textContent || "") || Boolean(n.querySelector("abbr[title*='required' i]")));
+  }
+
   function isRequired(el, label) {
     if (el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || ""))) return true;
+    if (starredLabel(el)) return true;
     // One box of a group the form marks required as a whole ("From*" over
     // its month and year boxes).
     const group = el.closest && el.closest("[role='group'][aria-labelledby], [role='group'][aria-label]");
@@ -273,6 +312,7 @@
           const d = base(el, "file", labelFor(el));
           d.filled = Boolean(el.files && el.files.length);
           d.accept = el.getAttribute("accept") || "";
+          d.siteAutofill = siteAutofill(el);
           out.push(d);
           continue;
         }

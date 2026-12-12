@@ -273,6 +273,9 @@ services:
       # Signed Storage links (avatars, resumes) are rewritten to this address,
       # which browsers must be able to open (app/services/public_urls.py).
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
+      # Company logos: the API reads a company website's own icon once and
+      # serves it from the database (app/services/company_logos.py). 0 reads none.
+      COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
       AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-false}
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_WEB_URL: ${SITE_URL:-http://localhost:3000}
@@ -344,6 +347,8 @@ services:
       JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
       JOBS_LISTS: ${JOBS_LISTS:-1}
+      # Each board's logo, read once off its own page. 0 reads none.
+      COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
       JOBS_KEYWORDS_PER_ROUND: ${JOBS_KEYWORDS_PER_ROUND:-100}
       JOBS_OLLAMA_URL: ${JOBS_OLLAMA_URL:-http://ollama:11434/v1}
       # Empty: the model picked in Settings > AI Models, else qwen3.5:4b.
@@ -413,7 +418,8 @@ volumes:
 
 # Optional CA bundle for builds behind a TLS-intercepting proxy
 # (EXTRA_CA_FILE in .env). Unset, it is the empty no-extra-ca.pem beside
-# this file (not /dev/null, which Windows lacks) and then unused.
+# this file (not /dev/null, which Windows lacks) and then unused. It is
+# committed despite .gitignore's *.pem rule; a clone without it cannot build.
 secrets:
   extra_ca:
     file: ${EXTRA_CA_FILE:-./no-extra-ca.pem}

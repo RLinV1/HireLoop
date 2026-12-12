@@ -88,6 +88,12 @@ def test_sanitize_error_preserves_safe_messages():
     assert tasks._sanitize_error(raw) == raw
 
 
+@pytest.fixture(autouse=True)
+def no_logo_reads(monkeypatch):
+    """No test here reads a board's logo page from the network."""
+    monkeypatch.setattr(worker, "read_board_logo", lambda board: None)
+
+
 @pytest.fixture
 def boards_csv(tmp_path):
     path = tmp_path / "boards.csv"
@@ -782,3 +788,97 @@ async def test_bulk_log_tasks_mixes_failed_and_done_rows():
         {"schedule_id": uuid.uuid4(), "status": "failed", "started_at": now, "finished_at": now, "error": "timeout"},
     ]
     assert await bulk_log_tasks(_Conn(), rows) == 2
+
+
+async def test_a_boards_logo_is_read_once_and_reaches_its_jobs(database, boards_csv, monkeypatch):
+    """The board page's uploaded logo and the website it names reach the jobs,
+    are kept on the schedule, and the page is not read again next round."""
+    async def skip_descriptions(conn, summary, robots=None):
+        pass
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    job = _job("Software Engineering Intern", 1)
+    monkeypatch.setattr(
+        worker, "read_board_listing",
+        lambda board, robots=None: (BoardRead(ReadStatus.OK, jobs=[job]), [job], 1.0),
+    )
+    reads = []
+    logo = "https://app.ashbyhq.com/api/images/org-theme-logo/acme.png"
+
+    def read_logo(board):
+        reads.append(board)
+        return logo, "careers.acme.com"
+    monkeypatch.setattr(worker, "read_board_logo", read_logo)
+
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    await worker.run_cycle(get_engine())
+    await worker.run_cycle(get_engine(), full=True)
+
+    async with get_engine().connect() as conn:
+        posting = (await conn.execute(text(
+            "SELECT company_logo_url, company_domain FROM job_postings"))).one()
+        schedule = await _schedule(conn)
+    assert posting == (logo, "acme.com")
+    assert (schedule.logo_url, schedule.website) == (logo, "careers.acme.com")
+    assert schedule.logo_read_at is not None
+    assert len(reads) == 1
+
+
+async def test_a_favicon_is_not_kept_as_the_logo(database, boards_csv, monkeypatch):
+    """A board with no upload gives its jobs the website's domain only: the Jobs
+    page draws that icon from the stack, never from Google."""
+    async def skip_descriptions(conn, summary, robots=None):
+        pass
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    job = _job("Software Engineering Intern", 1)
+    monkeypatch.setattr(
+        worker, "read_board_listing",
+        lambda board, robots=None: (BoardRead(ReadStatus.OK, jobs=[job]), [job], 1.0),
+    )
+    monkeypatch.setattr(
+        worker, "read_board_logo",
+        lambda board: ("https://www.google.com/s2/favicons?domain=acme.com&sz=128", "acme.com"),
+    )
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    await worker.run_cycle(get_engine())
+
+    async with get_engine().connect() as conn:
+        posting = (await conn.execute(text(
+            "SELECT company_logo_url, company_domain FROM job_postings"))).one()
+    assert posting == (None, "acme.com")
+
+
+async def test_logos_off_reads_no_logo_page(database, boards_csv, monkeypatch):
+    async def skip_descriptions(conn, summary, robots=None):
+        pass
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    monkeypatch.setenv("COMPANY_LOGOS", "0")
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    job = _job("Software Engineering Intern", 1)
+    monkeypatch.setattr(
+        worker, "read_board_listing",
+        lambda board, robots=None: (BoardRead(ReadStatus.OK, jobs=[job]), [job], 1.0),
+    )
+
+    def read_logo(board):
+        raise AssertionError("read a logo page with COMPANY_LOGOS=0")
+    monkeypatch.setattr(worker, "read_board_logo", read_logo)
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    summary = await worker.run_cycle(get_engine())
+    assert summary["boards_ok"] == 1

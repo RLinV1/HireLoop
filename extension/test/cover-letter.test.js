@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { JSDOM } = require("jsdom");
-const { load, sampleData } = require("./helpers.js");
+const { load, sampleData, worker } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
 const { fillAll, fillPage, letterFile, describeLetter, applyLetter } = require("../src/content/fill.js");
 const { buildFacts } = require("../src/content/profile.js");
@@ -186,45 +186,6 @@ test("existing hiring-system fixtures still fill with a letter lookup that finds
     assert.ok(results.some((r) => r.status === "filled"), name);
   }
 });
-
-// The service worker, run in a sandbox with a fake chrome and a mocked fetch.
-function worker(fetchImpl) {
-  const store = { local: { apiUrl: "http://localhost:8000" }, session: { accessToken: "tok", expiresAt: Date.now() / 1000 + 3600 } };
-  const area = (o) => ({
-    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in o).map((k) => [k, o[k]])),
-    set: async (v) => Object.assign(o, v),
-    remove: async () => {},
-  });
-  let handler = null;
-  const sandbox = {
-    chrome: {
-      storage: { local: area(store.local), session: area(store.session) },
-      runtime: { id: "me", getURL: () => "chrome-extension://me/", onMessage: { addListener: (f) => { handler = f; } } },
-      commands: { onCommand: { addListener() {} } },
-      permissions: { contains: async () => true },
-      scripting: {},
-    },
-    indexedDB: { open: () => {
-      const req = {};
-      setTimeout(() => req.onsuccess && req.onsuccess(), 0);
-      req.result = { transaction: () => {
-        const tx = {};
-        const get = { result: undefined };
-        setTimeout(() => tx.oncomplete && tx.oncomplete(), 0);
-        tx.objectStore = () => ({ get: () => get });
-        return tx;
-      } };
-      return req;
-    } },
-    fetch: fetchImpl,
-    importScripts: (f) => vm.runInContext(fs.readFileSync(path.join(__dirname, "../src", f), "utf8"), ctx),
-    URL, URLSearchParams, btoa, console, setTimeout,
-  };
-  const ctx = vm.createContext(sandbox);
-  ctx.globalThis = ctx;
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
-  return (message) => new Promise((resolve) => handler(message, { id: "me", url: "https://jobs.example.test/apply", tab: { id: 1 } }, resolve).valueOf());
-}
 
 const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body, headers: new Map() });
 

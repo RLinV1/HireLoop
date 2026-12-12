@@ -119,7 +119,7 @@
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
     { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, kinds: TEXTUAL },
     { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\bhigh school diploma\b/, kinds: TEXTUAL },
-    { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of )?education\b/, not: /\bdegree of\b/ },
+    { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of )?education\b/, not: /\bdegree of\b|\bgraduat|\b(completion|grad) (date|year)\b/ },
     { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study|program of study|degree program)\b|^program$/ },
     { key: "gpa", any: /\bgpa\b|\bgrade point\b/, kinds: TEXTUAL },
     { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b/, kinds: DATE },
@@ -178,6 +178,9 @@
     if (BOT_TRAP.test(h.all)) return { key: "never", via: "bot-trap" };
 
     if (d.kind === "file") {
+      // Ashby's "Autofill from resume" box reads the file and overwrites the
+      // form with its own guesses; HireLoop fills the fields itself.
+      if (d.siteAutofill || /\bauto-?fill\b/.test(h.primary)) return { key: null, via: "site-autofill" };
       const rule = firstRule(h.primary, d, h.all) || firstRule(h.secondary, d, h.all);
       if (rule) return { key: rule.key, via: "label" };
       // A lone file input on a form, labelled "Attach" or not at all, is

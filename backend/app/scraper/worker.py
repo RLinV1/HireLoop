@@ -20,9 +20,9 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
-from workit_scraper import providers
+from workit_scraper import logos, providers
 from workit_scraper.board_read import BoardRead, ReadStatus, read_board
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Board, Job
@@ -44,6 +44,7 @@ from app.scraper.descriptions import (
     fetch_descriptions,
 )
 from app.scraper.schedules import (
+    BOARDS_CSV,
     advance_fingerprint,
     advance_reads,
     bulk_record_failure,
@@ -55,11 +56,18 @@ from app.scraper.schedules import (
     take_lease,
 )
 from app.scraper.tasks import bulk_log_tasks
+from app.services.company_logos import logos_enabled
 from app.services.location_resolver import LocationResolver
 from app.services.role_resolver import RoleResolver
 
 logger = logging.getLogger(__name__)
 
+
+# The scraper's hand-checked company websites (`../scraper/checked_websites.csv`),
+# beside boards.csv: the scraper package installed in the API's virtualenv has
+# no copy of its own, and without it `logos.company_domain` misses the boards
+# whose page names no website.
+logos.load_checked(BOARDS_CSV.with_name("checked_websites.csv"))
 
 # A board returning more listings than this is treated as failed.
 MAX_BOARD_LISTINGS = 5000
@@ -98,6 +106,9 @@ class _Read:
     error: str | None = None
     started_at: datetime.datetime | None = None
     finished_at: datetime.datetime | None = None
+    # A board page read for its logo this time: (logo, website), either None.
+    # The writer keeps it on the schedule and gives it to the board's jobs.
+    logo: tuple[str | None, str | None] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +130,45 @@ def read_board_listing(board: Board, robots: Robots | None = None) -> tuple[Boar
         return result, [], boards_s
     kept = [job for job in result.jobs if classify(job.title)]
     return result, kept, boards_s
+
+
+def read_board_logo(board: Board) -> tuple[str | None, str | None] | None:
+    """`(logo, website)` from the board's own page (`workit_scraper.logos.fetch`),
+    or None when the page could not be read (robots.txt, a timeout), so the next
+    round tries again. Blocking: run in a thread."""
+    found_logos, websites = logos.fetch([(board.ats, board.token, board.company)])
+    key = f"{board.ats}/{board.token}"
+    if key not in found_logos:
+        return None
+    return found_logos[key], websites.get(key)
+
+
+def logo_columns(key: str, logo: str | None, website: str | None) -> tuple[str | None, str | None]:
+    """`(company_logo_url, company_domain)` for a board's jobs. Only an image the
+    employer uploaded is kept as the logo: a Google favicon link is dropped, and
+    the Jobs page draws the website's icon from the stack's own cache by the
+    domain (`app/services/company_logos.py`) instead."""
+    domain = logos.company_domain(key, logo, website)
+    return (logo if logos.is_upload(logo) else None), domain
+
+
+async def _board_logo(schedule, kept: bool) -> tuple[tuple[str | None, str | None], bool]:
+    """The board's logo and website, and whether they were read just now. A board
+    is read once, ever (`logo_read_at`), and only once it lists a job we keep;
+    COMPANY_LOGOS=0 reads none."""
+    if schedule.logo_read_at is not None:
+        return (schedule.logo_url, schedule.website), False
+    if not kept or not logos_enabled():
+        return (None, None), False
+    board = Board(schedule.ats, schedule.token, schedule.company)
+    try:
+        found = await asyncio.to_thread(read_board_logo, board)
+    except Exception:
+        logger.warning("Board %s/%s: logo not read", schedule.ats, schedule.token, exc_info=True)
+        return (None, None), False
+    if found is None:
+        return (None, None), False
+    return found, True
 
 
 def job_to_listing(job, company: str) -> JobListing:
@@ -254,8 +304,17 @@ async def _reader(
             ))
             continue
 
+        # The board's logo: read off its page once, then kept on the schedule.
+        (logo, website), logo_fresh = await _board_logo(schedule, bool(jobs))
+        logo_url, domain = logo_columns(f"{schedule.ats}/{schedule.token}", logo, website)
+
         # Oversized board guard.
-        listings = [job_to_listing(job, schedule.company) for job in jobs]
+        listings = [
+            job_to_listing(job, schedule.company).model_copy(
+                update={"logo_url": logo_url, "company_domain": domain}
+            )
+            for job in jobs
+        ]
         if len(listings) > MAX_BOARD_LISTINGS:
             error = f"oversized: {len(listings)} listings (max {MAX_BOARD_LISTINGS})"
             logger.warning("Board %s/%s: %s", schedule.ats, schedule.token, error)
@@ -313,6 +372,7 @@ async def _reader(
             unchanged=unchanged,
             started_at=started_at,
             finished_at=finished_at,
+            logo=(logo, website) if logo_fresh else None,
         ))
 
 
@@ -431,6 +491,10 @@ async def _write_batch(
             })
         await bulk_log_tasks(conn, task_rows)
 
+        # 4b. Board logos read this round: kept on the schedule, and given to
+        # the board's jobs stored before (an unchanged board imports nothing).
+        await _save_logos(conn, [r for r in batch if r.status == "done" and r.logo])
+
         # 5. Renew cycle lease (H2).
         if not await renew_lease(conn, lease_id, holder):
             logger.error("Lease lost: another process took it; aborting batch")
@@ -466,6 +530,32 @@ async def _write_batch(
         summary["boards_failed"] = _failed_before + len(batch)
         summary["jobs_scraped"] = _scraped_before
         return False
+
+
+async def _save_logos(conn: AsyncConnection, reads: list[_Read]) -> None:
+    for r in reads:
+        logo, website = r.logo
+        logo_url, domain = logo_columns(f"{r.schedule.ats}/{r.schedule.token}", logo, website)
+        await conn.execute(
+            text(
+                "UPDATE scraper_schedules SET logo_url = :logo, website = :website,"
+                " logo_read_at = now() WHERE id = :id"
+            ),
+            {"logo": logo, "website": website, "id": r.schedule.id},
+        )
+        if logo_url is None and domain is None:
+            continue
+        # Only jobs no logo reached yet: a job keeps what another board gave it.
+        await conn.execute(
+            text(
+                "UPDATE job_postings p SET company_logo_url = :logo_url,"
+                " company_domain = :domain"
+                " FROM job_sources s"
+                " WHERE s.schedule_id = :id AND s.apply_url = p.apply_url"
+                " AND p.company_logo_url IS NULL AND p.company_domain IS NULL"
+            ),
+            {"logo_url": logo_url, "domain": domain, "id": r.schedule.id},
+        )
 
 
 async def _drain_results(

@@ -30,11 +30,13 @@ from app.routers.auth import router as auth_router
 from app.routers.auto_apply import router as auto_apply_router
 from app.routers.autofill import router as autofill_router
 from app.routers.autofill_answers import router as autofill_answers_router
+from app.routers.autofill_resumes import router as autofill_resumes_router
 from app.routers.avatars import router as avatar_router
 from app.routers.bank import router as bank_router
 from app.routers.built_resumes import router as built_resumes_router
 from app.routers.claude_requests import router as claude_requests_router
 from app.routers.company_jobs import router as company_jobs_router
+from app.routers.company_logos import router as company_logos_router
 from app.routers.connector import added_router as connector_added_router
 from app.routers.connector import router as connector_router
 from app.routers.cover_letters import router as cover_letters_router
@@ -133,6 +135,7 @@ async def extension_version(request: Request, call_next):
 
 app.include_router(auth_router)
 app.include_router(jobs_router)
+app.include_router(company_logos_router)
 app.include_router(applications_router)
 app.include_router(auto_apply_router)
 app.include_router(resume_router)
@@ -152,6 +155,7 @@ app.include_router(assistant_router)
 app.include_router(preferences_router)
 app.include_router(autofill_answers_router)
 app.include_router(autofill_router)
+app.include_router(autofill_resumes_router)
 app.include_router(site_accounts_router)
 app.include_router(claude_requests_router)
 app.include_router(notifications_router)

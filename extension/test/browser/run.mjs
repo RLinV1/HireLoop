@@ -24,6 +24,7 @@ const { sampleData } = require("../helpers.js");
 
 const API_PORT = 18765;
 const PAGE_PORT = 18766;
+const OTHER_RESUME = "00000000-0000-4000-8000-0000000000cc";
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const seen = [];
 // The stand-in's saved job-site accounts, by host; one strong password.
@@ -56,10 +57,34 @@ const api = http.createServer((req, res) => {
       res.writeHead(204);
       return res.end();
     }
-    if (req.url === "/autofill/me") return json(res, 200, data);
-    if (req.url === `/applicants/${data.applicant_id}/resumes/${data.resume.id}/bytes`) {
+    if (req.url === "/autofill/me" || req.url.startsWith("/autofill/me?")) {
+      // As the server answers for the resume the form gets: the switched-to
+      // one's own header details (docs/extension-resume.md).
+      if (req.url.includes(`resume_id=${OTHER_RESUME}`)) {
+        Object.assign(data.profile, { full_name: "Sam Q Seeker", first_name: "Samuel", last_name: "Seeker", contact_email: "samuel@resume.dev" });
+        data.resume = { id: OTHER_RESUME, kind: "built", filename: "Data Resume.pdf", is_default: false };
+        data.from_resume = ["name", "email"];
+      }
+      return json(res, 200, data);
+    }
+    if (req.url === `/autofill/resumes/uploaded/${data.resume.id}/file` || req.url === `/autofill/resumes/built/${OTHER_RESUME}/file`) {
       res.writeHead(200, { "Content-Type": "application/pdf" });
       return res.end(PDF);
+    }
+    if (req.url.startsWith("/autofill/resumes?")) {
+      const starred = { kind: "uploaded", id: data.resume.id, name: data.resume.filename, starred: true, tailored_here: false, view_url: `http://localhost:3000/resumes/uploaded/${data.resume.id}` };
+      const other = { kind: "built", id: OTHER_RESUME, name: "Data Resume", starred: false, tailored_here: false, view_url: `http://localhost:3000/resumes/${OTHER_RESUME}` };
+      return json(res, 200, { resumes: [starred, other], picked: starred, job_posting_id: null });
+    }
+    if (req.url === "/autofill/ats-score" && req.method === "POST") {
+      const sent = JSON.parse(body);
+      return json(res, 200, {
+        score: 74, resume_kind: sent.resume_kind || "uploaded", resume_id: sent.resume_id || data.resume.id,
+        resume_name: sent.resume_id === OTHER_RESUME ? "Data Resume" : data.resume.filename,
+        job_posting_id: null, job_title: sent.title, checks: [], keywords_from: "rules", refined: false, refine_note: null,
+        keywords: [{ keyword: "Python", kind: "required", found: true }, { keyword: "Go", kind: "required", found: false }],
+        suggestions: [{ priority: "high", text: "The posting asks for Go. If you have used it, name it in your skills.", by: "rules" }],
+      });
     }
     if (req.url === "/autofill/draft") return json(res, 200, { answer: "At Acme I built a billing service in Python.", missing: [], placeholders: [], uses_left: 9 });
     if (req.url === "/site-accounts/for-page" && req.method === "POST") {
@@ -77,6 +102,9 @@ const api = http.createServer((req, res) => {
       return json(res, 200, had ? [had] : []);
     }
     if (req.url === "/jobs/added-by-link") return json(res, 200, { job_id: "00000000-0000-4000-8000-0000000000bb", stage: "saved" });
+    if (req.url === "/jobs/00000000-0000-4000-8000-0000000000bb/applied" && req.method === "POST") {
+      return json(res, 200, { applied_at: "2026-12-12T00:00:00Z", sent_resume_id: null });
+    }
     return json(res, 404, { detail: "Not Found" });
   });
 });
@@ -187,6 +215,33 @@ try {
     assert.equal(submitted, false);
     await page.screenshot({ path: path.join(work, "greenhouse-like.png"), fullPage: false });
     console.log(`# screenshot: ${path.join(work, "greenhouse-like.png")}`);
+  });
+
+  await check("the panel's resume switch attaches the other resume and scores it", async () => {
+    const page = await fill("greenhouse-like.html?resume-switch");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(work, "resume-box.png"), fullPage: false });
+    console.log(`# screenshot: ${path.join(work, "resume-box.png")}`);
+    const scored = seen.filter((s) => s.url === "/autofill/ats-score");
+    assert.ok(scored.length >= 1, "the panel scored the resume");
+    assert.equal(JSON.parse(scored.at(-1).body).page_url, page.url(), "the page's address, from Chrome");
+    // The panel is a closed shadow root; switch through the page's own panel select by keyboard is not
+    // reachable from here, so ask the worker as the panel does, then fill again.
+    const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
+    await worker.evaluate(([id, other]) => self.handle({ type: "chooseResume", choice: { kind: "built", id: other, name: "Data Resume" } }, { id: chrome.runtime.id, url: "http://127.0.0.1/x", tab: { id } }), [tabId, OTHER_RESUME]);
+    await page.$eval("#resume", (el) => { el.value = ""; });
+    // The applicant's switch blanks what the old resume gave; here by hand.
+    await page.$eval("#first_name", (el) => { el.value = ""; });
+    await page.$eval("#email", (el) => { el.value = ""; });
+    await worker.evaluate((id) => self.inject(id), tabId);
+    await page.waitForTimeout(800);
+    const name = await page.$eval("#resume", (el) => (el.files.length ? el.files[0].name : null));
+    assert.equal(name, "Data Resume.pdf");
+    assert.equal(await page.$eval("#first_name", (el) => el.value), "Samuel", "the fill follows the switched-to resume");
+    assert.equal(await page.$eval("#email", (el) => el.value), "samuel@resume.dev");
+    const me = seen.filter((x) => x.url.startsWith("/autofill/me?")).at(-1);
+    assert.match(me.url, new RegExp(`resume_kind=built&resume_id=${OTHER_RESUME}`));
+    assert.match(me.url, /page_url=http%3A%2F%2F127\.0\.0\.1/);
   });
 
   await check("workday-like step: listbox picked, next step left to the applicant", async () => {
@@ -347,11 +402,59 @@ try {
     assert.equal(JSON.parse(call.body).track_only, true);
   });
 
+  // Auto-track: the test presses Submit as the applicant would (on a local
+  // fixture); the extension only watches.
+  const appliedCalls = () => seen.filter((s) => s.url.endsWith("/applied") && s.method === "POST");
+  const trackedLinks = () => seen.filter((s) => s.url === "/jobs/added-by-link").map((s) => JSON.parse(s.body));
+
+  await check("auto-track: a thank-you in the same page tracks the job as Applied once", async () => {
+    const before = appliedCalls().length;
+    const page = await fill("submit-in-page.html");
+    await page.click("button[type=submit]");
+    await page.waitForSelector("text=Thank you for applying");
+    for (let i = 0; i < 40 && appliedCalls().length === before; i++) await page.waitForTimeout(250);
+    assert.equal(appliedCalls().length, before + 1);
+    const last = trackedLinks().at(-1);
+    assert.deepEqual(last, { url: `http://127.0.0.1:${PAGE_PORT}/submit-in-page.html`, company: last.company, title: "Backend Intern", track_only: true });
+    await page.waitForTimeout(1500);
+    assert.equal(appliedCalls().length, before + 1, "tracked once");
+    await page.close();
+  });
+
+  await check("auto-track: a submit that loads a confirmation page tracks the form's job", async () => {
+    const before = appliedCalls().length;
+    const page = await fill("submit-full-page.html");
+    await page.click("button[type=submit]");
+    await page.waitForURL(/submit-done\.html/);
+    for (let i = 0; i < 40 && appliedCalls().length === before; i++) await page.waitForTimeout(250);
+    assert.equal(appliedCalls().length, before + 1);
+    assert.equal(trackedLinks().at(-1).url, `http://127.0.0.1:${PAGE_PORT}/submit-full-page.html`);
+    assert.equal(trackedLinks().at(-1).title, "Data Intern");
+    await page.close();
+  });
+
+  await check("auto-track: turned off in the popup, a submit tracks nothing", async () => {
+    await popup.reload();
+    await popup.waitForSelector("#ready:not([hidden])");
+    assert.equal(await popup.isChecked("#auto-track"), true, "on by default");
+    await popup.uncheck("#auto-track");
+    await popup.waitForTimeout(200);
+    const before = appliedCalls().length;
+    const page = await fill("submit-in-page.html");
+    await page.click("button[type=submit]");
+    await page.waitForSelector("text=Thank you for applying");
+    await page.waitForTimeout(2000);
+    assert.equal(appliedCalls().length, before);
+    await popup.check("#auto-track");
+    await page.close();
+  });
+
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/applicants/:id/resumes/:id/bytes", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me",
-      "/autofill/session", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
+      "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
+      "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {
       assert.equal(s.auth, "Bearer access-1", s.url);

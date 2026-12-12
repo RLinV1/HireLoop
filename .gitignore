@@ -44,6 +44,8 @@ __pycache__/
 # misc
 .DS_Store
 *.pem
+# The empty default CA bundle selfhost/docker-compose.yml needs (EXTRA_CA_FILE).
+!/selfhost/no-extra-ca.pem
 
 # debug
 npm-debug.log*

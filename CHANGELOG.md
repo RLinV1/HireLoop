@@ -4,6 +4,69 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.7.0](https://github.com/RLinV1/HireLoop/compare/v0.6.1...v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** track an application as Applied when the user submits it ([#49](https://github.com/RLinV1/HireLoop/issues/49)) ([f2044e9](https://github.com/RLinV1/HireLoop/commit/f2044e9eb2149f94ee2f493a74fc3e2f8aba8ae7))
+
+## [0.6.1](https://github.com/RLinV1/HireLoop/compare/v0.6.0...v0.6.1) (2026-12-12)
+
+
+### Fixes
+
+* **extension:** fill Ashby's graduation date and resume right, and show a real posting in the demo ([#46](https://github.com/RLinV1/HireLoop/issues/46)) ([a956f7d](https://github.com/RLinV1/HireLoop/commit/a956f7d90630144c96c39e9b2608d7f71f2bd879))
+
+## [0.6.0](https://github.com/RLinV1/HireLoop/compare/v0.5.0...v0.6.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** fill from the starred or chosen resume ([#59](https://github.com/RLinV1/HireLoop/issues/59)) ([4032f7e](https://github.com/RLinV1/HireLoop/commit/4032f7ed3ab7db3e1d6b309efd979f4bc29c1d77))
+
+## [0.5.0](https://github.com/RLinV1/HireLoop/compare/v0.4.0...v0.5.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** show the resume and its ATS score in the panel ([#57](https://github.com/RLinV1/HireLoop/issues/57)) ([f04e076](https://github.com/RLinV1/HireLoop/commit/f04e0766b67029143e434f335316cfbd22dd5aae))
+
+## [0.4.0](https://github.com/RLinV1/HireLoop/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **jobs:** show company logos from the stack ([#55](https://github.com/RLinV1/HireLoop/issues/55)) ([bf1b18d](https://github.com/RLinV1/HireLoop/commit/bf1b18daa6a0fdc00cd87121f7b83c5cb0fa8faf))
+
+## [0.3.0](https://github.com/RLinV1/HireLoop/compare/v0.2.4...v0.3.0) (2026-12-12)
+
+
+### Features
+
+* save a "how did you hear about us" answer for applications ([#52](https://github.com/RLinV1/HireLoop/issues/52)) ([883b6e1](https://github.com/RLinV1/HireLoop/commit/883b6e1a20bf7614010d5fbce5998811ceb495fd))
+
+## [0.2.4](https://github.com/RLinV1/HireLoop/compare/v0.2.3...v0.2.4) (2026-12-12)
+
+
+### Fixes
+
+* **selfhost:** commit the empty default CA file ([#50](https://github.com/RLinV1/HireLoop/issues/50)) ([9535dc2](https://github.com/RLinV1/HireLoop/commit/9535dc2e1b4b77091f7e52238e7e4bd3adce557c))
+
+## [0.2.3](https://github.com/RLinV1/HireLoop/compare/v0.2.2...v0.2.3) (2026-12-12)
+
+
+### Fixes
+
+* **extension:** flag Workday fields whose required star is hidden from screen readers ([#47](https://github.com/RLinV1/HireLoop/issues/47)) ([9233924](https://github.com/RLinV1/HireLoop/commit/92339240fa3b48dfe14677ffc859c801224f12d1))
+
+## [0.2.2](https://github.com/RLinV1/HireLoop/compare/v0.2.1...v0.2.2) (2026-12-12)
+
+
+### Fixes
+
+* **db:** merge the two Alembic heads ([#44](https://github.com/RLinV1/HireLoop/issues/44)) ([455f863](https://github.com/RLinV1/HireLoop/commit/455f863a7458d952e156861f341fc4b0eb5e529c))
+
 ## [0.2.1](https://github.com/RLinV1/HireLoop/compare/v0.2.0...v0.2.1) (2026-12-12)
 
 

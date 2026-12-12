@@ -41,6 +41,7 @@ WHAT IT DOES
 • Drafts answers to written questions ("Why do you want to work here?") from your saved experience. You edit each draft and insert it yourself.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
+• Adds the job to your applications tracker as Applied when you submit the form yourself and the site confirms it (you can turn this off).
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
@@ -92,7 +93,8 @@ though it only passes them between the page and the user's own server:
 - Web history: no
 - User activity: no
 - Website content: yes (the form fields and questions on the page the user
-  fills)
+  fills, and, after the user presses that form's Submit, whether the page
+  says the application went in)
 - Health, financial and payment information: no. (Self-identification
   answers such as disability or veteran status count as PII here.)
 

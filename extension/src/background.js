@@ -2,10 +2,10 @@
 // and only to the self-hosted server the applicant configured. It keeps the
 // sign-in tokens, answers the popup and the on-demand content script, and
 // injects the filler into the active tab when asked (toolbar or shortcut).
-/* global importScripts, jfhServer */
+/* global importScripts, jfhServer, __jfh */
 "use strict";
 
-importScripts("shared/server.js");
+importScripts("shared/server.js", "content/submitted.js");
 
 const CONTENT_FILES = [
   "src/content/text.js",
@@ -17,6 +17,8 @@ const CONTENT_FILES = [
   "src/content/fill.js",
   "src/content/account.js",
   "src/content/workday.js",
+  "src/shared/ats.js",
+  "src/content/submitted.js",
   "src/content/panel.js",
   "src/content/main.js",
 ];
@@ -147,7 +149,7 @@ async function storeSession(s) {
 }
 
 async function clearSession() {
-  await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "resume"]);
+  await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice"]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
 }
@@ -211,11 +213,25 @@ async function signOut() {
   await clearSession();
 }
 
-async function bundle({ fresh = false } = {}) {
-  const cached = await session.get(["bundle", "bundleAt"]);
-  if (!fresh && cached.bundle && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
-  const data = await api("/autofill/me");
-  await session.set({ bundle: data, bundleAt: Date.now() });
+/**
+ * The applicant's data as the resume a tab's form gets shows it (GET
+ * /autofill/me, docs/extension-resume.md): the resume switched to in that
+ * tab's panel, else the server's pick for the page (tailored, else starred).
+ * One cached copy, keyed by that resume and page.
+ */
+async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
+  const choice = await chosenResume(tabId);
+  const q = new URLSearchParams();
+  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  if (choice) {
+    q.set("resume_kind", choice.kind);
+    q.set("resume_id", choice.id);
+  }
+  const key = q.toString();
+  const cached = await session.get(["bundle", "bundleAt", "bundleKey"]);
+  if (!fresh && cached.bundle && cached.bundleKey === key && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
+  const data = await api(key ? `/autofill/me?${key}` : "/autofill/me");
+  await session.set({ bundle: data, bundleAt: Date.now(), bundleKey: key });
   return data;
 }
 
@@ -227,13 +243,68 @@ function toBase64(buffer) {
   return btoa(out);
 }
 
-async function resume() {
-  const data = await bundle();
-  if (!data.resume) return null;
-  const res = await api(`/applicants/${data.applicant_id}/resumes/${data.resume.id}/bytes`, { accept: "bytes" });
+// The resume a tab's form gets: the one the applicant switched to in that
+// tab's panel, else the server's pick (GET /autofill/me: the starred one).
+// Kept per tab in session storage, which pages cannot read, and dropped when
+// the tab closes or the browser does.
+const RESUME_KINDS = new Set(["uploaded", "built"]);
+
+async function tabChoices() {
+  return (await session.get("resumeChoice")).resumeChoice || {};
+}
+
+async function chosenResume(tabId) {
+  if (tabId == null) return null;
+  return (await tabChoices())[tabId] || null;
+}
+
+async function chooseResume(tabId, choice) {
+  if (tabId == null) throw new ApiError("Not allowed from here.", 0);
+  const all = await tabChoices();
+  if (choice && RESUME_KINDS.has(choice.kind) && REQUEST_ID.test(String(choice.id || ""))) {
+    all[tabId] = { kind: choice.kind, id: choice.id, name: String(choice.name || "Resume").slice(0, 200) };
+  } else {
+    delete all[tabId];
+  }
+  await session.set({ resumeChoice: all });
+  return all[tabId] || null;
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chooseResume(tabId, null).catch(() => {});
+});
+
+/** The resumes the panel offers for a page, with the one this tab uses. */
+async function resumes(tabId, pageUrl) {
+  const q = new URLSearchParams();
+  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  const data = await api(`/autofill/resumes?${q}`);
+  const choice = await chosenResume(tabId);
+  const chosen = choice && data.resumes.find((r) => r.kind === choice.kind && r.id === choice.id);
+  return { ...data, chosen: chosen || data.picked || null };
+}
+
+async function resume(tabId, pageUrl) {
+  let pick = await chosenResume(tabId);
+  if (!pick) {
+    const data = await bundle({ tabId, pageUrl });
+    if (!data.resume) return null;
+    pick = { kind: data.resume.kind || "uploaded", id: data.resume.id, name: data.resume.filename };
+  }
+  const res = await api(`/autofill/resumes/${pick.kind}/${pick.id}/file`, { accept: "bytes" });
   const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
   const buffer = await res.arrayBuffer();
-  return { name: data.resume.filename, type, base64: toBase64(buffer) };
+  const name = pick.kind === "built" && !/\.pdf$/i.test(pick.name) ? `${pick.name}.pdf` : pick.name;
+  return { name, type, base64: toBase64(buffer) };
+}
+
+/** Where a message's page is: the content script's own page from Chrome, else the popup's active tab. */
+function pageOf(message, sender) {
+  return sender.tab ? sender.url || "" : String(message.pageUrl || "");
+}
+
+function tabOf(message, sender) {
+  return sender.tab ? sender.tab.id : Number.isInteger(message.tabId) ? message.tabId : null;
 }
 
 async function inject(tabId) {
@@ -263,8 +334,6 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab",
   // The personal Claude token is shown and made only in the popup, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  // The ATS score reads the user's resume; only the popup asks for it.
-  "atsScore",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -286,6 +355,104 @@ async function coverLetterFile(message) {
   const type = (res.headers.get("content-type") || "").split(";")[0];
   return { type, base64: toBase64(await res.arrayBuffer()) };
 }
+
+// --- Auto-track (openspec/specs/extension-autofill) ---
+// The applicant's own Submit, seen by the content script, leaves a pending
+// note for its tab. When the page then says the application went in (the
+// content script sees it, or this worker reads the page the tab moved to),
+// the job goes on their tracker as Applied, once. Never presses anything.
+const PENDING_MS = 10 * 60 * 1000;
+
+/** Auto-track is on unless the applicant turned it off in the popup. */
+async function autoTrackOn() {
+  const { autoTrack } = await local.get("autoTrack");
+  return autoTrack !== false;
+}
+
+async function pendingSubmits() {
+  const { pendingSubmits: all = {} } = await session.get("pendingSubmits");
+  const now = Date.now();
+  for (const [tab, p] of Object.entries(all)) if (!p || now - p.at > PENDING_MS) delete all[tab];
+  return all;
+}
+
+async function setPending(tabId, value) {
+  const all = await pendingSubmits();
+  if (value) all[tabId] = value;
+  else delete all[tabId];
+  await session.set({ pendingSubmits: all });
+}
+
+/** The job a content script names, at the address Chrome gives for its frame. */
+function submittedJob(message, sender) {
+  if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+  const job = message.job || {};
+  return __jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || "");
+}
+
+/** Adds the job to the tracker and marks it applied; the server keeps one per link. */
+async function trackApplied(job) {
+  const added = await api("/jobs/added-by-link", {
+    method: "POST",
+    body: { url: job.url, company: job.company, title: job.title, track_only: true },
+  });
+  return api(`/jobs/${added.job_id}/applied`, { method: "POST" });
+}
+
+function badge(tabId, text, title) {
+  chrome.action.setBadgeText({ tabId, text }).catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: text === "!" ? "#b42318" : "#6d3fd8" }).catch(() => {});
+  chrome.action.setTitle({ tabId, title }).catch(() => {});
+}
+
+/** One submit, tracked once: the first sign that it went in wins. */
+async function confirmSubmit(tabId, fallback) {
+  const pending = (await pendingSubmits())[tabId];
+  const job = (pending && pending.job) || fallback;
+  if (!job) return false;
+  await setPending(tabId, null);
+  // The page and this worker can both see one confirmation: count it once.
+  const { trackedLinks = {} } = await session.get("trackedLinks");
+  const now = Date.now();
+  for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
+  if (trackedLinks[job.url]) return false;
+  trackedLinks[job.url] = now;
+  await session.set({ trackedLinks });
+  if (!(await autoTrackOn())) return false;
+  try {
+    await trackApplied(job);
+    badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
+    return true;
+  } catch (err) {
+    delete trackedLinks[job.url];
+    await session.set({ trackedLinks });
+    badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
+    return false;
+  }
+}
+
+/** Reads the tab (each frame Chrome still lets this extension in) for a
+ *  confirmation, after a full-page submit took the content script away. */
+async function checkTab(tabId) {
+  if (!(await pendingSubmits())[tabId]) return;
+  let frames;
+  try {
+    frames = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => ({ url: location.href, text: ((document.body && document.body.innerText) || "").slice(0, 20000) }),
+    });
+  } catch {
+    return; // The tab left the site, or Chrome no longer lets the extension in.
+  }
+  if (frames.some((f) => f.result && __jfh.submitted.isConfirmation(f.result))) await confirmSubmit(tabId, null);
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === "complete") checkTab(tabId).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  setPending(tabId, null).catch(() => {});
+});
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -362,9 +529,13 @@ async function handle(message, sender) {
       await inject(message.tabId);
       return true;
     case "bundle":
-      return bundle({ fresh: Boolean(message.fresh) });
+      return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":
-      return resume();
+      return resume(tabOf(message, sender), pageOf(message, sender));
+    case "resumes":
+      return resumes(tabOf(message, sender), pageOf(message, sender));
+    case "chooseResume":
+      return chooseResume(tabOf(message, sender), message.choice);
     case "draft":
       return api("/autofill/draft", {
         method: "POST",
@@ -378,7 +549,7 @@ async function handle(message, sender) {
       });
     case "siteAccountForSignup": {
       const url = senderPage(sender);
-      const data = await bundle();
+      const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });
       const login = (data.profile && (data.profile.contact_email || data.profile.email)) || null;
       const max = Number(message.maxLength);
       return api("/site-accounts/for-page", {
@@ -430,18 +601,32 @@ async function handle(message, sender) {
     case "claudeRevokeToken":
       return api("/autofill/claude/token", { method: "DELETE", accept: "bytes" }).then(() => true);
     case "atsScore": {
-      // The default resume against the posting the popup read from the tab
-      // (docs/ats_score.md); `refine` asks the server's model too.
-      const { applicant_id: applicantId } = await bundle();
-      return api(`/applicants/${applicantId}/ats-score`, {
+      // One resume (the tab's, unless named) against the open page: its
+      // saved posting when the address matches one, else the page's own
+      // title and text (docs/ats_score.md); `refine` asks the server's model
+      // too. Shown in the panel and the popup, to the applicant only.
+      const choice = message.resume || (await chosenResume(tabOf(message, sender)));
+      return api("/autofill/ats-score", {
         method: "POST",
         body: {
-          title: String(message.title || ""),
-          description: String(message.description || ""),
+          page_url: pageOf(message, sender).slice(0, 2000),
+          title: String(message.title || "").slice(0, 300) || null,
+          posting: String(message.description || "").slice(0, 60000),
+          resume_kind: choice && RESUME_KINDS.has(choice.kind) ? choice.kind : null,
+          resume_id: choice && REQUEST_ID.test(String(choice.id || "")) ? choice.id : null,
           refine: Boolean(message.refine),
         },
       });
     }
+    case "submitAttempt": {
+      const job = submittedJob(message, sender);
+      await setPending(sender.tab.id, { job, at: Date.now() });
+      // A form in a frame can move on without the tab loading again.
+      for (const ms of [5000, 15000]) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
+      return true;
+    }
+    case "submitConfirmed":
+      return confirmSubmit(sender.tab && sender.tab.id, submittedJob(message, sender));
     case "track":
       return api("/jobs/added-by-link", {
         method: "POST",

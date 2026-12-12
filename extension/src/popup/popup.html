@@ -44,6 +44,8 @@
       <button type="button" class="primary big" id="fill">Fill this page</button>
       <p class="hint">Shortcut: <kbd id="shortcut">Alt+Shift+F</kbd>. On a multi-step form, use it again on each step.</p>
       <p class="hint">The helper fills what your saved data answers, flags the rest, and never submits.</p>
+      <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track applications when I submit</label>
+      <p class="hint">After a fill, when you press Submit and the site says your application went in, HireLoop adds the job to your tracker as Applied.</p>
       <p class="row">
         <a id="profile-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Your profile</a>
         <a id="ai-link" href="#" target="_blank" rel="noopener noreferrer" hidden>AI settings</a>
@@ -53,7 +55,7 @@
       <p class="hint">Server: <span id="server-b"></span></p>
       <details id="ats">
         <summary>ATS score for this job</summary>
-        <p class="hint">How a hiring system's resume screen reads your primary resume for the job on this page. Scored on your own server.</p>
+        <p class="hint">How a hiring system's resume screen reads the resume this page's form gets (your starred one, or the one you picked in the panel). Scored on your own server.</p>
         <p class="row">
           <button type="button" id="ats-check">Check this page</button>
           <button type="button" id="ats-refine" hidden>Get AI suggestions</button>

@@ -229,3 +229,25 @@ test("greenhouse live: a list that opens only on a press is filled, its stand-in
   assert.equal(deg.status, "filled");
   assert.equal(el.dataset.picked, "Bachelor's Degree");
 });
+
+test("a Workday listbox whose star is hidden from screen readers is required, and says so", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  doc.body.insertAdjacentHTML("beforeend", `
+    <div data-automation-id="formField-source">
+      <label id="source--source-label" for="source--source">How Did You Hear About Us?<abbr title="required" aria-hidden="true">*</abbr></label>
+      <button type="button" id="source--source" name="source" aria-haspopup="listbox" aria-labelledby="source--source-label source--source">Select One</button>
+    </div>`);
+  const data = sampleData();
+  const results = await fillAll(scan(doc), buildFacts(data), { wait: () => Promise.resolve() });
+  const r = results.find((x) => x.d.el && x.d.el.id === "source--source");
+  assert.equal(r.d.required, true);
+  assert.equal(r.key, "how_heard");
+  assert.equal(r.status, "needs", "required and not saved: flagged, not listed as optional");
+});
+
+test("a saved 'how did you hear' answer reaches the facts", () => {
+  const data = sampleData();
+  data.answers.how_heard = "LinkedIn";
+  assert.equal(buildFacts(data).how_heard, "LinkedIn");
+});

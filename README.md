@@ -14,9 +14,10 @@ any hosted service unless you configure one, such as an LLM API key.
 
 [![HireLoop demo: sign up, read a resume, ATS score, tailor, cover letter, and the extension filling an application](frontend/public/demo/hireloop-demo-poster.jpg)](frontend/public/demo/hireloop-demo.mp4)
 
-A narrated, 85-second run on a local install with a local model: resume
+A narrated, 90-second run on a local install with a local model: resume
 reading, the Jobs page, the ATS score, Tailor My Resume, a cover letter, and
-the extension filling a practice application and stopping before Submit. It
+the extension filling a real Quora posting on Ashby for a made-up test
+applicant and stopping before Submit. It
 has captions, and it plays muted on the app's home page. How it is made:
 [frontend/docs/demo-video.md](frontend/docs/demo-video.md).
 
