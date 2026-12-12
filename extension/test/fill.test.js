@@ -229,3 +229,9 @@ test("greenhouse live: a list that opens only on a press is filled, its stand-in
   assert.equal(deg.status, "filled");
   assert.equal(el.dataset.picked, "Bachelor's Degree");
 });
+
+test("a saved 'how did you hear' answer reaches the facts", () => {
+  const data = sampleData();
+  data.answers.how_heard = "LinkedIn";
+  assert.equal(buildFacts(data).how_heard, "LinkedIn");
+});
