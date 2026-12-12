@@ -52,9 +52,8 @@ type RowBullet = { id: string; text: string };
  * bullet, `summary` a line the closed row adds (the editor's "2 of 3
  * bullets") and `muted` a quieter title, for an entry not on the resume.
  * `open` holds the row open, with no chevron: for Scout working on the
- * entry, and for every entry of onboarding's resume preview, where the
- * student checks all of a reading before saving it, so none of it waits
- * behind a press.
+ * entry. Onboarding's resume preview opens its rows closed, as the
+ * Experiences page does (2026-12-12).
  */
 export function EntryRow({
   entry,
