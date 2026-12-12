@@ -134,6 +134,13 @@ src/proxy.ts             Next 16's middleware (session refresh)
   no API still draws something.
 - **A slow seeker page gets a `loading.tsx`** drawn in its own frame, so the
   shell does not jump while data loads.
+- **A long list mounted in the browser draws its first screenful first**
+  and the rest in a transition (`jobs/feed-list.tsx`, `FIRST_DRAW`). Drawing
+  all 50 job cards held the Jobs page for ~600 ms on a slowed CPU after the
+  data had arrived. Hydration, a snapshot or a Back with kept pages still
+  draws the whole list at once: its HTML or its scroll place is already
+  there. `content-visibility: auto` on the cards was tried and did not show
+  the page any sooner (2026-12-12).
 - **Promote to `src/components/` on the second consumer.** A component used
   by one page stays in that page's folder.
 - **The business (company) side is hidden.** `proxy.ts` sends `/company*` and
