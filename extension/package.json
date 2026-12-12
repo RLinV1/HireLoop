@@ -1,6 +1,6 @@
 {
   "name": "job-application-helper-extension",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Chrome extension (MV3) that fills job application forms from a self-hosted HireLoop server, with the applicant reviewing and submitting.",
   "license": "MIT",
