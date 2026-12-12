@@ -10,7 +10,10 @@
 // PROXY (a proxy for the job site, e.g. http://127.0.0.1:3128),
 // SHOT (screenshot path, default live.png), RECORD (a .webm path: records
 // the job page from load to the filled form, scrolling through it, for the
-// demo video; frontend/docs/demo-video.md).
+// demo video; frontend/docs/demo-video.md), ALLOW_UPLOAD=1 (let the job
+// site store the test applicant's resume file, as it does the moment a person
+// picks one: a GraphQL mutation or POST/PUT that names an upload or file, and
+// a PUT to a storage host. Anything naming submit or apply stays blocked).
 import { testCopy, launch } from "./harness.mjs";
 import { Api, seedApplicant, PERSON } from "./stack.mjs";
 
@@ -42,12 +45,34 @@ function isGraphqlRead(req) {
   }
 }
 
+const ALLOW_UPLOAD = process.env.ALLOW_UPLOAD === "1";
+const SENDS = /submit|apply|application(?!s?file)|candidate/i;
+function isUpload(req) {
+  if (!ALLOW_UPLOAD || !["POST", "PUT"].includes(req.method())) return false;
+  const url = req.url();
+  if (req.method() === "PUT" && /\.(amazonaws\.com|storage\.googleapis\.com|blob\.core\.windows\.net)\//.test(url)) return true;
+  let named = url;
+  if (/graphql/i.test(url)) {
+    try {
+      named = [JSON.parse(req.postData() || "")].flat().map((op) => `${op.operationName || ""} ${(op.query || "").slice(0, 200)}`).join(" ");
+    } catch {
+      return false;
+    }
+  }
+  return /upload|file/i.test(named) && !SENDS.test(named);
+}
+
 const blocked = [];
+const uploads = [];
 await context.route("**/*", (route) => {
   const req = route.request();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
   if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method()) && !isGraphqlRead(req)) {
     blocked.push(`${req.method()} ${req.url().slice(0, 120)}`);
+    if (isUpload(req)) {
+      uploads.push(`${req.method()} ${req.url().slice(0, 120)}`);
+      return route.continue();
+    }
     return route.abort();
   }
   return route.continue();
@@ -105,6 +130,8 @@ for (const f of fields) console.log(`  ${f}`);
 await page.screenshot({ path: process.env.SHOT || "live.png", fullPage: true });
 console.log(`# blocked outgoing requests: ${blocked.length}`);
 for (const b of blocked) console.log(`  ${b}`);
+console.log(`# allowed file uploads (ALLOW_UPLOAD): ${uploads.length}`);
+for (const u of uploads) console.log(`  ${u}`);
 const video = process.env.RECORD && page.video();
 const recorded = video && (await video.path());
 await popup.close();

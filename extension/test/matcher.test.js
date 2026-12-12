@@ -210,3 +210,11 @@ test("a text box whose id names a self-identification form is not that question"
   assert.notEqual(match(d).key, "disability_status");
   assert.equal(match({ ...d, kind: "listbox", label: "Disability Status" }).key, "disability_status");
 });
+
+test("a graduation date that mentions the degree asks for the date, not the degree (Ashby, Quora 2026-12-11)", () => {
+  const d = (label, extra = {}) => ({ kind: "text", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "", ...extra });
+  // Before the fix this matched "degree" and got "B.S." typed into a date picker.
+  assert.equal(match(d("Graduation Date or Anticipated Graduation Date For most recent or in progress degree.")).key, "graduation");
+  assert.equal(match(d("Expected completion date of your degree")).key, "graduation");
+  assert.equal(match(d("Highest degree earned", { kind: "select" })).key, "degree");
+});
