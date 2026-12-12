@@ -142,6 +142,26 @@
     };
   }
 
+  /**
+   * Auto-track: once the applicant has asked for a fill, their own press
+   * of Submit is watched for (never made). When the page then says the
+   * application went in, the service worker adds the job to their tracker
+   * as Applied, unless they turned it off in the popup. A full-page submit
+   * is read by the service worker instead, from what submitAttempt left.
+   */
+  function watchSubmit() {
+    if (ns.stopWatchingSubmit || !ns.submitted) return;
+    const job = () => {
+      const j = currentJob();
+      return { company: j.company || "", title: j.title || "", url: location.href };
+    };
+    ns.stopWatchingSubmit = ns.submitted.watch(document, {
+      isSubmitControl: ns.fill.isSubmitControl,
+      onAttempt: () => ask({ type: "submitAttempt", job: job() }),
+      onConfirmed: () => ask({ type: "submitConfirmed", job: job() }),
+    });
+  }
+
   async function run() {
     // One fill at a time per frame: a second injection while one runs is a no-op.
     if (ns.running) return;
@@ -159,6 +179,7 @@
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
 
+    watchSubmit();
     const job = currentJob();
     const base = {
       job,

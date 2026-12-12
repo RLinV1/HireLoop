@@ -77,6 +77,9 @@ const api = http.createServer((req, res) => {
       return json(res, 200, had ? [had] : []);
     }
     if (req.url === "/jobs/added-by-link") return json(res, 200, { job_id: "00000000-0000-4000-8000-0000000000bb", stage: "saved" });
+    if (req.url === "/jobs/00000000-0000-4000-8000-0000000000bb/applied" && req.method === "POST") {
+      return json(res, 200, { applied_at: "2026-12-12T00:00:00Z", sent_resume_id: null });
+    }
     return json(res, 404, { detail: "Not Found" });
   });
 });
@@ -347,11 +350,58 @@ try {
     assert.equal(JSON.parse(call.body).track_only, true);
   });
 
+  // Auto-track: the test presses Submit as the applicant would (on a local
+  // fixture); the extension only watches.
+  const appliedCalls = () => seen.filter((s) => s.url.endsWith("/applied") && s.method === "POST");
+  const trackedLinks = () => seen.filter((s) => s.url === "/jobs/added-by-link").map((s) => JSON.parse(s.body));
+
+  await check("auto-track: a thank-you in the same page tracks the job as Applied once", async () => {
+    const before = appliedCalls().length;
+    const page = await fill("submit-in-page.html");
+    await page.click("button[type=submit]");
+    await page.waitForSelector("text=Thank you for applying");
+    for (let i = 0; i < 40 && appliedCalls().length === before; i++) await page.waitForTimeout(250);
+    assert.equal(appliedCalls().length, before + 1);
+    const last = trackedLinks().at(-1);
+    assert.deepEqual(last, { url: `http://127.0.0.1:${PAGE_PORT}/submit-in-page.html`, company: last.company, title: "Backend Intern", track_only: true });
+    await page.waitForTimeout(1500);
+    assert.equal(appliedCalls().length, before + 1, "tracked once");
+    await page.close();
+  });
+
+  await check("auto-track: a submit that loads a confirmation page tracks the form's job", async () => {
+    const before = appliedCalls().length;
+    const page = await fill("submit-full-page.html");
+    await page.click("button[type=submit]");
+    await page.waitForURL(/submit-done\.html/);
+    for (let i = 0; i < 40 && appliedCalls().length === before; i++) await page.waitForTimeout(250);
+    assert.equal(appliedCalls().length, before + 1);
+    assert.equal(trackedLinks().at(-1).url, `http://127.0.0.1:${PAGE_PORT}/submit-full-page.html`);
+    assert.equal(trackedLinks().at(-1).title, "Data Intern");
+    await page.close();
+  });
+
+  await check("auto-track: turned off in the popup, a submit tracks nothing", async () => {
+    await popup.reload();
+    await popup.waitForSelector("#ready:not([hidden])");
+    assert.equal(await popup.isChecked("#auto-track"), true, "on by default");
+    await popup.uncheck("#auto-track");
+    await popup.waitForTimeout(200);
+    const before = appliedCalls().length;
+    const page = await fill("submit-in-page.html");
+    await page.click("button[type=submit]");
+    await page.waitForSelector("text=Thank you for applying");
+    await page.waitForTimeout(2000);
+    assert.equal(appliedCalls().length, before);
+    await popup.check("#auto-track");
+    await page.close();
+  });
+
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
       "/applicants/:id/resumes/:id/bytes", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me",
-      "/autofill/session", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
+      "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {
       assert.equal(s.auth, "Bearer access-1", s.url);

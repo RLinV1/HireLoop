@@ -259,6 +259,14 @@ async function scoreAts(refine) {
 $("ats-check").addEventListener("click", (event) => busy(event.currentTarget, () => scoreAts(false)));
 $("ats-refine").addEventListener("click", (event) => busy(event.currentTarget, () => scoreAts(true)));
 
+// Auto-track (openspec/specs/extension-autofill): on unless turned off here.
+chrome.storage.local.get("autoTrack").then(({ autoTrack }) => {
+  $("auto-track").checked = autoTrack !== false;
+});
+$("auto-track").addEventListener("change", (event) => {
+  chrome.storage.local.set({ autoTrack: event.currentTarget.checked });
+});
+
 $("disconnect").addEventListener("click", forget);
 $("change-server").addEventListener("click", forget);
 

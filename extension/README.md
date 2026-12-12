@@ -58,7 +58,8 @@ There is no build step. The extension is plain JavaScript.
 | `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
 
 It also reads your resume file (`GET /applicants/{id}/resumes/{id}/bytes`) and
-adds a job to your tracker (`POST /jobs/added-by-link` with `track_only`).
+adds a job to your tracker (`POST /jobs/added-by-link` with `track_only`),
+then, when you submit, marks it applied (`POST /jobs/{id}/applied`).
 
 Server settings in `selfhost/.env`: `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE`
 set the daily limit on drafted answers. Compose passes `ANON_KEY` to the API
@@ -92,7 +93,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      saved. The helper never submits.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
-   - **Track this application**: adds the job to your applications tracker.
+   - **Track this application**: adds the job to your applications tracker
+     now, as saved. You rarely need it: see step 6.
 4. On Workday, fill once on the first step. After you press **Save and
    Continue**, the next step fills by itself (closing the panel stops this).
    On My Experience it adds one Work Experience panel per job and one
@@ -103,6 +105,17 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    read your resume into those panels, it leaves them as they are. On other
    multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
+6. **Auto-track.** After a fill, the helper watches for your own press of
+   Submit (it never presses it). When the page then says the application
+   went in (a thank-you message, or a hiring system's confirmation address
+   such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job goes
+   on your applications tracker as **Applied**, dated today, with its
+   company, title and posting link. The toolbar icon shows a check, or `!`
+   with the reason if your server refused (then use **Track this
+   application**). One submit is tracked once, and the server keeps one
+   application per posting link, so a job you already track moves to
+   Applied instead of being added again. Turn it off with **Track
+   applications when I submit** in the popup.
 
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
@@ -170,7 +183,8 @@ Routes (`backend/app/routers/site_accounts.py`):
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local`, which they
-  can read, holds only the server address and your email. **Sign out** ends the
+  can read, holds only the server address, your email and the auto-track
+  setting. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
   removes the host permission.
 - A saved job-site password goes only to the page of the site it belongs
@@ -179,8 +193,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   two minutes. Nothing from the page goes anywhere, except when you press
   **Draft answer**: the question and the page text go to your server, which
   passes them to the model it is set up with, after the server removes
-  identity details. **Track this application** sends the page address,
-  company and title to your server.
+  identity details. **Track this application**, and auto-track after you
+  submit, send the form's address, company and title to your server.
+  Auto-track reads the page's text in your browser only, to see if it says
+  the application went in.
 - No page can message the extension: it has no `window` message listener, no
   `postMessage`, no `externally_connectable`, and the panel sits in a closed
   shadow root. Only its own content scripts and popup reach the service
@@ -229,6 +245,13 @@ Routes (`backend/app/routers/site_accounts.py`):
   check. Skills are searched one by one (at most 15) and only an exact match
   is picked.
 - Dates split into month, day and year boxes outside Workday are left for you.
+- Auto-track sees only a tab you filled (there is no always-on content
+  script). A submit that loads a page on another site (another origin) can't
+  be read, since Chrome takes back `activeTab` there; use **Track this
+  application**. Its confirmation words and addresses
+  (`src/content/submitted.js`) are checked on local fixtures only, not yet on
+  live hiring systems; a site whose thank-you says something else needs a
+  phrase added there.
 - Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
@@ -242,13 +265,15 @@ src/background.js      service worker: sign-in, tokens, API calls, injection
 src/shared/server.js   server address checks, shared by popup and worker
 src/popup/             connect, sign in, fill
 src/content/           injected on demand: text, profile, matcher, options,
-                       job, scan, fill, panel, main
+                       job, scan, fill, account, workday, submitted,
+                       panel, main
 test/                  unit tests, fixtures, browser runs
 ```
 
 The content scripts read a page's fields (`scan`), match each to your data
 (`matcher`, `options`, `profile`), fill what is safe (`fill`) and draw the
-review panel (`panel`). `job` finds the company and title for tracking.
+review panel (`panel`). `job` finds the company and title for tracking;
+`submitted` watches for your own Submit and the page that confirms it.
 
 ## Publish to the Chrome Web Store
 
@@ -276,7 +301,7 @@ new line in `store/LISTING.md`.
 ```sh
 cd extension
 npm install
-npm test             # node --test: matcher, options, profile, job, fill, panel, no-remote
+npm test             # node --test: matcher, options, profile, job, fill, panel, submitted, no-remote
 npm run lint         # syntax check of every script
 CHROME_PATH=/path/to/chromium npm run test:browser
 CHROME_PATH=/path/to/chromium npm run test:e2e

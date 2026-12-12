@@ -4,6 +4,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 const { JSDOM } = require("jsdom");
 
 function load(name, { url = "https://example.test/apply" } = {}) {
@@ -66,4 +67,45 @@ function sampleData() {
   };
 }
 
-module.exports = { load, sampleData };
+// The service worker, run in a sandbox with a fake chrome and a mocked fetch.
+function worker(fetchImpl, { local = {} } = {}) {
+  const store = { local: { apiUrl: "http://localhost:8000", ...local }, session: { accessToken: "tok", expiresAt: Date.now() / 1000 + 3600 } };
+  const area = (o) => ({
+    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in o).map((k) => [k, o[k]])),
+    set: async (v) => Object.assign(o, v),
+    remove: async () => {},
+  });
+  let handler = null;
+  const sandbox = {
+    chrome: {
+      storage: { local: area(store.local), session: area(store.session) },
+      runtime: { id: "me", getURL: () => "chrome-extension://me/", onMessage: { addListener: (f) => { handler = f; } } },
+      commands: { onCommand: { addListener() {} } },
+      permissions: { contains: async () => true },
+      scripting: {},
+      tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} } },
+      action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {} },
+    },
+    indexedDB: { open: () => {
+      const req = {};
+      setTimeout(() => req.onsuccess && req.onsuccess(), 0);
+      req.result = { transaction: () => {
+        const tx = {};
+        const get = { result: undefined };
+        setTimeout(() => tx.oncomplete && tx.oncomplete(), 0);
+        tx.objectStore = () => ({ get: () => get });
+        return tx;
+      } };
+      return req;
+    } },
+    fetch: fetchImpl,
+    importScripts: (...files) => files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, "../src", f), "utf8"), ctx)),
+    URL, URLSearchParams, btoa, console, setTimeout: () => 0,
+  };
+  const ctx = vm.createContext(sandbox);
+  ctx.globalThis = ctx;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
+  return (message) => new Promise((resolve) => handler(message, { id: "me", url: "https://jobs.example.test/apply", tab: { id: 1 } }, resolve).valueOf());
+}
+
+module.exports = { load, sampleData, worker };
