@@ -126,7 +126,7 @@ _tags = Job_Role_Tag.__table__
 
 # The columns the feed owns, compared to decide whether a known job changed.
 _FEED_COLUMNS = (
-    "title", "company_name", "company_logo_url", "company_domain", "description",
+    "title", "company_name", "description",
     "experience_level", "work_style", "location_raw", "location_label", "posted_at",
     "job_type", "min_years_experience", "start_term", "sponsorship",
     "salary", "salary_min", "salary_max", "salary_currency", "salary_period",
@@ -134,6 +134,11 @@ _FEED_COLUMNS = (
     # a list added under the same link (app/scraper/lists.py).
     "source",
 )
+# The logo columns: a feed that names none keeps what is stored. A list's job
+# and a board read before its logo page carry none, and the logo backfill
+# (app/scraper/logo_backfill.py) sets them later; an import that wrote None
+# over them undid it every round, and cleared the job's embedding too.
+_LOGO_COLUMNS = ("company_logo_url", "company_domain")
 # asyncpg allows 32,767 parameters a statement; a row here binds 22.
 _CHUNK = 1000
 # Keyword extractions a run makes by default, among its own new and changed
@@ -331,12 +336,17 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
             # A job a student added from its form (KAN-515) that the feed now lists.
             _jobs.c.added_by_student.is_(True),
             *(_jobs.c[col].is_distinct_from(stmt.excluded[col]) for col in _FEED_COLUMNS),
+            *(
+                and_(stmt.excluded[col].is_not(None), _jobs.c[col].is_distinct_from(stmt.excluded[col]))
+                for col in _LOGO_COLUMNS
+            ),
         )
         description_changed = _jobs.c.description.is_distinct_from(stmt.excluded.description)
         stmt = stmt.on_conflict_do_update(
             index_elements=[_jobs.c.apply_url],
             set_={
                 **{col: stmt.excluded[col] for col in _FEED_COLUMNS},
+                **{col: func.coalesce(stmt.excluded[col], _jobs.c[col]) for col in _LOGO_COLUMNS},
                 "status": dto.job_post_status.published,
                 # A job a student added (KAN-515) is the feed's now, on the Jobs page.
                 "added_by_student": False,
