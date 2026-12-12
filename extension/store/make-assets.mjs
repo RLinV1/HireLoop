@@ -35,7 +35,7 @@ const svgUri = (file) => "data:image/svg+xml;base64," + fs.readFileSync(path.joi
 const pngUri = (buf) => "data:image/png;base64," + buf.toString("base64");
 const ICON = svgUri("hireloop-icon.svg");
 const LOGO = svgUri("hireloop-logo.svg");
-const VIOLET = "#6d3fd8";
+const VIOLET = "#4f46e5";
 const FONT = `Figtree, Inter, "Segoe UI", system-ui, sans-serif`;
 
 /** Drops the alpha channel of an 8-bit RGBA PNG so the Store gets a 24-bit file. */
@@ -85,7 +85,7 @@ function flattenPng(buf) {
   return Buffer.concat([buf.subarray(0, 8), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(out)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-const BASE_CSS = `*{box-sizing:border-box;margin:0}body{font-family:${FONT};color:#1b1530;overflow:hidden}`;
+const BASE_CSS = `*{box-sizing:border-box;margin:0}body{font-family:${FONT};color:#171731;overflow:hidden}`;
 
 // ---------- real UI captures ----------
 
@@ -195,15 +195,15 @@ const ICONS = {
 
 function shotPage({ headline, sub, inner }) {
   return `<!doctype html><meta charset=utf-8><style>${BASE_CSS}
-body{width:1280px;height:800px;background:linear-gradient(160deg,#f6f2ff 0%,#ffffff 55%,#efe9fd 100%);position:relative}
+body{width:1280px;height:800px;background:linear-gradient(160deg,#f1f4fe 0%,#ffffff 55%,#e7ecfe 100%);position:relative}
 .head{position:absolute;left:60px;top:26px;right:60px;display:flex;align-items:center;gap:22px}
 .head img{width:56px;height:56px}
 h1{font-size:40px;line-height:1.1;font-weight:800;letter-spacing:-.5px}
-.sub{font-size:19px;color:#5a5275;margin-top:6px}
+.sub{font-size:19px;color:#505578;margin-top:6px}
 .stage{position:absolute;left:60px;right:60px;top:122px;bottom:36px}
-.win{background:#fff;border-radius:14px;border:1px solid #d9d2ee;box-shadow:0 24px 60px rgba(70,35,150,.22);overflow:hidden;width:1160px}
-.bar{height:38px;background:#eceaf4;display:flex;align-items:center;padding:0 14px;gap:8px}
-.bar i{width:12px;height:12px;border-radius:50%;background:#cfc9e2}
+.win{background:#fff;border-radius:14px;border:1px solid #d0d5f1;box-shadow:0 24px 60px rgba(70,35,150,.22);overflow:hidden;width:1160px}
+.bar{height:38px;background:#e9ebf5;display:flex;align-items:center;padding:0 14px;gap:8px}
+.bar i{width:12px;height:12px;border-radius:50%;background:#c7cce5}
 .url{margin-left:14px;background:#fff;border-radius:8px;padding:5px 14px;font:13px system-ui,sans-serif;color:#667085;width:520px}
 .win img{display:block;width:1160px;height:600px}
 </style><div class=head><img src="${ICON}"><div><h1>${headline}</h1>${sub ? `<div class=sub>${sub}</div>` : ""}</div></div>
@@ -218,9 +218,9 @@ function featureSlide() {
     headline: "Your data stays on your own server.",
     sub: "You press Submit.",
     inner: `<style>.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:130px}
-.card{background:#fff;border:1px solid #ddd5f3;border-radius:18px;padding:34px 30px;box-shadow:0 14px 36px rgba(70,35,150,.12)}
-.card svg{width:44px;height:44px;margin-bottom:16px}.card h2{font-size:27px;margin-bottom:10px}.card p{font-size:19px;line-height:1.45;color:#4d4668}
-.big{margin-top:46px;text-align:center;font-size:23px;color:#4d4668}.big b{color:${VIOLET}}</style>
+.card{background:#fff;border:1px solid #d3d8f6;border-radius:18px;padding:34px 30px;box-shadow:0 14px 36px rgba(70,35,150,.12)}
+.card svg{width:44px;height:44px;margin-bottom:16px}.card h2{font-size:27px;margin-bottom:10px}.card p{font-size:19px;line-height:1.45;color:#44496b}
+.big{margin-top:46px;text-align:center;font-size:23px;color:#44496b}.big b{color:${VIOLET}}</style>
 <div class=cards>
 ${card(ICONS.server, "Self-hosted", "The extension talks to one address: the HireLoop server you run yourself. No account with us, nothing sent anywhere else.")}
 ${card(ICONS.list, "Only your facts", "It fills empty fields from what you saved. Anything it cannot answer stays blank and is listed under Needs you.")}
@@ -234,21 +234,21 @@ function popupSlide(popup) {
     headline: "Connect once. Fill with one click.",
     sub: "Sign in to your own HireLoop server, then press Fill this page or Alt+Shift+F.",
     inner: `<div style="display:flex;gap:60px;align-items:flex-start;margin-top:60px;justify-content:center">
-<div style="width:340px;border-radius:14px;background:#fff;border:1px solid #d9d2ee;box-shadow:0 24px 60px rgba(70,35,150,.22);padding:0;overflow:hidden"><img style="display:block;width:340px" src="${pngUri(popup)}"></div>
-<div style="width:560px;padding-top:30px;font-size:24px;line-height:1.5;color:#2f2848">
-<p style="margin-bottom:22px"><b style="color:${VIOLET}">1.</b> Enter your HireLoop API address, such as <code style="background:#efe9fd;border-radius:6px;padding:1px 8px">localhost:8000</code>.</p>
+<div style="width:340px;border-radius:14px;background:#fff;border:1px solid #d0d5f1;box-shadow:0 24px 60px rgba(70,35,150,.22);padding:0;overflow:hidden"><img style="display:block;width:340px" src="${pngUri(popup)}"></div>
+<div style="width:560px;padding-top:30px;font-size:24px;line-height:1.5;color:#282a4a">
+<p style="margin-bottom:22px"><b style="color:${VIOLET}">1.</b> Enter your HireLoop API address, such as <code style="background:#e7ecfe;border-radius:6px;padding:1px 8px">localhost:8000</code>.</p>
 <p style="margin-bottom:22px"><b style="color:${VIOLET}">2.</b> Sign in with your HireLoop email and password.</p>
 <p style="margin-bottom:22px"><b style="color:${VIOLET}">3.</b> Open a job application and press <b>Fill this page</b>.</p>
-<p style="font-size:19px;color:#5a5275">Chrome asks once to let the extension reach that one address. It reaches no other server.</p></div></div>`,
+<p style="font-size:19px;color:#505578">Chrome asks once to let the extension reach that one address. It reaches no other server.</p></div></div>`,
   });
 }
 
-const OG_BG = `background:radial-gradient(900px 500px at 12% 0%,rgba(109,63,216,.13),transparent 70%),radial-gradient(800px 500px at 100% 100%,rgba(109,63,216,.15),transparent 70%),#fbfaff`;
+const OG_BG = `background:radial-gradient(900px 500px at 12% 0%,rgba(79,70,229,.13),transparent 70%),radial-gradient(800px 500px at 100% 100%,rgba(79,70,229,.15),transparent 70%),#fafbfe`;
 
 function promoSmall() {
   return `<!doctype html><meta charset=utf-8><style>${BASE_CSS}
 body{width:440px;height:280px;${OG_BG};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
-img{width:300px}p{font-size:20px;font-weight:700;line-height:1.25;color:#2f2848;padding:0 34px}b{color:${VIOLET}}
+img{width:300px}p{font-size:20px;font-weight:700;line-height:1.25;color:#282a4a;padding:0 34px}b{color:${VIOLET}}
 .bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:${VIOLET}}</style>
 <img src="${LOGO}"><p>Fill job applications from <b>your own server</b>.</p><div class=bar></div>`;
 }
@@ -258,11 +258,11 @@ function promoMarquee(popup, panel) {
 body{width:1400px;height:560px;${OG_BG};position:relative}
 .l{position:absolute;left:80px;top:0;bottom:0;width:640px;display:flex;flex-direction:column;justify-content:center;gap:26px}
 .l img{width:340px}h1{font-size:58px;line-height:1.08;font-weight:800;letter-spacing:-1px}h1 b{color:${VIOLET}}
-.l p{font-size:25px;color:#4d4668;line-height:1.4}
+.l p{font-size:25px;color:#44496b;line-height:1.4}
 .r{position:absolute;right:70px;top:50px;width:560px;height:460px}
-.pn{position:absolute;right:0;top:0;width:380px;height:460px;border-radius:14px;overflow:hidden;border:1px solid #d9d2ee;box-shadow:0 22px 50px rgba(70,35,150,.25);background:#fff}
+.pn{position:absolute;right:0;top:0;width:380px;height:460px;border-radius:14px;overflow:hidden;border:1px solid #d0d5f1;box-shadow:0 22px 50px rgba(70,35,150,.25);background:#fff}
 .pn img{position:absolute;right:0;top:0;width:1160px;margin-left:0;transform-origin:top right}
-.pp{position:absolute;left:0;top:90px;width:190px;border-radius:12px;overflow:hidden;border:1px solid #d9d2ee;box-shadow:0 22px 50px rgba(70,35,150,.3);background:#fff}
+.pp{position:absolute;left:0;top:90px;width:190px;border-radius:12px;overflow:hidden;border:1px solid #d0d5f1;box-shadow:0 22px 50px rgba(70,35,150,.3);background:#fff}
 .pp img{display:block;width:190px}</style>
 <div class=l><img src="${LOGO}"><h1>Stop filling out applications <b>by hand.</b></h1><p>Autofill from your own HireLoop server. You review every field and press Submit.</p></div>
 <div class=r><div class=pn><img src="${pngUri(panel)}" style="width:1160px;right:-12px;top:-12px"></div><div class=pp><img src="${pngUri(popup)}"></div></div>`;
@@ -272,7 +272,7 @@ function ogCard() {
   return `<!doctype html><meta charset=utf-8><style>${BASE_CSS}
 body{width:1200px;height:630px;${OG_BG};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
 img{width:380px;margin-bottom:46px}h1{font-size:68px;line-height:1.08;font-weight:800;letter-spacing:-1.5px;max-width:980px;text-wrap:balance}
-p{font-size:29px;color:#5a5275;margin-top:22px;max-width:900px;line-height:1.35}
+p{font-size:29px;color:#505578;margin-top:22px;max-width:900px;line-height:1.35}
 .dots{position:absolute;right:60px;top:56px;display:grid;grid-template-columns:repeat(5,10px);gap:10px;opacity:.35}.dots i{width:10px;height:10px;border-radius:50%;background:${VIOLET}}
 .dots2{position:absolute;left:60px;bottom:56px;display:grid;grid-template-columns:repeat(5,10px);gap:10px;opacity:.35}.dots2 i{width:10px;height:10px;border-radius:50%;background:${VIOLET}}
 .bar{position:absolute;left:0;right:0;bottom:0;height:12px;background:${VIOLET}}</style>

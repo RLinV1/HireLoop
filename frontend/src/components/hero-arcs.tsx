@@ -1,5 +1,5 @@
 /**
- * Concentric strokes in a violet hero's top-right corner, white at low
+ * Concentric strokes in an indigo hero's top-right corner, white at low
  * opacity, so the card reads as a designed object rather than a filled
  * rectangle. Decoration only.
  *

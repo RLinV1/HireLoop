@@ -14,13 +14,13 @@ import { cn } from "./cn.ts";
  * box, so the two halves of <LogoLockup> sit on one baseline just by being the
  * same height, and every size below is only a height.
  *
- * The same mark, white on a violet rounded square, is the app icon
+ * The same mark, white on an indigo rounded square, is the app icon
  * (public/hireloop-icon.svg); `npm run favicon` rasterises it into the
  * favicon and the extension's icons. public/hireloop-logo.svg is the lockup
  * as a file, for the README. Change all three together.
  *
  * Colour is currentColor, set with text-* classes, so the tokens drive it. The
- * mark is violet everywhere and the word ink, so the logo reads the same
+ * mark is indigo everywhere and the word ink, so the logo reads the same
  * wherever it shows.
  *
  * Classes go through cn() because the size map sets a height: a caller passing
@@ -48,15 +48,15 @@ const MARK = {
 } as const;
 
 const SIZES = {
-  /** Company bar's corner cell: the lockup, the mark in violet. 28px tall
+  /** Company bar's corner cell: the lockup, the mark in indigo. 28px tall
    *  renders ~136px wide, the word's ascenders ~20px tall. */
   bar: { part: "lockup", figure: "text-brand", classes: "h-7" },
-  /** The mark alone, in violet, in the bar's 28px box: 28px wide. */
+  /** The mark alone, in indigo, in the bar's 28px box: 28px wide. */
   mark: { part: "mark", figure: "text-brand", classes: "h-7" },
   /** The word alone, in the same 28px box, so beside the mark it sits on the
    *  lockup's baseline: ~101px wide. */
   wordmark: { part: "word", figure: "text-ink", classes: "h-7" },
-  /** Auth card: the lockup with the mark in violet. 35px tall renders
+  /** Auth card: the lockup with the mark in indigo. 35px tall renders
    *  ~169px wide. */
   card: { part: "lockup", figure: "text-brand", classes: "h-[35px]" },
 } as const;

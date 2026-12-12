@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
  *
  * MOTION, CSS only and still under reduced motion (`motion-safe:`): the card
  * lifts 2px with a shadow under the pointer and its glyph tilts and grows;
- * it squishes a little on press; picked, its edge and wash turn violet, the
+ * it squishes a little on press; picked, its edge and wash turn indigo, the
  * check badge pops in (`animate-pop`), and the glyph gives one bounce
  * (`animate-pick`, keyed on `pressed`, so it replays on each pick; a pop's
  * fade from nothing read as the tile blinking out). After Duolingo's and
@@ -58,7 +58,7 @@ export function ChoiceCard({
           : "border-border-surface hover:border-ink-meta",
       )}
     >
-      {/* The check badge: an empty ring until picked, then a violet disc
+      {/* The check badge: an empty ring until picked, then an indigo disc
           that pops in. */}
       <span
         aria-hidden

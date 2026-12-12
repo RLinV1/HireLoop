@@ -2,7 +2,7 @@
 // src/app/favicon.ico and the Chrome extension's ../extension/icons/*.png.
 //
 // The icon is the logo's mark (a loop arrow around a check) in white on a
-// violet rounded square, so it carries its own background and reads on a
+// indigo rounded square, so it carries its own background and reads on a
 // light or a dark tab strip alike. Run `npm run favicon` after the icon
 // changes, and commit the files it writes.
 //
@@ -27,7 +27,7 @@ const SIZES = [16, 32, 48, 256];
  * The SVG declares itself 512px, so sharp rasterises it at 512 and every frame
  * is a downscale of that: drawing a 16px frame directly gives a ragged edge.
  *
- * One violet, white and their antialiasing blends quantise for free: against
+ * One indigo, white and their antialiasing blends quantise for free: against
  * truecolor a palette is a third of the bytes and under 1/255 mean error on
  * every pixel you can actually see.
  */

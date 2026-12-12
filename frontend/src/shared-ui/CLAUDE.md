@@ -59,3 +59,13 @@ Two values come from the app: `--font-inter` and `--font-geist-mono` (set by
 `next/font`). A token only the landing pages use stays in `globals.css`.
 `globals.css` imports `tokens.css` first, before any other rule. Add a design
 token here, and add it to `cn.ts`'s merge lists as well.
+
+**A brand retone moves every tint with it.** The brand went violet to indigo
+on 2026-12-12: each brand-hued colour kept its OKLCH lightness and chroma and
+took the new hue, so the contrast notes stayed true within a few hundredths.
+Re-measure any note that quotes a number. Check the stage and status hues
+after a retone: the old `--color-advanced` blue sat 13 degrees from indigo
+and its tint matched the brand tint, so it moved to sky. The landing pages,
+the extension (`popup.css`, `panel.js`), the logo SVGs and the job alert
+email (`backend/app/services/job_alerts.py`) hold their own copies of the
+brand hex; rebuild the icons with `npm run favicon`.

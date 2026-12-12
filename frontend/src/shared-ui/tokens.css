@@ -19,13 +19,17 @@
  * dark theme, so those are extrapolated from the brand hue. Replace them as
  * soon as real designs exist.
  *
- * THE BRAND IS VIOLET, NOT THE MOCKUP'S BLUE (KAN-140). The mockups sampled
- * #005cff; the team moved the app to purple, which also sets it apart from
- * the blue nearly every job board wears. The tokens keep their role names, so
+ * THE BRAND IS INDIGO, NOT THE MOCKUP'S BLUE (KAN-140; indigo since
+ * 2026-12-12). The mockups sampled #005cff; the team moved the app to violet
+ * (#6d3fd8), which set it apart from the blue nearly every job board wears,
+ * and then to indigo (#4f46e5, Tailwind's indigo-600), a deeper, calmer blue
+ * violet that keeps that distance. Every violet tint moved with it: each
+ * keeps its OKLCH lightness and chroma and takes indigo's hue, so the
+ * contrast notes below still hold to within a few hundredths. The tokens keep their role names, so
  * every brand fill, link, badge and focus ring followed without a component
  * edit — the hexes below are the change, and the notes that quote a measured
  * blue are history from the mockups rather than the current value. "Light
- * purple" lives in the surfaces (tints, the rail); the action colour itself
+ * indigo" lives in the surfaces (tints, the rail); the action colour itself
  * has to stay deep enough to carry a white label at AA.
  * ------------------------------------------------------------------------- */
 
@@ -88,12 +92,12 @@
   --color-on-inverse: #ffffff; /* words, glyphs and edges on the inverted surface */
 
   /* Brand --------------------------------------------------------------- */
-  --color-brand: #6d3fd8; /* primary fill and links — white on it is 6.26:1 */
+  --color-brand: #4f46e5; /* primary fill and links — white on it is 6.29:1 */
   --color-on-brand: #ffffff; /* label sitting on a brand fill */
-  --color-brand-hover: #5b30c0; /* derived: one step deeper */
-  --color-brand-active: #4c27a3; /* derived: two steps deeper */
+  --color-brand-hover: #4338ca; /* derived: one step deeper */
+  --color-brand-active: #3730a3; /* derived: two steps deeper */
   /* Focus ring: the brand itself, the same solid ring the sidebar rows draw.
-   * Measured 6.26:1 on white, 5.75:1 on --color-app and 5.80:1 on the rail,
+   * Measured 6.29:1 on white, 6.13:1 on --color-app and 5.83:1 on the rail,
    * over the 3:1 WCAG 1.4.11 asks of a focus indicator. The 35% violet it
    * replaced blended to 1.75:1 on white. A ring around a brand fill sits off
    * it with ring-offset-2, so it reads as focus rather than a bigger button. */
@@ -208,40 +212,41 @@
    *
    * It is a separate role from --color-brand because the blue this palette
    * started with could not do this job: #005cff on #e8e8e8 measured 4.31:1,
-   * short of the 4.5:1 AA needs for a 14px label. The violet clears every
-   * fill it sits on — 7.99:1 on white, 6.80:1 on --color-brand-tint, 6.39:1
+   * short of the 4.5:1 AA needs for a 14px label. The indigo clears every
+   * fill it sits on — 7.90:1 on white, 6.77:1 on --color-brand-tint, 6.37:1
    * on --color-rail-selected — so the role is kept for the day the brand
    * lightens again. The hex is the same one --color-brand-hover holds today;
    * the roles are unrelated and either is free to move without the other.
    *
    * --color-brand on --color-brand-tint — every `brand` badge, the avatar, the
    * company tile — measured 4.43:1 in blue, the shortfall an earlier note
-   * here flagged. In violet it is 5.33:1, so that one is closed. */
-  --color-brand-ink: #5b30c0;
+   * here flagged. In violet it was 5.33:1 and in indigo it is 5.39:1, so that
+   * one is closed. */
+  --color-brand-ink: #4338ca;
 
   /* App ink -------------------------------------------------------------- */
   --color-ink-meta: #465266; /* nav links, subtitles, dates, icon glyphs */
 
   /* App brand ------------------------------------------------------------ */
-  --color-brand-tint: #efeaff; /* skill pills, badges, avatars, company tiles —
+  --color-brand-tint: #e8edff; /* skill pills, badges, avatars, company tiles —
                                 * brand marks only. Interaction states used to
                                 * live here too; see --color-hover above. */
 
   /* The rail — the sidebar and the top bar's corner cell above it, painted
-   * one light lavender so the two read as one frame around the white page.
+   * one light indigo so the two read as one frame around the white page.
    * Kept off the content itself: a tinted page behind tinted cards would
    * leave nothing white for the work to sit on. Hover and selected are
-   * lavender too, where the shell's neutral --color-hover/--color-selected
+   * light indigo too, where the shell's neutral --color-hover/--color-selected
    * would read as grey smudges on a coloured panel. */
-  --color-rail: #f7f5ff;
-  --color-rail-hover: #efeaff;
-  --color-rail-selected: #e9e2ff;
-  --color-rail-border: #e6e0f8;
+  --color-rail: #f4f6ff;
+  --color-rail-hover: #e8edff;
+  --color-rail-selected: #e0e6fe;
+  --color-rail-border: #dee3fb;
 
-  /* A pale lavender a step deeper than --color-rail. It was the ground under
+  /* A pale indigo a step deeper than --color-rail. It was the ground under
    * the seeker shell's floating panels until the shell went flat
    * (2026-10-27); onboarding's story panel still fades to it. */
-  --color-frame: #f1eef9;
+  --color-frame: #edeffa;
 
   /* App borders ---------------------------------------------------------- */
   --color-border-strong: #dee5ee; /* a score ring's empty track; never a control's or a state's edge (1.27:1, KAN-556) */
@@ -287,7 +292,7 @@
   --container-feed: 63rem; /* 1008px: the Jobs page's Cards view and a job's own page (2026-11-10), a 944px card inside the gutters (2026-11-09): a 240px match rail, sized to its short labels, beside a 704px body, room for its six actions and the note at the row's left end ("Auto Apply ready") on one line */
 
   /* The seeker Dashboard's tiles (KAN-173): white on the white page panel,
-   * with no outline, set apart by a soft violet-tinted shadow alone. An
+   * with no outline, set apart by a soft tinted shadow alone. An
    * outline on every tile was the grey-box look it moved away from, and a
    * tinted page under them read as muted beside the shell's white panels. */
   --shadow-tile: 0 1px 3px rgb(30 20 70 / 0.05), 0 10px 30px -6px rgb(30 20 70 / 0.12);
@@ -327,7 +332,7 @@
   /* Status ---------------------------------------------------------------
    * A card's top edge carries its column: pale until it has been acted on,
    * brand once it is in flight, positive once there is an offer. */
-  --color-brand-pale: #ddd2ff; /* accent on a saved, not-yet-applied card */
+  --color-brand-pale: #d0d7fe; /* accent on a saved, not-yet-applied card */
   --color-positive: #17b076; /* offer accent: strokes and fills, never under a word */
   /* Home's four number tiles (2026-11-09): white tiles, each with a small
    * tinted chip and its glyph in that chip's own colour, as Linear and Stripe
@@ -342,8 +347,8 @@
   --color-kpi-match: #1a7f51;
   --color-kpi-saved-chip: #e6ecf3;
   --color-kpi-saved: #626d7a;
-  --color-kpi-applied-chip: #ebe8ff;
-  --color-kpi-applied: #7152c4;
+  --color-kpi-applied-chip: #e5eafe;
+  --color-kpi-applied: #565bcb;
   --color-kpi-interviewing-chip: #ffe7cb;
   --color-kpi-interviewing: #9f6703;
   --color-positive-tint: #e3f7f0; /* the offer card's company tile */
@@ -437,13 +442,16 @@
    * sharing --color-brand.
    *
    * Blue, since the brand moved to violet: it was purple while the brand was
-   * blue, as the only hue left with room, and the two swapped places. Green
-   * is positive, amber warning, red danger; teal and cyan sit too close to
-   * the green to survive being 11px tall. The tint is the old brand tint,
-   * cooler than --color-brand-tint, so the two pale fills separate even
-   * before the label colour does. #2f5fd6 is 5.63:1 on white. */
-  --color-advanced: #2f5fd6;
-  --color-advanced-tint: #e3ebff;
+   * blue, as the only hue left with room, and the two swapped places. When
+   * the brand moved on to indigo (2026-12-12), the old #2f5fd6 sat 13 OKLCH
+   * degrees from it and its tint #e3ebff all but matched --color-brand-tint,
+   * so it moved to a sky blue 34 degrees away. Green is positive, amber
+   * warning, red danger; teal and cyan sit too close to the green to survive
+   * being 11px tall, and this blue stays on the blue side of cyan. The tint
+   * is the same sky, so the two pale fills separate even before the label
+   * colour does. #0369a1 is 5.93:1 on white and 5.17:1 on its tint. */
+  --color-advanced: #0369a1;
+  --color-advanced-tint: #e0f2fe;
 
   /* Match score ----------------------------------------------------------
    * The four bands a match score is read in (@/lib/match): the ring on a
@@ -512,7 +520,7 @@
    * paints. A day with none is --color-border-subtle, the recessive grey of a
    * chart's rules.
    *
-   * VIOLET, the brand's own hue, because the streak is the seeker's habit
+   * INDIGO, the brand's own hue, because the streak is the seeker's habit
    * rather than a stage or a score, which own every other hue in the app. The
    * heavy end is the brand and its active step; the two light steps were
    * stepped down from them in OKLCH at the same hue, so a brand retone moves
@@ -520,17 +528,17 @@
    *
    * One hue, light to deep, measured as an ordinal ramp with the dataviz
    * validator: lightness falls 0.77, 0.65, 0.51, 0.40, every gap over 0.06,
-   * and the hue spreads 4 degrees. These are fills, never text, and even the
+   * and the hue spreads under 3 degrees. These are fills, never text, and even the
    * lightest clears the 2:1 a ramp's light end needs on white, so a
    * one-application day never fades into an empty one.
    *
    *              white
-   *   1          2.13
-   *   2          3.50
-   *   3          6.26
-   *   4          9.88 */
-  --color-streak-1: #b6a8f1;
-  --color-streak-2: #9077e9;
+   *   1          2.11
+   *   2          3.44
+   *   3          6.29
+   *   4          9.93 */
+  --color-streak-1: #a6adf6;
+  --color-streak-2: #7a7fef;
   --color-streak-3: var(--color-brand);
   --color-streak-4: var(--color-brand-active);
 
@@ -538,7 +546,7 @@
    * The stage card is the block at the top of Scout's panel on the
    * Experiences page: the section's name, its step and the step chips. It was
    * white on the panel's white and read as one more line of the chat. Its
-   * fill is the brand tint, the deepest lavender that keeps --color-ink-meta
+   * fill is the brand tint, the deepest light indigo that keeps --color-ink-meta
    * ("Step 1 of 6") at AA: 4.76:1, where --color-rail-selected drops it to
    * 4.47:1. The draft is a white card in the chat, under HireLoop's newest
    * line.
@@ -551,7 +559,7 @@
    * chip's own glyph clears it on the chip's white (--color-ink-faint is
    * 3.11:1).
    *
-   * Both colours are new because the old ones failed on a lavender, where the
+   * Both colours are new because the old ones failed on a light indigo, where the
    * step bar these chips replaced was drawn: the app's pale greys vanish on it
    * (--color-inert-tint is 1.01:1 on the tint) and --color-positive is
    * 2.38:1. The green is the hex --color-match-excellent holds today; the roles
@@ -655,9 +663,9 @@
   --animate-coach-wave: coach-wave 1.6s ease-out infinite;
   /* Onboarding's resume sketches (onboarding/applicant/resume-sketch.tsx).
    * Reading an upload, loops on one 3.2s beat, because they mean "still
-   * reading": a scan crosses the page (below), each line flashes violet as
+   * reading": a scan crosses the page (below), each line flashes brand as
    * it passes (read, delayed by the line's height), and the corners that
-   * frame the page breathe (focus). Generating one, each line is written in violet and
+   * frame the page breathe (focus). Generating one, each line is written in brand and
    * settles to its grey (ink), once. Reduced motion ends each at once. */
   --animate-read: read 3.2s linear infinite;
   --animate-focus: focus 3.2s ease-in-out infinite;
