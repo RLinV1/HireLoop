@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { servePages, testCopy, launch } from "./harness.mjs";
+import { servePages, testCopy, launch, fillAndReview } from "./harness.mjs";
 import { Api } from "./stack.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -241,12 +241,8 @@ async function tabOf(page) {
   return worker.evaluate(async (u) => (await chrome.tabs.query({ url: u }))[0].id, page.url());
 }
 async function fill(page, frame) {
-  await frame.evaluate(() => {
-    const old = document.getElementById("jfh-panel-host");
-    if (old) old.remove();
-  });
-  await worker.evaluate((id) => self.inject(id), await tabOf(page));
-  await frame.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 30000 });
+  await page.bringToFront();
+  await fillAndReview(worker, popup, await tabOf(page), frame !== page);
   await page.waitForTimeout(400);
 }
 let opened = 0;
@@ -356,7 +352,7 @@ async function draftOne(key, seeded) {
   const page = await context.newPage();
   await page.goto(`${PAGES}/greenhouse-like.html?tab=${++opened}`);
   await fill(page, page);
-  const row = page.locator("#jfh-panel-host li", { hasText: "Why do you want to work at Initech?" });
+  const row = popup.locator(".review:not([hidden]) #jfh-panel-host li", { hasText: "Why do you want to work at Initech?" });
   const started = Date.now();
   await row.locator("button", { hasText: "Draft answer" }).click();
   let text = "";

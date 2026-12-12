@@ -1,0 +1,111 @@
+// Keep the actual fields and fill callbacks in this document's isolated
+// world. The side panel gets display data and opaque row numbers only.
+(function () {
+  "use strict";
+  const ns = globalThis.__jfh;
+  if (ns.review) return; // Reinjection uses this document's existing listeners.
+  let current;
+  let sequence = 0;
+
+  function announce() {
+    if (!current) return;
+    // The shortcut can finish before Chrome loads the sidebar. The sidebar
+    // asks again on startup and when a tab becomes active.
+    chrome.runtime.sendMessage({ type: "reviewReady", ...current.display }).catch(() => {});
+  }
+
+  function show(view) {
+    const rows = [];
+    function describe(row) {
+      const { kind, label, aria, placeholder, name } = row.d;
+      const { key, status, reason, value, coverLetter } = row;
+      const index = rows.push(row) - 1;
+      return {
+        d: { kind, label, aria, placeholder, name, index }, key, status, reason, coverLetter,
+        value: key === "account_password" ? "••••••••" : value,
+      };
+    }
+    const { job, notice, embedded, webUrl, error, account } = view;
+    const display = {
+      id: ++sequence, job, notice, embedded, webUrl, error,
+      results: (view.results || []).map(describe),
+      account: account && { ...account, results: account.results.map(describe) },
+    };
+    current = { view, rows, display };
+    announce();
+  }
+
+  function clear() {
+    current?.view.onClose();
+    current = null;
+  }
+
+  function trusted(sender) {
+    return sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL("src/popup/popup.html");
+  }
+
+  // Chrome disconnects this port when the sidebar closes or the document
+  // goes away. A previous review must never close its replacement.
+  chrome.runtime.onConnect.addListener((port) => {
+    if (!trusted(port.sender) || !current || port.name !== `review:${current.display.id}`) {
+      port.disconnect();
+      return;
+    }
+    current.port = port;
+    port.onDisconnect.addListener(() => {
+      if (current?.port === port) clear();
+    });
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && (changes.email || changes.apiUrl)) clear();
+  });
+
+  async function act({ id, action, arg }) {
+    if (!current || current.display.id !== id) throw new Error("This form changed. Fill the page again.");
+    const { view, rows } = current;
+    switch (action) {
+      case "show": {
+        const el = view.targetOf(rows[arg].d);
+        if (!el) return;
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        el.setAttribute("data-jfh-flash", "");
+        setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
+        return;
+      }
+      case "close": return clear();
+      case "refill": return view.onRefill();
+      case "draft": return view.onDraft(rows[arg]);
+      case "insert": return view.onInsert(rows[arg.index], arg.value);
+      case "ask": return view.onAskClaude({
+        questions: arg.questions.map(({ id, index }) => ({ id, r: rows[index] })),
+        coverLetter: arg.coverLetter,
+      });
+      case "answers": return view.onClaudeAnswers(arg);
+      case "cancel": return view.onCancelClaude(arg);
+      case "write": return view.onWriteLetter();
+      case "lookup": return view.onLetterLookup(arg);
+      case "use": return view.onUseLetter(arg);
+      case "resumes": return view.onResumes();
+      case "choose": return view.onChooseResume(arg);
+      case "score": return view.onScore(arg);
+      case "track": return view.onTrack(arg);
+      default: throw new Error("Unknown review action.");
+    }
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (!trusted(sender)) return false;
+    if (message.type === "getReview") {
+      announce();
+      respond(true);
+      return false;
+    }
+    if (message.type !== "reviewAction") return false;
+    act(message).then(
+      (data) => respond({ ok: true, data }),
+      (err) => respond({ ok: false, error: err.message }),
+    );
+    return true;
+  });
+  ns.review = { show };
+})();

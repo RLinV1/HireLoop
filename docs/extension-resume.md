@@ -21,7 +21,7 @@ Tectonic cannot make it).
 **A switch in the panel holds for that tab only.** The service worker keeps
 `{kind, id, name}` per tab in `chrome.storage.session` (pages cannot read
 it) and drops it when the tab closes. The resume file, the ATS score and the
-popup's score all read it. Switching re-attaches the file to every resume
+side panel's home score all read it. Switching re-attaches the file to every resume
 field the fill already dealt with.
 
 ## Which posting a page belongs to

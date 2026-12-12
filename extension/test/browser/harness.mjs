@@ -104,6 +104,16 @@ export async function launch(copy, work, { args = [], video = null } = {}) {
   return { context, worker, extensionId: new URL(worker.url()).host };
 }
 
+// The same HTML as Chrome's side panel, open as an extension tab so
+// Playwright can inspect it. Wait for this fill, including a repeated fill.
+export async function fillAndReview(worker, sidebar, tabId, embedded = false) {
+  const selector = `.review[data-tab="${tabId}"]${embedded ? ':not([data-frame="0"])' : '[data-frame="0"]'}`;
+  const previous = await sidebar.locator(selector).first().evaluateAll((nodes) => nodes[0]?.dataset.review);
+  await worker.evaluate((id) => self.inject(id), tabId);
+  await sidebar.waitForSelector(previous ? `${selector}:not([data-review="${previous}"])` : selector,
+    { state: "attached", timeout: 60000 });
+}
+
 /** A tiny TAP-style runner: each check logs ok / not ok and never stops the run. */
 export function checker() {
   let failures = 0;

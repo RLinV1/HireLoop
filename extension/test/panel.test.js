@@ -59,6 +59,27 @@ test("a second injection (the shortcut pressed again) redraws the panel it finds
   assert.equal(doc.getElementById(panel.HOST_ID), null);
 });
 
+test("a new review preserves the other form's draft and routes field jumps by index", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const first = doc.createElement("div");
+  const second = doc.createElement("div");
+  doc.body.append(first, second);
+  let shown;
+  const shadow = panel.render(doc, {
+    results: [{ d: { label: "Why here?", kind: "textarea", index: 3 }, status: "question" }],
+    onDraft: async () => ({ answer: "Draft", uses_left: 9 }),
+    onShow: (index) => { shown = index; },
+  }, first);
+  Array.from(shadow.querySelectorAll("button")).find((b) => b.textContent === "Draft answer").click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  shadow.querySelector("textarea").value = "My edit";
+  panel.render(doc, { results: [] }, second);
+  assert.equal(shadow.host.isConnected, true);
+  assert.equal(shadow.querySelector("textarea").value, "My edit");
+  shadow.querySelector(".label").click();
+  assert.equal(shown, 3);
+});
+
 test("embedded form links are only real http(s) job-system addresses", () => {
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM(`<body>

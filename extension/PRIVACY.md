@@ -11,13 +11,13 @@ never see yours.
 
 | Data | Where it comes from | Where it goes |
 | --- | --- | --- |
-| Your server's address | You type it in the popup | Saved in the extension's local storage on your computer |
-| Your HireLoop email and password | You type them in the popup | Sent only to your server to sign in. The password is never saved. |
+| Your server's address | You type it in the side panel | Saved in the extension's local storage on your computer |
+| Your HireLoop email and password | You type them in the side panel | Sent only to your server to sign in. The password is never saved. |
 | Sign-in tokens | Your server | The short-lived token is kept in memory (session storage) and is cleared when the browser closes. The refresh token is kept in the extension's own storage on your computer, which web pages cannot read. |
 | Your profile, application answers, experience and resume | Your server | Held in memory while you fill a form, then dropped |
 | The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. Written questions you send for a draft go to your server. |
 | Your saved cover letters | Your server | The letter for the job you are filling is read, put into the form or attached as a file, then dropped. When you press **Write a cover letter**, the page's job text, company and title go to your server to write it. |
-| The job you submitted (page address, company, title) and whether the page says the application went in | The page you filled, after you press its Submit yourself | The page's text is read in your browser only. The address, company and title go to your server, which adds the job to your tracker as Applied. Turn it off in the popup. |
+| The job you submitted (page address, company, title) and whether the page says the application went in | The page you filled, after you press its Submit yourself | The page's text is read in your browser only. The address, company and title go to your server, which adds the job to your tracker as Applied. Turn it off in the side panel. |
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
 
 ## What it does not do
@@ -39,7 +39,7 @@ server under your settings, not in the extension.
 
 ## Your control
 
-- **Sign out** in the popup ends the session and deletes the saved token.
+- **Sign out** in the side panel ends the session and deletes the saved token.
 - **Forget server** removes the saved address and Chrome's permission to
   reach it.
 - Removing the extension deletes everything it stored in the browser.

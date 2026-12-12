@@ -14,7 +14,7 @@
 // site store the test applicant's resume file, as it does the moment a person
 // picks one: a GraphQL mutation or POST/PUT that names an upload or file, and
 // a PUT to a storage host. Anything naming submit or apply stays blocked).
-import { testCopy, launch } from "./harness.mjs";
+import { testCopy, launch, fillAndReview } from "./harness.mjs";
 import { Api, seedApplicant, PERSON } from "./stack.mjs";
 
 const target = process.argv[2];
@@ -96,8 +96,7 @@ await page.goto(target, { waitUntil: "domcontentloaded", timeout: 60000 });
 await page.waitForTimeout(Number(process.env.WAIT || 6000));
 
 const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
-await worker.evaluate((id) => self.inject(id), tabId);
-await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 60000 });
+await fillAndReview(worker, popup, tabId);
 await page.waitForTimeout(2000);
 
 if (process.env.RECORD) {
@@ -111,7 +110,7 @@ if (process.env.RECORD) {
   await page.waitForTimeout(1500);
 }
 
-const panel = await page.$eval("#jfh-panel-host", (host) => (host.shadowRoot.querySelector(".panel") || host.shadowRoot).textContent.replace(/\s+/g, " ").trim());
+const panel = await popup.$eval('.review[data-frame="0"] #jfh-panel-host', (host) => (host.shadowRoot.querySelector(".panel") || host.shadowRoot).textContent.replace(/\s+/g, " ").trim());
 console.log(`# panel: ${panel.slice(0, 3000)}`);
 
 // Every visible form field and what it holds now (passwords as a length).

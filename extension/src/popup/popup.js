@@ -1,4 +1,4 @@
-// The popup: connect to the self-hosted server (asking Chrome for that one
+// The side panel: connect to the self-hosted server (asking Chrome for that one
 // host permission), sign in, and fill the current tab.
 /* global jfhServer, jfhAts */
 "use strict";
@@ -24,6 +24,12 @@ function say(text, error = false) {
 
 function show(id) {
   for (const section of ["connect", "sign-in", "ready"]) $(section).hidden = section !== id;
+  if (id !== "ready") {
+    $("claude").open = false;
+    $("claude-setup").hidden = true;
+    $("claude-code").value = $("claude-desktop").value = "";
+  }
+  showReviews(id === "ready");
 }
 
 async function busy(button, work) {
@@ -107,9 +113,9 @@ $("fill").addEventListener("click", (event) => {
   busy(event.currentTarget, async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || tab.id == null) return say("No tab to fill.", true);
+    say("Filling this page…");
     const reply = await send({ type: "fillTab", tabId: tab.id });
-    if (!reply.ok) return say(`Can't fill this page: ${reply.error}`, true);
-    window.close();
+    if (!reply.ok) say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
   });
 });
 
@@ -204,7 +210,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 }
 
 // The ATS score, for the job on this tab, of the resume this tab's form gets
-// (the one switched to in its panel, else the starred one; docs/ats_score.md). The popup reads the page's title and text itself,
+// (the one switched to in its panel, else the starred one; docs/ats_score.md). The side panel reads the page's title and text itself,
 // with the activeTab grant this click gives; the page sees nothing.
 function readJobPage() {
   const meta = (name) => document.querySelector(`meta[property="${name}"]`)?.content || "";
@@ -220,6 +226,14 @@ function readJobPage() {
 }
 
 let atsPage = null;
+let pageVersion = 0;
+const showReviews = sidebar({ say, resetPage() {
+  pageVersion++;
+  atsPage = null;
+  $("ats-result").hidden = true;
+  $("ats-refine").hidden = true;
+  say("");
+} });
 
 function drawAts(result) {
   const s = jfhAts.summary(result);
@@ -235,6 +249,7 @@ function drawAts(result) {
 }
 
 async function scoreAts(refine) {
+  const version = pageVersion;
   if (!atsPage) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || tab.id == null) return say("No tab to read.", true);
@@ -244,6 +259,7 @@ async function scoreAts(refine) {
     } catch {
       return say("Can't read this page.", true);
     }
+    if (version !== pageVersion) return;
     const page = read && read.result;
     if (!page || !page.text.trim()) return say("This page has no text to score.", true);
     const job = globalThis.__jfh.job.guessJob(page);
@@ -251,6 +267,7 @@ async function scoreAts(refine) {
   }
   say(refine ? "Asking your AI model..." : "Scoring...");
   const reply = await send({ type: "atsScore", ...atsPage, refine });
+  if (version !== pageVersion) return;
   if (!reply.ok) return say(reply.error, true);
   say("");
   drawAts(reply.data);
