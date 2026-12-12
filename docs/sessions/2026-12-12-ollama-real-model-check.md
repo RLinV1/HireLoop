@@ -23,6 +23,9 @@
   local letter now has that frame (`cover_letters.framed`), the model writes
   only a 300 to 400 word body, and a body under 250 words is asked for once
   more. The cover-letter guide's word ranges went up to match.
+- **Word limit.** Raymond: "also allow users to set a limit on how many words".
+  The Write dialog's optional Word Limit (100 to 800) goes to the local model
+  as `max_words`. On qwen3.5:4b a limit of 150 gave a 111-word body.
 
 ## Decisions
 

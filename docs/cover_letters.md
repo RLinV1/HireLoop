@@ -105,7 +105,10 @@ date, "Hiring Manager" and the company, "Dear Hiring Manager,", the body, then
 "Sincerely," and the name. The model writes only the body, 300 to 400 words in
 four full paragraphs (`cover_letters.WORDS`); a greeting or sign-off it writes
 anyway is taken off (`letter_body`). A body under 250 words (`SHORT`) is asked
-for once more, and the longer body is kept. Raymond asked for this on
+for once more, and the body nearer the range is kept. The Write dialog takes an
+optional word limit (`max_words`, 100 to 800, local model only): the body then
+runs from three quarters of the limit up to it, and one more than a tenth over
+is asked for again. Raymond asked for this on
 2026-12-12, when a 4B model's letter came out around 200 words with no sign-off.
 
 Two small limits of the first version: the `claude` writer ignores

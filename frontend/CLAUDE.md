@@ -325,7 +325,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   Resumes list and the Cover Letters table on the same column constants.
 - **Cover letter calls name their fields.** `lib/letter-actions.ts` builds
   each body from the keys the API's schema declares (`GenerateInput`), never
-  a spread. The Download action reads the file as bytes and hands it to
+  a spread (`max_words`, the Write dialog's Word Limit, included). The Download action reads the file as bytes and hands it to
   `saveFile` in base64, like a resume. A GET has the 10 second read limit, so
   a PDF that takes longer to render fails with the API's error, not a hang.
   Letters in the library are never faked: a failed read shows `LoadFailed`.

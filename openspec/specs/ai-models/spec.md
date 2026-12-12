@@ -107,4 +107,8 @@ The system SHALL lay out a cover letter the local model writes like a profession
 
 #### Scenario: A short body is asked for again
 - **WHEN** the model's body is under 250 words
-- **THEN** the model is asked once more and the longer body is kept
+- **THEN** the model is asked once more and the body nearer the range is kept
+
+#### Scenario: The user's word limit
+- **WHEN** the user sets a word limit of 150 on the letter
+- **THEN** the model is told never to go over 150 words, and a body more than a tenth over it is asked for once more

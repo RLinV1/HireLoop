@@ -258,6 +258,19 @@ async def test_a_full_length_letter_is_not_asked_for_again(student, use_model):
     assert len(fake.prompts) == 1 and "Hiring Manager\nHooli" in res.json()["text"]
 
 
+async def test_a_word_limit_shapes_the_prompt_and_a_letter_over_it_is_asked_again(student, use_model):
+    client, me = student
+    body = "\n\n".join(" ".join(["At Acme I built and ran a billing service for our customers."] * 7) for _ in range(4))
+    fake = use_model(json.dumps({"letter": body, "missing": []}))  # about 280 words
+    res = await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "local", "max_words": 150})
+    assert res.status_code == 200, res.text
+    assert "never go over 150 words" in fake.prompts[0][0]["content"]
+    assert len(fake.prompts) == 2 and "too long" in fake.prompts[1][-1]["content"]
+    for bad in (50, 900, "lots"):
+        no = await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "local", "max_words": bad})
+        assert no.status_code == 422
+
+
 async def test_a_posting_text_alone_is_enough_and_nothing_is_not(student, use_model):
     client, me = student
     use_model(json.dumps({"letter": "Dear team, hello.", "missing": []}))

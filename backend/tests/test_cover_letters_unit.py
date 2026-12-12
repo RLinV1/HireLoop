@@ -132,3 +132,13 @@ def test_the_letter_is_framed_like_a_professional_template():
         "Hiring Manager\nInitech\n\nDear Hiring Manager,\n\nFirst paragraph.\n\nSecond.\n\nSincerely,\nSam Seeker")
     bare = letters.framed("Body.", Identity(), datetime.date(2026, 1, 5))
     assert bare.startswith("[name]\n\nJanuary 5, 2026\n\nHiring Manager\n\nDear") and bare.endswith("Sincerely,\n[name]")
+
+
+def test_a_word_limit_sets_the_range_and_the_retries():
+    assert letters.word_range() == letters.WORDS
+    assert letters.word_range(200) == (150, 200)
+    assert letters.too_short(240) and not letters.too_short(260)
+    assert letters.too_short(110, 200) and not letters.too_short(130, 200)
+    assert letters.too_long(230, 200) and not letters.too_long(215, 200) and not letters.too_long(900)
+    assert "never go over 200 words" in letters.system_prompt(200)
+    assert "never go over" not in letters.system_prompt()
