@@ -2,7 +2,8 @@
 
 ## Purpose
 
-TBD - created by archiving change move-application-answers-to-profile. Update Purpose after archive.
+How My Profile shows the user as an employer sees them and holds the
+standard application answers HireLoop fills into job applications.
 
 ## Requirements
 
