@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.7.0](https://github.com/RLinV1/HireLoop/compare/v0.6.1...v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** track an application as Applied when the user submits it ([#49](https://github.com/RLinV1/HireLoop/issues/49)) ([f2044e9](https://github.com/RLinV1/HireLoop/commit/f2044e9eb2149f94ee2f493a74fc3e2f8aba8ae7))
+
 ## [0.6.1](https://github.com/RLinV1/HireLoop/compare/v0.6.0...v0.6.1) (2026-12-12)
 
 
