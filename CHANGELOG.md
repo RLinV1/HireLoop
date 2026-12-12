@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.6.1](https://github.com/RLinV1/HireLoop/compare/v0.6.0...v0.6.1) (2026-12-12)
+
+
+### Fixes
+
+* **extension:** fill Ashby's graduation date and resume right, and show a real posting in the demo ([#46](https://github.com/RLinV1/HireLoop/issues/46)) ([a956f7d](https://github.com/RLinV1/HireLoop/commit/a956f7d90630144c96c39e9b2608d7f71f2bd879))
+
 ## [0.6.0](https://github.com/RLinV1/HireLoop/compare/v0.5.0...v0.6.0) (2026-12-12)
 
 
