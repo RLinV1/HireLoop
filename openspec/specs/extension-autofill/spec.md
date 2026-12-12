@@ -44,3 +44,17 @@ The extension SHALL treat a field as required when any of its labels holds a req
 
 - **WHEN** a listbox's label reads "How Did You Hear About Us?" followed by `<abbr title="required" aria-hidden="true">*</abbr>` and the saved data has no answer for it
 - **THEN** the extension flags it "needs you" rather than listing it among optional fields left blank
+
+### Requirement: A saved "how did you hear" answer fills that question
+
+The applicant SHALL be able to save how they heard about jobs in Application Info, and the extension SHALL use that answer for "How did you hear about us?" questions.
+
+#### Scenario: Answer saved
+
+- **WHEN** the applicant saved "LinkedIn" as how they heard about jobs
+- **THEN** the extension's facts hold "LinkedIn" for that question and the fill engine tries "LinkedIn" first
+
+#### Scenario: No answer saved
+
+- **WHEN** the applicant saved no answer
+- **THEN** the fill engine keeps its default picks ("HireLoop", then "LinkedIn")

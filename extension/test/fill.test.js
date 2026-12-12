@@ -245,3 +245,9 @@ test("a Workday listbox whose star is hidden from screen readers is required, an
   assert.equal(r.key, "how_heard");
   assert.equal(r.status, "needs", "required and not saved: flagged, not listed as optional");
 });
+
+test("a saved 'how did you hear' answer reaches the facts", () => {
+  const data = sampleData();
+  data.answers.how_heard = "LinkedIn";
+  assert.equal(buildFacts(data).how_heard, "LinkedIn");
+});
