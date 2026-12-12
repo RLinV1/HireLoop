@@ -50,6 +50,8 @@
     return text.slice(0, 40000);
   }
 
+  // The resume file this tab's form gets; dropped when the applicant
+  // switches resume in the panel.
   let resumeCache = null;
 
   async function getResume() {
@@ -95,6 +97,29 @@
     return done
       ? `Added ${label} to ${done} field${done === 1 ? "" : "s"}. Read it through before you submit.`
       : "This page wouldn't take the letter; copy it from your HireLoop letters.";
+  }
+
+  /**
+   * Attaches the newly chosen resume to every resume field this fill dealt
+   * with (one it attached, or one it could not). Answers one line for the
+   * panel.
+   */
+  async function swapResume(results, name) {
+    const fields = results.filter((r) => r.key === "resume" && (r.status === "filled" || r.status === "needs"));
+    if (!fields.length) return `This tab now uses ${name}. It is attached when a page asks for a resume.`;
+    const file = await getResume();
+    if (!file) return "Couldn't get that resume's file; attach it yourself.";
+    let done = 0;
+    for (const r of fields) {
+      if (ns.fill.setFile(r.d.el, file)) {
+        done++;
+        Object.assign(r, { status: "filled", value: file.name, reason: undefined });
+        ns.fill.mark(r.d, "filled");
+      }
+    }
+    return done
+      ? `Attached ${file.name}. Check the page shows it before you submit.`
+      : "This page wouldn't take the file; attach it yourself.";
   }
 
   /**
@@ -263,6 +288,23 @@
       onInsert: (r, value) => {
         ns.fill.setText(r.d.el, value);
         ns.fill.mark(r.d, "review");
+      },
+      onResumes: async () => {
+        const reply = await ask({ type: "resumes" });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't read your resumes.");
+        return reply.data;
+      },
+      onChooseResume: async (option) => {
+        const reply = await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't switch the resume.");
+        resumeCache = null;
+        return swapResume(results, option.name);
+      },
+      onScore: async ({ resume, refine }) => {
+        const page = globalThis.jfhAts.pageRequest({ title: job.title, text: pageText() });
+        const reply = await ask({ type: "atsScore", ...page, resume, refine: Boolean(refine) });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't score your resume.");
+        return reply.data;
       },
       onTrack: async ({ company, title }) => {
         const reply = await ask({ type: "track", url: location.href, company, title });

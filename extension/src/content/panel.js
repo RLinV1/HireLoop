@@ -7,6 +7,7 @@
   const deps = {
     text: req ? require("./text.js") : root.__jfh.text,
     profile: req ? require("./profile.js") : root.__jfh.profile,
+    ats: req ? require("../shared/ats.js") : root.jfhAts,
   };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -14,7 +15,7 @@
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text, profile } = deps;
+  const { text, profile, ats } = deps;
 
   const HOST_ID = "jfh-panel-host";
   const CSS = `
@@ -76,6 +77,16 @@
     a { color: var(--brand); }
     .claude { margin-top: 8px; padding: 10px; border: 1px solid #e2d9ff; border-radius: 10px; background: #f8f5ff; }
     .claude label { display: block; margin-top: 4px; }
+    .resume { margin-top: 8px; border-color: #e2d9ff; background: #fbfaff; }
+    .resume .pick { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .resume .name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag { font-size: 11px; border-radius: 99px; padding: 1px 7px; background: var(--tint); color: var(--brand-dark); white-space: nowrap; }
+    .resume select { width: 100%; margin-top: 6px; font: inherit; padding: 5px 6px; border: 1px solid #d9d9d9; border-radius: 8px; background: #fff; }
+    .ats { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+    .ats b { font-size: 26px; line-height: 1; letter-spacing: -.02em; }
+    .ats .strong { color: #15803d; } .ats .fair { color: #b45309; } .ats .weak { color: #dc2626; }
+    .tips { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
+    .tips li { border: none; padding: 2px 0; font-size: 12px; }
   `;
 
   function h(doc, tag, attrs = {}, ...children) {
@@ -232,6 +243,7 @@
       }
       if (view.notice) body.appendChild(h(doc, "p", { class: "note" }, view.notice));
 
+      if (view.onResumes) body.appendChild(resumeBox(doc, view, host));
       if (view.account) body.appendChild(accountBox(doc, view));
 
       body.appendChild(section(doc, view, "Needs you", needs, true, (r) => [
@@ -562,6 +574,120 @@
       canDraft ? h(doc, "div", { class: "actions" }, draft, insert) : h(doc, "div", { class: "reason" }, "Answer this one yourself."),
       area, warn, status,
     );
+    return box;
+  }
+
+  /**
+   * The resume this form gets and its ATS score for this job
+   * (docs/extension-resume.md). Hooks: onResumes() -> Promise<{resumes,
+   * chosen, job_posting_id}>, onChooseResume(option) -> Promise<string> (uses
+   * it in this tab and re-attaches it; answers what happened),
+   * onScore({resume, refine}) -> Promise<AtsScoreResponse>. Loads after the
+   * panel draws, so a slow server never holds the fill's review.
+   */
+  function resumeBox(doc, view, host) {
+    const box = h(doc, "details", { class: "resume", open: true }, h(doc, "summary", {}, "Resume and ATS score"));
+    const status = h(doc, "div", { class: "note" }, "Loading your resumes...");
+    const pick = h(doc, "div", { class: "pick" });
+    const switcher = h(doc, "div", {});
+    const score = h(doc, "div", {});
+    box.append(pick, switcher, score, status);
+    let current = null;
+    let list = [];
+    let matched = null;
+
+    function tagOf(r) {
+      if (r.tailored_here) return h(doc, "span", { class: "tag" }, "Tailored for this job");
+      if (r.starred) return h(doc, "span", { class: "tag" }, "Starred");
+      return null;
+    }
+
+    function drawPick() {
+      if (!current) {
+        pick.replaceChildren(h(doc, "span", { class: "name" }, "No resume saved"));
+        return;
+      }
+      pick.replaceChildren(h(doc, "span", { class: "name", title: current.name }, current.name), tagOf(current),
+        h(doc, "a", { href: current.view_url, target: "_blank", rel: "noopener noreferrer", title: "Open this resume in HireLoop" }, "View"));
+      if (list.length < 2) {
+        switcher.replaceChildren();
+        return;
+      }
+      const select = h(doc, "select", { "aria-label": "Use another resume", onchange: () => choose(list[Number(select.value)]) },
+        list.map((r, i) => {
+          const marks = [r.kind === "built" ? "built" : "file", r.starred ? "starred" : null, r.tailored_here ? "tailored for this job" : null].filter(Boolean);
+          return h(doc, "option", { value: String(i), selected: r === current }, `${r.name} (${marks.join(", ")})`);
+        }));
+      switcher.replaceChildren(select);
+    }
+
+    async function choose(option) {
+      if (!option || option === current) return;
+      current = option;
+      drawPick();
+      status.textContent = "Switching...";
+      try {
+        status.textContent = await view.onChooseResume(option);
+      } catch (err) {
+        status.textContent = String((err && err.message) || err);
+      }
+      await drawScore(false);
+    }
+
+    async function drawScore(refine) {
+      if (!current || !view.onScore) return;
+      score.replaceChildren(h(doc, "div", { class: "note" }, refine ? "Asking your AI model..." : "Scoring against this job..."));
+      let result;
+      try {
+        result = await view.onScore({ resume: { kind: current.kind, id: current.id, name: current.name }, refine });
+      } catch (err) {
+        score.replaceChildren(h(doc, "div", { class: "error" }, String((err && err.message) || err)));
+        return;
+      }
+      if (!host.isConnected) return;
+      const s = ats.summary(result);
+      const tone = s.score >= 80 ? "strong" : s.score >= 60 ? "fair" : "weak";
+      const against = result.job_posting_id
+        ? `Scored against your saved posting "${result.job_title}".`
+        : "Scored against this page's text.";
+      const parts = [
+        h(doc, "div", { class: "ats", role: "status" }, h(doc, "b", { class: tone }, String(s.score)), h(doc, "span", {}, "/100"), h(doc, "span", { class: tone }, s.band)),
+        h(doc, "div", { class: "note" }, against),
+      ];
+      if (s.total) {
+        parts.push(h(doc, "div", { class: "note" }, `Keywords: ${s.found} of ${s.total}.` + (s.missing.length ? ` Missing: ${s.missing.slice(0, 8).join(", ")}` : "")));
+      } else if (!result.job_posting_id) {
+        parts.push(h(doc, "div", { class: "warn" }, "This page doesn't show the job's description, so keywords aren't scored. Open the job posting and press Fill there, or save the job in HireLoop."));
+      }
+      if (s.tips.length) parts.push(h(doc, "ul", { class: "tips" }, s.tips.map((t) => h(doc, "li", {}, t))));
+      if (result.refine_note) parts.push(h(doc, "div", { class: "note" }, result.refine_note));
+      if (!result.refined) {
+        const more = h(doc, "button", { onclick: async () => {
+          more.disabled = true;
+          await drawScore(true);
+        } }, "Get AI suggestions");
+        parts.push(h(doc, "div", { class: "actions" }, more));
+      }
+      score.replaceChildren(...parts);
+    }
+
+    (async () => {
+      try {
+        const data = await view.onResumes();
+        list = data.resumes || [];
+        matched = data.job_posting_id || null;
+        current = data.chosen ? list.find((r) => r.kind === data.chosen.kind && r.id === data.chosen.id) || data.chosen : null;
+      } catch (err) {
+        status.textContent = String((err && err.message) || err);
+        return;
+      }
+      if (!host.isConnected) return;
+      status.textContent = current
+        ? (matched ? "This page matches a job you saved in HireLoop." : "")
+        : "Upload or build a resume in HireLoop to attach one and see its score.";
+      drawPick();
+      await drawScore(false);
+    })();
     return box;
   }
 
