@@ -67,3 +67,26 @@ page's text.
 #### Scenario: A page that shows no description
 - **WHEN** no saved posting matches and the page's text has no keywords
 - **THEN** the panel says the page doesn't show the job's description instead of scoring keywords
+
+### Requirement: A star hidden from screen readers still marks a field required
+
+The extension SHALL treat a field as required when any of its labels holds a required star (`*` or `✱`) or an `abbr` titled "required", including a star marked `aria-hidden`.
+
+#### Scenario: Workday's required listbox with a hidden star
+
+- **WHEN** a listbox's label reads "How Did You Hear About Us?" followed by `<abbr title="required" aria-hidden="true">*</abbr>` and the saved data has no answer for it
+- **THEN** the extension flags it "needs you" rather than listing it among optional fields left blank
+
+### Requirement: A saved "how did you hear" answer fills that question
+
+The applicant SHALL be able to save how they heard about jobs in Application Info, and the extension SHALL use that answer for "How did you hear about us?" questions.
+
+#### Scenario: Answer saved
+
+- **WHEN** the applicant saved "LinkedIn" as how they heard about jobs
+- **THEN** the extension's facts hold "LinkedIn" for that question and the fill engine tries "LinkedIn" first
+
+#### Scenario: No answer saved
+
+- **WHEN** the applicant saved no answer
+- **THEN** the fill engine keeps its default picks ("HireLoop", then "LinkedIn")

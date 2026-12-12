@@ -237,7 +237,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   left for you. A date the helper can't place is left too; a
   self-identification form's signature date gets today's date, marked to
   check. Skills are searched one by one (at most 15) and only an exact match
-  is picked.
+  is picked. Workday hides its required star from screen readers; the
+  helper still reads it, so a required field it can't answer is flagged
+  "needs you" (checked live on eBay's Workday, 2026-12-12).
 - Dates split into month, day and year boxes outside Workday are left for you.
 - Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.

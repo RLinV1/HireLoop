@@ -394,6 +394,9 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
 - **Self-identification answers are sensitive.** Only their owner reads them
   (`owned_applicant`) and they never go to a model. Hispanic or Latino and race
   are two keys.
+- **`how_heard` is free text** (the user's own "LinkedIn"), like `address_line1`.
+  It answers "How did you hear about us?": the extension fills it, and
+  `engine_policies` puts it ahead of the default "HireLoop" / "LinkedIn" picks.
 - **Contact details stay on `applicant_profiles`**, never in the bank. A fact
   lives in one place.
 - The Answer bank (`answer_banks.py`) and the extension's `fill_*` profile

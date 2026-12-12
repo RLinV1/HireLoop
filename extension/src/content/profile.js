@@ -96,6 +96,7 @@
       disability_status: a.disability_status,
       expected_hourly_pay: a.expected_hourly_pay != null ? String(a.expected_hourly_pay) : null,
       languages: a.languages,
+      how_heard: a.how_heard,
       skills: ((data.bank && data.bank.skills) || []).map((s) => s.name),
     });
   }
