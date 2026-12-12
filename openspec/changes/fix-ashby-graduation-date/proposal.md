@@ -22,8 +22,13 @@ clip out of the demo video.
 - `extension/test/browser/live.mjs` gains `ALLOW_UPLOAD=1`, which lets the job
   site store the test applicant's resume file. Anything that names submit or
   apply stays blocked.
+- The home page's demo video now shows the extension on that real Quora
+  posting (made-up test applicant, nothing submitted, labelled on screen)
+  instead of the practice application. README and
+  `frontend/docs/demo-video.md` updated.
 
 ## Impact
 
 - `extension/src/content/matcher.js`, `extension/src/content/fill.js`, `extension/test/matcher.test.js`,
-  `extension/test/browser/live.mjs`, `extension/README.md`.
+  `extension/test/browser/live.mjs`, `extension/README.md`, `frontend/public/demo/hireloop-demo.mp4`,
+  `frontend/docs/demo-video.md`, `README.md`.

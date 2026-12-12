@@ -8,4 +8,4 @@
 
 ## 2. Check
 
-- [ ] 2.1 Re-record the Quora posting on Ashby and splice it into the demo
+- [x] 2.1 Re-record the Quora posting on Ashby and splice it into the demo
