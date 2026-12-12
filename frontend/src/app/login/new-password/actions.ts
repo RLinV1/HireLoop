@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { readAnswer } from "@/lib/api-answer";
 import { apiFetch, homePath, type AuthenticatedAccount } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -23,12 +24,21 @@ export async function updatePassword(
     return { error: error.message };
   }
 
-  // Redirect to the account's home page, same as the login flow.
+  // Redirect to the account's home page, same as the login flow. The new
+  // password is saved by now, so an API that gave no answer only costs the
+  // pick of a page: it goes to Home, whose own check takes it from there,
+  // and never throws out of the action, which told the student the change
+  // failed when it had not (lib/api-answer.ts). The session stays: it is
+  // the student's own.
   const session = (await supabase.auth.getSession()).data.session;
   if (session) {
-    const resp = await apiFetch("/auth/me", { method: "GET" }, session.access_token);
-    const account: AuthenticatedAccount | null = resp.ok ? await resp.json() : null;
-    if (account) redirect(homePath(account));
+    const answer = await readAnswer<AuthenticatedAccount | null>(() =>
+      apiFetch("/auth/me", { method: "GET" }, session.access_token),
+    );
+    if (answer.kind === "ok" && answer.body) redirect(homePath(answer.body));
+    if (answer.kind === "unreachable") {
+      console.error("[new-password] /auth/me unreachable", answer.detail);
+    }
   }
 
   redirect("/home");
