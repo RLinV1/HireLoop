@@ -20,10 +20,10 @@ export default function ShellPage() {
         <Row name="<LogoLockup wordmarkHidden>" role="The collapsed panel: the word fades out">
           <LogoLockup wordmarkHidden />
         </Row>
-        <Row name='<Logo size="bar">' role="Company bar's corner cell: the figure in violet">
+        <Row name='<Logo size="bar">' role="Company bar's corner cell: the figure in indigo">
           <Logo size="bar" />
         </Row>
-        <Row name='<Logo size="card">' role="The auth card, the figure in violet">
+        <Row name='<Logo size="card">' role="The auth card, the figure in indigo">
           <Logo size="card" />
         </Row>
       </Group>

@@ -118,7 +118,7 @@ const TURN_HUES = [0, 1, 2, 3, 1, 2];
  *  turn). landing.css starts each tower's loop by it (`--turn`), counted
  *  from the city's arrival, so no tower is up while the city comes in. */
 const turnOf = (delay: string) => Math.round(-parseFloat(delay) / 2.7);
-const INK = "#121a28";
+const INK = "#191b38";
 const mix = (hex: string, into: string, share: number) => {
   const channel = (color: string, i: number) => parseInt(color.slice(1 + i * 2, 3 + i * 2), 16);
   return `#${[0, 1, 2]

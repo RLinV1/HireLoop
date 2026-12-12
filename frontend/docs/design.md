@@ -4,6 +4,8 @@ How the two shells look, how a page sizes itself, what each colour means, and ho
 
 The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The live specimens are at `/design-kit` (dev only). **A new pattern gets its design kit page in the same change.** Where the app breaks a rule below, fix the screen, not the rule.
 
+HireLoop uses an indigo action color, a pale periwinkle canvas, and a deep indigo navigation rail. Primary buttons and links use `brand` (#5046c7). The rail uses `nav` (#222044), `nav-ink` (#dedcf2), and a lighter indigo fill for the current section. The rail expands into labeled rows on desktop and is available from the menu button on mobile. Home brings its four linked figures into one summary, with the selected time range above it. The browser extension uses the same indigo header and a single strip for review counts.
+
 ## Principles
 
 ### Legibility
@@ -28,14 +30,14 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 
   | Token | On white | Allowed for |
   | --- | --- | --- |
-  | `ink` #121a28 | 17.4:1 | Any text: headings, values. |
-  | `ink-muted` #3b3e46 | 10.7:1 | Any text: body copy, labels. |
-  | `ink-meta` #465266 | 7.9:1 | Secondary lines, placeholders, icons that inform. |
+  | `ink` #191b38 | 16.73:1 | Any text: headings, values. |
+  | `ink-muted` #41465f | 9.27:1 | Any text: body copy, labels. |
+  | `ink-meta` #555b78 | 6.66:1 | Secondary lines, placeholders, icons that inform. |
   | `ink-faint` #8893a4 | 3.1:1 | No text. Marks on white only (a dash, a dot). |
   | `ink-subtle` #94969d | 2.95:1 | No text. A glyph that cannot be used now. |
 
-  `brand` (6.26:1) and `brand-ink` (7.99:1) may carry text. White goes on `positive-ink`, never on `positive` (2.80:1). Words and glyphs on the Scout amber are `ink`, never white.
-- **Field edges, rings and chart marks hold 3:1.** A field's edge and any edge that alone marks a state use `border-control` (#929292). A field keeps its white fill and never sits on a `bg-well` fill. A card's outer edge is `border-surface` and a rule inside a card is `border` or `border-subtle`. Those are decoration and never mark a control.
+  White on `brand` holds 6.90:1. `brand-ink` on `brand-tint` holds 8.23:1. `nav-ink` on `nav` holds 11.51:1. White goes on `positive-ink`, never on `positive` (2.80:1). Words and glyphs on the Scout amber are `ink`, never white.
+- **Field edges, rings and chart marks hold 3:1.** A field's edge and any edge that alone marks a state use `border-control` (#8687a2). A field keeps its white fill and never sits on a `bg-well` fill. A card's outer edge is `border-surface` and a rule inside a card is `border` or `border-subtle`. Those are decoration and never mark a control.
 - **A prose block stops at about 68 characters a line** (`--measure-prose`, 68ch). A single-column form stops at `--measure-form` (48rem). Put the `ch` cap on the element whose font size is the text's. Tables and lists of short rows have no measure.
 - **Line height comes from the token.** A call site sets no `leading-*` on token text. A block of three or more lines may use `leading-5` on `text-note` or `leading-6` on `text-body`.
 
@@ -44,7 +46,7 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 - **One h1 per view**, and heading levels go in order. On a section's page the h1 is the top bar title (`(seeker)/bar-title.tsx`). A job or resume drawn beside its list is an h2. A modal never changes the bar title: the dialog's title is its h2 and its cards' titles are h3. An h1 never truncates to nothing: a phone takes a shorter form with the full text as its title.
 - **A section heading is `SectionHeading`** (`ui/section-heading.tsx`), at 600, with a grey glyph (`ink-meta`, never `brand`). Never copy its classes. `as` changes the level, never the size.
 - **One primary action per view.** A page header, a card or a dialog has at most one `default` Button. The rest are `secondary` or text-only. `lg` is for the page's one main action.
-- **Rank with size and weight before colour.** Make the important text larger or heavier, then step it down through `ink`, `ink-muted`, `ink-meta`. Brand violet means "acts" or "is on", never "is important".
+- **Rank with size and weight before colour.** Make the important text larger or heavier, then step it down through `ink`, `ink-muted`, and `ink-meta`. Use indigo to mark actions and current states.
 
 ### Components
 
@@ -116,8 +118,8 @@ The seeker shell is flat: a section panel (the rail) flush with the window's lef
 
 Colour carries meaning, so each hue has one job.
 
-- **Brand violet** (`brand` #6d3fd8, hover #5b30c0, active #4c27a3): primary fill, links, "is on", focus ring. Small brand text is `text-brand-ink`. `brand-tint` (#efeaff) fills chips, skill pills, avatars and a picked option. The rail uses `rail*` tints.
-- **Stages** have one colour and one icon each (`(seeker)/stage-colors.ts`): Saved grey, Applied violet, Interviewing amber, Offer green, Rejected red. Home, the Tracker, the Calendar and every status filter read the same map. A stage in a dropdown, an All Filters chip or a group heading leads with its glyph in the stage colour. **The glyph carries the colour and the label stays ink**: amber or green words at 13px fail 4.5:1. A dated event wears the stage of its kind (`KIND_STAGE`). A closed posting is ink, never red: red is Rejected and failed fills.
+- **Brand indigo** (`brand` #5046c7, hover #453ab6, active #332a91): primary fill, links, "is on", focus ring. Small brand text is `text-brand-ink`. `brand-tint` (#eeedfd) fills chips, skill pills, avatars and a picked option. The seeker rail is deep indigo (`nav*` tokens) and its controls ring with `nav-focus`, since the brand ring is 2.24:1 on `nav`. Other panels use the `rail*` tints.
+- **Stages** have one colour and one icon each (`(seeker)/stage-colors.ts`): Saved grey, Applied indigo, Interviewing amber, Offer green, Rejected red. Home, the Tracker, the Calendar and every status filter read the same map. A stage in a dropdown, an All Filters chip or a group heading leads with its glyph in the stage colour. **The glyph carries the colour and the label stays ink**: amber or green words at 13px fail 4.5:1. A dated event wears the stage of its kind (`KIND_STAGE`). A closed posting is ink, never red: red is Rejected and failed fills.
 - **A kind is not a status, so it takes no colour.** A resume's type (Uploaded, Generated, Tailored) is a grey glyph and a word. Coloured, it would borrow a stage's hue and say something that did not happen.
 - **A match score is red, orange, yellow or green** in four bands: Weak (under 40) red, Fair (40 to 64) orange, Good (65 to 79) yellow, Excellent (80 and up) green. The yellow is dark (`#b98600`) so it holds 3:1 on white. The `--color-match-*` tokens are read only through `matchColor()` in `lib/match.ts`. They paint strokes and bars, never text. Every band keeps its colour, Weak included. Where a filter or a heading names a band, its glyph is the badge's ring filled to the band's middle (`MATCH_BAND_GLYPH`). A new score display takes `matchColor()`, and a new stage display takes the stage map, never the other's.
 - **One score display per context:** a posting's tile (ring over tier and reasons), the compact card's 48px tile, and a ring pill in a table row. A page shows a job's score once.

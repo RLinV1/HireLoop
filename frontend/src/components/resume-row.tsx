@@ -282,7 +282,15 @@ export function ResumeCard({
           {actions.primary && <PrimaryBadge />}
         </div>
         <div className={cn(pick && "pl-6")}>
-          {about && <p className="text-note text-ink-meta truncate @4xl:hidden">{about}</p>}
+          {role ? (
+            <TargetJob
+              role={role}
+              company={company}
+              className="text-note mt-1.5 gap-2 @4xl:hidden"
+            />
+          ) : (
+            about && <p className="text-note text-ink-meta truncate @4xl:hidden">{about}</p>
+          )}
           {notes && <div className="whitespace-normal">{notes}</div>}
         </div>
       </TableCell>

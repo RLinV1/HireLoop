@@ -22,9 +22,11 @@ export type StatDelta = {
  * `page`, a raised Home tile on the page ground (`Card tone="tile"`);
  * `card`, a grey well inside a white card (Activity's numbers); `tint`, a
  * white box with a hairline inside a tinted card (an application's Open
- * and Days Since, beside the match box, which is drawn the same way).
+ * and Days Since, beside the match box, which is drawn the same way);
+ * `summary`, one cell of a shared tinted band, with its figure above its
+ * label in brand ink (Home's four numbers, 2026-12-12).
  */
-export type StatTileOn = "page" | "card" | "tint";
+export type StatTileOn = "page" | "card" | "tint" | "summary";
 
 /**
  * ONE STAT TILE (KAN-828): a label, a figure, and a line under it. Home's
@@ -210,7 +212,12 @@ export function StatTile({
       {/* Pushed to the foot: a label that wraps makes its tile taller, the
           row stretches the others to match, and every figure in the row
           still sits on one line. */}
-      <p className="text-figure text-ink mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-3">
+      <p
+        className={cn(
+          "text-figure flex flex-wrap items-baseline gap-x-1.5",
+          on === "summary" ? "text-brand-ink -order-1 mb-1" : "text-ink mt-auto pt-3",
+        )}
+      >
         <span>
           {typeof value === "number" ? <AnimatedNumber value={value} /> : (value ?? "–")}
           {value !== null && suffix}
@@ -265,6 +272,20 @@ function Frame({
       <Card tone="tile" padding="lg" as="div" className={classes} {...props}>
         {children}
       </Card>
+    );
+  }
+  if (on === "summary") {
+    return (
+      <div
+        className={cn(
+          "hover:bg-rail-selected relative px-3 py-3 sm:px-4",
+          classes,
+          "hover:translate-y-0 hover:shadow-none has-[a:focus-visible]:ring-inset",
+        )}
+        {...props}
+      >
+        {children}
+      </div>
     );
   }
   return (
@@ -324,7 +345,7 @@ export function StatTileSkeleton({
       <div className={cn("flex items-center", chip ? "min-h-9" : "min-h-5")}>
         <Skeleton className="h-4 w-24 max-w-full" />
       </div>
-      <div className="mt-auto pt-3">
+      <div className={on === "summary" ? "-order-1 mb-1" : "mt-auto pt-3"}>
         <Skeleton className="h-10 w-16" />
       </div>
       <div className="mt-2 flex min-h-5 items-center">

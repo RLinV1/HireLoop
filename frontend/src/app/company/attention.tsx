@@ -37,7 +37,7 @@ function waitBadge(days: number) {
 }
 
 /**
- * The single most urgent thing, on a violet card beside the headline numbers.
+ * The single most urgent thing, on an indigo card beside the headline numbers.
  *
  * A dashboard of equal white boxes gives the eye nowhere to land first. This is
  * where it lands, so everything else on the page stays quiet: it is the only
@@ -45,8 +45,8 @@ function waitBadge(days: number) {
  * cleared.
  *
  * Drawn exactly as the seeker hero, gradient, arcs and arrow alike, so the two
- * dashboards read as one product. White on the gradient is 6.26:1 at its light
- * end (#6d3fd8); the secondary lines are white at 85%, still above 4.5:1 there.
+ * dashboards read as one product. White on the gradient is 6.90:1 at its light
+ * end (#5046c7); the secondary lines are white at 85%, still above 4.5:1 there.
  *
  * With nothing waiting it says so, rather than disappearing and leaving a hole
  * beside the numbers.

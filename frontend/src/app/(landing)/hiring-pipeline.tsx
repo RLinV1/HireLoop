@@ -357,7 +357,7 @@ function Coin({
         <Image src={logo} alt="" width={64} height={64} className="size-[54%] rounded-[22%]" />
       </motion.span>
       <motion.span
-        className="absolute inset-0 grid place-items-center rounded-full bg-white shadow-[inset_0_0_0_3px_#f1f0f5,inset_0_0_0_4px_rgb(76_39_163/0.08)]"
+        className="absolute inset-0 grid place-items-center rounded-full bg-white shadow-[inset_0_0_0_3px_#f1f0f5,inset_0_0_0_4px_rgb(80_70_199/0.08)]"
         style={{ transform: `translateZ(${DEPTH / 2}px)`, opacity }}
       >
         <Image src={logo} alt="" width={64} height={64} className="size-[54%] rounded-[22%]" />
@@ -523,16 +523,16 @@ const SIGN_W = 224;
 function StatusSign({ step }: { step: number }) {
   return (
     <div className="relative" style={{ width: SIGN_W, transform: `skewY(${SIGN_SKEW}deg)` }}>
-      <span className="absolute top-full left-7 h-7 w-1 bg-[#7653dd]" />
-      <span className="absolute top-full right-7 h-7 w-1 bg-[#7653dd]" />
-      <div className="relative overflow-hidden rounded-lg bg-[#17132e] px-3 pt-2.5 pb-2 shadow-[0_14px_26px_-12px_rgb(40_20_90/0.6)] ring-2 ring-[#7653dd]">
+      <span className="absolute top-full left-7 h-7 w-1 bg-[#6b61d5]" />
+      <span className="absolute top-full right-7 h-7 w-1 bg-[#6b61d5]" />
+      <div className="relative overflow-hidden rounded-lg bg-[#161530] px-3 pt-2.5 pb-2 shadow-[0_14px_26px_-12px_rgb(34_32_68/0.6)] ring-2 ring-[#6b61d5]">
         {/* The board's dots. */}
         <span className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/0.07)_1px,transparent_1.2px)] [background-size:4px_4px]" />
         <div className="relative h-9 overflow-hidden">
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
               key={step}
-              className="flex h-full items-center font-mono text-[12px] leading-[1.25] font-semibold tracking-wide text-[#e9e2ff] uppercase [text-shadow:0_0_10px_rgb(167_139_250/0.9)]"
+              className="flex h-full items-center font-mono text-[12px] leading-[1.25] font-semibold tracking-wide text-[#e7e5fc] uppercase [text-shadow:0_0_10px_rgb(151_141_230/0.9)]"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "-100%", transition: { duration: 0.2, ease: "easeIn" } }}
@@ -548,7 +548,7 @@ function StatusSign({ step }: { step: number }) {
               key={text}
               className={cn(
                 "size-1.5 rounded-full transition-colors duration-300",
-                i === step ? "bg-[#c4b5fd] shadow-[0_0_8px_rgb(196_181_253/0.95)]" : "bg-white/15",
+                i === step ? "bg-[#bbb3f1] shadow-[0_0_8px_rgb(187_179_241/0.95)]" : "bg-white/15",
               )}
             />
           ))}

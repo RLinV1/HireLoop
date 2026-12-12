@@ -41,15 +41,17 @@ export function HomeFrame({
     >
       {installedToast}
 
-      <header className="flex justify-end">
-        {/* Find Jobs sat beside it until KAN-261: the sidebar's Jobs row and
-            the Excellent Matches tile already lead there. */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-heading text-ink">Job search overview</h2>
         <RangeSwitch />
       </header>
 
-      {/* The numbers, in a grid of their own: four across, with Activity
-          the full width under them. */}
-      <div className="grid grid-cols-2 gap-4 @4xl/main:grid-cols-4">{tiles}</div>
+      <section
+        aria-label="Job search statistics"
+        className="bg-brand-tint border-rail-border rounded-card [&>*]:border-rail-border [&>*:nth-child(-n+2)]:max-@4xl/main:border-b [&>*:nth-child(even)]:max-@4xl/main:border-l grid grid-cols-2 overflow-hidden border @4xl/main:grid-cols-4 @4xl/main:[&>*+*]:border-l"
+      >
+        {tiles}
+      </section>
 
       {topMatches}
       {activity}

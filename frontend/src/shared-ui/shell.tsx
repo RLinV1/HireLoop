@@ -28,8 +28,10 @@ import { UserIcon } from "./icons.tsx";
 
 /** The rail's provider (RailSidebarProvider): white, the window's height, so
  *  only the page scrolls, with the rail's 88px as --sidebar-width. */
-export const SHELL_FRAME = "bg-panel h-svh";
-export const SHELL_FRAME_STYLE = { "--sidebar-width": "5.5rem" } as CSSProperties;
+export const SHELL_FRAME = "bg-panel h-svh lg:[--seeker-rail-width:11.5rem]";
+export const SHELL_FRAME_STYLE = {
+  "--sidebar-width": "var(--seeker-rail-width, 5.5rem)",
+} as CSSProperties;
 /** The bar and the page, beside the rail. */
 export const SHELL_COLUMN = "flex min-w-0 flex-1 flex-col";
 /** The page under the bar, the one scrolling element (SidebarInset's <main>). */

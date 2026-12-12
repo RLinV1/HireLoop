@@ -94,7 +94,7 @@ export default function DisplayPage() {
       >
         <Row
           name='<StatTile on="page" href Icon tone>'
-          role="Home's four numbers: a raised tile on the page ground, the whole tile a link"
+          role="A raised tile on the page ground, the whole tile a link"
         >
           {/* 224px each, so the chip shows: it hides below 10.5rem of tile. */}
           <div className="flex flex-wrap gap-4 *:w-56">
@@ -114,6 +114,30 @@ export default function DisplayPage() {
               note="Not applied to yet"
             />
           </div>
+        </Row>
+        <Row
+          name='<StatTile on="summary" href>'
+          role="Home's four numbers: cells of one tinted band, figure first in brand ink, each cell a link"
+        >
+          <section
+            aria-label="Summary specimen"
+            className="bg-brand-tint border-rail-border rounded-card [&>*]:border-rail-border grid w-full grid-cols-2 overflow-hidden border [&>*+*]:border-l"
+          >
+            <StatTile
+              on="summary"
+              href="/design-kit/display"
+              label="Excellent Matches"
+              value={14}
+              delta={{ value: 3, period: "last week", upIsGood: true }}
+            />
+            <StatTile
+              on="summary"
+              href="/design-kit/display"
+              label="Saved"
+              value={6}
+              note="Not applied to yet"
+            />
+          </section>
         </Row>
         <Row
           name='<StatTile on="card">'
@@ -169,7 +193,7 @@ export default function DisplayPage() {
 
       <Group
         title="Overview"
-        note="The company Overview opens on plain tiles and one violet hero, so the numbers and the next step are the first places to look."
+        note="The company Overview opens on plain tiles and one indigo hero, so the numbers and the next step are the first places to look."
       >
         <Row name="<StatTile plain>" role="The company Overview's headline row">
           <div className="grid w-full max-w-md grid-cols-2 gap-6">
@@ -189,7 +213,7 @@ export default function DisplayPage() {
         >
           <StepsDialogSpecimen />
         </Row>
-        <Row name="<HeroArcs>" role="The corner arcs on the company Overview's violet hero">
+        <Row name="<HeroArcs>" role="The corner arcs on the company Overview's indigo hero">
           <div className="from-brand to-brand-active text-on-brand rounded-shell relative h-28 w-full max-w-sm overflow-hidden bg-linear-to-br p-5">
             <HeroArcs />
             <p className="text-caption relative text-white/85 uppercase">Next Up</p>

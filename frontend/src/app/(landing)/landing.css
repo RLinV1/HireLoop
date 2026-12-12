@@ -95,7 +95,7 @@
  * ran together.
  */
 .slop-word {
-  background: linear-gradient(90deg, #e0218a, #6d3bf5 33%, #0a84d6 66%, #e0218a) 0 0 / 6em 100%;
+  background: linear-gradient(90deg, #e0218a, #5b52e0 33%, #0a84d6 66%, #e0218a) 0 0 / 6em 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

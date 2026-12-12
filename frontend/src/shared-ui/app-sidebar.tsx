@@ -277,8 +277,8 @@ export type SidebarNavGroup = { label?: string; items: SidebarNavItem[] };
  * full-width bar, offset by the bar's height. See "WHY IT IS OFFSET".
  */
 // The rail's edge is the control edge, as the top bar's rule is (2026-11-03).
-const RAIL = "group-data-[side=left]:border-border-surface [&>[data-slot=sidebar-inner]]:bg-panel";
-const RAIL_GROUP = "px-2 py-2";
+const RAIL = "group-data-[side=left]:border-nav [&>[data-slot=sidebar-inner]]:bg-nav";
+const RAIL_GROUP = "px-2 py-2 lg:px-3";
 const RAIL_BUTTON =
   "h-16 flex-col justify-center gap-1 px-1 py-1 text-center text-note leading-3.5 font-medium [&_svg]:size-6 " +
   // A name too long for one line wraps to a second under the icon: shadcn
@@ -292,7 +292,8 @@ const RAIL_BUTTON =
   // outline (KAN-365) drew a 2px line that read heavy beside the 12px
   // names (2026-10-27). About 1.7px for Phosphor's 256 grid (16 + 2) and
   // the custom glyphs' 24 grid alike.
-  "[&_svg[viewBox='0_0_256_256']]:[stroke-width:2] [&_svg[viewBox='0_0_24_24']]:[stroke-width:1.7]";
+  "[&_svg[viewBox='0_0_256_256']]:[stroke-width:2] [&_svg[viewBox='0_0_24_24']]:[stroke-width:1.7] " +
+  "text-nav-ink hover:text-white focus-visible:ring-nav-focus lg:h-10 lg:flex-row lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:[&_svg]:size-4";
 const RAIL_SHEET_GROUP = "px-4 py-2";
 // 44px on a touch screen (KAN-557), 40px with a mouse. The rows touch, so
 // the row grows rather than its hit area; GlideMenu's --row follows.
@@ -376,7 +377,12 @@ export function AppSidebar({
     >
       {/* The sheet keeps shadcn's lavender, so on a phone the seeker panel
           paints its own white to match the shell it opens over. */}
-      <div className={cn("flex size-full min-h-0 flex-col", rail && "bg-panel")}>
+      <div
+        className={cn(
+          "flex size-full min-h-0 flex-col",
+          rail && (tiles ? "bg-nav text-nav-ink" : "bg-panel"),
+        )}
+      >
         {isMobile && (
           <SidebarHeader className="border-rail-border h-16 shrink-0 flex-row items-center gap-3 border-b px-4 sm:px-8">
             <SidebarTrigger
@@ -446,7 +452,16 @@ export function AppSidebar({
 function RailBrand({ href, LinkAs }: { href: string; LinkAs: ElementType }) {
   return (
     <RailBrandCell>
-      <RailMark href={href} LinkAs={LinkAs} />
+      <LinkAs
+        href={href}
+        aria-label="HireLoop Home"
+        className="focus-visible:ring-nav-focus rounded-control flex items-center gap-2 focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <span className="bg-brand rounded-control grid size-8 place-items-center">
+          <Logo size="mark" decorative className="h-5 [&>g]:text-white" />
+        </span>
+        <Logo size="wordmark" decorative className="hidden h-5 lg:block [&>path]:text-white" />
+      </LinkAs>
     </RailBrandCell>
   );
 }
@@ -487,7 +502,7 @@ export function RailFootTile({ className, ...props }: ComponentProps<typeof Side
         {...props}
         className={cn(
           RAIL_BUTTON,
-          "hover:bg-rail-hover data-popup-open:bg-rail-hover active:bg-rail-hover cursor-pointer",
+          "hover:bg-nav-hover data-popup-open:bg-nav-hover active:bg-nav-hover cursor-pointer",
           className,
         )}
       />
@@ -498,7 +513,7 @@ export function RailFootTile({ className, ...props }: ComponentProps<typeof Side
 /** The rail's top cell: 64px, the top bar's height, with nothing ruled under it. */
 function RailBrandCell({ children }: { children: ReactNode }) {
   return (
-    <SidebarHeader className="h-16 shrink-0 flex-row items-center justify-center p-0">
+    <SidebarHeader className="h-16 shrink-0 flex-row items-center justify-center p-0 lg:justify-start lg:px-5">
       {children}
     </SidebarHeader>
   );
@@ -567,7 +582,7 @@ function GlideMenu({
         // on touch, RAIL_SHEET_BUTTON), and
         // MENU_BUTTON's 36px open and shadcn's 32px square collapsed.
         look === "tile"
-          ? "[--row:4rem]"
+          ? "[--row:4rem] lg:[--row:2.5rem]"
           : look === "sheet"
             ? "[--row:2.5rem] pointer-coarse:[--row:2.75rem]"
             : "[--row:2.25rem] group-data-[collapsible=icon]:[--row:2rem]",
@@ -578,9 +593,14 @@ function GlideMenu({
         index={hover?.index ?? lastHover}
         visible={hover !== null}
         glide={hover?.glide ?? false}
-        className="bg-rail-hover"
+        className={look === "tile" ? "bg-nav-hover" : "bg-rail-hover"}
       />
-      <Highlight index={lit} visible={lit >= 0} glide={false} className="bg-rail-selected" />
+      <Highlight
+        index={lit}
+        visible={lit >= 0}
+        glide={false}
+        className={look === "tile" ? "bg-nav-current" : "bg-rail-selected"}
+      />
       <SidebarMenu className={cn(MENU, "relative")}>
         {items.map((item, i) => (
           <NavRow
@@ -675,7 +695,11 @@ function NavRow({
         // Closes the phone sheet on the way out; a no-op on the desktop panel.
         onClick={() => setOpenMobile(false)}
         {...focusProps}
-        className={cn(size, ROW, lit && CURRENT_ITEM)}
+        className={cn(
+          size,
+          ROW,
+          lit && (tile ? "hover:text-white data-active:text-white" : CURRENT_ITEM),
+        )}
       >
         {item.badge ? (
           <span className="relative inline-flex">

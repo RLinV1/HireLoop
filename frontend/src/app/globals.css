@@ -10,7 +10,7 @@
  * The landing page's colour scale (app/(landing)/, the page at /). The page
  * came from the team's marketing site, whose components are written against
  * a numbered blue scale (brand-50 to brand-950). This is the same scale in
- * HireLoop's violet, so those components keep their exact classes and only the
+ * HireLoop's indigo, so those components keep their exact classes and only the
  * colour changes. Steps the app already has point at its tokens; 300, 400,
  * 500, 900 and 950 are new steps on the same hue. App screens never use
  * these, and they have no /design-kit row.
@@ -22,14 +22,14 @@
   --color-landing-brand-50: var(--color-rail);
   --color-landing-brand-100: var(--color-brand-tint);
   --color-landing-brand-200: var(--color-brand-pale);
-  --color-landing-brand-300: #c2adf7;
-  --color-landing-brand-400: #a084ee;
-  --color-landing-brand-500: #8460e3;
+  --color-landing-brand-300: #bbb3f1;
+  --color-landing-brand-400: #978de6;
+  --color-landing-brand-500: #6b61d5;
   --color-landing-brand-600: var(--color-brand);
   --color-landing-brand-700: var(--color-brand-hover);
   --color-landing-brand-800: var(--color-brand-active);
-  --color-landing-brand-900: #3a1e7c;
-  --color-landing-brand-950: #22114b;
+  --color-landing-brand-900: #2b246a;
+  --color-landing-brand-950: #222044;
 }
 
 /* Scout opening and closing beside a seeker page ((seeker)/layout.tsx,
