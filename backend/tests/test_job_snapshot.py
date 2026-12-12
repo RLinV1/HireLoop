@@ -4,6 +4,7 @@ board read found again, but never before the cycle has read a board twice.
 Plus the workflow's feed check (app/scripts/check_feed.py). Against real
 Postgres (backend/CLAUDE.md, Tests)."""
 
+import gzip
 import json
 from pathlib import Path
 
@@ -123,3 +124,13 @@ def test_check_feed_refuses_a_broken_or_shrunken_feed(tmp_path) -> None:
     bad = tmp_path / "bad.json"
     bad.write_text('[{"title": 1}]')
     assert "schemas/jobs.py" in check(bad, old, allow_drop=False)
+
+
+def test_a_gzipped_snapshot_reads_like_the_json(tmp_path) -> None:
+    plain = _feed(tmp_path, "https://a.test/1")
+    zipped = gzip.compress(plain.read_bytes())
+    rows, _ = load("https://example.test/feed.json.gz", plain, download=lambda url: zipped)
+    assert [r.apply_url for r in rows] == ["https://a.test/1"]
+    old = tmp_path / "old.json.gz"
+    old.write_bytes(gzip.compress(json.dumps([_row(f"https://a.test/{i}") for i in range(4)]).encode()))
+    assert "under half" in check(plain, old, allow_drop=False)

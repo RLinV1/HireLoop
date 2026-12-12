@@ -46,3 +46,15 @@ postings". This reverses the 2026-12-10 rule "no GitHub Actions job".
 - Repo size grows by each snapshot's diff (about 6 MB file, compressed deltas).
   If that ever matters, move the snapshot to its own branch and point
   `JOBS_SNAPSHOT_URL` at it.
+
+## Later the same day: snapshot moved off `main`
+
+Raymond: "why is the refresh job not working". The first run (21:12 UTC)
+actually succeeded and merged #91, but #91 put an 88 MB feed (18,604 roles)
+on `main`, and its bot pull request's OpenSpec and Versions runs showed as
+failed (no jobs: the branch was already deleted on merge). Fix (branch
+`fix/job-snapshot-data-branch`): publish `feed.json.gz` (19 MB) as a
+one-commit, force-pushed `job-postings` branch; no pull request, no checks,
+nothing on `main`. `main`'s `backend/data/feed.json` is back to the 6 MB copy.
+`JOBS_SNAPSHOT_URL` now points at the branch. After merge, run the workflow by
+hand once and check that `job-postings` exists.

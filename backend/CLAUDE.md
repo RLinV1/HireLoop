@@ -404,10 +404,10 @@ access (a TLS-intercepting proxy whose CA the image lacks) every board logs
 a warning naming `EXTRA_CA_FILE`. `selfhost/api.Dockerfile` adds that CA to the
 image's trust store at build, so the running `jobs` and `api` containers trust it.
 
-**The snapshot seeds an empty stack** (`app/scraper/snapshot.py`). The repo's
-`data/feed.json` is refreshed every 6 hours by the Scrape jobs workflow
-(`../scraper/CLAUDE.md`, The snapshot workflow), which runs
-`app.scripts.check_feed` on it first. Before its first round, `job_refresh`
+**The snapshot seeds an empty stack** (`app/scraper/snapshot.py`). The Scrape
+jobs workflow publishes `feed.json.gz` on the `job-postings` branch every 6
+hours (`../scraper/CLAUDE.md`, The snapshot workflow), after
+`app.scripts.check_feed`; `parse_feed` reads it gzipped or plain. Before its first round, `job_refresh`
 imports it when the database holds no scraped board job: the newest copy from
 `JOBS_SNAPSHOT_URL` (GitHub), else the image's. `JOBS_SNAPSHOT=0` turns it off.
 Seeded rows are plain board jobs (source NULL), imported with
