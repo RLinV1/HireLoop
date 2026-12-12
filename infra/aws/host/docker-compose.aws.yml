@@ -1,0 +1,92 @@
+# The AWS host's changes to the self-hosted stack (infra/aws/host/README.md).
+# Used on top of the normal stack, from the repo root:
+#
+#   docker compose -f selfhost/docker-compose.yml -f infra/aws/host/docker-compose.aws.yml ...
+#
+# deploy.sh sets the variables below; the rest come from selfhost/.env.
+#
+#   - migrate, api, jobs and web run the images CI pushed to ECR, tagged with
+#     the commit SHA, instead of building on the instance.
+#   - `edge` (Caddy) is the only service open to the internet: ports 80 and
+#     443, with Let's Encrypt certificates for the three public hostnames.
+#     Everything else stays on 127.0.0.1 (Mailpit, Postgres, the API's and the
+#     web app's own ports).
+#   - The API refuses Claude Code's loopback sign-in redirects, since it is
+#     reachable from the internet (docs/claude-mcp.md).
+#
+# Paths: with several -f files, Compose resolves every relative path against
+# the FIRST file's folder (selfhost/), not this file's. Docker's docs say so
+# ("Merge Compose files", Merging rules and Limitations), hence
+# ../infra/aws/host/Caddyfile below.
+#
+# Needs Docker Compose 2.24.4 or newer (!reset 2.24.0, !override 2.24.4).
+
+services:
+  migrate:
+    image: ${HIRELOOP_ECR_API:?set by infra/aws/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/aws/host/deploy.sh}
+    build: !reset null
+    pull_policy: missing
+
+  api:
+    image: ${HIRELOOP_ECR_API:?set by infra/aws/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/aws/host/deploy.sh}
+    build: !reset null
+    pull_policy: missing
+    environment:
+      CONNECTOR_LOOPBACK_REDIRECTS: "false"
+
+  jobs:
+    image: ${HIRELOOP_ECR_API:?set by infra/aws/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/aws/host/deploy.sh}
+    build: !reset null
+    pull_policy: missing
+
+  web:
+    image: ${HIRELOOP_ECR_WEB:?set by infra/aws/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/aws/host/deploy.sh}
+    build: !reset null
+    pull_policy: missing
+    # Loopback only, whatever WEB_BIND says in .env: the internet reaches the
+    # web app through `edge`.
+    ports: !override
+      - 127.0.0.1:${WEB_HOST_PORT:-3000}:3000
+
+  mailpit:
+    # Loopback only (read it over an SSM port forward: README.md).
+    ports: !override
+      - 127.0.0.1:8025:8025
+
+  # HTTPS for the three public hostnames, from SITE_URL, API_PUBLIC_URL and
+  # SUPABASE_PUBLIC_URL in selfhost/.env (deploy.sh derives the hosts).
+  edge:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      supabase:
+        condition: service_healthy
+    environment:
+      HIRELOOP_SITE_HOST: ${HIRELOOP_SITE_HOST:?set by infra/aws/host/deploy.sh}
+      HIRELOOP_API_HOST: ${HIRELOOP_API_HOST:?set by infra/aws/host/deploy.sh}
+      HIRELOOP_SUPABASE_HOST: ${HIRELOOP_SUPABASE_HOST:?set by infra/aws/host/deploy.sh}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Relative to selfhost/ (see Paths above).
+      - ../infra/aws/host/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+
+volumes:
+  # Caddy's certificates and ACME account. Keep it: losing it means asking
+  # Let's Encrypt again, which rate-limits repeated requests.
+  caddy_data:
+  caddy_config:
