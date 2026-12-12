@@ -17,7 +17,9 @@ const VIDEO_HTML = [
 ].join("");
 
 /**
- * "See HireLoop work": the narrated demo, under the hero. Made by
+ * "See HireLoop work": the narrated demo, on its own page at /demo (demo/page.tsx),
+ * linked from the footer's Product column. It sat under the home page's hero
+ * until the user moved it to a page of its own (2026-12-12). Made by
  * `extension/test/browser/demo.mjs` on a real local stack (resume reading,
  * the Jobs page, the ATS score, Tailor and a cover letter on a local model,
  * the extension filling an application and stopping before Submit) and
@@ -26,13 +28,13 @@ const VIDEO_HTML = [
  * muted, looping, with its captions burned in, so it reads without sound.
  * A plain file the app serves itself: nothing loads from another host.
  */
-export function DemoVideo() {
+export function DemoVideo({ heading: Heading = "h2" }: { heading?: "h1" | "h2" }) {
   return (
     <section aria-labelledby="demo-video-title" className="py-14 sm:py-20">
       <div className={cn(CONTAINER, "text-center")}>
-        <h2 id="demo-video-title" className={cn(TYPE.chapter, "text-ink")}>
+        <Heading id="demo-video-title" className={cn(TYPE.chapter, "text-ink")}>
           See HireLoop work
-        </h2>
+        </Heading>
         <p className={cn(TYPE.lead, "text-ink-muted mx-auto mt-4 max-w-2xl")}>
           A minute and a half on a real install: read a resume, score it for a job, tailor it, write
           a cover letter, then let the extension fill an application and stop before Submit.

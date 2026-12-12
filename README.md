@@ -18,7 +18,7 @@ A narrated, 90-second run on a local install with a local model: resume
 reading, the Jobs page, the ATS score, Tailor My Resume, a cover letter, and
 the extension filling a real Quora posting on Ashby for a made-up test
 applicant and stopping before Submit. It
-has captions, and it plays muted on the app's home page. How it is made:
+has captions, and it plays muted on the app's See HireLoop work page (`/demo`). How it is made:
 [frontend/docs/demo-video.md](frontend/docs/demo-video.md).
 
 ## Quick start

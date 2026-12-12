@@ -1,7 +1,8 @@
-# The landing page's demo video
+# The demo video
 
-The home page's "See HireLoop work" section (`src/app/(landing)/demo-video.tsx`)
-plays `public/demo/hireloop-demo.mp4` muted and looping, captions burned in, with `public/demo/hireloop-demo-poster.jpg`
+The "See HireLoop work" page at `/demo` (`src/app/(landing)/demo/page.tsx`,
+linked on its own at the bottom of the footer; it left the home page on
+2026-12-12) shows `src/app/(landing)/demo-video.tsx`, which plays `public/demo/hireloop-demo.mp4` muted and looping, captions burned in, with `public/demo/hireloop-demo-poster.jpg`
 as its poster. Both are files the app serves itself; nothing loads from
 another host.
 
