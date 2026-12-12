@@ -58,3 +58,10 @@ one-commit, force-pushed `job-postings` branch; no pull request, no checks,
 nothing on `main`. `main`'s `backend/data/feed.json` is back to the 6 MB copy.
 `JOBS_SNAPSHOT_URL` now points at the branch. After merge, run the workflow by
 hand once and check that `job-postings` exists.
+
+## Size cap (branch `feat/snapshot-size-cap`)
+
+Raymond asked for a measure that truncates the oldest jobs if the compressed
+file gets too big for GitHub. `trim_feed.py` runs before the publish step and
+keeps the newest postings that fit 40 MB gzipped (now 19 MB). Tried on the real
+feed with a 10 MB limit: kept 9,092 of 18,604, 9.85 MB.

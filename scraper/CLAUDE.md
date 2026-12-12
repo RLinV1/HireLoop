@@ -340,6 +340,11 @@ Actions and publishes its `feed.json`, gzipped, as `feed.json.gz` on the
   no history, needs no pull request (`main`'s ruleset requires one; other
   branches have none), starts no workflow (a push with the workflow's token
   never does) and is never released. Gzipped it is 19 MB.
+- **The snapshot has a size cap** (`backend/app/scripts/trim_feed.py`, 40 MB
+  gzipped; GitHub warns at 50 MB and refuses 100 MB). Over it, the oldest
+  postings go first: the feed is written newest first, so the cut is a prefix.
+  Postings with no date sort last and go before any dated one. The cap only
+  trims the snapshot; each stack's own scrape is not limited.
 - `backend/data/feed.json` on `main` is the image's fallback copy (1,096
   postings, 2026-12-11); refresh it by hand only if it must change.
 - The lists (`lists.py`) are not in the snapshot; each stack reads them.
