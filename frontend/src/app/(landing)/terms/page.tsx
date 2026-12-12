@@ -4,47 +4,91 @@ import Link from "next/link";
 import { LegalPage } from "../legal-page";
 
 export const metadata: Metadata = {
-  title: "Terms",
-  description: "The terms for using this HireLoop instance.",
+  title: "Terms of Service",
+  description: "The terms for using HireLoop, free self-hosted software.",
 };
 
 /**
- * A short, generic notice for a self-hosted instance. The operator of the
- * server should edit this page to add their own rules and a contact address.
+ * The terms of a self-hosted HireLoop. HireLoop has no company and no hosted
+ * service behind it: whoever runs the server is the operator, and may add
+ * their own rules here. Change `LEGAL_UPDATED` in `../legal-page.tsx` with
+ * every edit.
  */
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms">
+    <LegalPage title="Terms of Service">
       <p>
-        This HireLoop instance is run by its operator, the person or team who installed it on their
-        own server. By using it you agree to the rules the operator sets and to these terms.
+        HireLoop is free, open-source software for your own job search. You run it on your own
+        computer or server. There is no HireLoop company, no hosted HireLoop and no paid plan. The
+        person who installed this copy, the <strong>operator</strong>, runs it and may add their own
+        rules. If you installed it yourself, that is you.
       </p>
 
-      <h2>Use Of The Service</h2>
+      <h2>The License</h2>
       <p>
-        Use this instance to manage your own job search. Do not give false information to
-        employers, do not break the law, and do not try to disrupt the server or other people&apos;s
-        use of it. The operator may suspend or delete accounts that do.
+        HireLoop is released under the MIT license. You may use, copy, change and share it, as long
+        as the license and copyright notices stay with it. HireLoop is built on the MIT-licensed
+        code of WorkIt, and WorkIt&apos;s copyright notice stays in HireLoop&apos;s license.
+        HireLoop is not made, run or endorsed by WorkIt.
+      </p>
+
+      <h2>Using HireLoop</h2>
+      <ul>
+        <li>Use it for your own job search, and give employers true information.</li>
+        <li>
+          Follow the rules of each hiring system and company job board you apply through. You are
+          the applicant; HireLoop only helps you fill in the forms.
+        </li>
+        <li>Do not break the law, and do not try to disrupt the server or other users.</li>
+      </ul>
+      <p>The operator may suspend or delete accounts that break these rules.</p>
+
+      <h2>Auto-Apply And The Extension</h2>
+      <p>
+        The Chrome extension fills application forms from your saved data. It never presses Submit
+        or Create Account and never solves a CAPTCHA or an email code: you do that yourself, after
+        you review the form. You are responsible for every application you send.
+      </p>
+
+      <h2>AI Suggestions</h2>
+      <p>
+        AI features (tailoring, cover letters, answers, the ATS score) can be wrong. HireLoop checks
+        that a tailored resume adds no facts you did not give it, but read everything before you
+        send it. The AI runs on a local Ollama model or on your own Claude app, never on a HireLoop
+        service.
       </p>
 
       <h2>Your Content</h2>
       <p>
-        You own what you upload. You are responsible for the accuracy of the resumes, answers and
-        applications you send. Review everything the app or the extension fills in before you
-        submit it.
+        You own what you put into HireLoop. It is stored on the operator&apos;s server, as the{" "}
+        <Link href="/privacy">Privacy Policy</Link> explains. Keep your own copies of anything
+        important.
+      </p>
+
+      <h2>Other Services</h2>
+      <p>
+        Gmail, Claude, Ollama&apos;s models, and the job boards and hiring systems HireLoop reads
+        each have their own terms. Your use of them is between you and them.
+      </p>
+
+      <h2>If You Run HireLoop For Others</h2>
+      <p>
+        If you let other people use your server, you are the operator of their data. You are
+        responsible for keeping the server secure, for backups, and for the laws where you and they
+        live. Edit these pages to add your own rules and a way to reach you.
       </p>
 
       <h2>No Warranty</h2>
       <p>
-        HireLoop is open-source software provided as is, without warranty, under the MIT license.
-        The operator and the authors are not liable for missed or rejected applications, or for
-        lost data. Keep your own copies of anything important.
+        HireLoop is provided as is, without any warranty, as the MIT license says. The authors and
+        the operator are not liable for missed or rejected applications, lost data, or anything else
+        that comes from using it.
       </p>
 
-      <h2>Privacy And Contact</h2>
+      <h2>Changes</h2>
       <p>
-        See the <Link href="/privacy">Privacy Notice</Link> for how data is handled. Questions go to
-        the operator of this instance.
+        These terms change with HireLoop releases. The date at the top shows the last change.
+        Questions go to the operator of this server.
       </p>
     </LegalPage>
   );
