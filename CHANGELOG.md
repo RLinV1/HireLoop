@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.2.4](https://github.com/RLinV1/HireLoop/compare/v0.2.3...v0.2.4) (2026-12-12)
+
+
+### Fixes
+
+* **selfhost:** commit the empty default CA file ([#50](https://github.com/RLinV1/HireLoop/issues/50)) ([9535dc2](https://github.com/RLinV1/HireLoop/commit/9535dc2e1b4b77091f7e52238e7e4bd3adce557c))
+
 ## [0.2.3](https://github.com/RLinV1/HireLoop/compare/v0.2.2...v0.2.3) (2026-12-12)
 
 
