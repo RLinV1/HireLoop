@@ -25,7 +25,7 @@ import type { FeedFilters } from "@/app/(seeker)/jobs/filter-query";
  *
  * Availability (KAN-369), Citizenship and Visa Status and Security
  * Clearance left onboarding on 2026-11-16: few forms need them before the
- * first application, and Application Info asks them with the rest of the
+ * first application, and My Profile asks them with the rest of the
  * Application answers.
  */
 /*

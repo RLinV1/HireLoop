@@ -29,6 +29,7 @@ import { linkText, phoneText, safeHref, siteName, webLink } from "@/lib/profile-
 import { GitHubGlyph, LinkedInGlyph, OtherLinkGlyph, WebsiteGlyph } from "./icons";
 import { getProfilePage } from "@/lib/profile-page-actions";
 import { SEEKER_GUTTER } from "../gutter";
+import { InfoDiscardBar, InfoUnsaved } from "../auto-apply/info/unsaved";
 import { useProfileCache } from "../profile-cache";
 import { Missing } from "@/components/ui/missing";
 
@@ -58,15 +59,23 @@ import { Missing } from "@/components/ui/missing";
  *                   place
  *   Job Prefs and   what the student is looking for and their skills
  *   Top Skills      (`extras`, ./profile-facts.tsx)
+ *   Answers         Work Authorization, Application Answers and Voluntary
+ *                   Self-Identification (closed until Show), the standard
+ *                   questions every application asks, each an open form
+ *                   with Save (`answers`, ./profile-answers.tsx)
  *   More of you     a card each for Resumes, Experiences and Application
  *                   Info, each a link to where that part is kept
  *                   (./more-of-you.tsx)
  *
- * WHAT IS NOT HERE, AND WHERE IT WENT. The work authorization and
- * self-identification answers, Application Answers, the Transcript and
- * Writing Samples moved to Application Info (/auto-apply/info, KAN-550):
- * only the autofiller and the student's Claude read them, and they made this
- * page a long form the student scrolled past to find their own name. The
+ * THE APPLICATION ANSWERS CAME BACK (2026-12-12). KAN-550 had moved the
+ * work authorization and self-identification answers and Application
+ * Answers to Auto Apply's Application Info; the user asked to edit them
+ * here, as facts about themselves. They sit under the cards an employer
+ * sees, so the page still opens on the name and links.
+ *
+ * WHAT IS NOT HERE, AND WHERE IT WENT. The Answer Bank, the Transcript and
+ * Writing Samples stay in Application Info (/auto-apply/info): only auto
+ * apply uses them. The
  * Resume card moved to the Resumes view on 2026-10-18, and Application
  * Settings (an Autofill switch that saved nothing) went the same day. Resume
  * facts are edited in the experience bank (/experiences), never here
@@ -79,7 +88,17 @@ import { Missing } from "@/components/ui/missing";
  * read, `LoadFailed` with Try Again (KAN-819); it was an amber banner that
  * said to refresh the page.
  */
-export function ProfileScreen({ school, extras }: { school: ReactNode; extras: ReactNode }) {
+export function ProfileScreen({
+  school,
+  extras,
+  answers,
+}: {
+  school: ReactNode;
+  extras: ReactNode;
+  /** Work Authorization, Application Answers and Self-Identification
+   *  (./profile-answers.tsx), streamed in from the server. */
+  answers: ReactNode;
+}) {
   // The last visit's data, if any, read once. A return visit renders it at
   // once, and the effects below refetch in the background.
   const cache = useProfileCache();
@@ -224,6 +243,13 @@ export function ProfileScreen({ school, extras }: { school: ReactNode; extras: R
             <ContactSkeleton />
           )}
           {extras}
+          {/* The answer cards are open forms with Save, so a way out of the
+              page with an unsaved edit asks first, as Application Info and
+              Settings do (../auto-apply/info/unsaved.tsx). */}
+          <InfoUnsaved root="/profile">
+            {answers}
+            <InfoDiscardBar />
+          </InfoUnsaved>
           <MoreOfYou />
         </div>
       </div>

@@ -107,7 +107,9 @@ Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page
 
 ### Application Info (`/auto-apply/info/<part>`)
 
-Everything auto apply fills that is not on a resume. It works as Settings does: a side menu (`components/side-nav.tsx`) beside one part at a time. Parts are Work Authorization, Self-Identification, Application Answers, Answer Bank and Files & Sign-Up (`info/sections.ts`).
+What only auto apply uses. It works as Settings does: a side menu (`components/side-nav.tsx`) beside one part at a time. Parts are Answer Bank and Files (`info/sections.ts`).
+
+- Work Authorization, Self-Identification and Application Answers moved to My Profile on 2026-12-12. Their old addresses (`/auto-apply/info/work-authorization` and the rest) forward to each card on `/profile`.
 
 - Each card is an open form with Settings' **Save row** under it. Save is off until something changes. Discard puts the saved answers back. Nothing saves on a pick, since these answers go into real applications.
 - Self-Identification stays closed until Show.
@@ -119,8 +121,9 @@ Everything auto apply fills that is not on a resume. It works as Settings does: 
 The user as an employer would see them. White cards on the grey ground, two columns from `@4xl/main`.
 
 - Left: the identity card (96px photo, name, headline, Edit Profile, which links to Settings' Personal Details, then home location and school facts).
-- Right: Contact & Links, **Job Preferences** and **Top Skills** side by side where they fit, then three whole-card link cards: Resumes, Experiences, Application Info. The cards show no counts, to avoid an API read on every visit.
-- The page is a server page around a client screen. The school row and the two cards stream in under their own `<Suspense>`, so the identity card never waits for them.
+- Right: Contact & Links, **Job Preferences** and **Top Skills** side by side where they fit, then the application answer cards, then three whole-card link cards: Resumes, Experiences, Application Info. The link cards show no counts, to avoid an API read on every visit.
+- **Application answers** (`profile/answer-cards.tsx`): Work Authorization, Application Answers (address, links, how you heard, availability and the rest) and Voluntary Self-Identification. Each is an open form with Settings' Save row; nothing saves on a pick. Self-Identification stays closed until Show. Leaving the page with an unsaved edit asks "Discard Your Changes?" (`auto-apply/info/unsaved.tsx`, with `root="/profile"`). The extension reads the same answers through the API, so nothing changed for it.
+- The page is a server page around a client screen. The school row, the two cards and the answer cards stream in under their own `<Suspense>`, so the identity card never waits for them.
 - Job Preferences shows what onboarding saved and Settings edits: roles, job type, workplace, experience, locations, start and pay. A row shows only when set.
 
 ## Experiences (`/experiences`)
@@ -200,7 +203,7 @@ A wizard of one-question pages, outside both shells. A 50/50 screen: the questio
 - Every page has an address, `?step=<slug>`. A progress bar and the buttons sit in the footer. Dropdowns never run under the footer.
 - **The preferences are the Jobs page's filters**, so what onboarding saves is what the Jobs page opens on.
 - **Resume step**: asks "Do you have a resume?" first. An upload is scanned whole and the reading is drawn as the Experiences page draws a bank. The user confirms the reading before it saves (ADR 0005). On a built resume the editor's walkthrough opens.
-- The voluntary self-identification is not asked here. It lives in Application Info.
+- The voluntary self-identification is not asked here. It lives on My Profile.
 - The last page's **Find Jobs** saves the answers, then opens `/jobs`.
 
 ## Auth screens

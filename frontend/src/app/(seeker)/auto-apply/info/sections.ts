@@ -93,11 +93,14 @@ export const INFO_ROOT = "/auto-apply/info";
  * over an empty screen, which Settings hides in a modal and a full page
  * does not. Their old addresses (`TRANSCRIPT`...) forward here
  * (`MOVED_PARTS`).
+ *
+ * WORK AUTHORIZATION, SELF-IDENTIFICATION AND APPLICATION ANSWERS LEFT FOR MY
+ * PROFILE (2026-12-12): the user edits those facts about themselves there
+ * ((seeker)/profile/answer-cards.tsx). Their addresses forward to each
+ * card on /profile (`MOVED_PARTS`). Their entries stay in `INFO_SECTIONS`,
+ * since the cards keep their glyphs (./card-head.tsx).
  */
 export const INFO_PARTS = [
-  { key: "work-authorization", label: "Work Authorization", Icon: StampIcon },
-  { key: "self-identification", label: "Self-Identification", Icon: UserFocusIcon },
-  { key: "application-answers", label: "Application Answers", Icon: ChatCenteredTextIcon },
   // W11: the one-off answers every later form takes, a list the student edits one answer at a time.
   { key: "answer-bank", label: "Answer Bank", Icon: NotebookIcon },
   { key: "files", label: "Files", Icon: FolderSimpleIcon },
@@ -117,8 +120,12 @@ export function partOf(pathname: string): InfoPartKey | null {
   return infoPart(pathname.slice(INFO_ROOT.length + 1).split("/")[0])?.key ?? null;
 }
 
-/** Where a card that was a page of its own until 2026-11-24 is now. */
+/** Where a card that was a page of its own here is now. */
 export const MOVED_PARTS: Record<string, string> = {
+  // Facts about the user, edited on My Profile since 2026-12-12.
+  "work-authorization": "/profile#section-work-authorization",
+  "self-identification": "/profile#section-self-identification",
+  "application-answers": "/profile#section-application-answers",
   transcript: `${partHref("files")}#section-transcript`,
   "writing-samples": `${partHref("files")}#writing-samples`,
   // Workday Sign-Up's old address: the Password Manager took its place.
@@ -132,6 +139,6 @@ export const MOVED_PARTS: Record<string, string> = {
  *  Autofiller opens `/auto-apply/info#writing-samples`. */
 export function hashHref(hash: string): string {
   const card = INFO_SECTIONS.find((section) => section.hash === hash);
-  if (!card) return partHref("work-authorization");
+  if (!card) return partHref(INFO_PARTS[0].key);
   return MOVED_PARTS[card.key] ?? partHref(card.key as InfoPartKey);
 }

@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { TabLinks, type TabLink } from "@/components/ui/tabs";
 import { useAppMode } from "@/components/workit-app";
 
-import { INFO_ROOT, partHref } from "./info/sections";
+import { INFO_PARTS, INFO_ROOT, partHref } from "./info/sections";
 
 const ANSWERS = "/auto-apply/answers";
 const DESKTOP = "/auto-apply/desktop";
@@ -45,7 +45,7 @@ function tabs(inApp: boolean): TabLink[] {
   const info: TabLink = {
     value: "info",
     label: "Application Info",
-    href: partHref("work-authorization"),
+    href: partHref(INFO_PARTS[0].key),
   };
   if (inApp) return [queue, info];
   return [queue, info, { value: "desktop", label: "Desktop App", href: DESKTOP }];

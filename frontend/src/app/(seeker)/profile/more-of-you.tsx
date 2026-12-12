@@ -19,7 +19,7 @@ const PLACES = [
   {
     href: "/auto-apply/info",
     title: "Application Info",
-    line: "Work authorization, screening answers, your transcript and writing samples.",
+    line: "Your answer bank for written questions, your transcript and writing samples.",
     Icon: NotepadIcon,
   },
 ];

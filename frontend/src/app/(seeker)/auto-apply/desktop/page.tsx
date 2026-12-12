@@ -15,7 +15,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { EXTENSION_INSTALL_URL } from "@/lib/autofill-extension";
 import { getAppMode } from "@/lib/workit-app-server";
 
-import { partHref } from "../info/sections";
+import { INFO_PARTS, partHref } from "../info/sections";
 import { AppWindowScene, EssayScene, FillingScene, QuestionScene, SubmitScene } from "./graphics";
 
 export const metadata: Metadata = {
@@ -111,7 +111,7 @@ const MOMENTS: { title: string; body: string; scene: ReactNode }[] = [
  * Application Info, the section's other website tab.
  */
 export default async function AutoApplyDesktopPage() {
-  if (await getAppMode()) redirect(partHref("work-authorization"));
+  if (await getAppMode()) redirect(partHref(INFO_PARTS[0].key));
   return (
     <div className="flex flex-col gap-4">
       <Card

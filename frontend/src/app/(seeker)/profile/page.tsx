@@ -10,6 +10,7 @@ import {
   SchoolLine,
   SchoolLineSkeleton,
 } from "./profile-facts";
+import { ProfileAnswers, ProfileAnswersSkeleton } from "./profile-answers";
 import { ProfileScreen } from "./profile-screen";
 
 export const metadata: Metadata = {
@@ -22,9 +23,10 @@ export const metadata: Metadata = {
  * A server page since KAN-550, so the parts read on the server (the school
  * line, Job Preferences and Top Skills, ./profile-facts.tsx) stream into the
  * client screen, each in its own <Suspense>, while the screen's own read
- * fills the identity card and Contact & Links. Both reads start here, before
- * anything waits, and the experience bank is read once for both parts that
- * use it. It was a client page with a layout.tsx only to carry the tab
+ * fills the identity card and Contact & Links. The application answer cards
+ * (./profile-answers.tsx) stream in the same way. Every read starts here,
+ * before anything waits, and the experience bank is read once for every part
+ * that uses it. It was a client page with a layout.tsx only to carry the tab
  * title, which this page now exports itself.
  */
 export default function ProfilePage() {
@@ -40,6 +42,11 @@ export default function ProfilePage() {
       extras={
         <Suspense fallback={<ProfileExtrasSkeleton />}>
           <ProfileExtras bank={bank} preferences={preferences} />
+        </Suspense>
+      }
+      answers={
+        <Suspense fallback={<ProfileAnswersSkeleton />}>
+          <ProfileAnswers bank={bank} />
         </Suspense>
       }
     />

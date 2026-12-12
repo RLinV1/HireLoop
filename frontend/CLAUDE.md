@@ -330,9 +330,15 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **The upload screens say a reading takes a few seconds** ("Reading your
   resume…") while the API reads with AI first and the parser behind it
   (ADR 0006).
-- **My Profile is what an employer sees. Application Info is what the
-  extension reads.** A new fact only application forms ask goes in Application
-  Info (`(seeker)/auto-apply/info/`), not on My Profile. The
+- **My Profile holds the facts about the user; Application Info holds what
+  only auto apply uses.** The standard answers every application asks (Work
+  Authorization, Application Answers, Voluntary Self-Identification) are
+  edited on My Profile (`(seeker)/profile/answer-cards.tsx`), under the cards
+  an employer sees, because the user looks for them there (2026-12-12). The
+  Answer Bank, Transcript and Writing Samples stay in Application Info
+  (`(seeker)/auto-apply/info/`). Their old addresses forward
+  (`MOVED_PARTS` in `info/sections.ts`): never delete a forward, since
+  bookmarks and older extension copies still open them. The
   self-identification card stays closed while reading (`concealed`).
 - **Never render an unsafe URL or raw HTML from the API.** Links go through
   `safeHref`; there is no `dangerouslySetInnerHTML` outside vetted spots.

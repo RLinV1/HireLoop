@@ -30,11 +30,11 @@ import {
 import { saveAutofillAnswers } from "@/lib/autofill-answers-actions";
 import { schoolYear, type SchoolYear } from "@/lib/school-year";
 
-import { FACT_LABEL, FACT_VALUE, FIELD_GRID, GROUP_HEADING } from "../../profile/field-styles";
-import { useUnsavedChanges } from "../../settings/unsaved-changes";
-import { AnsweredCount } from "./answered-count";
-import { INFO_CARD, InfoCardHead } from "./card-head";
-import { SaveRow } from "./save-row";
+import { FACT_LABEL, FACT_VALUE, FIELD_GRID, GROUP_HEADING } from "./field-styles";
+import { useUnsavedChanges } from "../settings/unsaved-changes";
+import { AnsweredCount } from "../auto-apply/info/answered-count";
+import { INFO_CARD, InfoCardHead } from "../auto-apply/info/card-head";
+import { SaveRow } from "../auto-apply/info/save-row";
 
 /** The bank as the form shows it: English stands in Languages until the
  *  student says otherwise. */
@@ -157,7 +157,7 @@ export function ApplicationAnswers({
       padding="none"
       id="section-application-answers"
       aria-labelledby="application-answers"
-      // Read by the leave guard (./unsaved.tsx).
+      // Read by the leave guard (../auto-apply/info/unsaved.tsx).
       data-unsaved={isChanged || undefined}
       className={INFO_CARD}
     >
