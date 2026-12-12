@@ -134,3 +134,18 @@ def test_a_gzipped_snapshot_reads_like_the_json(tmp_path) -> None:
     old = tmp_path / "old.json.gz"
     old.write_bytes(gzip.compress(json.dumps([_row(f"https://a.test/{i}") for i in range(4)]).encode()))
     assert "under half" in check(plain, old, allow_drop=False)
+
+
+def test_trim_cuts_the_oldest_postings_to_fit(tmp_path) -> None:
+    from app.scripts.trim_feed import _gz_size, trim
+
+    # Newest first, as the scraper writes it; each description is distinct so it compresses badly.
+    rows = [{**_row(f"https://a.test/{i}"), "description": f"{i:05d} " + "x7k2q" * 300 + str(i * 7919)}
+            for i in range(400)]
+    limit = _gz_size(rows) // 2
+    kept = trim(rows, limit)
+    assert 0 < len(kept) < len(rows)
+    assert kept == rows[: len(kept)]  # a prefix: the oldest went
+    assert _gz_size(kept) <= limit
+    assert trim(rows, _gz_size(rows) + 1) == rows
+    assert trim(rows, 1) == rows[:1] or trim(rows, 1) == []
