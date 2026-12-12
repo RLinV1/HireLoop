@@ -329,6 +329,11 @@ company job boards. Without it, every board shows `unread: robots.txt` in
 counts as "disallowed". If Tectonic's downloads are blocked, set
 `TECTONIC_BUILD=skip`: everything works except rendering resume PDFs.
 
+Unset, `EXTRA_CA_FILE` points at the empty `selfhost/no-extra-ca.pem`. That
+file is committed on purpose (an exception to the `*.pem` rule in
+`.gitignore`); without it the build fails with "failed to stat
+selfhost/no-extra-ca.pem".
+
 ## The browser extension
 
 The extension is built and loaded by hand, not by Compose. See

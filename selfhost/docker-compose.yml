@@ -413,7 +413,8 @@ volumes:
 
 # Optional CA bundle for builds behind a TLS-intercepting proxy
 # (EXTRA_CA_FILE in .env). Unset, it is the empty no-extra-ca.pem beside
-# this file (not /dev/null, which Windows lacks) and then unused.
+# this file (not /dev/null, which Windows lacks) and then unused. It is
+# committed despite .gitignore's *.pem rule; a clone without it cannot build.
 secrets:
   extra_ca:
     file: ${EXTRA_CA_FILE:-./no-extra-ca.pem}
