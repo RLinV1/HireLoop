@@ -46,7 +46,8 @@ the upsert, location resolution and role tagging.
 GitHub Actions, checks the feed (`app.scripts.check_feed`: it must parse, and
 it must keep at least half the postings), and publishes it gzipped as
 `feed.json.gz` on the repo's `job-postings` branch, one commit replaced each
-run (the full feed is about 90 MB of JSON, too big for `main`). The scraper's
+run (the full feed is about 90 MB of JSON, too big for `main`). A file over
+40 MB gzipped is cut first (`app.scripts.trim_feed`): the oldest postings go. The scraper's
 memory (`jobs.json`) lives in the Actions cache. Before its first round, an
 empty stack's `jobs` service imports the newest snapshot (downloaded from that
 branch, else the older `backend/data/feed.json` bundled in the image), so a fresh install's Jobs page is full within a minute

@@ -114,6 +114,12 @@ jobs:
           ALLOW_DROP: ${{ inputs.allow_drop && '1' || '0' }}
         run: uv run --frozen python -m app.scripts.check_feed ../scraper/feed.json "$RUNNER_TEMP/last.json.gz"
 
+      # GitHub warns at 50 MB a file and refuses 100 MB. Over 40 MB gzipped
+      # (19 MB at 18,604 postings), the oldest postings are cut.
+      - name: Trim to the size limit
+        working-directory: backend
+        run: uv run --frozen python -m app.scripts.trim_feed ../scraper/feed.json 40 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Publish to the job-postings branch
         run: |
           COUNT=$(jq length scraper/feed.json)
