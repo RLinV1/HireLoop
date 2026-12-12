@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.6.0](https://github.com/RLinV1/HireLoop/compare/v0.5.0...v0.6.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** fill from the starred or chosen resume ([#59](https://github.com/RLinV1/HireLoop/issues/59)) ([4032f7e](https://github.com/RLinV1/HireLoop/commit/4032f7ed3ab7db3e1d6b309efd979f4bc29c1d77))
+
 ## [0.5.0](https://github.com/RLinV1/HireLoop/compare/v0.4.0...v0.5.0) (2026-12-12)
 
 
