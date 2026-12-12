@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.4.0](https://github.com/RLinV1/HireLoop/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **jobs:** show company logos from the stack ([#55](https://github.com/RLinV1/HireLoop/issues/55)) ([bf1b18d](https://github.com/RLinV1/HireLoop/commit/bf1b18daa6a0fdc00cd87121f7b83c5cb0fa8faf))
+
 ## [0.3.0](https://github.com/RLinV1/HireLoop/compare/v0.2.4...v0.3.0) (2026-12-12)
 
 
