@@ -260,14 +260,19 @@ Routes (`backend/app/routers/site_accounts.py`):
   (`test/fixtures/workday-apply.html`): the sandbox that builds HireLoop
   can't reach Workday sites. Run `npm run test:workday-live` on your own
   computer to check a real one (below). On Workday, "How did you hear about
-  us", "Phone Device Type", "previously worked here" and the terms box are
+  us" gets your saved answer when Workday's search has it (on Adobe's
+  Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
+  "Phone Device Type", "previously worked here" and the terms box are
   left for you. A date the helper can't place is left too; a
   self-identification form's signature date gets today's date, marked to
   check. Skills are searched one by one (at most 15) and only an exact match
   is picked. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
-- Dates split into month, day and year boxes outside Workday are left for you.
+- Dates split into month, day and year boxes outside Workday are left for
+  you, except an education end date: "End date month" and "End date year"
+  under an Education heading (Greenhouse) get your graduation month and year.
+  The same words under a job are left alone.
 - Auto-track sees only a tab you filled (there is no always-on content
   script). A submit that loads a page on another site (another origin) can't
   be read, since Chrome takes back `activeTab` there; use **Track this
@@ -345,7 +350,8 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   `test/fixtures/`. The fixtures are hand-written forms in the style of each
   hiring system, plus harder ones: React with react-select, a six-step
   Workday form, a page with nested shadow DOM and delayed sections, and
-  frames.
+  frames. `greenhouse-react.test.js` bundles the React Greenhouse copy with
+  esbuild and fills it in jsdom, so it runs without a browser.
 - `test:browser` (`test/browser/run.mjs`) loads the unpacked extension in
   Chromium against a stand-in API and fills the fixtures. Use Chromium or
   Chrome for Testing: branded Chrome no longer loads unpacked extensions from

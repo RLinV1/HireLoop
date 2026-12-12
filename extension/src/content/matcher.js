@@ -29,6 +29,12 @@
 
   const DATE_PART = /^(month|day|year|mm|dd|yy|yyyy)$/;
 
+  // Greenhouse's education block asks "End date month" and "End date year"
+  // as two lists; the same words under Employment are a past job's.
+  const END_PART = /^(end|graduation|completion) (date )?(month|year)$/;
+  const EDUCATION = /\b(education|school|university|college|degree)\b/;
+  const LIST_KINDS = ["select", "combobox", "listbox"];
+
   // autocomplete tokens (HTML spec) that name a fact outright.
   const AUTOCOMPLETE = {
     "given-name": "first_name",
@@ -195,6 +201,15 @@
     // lives in a heading this field doesn't carry, and an id such as
     // "startDate" is as often a past job's start as the applicant's.
     if (DATE_PART.test(h.primary)) return { key: null, via: "date-part" };
+    const part = END_PART.exec(h.primary);
+    if (part) {
+      if (!EDUCATION.test(norm(d.section || ""))) return { key: null, via: "date-part" };
+      // A year goes in a list or a box (live Greenhouse asks it in a number
+      // box); a month only in a list, since a box's format is unknown.
+      if (part[3] === "year" && (LIST_KINDS.includes(d.kind) || d.kind === "number" || d.kind === "text")) return { key: "graduation_year", via: "section" };
+      if (part[3] === "month" && LIST_KINDS.includes(d.kind)) return { key: "graduation_month", via: "section" };
+      return { key: null, via: "date-part" };
+    }
 
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request

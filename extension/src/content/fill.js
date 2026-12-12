@@ -260,7 +260,7 @@
     const el = d.el;
     const facts = ctx.facts || {};
     const searchable = d.kind === "combobox" && el.tagName === "INPUT";
-    const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && key !== "graduation" && typeof value === "string" ? value : "";
+    const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && !/^graduation/.test(key) && typeof value === "string" ? value : "";
     const close = () => fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
     const pick = async (found) => {
       const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts);

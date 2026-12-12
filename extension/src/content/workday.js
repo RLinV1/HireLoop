@@ -145,9 +145,15 @@
     const real = (list) => list.filter((o) => o.getAttribute("data-automation-id") !== "promptNoItems");
     let found = real(await until(ctx, () => { const f = promptOptions(input); return f.length ? f : null; }, 500) || []);
     let index = found.length ? options.choose(key, value, found.map((o) => ({ label: promptOptionText(o) })), facts) : -1;
-    if (index < 0 && searchEnter(input)) {
-      found = real(await until(ctx, () => { const f = promptOptions(input); return f.length ? f : null; }, 4000) || []);
-      index = found.length ? options.choose(key, value, found.map((o) => ({ label: promptOptionText(o) })), facts) : -1;
+    if (index < 0) {
+      // The list on screen before Enter is stale until the search answers:
+      // wait for a new one (Adobe keeps its categories up while you type).
+      const stale = new Set(found);
+      if (searchEnter(input)) {
+        const fresh = await until(ctx, () => { const f = promptOptions(input); return f.some((o) => !stale.has(o)) ? f : null; }, 4000);
+        found = real(fresh || promptOptions(input));
+        index = found.length ? options.choose(key, value, found.map((o) => ({ label: promptOptionText(o) })), facts) : -1;
+      }
     }
     for (let depth = 0; depth < 3 && index >= 0; depth++) {
       const chosen = found[index];
