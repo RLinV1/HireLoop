@@ -5,24 +5,18 @@ Revises: a7c3e9f1b250, b8d2f6a4c913
 Create Date: 2026-12-12 00:13:44.514855
 
 """
-from typing import Sequence, Union
-
-from alembic import op
-import sqlalchemy as sa
-
+from collections.abc import Sequence
 
 # revision identifiers, used by Alembic.
 revision: str = '5e92876f1097'
-down_revision: Union[str, Sequence[str], None] = ('a7c3e9f1b250', 'b8d2f6a4c913')
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = ('a7c3e9f1b250', 'b8d2f6a4c913')
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     """Upgrade schema."""
-    pass
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    pass
