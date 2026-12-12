@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "HireLoop: Job Application Autofill",
   "short_name": "HireLoop",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Fills job applications from your own self-hosted HireLoop server. You review every field and press Submit yourself.",
   "minimum_chrome_version": "116",
   "action": {
