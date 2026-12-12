@@ -91,7 +91,16 @@ await popup.click("#sign-in-form button[type=submit]");
 await popup.waitForSelector("#ready:not([hidden])", { timeout: 15000 });
 
 const page = await context.newPage();
-const recording = process.env.RECORD ? await screencast(context, page, `${work}/frames`) : null;
+// With RECORD the page narrows and the side panel (`popup`) stands beside it,
+// as in a real Chrome window; both are recorded and joined side by side.
+let recording = null;
+let panelRecording = null;
+if (process.env.RECORD) {
+  await page.setViewportSize({ width: 1020, height: 900 });
+  await popup.setViewportSize({ width: 420, height: 900 });
+  recording = await screencast(context, page, `${work}/frames`);
+  panelRecording = await screencast(context, popup, `${work}/panel-frames`, { t0: recording.t0, maxWidth: 840 });
+}
 page.on("pageerror", (e) => console.log(`  [pageerror] ${e.message}`));
 await page.goto(target, { waitUntil: "domcontentloaded", timeout: 60000 });
 await page.waitForTimeout(Number(process.env.WAIT || 6000));
@@ -132,7 +141,16 @@ console.log(`# blocked outgoing requests: ${blocked.length}`);
 for (const b of blocked) console.log(`  ${b}`);
 console.log(`# allowed file uploads (ALLOW_UPLOAD): ${uploads.length}`);
 for (const u of uploads) console.log(`  ${u}`);
-const recorded = recording && (await recording.stop(process.env.RECORD));
+let recorded = null;
+if (recording) {
+  const { execFileSync } = await import("node:child_process");
+  const left = await recording.stop(`${work}/page.mp4`, { width: 1360, height: 1200 });
+  const right = await panelRecording.stop(`${work}/panel.mp4`, { width: 560, height: 1200 });
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", left, "-i", right, "-filter_complex",
+    "[1:v]drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill[r];[0:v][r]hstack=inputs=2:shortest=1,format=yuv420p[v]",
+    "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "16", process.env.RECORD]);
+  recorded = process.env.RECORD;
+}
 await popup.close();
 await context.close();
 if (recorded) console.log(`# video: ${recorded}`);

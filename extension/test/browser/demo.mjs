@@ -41,6 +41,10 @@ const RESUME = path.join(repo, "backend/data/reading_set_personas/08_new_grad.pd
 const PAGE_PORT = 18920;
 const PAGES = `http://127.0.0.1:${PAGE_PORT}`;
 const SIZE = { width: 1440, height: 900 };
+// While the extension works, the page narrows and Chrome's side panel stands
+// beside it, as in a real window: both are recorded and put side by side.
+const NARROW = { width: 1020, height: 900 };
+const PANEL = { width: SIZE.width - NARROW.width, height: SIZE.height };
 
 const USER = {
   first: "Daniel",
@@ -389,15 +393,27 @@ await step("extension: sign in", async () => {
 
 /** Presses Fill for the demo tab, as the shortcut does, and waits for the panel. */
 const sidebar = await context.newPage();
+await sidebar.setViewportSize(PANEL);
 await sidebar.goto(popupUrl);
+const sideRecording = await screencast(context, sidebar, path.join(work, "side-frames"), { t0: started, maxWidth: PANEL.width * 2 });
 await page.bringToFront();
+/** When the side panel is on screen: [from, to] in recording time. */
+const panelShown = [];
+async function showPanel(on) {
+  await page.setViewportSize(on ? NARROW : SIZE);
+  if (on) panelShown.push([now(), null]);
+  else if (panelShown.length) panelShown[panelShown.length - 1][1] = now();
+}
 async function fillPage() {
   const tab = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
   await fillAndReview(worker, sidebar, tab);
 }
 
 await step("extension: fill an application", async () => {
-  await offCamera(() => go(`${PAGES}/demo-application.html`, { settle: 600 }));
+  await offCamera(async () => {
+    await showPanel(true);
+    await go(`${PAGES}/demo-application.html`, { settle: 600 });
+  });
   const act = (async () => {
     await page.waitForTimeout(2600);
     await fillPage();
@@ -430,6 +446,7 @@ await step("extension: create account", async () => {
   await snap("create-account");
   if (pages.posts.length) throw new Error("the form was submitted");
 });
+await offCamera(() => showPanel(false));
 
 await step("end card", async () => {
   await offCamera(() => go("/", { settle: 1500 }));
@@ -439,8 +456,13 @@ await step("end card", async () => {
 
 // ---------- the files ----------
 // The timeline first: a failed encode can then be redone by hand.
-fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken }, null, 2));
-const recorded = await recording.stop(path.join(OUT, "hireloop-demo-raw.mp4"));
+fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken, panelShown }, null, 2));
+const pageRaw = await recording.stop(path.join(OUT, "hireloop-demo-page.mp4"));
+const sideRaw = await sideRecording.stop(path.join(OUT, "hireloop-demo-panel.mp4"), {
+  width: Math.round((1920 * PANEL.width) / SIZE.width),
+  height: 1200,
+});
+const recorded = pageRaw && withPanel(pageRaw, sideRaw, path.join(OUT, "hireloop-demo-raw.mp4"));
 await context.close();
 pages.close();
 if (recorded) {
@@ -450,6 +472,20 @@ console.log(`\n${steps.filter((l) => l.startsWith("ok")).length} of ${steps.leng
 console.log(`# demo account: ${USER.email} / ${USER.password}`);
 fs.rmSync(work, { recursive: true, force: true });
 process.exit(steps.some((l) => l.startsWith("not ok")) ? 1 : 0);
+
+/**
+ * The page's recording with the side panel's laid over its right edge while
+ * the panel is shown (`panelShown`), as Chrome draws it beside the page.
+ */
+function withPanel(pageRaw, sideRaw, out) {
+  if (!sideRaw || !panelShown.length) return pageRaw;
+  const x = Math.round((1920 * NARROW.width) / SIZE.width);
+  const on = panelShown.map(([a, b]) => `between(t,${a / 1000},${(b ?? 1e9) / 1000})`).join("+");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", pageRaw, "-i", sideRaw, "-filter_complex",
+    `[1:v]drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill[s];[0:v][s]overlay=x=${x}:y=0:enable='${on}':eof_action=pass,format=yuv420p[v]`,
+    "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
+  return out;
+}
 
 /**
  * The MP4: the recording without the cut stretches, 1920 px wide, with each

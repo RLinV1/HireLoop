@@ -10,15 +10,18 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 /**
- * Starts recording `page`. Answers { t0, stop(out, { width }) }: t0 is the
- * Date.now() the recording's 0 ms stands for; stop writes `out` (an MP4,
- * `width` px wide, default 1920) and answers its path, or null with no frames.
+ * Starts recording `page`. Answers { t0, stop(out, { width, height }) }: t0
+ * is the Date.now() the recording's 0 ms stands for (pass `t0` to share one
+ * clock between two recordings); stop writes `out`, an MP4 of `width` x
+ * `height` (default 1920 x 1200; a smaller frame, such as a page made
+ * narrower for a while, sits top left on white), and answers its path, or
+ * null with no frames.
  */
-export async function screencast(context, page, dir, { maxWidth = 2880, maxHeight = 1800, quality = 92 } = {}) {
+export async function screencast(context, page, dir, { maxWidth = 2880, maxHeight = 1800, quality = 92, t0: start = Date.now() } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const cdp = await context.newCDPSession(page);
   const frames = [];
-  const t0 = Date.now();
+  const t0 = start;
   cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
     const file = path.join(dir, `${String(frames.length).padStart(6, "0")}.jpg`);
     fs.writeFileSync(file, Buffer.from(data, "base64"));
@@ -27,7 +30,7 @@ export async function screencast(context, page, dir, { maxWidth = 2880, maxHeigh
   });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality, maxWidth, maxHeight, everyNthFrame: 1 });
 
-  async function stop(out, { width = 1920 } = {}) {
+  async function stop(out, { width = 1920, height = 1200 } = {}) {
     await cdp.send("Page.stopScreencast").catch(() => {});
     const end = Date.now() - t0;
     if (!frames.length) return null;
@@ -43,7 +46,7 @@ export async function screencast(context, page, dir, { maxWidth = 2880, maxHeigh
     const list = path.join(dir, "frames.txt");
     fs.writeFileSync(list, lines.join("\n"));
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
-      "-vf", `scale=${width}:-2:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
+      "-vf", `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:0:0:white,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
     return out;
   }
   return { t0, stop };

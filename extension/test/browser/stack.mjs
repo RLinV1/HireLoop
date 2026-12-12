@@ -138,9 +138,23 @@ export async function seedApplicant(api, person = PERSON) {
   await api.call(`/applicants/${id}/autofill-answers`, { method: "PATCH", body: ANSWERS });
   for (const entry of ENTRIES) await api.call(`/applicants/${id}/bank/entries`, { method: "POST", body: entry, expect: 201 });
   for (const name of SKILLS) await api.call(`/applicants/${id}/bank/skills`, { method: "POST", body: { name }, expect: 201 });
+  // A resume header as a real one reads (full name, phone, place, links), so
+  // the contact details the fill takes from it are right, and enough
+  // experience that a job's ATS score isn't near zero on camera (live Ashby
+  // take, 2026-12-12: the phone came out as the email's digits, the score 10).
   const pdf = resumePdf([
-    `${person.first} ${person.last}`, person.email, "Software Engineering Intern, Globex Corporation, 2026 to present",
-    "B.S. Computer Science, Stony Brook University, expected 2027", "Skills: Python, PostgreSQL, TypeScript, Docker",
+    `${person.first} ${person.middle} ${person.last}`,
+    `${person.location} | ${person.phone} | ${person.email} | ${person.linkedin.replace("https://www.", "")}`,
+    "EXPERIENCE",
+    "Software Engineering Intern, Globex Corporation, May 2026 to present",
+    "Built REST APIs in Python and FastAPI over PostgreSQL, serving 2 million requests a day.",
+    "Wrote React and TypeScript features for the customer dashboard, with unit and end-to-end tests.",
+    "Moved CI to Docker and GitHub Actions; cut build time by 40 percent.",
+    "Teaching Assistant, Data Structures, Stony Brook University, 2025 to 2026",
+    "EDUCATION",
+    "B.S. Computer Science, Stony Brook University, expected May 2027, GPA 3.8",
+    "SKILLS",
+    "Python, Java, TypeScript, JavaScript, React, Node.js, SQL, PostgreSQL, Docker, AWS, Git, Linux, REST APIs",
   ]);
   const form = new FormData();
   form.append("file", new Blob([pdf], { type: "application/pdf" }), "Jordan_Rivera_Resume.pdf");
