@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
  * its own so two rows are told apart at a glance. `outline` is the exception,
  * an empty bordered square rather than a tint. The Applications board, grid
  * and list use it at sm, because there a tinted tile read as a stage colour
- * (violet is Applied, green is Offer), so their tiles stay neutral and the
+ * (indigo is Applied, green is Offer), so their tiles stay neutral and the
  * column or badge carries the stage; their detail panel uses it at md, beside
  * the role's 20px title. The company job page's header uses it at sm, and the
  * company profile's hero at xl, on a cover nobody has chosen yet.

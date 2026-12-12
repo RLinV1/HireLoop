@@ -11,8 +11,8 @@ import { cn } from "@/lib/cn";
  * It draws every stage from the start, because the rail is what tells a
  * recruiter how long this is going to take before they start typing. The three
  * states read differently at a glance: a finished step swaps its number for a
- * check, the current one is the violet disc and label, and an upcoming one is
- * an outlined disc. The rule leading into a step fills violet once that step is
+ * check, the current one is the indigo disc and label, and an upcoming one is
+ * an outlined disc. The rule leading into a step fills indigo once that step is
  * reached, so the filled part of the rail is the progress made.
  *
  * Nothing here is clickable. The footer's Back and Continue move between steps,
