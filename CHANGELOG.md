@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.5.0](https://github.com/RLinV1/HireLoop/compare/v0.4.0...v0.5.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** show the resume and its ATS score in the panel ([#57](https://github.com/RLinV1/HireLoop/issues/57)) ([f04e076](https://github.com/RLinV1/HireLoop/commit/f04e0766b67029143e434f335316cfbd22dd5aae))
+
 ## [0.4.0](https://github.com/RLinV1/HireLoop/compare/v0.3.0...v0.4.0) (2026-12-12)
 
 
