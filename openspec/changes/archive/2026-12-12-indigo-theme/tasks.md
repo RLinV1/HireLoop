@@ -4,6 +4,7 @@
 - [x] 1.2 Move `--color-advanced` to sky so it stays apart from the brand
 - [x] 1.3 Shift the landing art, the logo, the extension panel and popup, the store-asset script and the job alert email
 - [x] 1.4 Rebuild the favicon and the extension icons (`npm run favicon`)
+- [x] 1.5 Recolour the store art, the share card, the notifications image and the demo poster and video with a LUT of the same hue shift
 
 ## 2. Docs and checks
 

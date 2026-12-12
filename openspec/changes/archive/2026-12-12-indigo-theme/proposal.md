@@ -16,6 +16,8 @@ GitHub, so this change makes the indigo move from `main`.
   Chrome extension's side panel and review, the logo and app icon (favicon
   and extension icons rebuilt), the job alert email and the store-asset
   script.
+  The store art, share card, notifications image and demo poster and
+  video are recoloured in place with a 3D LUT of the same hue shift.
 - `--color-advanced` (the late "in flight" stage on the company side) moves
   from `#2f5fd6` to sky `#0369a1`, tint `#e0f2fe`: the old blue sat 13 OKLCH
   degrees from indigo and its tint all but matched `--color-brand-tint`.
@@ -33,5 +35,5 @@ None: a colour change with no behaviour change (`skip_specs: true`).
 
 `frontend/src/shared-ui/tokens.css`, `globals.css`, landing art, a few
 components' comments, `frontend/public/hireloop-*.svg`, the favicon,
-`extension/` CSS and icons, `backend/app/services/job_alerts.py` (inline
+`extension/` CSS, icons and store art, `frontend/public/` images and demo video, `backend/app/services/job_alerts.py` (inline
 email colours only). No API, schema or behaviour change.
