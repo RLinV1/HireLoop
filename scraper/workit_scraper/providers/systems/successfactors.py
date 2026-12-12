@@ -24,7 +24,7 @@ def successfactors(
     as the site chose (Grainger 35). No description: the posting's own page has
     it (`describe_successfactors`)."""
     rows: dict[str, tuple[str, str, str, str]] = {}
-    served, expected, ended = 0, None, False
+    served, expected = 0, None
     while expected is None or len(rows) < expected:
         url = listing_url("successfactors", token).replace("startrow=0", f"startrow={len(rows)}")
         if rows:
@@ -43,16 +43,24 @@ def successfactors(
         for row in page:
             rows.setdefault(row[0], row)
         if not page:
-            # Past the last posting. As on Oracle, the count can run over what the
-            # site serves. Every posting seen is whole even if pages overlapped:
-            # postings with one title can still swap places between pages
-            # (Sonepar: 938 of 938 read, some twice).
-            ended = True
+            # Past the last posting.
             break
         if len(rows) == previous_count:
             # Offsets use distinct rows; another request would repeat this URL.
             raise Incomplete(f"no new postings at offset {previous_count:,}")
-    if len(rows) != expected and (served != len(rows) or len(rows) > expected or not ended):
+    # Every posting counted and seen is whole even if pages overlapped: postings
+    # with one title can swap places between pages (Sonepar: 938 of 938 read, some
+    # twice). As on Oracle, the count can run a little over what the site serves,
+    # about 1 in 500. Further short, or no row at all under a count, is a site that
+    # stopped serving rows partway (25 of 938), and so is a short read whose pages
+    # overlapped: the overlap hid a posting.
+    short = len(rows) < expected
+    if (
+        len(rows) > expected
+        or (expected and not rows)
+        or len(rows) < expected - max(1, expected // 500)
+        or (short and served != len(rows))
+    ):
         raise Incomplete(f"read {len(rows):,} distinct postings of {expected:,}")
     return [
         Job(

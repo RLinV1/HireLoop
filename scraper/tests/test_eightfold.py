@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from workit_scraper import providers
-from workit_scraper.providers.model import BoardNotFound
+from workit_scraper.providers.model import BoardNotFound, Incomplete
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 
@@ -92,6 +92,67 @@ class TestEightfold:
         assert "start=2" in asked[1]
         # Pace called before the second page, not the first.
         assert len(paced) == 1
+
+    def serve_second_page(self, monkeypatch, second) -> None:
+        """A first page of two postings out of 3, then `second`: an answer, or an
+        exception to raise."""
+        full = fixture("eightfold-search.json")
+        first = {"status": "OK", "data": {"count": 3, "positions": full["data"]["positions"][:2]}}
+        answers = iter([first, second])
+
+        def answer(url: str) -> object:
+            reply = next(answers)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(providers.fetch, "_get_json", answer)
+        monkeypatch.setattr("workit_scraper.providers.systems.eightfold.EIGHTFOLD_PAGE", 2)
+
+    def test_a_404_on_a_later_page_is_incomplete(self, monkeypatch) -> None:
+        # Only the first request can say a board does not exist: as BoardNotFound,
+        # a later page's 404 would mark a live board missing and close its postings.
+        self.serve_second_page(monkeypatch, BoardNotFound("start=2"))
+        with pytest.raises(Incomplete):
+            providers.eightfold("testco/example.com", "Test Co")
+
+    def test_a_malformed_later_page_is_incomplete(self, monkeypatch) -> None:
+        self.serve_second_page(monkeypatch, {"status": "ERROR"})
+        with pytest.raises(Incomplete):
+            providers.eightfold("testco/example.com", "Test Co")
+
+    def test_apply_url_keeps_a_position_url_that_names_the_domain(self, monkeypatch) -> None:
+        # Its positionUrl already carries `?domain=`; a second `?` broke the link.
+        payload = fixture("eightfold-search.json")
+        monkeypatch.setattr(providers.fetch, "_get_json", lambda url: payload)
+        first = providers.eightfold("testco/example.com", "Test Co")[0]
+        assert first.apply_url == (
+            "https://testco.eightfold.ai/careers/job?domain=example.com&pid=10001"
+        )
+
+    @pytest.mark.parametrize(
+        ("position_url", "apply_url"),
+        [
+            (
+                "/careers/job/10001",
+                "https://testco.eightfold.ai/careers/job/10001?domain=example.com",
+            ),
+            (
+                "/careers/job?pid=10001",
+                "https://testco.eightfold.ai/careers/job?pid=10001&domain=example.com",
+            ),
+        ],
+    )
+    def test_apply_url_adds_the_domain_when_missing(
+        self, monkeypatch, position_url: str, apply_url: str
+    ) -> None:
+        payload = fixture("eightfold-search.json")
+        payload["data"]["positions"][0]["positionUrl"] = position_url
+        monkeypatch.setattr(providers.fetch, "_get_json", lambda url: payload)
+        first = providers.eightfold("testco/example.com", "Test Co")[0]
+        assert first.apply_url == apply_url
+        # The board is still found from the link.
+        assert providers.PROVIDERS["eightfold"].apply_link.search(first.apply_url)
 
     def test_empty_board_returns_no_jobs(self, monkeypatch) -> None:
         monkeypatch.setattr(

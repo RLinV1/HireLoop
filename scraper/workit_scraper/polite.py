@@ -11,6 +11,7 @@ minutes for files the run never needs.
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 import urllib.error
@@ -46,6 +47,70 @@ def _folds(origin: str) -> bool:
     return any(host.endswith(f".{domain}") for domain in FOLD_CASE)
 
 
+class _Rules(RobotFileParser):
+    """A robots.txt, with its Crawl-delay read as seconds, fractions kept.
+
+    urllib's parser takes a Crawl-delay of digits only, so "Crawl-delay: 1.5" read
+    as none and the origin was paced at `DEFAULT_DELAY_S`. The group is chosen as
+    urllib chooses it: the one naming our exact agent, else the first naming part
+    of our product token, else `*`. Only the chosen group's delay counts.
+    """
+
+    def parse(self, lines: Iterable[str]) -> None:
+        lines = list(lines)
+        self._delays = _crawl_delays(lines)
+        super().parse(lines)
+
+    def crawl_delay(self, useragent: str) -> float | None:
+        delays: dict[str, float | None] = getattr(self, "_delays", {})
+        name = useragent.lower()
+        if name in delays:
+            return delays[name]
+        token = name.split("/")[0]
+        for agent, seconds in delays.items():
+            if agent and agent != "*" and agent in token:
+                return seconds
+        if "*" in delays:
+            return delays["*"]
+        stated = super().crawl_delay(useragent)
+        return float(stated) if stated is not None else None
+
+
+def _crawl_delays(lines: Iterable[str]) -> dict[str, float | None]:
+    """Each user agent a robots.txt names, with its group's Crawl-delay in seconds
+    (None when the group states none, or no number). A group is its run of
+    User-agent lines and the rules after them, as urllib reads it; an agent named in
+    two groups keeps the first delay stated."""
+    delays: dict[str, float | None] = {}
+    agents: list[str] = []
+    in_rules = False
+    for line in lines:
+        field, colon, value = line.split("#", 1)[0].partition(":")
+        if not colon:
+            continue
+        field, value = field.strip().lower(), value.strip()
+        if field == "user-agent":
+            if in_rules:
+                agents, in_rules = [], False
+            agents.append(value.lower())
+            delays.setdefault(value.lower(), None)
+        elif agents and field in ("allow", "disallow", "crawl-delay", "request-rate"):
+            in_rules = True
+            seconds = _seconds(value) if field == "crawl-delay" else None
+            for agent in agents:
+                if delays[agent] is None:
+                    delays[agent] = seconds
+    return delays
+
+
+def _seconds(value: str) -> float | None:
+    try:
+        seconds = float(value)
+    except ValueError:
+        return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
+
+
 def _read_robots(origin: str) -> RobotFileParser | None:
     """The origin's rules, or None when it must be treated as disallowing us.
 
@@ -54,7 +119,7 @@ def _read_robots(origin: str) -> RobotFileParser | None:
     permission. Fetched through `web.get` rather than RobotFileParser.read(), because
     some hosts 403 the default urllib agent and a 403 here would read as "no rules".
     """
-    parser = RobotFileParser()
+    parser = _Rules()
     try:
         body = web.get(f"{origin}/robots.txt", timeout=15)
     except urllib.error.HTTPError as error:
