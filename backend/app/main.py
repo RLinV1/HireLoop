@@ -35,6 +35,7 @@ from app.routers.bank import router as bank_router
 from app.routers.built_resumes import router as built_resumes_router
 from app.routers.claude_requests import router as claude_requests_router
 from app.routers.company_jobs import router as company_jobs_router
+from app.routers.company_logos import router as company_logos_router
 from app.routers.connector import added_router as connector_added_router
 from app.routers.connector import router as connector_router
 from app.routers.cover_letters import router as cover_letters_router
@@ -133,6 +134,7 @@ async def extension_version(request: Request, call_next):
 
 app.include_router(auth_router)
 app.include_router(jobs_router)
+app.include_router(company_logos_router)
 app.include_router(applications_router)
 app.include_router(auto_apply_router)
 app.include_router(resume_router)

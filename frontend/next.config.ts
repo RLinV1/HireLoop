@@ -51,7 +51,8 @@ const nextConfig: NextConfig = {
     ];
   },
   // Company logos on the Jobs feed, as the scraper found them on each job board's
-  // page. The hosts below must match scraper/workit_scraper/logos.py's PATTERN
+  // page. A website's own icon comes from the stack (`/company-logos/<domain>`,
+  // same origin, src/lib/job-logo.ts), never from Google's favicon service. The hosts below must match scraper/workit_scraper/logos.py's PATTERN
   // hosts exactly. Object form, because a `*` in `new URL(...)` is not a
   // hostname wildcard.
   images: {
@@ -68,8 +69,6 @@ const nextConfig: NextConfig = {
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [
-      // Favicons for companies whose board has no logo but names their website.
-      { protocol: "https", hostname: "www.google.com", pathname: "/s2/favicons" },
       {
         protocol: "https",
         hostname: "*.cdn.greenhouse.io",

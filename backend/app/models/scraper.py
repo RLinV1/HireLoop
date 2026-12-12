@@ -67,6 +67,15 @@ class Scraper_Schedule(BaseModel):
     has_kept: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )
+    # The board page's logo and the company website it names (workit_scraper
+    # .logos.fetch), read once per board: logo_read_at is set once the page
+    # was read, with or without a logo, so it is never read again. A website's
+    # favicon is not kept here: the Jobs page draws it from company_logos.
+    logo_url: Mapped[str | None] = mapped_column(Text)
+    website: Mapped[str | None] = mapped_column(Text)
+    logo_read_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
 
 
 class Scraper_Task(Base):

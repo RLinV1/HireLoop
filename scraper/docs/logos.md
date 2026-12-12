@@ -17,8 +17,12 @@ live run then forgets every stored `null` and reads those boards once more
 (`store.reread_missing_logos`). Without it a new rule never reaches a board already
 read.
 
-With no uploaded logo (or an Ashby one under 64px, which blurs), the logo is the
-company website's favicon through Google's favicon service. The website must come
+With no uploaded logo (or an Ashby one under 64px, which blurs), the CLI's feed
+names the company website's favicon through Google's favicon service. The
+self-hosted stack never stores or loads that link: it keeps only the website's
+registered domain, and the API reads the site's own icon once and serves it from
+its database (`backend/app/services/company_logos.py`, `GET /company-logos/<domain>`).
+`COMPANY_LOGOS=0` turns off both the board page reads and the website reads. The website must come
 from the board: Ashby's `publicWebsite`, a Workable account's `url`, a Workday
 careers site's `homePageURL`, a Lever board's footer link, a Greenhouse board's logo
 link (`boardConfiguration.logo.href`), a Greenhouse or Lever board's job

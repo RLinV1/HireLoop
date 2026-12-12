@@ -367,16 +367,24 @@ at once (`backend/app/scraper/constants.py`).
 
 ## Logos
 
-Read once per board from its board page and kept in `jobs.json`.
+Read once per board from its board page and kept in `jobs.json` (the CLI) or on
+the board's `scraper_schedules` row (the stack's `jobs` service, through
+`backend/app/scraper/worker.py`, which calls `logos.fetch` for one board).
 **`Provider.logo_pattern` accepts only each hiring system's own image host, and
 those hosts must match `frontend/next.config.ts`'s `images.remotePatterns`
 exactly**: `next/image` throws on any other host, which fails the whole Jobs
 page. **Raise `logos.VERSION` with any new place to find a logo or website**, or
 boards already stored as having none never get it.
 
-The feed's `company_domain` is what the Jobs page draws the logo from, through
-Brandfetch when `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` is set (off by default: with
-it empty the card falls back to initials). It comes from
+The feed's `company_domain` is what the Jobs page draws a logo from when the
+board has no upload: the website's own icon, which the stack's API reads once
+and keeps (`backend/app/services/company_logos.py`), never Google's favicon
+service (the stack stores no favicon link; the web app skips old ones).
+Brandfetch is an optional extra, off unless `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`
+is set. **`logos.py` must import with no `checked_websites.csv` beside it**:
+the API installs this package into its virtualenv without the CSV, and the
+import raised `FileNotFoundError`; the API loads the repo's copy with
+`logos.load_checked`. It comes from
 `checked_websites.csv`, else the website the board named, else the favicon's
 site, cut to a registered domain, never a hiring vendor's. A row goes into
 `checked_websites.csv` only after its checks. Read `docs/logos.md` before
