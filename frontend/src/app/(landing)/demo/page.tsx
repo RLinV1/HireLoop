@@ -44,7 +44,7 @@ const SITES: Site[] = [
     status: "Checked on a live posting",
     tone: "live",
     detail:
-      "Name, email, phone, resume, degree, field of study, graduation date, LinkedIn and the voluntary questions (the Quora posting in the video). Its date calendar can stay open after the fill.",
+      "Name, email, phone, resume, degree, field of study, graduation date, LinkedIn and the voluntary questions. Its date calendar can stay open after the fill.",
   },
   {
     name: "Workday",
