@@ -330,3 +330,19 @@ async def test_refine_at_the_cap_says_so(student, database, monkeypatch):
     assert res.status_code == 200
     assert "Tailor runs" in res.json()["refine_note"]
     assert fake.prompts == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Jane Doe\njordan.rivera.1797067080756@example.com",
+        "Jane Doe\ngithub.com/jd/repo/commit/12345678901",
+    ],
+)
+def test_digits_inside_an_email_or_a_link_are_no_phone(text):
+    assert not ats_score.from_upload(text).has_phone
+
+
+def test_a_written_phone_still_counts():
+    assert ats_score.from_upload("Jane Doe\n(631) 555-0100").has_phone
+    assert ats_score.from_upload("Jane Doe\n+1 631.555.0100 | jane@example.com").has_phone

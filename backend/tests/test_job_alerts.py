@@ -273,3 +273,26 @@ def test_web_url_defaults_to_the_local_webapp(monkeypatch):
     from app.config import Settings
 
     assert Settings(_env_file=None).web_url == "http://localhost:3000"
+
+
+def test_a_posting_s_own_text_is_escaped_in_the_digest():
+    # Title, company and logo come from company job boards; markup in them
+    # must reach the email as text, never as HTML.
+    hostile = job("9", GH + "9", company="A&B <b>Co</b>", title='Engineer <a href="https://evil.example">Verify</a>')
+    hostile = hostile.model_copy(update={"logo_url": 'https://logo.example/x.png" onerror="alert(1)'})
+
+    row = job_alerts._job_row_html(hostile, "https://hireloop.example", None)
+
+    assert '<a href="https://evil.example">' not in row
+    assert "Engineer &lt;a href=&quot;https://evil.example&quot;&gt;Verify&lt;/a&gt;" in row
+    assert "A&amp;B &lt;b&gt;Co&lt;/b&gt;" in row
+    assert 'onerror="alert(1)' not in row
+
+
+def test_a_logo_that_is_not_https_falls_back_to_the_letter_tile():
+    plain = job("8", GH + "8", company="<i>x</i>").model_copy(update={"logo_url": "javascript:alert(1)"})
+
+    row = job_alerts._job_row_html(plain, "https://hireloop.example", None)
+
+    assert "javascript:" not in row
+    assert "&lt;</div>" in row
