@@ -142,7 +142,10 @@ async def _write_local(
         reading = await llm.complete_json(messages, LetterReading, identity=identity, max_tokens=4000)
     except ScoutUnavailable as exc:
         raise LetterError(502, AI.failure(exc)) from exc
-    text = letters.fill_placeholders(reading.letter.strip(), identity)
+    body = letters.letter_body(reading.letter)
+    if body and letters.word_count(body) < letters.SHORT:
+        body = await _longer(llm, messages, reading, body, identity)
+    text = letters.fill_placeholders(body, identity)
     if not text:
         need = "; ".join(m.strip() for m in reading.missing if m.strip())
         raise LetterError(502, "The AI could not write a letter from what your experience bank holds."
@@ -150,12 +153,26 @@ async def _write_local(
     await count_use(db, applicant_id, Feature.COVER_LETTER)
     row = Cover_Letter(
         id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(company, title), source="ollama",
-        job_id=job.id if job else None, company=company, title=title, page_url=page_url, text=text,
-        status="ready",
+        job_id=job.id if job else None, company=company, title=title, page_url=page_url,
+        text=letters.framed(text, identity, datetime.datetime.now(datetime.UTC).date(), company), status="ready",
     )
     db.add(row)
     await db.flush()
     return row
+
+
+async def _longer(llm: LLM, messages: list, first: LetterReading, body: str, identity) -> str:
+    """Ask once more when the body came out short, and keep the longer body.
+    A failed second ask keeps the first letter."""
+    again = [*messages, {"role": "assistant", "content": first.model_dump_json()},
+             {"role": "user", "content": letters.short_note(letters.word_count(body))}]
+    try:
+        second = await llm.complete_json(again, LetterReading, identity=identity, max_tokens=4000)
+    except ScoutUnavailable as exc:
+        logger.warning("The longer letter failed; keeping the short one: %s", exc)
+        return body
+    longer = letters.letter_body(second.letter)
+    return longer if letters.word_count(longer) > letters.word_count(body) else body
 
 
 async def _ask_claude(

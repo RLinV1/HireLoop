@@ -504,6 +504,9 @@ applications for them. The consent page is in the web app
   `updated_at` alone (`queries.clear_default`). PDF goes through the resume
   renderer's Tectonic and is a 501 without it. The model sees placeholders;
   `fill_placeholders` puts the user's own details back into the saved letter.
+  The local model writes only the body (300-400 words, `cover_letters.WORDS`,
+  asked once more under `SHORT`); `framed` adds the header, date, "Dear Hiring
+  Manager," and "Sincerely," with the name, so never ask the model for them.
 - **Ask Claude.** The extension hands a form's questions over through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
   on that row, and the panel reads them back.

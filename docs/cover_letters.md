@@ -14,7 +14,7 @@ file says what is built and what is planned. Code: `backend/app/routers/cover_le
   one of two sources:
   - the user's own Claude, through the connector, using the `cover-letter`
     question type's guide (`backend/app/auto_apply/type_guides/cover-letter.md`:
-    four short paragraphs, 200 to 260 words) and the answer checks;
+    four full paragraphs, 300 to 400 words) and the answer checks;
   - a letter the user pastes on the Written Answers page.
 - **The extension drafts too, but does not save.** `POST /autofill/draft` writes
   a draft for a written question from the configured model (Ollama or an API
@@ -98,6 +98,15 @@ The frontend and extension parts are built against the contract below.
 page_url, filename, has_file, is_default, edited, created_at, updated_at,
 job: {id, company, title, url, logo_url} | null}`. Routes are in the router's
 docstring (`backend/app/routers/cover_letters.py`).
+
+**A letter the local model writes is laid out like a career office's
+template** (`cover_letters.framed`): the user's name and contact line, the
+date, "Hiring Manager" and the company, "Dear Hiring Manager,", the body, then
+"Sincerely," and the name. The model writes only the body, 300 to 400 words in
+four full paragraphs (`cover_letters.WORDS`); a greeting or sign-off it writes
+anyway is taken off (`letter_body`). A body under 250 words (`SHORT`) is asked
+for once more, and the longer body is kept. Raymond asked for this on
+2026-12-12, when a 4B model's letter came out around 200 words with no sign-off.
 
 Two small limits of the first version: the `claude` writer ignores
 `base_letter_id` and `notes` (a Claude request carries only the posting), and
