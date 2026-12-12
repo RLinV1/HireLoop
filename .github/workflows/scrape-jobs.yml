@@ -1,20 +1,23 @@
 name: Scrape jobs
 
-# Refreshes the job postings snapshot the repo carries (backend/data/feed.json)
-# on a timer (Raymond, 2026-12-12). It runs the scraper CLI over boards.csv,
-# checks the feed, and lands it on main through a pull request this workflow
-# opens and merges itself (main takes changes only through pull requests).
+# Refreshes the job postings snapshot (Raymond, 2026-12-12). It runs the
+# scraper CLI over boards.csv, checks the feed, and publishes it gzipped as
+# feed.json.gz on the `job-postings` branch: one commit, force-pushed each run.
 #
+# - Not on main: a full feed is about 90 MB (19 MB gzipped). Committed to main
+#   every 6 hours it bloated every clone and image, neared GitHub's 100 MB file
+#   limit, and each data pull request ran (and failed) the PR checks once its
+#   branch was deleted. A one-commit branch keeps no history, opens no pull
+#   request and starts no workflow (a push with this workflow's token never
+#   does), so it is never released either.
 # - Every 6 hours, at minute 23. The scraper paces every host, honours
 #   robots.txt and rests quiet and unchanged boards, so a run reads only the
 #   boards that are due. Quiet boards are staggered over 3-hour slots
 #   (scheduling.QUIET_EVERY 3); a 6-hour run lands on slots 0, 2, 1, 0, ... so
 #   every quiet board is still read about once a day.
 # - The scraper's memory (scraper/jobs.json: first-seen dates, per-board read
-#   ledger) lives in the Actions cache, not the repo. A lost cache only means
-#   the next run counts nothing as new.
-# - Commits are `chore(data):`, which Release Please never releases, and a
-#   merge made with this workflow's own token starts no other workflow.
+#   ledger) lives in the Actions cache. A lost cache only means the next run
+#   counts nothing as new.
 # - The self-hosted stack still scrapes for itself (the `jobs` service); this
 #   snapshot only seeds a fresh install's Jobs page (docs/job-pipeline.md).
 
@@ -28,21 +31,19 @@ on:
         type: boolean
         default: false
       allow_drop:
-        description: "Commit even if the feed lost more than half its postings"
+        description: "Publish even if the feed lost more than half its postings"
         type: boolean
         default: false
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: scrape-jobs
   cancel-in-progress: false
 
 env:
-  BRANCH: chore/job-postings-refresh
-  TITLE: "chore(data): refresh job postings"
+  BRANCH: job-postings
 
 jobs:
   scrape:
@@ -97,42 +98,49 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
+      # The last published snapshot, to compare with; on the first run, the
+      # copy bundled on main.
+      - name: Fetch the last snapshot
+        run: |
+          if git fetch --depth=1 origin "$BRANCH" 2>/dev/null; then
+            git show FETCH_HEAD:feed.json.gz > "$RUNNER_TEMP/last.json.gz"
+          else
+            gzip -c backend/data/feed.json > "$RUNNER_TEMP/last.json.gz"
+          fi
+
       - name: Check the feed
         working-directory: backend
         env:
           ALLOW_DROP: ${{ inputs.allow_drop && '1' || '0' }}
-        run: uv run --frozen python -m app.scripts.check_feed ../scraper/feed.json data/feed.json
+        run: uv run --frozen python -m app.scripts.check_feed ../scraper/feed.json "$RUNNER_TEMP/last.json.gz"
 
-      - name: Open and merge the pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+      - name: Publish to the job-postings branch
         run: |
-          cp scraper/feed.json backend/data/feed.json
-          if git diff --quiet -- backend/data/feed.json; then
+          COUNT=$(jq length scraper/feed.json)
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          # -n: no name or time in the header, so the same feed gzips the same.
+          gzip -9 -n -c scraper/feed.json > "$OUT/feed.json.gz"
+          if cmp -s scraper/feed.json <(gzip -dc "$RUNNER_TEMP/last.json.gz"); then
             echo "No change to the job postings." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          COUNT=$(jq length backend/data/feed.json)
+          cat > "$OUT/README.md" <<EOF
+          # HireLoop job postings snapshot
+
+          Written by the Scrape jobs workflow (.github/workflows/scrape-jobs.yml on main)
+          every 6 hours: $COUNT postings, scraped $(date -u +%Y-%m-%dT%H:%MZ).
+          This branch holds one commit, replaced each run. A fresh HireLoop stack
+          downloads feed.json.gz to fill its Jobs page (backend/app/scraper/snapshot.py).
+          EOF
+          cd "$OUT"
+          git init -q -b "$BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C "$BRANCH"
-          git add backend/data/feed.json
-          git commit -m "$TITLE" -m "$COUNT postings, scraped $(date -u +%Y-%m-%dT%H:%MZ)."
-          git push --force origin "$BRANCH"
-
-          NUMBER=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&state=open" --jq '.[0].number // empty')
-          if [ -z "$NUMBER" ]; then
-            NUMBER=$(gh api "repos/$REPO/pulls" -f title="$TITLE" -f head="$BRANCH" -f base=main \
-              -f body="The scheduled scrape's job postings snapshot ($COUNT postings). Opened and merged by the Scrape jobs workflow." \
-              --jq .number)
-          fi
-          for attempt in 1 2 3 4 5; do
-            if gh api -X PUT "repos/$REPO/pulls/$NUMBER/merge" \
-                -f merge_method=squash -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
-              echo "Merged #$NUMBER ($COUNT postings)." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep $((attempt * 5))
-          done
-          exit 1
+          git add feed.json.gz README.md
+          git commit -q -m "chore(data): job postings snapshot ($COUNT postings)"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$BRANCH"
+          echo "Published $COUNT postings to $BRANCH." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
