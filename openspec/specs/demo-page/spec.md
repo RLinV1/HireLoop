@@ -2,7 +2,9 @@
 
 ## Purpose
 
-TBD - created by archiving change add-demo-page. Update Purpose after archive.
+The "See HireLoop work" page at `/demo`: the narrated demo video and an
+honest list of which job sites the extension fills. Recording steps:
+`frontend/docs/demo-video.md`.
 
 ## Requirements
 
