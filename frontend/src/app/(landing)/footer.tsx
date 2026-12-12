@@ -75,7 +75,7 @@ export function Footer() {
         <div className="mx-auto w-full max-w-6xl px-6 sm:px-10 lg:px-8">
           <div className="text-ink-meta border-t border-slate-900/10 py-6 text-sm">
             <p>
-              &copy; {year} {site.name}. All rights reserved.
+              &copy; {year} {site.name} contributors. Open source under the MIT license.
             </p>
           </div>
         </div>
