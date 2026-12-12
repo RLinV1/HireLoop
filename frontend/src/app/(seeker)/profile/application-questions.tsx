@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
+import { CaretDownIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
 import { useState, type FormEvent } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -47,8 +47,14 @@ const UNANSWERED = "unanswered";
  * picker can change on a stray click: nothing is kept until Save. Unsaved
  * answers hold a leave guard (../auto-apply/info/unsaved.tsx).
  *
- * `concealed` KEEPS THE FORM CLOSED UNTIL SHOW (KAN-550), the one card that
- * does not open with its page: the card says how many are answered, as
+ * EVERY CARD OPENS CLOSED (2026-12-12, the user's call): the heading says
+ * how many are answered, and the chevron (or "Show and edit your answers")
+ * opens the form. A page of open forms was a long scroll past answers the
+ * student rarely changes. The answers being edited live in this component,
+ * so closing a card keeps them.
+ *
+ * `concealed` KEEPS THE FORM CLOSED UNTIL SHOW (KAN-550), with an eye, not
+ * a chevron: the card says how many are answered, as
  * every card does, and Show Answers opens the form until the page is left.
  * Self-identification in plain view on My Profile, a page students open
  * often and show on shared screens, told anyone looking their race and
@@ -74,7 +80,9 @@ export function ApplicationQuestions({
   onSaved: (answers: AutofillAnswers) => void;
 }) {
   const toast = useToast();
-  const [shown, setShown] = useState(!concealed);
+  // Every card opens closed (2026-12-12, the user's call): the heading and
+  // its "7 of 9 answered" say where it stands, and a click opens the form.
+  const [shown, setShown] = useState(false);
   const [draft, setDraft] = useState(answers);
   // The answers the form was last in step with. Save sends what differs
   // from these, not from the latest prop: another card's Save landing here
@@ -136,7 +144,7 @@ export function ApplicationQuestions({
         description={description}
         under={<AnsweredCount answered={answered} total={questions.length} />}
         actions={
-          concealed && (
+          concealed ? (
             <SectionAction
               label={`${shown ? "Hide" : "Show"} ${title} Answers`}
               aria-expanded={shown}
@@ -145,6 +153,18 @@ export function ApplicationQuestions({
               tooltip={shown ? "Hide Answers" : "Show Answers"}
             >
               {shown ? <EyeSlashIcon /> : <EyeIcon />}
+            </SectionAction>
+          ) : (
+            <SectionAction
+              label={`${shown ? "Close" : "Open"} ${title}`}
+              aria-expanded={shown}
+              aria-controls={`${id}-answers`}
+              onClick={() => setShown((s) => !s)}
+              tooltip={shown ? "Close" : "Open"}
+            >
+              <CaretDownIcon
+                className={`transition-transform duration-150 ${shown ? "rotate-180" : ""}`}
+              />
             </SectionAction>
           )
         }
@@ -198,10 +218,19 @@ export function ApplicationQuestions({
             }}
           />
         </form>
-      ) : (
+      ) : concealed ? (
         <p id={`${id}-answers`} className="text-body text-ink-muted mt-4">
           Hidden so they stay private on a shared screen.
         </p>
+      ) : (
+        <button
+          type="button"
+          id={`${id}-answers`}
+          onClick={() => setShown(true)}
+          className="text-label text-brand-ink mt-4 font-medium hover:underline"
+        >
+          Show and edit your answers
+        </button>
       )}
     </Card>
   );
