@@ -325,7 +325,10 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   never presses anything on the page and blocks every request to the job
   site that is not a GET or a read-only GraphQL `query` (Ashby loads its job
   and form that way; every `mutation`, such as a saved value or an upload,
-  stays blocked), so nothing is sent. Use it only on a posting's public form;
+  stays blocked), so nothing is sent. `ALLOW_UPLOAD=1` lets the site store
+  the test applicant's resume file, as it does when a person picks one (an
+  upload or file request; anything naming submit or apply stays blocked):
+  without it Ashby shows "failed to upload". Use it only on a posting's public form;
   on Ashby, open the posting's `/application` URL. `PROXY` sets a proxy,
   `SHOT` the screenshot path. On Windows, where Node resolves `localhost` to
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the popup still gets
