@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.2.3](https://github.com/RLinV1/HireLoop/compare/v0.2.2...v0.2.3) (2026-12-12)
+
+
+### Fixes
+
+* **extension:** flag Workday fields whose required star is hidden from screen readers ([#47](https://github.com/RLinV1/HireLoop/issues/47)) ([9233924](https://github.com/RLinV1/HireLoop/commit/92339240fa3b48dfe14677ffc859c801224f12d1))
+
 ## [0.2.2](https://github.com/RLinV1/HireLoop/compare/v0.2.1...v0.2.2) (2026-12-12)
 
 
