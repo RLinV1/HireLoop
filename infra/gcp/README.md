@@ -1,0 +1,353 @@
+# Run your own HireLoop on Google Cloud
+
+This folder is Terraform that runs your own HireLoop instance in your own
+Google Cloud project. It makes one Compute Engine VM that runs the Compose
+stack from `selfhost/`, with its data on a separate disk that is snapshotted
+every day. Nothing here is a hosted HireLoop: you own the project, the VM and
+the data.
+
+It stands alone and does not need anything in `infra/aws/`. How images are
+built and deployed to the VM is in [`host/README.md`](host/README.md). This
+file covers the Google Cloud side.
+
+## What gets created
+
+- The APIs it needs: Compute Engine, Artifact Registry, Secret Manager, IAM,
+  IAM Credentials, Security Token Service, IAP, OS Login and Resource
+  Manager, plus Cloud DNS if you use it.
+- A small VPC with one subnet. No Cloud NAT.
+- Two firewall rules: ports 80 and 443 from anywhere, and port 22 only from
+  IAP's range (`35.235.240.0/20`). Nothing else comes in.
+- A static external IP.
+- One VM (Debian 12, `e2-medium` by default) with Shielded VM on and OS
+  Login on. Project-wide SSH keys are blocked. You reach it with
+  `gcloud compute ssh --tunnel-through-iap`.
+- A 20 GB boot disk and a separate 40 GB `pd-balanced` data disk. The data
+  disk is mounted at `/var/lib/docker`, so every Docker image and volume
+  (database, uploaded files, models) lives on it.
+- A snapshot schedule: a snapshot of the data disk every day, each kept 7
+  days.
+- One Artifact Registry Docker repository, `hireloop`, with the images
+  `hireloop/api` and `hireloop/web`. A cleanup policy keeps the 20 newest
+  versions of each.
+- One Secret Manager secret, `hireloop-selfhost-env`, with no value. You add
+  the stack's `.env` to it yourself (step 5).
+- Two service accounts. The VM's own (`hireloop-host`) may pull from the
+  repository, read the one secret and write logs and metrics. The deploy
+  account (`hireloop-deploy`) may push images and SSH to the VM with sudo
+  through IAP.
+- A Workload Identity Federation pool and provider for GitHub Actions. Only
+  jobs from the repository's `production` environment may act as the deploy
+  account. No service account key is stored in GitHub.
+- Optional: three A records in a Cloud DNS zone.
+
+Terraform does not create or read any secret value, so the Terraform state
+holds no secrets.
+
+### Rough monthly cost
+
+On-demand list prices in us-central1, running all month (730 hours). These
+are estimates. Check the Google Cloud pricing pages and calculator for your
+region before you rely on them.
+
+| Item | Price | Per month |
+|---|---|---|
+| VM `e2-medium` | about $0.0335 per hour | $24.46 |
+| `pd-balanced`, 20 GB boot + 40 GB data | $0.10 per GB | $6.00 |
+| Static external IPv4 address, in use | $0.005 per hour | $3.65 |
+| Snapshots, 7 daily, incremental, regional | $0.05 per GB stored | about $0.50 to $2 |
+| Artifact Registry storage | first 0.5 GB free, then $0.10 per GB | about $0.20 to $1 |
+| Secret Manager | 6 active versions free, then $0.06 each | $0 to $0.10 |
+| Cloud Storage state bucket | | under $0.05 |
+| IAP TCP forwarding, OS Login, Workload Identity Federation, IAM | | free |
+| **Total** | | **about $35 to $37** |
+
+Data sent out to the internet is billed per GB (Premium tier, roughly $0.12
+per GB to most places). Personal use is usually a few GB a month. E2 machines
+get no sustained use discount. A 1-year committed use discount lowers the VM
+line by about a third.
+
+## What you need
+
+- A Google Cloud project with billing turned on. A project of its own for
+  HireLoop is best (see Security).
+- The `gcloud` CLI, signed in as an owner of the project
+  (`gcloud auth login` and `gcloud auth application-default login`).
+- Terraform 1.10 or newer.
+- A domain you control. You pick one hostname for the app, for example
+  `jobs.example.com`. The API is `api.jobs.example.com` and the Supabase
+  gateway is `supabase.jobs.example.com`.
+
+If your project is in an organization, its policies can block parts of this
+setup. The usual ones are `constraints/compute.vmExternalIpAccess` (no
+external IP on VMs) and `constraints/iam.workloadIdentityPoolProviders`.
+
+## One-time setup
+
+Run these from `infra/gcp/` unless a step says otherwise.
+
+### 1. Make the state bucket
+
+```sh
+cd bootstrap
+terraform init
+terraform apply -var project_id=my-hireloop-project
+terraform output -raw state_bucket_name
+cd ..
+```
+
+This makes one Cloud Storage bucket for the main state: versioned, with
+uniform bucket-level access and public access prevention enforced. Old state
+versions are deleted after 90 days. The bucket's own small state stays in
+`bootstrap/terraform.tfstate` on your machine. Keep that file, or import the
+bucket again if you lose it.
+
+### 2. Point Terraform at the bucket
+
+```sh
+cp backend.hcl.example backend.hcl
+# set bucket (from step 1)
+terraform init -backend-config=backend.hcl
+```
+
+The `gcs` backend locks the state with a lock file in the same bucket.
+
+This folder has no `.terraform.lock.hcl` yet, because it was written without
+Terraform at hand. After your first `init`, record the provider checksums for
+every platform you use and commit the file:
+
+```sh
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64
+```
+
+### 3. Fill in your settings
+
+```sh
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Set `project_id` and `domain`. Set `dns_managed_zone` if the domain is in a
+Cloud DNS zone in the same project. If you forked the repository, set
+`github_repository` to your fork.
+
+### 4. Create everything
+
+```sh
+terraform apply
+```
+
+It takes a few minutes. The first apply may fail once with an error that an
+API "has not been used in project" or is still being enabled. Wait a minute
+and run `terraform apply` again.
+
+The VM then sets itself up. It mounts the data disk, installs Docker Engine,
+the Compose plugin and git from Docker's apt repository, and adds a 2 GB swap
+file. Its log is `/var/log/hireloop-bootstrap.log` on the VM.
+
+### 5. Put the stack's `.env` in Secret Manager
+
+The VM reads the whole `selfhost/.env` from the newest version of one secret,
+`hireloop-selfhost-env` (`terraform output secret_name`).
+
+Make fresh secrets on your own machine, then copy the file somewhere private
+outside the repository:
+
+```sh
+sh ../../selfhost/supabase/generate-keys.sh
+umask 077
+ENV_FILE="$(mktemp)"
+cp ../../selfhost/.env "$ENV_FILE"
+terraform output app_url api_url supabase_url
+```
+
+Edit `$ENV_FILE` and set these lines, with the addresses from the outputs:
+
+```sh
+SITE_URL=https://jobs.example.com
+API_PUBLIC_URL=https://api.jobs.example.com
+SUPABASE_PUBLIC_URL=https://supabase.jobs.example.com
+CONNECTOR_LOOPBACK_REDIRECTS=false
+```
+
+Also pick how sign-up email is sent. Mailpit is not reachable from the
+internet, so new accounts cannot open their confirmation link there. Set up
+real SMTP as `selfhost/README.md` ("Email") describes. Pick your AI model the
+same way as on any other install.
+
+Then store it as a new version and delete the copy:
+
+```sh
+gcloud secrets versions add "$(terraform output -raw secret_name)" \
+  --project "$(terraform output -raw project_id)" \
+  --data-file="$ENV_FILE"
+rm -f "$ENV_FILE"
+```
+
+Run the same command again whenever you change a setting, then deploy again.
+Each version you add stays until you disable or destroy it. Destroy old ones
+now and then (`gcloud secrets versions destroy <n> --secret hireloop-selfhost-env`),
+since only 6 active versions are free.
+
+Keep your own copy of the file in a password manager: without
+`POSTGRES_PASSWORD` and `SITE_ACCOUNTS_KEY` a database backup cannot be
+opened.
+
+### 6. DNS
+
+With `dns_managed_zone` set, Terraform has made the three A records. Without
+it, create them at your DNS host:
+
+```sh
+terraform output dns_records
+```
+
+All three point at the static IP (`terraform output external_ip`). Caddy on
+the VM needs them before it can get HTTPS certificates.
+
+### 7. GitHub
+
+In the repository, open Settings > Environments and create an environment
+named `production`. Only jobs in that environment can act as the deploy
+service account. Add yourself as a required reviewer and limit it to the
+`main` branch.
+
+Then set the repository variables (Settings > Secrets and variables >
+Actions > Variables) from:
+
+```sh
+terraform output github_settings
+```
+
+With the GitHub CLI and `jq`, in one go:
+
+```sh
+terraform output -json github_settings \
+  | jq -r 'to_entries[] | "\(.key) \(.value)"' \
+  | while read -r key value; do gh variable set "$key" --body "$value"; done
+```
+
+None of these are secrets. Also set the secret `HIRELOOP_ANON_KEY` to
+`ANON_KEY` from your `.env`. The **Deploy (Google Cloud)** workflow is
+skipped until `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, so nothing runs before
+this step. The first deploy is described in [`host/README.md`](host/README.md).
+
+`HIRELOOP_SITE_URL`, `HIRELOOP_API_URL` and `HIRELOOP_SUPABASE_URL` are also
+used by the AWS deploy. Run your instance on one cloud at a time from one
+repository.
+
+## Reaching the VM
+
+SSH goes through IAP. Your account needs `roles/iap.tunnelResourceAccessor`
+and `roles/compute.osAdminLogin`; a project owner has both.
+
+```sh
+gcloud compute ssh "$(terraform output -raw instance_name)" \
+  --project "$(terraform output -raw project_id)" \
+  --zone "$(terraform output -raw zone)" \
+  --tunnel-through-iap
+sudo tail -n 50 /var/log/hireloop-bootstrap.log
+```
+
+To open a port that is not public on your own computer, for example Mailpit
+on 8025:
+
+```sh
+gcloud compute ssh "$(terraform output -raw instance_name)" \
+  --project "$(terraform output -raw project_id)" \
+  --zone "$(terraform output -raw zone)" \
+  --tunnel-through-iap -- -N -L 8025:127.0.0.1:8025
+```
+
+Then open http://localhost:8025.
+
+Debian's `unattended-upgrades` installs security updates by itself. Run
+`sudo apt-get upgrade` now and then for the rest. Terraform ignores newer
+Debian images, so it never replaces the VM by itself. To move to a fresh VM
+on purpose, run `terraform apply -replace=google_compute_instance.host`. The
+data disk moves over and keeps your data. Then deploy again.
+
+## Backups and restore
+
+Every day at 05:00 UTC (`snapshot_time`) a snapshot of the data disk is
+started, and each is kept for 7 days (`snapshot_retention_days`). The
+snapshot is taken while the stack runs. Postgres recovers from it the same
+way it recovers after a power cut. For a second, application-level copy, use
+the `pg_dump` steps in `selfhost/README.md` ("Backups") on the VM.
+
+The snapshots hold everything on the data disk. They do not hold the `.env`,
+which is in Secret Manager and in your own copy. Snapshots outlive the disk:
+deleting the disk leaves them in place until you delete them.
+
+### Restore from a snapshot
+
+1. Find the snapshot:
+
+   ```sh
+   gcloud compute snapshots list --filter="labels.backup=hireloop" \
+     --sort-by=~creationTimestamp --format="table(name,creationTimestamp,diskSizeGb)"
+   ```
+
+2. Stop the VM, so the old disk is detached cleanly:
+
+   ```sh
+   gcloud compute instances stop "$(terraform output -raw instance_name)" \
+     --zone "$(terraform output -raw zone)"
+   ```
+
+3. Build a new data disk from it. This deletes the current data disk, so take
+   a snapshot of it first if it holds anything you want to keep
+   (`gcloud compute disks snapshot hireloop-data --zone <zone>`):
+
+   ```sh
+   terraform apply -replace=google_compute_disk.data -var data_disk_snapshot=<snapshot-name>
+   ```
+
+4. Start the VM again. It mounts the restored disk at boot.
+
+   ```sh
+   gcloud compute instances start "$(terraform output -raw instance_name)" \
+     --zone "$(terraform output -raw zone)"
+   ```
+
+`data_disk_snapshot` is read only when the disk is made, so later applies
+without it leave the disk alone.
+
+## Tearing it down
+
+```sh
+terraform destroy
+```
+
+This deletes the VM, the data disk, the network, the static IP, the
+repository with its images, the empty secret, the service accounts and the
+Workload Identity pool. Some things stay and keep costing a little until you
+delete them yourself:
+
+- the daily snapshots (`gcloud compute snapshots list --filter=labels.backup=hireloop`);
+- the state bucket. `bootstrap/` protects it from `destroy`. Delete it in the
+  console when you are sure.
+
+The secret's versions go with the secret. A deleted Workload Identity pool is
+kept for 30 days and its ID cannot be reused in that time, so to set up
+again sooner, pick another `name`.
+
+## Security
+
+- Only ports 80 and 443 are open to the internet. Port 22 is open only to
+  IAP, so SSH needs a Google sign-in with IAM access to this VM. Postgres,
+  Mailpit and the other services bind to 127.0.0.1 on the VM.
+- OS Login is on and project-wide SSH keys are blocked, so SSH access is
+  granted and removed through IAM. Shielded VM (secure boot, vTPM, integrity
+  monitoring) is on.
+- Secrets live only in Secret Manager, never in Terraform state, in the
+  startup script or in GitHub. Only the VM's service account may read the
+  secret. Project owners can still grant themselves access, which is one
+  reason to use a project of its own.
+- The deploy service account can push images and run commands as root on
+  the VM. Only GitHub jobs in the `production` environment of
+  `github_repository` can use it, so protect that environment with a
+  required reviewer and the `main` branch rule. Its SSH and IAP rights are on
+  this one VM only.
+- `CONNECTOR_LOOPBACK_REDIRECTS=false` turns off the loopback sign-in
+  redirect of the Claude connection, which is meant for a stack on your own
+  computer, not one that strangers can reach.

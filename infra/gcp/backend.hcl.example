@@ -1,0 +1,4 @@
+# Copy to backend.hcl (git-ignored) and set the bucket that
+# `terraform -chdir=bootstrap output -raw state_bucket_name` prints.
+bucket = "my-project-id-hireloop-tfstate"
+prefix = "hireloop"

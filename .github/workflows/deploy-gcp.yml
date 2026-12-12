@@ -1,0 +1,293 @@
+name: Deploy (Google Cloud)
+
+# Deploys your own HireLoop instance on Google Cloud (infra/gcp/host/README.md).
+# Starts when CI succeeds on a push to main, or by hand from the Actions tab
+# (Run workflow, `ref` = the commit to deploy; an older commit rolls back).
+#
+#   1. Build the api and web images and push them to Artifact Registry,
+#      tagged with the commit SHA and `latest` (skipped when both SHA tags
+#      already exist).
+#   2. SSH to the VM through IAP, check out that commit and run
+#      infra/gcp/host/deploy.sh, which pulls the images and restarts the stack.
+#   3. Check the public health endpoints.
+#
+# Every job is skipped until the owner sets GCP_WORKLOAD_IDENTITY_PROVIDER,
+# so forks and a repository with no Google Cloud set up see no failures. No
+# apply of Terraform happens here: infrastructure changes stay manual.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, tag or branch to deploy. An older commit rolls back.
+        type: string
+        required: true
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: deploy-gcp-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, push and deploy
+    # workflow_run: only a successful CI run for a push to this repository's
+    # main. A pull request from a fork whose branch is also called main
+    # matches `branches: [main]` too, so the event and repository are checked.
+    if: >-
+      github.repository == 'RLinV1/HireLoop' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: production
+      url: ${{ vars.HIRELOOP_SITE_URL }}
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ZONE: ${{ vars.GCP_ZONE }}
+      GCP_INSTANCE_NAME: ${{ vars.GCP_INSTANCE_NAME }}
+      GCP_ARTIFACT_REGISTRY: ${{ vars.GCP_ARTIFACT_REGISTRY }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      SITE_URL: ${{ vars.HIRELOOP_SITE_URL }}
+      API_URL: ${{ vars.HIRELOOP_API_URL }}
+      SUPABASE_URL: ${{ vars.HIRELOOP_SUPABASE_URL }}
+    steps:
+      - name: Check settings
+        env:
+          HAS_ANON_KEY: ${{ secrets.HIRELOOP_ANON_KEY != '' }}
+        run: |
+          missing=()
+          for name in GCP_PROJECT_ID GCP_REGION GCP_ZONE GCP_INSTANCE_NAME GCP_ARTIFACT_REGISTRY \
+              GCP_DEPLOY_SERVICE_ACCOUNT SITE_URL API_URL; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          [ "$HAS_ANON_KEY" = true ] || missing+=("secret HIRELOOP_ANON_KEY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            # SITE_URL and API_URL are the variables HIRELOOP_SITE_URL and HIRELOOP_API_URL.
+            echo "::error::Missing settings: ${missing[*]} (infra/gcp/host/README.md lists the variables)."
+            exit 1
+          fi
+          # These go into a shell command on the VM, so their form is checked.
+          [[ "$GCP_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "::error::GCP_PROJECT_ID is not a project ID."; exit 1; }
+          [[ "$GCP_REGION" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || { echo "::error::GCP_REGION is not a region."; exit 1; }
+          [[ "$GCP_ZONE" =~ ^${GCP_REGION}-[a-z]$ ]] || { echo "::error::GCP_ZONE is not a zone in GCP_REGION."; exit 1; }
+          [[ "$GCP_INSTANCE_NAME" =~ ^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || { echo "::error::GCP_INSTANCE_NAME is not an instance name."; exit 1; }
+          registry="^${GCP_REGION}-docker\\.pkg\\.dev/${GCP_PROJECT_ID}/[a-z0-9][a-z0-9._-]*$"
+          [[ "$GCP_ARTIFACT_REGISTRY" =~ $registry ]] || { echo "::error::GCP_ARTIFACT_REGISTRY is not REGION-docker.pkg.dev/PROJECT/REPOSITORY for GCP_REGION and GCP_PROJECT_ID."; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Commit
+        id: commit
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha ($(git log -1 --format=%s))"
+          if [ ! -f infra/gcp/host/deploy.sh ]; then
+            echo "::error::Commit $sha has no infra/gcp/host/deploy.sh; it predates Google Cloud deploys and can't be deployed this way."
+            exit 1
+          fi
+
+      # After checkout, so the credentials file it writes to the workspace
+      # survives. The Dockerfiles' .dockerignore files only let in source
+      # folders, so that file never reaches an image.
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Log in to Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Images already built?
+        id: existing
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        # A rollback to a commit that was deployed before reuses its images,
+        # unless the repository's cleanup policy has removed them.
+        run: |
+          for key in api web; do
+            if gcloud artifacts docker images describe "$GCP_ARTIFACT_REGISTRY/$key:$SHA" \
+                --quiet >/dev/null 2>&1; then
+              echo "$key=true" >> "$GITHUB_OUTPUT"
+              echo "$key image for $SHA exists; not rebuilt."
+            else
+              echo "$key=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push the api image
+        if: steps.existing.outputs.api != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: selfhost/api.Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            TECTONIC=warm
+          # The Dockerfile's optional CA bundle (RUN --mount=type=secret,
+          # id=extra_ca,required=false); the committed empty file means none.
+          secret-files: |
+            extra_ca=selfhost/no-extra-ca.pem
+          push: true
+          provenance: false
+          tags: |
+            ${{ env.GCP_ARTIFACT_REGISTRY }}/api:${{ steps.commit.outputs.sha }}
+            ${{ env.GCP_ARTIFACT_REGISTRY }}/api:latest
+          cache-from: type=gha,scope=hireloop-api
+          cache-to: type=gha,scope=hireloop-api,mode=max
+
+      - name: Build and push the web image
+        if: steps.existing.outputs.web != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: selfhost/web.Dockerfile
+          platforms: linux/amd64
+          # As selfhost/docker-compose.yml passes them. NEXT_PUBLIC_* are
+          # inlined at build time: HIRELOOP_ANON_KEY must equal ANON_KEY in the
+          # VM's selfhost/.env (the Secret Manager secret <name>-selfhost-env).
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=http://supabase:8000
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.HIRELOOP_ANON_KEY }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.HIRELOOP_SITE_URL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+            NEXT_PUBLIC_BRANDFETCH_CLIENT_ID=
+            NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL=
+            NEXT_PUBLIC_EXTENSION_INSTALL_URL=
+          secret-files: |
+            extra_ca=selfhost/no-extra-ca.pem
+          push: true
+          provenance: false
+          tags: |
+            ${{ env.GCP_ARTIFACT_REGISTRY }}/web:${{ steps.commit.outputs.sha }}
+            ${{ env.GCP_ARTIFACT_REGISTRY }}/web:latest
+          cache-from: type=gha,scope=hireloop-web
+          cache-to: type=gha,scope=hireloop-web,mode=max
+
+      - name: Deploy on the VM (IAP SSH)
+        id: ssh
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad commit SHA."; exit 1; }
+
+          # Runs as root on the VM, fed to `sudo bash -s` on stdin. Every
+          # value in it was checked in Check settings, so nothing can break
+          # out of its quotes.
+          # The braces make bash read the whole script before it runs any
+          # of it, so no command can read the rest of the script from stdin.
+          cat > "$RUNNER_TEMP/deploy-remote.sh" <<EOF
+          {
+          set -eu
+          export HOME=/root
+          SRC=/opt/hireloop/src
+          REPO=https://github.com/RLinV1/HireLoop.git
+          mkdir -p "\$SRC"
+          if [ ! -d "\$SRC/.git" ]; then
+            git init -q "\$SRC"
+            git -C "\$SRC" remote add origin "\$REPO"
+          fi
+          git -C "\$SRC" remote set-url origin "\$REPO"
+          git -C "\$SRC" fetch --quiet --depth 1 origin '$SHA'
+          git -C "\$SRC" checkout --quiet --force --detach '$SHA'
+          git -C "\$SRC" clean -fdq
+          cd "\$SRC"
+          bash infra/gcp/host/deploy.sh '$SHA' '$GCP_ARTIFACT_REGISTRY' '$GCP_PROJECT_ID' < /dev/null
+          }
+          EOF
+
+          # OS Login adds the runner's new SSH key to the deploy service
+          # account's profile; it expires after an hour. 20 minutes at most,
+          # like the AWS deploy.
+          status=0
+          timeout 1200 gcloud compute ssh "$GCP_INSTANCE_NAME" \
+            --project "$GCP_PROJECT_ID" \
+            --zone "$GCP_ZONE" \
+            --tunnel-through-iap \
+            --ssh-key-expire-after=1h \
+            --strict-host-key-checking=no \
+            --quiet \
+            --ssh-flag="-o ServerAliveInterval=30" \
+            --command "sudo bash -s" \
+            < "$RUNNER_TEMP/deploy-remote.sh" || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+          if [ "$status" -eq 124 ]; then
+            echo "::error::The deploy did not finish in 20 minutes. /var/log/hireloop-deploy.log on the VM has the rest."
+            exit 1
+          elif [ "$status" -ne 0 ]; then
+            echo "::error::The deploy on the VM failed with exit code $status."
+            exit 1
+          fi
+
+      - name: Health checks
+        id: health
+        run: |
+          check() {
+            local url=$1
+            for _ in $(seq 1 30); do
+              if curl -fsS -o /dev/null --max-time 10 "$url"; then
+                echo "OK $url"
+                return 0
+              fi
+              sleep 10
+            done
+            echo "::error::$url did not answer after 5 minutes."
+            return 1
+          }
+          ok=true
+          check "${API_URL%/}/health" || ok=false
+          check "${SITE_URL%/}/login" || ok=false
+          # The Supabase gateway's Auth health (selfhost/docker-compose.yml)
+          if [ -n "$SUPABASE_URL" ]; then
+            check "${SUPABASE_URL%/}/auth/v1/health" || ok=false
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          [ "$ok" = true ]
+
+      - name: Summary
+        if: always()
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          API_BUILT: ${{ steps.existing.outputs.api != 'true' }}
+          WEB_BUILT: ${{ steps.existing.outputs.web != 'true' }}
+          SSH_STATUS: ${{ steps.ssh.outputs.status }}
+          HEALTHY: ${{ steps.health.outputs.ok }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Deploy (Google Cloud): $JOB_STATUS"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${SHA:-unknown}\` |"
+            echo "| api image | \`api:${SHA:0:12}\` ($([ "$API_BUILT" = true ] && echo built || echo reused)) |"
+            echo "| web image | \`web:${SHA:0:12}\` ($([ "$WEB_BUILT" = true ] && echo built || echo reused)) |"
+            echo "| Registry | \`$GCP_ARTIFACT_REGISTRY\` |"
+            echo "| VM | \`$GCP_INSTANCE_NAME\` ($GCP_ZONE) |"
+            echo "| Deploy over SSH | exit ${SSH_STATUS:-not run} |"
+            echo "| Health checks | ${HEALTHY:-not run} |"
+            echo "| Site | $SITE_URL |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+# The Google Cloud project to create everything in.
+project_id = "my-hireloop-project"
+
+# Hostname of the web app. api.<domain> and supabase.<domain> are added.
+domain = "jobs.example.com"
+
+# Optional. With a Cloud DNS managed zone for the domain in this project,
+# Terraform creates the three A records. This is the zone's name, not its
+# DNS name. Leave empty to create them at your DNS host.
+# dns_managed_zone = "example-com"
+
+# region            = "us-central1"
+# zone              = "us-central1-a"
+# name              = "hireloop"
+# machine_type      = "e2-medium"
+# data_disk_size    = 40
+# github_repository = "RLinV1/HireLoop"

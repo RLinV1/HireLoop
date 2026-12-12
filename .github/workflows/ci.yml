@@ -81,6 +81,15 @@ jobs:
             echo "::error::Alembic has more than one head. Add a merge revision (backend/alembic/CLAUDE.md)."
             exit 1
           fi
+      - name: Tectonic cache
+        uses: actions/cache@v4
+        with:
+          path: backend/vendor/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('backend/scripts/fetch_tectonic.py') }}
+      - name: Tectonic
+        # Resume PDF tests compile offline with Tectonic (backend/CLAUDE.md).
+        # Installs the pinned, checksum-verified build and warms its cache.
+        run: python3 scripts/fetch_tectonic.py
       - name: Tests
         # CI is set, so conftest.py fails database tests instead of skipping them.
         run: uv run pytest -n auto
@@ -187,23 +196,23 @@ jobs:
           persist-credentials: false
       - uses: hashicorp/setup-terraform@v3
         with:
-          # infra/aws/versions.tf: >= 1.10 (S3-native state locking)
+          # infra/*/versions.tf: >= 1.10 (S3-native state locking on AWS)
           terraform_version: "^1.10"
           terraform_wrapper: false
       - name: Provider cache
         uses: actions/cache@v4
         with:
           path: ${{ env.TF_PLUGIN_CACHE_DIR }}
-          key: terraform-${{ runner.os }}-${{ hashFiles('infra/aws/**/.terraform.lock.hcl') }}
+          key: terraform-${{ runner.os }}-${{ hashFiles('infra/**/.terraform.lock.hcl') }}
           restore-keys: terraform-${{ runner.os }}-
       - name: Format
-        if: hashFiles('infra/aws/**/*.tf') != ''
-        run: terraform fmt -check -recursive -diff infra/aws
+        if: hashFiles('infra/**/*.tf') != ''
+        run: terraform fmt -check -recursive -diff infra
       - name: Validate
-        if: hashFiles('infra/aws/**/*.tf') != ''
+        if: hashFiles('infra/**/*.tf') != ''
         run: |
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
-          for dir in infra/aws infra/aws/bootstrap; do
+          for dir in infra/aws infra/aws/bootstrap infra/gcp infra/gcp/bootstrap; do
             if ! ls "$dir"/*.tf >/dev/null 2>&1; then
               echo "No Terraform files in $dir, skipped."
               continue
@@ -287,17 +296,17 @@ jobs:
         run: npm audit --audit-level=high --omit=dev
 
   trivy:
-    name: Trivy config scan (infra/aws)
+    name: Trivy config scan (infra)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Reports only: see the note at the top of this file. Findings accepted
-    # by design are listed, with reasons, in infra/aws/.trivyignore.
+    # by design are listed, with reasons, in infra/*/.trivyignore.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Scan
+      - name: Scan (AWS)
         if: hashFiles('infra/aws/**/*.tf') != ''
         # Third-party action, pinned to a commit.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -305,6 +314,18 @@ jobs:
           scan-type: config
           scan-ref: infra/aws
           trivyignores: infra/aws/.trivyignore
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          hide-progress: true
+      - name: Scan (Google Cloud)
+        # Runs even when the AWS scan found something.
+        if: (success() || failure()) && hashFiles('infra/gcp/**/*.tf') != ''
+        # Third-party action, pinned to a commit.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra/gcp
+          trivyignores: infra/gcp/.trivyignore
           severity: HIGH,CRITICAL
           exit-code: "1"
           hide-progress: true

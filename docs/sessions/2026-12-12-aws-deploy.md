@@ -7,8 +7,13 @@
   Command. `infra/aws/README.md` has setup, cost and teardown.
 - `infra/aws/host/` holds the Compose override (ECR images, Caddy HTTPS
   edge) and `deploy.sh`. `infra/aws/host/README.md` explains a deploy.
-- New workflows: CI (`ci.yml`), Deploy (`deploy.yml`), Infra plan
-  (`infra.yml`).
+- `infra/gcp/` is the same setup on Google Cloud (Compute Engine VM,
+  Artifact Registry, Secret Manager, Workload Identity Federation, deploys
+  over an IAP SSH tunnel). `infra/gcp/README.md`.
+- New workflows: CI (`ci.yml`), Deploy (`deploy.yml`), Deploy (Google
+  Cloud) (`deploy-gcp.yml`), Infra plan (`infra.yml`).
+- CI runs `scripts/fetch_tectonic.py` before pytest: 132 resume PDF tests
+  fail without Tectonic.
 
 ## Decisions and why
 
@@ -28,6 +33,10 @@
 
 ## What is left
 
+- Raymond keeps this as boilerplate for anyone who wants to deploy; he is
+  not deploying it himself. Nothing has been applied on either cloud.
+- Dependency audits report advisories already on main (Python packages);
+  the upkeep work owns those upgrades. Next.js is upgraded in its own PR.
 - Not yet applied on AWS. Setup steps are in `infra/aws/README.md`.
 - Terraform was not run in the session (not installed); CI's terraform job
   runs fmt and validate. Commit `.terraform.lock.hcl` after the first init.
