@@ -46,24 +46,24 @@ A board feed's import SHALL NOT close a list posting.
 
 ### Requirement: A scheduled scrape refreshes the repo's job postings snapshot
 
-A GitHub Actions workflow SHALL run the scraper every 6 hours and replace
-`backend/data/feed.json` with its feed through a pull request titled
-`chore(data): refresh job postings`, which it merges itself. It SHALL NOT
-commit a feed that does not parse as the backend's job rows, is empty, or
-holds fewer than half the committed postings, unless run by hand with
-`allow_drop`.
+A GitHub Actions workflow SHALL run the scraper every 6 hours and publish its
+feed, gzipped as `feed.json.gz`, as the only commit on the repo's
+`job-postings` branch, never on `main` and never through a pull request. It
+SHALL NOT publish a feed that does not parse as the backend's job rows, is
+empty, or holds fewer than half the last published postings, unless run by
+hand with `allow_drop`.
 
 #### Scenario: A normal run
-- **WHEN** the scheduled run's feed parses and keeps at least half the committed postings
-- **THEN** `main` gets the new `backend/data/feed.json` in a `chore(data)` commit and no release is made
+- **WHEN** the scheduled run's feed parses and keeps at least half the last published postings
+- **THEN** the `job-postings` branch holds one commit with the new `feed.json.gz`, and `main`, its checks and its releases are untouched
 
 #### Scenario: A broken scrape
-- **WHEN** a run's feed holds under half the committed postings
-- **THEN** the workflow fails and the committed snapshot stays as it was
+- **WHEN** a run's feed holds under half the last published postings
+- **THEN** the workflow fails and the published snapshot stays as it was
 
 #### Scenario: Nothing changed
-- **WHEN** the new feed is identical to the committed one
-- **THEN** no pull request is opened
+- **WHEN** the new feed is identical to the last published one
+- **THEN** nothing is pushed
 
 ### Requirement: An empty stack's Jobs page starts from the snapshot
 
@@ -98,3 +98,17 @@ only once some board has had two complete reads.
 #### Scenario: A stack that cannot reach the internet
 - **WHEN** no board has been read twice
 - **THEN** every seeded posting stays open
+
+### Requirement: The published snapshot stays under a size limit
+
+The scheduled scrape SHALL cut the oldest postings from its feed before
+publishing when the gzipped file would pass 40 MB, and SHALL leave a feed under
+that limit unchanged.
+
+#### Scenario: A feed over the limit
+- **WHEN** the gzipped feed would be larger than 40 MB
+- **THEN** the oldest postings are dropped until it fits, and the newest are kept
+
+#### Scenario: A feed under the limit
+- **WHEN** the gzipped feed is 40 MB or less
+- **THEN** every posting is published

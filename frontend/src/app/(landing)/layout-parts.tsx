@@ -147,9 +147,9 @@ export const MESH: Record<string, [ground: string, low: string, high: string, li
   // neighbour read alike (the peach this replaced did).
   "var(--color-gold)": ["#f4bc2f", "#ffe469", "#f7ae33", "#ffefc4"],
   // Application Tracker: pink, with coral below and plum above.
-  "var(--color-updates)": ["#d655b0", "#ff9274", "#9a6ff2", "#f8c8e8"],
+  "var(--color-updates)": ["#d655b0", "#ff9274", "#797bfd", "#f8c8e8"],
   // HireLoop itself: violet, with blue below and magenta above.
-  "var(--color-brand)": ["#7b58ec", "#4f93f6", "#c95fe2", "#cdbffa"],
+  "var(--color-brand)": ["#6062f3", "#4f93f6", "#c95fe2", "#bdc5fe"],
 };
 
 /**

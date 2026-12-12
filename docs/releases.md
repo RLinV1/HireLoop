@@ -88,10 +88,9 @@ own merge starts no Release run. It needs no OpenSpec change: its changelog entr
 record. A branch protection rule that requires checks or reviews on `main`
 would stop the workflow's merge; HireLoop has none.
 
-The Scrape jobs workflow (`.github/workflows/scrape-jobs.yml`) lands the
-job postings snapshot the same way, every 6 hours, as
-`chore(data): refresh job postings`. A `chore` is never released, so these
-pull requests never make a version.
+The Scrape jobs workflow (`.github/workflows/scrape-jobs.yml`) publishes the
+job postings snapshot to its own `job-postings` branch, never `main`, so it
+never makes a version or a pull request.
 
 ## First release
 

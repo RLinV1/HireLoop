@@ -1,7 +1,9 @@
 """The job postings snapshot: a fresh install's first Jobs page.
 
-The repo carries `data/feed.json`, the scraper's feed as the Scrape jobs
-workflow (`.github/workflows/scrape-jobs.yml`) last wrote it, every 6 hours.
+The Scrape jobs workflow (`.github/workflows/scrape-jobs.yml`) publishes the
+scraper's feed every 6 hours as `feed.json.gz` on the repo's `job-postings`
+branch (one commit, replaced each run; about 90 MB of JSON, so not on `main`).
+The image carries an older copy, `data/feed.json`.
 A fresh stack's own first scrape takes 10 to 40 minutes, so until then the
 Jobs page would be empty. `seed` fills it from the snapshot once:
 
@@ -9,7 +11,8 @@ Jobs page would be empty. `seed` fills it from the snapshot once:
   A stack that ever scraped or imported a feed keeps its own postings; an old
   snapshot never overwrites newer reads.
 - **The newest snapshot first.** With `JOBS_SNAPSHOT_URL` set (the default is
-  the repo's `main` copy on raw.githubusercontent.com) it is downloaded once;
+  the `job-postings` branch's copy on raw.githubusercontent.com) it is
+  downloaded once;
   a failed download, or one that doesn't parse as `schemas/jobs.py` rows
   (a stack older than the repo's schema), falls back to the copy bundled in
   the image. An empty `JOBS_SNAPSHOT_URL` reads only the bundled copy, and
@@ -32,6 +35,8 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import gzip
+import io
 import logging
 import os
 import urllib.request
@@ -53,15 +58,24 @@ _sources = Job_Source.__table__
 _FEED = TypeAdapter(list[JobListing])
 
 BUNDLED = Path(__file__).parents[2] / "data" / "feed.json"
-DEFAULT_URL = "https://raw.githubusercontent.com/RLinV1/HireLoop/main/backend/data/feed.json"
+DEFAULT_URL = "https://raw.githubusercontent.com/RLinV1/HireLoop/job-postings/feed.json.gz"
 # Long enough for every board to be read twice: quiet boards wait at most a
 # day (scraper QUIET_LONGEST), Workday's about every fourth 3-hour round.
 SNAPSHOT_KEEP = dt.timedelta(days=2)
-DOWNLOAD_TIMEOUT_S = 60
-MAX_BYTES = 64 * 1024 * 1024
+DOWNLOAD_TIMEOUT_S = 120
+# The download and the JSON inside it. A full feed was 19 MB gzipped, 88 MB
+# of JSON, on 2026-12-12.
+MAX_BYTES = 128 * 1024 * 1024
+MAX_JSON_BYTES = 1024 * 1024 * 1024
 
 
 def parse_feed(data: bytes) -> list[JobListing]:
+    """feed.json's rows, from the JSON or from it gzipped."""
+    if data[:2] == b"\x1f\x8b":
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as unzipped:
+            data = unzipped.read(MAX_JSON_BYTES + 1)
+        if len(data) > MAX_JSON_BYTES:
+            raise ValueError(f"over {MAX_JSON_BYTES} bytes unzipped")
     return _FEED.validate_json(data)
 
 

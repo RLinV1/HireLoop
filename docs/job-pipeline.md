@@ -41,16 +41,16 @@ database. Each hands its output to the next stage.
 `feed.json`, and `import_jobs.py` loads it. Both end in `import_feed`, which owns
 the upsert, location resolution and role tagging.
 
-**The snapshot.** The repo carries `backend/data/feed.json`, the CLI's feed,
-refreshed every 6 hours by the Scrape jobs workflow
-(`.github/workflows/scrape-jobs.yml`): it runs `python3 -m workit_scraper` on
+**The snapshot.** Every 6 hours the Scrape jobs workflow
+(`.github/workflows/scrape-jobs.yml`) runs `python3 -m workit_scraper` on
 GitHub Actions, checks the feed (`app.scripts.check_feed`: it must parse, and
-it must keep at least half the postings), and lands it on `main` through a
-`chore(data): refresh job postings` pull request it opens and merges itself.
-`chore` is never released, and the scraper's memory (`jobs.json`) lives in the
-Actions cache. Before its first round, an empty stack's `jobs` service imports
-the newest snapshot (downloaded from the repo's `main`, else the copy bundled
-in the image), so a fresh install's Jobs page is full within a minute
+it must keep at least half the postings), and publishes it gzipped as
+`feed.json.gz` on the repo's `job-postings` branch, one commit replaced each
+run (the full feed is about 90 MB of JSON, too big for `main`). A file over
+40 MB gzipped is cut first (`app.scripts.trim_feed`): the oldest postings go. The scraper's
+memory (`jobs.json`) lives in the Actions cache. Before its first round, an
+empty stack's `jobs` service imports the newest snapshot (downloaded from that
+branch, else the older `backend/data/feed.json` bundled in the image), so a fresh install's Jobs page is full within a minute
 (`backend/app/scraper/snapshot.py`). Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
 board read lists within two days closes (reason `unknown`). The Simplify and

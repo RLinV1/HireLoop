@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
  * dashboard's corner does, instead of a bar whose logo and search float at
  * their own offsets above a panel edge that lines up with nothing.
  *
- * It is painted the rail's lavender (--color-rail) with the rail's border, so
+ * It is painted the rail's light indigo (--color-rail) with the rail's border, so
  * from md the corner and the panel are one coloured L around the white page.
  *
  * The widths are shadcn's own --sidebar-width and --sidebar-width-icon, set on

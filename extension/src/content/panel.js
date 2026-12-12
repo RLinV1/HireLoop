@@ -21,7 +21,7 @@
   const CSS = `
     :host { display: block; height: 100%; }
     *, *::before, *::after { box-sizing: border-box; }
-    .panel { --brand: #6d3fd8; --brand-dark: #5426b8; --tint: #f2eeff; --ink: #181825; --muted: #535669; --line: #e6e6ed;
+    .panel { --brand: #4f46e5; --brand-dark: #4338ca; --tint: #edf0fe; --ink: #181825; --muted: #535669; --line: #e6e6ed;
       height: 100%; min-width: 0;
       display: flex; flex-direction: column; background: #fff; color: var(--ink); color-scheme: light;
       overflow-wrap: anywhere; text-align: left;
@@ -31,9 +31,9 @@
     .job .title { margin-top: 2px; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .job .company { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    button { font: inherit; font-weight: 500; cursor: pointer; border: 1px solid #d6d6e0; background: #fff; color: var(--ink);
+    button { font: inherit; font-weight: 500; cursor: pointer; border: 1px solid #d5d7e0; background: #fff; color: var(--ink);
       border-radius: 7px; padding: 6px 10px; }
-    button:hover { background: #f6f5fa; }
+    button:hover { background: #f4f6fb; }
     button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
     button.primary:hover { background: var(--brand-dark); }
     button:disabled { opacity: .6; cursor: default; }
@@ -47,8 +47,8 @@
     .chip.need { background: #fdf1f1; } .chip.need b { color: #bc3030; }
     .chip.ask { background: #eff4fe; } .chip.ask b { color: #215dcc; }
     span.chip { opacity: .7; }
-    .bar { height: 6px; border-radius: 6px; background: #edeaf6; margin-top: 12px; overflow: hidden; }
-    .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #8b5cf6, var(--brand)); transition: width .3s; }
+    .bar { height: 6px; border-radius: 6px; background: #e9ecf7; margin-top: 12px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #696afe, var(--brand)); transition: width .3s; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .body { overflow: auto; overscroll-behavior: contain; flex: 1; padding: 0 18px 16px; scrollbar-width: thin; }
     details { border-bottom: 1px solid var(--line); }
@@ -81,12 +81,12 @@
     .track { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .track input { font: inherit; padding: 6px 8px; border: 1px solid #d9d9d9; border-radius: 8px; min-width: 0; }
     a { color: var(--brand-dark); }
-    .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f7f5ff; }
+    .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f4f6ff; }
     .claude label { display: block; margin-top: 4px; }
     .resume .pick { display: flex; align-items: center; gap: 8px; }
     .resume .name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tag { font-size: 12px; border-radius: 5px; padding: 1px 7px; background: var(--tint); color: var(--brand-dark); }
-    .resume select { width: 100%; margin: 8px 0 2px; font: inherit; padding: 6px; border: 1px solid #d6d6e0; border-radius: 7px; background: #fff; }
+    .resume select { width: 100%; margin: 8px 0 2px; font: inherit; padding: 6px; border: 1px solid #d5d7e0; border-radius: 7px; background: #fff; }
     .resume .breakdown { border: none; padding-bottom: 0; }
     .breakdown summary { padding: 10px 0 0; font-size: 12px; color: var(--muted); }
     .breakdown[open] summary { padding-bottom: 6px; }

@@ -36,20 +36,20 @@ const CARDS_MIN = 316;
 
 const COLOR = {
   top: "#fdfcff",
-  left: "#e9e5f7",
-  right: "#dcd6f1",
-  edge: "#b9aee4",
-  belt: "#cfc7ea",
-  rib: "#b7ace0",
-  floor: "#e6e1f4",
-  holo: "#6d3fd8",
+  left: "#e3e7f9",
+  right: "#d4d9f4",
+  edge: "#acb2e8",
+  belt: "#c5caed",
+  rib: "#aab0e4",
+  floor: "#dfe3f6",
+  holo: "#4f46e5",
 };
 
 /** A block's faces and edges: pale like the city's buildings, or solid violet
  * for the gate, where see-through glass let the belt and posts show through
  * each other. */
 const PALE = { top: COLOR.top, left: COLOR.left, right: COLOR.right, edge: COLOR.edge };
-const GATE = { top: "#b9a6f4", left: "#9478ea", right: "#7653dd", edge: COLOR.holo };
+const GATE = { top: "#a5adfa", left: "#7c80f1", right: "#5b5de4", edge: COLOR.holo };
 
 /** The belt's slope on screen, in degrees, for a flat thing stood beside it:
  * the status sign. */
@@ -291,7 +291,7 @@ export function LineBack({
         ])}
       />
       <polygon
-        fill="#a79bd3"
+        fill="#9a9fd7"
         stroke={COLOR.edge}
         points={points([
           at(pushU - 34, half + chute - 10, -8),
