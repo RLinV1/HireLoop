@@ -1,6 +1,6 @@
 // The extension's service worker: the only part that talks to the network,
 // and only to the self-hosted server the applicant configured. It keeps the
-// sign-in tokens, answers the popup and the on-demand content script, and
+// sign-in tokens, answers the side panel and the on-demand content script, and
 // injects the filler into the active tab when asked (toolbar or shortcut).
 /* global importScripts, jfhServer, __jfh */
 "use strict";
@@ -19,7 +19,7 @@ const CONTENT_FILES = [
   "src/content/workday.js",
   "src/shared/ats.js",
   "src/content/submitted.js",
-  "src/content/panel.js",
+  "src/content/review.js",
   "src/content/main.js",
 ];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
@@ -96,11 +96,11 @@ async function hasPermission(apiUrl) {
 
 async function serverBase() {
   const { apiUrl } = await settings();
-  if (!apiUrl) throw new ApiError("Set your server's address in the extension's popup first.", 0);
+  if (!apiUrl) throw new ApiError("Set your server's address in the HireLoop side panel first.", 0);
   const s = jfhServer.normalizeServer(apiUrl);
   if (!s.ok) throw new ApiError(s.error, 0);
   if (!(await chrome.permissions.contains({ origins: [s.pattern] }))) {
-    throw new ApiError("The extension isn't allowed to reach your server yet. Open the popup and connect again.", 0);
+    throw new ApiError("The extension isn't allowed to reach your server yet. Open the side panel and connect again.", 0);
   }
   return s.base;
 }
@@ -160,14 +160,14 @@ async function refreshTokens() {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     const { refreshToken } = await settings();
-    if (!refreshToken) throw new ApiError("Sign in from the extension's popup first.", 401);
+    if (!refreshToken) throw new ApiError("Sign in from the HireLoop side panel first.", 401);
     try {
       const s = await raw("/autofill/session/refresh", { method: "POST", body: { refresh_token: refreshToken } });
       await storeSession(s);
       return s.access_token;
     } catch (err) {
       if (err.status === 401) await clearSession();
-      throw err.status === 401 ? new ApiError("You were signed out. Sign in again from the popup.", 401) : err;
+      throw err.status === 401 ? new ApiError("You were signed out. Sign in again from the side panel.", 401) : err;
     }
   })();
   try {
@@ -298,7 +298,7 @@ async function resume(tabId, pageUrl) {
   return { name, type, base64: toBase64(buffer) };
 }
 
-/** Where a message's page is: the content script's own page from Chrome, else the popup's active tab. */
+/** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
 function pageOf(message, sender) {
   return sender.tab ? sender.url || "" : String(message.pageUrl || "");
 }
@@ -332,7 +332,7 @@ async function status() {
 
 const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab",
-  // The personal Claude token is shown and made only in the popup, never to a page.
+  // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
 ]);
 
@@ -363,7 +363,7 @@ async function coverLetterFile(message) {
 // the job goes on their tracker as Applied, once. Never presses anything.
 const PENDING_MS = 10 * 60 * 1000;
 
-/** Auto-track is on unless the applicant turned it off in the popup. */
+/** Auto-track is on unless the applicant turned it off in the side panel. */
 async function autoTrackOn() {
   const { autoTrack } = await local.get("autoTrack");
   return autoTrack !== false;
@@ -482,7 +482,7 @@ function senderPage(sender) {
 }
 
 async function handle(message, sender) {
-  // The popup is an extension page; a content script's sender is the web page it runs in.
+  // The side panel is an extension page; a content script's sender is the web page it runs in.
   const fromPage = !String(sender.url || "").startsWith(chrome.runtime.getURL(""));
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
   switch (message.type) {
@@ -604,7 +604,7 @@ async function handle(message, sender) {
       // One resume (the tab's, unless named) against the open page: its
       // saved posting when the address matches one, else the page's own
       // title and text (docs/ats_score.md); `refine` asks the server's model
-      // too. Shown in the panel and the popup, to the applicant only.
+      // too. Shown in the panel and the side panel, to the applicant only.
       const choice = message.resume || (await chosenResume(tabOf(message, sender)));
       return api("/autofill/ats-score", {
         method: "POST",
@@ -639,6 +639,7 @@ async function handle(message, sender) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
+  if (message.type === "reviewReady") return false; // Addressed to the side panel.
   handle(message, sender).then(
     (data) => sendResponse({ ok: true, data }),
     (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err), status: err && err.status }),
@@ -646,6 +647,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+// Open directly in the user gesture. Clicking the icon on a new tab grants
+// activeTab there even when the window's side panel is already open.
+chrome.action.onClicked.addListener((tab) => {
+  chrome.sidePanel.open({ windowId: tab.windowId });
+});
+
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command === "fill-form" && tab && tab.id != null) inject(tab.id).catch(() => {});
+  if (command !== "fill-form" || tab?.id == null) return;
+  chrome.sidePanel.open({ windowId: tab.windowId }).then(() => inject(tab.id)).catch(() => {
+    chrome.action.setTitle({ tabId: tab.id, title: "HireLoop couldn't fill this page." });
+  });
 });

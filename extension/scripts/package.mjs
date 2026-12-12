@@ -68,6 +68,7 @@ function referencedPaths(m) {
   Object.values(m.icons ?? {}).forEach(add);
   const a = m.action ?? {};
   add(a.default_popup);
+  add(m.side_panel?.default_path);
   if (typeof a.default_icon === "string") add(a.default_icon);
   else Object.values(a.default_icon ?? {}).forEach(add);
   add(m.background?.service_worker);

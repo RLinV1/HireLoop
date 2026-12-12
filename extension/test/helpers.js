@@ -84,7 +84,7 @@ function worker(fetchImpl, { local = {} } = {}) {
       permissions: { contains: async () => true },
       scripting: {},
       tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} } },
-      action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {} },
+      action: { onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {} },
     },
     indexedDB: { open: () => {
       const req = {};

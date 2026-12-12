@@ -38,7 +38,9 @@ test("the manifest asks for no host up front and no always-on content script", (
   assert.equal(m.manifest_version, 3);
   assert.equal(m.host_permissions, undefined);
   assert.equal(m.content_scripts, undefined);
-  assert.deepEqual(m.permissions.sort(), ["activeTab", "scripting", "storage"]);
+  assert.deepEqual(m.permissions.sort(), ["activeTab", "scripting", "sidePanel", "storage"]);
+  assert.equal(m.action.default_popup, undefined);
+  assert.equal(m.side_panel.default_path, "src/popup/popup.html");
   assert.deepEqual(m.optional_host_permissions, ["http://*/*", "https://*/*"]);
   assert.equal(m.externally_connectable, undefined);
 });

@@ -118,7 +118,7 @@ give them one of these:
 
 ```
 This extension works with a self-hosted HireLoop server (open source: https://github.com/RLinV1/HireLoop).
-To test: run "./selfhost/supabase/generate-keys.sh" then "docker compose -f selfhost/docker-compose.yml up -d --build --wait" from the repository, sign up at http://localhost:3000, open the extension popup, enter http://localhost:8000 and sign in. Then open any Greenhouse or Lever job application and click "Fill this page". The extension never submits the form.
+To test: run "./selfhost/supabase/generate-keys.sh" then "docker compose -f selfhost/docker-compose.yml up -d --build --wait" from the repository, sign up at http://localhost:3000, open the HireLoop side panel, enter http://localhost:8000 and sign in. Then open any Greenhouse or Lever job application and click "Fill this page". The extension never submits the form.
 ```
 
 If a reviewer still says they cannot test it, a short screen recording of a

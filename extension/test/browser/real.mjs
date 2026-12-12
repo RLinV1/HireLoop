@@ -22,7 +22,7 @@
 //                     the refresh-on-expiry check waits for it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { servePages, testCopy, launch, checker } from "./harness.mjs";
+import { servePages, testCopy, launch, checker, fillAndReview } from "./harness.mjs";
 import { Api, seedApplicant, PERSON, ANSWERS } from "./stack.mjs";
 import { startStubLlm } from "./stub-llm.mjs";
 
@@ -66,12 +66,8 @@ async function tabOf(page) {
 
 /** Presses Fill (as the shortcut does) and waits for this run's panel. */
 async function fill(page, { frame = page } = {}) {
-  await frame.evaluate(() => {
-    const old = document.getElementById("jfh-panel-host");
-    if (old) old.remove();
-  });
-  await worker.evaluate((id) => self.inject(id), await tabOf(page));
-  await frame.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 30000 });
+  await page.bringToFront();
+  await fillAndReview(worker, popup, await tabOf(page), frame !== page);
   await page.waitForTimeout(150);
 }
 
@@ -91,7 +87,7 @@ const mark = (frame, sel) => frame.$eval(sel, (el) => {
   const m = el.closest("[data-jfh]");
   return m ? m.getAttribute("data-jfh") : null;
 });
-const panelText = (frame) => frame.$eval("#jfh-panel-host", (h) => (h.shadowRoot ? h.shadowRoot.textContent : ""));
+const panelText = async (page) => popup.$eval(`.review[data-tab="${await tabOf(page)}"][data-frame="0"] #jfh-panel-host`, (h) => (h.shadowRoot ? h.shadowRoot.textContent : ""));
 
 /** The attached file's name, type and bytes (base64), or null. */
 const fileOf = (frame, sel) => frame.$eval(sel, async (el) => {
@@ -330,7 +326,7 @@ await check("hard page: several files, revealed and nested-shadow fields, race c
   // The applicant scrolls down; the page draws the rest; the panel's Fill again.
   await page.$eval("#lazy-zone", (el) => el.scrollIntoView());
   await page.waitForSelector("#zip");
-  await page.locator("#jfh-panel-host button", { hasText: "Fill again" }).click();
+  await popup.locator(".review:not([hidden]) #jfh-panel-host button", { hasText: "Fill again" }).click();
   await page.waitForFunction(() => document.getElementById("relocate").value === "Yes", null, { timeout: 15000 });
   await assertValues(page, { "#zip": "11790", "#relocate": "Yes", "#fname": "Jordan" });
   await page.click("#submit");
@@ -343,7 +339,7 @@ await check("frames: a same-site frame is filled, another site's frame is untouc
   const same = page.frame({ url: /127\.0\.0\.1.*iframe-form/ });
   const cross = page.frame({ url: /greenhouse\.io/ });
   await fill(page, { frame: same });
-  await page.waitForSelector("#jfh-panel-host", { state: "attached" });
+  await popup.waitForSelector(`.review[data-tab="${await tabOf(page)}"][data-frame="0"]`, { state: "attached" });
   await assertValues(same, { "#ff-first": "Jordan", "#ff-last": "Rivera", "#ff-email": PERSON.email, "#ff-sponsor": "No" });
   assert.deepEqual(await fileOf(same, "#ff-resume"), RESUME);
   await assertValues(cross, { "#ff-first": "", "#ff-email": "" });
@@ -442,7 +438,7 @@ if (stub) {
     const page = await open("hard-generic.html", { wait: 600 });
     await fill(page);
     const before = (await api.call("/autofill/draft", { method: "POST", body: { question: "How many drafts are left?", max_words: 20 } })).data.uses_left;
-    const row = page.locator("#jfh-panel-host li", { hasText: "Why are you interested in Umbrella Labs?" });
+    const row = popup.locator(".review:not([hidden]) #jfh-panel-host li", { hasText: "Why are you interested in Umbrella Labs?" });
     await row.locator("button", { hasText: "Draft answer" }).click();
     await row.locator("textarea").waitFor({ state: "visible", timeout: 30000 });
     const draft = await row.locator("textarea").inputValue();
@@ -472,7 +468,7 @@ if (stub) {
     const page = await open("react-app.html");
     await page.waitForSelector("#first_name");
     await fill(page);
-    const row = page.locator("#jfh-panel-host li", { hasText: "Cover Letter" });
+    const row = popup.locator(".review:not([hidden]) #jfh-panel-host li", { hasText: "Cover Letter" });
     await row.locator("button", { hasText: "Draft answer" }).click();
     await row.locator("textarea").waitFor({ state: "visible", timeout: 30000 });
     await row.locator("textarea").fill("I would bring my Python billing work at Globex Corporation to Initech.");
@@ -536,7 +532,7 @@ if (stub) {
 await check("track: the panel's Track button lands the job in the web app's tracker", async () => {
   const page = await open("greenhouse-like.html");
   await fill(page);
-  const box = page.locator("#jfh-panel-host details", { hasText: "Track this application" });
+  const box = popup.locator(".review:not([hidden]) #jfh-panel-host details", { hasText: "Track this application" });
   await box.locator("summary").click();
   assert.equal(await box.locator("input[aria-label=Company]").inputValue(), "Initech");
   assert.equal(await box.locator("input[aria-label='Job title']").inputValue(), "Backend Intern");
@@ -739,6 +735,7 @@ if (process.env.HIRELOOP_COMPOSE) {
 
 await check("sign out: tokens gone here and the refresh token is spent at the server", async () => {
   const refreshToken = await worker.evaluate(() => readSecret("refreshToken"));
+  await popup.bringToFront();
   await popup.reload();
   await popup.waitForSelector("#ready:not([hidden])");
   await popup.click("#sign-out");
@@ -754,7 +751,7 @@ await check("sign out: tokens gone here and the refresh token is spent at the se
   // Filling now asks to sign in, and fills nothing.
   const page = await open("greenhouse-like.html");
   await fill(page);
-  assert.match(await panelText(page), /Sign in from the extension's popup first/);
+  assert.match(await panelText(page), /Sign in from the extension's side panel first/);
   assert.equal(await val(page, "#first_name"), "");
 });
 

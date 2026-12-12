@@ -9,15 +9,14 @@
   <main>
     <header class="brand">
       <img src="../../icons/icon48.png" alt="" width="32" height="32">
-      <div>
-        <h1>HireLoop <span id="version" class="version"></span></h1>
-        <p class="tagline">Fills job applications from your own HireLoop. You always press Submit.</p>
-      </div>
+      <h1>HireLoop <span id="version" class="version"></span></h1>
+      <button type="button" id="settings" hidden>Settings</button>
     </header>
 
+    <p id="message" role="status" aria-live="polite"></p>
     <section id="connect" hidden>
       <h2>Connect to your HireLoop</h2>
-      <p class="hint">Your self-hosted HireLoop API address (not the web app's).</p>
+      <p class="hint">Use the API address for your self-hosted server.</p>
       <form id="connect-form">
         <label for="api-url">API address</label>
         <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
@@ -40,22 +39,17 @@
     </section>
 
     <section id="ready" hidden>
-      <p class="who">Signed in as <strong id="who"></strong></p>
-      <button type="button" class="primary big" id="fill">Fill this page</button>
-      <p class="hint">Shortcut: <kbd id="shortcut">Alt+Shift+F</kbd>. On a multi-step form, use it again on each step.</p>
-      <p class="hint">The helper fills what your saved data answers, flags the rest, and never submits.</p>
-      <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track applications when I submit</label>
-      <p class="hint">After a fill, when you press Submit and the site says your application went in, HireLoop adds the job to your tracker as Applied.</p>
-      <p class="row">
-        <a id="profile-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Your profile</a>
-        <a id="ai-link" href="#" target="_blank" rel="noopener noreferrer" hidden>AI settings</a>
-        <button type="button" class="link" id="sign-out">Sign out</button>
-        <button type="button" class="link" id="disconnect">Forget server</button>
-      </p>
-      <p class="hint">Server: <span id="server-b"></span></p>
-      <details id="ats">
+      <div id="reviews" hidden></div>
+      <div id="home">
+        <div id="start">
+          <h2>Fill an application</h2>
+          <p>Open a job application, then fill the empty fields from your resume and profile.</p>
+          <button type="button" class="primary big" id="fill">Fill this page <kbd id="shortcut">Alt+Shift+F</kbd></button>
+          <p class="hint">Review the results here. Only you can submit.</p>
+        </div>
+        <details id="ats">
         <summary>ATS score for this job</summary>
-        <p class="hint">How a hiring system's resume screen reads the resume this page's form gets (your starred one, or the one you picked in the panel). Scored on your own server.</p>
+        <p class="hint">Check how well your chosen resume matches this job. Your HireLoop server calculates the score.</p>
         <p class="row">
           <button type="button" id="ats-check">Check this page</button>
           <button type="button" id="ats-refine" hidden>Get AI suggestions</button>
@@ -67,6 +61,10 @@
           <ul id="ats-tips"></ul>
         </div>
       </details>
+      <div class="tracking">
+        <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track applications when I submit</label>
+        <p class="hint">After the site confirms your submission, HireLoop marks the job as Applied.</p>
+      </div>
       <details id="claude">
         <summary>Connect Claude</summary>
         <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer the questions you send with Ask Claude. No API key needed. To pick a local model instead, open AI settings.</p>
@@ -76,7 +74,7 @@
           <button type="button" class="link" id="claude-revoke" hidden>Revoke token</button>
         </p>
         <div id="claude-setup" hidden>
-          <p class="hint">Shown once. Copy what you need now; making a new token stops this one.</p>
+          <p class="hint">Copy these settings now. A new token replaces this one.</p>
           <label for="claude-code">Claude Code: run in a terminal</label>
           <textarea id="claude-code" readonly rows="4"></textarea>
           <button type="button" data-copy="claude-code">Copy</button>
@@ -86,13 +84,28 @@
           <p class="hint">Claude Desktop runs the bridge in your API container. Check its name with <kbd>docker ps</kbd> and change <kbd>hireloop-api-1</kbd> if it differs.</p>
         </div>
       </details>
+      <footer>
+        <p class="who">Signed in as <strong id="who"></strong></p>
+        <p class="hint">Server: <span id="server-b"></span></p>
+        <p class="row">
+          <a id="profile-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Your profile</a>
+          <a id="ai-link" href="#" target="_blank" rel="noopener noreferrer" hidden>AI settings</a>
+        </p>
+        <p class="row">
+          <button type="button" class="link" id="sign-out">Sign out</button>
+          <button type="button" class="link" id="disconnect">Forget server</button>
+        </p>
+      </footer>
+      </div>
     </section>
-
-    <p id="message" role="status" aria-live="polite"></p>
   </main>
   <script src="../shared/server.js"></script>
   <script src="../shared/ats.js"></script>
   <script src="../content/job.js"></script>
+  <script src="../content/text.js"></script>
+  <script src="../content/profile.js"></script>
+  <script src="../content/panel.js"></script>
+  <script src="sidebar.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

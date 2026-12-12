@@ -25,7 +25,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { servePages, testCopy } from "./harness.mjs";
+import { servePages, testCopy, fillAndReview } from "./harness.mjs";
 import { Api, ANSWERS } from "./stack.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -366,7 +366,7 @@ await step("extension: sign in", async () => {
   await offCamera(async () => {
     await go(popupUrl, { settle: 300 });
     await page.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
-    // The popup is 320px wide: shown at twice the size so the video can read it.
+    // Side panel setup: shown at twice the size so the video can read it.
     await page.addStyleTag({ content: "html{zoom:2} body{margin:30px auto!important}" });
     await page.fill("#api-url", API);
     await page.click("#connect-form button[type=submit]");
@@ -384,10 +384,12 @@ await step("extension: sign in", async () => {
 });
 
 /** Presses Fill for the demo tab, as the shortcut does, and waits for the panel. */
+const sidebar = await context.newPage();
+await sidebar.goto(popupUrl);
+await page.bringToFront();
 async function fillPage() {
   const tab = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
-  await worker.evaluate((id) => self.inject(id), tab);
-  await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 60000 });
+  await fillAndReview(worker, sidebar, tab);
 }
 
 await step("extension: fill an application", async () => {

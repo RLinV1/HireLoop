@@ -8,10 +8,9 @@
 //
 // Branded Google Chrome no longer loads unpacked extensions from the command
 // line; use Chromium or Chrome for Testing.
-import { chromium } from "playwright-core";
+import { testCopy, launch } from "./harness.mjs";
 import http from "node:http";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -127,18 +126,8 @@ await new Promise((r) => pages.listen(PAGE_PORT, "127.0.0.1", r));
 // install. The real manifest asks for the server's host at runtime (a prompt
 // a test can't answer) and enters pages through activeTab (a toolbar click a
 // test can't make).
-const work = fs.mkdtempSync(path.join(os.tmpdir(), "jfh-e2e-"));
-const copy = path.join(work, "extension");
-fs.cpSync(extensionDir, copy, { recursive: true, filter: (src) => !src.includes(`${path.sep}node_modules`) && !src.includes(`${path.sep}test`) });
-const manifest = JSON.parse(fs.readFileSync(path.join(copy, "manifest.json"), "utf8"));
-manifest.host_permissions = ["http://localhost/*", "http://127.0.0.1/*"];
-fs.writeFileSync(path.join(copy, "manifest.json"), JSON.stringify(manifest, null, 2));
-
-const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
-  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
-  headless: true,
-  args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`, "--no-sandbox"],
-});
+const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
+const { context, worker, extensionId } = await launch(copy, work);
 
 let failures = 0;
 async function check(name, fn) {
@@ -152,14 +141,12 @@ async function check(name, fn) {
 }
 
 try {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
-  const extensionId = new URL(worker.url()).host;
   console.log(`# extension ${extensionId} loaded`);
 
   const popup = await context.newPage();
   popup.on("console", (m) => console.log(`# popup console: ${m.text()}`));
   popup.on("pageerror", (e) => console.log(`# popup error: ${e.message}`));
+  await popup.setViewportSize({ width: 360, height: 720 });
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
   await popup.waitForTimeout(1500);
   console.log("# popup:", await popup.evaluate(() => ["connect", "sign-in", "ready"].map((id) => id + "=" + !document.getElementById(id).hidden).join(" ") + " msg=" + document.getElementById("message").textContent));
@@ -191,10 +178,43 @@ try {
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/${fixture}`);
     const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
     await worker.evaluate((id) => self.inject(id), tabId);
-    await page.waitForSelector("#jfh-panel-host", { state: "attached", timeout: 15000 });
+    await popup.waitForSelector(`.review[data-tab="${tabId}"][data-frame="0"]`, { state: "attached", timeout: 15000 });
+    assert.equal(await page.locator("#jfh-panel-host").count(), 0, "the form has no overlay");
     await page.waitForTimeout(300);
     return page;
   }
+
+  await check("the sidebar keeps a draft with its tab and sends actions to the original form", async () => {
+    await popup.screenshot({ path: path.join(work, "ready.png") });
+    assert.equal((await popup.locator("#auto-track").boundingBox()).width, 16);
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?sidebar`);
+    await page.bringToFront();
+    await popup.click("#fill");
+    const review = popup.locator(".review:not([hidden])");
+    await review.locator(".ats").waitFor({ timeout: 8000 });
+    await popup.screenshot({ path: path.join(work, "sidebar.png") });
+    assert.equal(await page.locator("#jfh-panel-host").count(), 0);
+    await review.locator(".chip.ask").click();
+    await review.getByText("Draft answer", { exact: true }).click();
+    const area = review.locator("textarea:visible").first();
+    await area.fill("Edited in the sidebar.");
+    const other = await context.newPage();
+    await other.bringToFront();
+    await popup.waitForSelector("#fill");
+    await page.bringToFront();
+    await area.waitFor();
+    assert.equal(await area.inputValue(), "Edited in the sidebar.");
+    await review.getByText("Insert into form", { exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("q_why").value === "Edited in the sidebar.");
+    await popup.setViewportSize({ width: 320, height: 550 });
+    assert.equal(await popup.evaluate(() => document.documentElement.scrollWidth), 320);
+    await review.getByText("End review").click();
+    await popup.waitForSelector("#fill");
+    assert.equal(await page.locator("[data-jfh]").count(), 0);
+    await page.close();
+    await other.close();
+  });
 
   await check("greenhouse-like page: fields filled, resume attached, nothing submitted", async () => {
     const page = await fill("greenhouse-like.html");
@@ -225,16 +245,9 @@ try {
     const scored = seen.filter((s) => s.url === "/autofill/ats-score");
     assert.ok(scored.length >= 1, "the panel scored the resume");
     assert.equal(JSON.parse(scored.at(-1).body).page_url, page.url(), "the page's address, from Chrome");
-    // The panel is a closed shadow root; switch through the page's own panel select by keyboard is not
-    // reachable from here, so ask the worker as the panel does, then fill again.
-    const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
-    await worker.evaluate(([id, other]) => self.handle({ type: "chooseResume", choice: { kind: "built", id: other, name: "Data Resume" } }, { id: chrome.runtime.id, url: "http://127.0.0.1/x", tab: { id } }), [tabId, OTHER_RESUME]);
-    await page.$eval("#resume", (el) => { el.value = ""; });
-    // The applicant's switch blanks what the old resume gave; here by hand.
-    await page.$eval("#first_name", (el) => { el.value = ""; });
-    await page.$eval("#email", (el) => { el.value = ""; });
-    await worker.evaluate((id) => self.inject(id), tabId);
-    await page.waitForTimeout(800);
+    await page.bringToFront();
+    await popup.locator(".review:not([hidden]) select").selectOption("1");
+    await page.waitForFunction(() => document.getElementById("first_name").value === "Samuel");
     const name = await page.$eval("#resume", (el) => (el.files.length ? el.files[0].name : null));
     assert.equal(name, "Data Resume.pdf");
     assert.equal(await page.$eval("#first_name", (el) => el.value), "Samuel", "the fill follows the switched-to resume");
@@ -434,6 +447,7 @@ try {
   });
 
   await check("auto-track: turned off in the popup, a submit tracks nothing", async () => {
+    await popup.bringToFront();
     await popup.reload();
     await popup.waitForSelector("#ready:not([hidden])");
     assert.equal(await popup.isChecked("#auto-track"), true, "on by default");
@@ -445,8 +459,35 @@ try {
     await page.waitForSelector("text=Thank you for applying");
     await page.waitForTimeout(2000);
     assert.equal(appliedCalls().length, before);
-    await popup.check("#auto-track");
     await page.close();
+    await popup.bringToFront();
+    await popup.check("#auto-track");
+  });
+
+  await check("Chrome opens a native side panel that can fill and review an active tab", async () => {
+    // Playwright cannot press the browser toolbar. Open the same native
+    // surface with a user gesture in the extension, then drive that view.
+    await popup.evaluate(() => {
+      document.querySelector("h1").onclick = async () => {
+        const win = await chrome.windows.getCurrent();
+        await chrome.sidePanel.open({ windowId: win.id });
+      };
+    });
+    await popup.click("h1");
+    await popup.waitForFunction(() => chrome.extension.getViews().some((w) =>
+      w !== window && w.document.querySelector("#ready:not([hidden])")), null, { timeout: 8000 });
+    assert.equal((await worker.evaluate(() => chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] }))).length, 1);
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?native`);
+    await page.bringToFront();
+    await popup.evaluate(() => chrome.extension.getViews().find((w) => w !== window).document.getElementById("fill").click());
+    await popup.waitForFunction(() => chrome.extension.getViews().some((w) =>
+      w !== window && w.document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".ats")),
+      null, { timeout: 10000 });
+    assert.equal(await page.inputValue("#first_name"), "Sam");
+    assert.equal(await page.locator("#jfh-panel-host").count(), 0);
+    await page.close();
+    await popup.bringToFront();
   });
 
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
@@ -462,6 +503,7 @@ try {
   });
 
   await check("sign out clears the tokens", async () => {
+    await popup.bringToFront();
     await popup.reload();
     await popup.waitForSelector("#ready:not([hidden])");
     await popup.click("#sign-out");

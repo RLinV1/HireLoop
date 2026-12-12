@@ -72,9 +72,14 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 
 1. Open a job application form on Greenhouse, Lever, Ashby, Workday,
    SmartRecruiters or a company's own page.
-2. Click the toolbar icon and **Fill this page**, or press **Alt+Shift+F**
-   (change it at `chrome://extensions/shortcuts`).
-3. A panel opens on the right:
+2. Click the toolbar icon. HireLoop opens in Chrome's own side panel,
+   docked beside the page (the page makes room; nothing covers the form).
+   Press **Fill this page** there, or press **Alt+Shift+F** on the page,
+   which opens the side panel and fills in one step (change it at
+   `chrome://extensions/shortcuts`).
+3. The side panel shows the review. Each tab keeps its own review, so
+   switching tabs switches it, and an unfinished draft stays with its form.
+   The top counts (Filled, Needs you, Questions) jump to their section:
    - **Resume and ATS score**: the resume this form gets (the one tailored
      for this job, else your starred one), with **View** to open it in
      HireLoop and a list to switch to another for this tab. A switch
@@ -91,7 +96,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      detail. Replace it. Or press **Ask Claude** to have your own Claude
      write them (and a cover letter, if ticked): say "Answer my HireLoop
      questions" in Claude, and each answer appears in its box to edit and
-     insert. Set it up once under **Connect Claude** in the popup
+     insert. Set it up once under **Connect Claude** in the side panel
      (`docs/claude-mcp.md`).
    - **Cover letter**: a cover letter box or file field is filled from your
      saved letters (`docs/cover_letters.md`): the letter for this job if you
@@ -128,7 +133,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    application**). One submit is tracked once, and the server keeps one
    application per posting link, so a job you already track moves to
    Applied instead of being added again. Turn it off with **Track
-   applications when I submit** in the popup.
+   applications when I submit** in the side panel.
 
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
@@ -136,7 +141,7 @@ you, blue is a written question.
 ## ATS score for the job you have open
 
 Open a job posting, click the toolbar icon and open **ATS score for this
-job**, then **Check this page**. The popup reads the page's title and text
+job**, then **Check this page**. The side panel reads the page's title and text
 and your HireLoop server scores your primary resume against it: a number out
 of 100, the missing keywords and the top things to fix. **Get AI
 suggestions** asks your server's model (Ollama by default) for more advice;
@@ -211,9 +216,12 @@ Routes (`backend/app/routers/site_accounts.py`):
   Auto-track reads the page's text in your browser only, to see if it says
   the application went in.
 - No page can message the extension: it has no `window` message listener, no
-  `postMessage`, no `externally_connectable`, and the panel sits in a closed
-  shadow root. Only its own content scripts and popup reach the service
-  worker, which keeps sign-in, server and token requests popup-only
+  `postMessage`, no `externally_connectable`, and the review is drawn in
+  the extension's own side panel, never in the page. The page's content
+  script keeps the fields and sends the side panel only what it shows
+  (`src/content/review.js`); the side panel's actions go back by row number,
+  and the content script answers only the side panel page. Only its own content scripts and side panel reach the service
+  worker, which keeps sign-in, server and token requests side-panel-only
   (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
 - **A real person always presses Submit.** The helper never clicks Submit,
@@ -267,6 +275,12 @@ Routes (`backend/app/routers/site_accounts.py`):
   (`src/content/submitted.js`) are checked on local fixtures only, not yet on
   live hiring systems; a site whose thank-you says something else needs a
   phrase added there.
+- Chrome gives the side panel no page access of its own (no `activeTab`
+  grant for clicks inside it). The toolbar icon and Alt+Shift+F grant it
+  for the open tab, so **Fill this page** in the side panel works after one
+  of them on that tab; otherwise the side panel says to click the icon.
+  Don't move filling to a button-only flow in the side panel: it fails on
+  every new tab.
 - Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
@@ -277,17 +291,18 @@ Routes (`backend/app/routers/site_accounts.py`):
 ```
 manifest.json
 src/background.js      service worker: sign-in, tokens, API calls, injection
-src/shared/server.js   server address checks, shared by popup and worker
-src/popup/             connect, sign in, fill
+src/shared/server.js   server address checks, shared by side panel and worker
+src/popup/             side panel: connect, sign in, fill, review
 src/content/           injected on demand: text, profile, matcher, options,
                        job, scan, fill, account, workday, submitted,
-                       panel, main
+                       review, main (panel.js draws the review in the
+                       side panel)
 test/                  unit tests, fixtures, browser runs
 ```
 
 The content scripts read a page's fields (`scan`), match each to your data
-(`matcher`, `options`, `profile`), fill what is safe (`fill`) and draw the
-review panel (`panel`). `job` finds the company and title for tracking;
+(`matcher`, `options`, `profile`), fill what is safe (`fill`) and hand the
+review to the side panel (`review`), which draws it (`panel`). `job` finds the company and title for tracking;
 `submitted` watches for your own Submit and the page that confirms it.
 
 ## Publish to the Chrome Web Store
@@ -337,7 +352,7 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   the command line. The test copy of the manifest grants the local hosts up
   front, because a test cannot answer Chrome's permission prompt.
 - `test:e2e` (`test/browser/real.mjs`) runs against a running Compose stack.
-  It creates an applicant through the API, signs in through the popup, fills
+  It creates an applicant through the API, signs in through the side panel, fills
   every fixture and checks each field, the resume bytes, that nothing was
   submitted, tracking, token refresh, sign-out, the sign-in brake and a
   stopped API.
@@ -371,7 +386,7 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   without it Ashby shows "failed to upload". Use it only on a posting's public form;
   on Ashby, open the posting's `/application` URL. `PROXY` sets a proxy,
   `SHOT` the screenshot path. On Windows, where Node resolves `localhost` to
-  IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the popup still gets
+  IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
 - `demo` (`test/browser/demo.mjs`) records the home page's narrated demo

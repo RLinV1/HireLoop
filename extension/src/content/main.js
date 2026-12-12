@@ -195,7 +195,7 @@
    * Auto-track: once the applicant has asked for a fill, their own press
    * of Submit is watched for (never made). When the page then says the
    * application went in, the service worker adds the job to their tracker
-   * as Applied, unless they turned it off in the popup. A full-page submit
+   * as Applied, unless they turned it off in the side panel. A full-page submit
    * is read by the service worker instead, from what submitAttempt left.
    */
   function watchSubmit() {
@@ -243,7 +243,7 @@
 
     const bundle = await ask({ type: "bundle" });
     if (!bundle.ok) {
-      ns.panel.render(document, { ...base, error: bundle.error || "Couldn't read your saved data." });
+      ns.review.show({ ...base, error: bundle.error || "Couldn't read your saved data." });
       return;
     }
     const data = bundle.data;
@@ -270,7 +270,7 @@
     ];
     if (workday && isTop) followWorkday();
 
-    ns.panel.render(document, {
+    ns.review.show({
       ...base,
       results,
       account,

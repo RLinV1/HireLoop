@@ -1,4 +1,4 @@
-// The ATS score in the popup (docs/ats_score.md): what to send for the page
+// The ATS score in the side panel (docs/ats_score.md): what to send for the page
 // the user has open, and how to show the answer. Pure, so tests read it.
 (function (root, factory) {
   const api = factory();
@@ -28,7 +28,7 @@
     return "Weak match";
   }
 
-  /** What the popup shows: the score, its band, missing keywords (required
+  /** What the side panel shows: the score, its band, missing keywords (required
    *  first) and the top `tips` suggestions, most urgent first. */
   function summary(result, tips = 3) {
     const missing = result.keywords.filter((k) => !k.found);
