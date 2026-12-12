@@ -29,11 +29,18 @@ POST /autofill/session/logout  Bearer access token -> 204: signs the session
                                out at Supabase Auth, so its refresh token is
                                spent (the extension's Sign out). 502 when
                                Auth can't be reached.
-GET  /autofill/me              HelperData: the profile, the Application
+GET  /autofill/me              ?page_url=&resume_kind=&resume_id=
+                               HelperData: the profile, the Application
                                answers, the experience bank and the resume a
-                               form gets (`services/autofill.pick_resume`:
-                               the starred one, built or uploaded, else the
-                               newest upload; its file is
+                               form gets, as that resume shows them: an
+                               upload's header details (name, email, phone,
+                               place, links) over the profile's, and only that
+                               resume's entries and skills (`from_resume`,
+                               `bank_from_resume`; docs/extension-resume.md).
+                               The resume: the one named, else
+                               `services/autofill.pick_resume` (tailored to
+                               the page's posting, else starred, else the
+                               newest upload). Its file is
                                GET /autofill/resumes/{kind}/{id}/file, in
                                routers/autofill_resumes.py).
                                Applicant accounts only (403 otherwise).
@@ -92,7 +99,7 @@ from app.db import get_session
 from app.deps import get_current_account
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
-from app.queries.autofill import resume_rows
+from app.queries.autofill import posting_for_page, resume_rows, upload_text
 from app.queries.autofill_answers import fetch_bank
 from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
@@ -115,8 +122,11 @@ from app.services import letter_writer
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.built_resumes import file_name as built_file_name
+from app.services.built_resumes import load_choices
 from app.services.identity import load_identity
 from app.services.models import get_large_llm
+from app.services.resume_contact import Contact, read_contact
+from app.services.resume_contact import bank_for_resume as helper_bank
 from app.services.usage import Feature, count_use, uses_left
 
 logger = logging.getLogger(__name__)
@@ -260,6 +270,9 @@ def _applicant(account: AuthenticatedAccount) -> uuid.UUID:
 
 @router.get("/me", response_model=HelperData)
 async def get_me(
+    page_url: str | None = Query(None, max_length=2000),
+    resume_kind: Literal["uploaded", "built"] | None = None,
+    resume_id: uuid.UUID | None = None,
     account: AuthenticatedAccount = Depends(get_current_account),
     session: AsyncSession = Depends(get_session),
 ) -> HelperData:
@@ -267,20 +280,60 @@ async def get_me(
     profile = await session.get(Applicant_Profile, applicant_id)
     if profile is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
-    bank = await load_bank(session, applicant_id)
-    picked = helper.pick_resume(await resume_rows(session, applicant_id))
-    resume = None
+    rows = await resume_rows(session, applicant_id)
+    picked = next((r for r in rows if r.kind == resume_kind and r.id == resume_id), None)
+    if picked is None:
+        job = await posting_for_page(session, applicant_id, page_url) if page_url else None
+        picked = helper.pick_resume(rows, job.id if job is not None else None)
+    view = ApplicantProfileResponse.model_validate(profile)
+    bank = await load_bank(session, applicant_id, local_to=[picked.id] if picked and picked.kind == "built" else ())
+    resume, taken, from_resume = None, [], False
     if picked is not None:
         filename = picked.name if picked.kind == "uploaded" else built_file_name(picked.name, "pdf")
         resume = HelperResume(id=picked.id, kind=picked.kind, filename=filename, is_default=picked.starred)
+        if picked.kind == "uploaded":
+            # A built resume's header prints the profile's own details, so only
+            # an upload's header can differ from the profile.
+            view, taken = _with_contact(view, read_contact(await upload_text(session, applicant_id, picked.id)))
+            shown = helper_bank(bank, "uploaded", picked.id)
+        else:
+            choices = await load_choices(session, picked.id)
+            shown = helper_bank(
+                bank, "built", picked.id,
+                {i: c.position for i, c in choices.entries.items() if c.shown},
+                {i: c.position for i, c in choices.skills.items() if c.shown},
+            )
+        from_resume = shown is not bank
+        bank = shown
     return HelperData(
         applicant_id=applicant_id,
-        profile=ApplicantProfileResponse.model_validate(profile),
+        profile=view,
         answers=answers_from_bank(await fetch_bank(session, applicant_id)),
         bank=bank_response(bank),
         resume=resume,
         web_url=get_settings().web_url,
+        from_resume=taken,
+        bank_from_resume=from_resume,
     )
+
+
+def _with_contact(view: ApplicantProfileResponse, contact: Contact) -> tuple[ApplicantProfileResponse, list[str]]:
+    """The profile with the resume header's details over its own, and which
+    fields that changed."""
+    update: dict = {}
+    taken: list[str] = []
+    if contact.name:
+        update.update(full_name=contact.name, first_name=contact.first_name,
+                      middle_name=contact.middle_name, last_name=contact.last_name)
+        taken.append("name")
+    pairs = (("email", "contact_email", contact.email), ("phone", "phone_number", contact.phone),
+             ("location", "location", contact.location), ("linkedin_url", "linkedin_url", contact.linkedin_url),
+             ("github_url", "github_url", contact.github_url), ("portfolio_url", "portfolio_url", contact.portfolio_url))
+    for label, field, value in pairs:
+        if value:
+            update[field] = value
+            taken.append(label)
+    return view.model_copy(update=update), taken
 
 
 @router.post("/draft", response_model=DraftReply)

@@ -187,3 +187,68 @@ async def test_an_upload_file_is_read_from_storage(student, monkeypatch):
     assert res.status_code == 200
     assert res.content == b"%PDF-1.4 sam"
     assert res.headers["content-type"] == "application/pdf"
+
+
+# --- filling from the resume ---------------------------------------------------
+
+HEADER = "RAY LIN\nNew York, NY | (212) 555-0199 | ray@resume.dev | linkedin.com/in/raylin\nExperience\nBackend Engineer, Globex\n"
+
+
+async def _upload_with_entry(database, applicant_id) -> str:
+    async with database() as session:
+        upload = await session.scalar(
+            text("INSERT INTO resumes (applicant_id, original_filename, storage_path, raw_text)"
+                 " VALUES (:a, 'ray.pdf', 'x/ray.pdf', :t) RETURNING id"),
+            {"a": applicant_id, "t": HEADER},
+        )
+        await session.execute(
+            text("INSERT INTO bank_entries (applicant_id, resume_id, section, title, organization)"
+                 " VALUES (:a, :r, 'experience', 'Backend Engineer', 'Globex')"),
+            {"a": applicant_id, "r": upload},
+        )
+        await session.execute(text("UPDATE applicant_profiles SET default_built_resume_id = NULL,"
+                                   " default_resume_id = :r WHERE id = :a"), {"r": upload, "a": applicant_id})
+        await session.commit()
+    return str(upload)
+
+
+async def test_a_starred_upload_fills_with_its_own_name_contact_and_jobs(student):
+    upload = await _upload_with_entry(student.database, student.applicant_id)
+
+    body = (await student.get("/autofill/me")).json()
+
+    assert body["resume"]["id"] == upload
+    p = body["profile"]
+    assert (p["full_name"], p["first_name"], p["last_name"]) == ("Ray Lin", "Ray", "Lin")
+    assert (p["contact_email"], p["phone_number"], p["location"]) == ("ray@resume.dev", "(212) 555-0199", "New York, NY")
+    assert p["linkedin_url"] == "https://linkedin.com/in/raylin"
+    assert set(body["from_resume"]) == {"name", "email", "phone", "location", "linkedin_url"}
+    assert body["bank_from_resume"] is True
+    assert [(e["title"], e["organization"]) for e in body["bank"]["entries"]] == [("Backend Engineer", "Globex")]
+
+
+async def test_a_built_resume_keeps_the_profile_and_shows_its_own_entries(student):
+    await _upload_with_entry(student.database, student.applicant_id)
+
+    body = (await student.get("/autofill/me", params={"resume_kind": "built", "resume_id": student.built_id})).json()
+
+    assert body["resume"]["id"] == student.built_id
+    assert body["profile"]["full_name"] == "Sam Seeker" and body["from_resume"] == []
+    assert [e["organization"] for e in body["bank"]["entries"]] == ["Acme"]
+
+
+async def test_another_applicants_resume_is_never_used_for_the_fill(student):
+    stranger = uuid.uuid4()
+    async with student.database() as session:
+        await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": stranger})
+        await session.execute(
+            text("INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, :e, 'Other')"),
+            {"id": stranger, "e": f"o{stranger.hex[:6]}@example.com"},
+        )
+        await session.commit()
+    theirs = await _upload_with_entry(student.database, stranger)
+
+    body = (await student.get("/autofill/me", params={"resume_kind": "uploaded", "resume_id": theirs})).json()
+
+    assert body["resume"]["id"] == student.built_id
+    assert body["profile"]["full_name"] == "Sam Seeker"

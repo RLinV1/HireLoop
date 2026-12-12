@@ -122,6 +122,30 @@
       : "This page wouldn't take the file; attach it yourself.";
   }
 
+  // The facts an uploaded resume's header or entries give (GET /autofill/me,
+  // docs/extension-resume.md): a resume switch refills these.
+  const FROM_RESUME = new Set([
+    "first_name", "middle_name", "last_name", "full_name", "email", "phone", "linkedin_url", "github_url",
+    "portfolio_url", "location", "city", "current_company", "current_title", "school", "degree", "field_of_study",
+    "gpa", "graduation",
+  ]);
+  const TEXT_KINDS = new Set(["text", "textarea", "email", "tel", "url"]);
+
+  /** Blanks each text field this fill set from the resume and nobody has
+   *  changed since. Answers how many. */
+  function clearFromResume(results) {
+    let n = 0;
+    for (const r of results) {
+      if (r.status !== "filled" || !FROM_RESUME.has(r.key) || !r.d || !r.d.el) continue;
+      const el = r.d.el;
+      if (!TEXT_KINDS.has(r.d.kind) && !(el.tagName === "INPUT" && !el.type)) continue;
+      if (String(el.value) !== String(r.value)) continue;
+      ns.fill.setText(el, "");
+      n++;
+    }
+    return n;
+  }
+
   /**
    * Fills a Create Account or Sign In form with the applicant's saved account
    * for this site (the service worker names the site from this frame's own
@@ -229,7 +253,10 @@
       ...base,
       results,
       account,
-      notice: workday ? "Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit." : undefined,
+      notice: [
+        data.resume && (data.from_resume || []).length ? `Your name and contact details come from ${data.resume.filename}.` : null,
+        workday ? "Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit." : null,
+      ].filter(Boolean).join(" ") || undefined,
       webUrl: profileUrl,
       onDraft: async (r) => {
         const reply = await ask({
@@ -298,7 +325,12 @@
         const reply = await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
         if (!reply.ok) throw new Error(reply.error || "Couldn't switch the resume.");
         resumeCache = null;
-        return swapResume(results, option.name);
+        const line = await swapResume(results, option.name);
+        // The details the old resume gave go back to blank (unless the
+        // applicant changed them), and the fill runs again from the new one.
+        const cleared = clearFromResume(results);
+        if (cleared) setTimeout(() => run(), 0);
+        return cleared ? `${line} Refilling your name, contact and jobs from ${option.name}.` : line;
       },
       onScore: async ({ resume, refine }) => {
         const page = globalThis.jfhAts.pageRequest({ title: job.title, text: pageText() });

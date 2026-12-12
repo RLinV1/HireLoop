@@ -148,7 +148,7 @@ async function storeSession(s) {
 }
 
 async function clearSession() {
-  await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "resume"]);
+  await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice"]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
 }
@@ -212,11 +212,25 @@ async function signOut() {
   await clearSession();
 }
 
-async function bundle({ fresh = false } = {}) {
-  const cached = await session.get(["bundle", "bundleAt"]);
-  if (!fresh && cached.bundle && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
-  const data = await api("/autofill/me");
-  await session.set({ bundle: data, bundleAt: Date.now() });
+/**
+ * The applicant's data as the resume a tab's form gets shows it (GET
+ * /autofill/me, docs/extension-resume.md): the resume switched to in that
+ * tab's panel, else the server's pick for the page (tailored, else starred).
+ * One cached copy, keyed by that resume and page.
+ */
+async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
+  const choice = await chosenResume(tabId);
+  const q = new URLSearchParams();
+  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  if (choice) {
+    q.set("resume_kind", choice.kind);
+    q.set("resume_id", choice.id);
+  }
+  const key = q.toString();
+  const cached = await session.get(["bundle", "bundleAt", "bundleKey"]);
+  if (!fresh && cached.bundle && cached.bundleKey === key && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
+  const data = await api(key ? `/autofill/me?${key}` : "/autofill/me");
+  await session.set({ bundle: data, bundleAt: Date.now(), bundleKey: key });
   return data;
 }
 
@@ -269,10 +283,10 @@ async function resumes(tabId, pageUrl) {
   return { ...data, chosen: chosen || data.picked || null };
 }
 
-async function resume(tabId) {
+async function resume(tabId, pageUrl) {
   let pick = await chosenResume(tabId);
   if (!pick) {
-    const data = await bundle();
+    const data = await bundle({ tabId, pageUrl });
     if (!data.resume) return null;
     pick = { kind: data.resume.kind || "uploaded", id: data.resume.id, name: data.resume.filename };
   }
@@ -416,9 +430,9 @@ async function handle(message, sender) {
       await inject(message.tabId);
       return true;
     case "bundle":
-      return bundle({ fresh: Boolean(message.fresh) });
+      return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":
-      return resume(tabOf(message, sender));
+      return resume(tabOf(message, sender), pageOf(message, sender));
     case "resumes":
       return resumes(tabOf(message, sender), pageOf(message, sender));
     case "chooseResume":
@@ -436,7 +450,7 @@ async function handle(message, sender) {
       });
     case "siteAccountForSignup": {
       const url = senderPage(sender);
-      const data = await bundle();
+      const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });
       const login = (data.profile && (data.profile.contact_email || data.profile.email)) || null;
       const max = Number(message.maxLength);
       return api("/site-accounts/for-page", {

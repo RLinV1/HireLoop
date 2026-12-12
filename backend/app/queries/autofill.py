@@ -81,3 +81,9 @@ async def upload_path(db: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid
     """Where an applicant's upload's file is stored, or None."""
     return await db.scalar(
         select(Resume.storage_path).where(Resume.id == resume_id, Resume.applicant_id == applicant_id))
+
+
+async def upload_text(db: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID) -> str | None:
+    """An applicant's upload's stored text, or None."""
+    return await db.scalar(
+        select(Resume.raw_text).where(Resume.id == resume_id, Resume.applicant_id == applicant_id))

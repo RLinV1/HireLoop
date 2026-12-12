@@ -77,7 +77,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    - **Resume and ATS score**: the resume this form gets (the one tailored
      for this job, else your starred one), with **View** to open it in
      HireLoop and a list to switch to another for this tab. A switch
-     re-attaches the file. Below it, the resume's ATS score for this job, the
+     re-attaches the file and fills your name, contact details, jobs and
+     schools again from it. The fill always takes those from the resume the
+     form gets (an uploaded resume's own header and entries), and your
+     Application answers from your profile. Below it, the resume's ATS score for this job, the
      keywords it misses and what to fix; **Get AI suggestions** asks your
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.

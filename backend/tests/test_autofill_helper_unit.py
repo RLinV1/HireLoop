@@ -287,3 +287,28 @@ async def test_sign_out_with_auth_down_is_a_502(client, monkeypatch):
     monkeypatch.setattr(routes, "revoke_session", down)
     res = await client.post("/autofill/session/logout", headers={"Authorization": "Bearer access-1"})
     assert res.status_code == 502
+
+
+# --- the resume's own details ------------------------------------------------
+
+
+def test_the_header_gives_name_contact_place_and_links():
+    from app.services.resume_contact import read_contact
+
+    c = read_contact(
+        "RAYMOND LIN\nNew York, NY | (631) 555-0100 | ray@example.com | linkedin.com/in/raylin | github.com/rlin\n"
+        "EDUCATION\nStony Brook University\nreference@example.com"
+    )
+    assert (c.name, c.first_name, c.last_name) == ("Raymond Lin", "Raymond", "Lin")
+    assert (c.email, c.phone, c.location) == ("ray@example.com", "(631) 555-0100", "New York, NY")
+    assert c.linkedin_url == "https://linkedin.com/in/raylin"
+    assert c.github_url == "https://github.com/rlin"
+
+
+def test_a_phone_is_no_website_and_a_title_is_no_name():
+    from app.services.resume_contact import read_contact
+
+    c = read_contact("Sam Q. Seeker\nsam@example.com · 631.555.0100 · samseeker.dev\nSan Jose, California\nExperience")
+    assert c.middle_name == "Q." and c.portfolio_url == "https://samseeker.dev"
+    assert read_contact("Software Engineer\nExperience\nfoo@bar.com").name is None
+    assert read_contact("").email is None
