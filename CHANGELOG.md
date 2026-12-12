@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.12.1](https://github.com/RLinV1/HireLoop/compare/v0.12.0...v0.12.1) (2026-12-12)
+
+
+### Fixes
+
+* **ai:** turn on local AI with a button and say why no model can be picked ([#81](https://github.com/RLinV1/HireLoop/issues/81)) ([04ae8e6](https://github.com/RLinV1/HireLoop/commit/04ae8e624999187eb3acc2d6f7a65abf73cea8ee))
+
 ## [0.12.0](https://github.com/RLinV1/HireLoop/compare/v0.11.0...v0.12.0) (2026-12-12)
 
 
