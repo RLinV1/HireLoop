@@ -348,6 +348,10 @@ services:
       JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
       JOBS_LISTS: ${JOBS_LISTS:-1}
+      # Fill an empty Jobs page from the repo's job postings snapshot before
+      # the first scrape. An empty URL uses only the copy in the image.
+      JOBS_SNAPSHOT: ${JOBS_SNAPSHOT:-1}
+      JOBS_SNAPSHOT_URL: ${JOBS_SNAPSHOT_URL-https://raw.githubusercontent.com/RLinV1/HireLoop/main/backend/data/feed.json}
       # Each board's logo, read once off its own page. 0 reads none.
       COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
       JOBS_KEYWORDS_PER_ROUND: ${JOBS_KEYWORDS_PER_ROUND:-100}

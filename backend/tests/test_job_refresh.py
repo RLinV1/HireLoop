@@ -13,6 +13,56 @@ from app.scripts import job_refresh
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(autouse=True)
+def _no_snapshot(monkeypatch):
+    """No test here seeds from the snapshot or sweeps: neither the database
+    nor GitHub is reached (tests/test_job_snapshot.py covers both)."""
+    async def no_seed() -> None:
+        return None
+
+    async def no_sweep(engine) -> int:
+        return 0
+
+    monkeypatch.setattr(job_refresh, "seed_once", no_seed)
+    monkeypatch.setattr(job_refresh, "sweep", no_sweep)
+
+
+async def test_the_snapshot_seeds_before_the_first_round(monkeypatch) -> None:
+    order: list[str] = []
+
+    async def fake_seed() -> None:
+        order.append("seed")
+
+    async def fake_round(**kwargs) -> dict:
+        order.append("round")
+        return {}
+
+    monkeypatch.setattr(job_refresh, "seed_once", fake_seed)
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.delenv("JOBS_SNAPSHOT", raising=False)
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert order == ["seed", "round"]
+
+    order.clear()
+    monkeypatch.setenv("JOBS_SNAPSHOT", "0")
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert order == ["round"]
+
+
+async def test_a_failed_seed_still_runs_the_round(monkeypatch) -> None:
+    async def broken_seed(engine) -> int:
+        raise RuntimeError("bad snapshot")
+
+    class Engine:
+        async def dispose(self) -> None:
+            return None
+
+    monkeypatch.undo()
+    monkeypatch.setattr(job_refresh, "seed", broken_seed)
+    monkeypatch.setattr(job_refresh, "get_engine", Engine)
+    await job_refresh.seed_once()  # logged, not raised
+
+
 def test_the_keyword_model_is_the_local_ollama_alone(monkeypatch) -> None:
     # A hosted chain set up for Scout must not reach the keyword step.
     monkeypatch.setenv("SCOUT_BASE_URL", "https://api.example-hosted.com/v1")

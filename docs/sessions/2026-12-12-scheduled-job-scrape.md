@@ -1,0 +1,48 @@
+# 2026-12-12: scheduled job scrape on GitHub Actions
+
+Raymond asked for "a github worker to do the scraping to update the repo job
+postings". This reverses the 2026-12-10 rule "no GitHub Actions job".
+
+## What changed
+
+- `.github/workflows/scrape-jobs.yml`: every 6 hours (minute 23) and by hand
+  (`full`, `allow_drop` inputs). Runs `python3 -m workit_scraper` in
+  `scraper/`, keeps `scraper/jobs.json` in the Actions cache, checks the feed
+  with `backend/app/scripts/check_feed.py` (parses, non-empty, at least half the
+  committed postings), then force-pushes `chore/job-postings-refresh` and
+  opens and squash-merges `chore(data): refresh job postings`. Only on
+  `RLinV1/HireLoop`, never on a fork.
+- `backend/app/scraper/snapshot.py`: `job_refresh` seeds an empty stack from the
+  newest snapshot before its first round (GitHub raw `main`, else the image's
+  copy), and each round `sweep`s seeded jobs no board read found in two days.
+  `JOBS_SNAPSHOT`, `JOBS_SNAPSHOT_URL` in Compose and `.env.example`; a line in
+  `selfhost/NO-PHONE-HOME.md`.
+
+## Decisions
+
+- **A pull request, not a push**: `main`'s ruleset requires pull requests and
+  has no bypass actors. The Release workflow already merges its own pull
+  requests with the workflow token, so the repo allows it.
+- **`chore(data):`** so Release Please never releases it; a merge made with the
+  workflow token starts no other workflow either (no OpenSpec or Versions run,
+  no Release run). These data pull requests carry no OpenSpec change.
+- **Every 6 hours**, not 3: half the commits, and 6-hour runs still cover all
+  three quiet-board slots.
+- **Seeded rows are plain board jobs** (no new `source` value), so no
+  migration and no UI change. Closure uses the absence of a `job_sources`
+  row; the sweep waits for some board's second complete read so an offline
+  stack keeps its snapshot.
+- Simplify and Jobright postings stay out of the snapshot; each stack reads
+  them itself.
+
+## Left / how to pick up
+
+- The workflow has not run yet. After merge, start it once by hand (Actions >
+  Scrape jobs > Run workflow) and check its summary and the merged pull request.
+  The first run has no cache, so nothing counts as new.
+- If the run fails at "Open and merge" with "not permitted to create pull
+  requests", tick "Allow GitHub Actions to create and approve pull requests"
+  (`docs/releases.md`, One-time setup).
+- Repo size grows by each snapshot's diff (about 6 MB file, compressed deltas).
+  If that ever matters, move the snapshot to its own branch and point
+  `JOBS_SNAPSHOT_URL` at it.

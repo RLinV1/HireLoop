@@ -397,13 +397,26 @@ cleared each job's embedding.
 one worker cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND`
 new postings from the local Ollama only (`JOBS_OLLAMA_URL`,
 `JOBS_OLLAMA_MODEL`). It never uses `SCOUT_*` and has no hosted fallback:
-with no Ollama the keyword step is skipped. No GitHub Actions job or outside
-cron exists. Every read honours robots.txt (`../scraper/CLAUDE.md`). A robots.txt
+with no Ollama the keyword step is skipped. Every read honours robots.txt (`../scraper/CLAUDE.md`). A robots.txt
 that cannot be fetched counts as "disallowed" (RFC 9309), so with no HTTPS
 access (a TLS-intercepting proxy whose CA the image lacks) every board logs
 `unread: robots.txt` and the round ends with `boards_ok` 0; the loop then logs
 a warning naming `EXTRA_CA_FILE`. `selfhost/api.Dockerfile` adds that CA to the
 image's trust store at build, so the running `jobs` and `api` containers trust it.
+
+**The snapshot seeds an empty stack** (`app/scraper/snapshot.py`). The repo's
+`data/feed.json` is refreshed every 6 hours by the Scrape jobs workflow
+(`../scraper/CLAUDE.md`, The snapshot workflow), which runs
+`app.scripts.check_feed` on it first. Before its first round, `job_refresh`
+imports it when the database holds no scraped board job: the newest copy from
+`JOBS_SNAPSHOT_URL` (GitHub), else the image's. `JOBS_SNAPSHOT=0` turns it off.
+Seeded rows are plain board jobs (source NULL), imported with
+`close_missing=False`; a board read claims each it lists by writing its
+`job_sources` row. Each round's `sweep` closes, as `unknown`, a published
+board job with no `job_sources` row and no update in two days, but only once
+some board has two complete reads, so an offline stack keeps its snapshot.
+Seeding is skipped on any stack with scraped jobs, so an old snapshot never
+overwrites newer reads.
 
 ## Email
 

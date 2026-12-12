@@ -39,10 +39,25 @@ database. Each hands its output to the next stage.
 `python -m app.scripts.scrape_worker`) reads boards as a library and calls
 `import_feed` directly. The CLI scraper (`python3 -m workit_scraper`) writes
 `feed.json`, and `import_jobs.py` loads it. Both end in `import_feed`, which owns
-the upsert, location resolution and role tagging. A fresh install has no jobs: load
-the bundled snapshot with `import_jobs` (`selfhost/README.md`).
+the upsert, location resolution and role tagging.
 
-Scraping runs inside the user's own stack. The Compose `jobs` service runs
+**The snapshot.** The repo carries `backend/data/feed.json`, the CLI's feed,
+refreshed every 6 hours by the Scrape jobs workflow
+(`.github/workflows/scrape-jobs.yml`): it runs `python3 -m workit_scraper` on
+GitHub Actions, checks the feed (`app.scripts.check_feed`: it must parse, and
+it must keep at least half the postings), and lands it on `main` through a
+`chore(data): refresh job postings` pull request it opens and merges itself.
+`chore` is never released, and the scraper's memory (`jobs.json`) lives in the
+Actions cache. Before its first round, an empty stack's `jobs` service imports
+the newest snapshot (downloaded from the repo's `main`, else the copy bundled
+in the image), so a fresh install's Jobs page is full within a minute
+(`backend/app/scraper/snapshot.py`). Seeded postings are ordinary board
+postings: each board read claims the ones it finds, and a seeded posting no
+board read lists within two days closes (reason `unknown`). The Simplify and
+Jobright postings are not in the snapshot; each stack reads those lists itself.
+
+Each user's stack still scrapes for itself; the snapshot only fills the page
+until it has. The Compose `jobs` service runs
 `backend/app/scripts/job_refresh.py`: one round each time the stack starts,
 then one every `JOBS_REFRESH_HOURS` (3 by default). A round is one worker
 cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND` new postings
