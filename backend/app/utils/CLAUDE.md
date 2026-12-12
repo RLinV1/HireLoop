@@ -393,9 +393,13 @@ endpoint, `../scout/CLAUDE.md`).
   stalled model gives way to the next, not to the parser. **A long resume gets more
   time** (`extra_seconds`): 3.5 s per thousand characters sent per model, at least
   10 s and at most 30 s, and the whole reading the same time more (at most 40 s).
-  **`RESUME_MODEL_WAIT_SCALE`** (setting, default 1, at most 30) multiplies
-  every one of these waits: a local Ollama on a CPU needs minutes, and at 1
-  each of its readings ran out of time and saved the parser's.
+  **`RESUME_MODEL_WAIT_SCALE`** (setting, at most 30) multiplies every one of
+  these waits: a local Ollama on a CPU needs minutes, and at 1 each of its
+  readings ran out of time and saved the parser's. Unset, it is
+  `LOCAL_WAIT_SCALE` (12) when the reading's first model is the stack's
+  Ollama (`local_models.first_is_ollama`) and 1 otherwise, so Local AI reads
+  with no setting. qwen3.5:4b on a 4-core CPU took 54 s to over 60 s on a
+  one-page resume (2026-12-12), so 6 lost one reading in two.
 - **The model's reading is checked, never trusted.** `ModelReading` is loose so
   one odd field does not drop the reply (a `null` list is an empty one); each entry
   then passes the entry schema on its own (`model_drafts`), which clips text, drops

@@ -176,6 +176,12 @@ def is_ollama(endpoint: Endpoint, url: str) -> bool:
     return _same_server(endpoint.base_url, url)
 
 
+def first_is_ollama(chain: list[Endpoint]) -> bool:
+    """Whether the chain's first model is the stack's Ollama: a local model,
+    often on a CPU, which needs far longer than a hosted one."""
+    return bool(chain) and is_ollama(chain[0], ollama_url(chain))
+
+
 # ---------------------------------------------------------------- the switch
 
 # Local AI is off until a user turns it on (Settings > AI Models). Off, no AI
