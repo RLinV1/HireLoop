@@ -228,6 +228,15 @@ A short numbered guide to load and pin HireLoop's Chrome extension (`extension/`
 - The dialog's title, Settings, is the h2 and each card's title is an h3.
 - **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection. **AI Models** (`settings/ai/`, actions in `lib/ai-actions.ts`, design `../../docs/ai-models.md`): who writes answers and cover letters (Local Model or My Claude), short suggestions on which to use, Ollama's state, installed models with Use, the recommended list by hardware tier with Download and live progress, any other Ollama model by name, and Claude's MCP token with the Claude Code and Claude Desktop setups. The extension popup links here. **Security**: password and account.
 
+## Password Manager (`/passwords`)
+
+The sign-ins the extension made on hiring systems' sites, and the ones the user saved by hand (`(seeker)/passwords/password-manager.tsx`, actions in `lib/site-accounts-actions.ts`, API `backend/app/routers/site_accounts.py`). The top bar names it.
+
+- **Each sign-in is its own card** (2026-12-12, "the separation between passwords is not noticeable"): the site's icon from the stack's logo cache or its initials, name and address, the email with Copy, the password as dots with Show and Copy, Edit and Remove, and when it was last filled and last shown. A hiring system's host (`acme.wd5.myworkdayjobs.com`) is rarely a domain a posting names, so most cards show initials.
+- **Add Password and Edit are one dialog.** A blank password on Add makes the server create a strong one, shown once in the new card. Edit keeps the site and, left blank, the saved password.
+- **Search** filters by name, site address or email, every word in any case (`passwords/filter.ts`). Passwords are never searched.
+- **The list never holds a password.** Show and Copy read one from the API on request (rate-limited, audited). Never log one.
+
 ## Company screens (`/company/*`)
 
 The business side is hidden behind `/coming-soon`. The code exists: `/company` (dashboard), `/company/jobs` (list), `/company/jobs/new` (composer), `/company/jobs/[jobId]` and `/edit`, `/company/applicants`, `/company/profile`, `/company/settings`.
