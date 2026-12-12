@@ -124,3 +124,18 @@ test("the panel offers no Ask Claude box without the Claude hooks", async () => 
   assert.equal(Array.from(shadow.querySelectorAll("button")).some((b) => b.textContent === "Ask Claude"), false);
   panel.remove(doc);
 });
+
+test("an optional blank field with no name at all is not listed", () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const results = [
+    { d: { label: "", aria: "", placeholder: "", name: "", el: null }, key: null, status: "unmatched" },
+    { d: { label: "Website", el: null }, key: null, status: "unmatched" },
+  ];
+  const shadow = panel.render(doc, { results });
+  const text = shadow.textContent;
+  assert.match(text, /Optional fields left blank \(1\)/);
+  assert.match(text, /Website/);
+  assert.doesNotMatch(text, /Unlabelled field/);
+  panel.remove(doc);
+});

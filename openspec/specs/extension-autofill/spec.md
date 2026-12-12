@@ -43,3 +43,17 @@ so while the page has another file field for the resume.
 #### Scenario: Ashby's Autofill from resume box
 - **WHEN** a page has an unlabelled file field in a box reading "Autofill from resume. Upload your resume here to autofill key application fields." and a file field labelled "Resume"
 - **THEN** the first is not matched and nothing is attached to it, and the second gets the resume
+
+### Requirement: The review panel lists only optional blank fields it can name
+
+The review panel SHALL leave out of "Optional fields left blank" any field that has no label, aria label, placeholder, name or known meaning.
+
+#### Scenario: A nameless optional field is left blank
+
+- **WHEN** a page has an optional field with no label, name or known meaning and the saved data does not answer it
+- **THEN** the panel does not list it under "Optional fields left blank"
+
+#### Scenario: A named optional field is left blank
+
+- **WHEN** an optional field labelled "Website" is left blank
+- **THEN** the panel lists "Website" under "Optional fields left blank"
