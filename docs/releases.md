@@ -10,17 +10,28 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
 
 1. Every pull request is squash-merged with a Conventional Commit title
    (`feat(extension): ...`, `fix(parser): ...`).
-2. On each push to `main`, `.github/workflows/release.yml` opens a pull
-   request titled `chore: release X.Y.Z`. It raises the version and adds the
-   new `CHANGELOG.md` entry, grouped as Features, Fixes, Speed and Reverts.
-   `docs`, `test`, `refactor` and `chore` commits are left out of the
-   changelog and open no release pull request on their own.
-3. **Every update gets its own version** (Raymond, 2026-12-11): the same
-   workflow merges that pull request at once, then tags `vX.Y.Z`, makes the
-   GitHub Release with the same notes, and attaches
-   `hireloop-extension-X.Y.Z.zip`. Nobody merges release pull requests by
-   hand. The merge uses the workflow's own token, so it starts no new run; the
-   workflow's second Release Please step makes the release.
+2. On each push to `main`, `.github/workflows/release.yml` opens or updates
+   one pull request titled `chore: release X.Y.Z`. It holds every change
+   since the last release: the version raise and the new `CHANGELOG.md`
+   entry, grouped as Features, Fixes, Speed and Reverts. `docs`, `test`,
+   `refactor` and `chore` commits are left out of the changelog and open no
+   release pull request on their own.
+3. **Releases are grouped, once a week** (Raymond, 2026-12-12: "small updates
+   shouldn't be a whole new version"; this replaces the one-version-per-update
+   rule of 2026-12-11). Every Monday at 15:00 UTC the same workflow merges the
+   release pull request, then tags `vX.Y.Z`, makes the GitHub Release with the
+   same notes, and attaches `hireloop-extension-X.Y.Z.zip`. With no release
+   pull request open, the weekly run does nothing. The merge uses the
+   workflow's own token, so it starts no new run; the workflow's second
+   Release Please step makes the release.
+4. **To release early**, run the Release workflow from the Actions tab (Run
+   workflow on `main`): it does what the weekly run does. Raymond may also
+   merge the release pull request himself; the push run that follows makes
+   the release. Coding agents never merge or edit a release pull request.
+
+The version moves once per release, from everything in it: a week with three
+fixes and a feature goes from 0.12.2 to 0.13.0, not through 0.12.3, 0.12.4,
+0.12.5 and 0.13.0.
 
 ## How the number moves
 
@@ -72,8 +83,8 @@ approve pull requests". Without it the Release workflow fails with
 "GitHub Actions is not permitted to create or approve pull requests".
 
 A pull request opened by that token does not start other workflows, so the
-release pull request shows no OpenSpec or Versions check, and its merge starts
-no Release run. It needs no OpenSpec change: its changelog entry is the
+release pull request shows no OpenSpec or Versions check, and the workflow's
+own merge starts no Release run. It needs no OpenSpec change: its changelog entry is the
 record. A branch protection rule that requires checks or reviews on `main`
 would stop the workflow's merge; HireLoop has none.
 

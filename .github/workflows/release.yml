@@ -1,14 +1,19 @@
 name: Release
 
-# Every update gets its own version (Raymond, 2026-12-11). On each push to
-# main, Release Please opens a "chore: release X.Y.Z" pull request with the
-# version bump and CHANGELOG.md entry, this workflow merges it at once, and a
-# second Release Please run tags vX.Y.Z and makes the GitHub Release. The
-# Chrome extension zip is attached to it. docs/releases.md.
+# Releases are grouped, not one per update (Raymond, 2026-12-12: "small
+# updates shouldn't be a whole new version"). On each push to main, Release
+# Please only opens or updates one "chore: release X.Y.Z" pull request that
+# collects every change since the last release. Once a week (and when someone
+# runs this workflow from the Actions tab) the workflow merges that pull
+# request, and a second Release Please run tags vX.Y.Z and makes the GitHub
+# Release. The Chrome extension zip is attached to it. docs/releases.md.
 
 on:
   push:
     branches: [main]
+  schedule:
+    # Mondays 15:00 UTC.
+    - cron: "0 15 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -27,28 +32,38 @@ jobs:
       tag_name: ${{ steps.pr.outputs.tag_name || steps.release.outputs.tag_name }}
     steps:
       # Opens or updates the release pull request. A docs, test, refactor or
-      # chore commit alone opens none, so nothing is released for it.
+      # chore commit alone opens none, so nothing is released for it. If the
+      # release pull request was merged by hand, this step makes the release.
       - id: pr
         uses: googleapis/release-please-action@v4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      # Merged with this workflow's own token, so the merge starts no new
-      # workflow run: the next step makes the release instead.
+      # Only on the weekly run or a manual run: a push just adds to the
+      # pending release. The open release pull request is found by its
+      # "autorelease: pending" label, because the step above reports no pull
+      # request when it had nothing new to add. Merged with this workflow's own
+      # token, so the merge starts no new workflow run: the next step makes the
+      # release instead.
       - name: Merge the release pull request
-        if: steps.pr.outputs.pr
+        id: merge
+        if: github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          # Raw JSON, read with jq: fromJSON() in env fails the whole run
-          # whenever no release pull request exists, even with the step skipped.
-          PR_JSON: ${{ steps.pr.outputs.pr }}
         run: |
+          PR_JSON=$(gh api "repos/${{ github.repository }}/pulls?state=open&base=main&per_page=100" \
+            --jq '[.[] | select(any(.labels[]; .name == "autorelease: pending"))][0] // empty')
+          if [ -z "$PR_JSON" ]; then
+            echo "No release pull request is open: nothing to release."
+            exit 0
+          fi
           NUMBER=$(jq -r .number <<<"$PR_JSON")
           TITLE=$(jq -r .title <<<"$PR_JSON")
           for attempt in 1 2 3 4 5; do
             if gh api -X PUT "repos/${{ github.repository }}/pulls/$NUMBER/merge" \
                 -f merge_method=squash -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
+              echo "merged=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             sleep $((attempt * 5))
@@ -56,7 +71,7 @@ jobs:
           exit 1
 
       - id: release
-        if: steps.pr.outputs.pr
+        if: steps.merge.outputs.merged == 'true'
         uses: googleapis/release-please-action@v4
         with:
           config-file: release-please-config.json
