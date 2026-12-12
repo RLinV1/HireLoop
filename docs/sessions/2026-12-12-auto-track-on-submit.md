@@ -45,8 +45,10 @@ saved only.
   application he chooses (never by the extension) and confirm it shows as
   Applied; add any thank-you wording that's missed to `PHRASES`.
 - The test browser grants host permissions at install, so the activeTab
-  path across a same-origin page load is untested in CI. Chrome keeps
-  activeTab on same-origin loads; check on a real Greenhouse or Lever submit.
+  path across a same-origin page load is untested. I believe Chrome keeps
+  activeTab on a same-origin load but couldn't confirm it from here; check
+  on a real Greenhouse or Lever submit (if it doesn't, only in-page
+  thank-yous are tracked and the manual button covers the rest).
 - Workday's last step is in-page; the thank-you text there is from public
   knowledge, not a live run.
 
