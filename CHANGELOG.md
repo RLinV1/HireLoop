@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.8.0](https://github.com/RLinV1/HireLoop/compare/v0.7.0...v0.8.0) (2026-12-12)
+
+
+### Features
+
+* **profile:** edit application answers on My Profile ([#48](https://github.com/RLinV1/HireLoop/issues/48)) ([b3f9572](https://github.com/RLinV1/HireLoop/commit/b3f9572988e3fe27b6df73b641889831b64e73e8))
+
 ## [0.7.0](https://github.com/RLinV1/HireLoop/compare/v0.6.1...v0.7.0) (2026-12-12)
 
 
