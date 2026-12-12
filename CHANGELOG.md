@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.8.1](https://github.com/RLinV1/HireLoop/compare/v0.8.0...v0.8.1) (2026-12-12)
+
+
+### Fixes
+
+* **jobs:** give logos to jobs the scrape cycle didn't read ([#68](https://github.com/RLinV1/HireLoop/issues/68)) ([319ea55](https://github.com/RLinV1/HireLoop/commit/319ea5551057168bf073eb365a155027b82822d6))
+
 ## [0.8.0](https://github.com/RLinV1/HireLoop/compare/v0.7.0...v0.8.0) (2026-12-12)
 
 
