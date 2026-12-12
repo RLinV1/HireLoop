@@ -312,3 +312,12 @@ def test_a_phone_is_no_website_and_a_title_is_no_name():
     assert c.middle_name == "Q." and c.portfolio_url == "https://samseeker.dev"
     assert read_contact("Software Engineer\nExperience\nfoo@bar.com").name is None
     assert read_contact("").email is None
+
+
+def test_digits_in_an_email_or_link_are_no_phone():
+    from app.services.resume_contact import read_contact
+
+    c = read_contact("Jordan Rivera\njordan.rivera.1797067080756@example.com\nEducation")
+    assert c.email == "jordan.rivera.1797067080756@example.com" and c.phone is None
+    c = read_contact("Jordan Rivera\nportfolio.dev/p/6315550100 | (631) 555-0142\nEducation")
+    assert c.phone == "(631) 555-0142"
