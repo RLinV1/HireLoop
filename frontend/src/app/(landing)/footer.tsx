@@ -73,10 +73,19 @@ export function Footer() {
         </div>
 
         <div className="mx-auto w-full max-w-6xl px-6 sm:px-10 lg:px-8">
-          <div className="text-ink-meta border-t border-slate-900/10 py-6 text-sm">
+          {/* The demo video's page has a link of its own here, at the very
+              bottom, rather than a row in a column (the user's ask,
+              2026-12-12): demo/page.tsx. */}
+          <div className="text-ink-meta flex flex-col gap-3 border-t border-slate-900/10 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
             <p>
               &copy; {year} {site.name}. All rights reserved.
             </p>
+            <Link
+              href="/demo"
+              className="text-ink hover:text-brand relative inline-block font-medium transition-colors after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']"
+            >
+              See HireLoop work &rarr;
+            </Link>
           </div>
         </div>
 
