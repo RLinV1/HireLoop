@@ -1,0 +1,310 @@
+name: Deploy
+
+# Deploys the owner's own HireLoop instance on AWS (infra/aws/host/README.md).
+# Starts when CI succeeds on a push to main, or by hand from the Actions tab
+# (Run workflow, `ref` = the commit to deploy; an older commit rolls back).
+#
+#   1. Build the api and web images and push them to ECR, tagged with the
+#      commit SHA and `latest` (skipped when both SHA tags already exist).
+#   2. Ask SSM Run Command to check out that commit on the instance and run
+#      infra/aws/host/deploy.sh, which pulls the images and restarts the stack.
+#   3. Check the public health endpoints.
+#
+# Every job is skipped until the owner sets the AWS variables, so forks and a
+# repository with no AWS set up see no failures. No apply of Terraform
+# happens here: infrastructure changes stay manual (Infra plan workflow).
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, tag or branch to deploy. An older commit rolls back.
+        type: string
+        required: true
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, push and deploy
+    # workflow_run: only a successful CI run for a push to this repository's
+    # main. A pull request from a fork whose branch is also called main
+    # matches `branches: [main]` too, so the event and repository are checked.
+    if: >-
+      github.repository == 'RLinV1/HireLoop' && vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: production
+      url: ${{ vars.HIRELOOP_SITE_URL }}
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_API: ${{ vars.HIRELOOP_ECR_API }}
+      ECR_WEB: ${{ vars.HIRELOOP_ECR_WEB }}
+      INSTANCE_ID: ${{ vars.HIRELOOP_INSTANCE_ID }}
+      SITE_URL: ${{ vars.HIRELOOP_SITE_URL }}
+      API_URL: ${{ vars.HIRELOOP_API_URL }}
+      SUPABASE_URL: ${{ vars.HIRELOOP_SUPABASE_URL }}
+    steps:
+      - name: Check settings
+        env:
+          HAS_ANON_KEY: ${{ secrets.HIRELOOP_ANON_KEY != '' }}
+        run: |
+          missing=()
+          # env name = repository variable name
+          for pair in AWS_REGION=AWS_REGION ECR_API=HIRELOOP_ECR_API ECR_WEB=HIRELOOP_ECR_WEB \
+              INSTANCE_ID=HIRELOOP_INSTANCE_ID SITE_URL=HIRELOOP_SITE_URL API_URL=HIRELOOP_API_URL; do
+            env_name=${pair%%=*}
+            [ -n "${!env_name}" ] || missing+=("${pair#*=}")
+          done
+          [ "$HAS_ANON_KEY" = true ] || missing+=("secret HIRELOOP_ANON_KEY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing settings: ${missing[*]} (infra/aws/host/README.md lists the variables)."
+            exit 1
+          fi
+          # These go into a shell command on the instance, so their form is checked.
+          ecr='^[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com(\.cn)?/[a-z0-9][a-z0-9._/-]*$'
+          [[ "$ECR_API" =~ $ecr ]] || { echo "::error::HIRELOOP_ECR_API is not an ECR repository URL."; exit 1; }
+          [[ "$ECR_WEB" =~ $ecr ]] || { echo "::error::HIRELOOP_ECR_WEB is not an ECR repository URL."; exit 1; }
+          [[ "$INSTANCE_ID" =~ ^i-[0-9a-f]{8,17}$ ]] || { echo "::error::HIRELOOP_INSTANCE_ID is not an instance id."; exit 1; }
+          [[ "$AWS_REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || { echo "::error::AWS_REGION is not a region."; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Commit
+        id: commit
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha ($(git log -1 --format=%s))"
+          if [ ! -f infra/aws/host/deploy.sh ]; then
+            echo "::error::Commit $sha has no infra/aws/host/deploy.sh; it predates AWS deploys and can't be deployed this way."
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: hireloop-deploy-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Images already built?
+        id: existing
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        # A rollback to a commit that was deployed before reuses its images.
+        # Without ecr:DescribeImages on the role this answers "no" and builds.
+        run: |
+          for pair in "api=$ECR_API" "web=$ECR_WEB"; do
+            key=${pair%%=*}
+            url=${pair#*=}
+            if aws ecr describe-images --repository-name "${url#*/}" \
+                --image-ids imageTag="$SHA" >/dev/null 2>&1; then
+              echo "$key=true" >> "$GITHUB_OUTPUT"
+              echo "$key image for $SHA exists; not rebuilt."
+            else
+              echo "$key=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push the api image
+        if: steps.existing.outputs.api != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: selfhost/api.Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            TECTONIC=warm
+          # The Dockerfile's optional CA bundle (RUN --mount=type=secret,
+          # id=extra_ca,required=false); the committed empty file means none.
+          secret-files: |
+            extra_ca=selfhost/no-extra-ca.pem
+          push: true
+          provenance: false
+          tags: |
+            ${{ env.ECR_API }}:${{ steps.commit.outputs.sha }}
+            ${{ env.ECR_API }}:latest
+          cache-from: type=gha,scope=hireloop-api
+          cache-to: type=gha,scope=hireloop-api,mode=max
+
+      - name: Build and push the web image
+        if: steps.existing.outputs.web != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: selfhost/web.Dockerfile
+          platforms: linux/amd64
+          # As selfhost/docker-compose.yml passes them. NEXT_PUBLIC_* are
+          # inlined at build time: HIRELOOP_ANON_KEY must equal ANON_KEY in the
+          # instance's selfhost/.env (SSM /hireloop/selfhost-env).
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=http://supabase:8000
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.HIRELOOP_ANON_KEY }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.HIRELOOP_SITE_URL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+            NEXT_PUBLIC_BRANDFETCH_CLIENT_ID=
+            NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL=
+            NEXT_PUBLIC_EXTENSION_INSTALL_URL=
+          secret-files: |
+            extra_ca=selfhost/no-extra-ca.pem
+          push: true
+          provenance: false
+          tags: |
+            ${{ env.ECR_WEB }}:${{ steps.commit.outputs.sha }}
+            ${{ env.ECR_WEB }}:latest
+          cache-from: type=gha,scope=hireloop-web
+          cache-to: type=gha,scope=hireloop-web,mode=max
+
+      - name: Deploy on the instance (SSM)
+        id: ssm
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad commit SHA."; exit 1; }
+
+          # Runs as root on the instance (AWS-RunShellScript). Every value in
+          # it was checked above, so nothing here can break out of its quotes.
+          script=$(cat <<EOF
+          set -eu
+          export HOME=/root
+          SRC=/opt/hireloop/src
+          REPO=https://github.com/RLinV1/HireLoop.git
+          mkdir -p "\$SRC"
+          if [ ! -d "\$SRC/.git" ]; then
+            git init -q "\$SRC"
+            git -C "\$SRC" remote add origin "\$REPO"
+          fi
+          git -C "\$SRC" remote set-url origin "\$REPO"
+          git -C "\$SRC" fetch --quiet --depth 1 origin '$SHA'
+          git -C "\$SRC" checkout --quiet --force --detach '$SHA'
+          git -C "\$SRC" clean -fdq
+          cd "\$SRC"
+          bash infra/aws/host/deploy.sh '$SHA' '$ECR_API' '$ECR_WEB' '$AWS_REGION'
+          EOF
+          )
+          jq -n --arg s "$script" \
+            '{commands: ($s | split("\n")), executionTimeout: ["1200"]}' > "$RUNNER_TEMP/ssm-params.json"
+
+          command_id=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "HireLoop deploy ${SHA:0:12}" \
+            --timeout-seconds 600 \
+            --parameters "file://$RUNNER_TEMP/ssm-params.json" \
+            --query Command.CommandId --output text)
+          echo "command_id=$command_id" >> "$GITHUB_OUTPUT"
+          echo "SSM command $command_id sent to $INSTANCE_ID."
+
+          # `aws ssm wait command-executed` gives up after 100 seconds and
+          # can't tell a slow deploy from a failed one, so poll instead:
+          # up to 20 minutes, the command's own execution timeout.
+          deadline=$((SECONDS + 1260))
+          status=Pending
+          while :; do
+            sleep 10
+            status=$(aws ssm get-command-invocation --command-id "$command_id" \
+              --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in
+              Pending|InProgress|Delayed) ;;
+              *) break ;;
+            esac
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The deploy did not finish in 20 minutes; cancelling it."
+              aws ssm cancel-command --command-id "$command_id" --instance-ids "$INSTANCE_ID" || true
+              status=TimedOut
+              break
+            fi
+          done
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+          # SSM keeps the first 24,000 characters of each stream; the whole
+          # log is in /var/log/hireloop-deploy.log on the instance.
+          echo "::group::Output on the instance"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          echo "::endgroup::"
+          echo "::group::Errors on the instance"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardErrorContent --output text || true
+          echo "::endgroup::"
+
+          if [ "$status" != Success ]; then
+            echo "::error::The deploy on the instance ended with status $status."
+            exit 1
+          fi
+
+      - name: Health checks
+        id: health
+        run: |
+          check() {
+            local url=$1
+            for _ in $(seq 1 30); do
+              if curl -fsS -o /dev/null --max-time 10 "$url"; then
+                echo "OK $url"
+                return 0
+              fi
+              sleep 10
+            done
+            echo "::error::$url did not answer after 5 minutes."
+            return 1
+          }
+          ok=true
+          check "${API_URL%/}/health" || ok=false
+          check "${SITE_URL%/}/login" || ok=false
+          # The Supabase gateway's Auth health (selfhost/docker-compose.yml)
+          if [ -n "$SUPABASE_URL" ]; then
+            check "${SUPABASE_URL%/}/auth/v1/health" || ok=false
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          [ "$ok" = true ]
+
+      - name: Summary
+        if: always()
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          API_BUILT: ${{ steps.existing.outputs.api != 'true' }}
+          WEB_BUILT: ${{ steps.existing.outputs.web != 'true' }}
+          COMMAND_ID: ${{ steps.ssm.outputs.command_id }}
+          SSM_STATUS: ${{ steps.ssm.outputs.status }}
+          HEALTHY: ${{ steps.health.outputs.ok }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Deploy: $JOB_STATUS"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${SHA:-unknown}\` |"
+            echo "| api image | \`${ECR_API##*/}:${SHA:0:12}\` ($([ "$API_BUILT" = true ] && echo built || echo reused)) |"
+            echo "| web image | \`${ECR_WEB##*/}:${SHA:0:12}\` ($([ "$WEB_BUILT" = true ] && echo built || echo reused)) |"
+            echo "| Instance | \`$INSTANCE_ID\` |"
+            echo "| SSM command | \`${COMMAND_ID:-not sent}\` (${SSM_STATUS:-n/a}) |"
+            echo "| Health checks | ${HEALTHY:-not run} |"
+            echo "| Site | $SITE_URL |"
+          } >> "$GITHUB_STEP_SUMMARY"

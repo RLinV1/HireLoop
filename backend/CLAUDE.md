@@ -30,6 +30,12 @@ Always `uv run ...` from inside `backend/`. Add a dependency with `uv add`;
 `pip install` writes nothing to `pyproject.toml` and the next `uv sync` undoes
 it.
 
+Check the lock for known advisories before a release:
+`uv export --frozen --no-hashes --all-groups --no-emit-project | grep -v workit > /tmp/req.txt`,
+then `uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip`. `pypdf` is held
+below 7 (`pyproject.toml`) until someone checks the 7.0 changes against
+`services/text_extraction.py` and `services/pdf_spaces.py`.
+
 ```
 uv sync                                         install from the lock
 uv run uvicorn app.main:app --reload            dev server on :8000
