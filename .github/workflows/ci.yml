@@ -1,0 +1,309 @@
+name: CI
+
+# Checks every pull request and every push to main. Each job runs the command
+# its folder's CLAUDE.md (or README) documents, so a red job here means the
+# same command fails on a laptop. The Deploy workflow starts when this
+# workflow succeeds on main (infra/aws/host/README.md).
+#
+# Security jobs: gitleaks fails the run (a leaked secret must never merge).
+# The dependency audits and the Trivy scan only report (continue-on-error),
+# because one advisory published against an existing dependency would
+# otherwise block every pull request, including unrelated ones, until
+# someone upgrades. Their job shows red with the findings; the run stays
+# green.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a pull request makes its older run useless. Runs on main
+  # are never cancelled: Deploy waits for each one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  OPENSPEC_TELEMETRY: "0"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  backend:
+    name: Backend (ruff, Alembic heads, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # backend/tests/conftest.py: a local Postgres with pgvector 0.7+ on port
+      # 54330, user and password postgres. pg17 matches the stack's
+      # supabase/postgres:17 image. The tests create their own database,
+      # the `extensions` schema and a stub auth.users, so no Supabase roles
+      # are needed.
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54330:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:54330/postgres
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: One Alembic head
+        # backend/CLAUDE.md: `uv run alembic heads` must print exactly one head
+        # (docs/sessions/2026-12-12-two-migration-heads.md). Reads only the
+        # migration files; no database.
+        run: |
+          heads=$(uv run alembic heads)
+          echo "$heads"
+          if [ "$(printf '%s\n' "$heads" | grep -c .)" -ne 1 ]; then
+            echo "::error::Alembic has more than one head. Add a merge revision (backend/alembic/CLAUDE.md)."
+            exit 1
+          fi
+      - name: Tests
+        # CI is set, so conftest.py fails database tests instead of skipping them.
+        run: uv run pytest -n auto
+
+  scout:
+    name: Scout (ruff, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # scout/CLAUDE.md: Scout has no venv of its own; the backend installs it.
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check ../scout
+      - name: Tests
+        run: uv run pytest ../scout/tests
+
+  scraper:
+    name: Scraper (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scraper
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: scraper/pyproject.toml
+      - name: Tests
+        # scraper/CLAUDE.md: standard library only, tests as a one-off tool.
+        run: uvx pytest
+
+  extension:
+    name: Extension (lint, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+
+  frontend:
+    name: Frontend (lint, typecheck, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # No `npm run build` here: NEXT_PUBLIC_* values (the stack's anon key,
+      # SITE_URL) are inlined at build time. Deploy builds the web image with
+      # them, so a build break shows there.
+
+  terraform:
+    name: Terraform (fmt, validate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      TF_IN_AUTOMATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          # infra/aws/versions.tf: >= 1.10 (S3-native state locking)
+          terraform_version: "^1.10"
+          terraform_wrapper: false
+      - name: Provider cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          key: terraform-${{ runner.os }}-${{ hashFiles('infra/aws/**/.terraform.lock.hcl') }}
+          restore-keys: terraform-${{ runner.os }}-
+      - name: Format
+        if: hashFiles('infra/aws/**/*.tf') != ''
+        run: terraform fmt -check -recursive -diff infra/aws
+      - name: Validate
+        if: hashFiles('infra/aws/**/*.tf') != ''
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for dir in infra/aws infra/aws/bootstrap; do
+            if ! ls "$dir"/*.tf >/dev/null 2>&1; then
+              echo "No Terraform files in $dir, skipped."
+              continue
+            fi
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+  gitleaks:
+    name: Secrets (gitleaks)
+    # Scans the commits a pull request or push adds, not the whole history.
+    # A manual run would scan the whole history, so it is left out.
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Third-party action, pinned to a commit. Free for a repository owned
+      # by a personal account (no GITLEAKS_LICENSE needed).
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  audit-python:
+    name: Audit Python dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reports only: see the note at the top of this file.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: pip-audit
+        # The API image's packages, from the lockfile with hashes (so
+        # --disable-pip can skip resolving). Scout and the scraper are local
+        # path packages, not on PyPI, so they are left out.
+        run: |
+          uv export --frozen --no-dev --no-emit-project --no-emit-local \
+            --format requirements-txt -o "$RUNNER_TEMP/requirements.txt" >/dev/null
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --disable-pip --progress-spinner off
+
+  audit-npm:
+    name: Audit npm dependencies (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reports only: see the note at the top of this file.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [frontend, extension]
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: npm audit
+        # Reads package-lock.json; nothing is installed.
+        run: npm audit --audit-level=high --omit=dev
+
+  trivy:
+    name: Trivy config scan (infra/aws)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reports only: see the note at the top of this file. Some findings are
+    # by design (the host's 80/443 are open to the internet).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan
+        if: hashFiles('infra/aws/**/*.tf') != ''
+        # Third-party action, pinned to a commit.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra/aws
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          hide-progress: true

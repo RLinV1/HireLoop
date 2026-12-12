@@ -75,6 +75,11 @@ Python tooling.
   and talks only to the server the user configured. `extension/README.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
+- `infra/aws/`: Terraform to run the owner's own instance of that stack on
+  one EC2 instance in his AWS account, and the host files a deploy uses
+  (`infra/aws/README.md`, `infra/aws/host/README.md`). Workflows plan it on
+  pull requests and deploy on a green CI run for `main`; no workflow applies
+  Terraform.
 - `docs/`: design notes that span the repo (below).
 
 ## The database
@@ -193,6 +198,8 @@ of its files. When you learn something the hard way, write it into the nearest
 - `docs/email_tracker.md`: application stages, events and the planned Gmail
   reading.
 - `docs/releases.md`: version numbers, the changelog and GitHub Releases.
+- `infra/aws/README.md`: running your own HireLoop on AWS (Terraform, CI,
+  deploys).
 - `docs/adr/`: architecture decision records. `GLOSSARY.md`: the app's terms.
 - `docs/sessions/`: one note per working session.
 - `openspec/specs/`: how each feature behaves today; `openspec/changes/`:
