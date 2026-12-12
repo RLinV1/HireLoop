@@ -151,10 +151,14 @@ load keeps its postings as they were.
 
 ### Logos
 
-A company's logo is read once per board from its own page, and the feed carries a
-`company_domain`. The card draws the logo from Brandfetch by that domain when
-`NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` is set, else from the board's own image, favicon
-or the company's initials (`scraper/docs/logos.md`).
+A company's logo is read once per board from its own page (in the stack, by the
+`jobs` service, kept on the board's `scraper_schedules` row), and each job carries
+a `company_domain`. The card shows, first that loads: Brandfetch's icon by that
+domain (only when `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` is set), the logo the
+employer uploaded to its board, the website's own icon as the stack keeps it
+(`GET /company-logos/<domain>`, read once from the company's site and stored in
+`company_logos`), else the company's initials. `COMPANY_LOGOS=0` reads no logo
+at all (`scraper/docs/logos.md`, `selfhost/NO-PHONE-HOME.md`).
 
 ## 4. Import
 

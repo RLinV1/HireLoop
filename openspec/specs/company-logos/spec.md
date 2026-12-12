@@ -1,0 +1,53 @@
+# company-logos Specification
+
+## Purpose
+
+Company logos on job cards: the logo each employer uploaded to its job board, read once by the stack's `jobs` service, and each company website's own icon, read once and served by the stack (`backend/app/services/company_logos.py`), with the company's initials when there is neither.
+
+## Requirements
+
+### Requirement: Board logos are read once and reach every job of the board
+
+The `jobs` service SHALL read a board's own page for its uploaded logo and company website once, the first round the board keeps a job, store the answer on the board, and set it on the board's jobs that have no logo yet. It SHALL NOT store a Google favicon link as a job's logo.
+
+#### Scenario: A board with an uploaded logo
+
+- **WHEN** a board's page shows a logo the employer uploaded and names the website `careers.acme.com`
+- **THEN** the board's jobs get that logo and the company domain `acme.com`, and the page is not read again in later rounds
+
+#### Scenario: A board with only a website
+
+- **WHEN** a board's page has no uploaded logo but names the website `acme.com`
+- **THEN** its jobs get the company domain `acme.com` and no logo link
+
+### Requirement: Website icons are served from the stack
+
+The API SHALL serve a company website's own icon at `GET /company-logos/{domain}`, read from that website at most once per 30 days (7 when it had none) and kept in the database. It SHALL answer 404 without reading anything for a domain no job posting names, and SHALL read only from public addresses.
+
+#### Scenario: First and later asks
+
+- **WHEN** the Jobs page asks for `acme.com`'s icon twice and a posting names `acme.com`
+- **THEN** the website is read once and both answers are the same image
+
+#### Scenario: A domain no posting names
+
+- **WHEN** anyone asks for `internal.example`
+- **THEN** the API answers 404 and reads nothing
+
+### Requirement: A job card's logo comes from the stack or the employer
+
+A job card SHALL show, first that loads: Brandfetch's icon only when the self-hoster set `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`, the logo uploaded to the job board, the website's icon from the stack, then the company's initials. It SHALL NOT load Google's favicon service.
+
+#### Scenario: Default stack
+
+- **WHEN** a job has no uploaded logo and the company domain `wsp.com`
+- **THEN** the card loads `/company-logos/wsp.com`, and shows initials if that has no image
+
+### Requirement: Logo reads can be turned off
+
+With `COMPANY_LOGOS=0`, HireLoop SHALL read no board page for a logo and no company website, and job cards SHALL show uploaded logos already stored or initials.
+
+#### Scenario: Turned off
+
+- **WHEN** `COMPANY_LOGOS` is `0`
+- **THEN** the `jobs` service reads no logo page and `GET /company-logos/{domain}` answers 404 without reading the website

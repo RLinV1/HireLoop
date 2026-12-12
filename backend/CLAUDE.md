@@ -360,6 +360,20 @@ closes its own jobs; `import_feed`'s close step never touches a job with a
 source, and a board import that finds the same link clears the source.
 `JOBS_LISTS=0` turns it off. Rules and why: the module docstring.
 
+**Company logos** (migration `e4b7c2a9d1f3`, `COMPANY_LOGOS=0` turns them
+off). The cycle reads a board's own page for its logo once, the first time it
+keeps a job (`worker.read_board_logo` over `workit_scraper.logos.fetch`), keeps
+the answer on the schedule (`logo_url`, `website`, `logo_read_at`) and gives it
+to the board's jobs, older ones too. Only an uploaded image is stored as
+`company_logo_url`; a Google favicon link never is. A job with no upload gets
+its website's icon from `GET /company-logos/{domain}`
+(`services/company_logos.py`, table `company_logos`): read once from the
+company's own site, re-read after 30 days (7 for a miss), only for a domain a
+posting names, only from public addresses, images checked by their bytes.
+Before this the Jobs page had no logos at all: the worker wrote `logo_url` and
+`company_domain` as None, and the inherited fallbacks were Brandfetch (needs a
+client ID) and Google.
+
 **The stack runs the cycle itself.** The Compose `jobs` service runs
 `app/scripts/job_refresh.py`: one round when the stack starts, then one every
 `JOBS_REFRESH_HOURS` (3 by default; `0` runs one round and stops). A round is
