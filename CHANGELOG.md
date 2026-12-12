@@ -4,6 +4,27 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.2.3](https://github.com/RLinV1/HireLoop/compare/v0.2.2...v0.2.3) (2026-12-12)
+
+
+### Fixes
+
+* **extension:** flag Workday fields whose required star is hidden from screen readers ([#47](https://github.com/RLinV1/HireLoop/issues/47)) ([9233924](https://github.com/RLinV1/HireLoop/commit/92339240fa3b48dfe14677ffc859c801224f12d1))
+
+## [0.2.2](https://github.com/RLinV1/HireLoop/compare/v0.2.1...v0.2.2) (2026-12-12)
+
+
+### Fixes
+
+* **db:** merge the two Alembic heads ([#44](https://github.com/RLinV1/HireLoop/issues/44)) ([455f863](https://github.com/RLinV1/HireLoop/commit/455f863a7458d952e156861f341fc4b0eb5e529c))
+
+## [0.2.1](https://github.com/RLinV1/HireLoop/compare/v0.2.0...v0.2.1) (2026-12-12)
+
+
+### Fixes
+
+* **extension:** leave nameless optional fields out of the review panel ([#42](https://github.com/RLinV1/HireLoop/issues/42)) ([51b4629](https://github.com/RLinV1/HireLoop/commit/51b4629937ba71b32ca25ea55be985282912d434))
+
 ## [0.2.0](https://github.com/RLinV1/HireLoop/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 

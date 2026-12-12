@@ -99,6 +99,12 @@
     return profile.LABELS[r.key] || "Unlabelled field";
   }
 
+  // A field with no label, name or known meaning tells the applicant nothing:
+  // optional ones left blank (a site's hidden helper inputs) are not listed.
+  function named(r) {
+    return Boolean(text.display(r.d.label || r.d.aria || r.d.placeholder || r.d.name || "") || profile.LABELS[r.key]);
+  }
+
   function flash(el) {
     if (!el) return;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -182,7 +188,7 @@
     const needs = by("needs");
     const questions = by("question");
     const kept = by("kept");
-    const unmatched = by("unmatched");
+    const unmatched = by("unmatched").filter(named);
 
     const panel = h(doc, "div", { class: `panel${state.minimized ? " min" : ""}`, role: "dialog", "aria-label": "HireLoop" });
     const minimize = h(doc, "button", { class: "icon", title: "Minimize", "aria-label": "Minimize", onclick: () => {
