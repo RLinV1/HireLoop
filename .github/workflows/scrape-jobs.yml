@@ -1,0 +1,138 @@
+name: Scrape jobs
+
+# Refreshes the job postings snapshot the repo carries (backend/data/feed.json)
+# on a timer (Raymond, 2026-12-12). It runs the scraper CLI over boards.csv,
+# checks the feed, and lands it on main through a pull request this workflow
+# opens and merges itself (main takes changes only through pull requests).
+#
+# - Every 6 hours, at minute 23. The scraper paces every host, honours
+#   robots.txt and rests quiet and unchanged boards, so a run reads only the
+#   boards that are due. Quiet boards are staggered over 3-hour slots
+#   (scheduling.QUIET_EVERY 3); a 6-hour run lands on slots 0, 2, 1, 0, ... so
+#   every quiet board is still read about once a day.
+# - The scraper's memory (scraper/jobs.json: first-seen dates, per-board read
+#   ledger) lives in the Actions cache, not the repo. A lost cache only means
+#   the next run counts nothing as new.
+# - Commits are `chore(data):`, which Release Please never releases, and a
+#   merge made with this workflow's own token starts no other workflow.
+# - The self-hosted stack still scrapes for itself (the `jobs` service); this
+#   snapshot only seeds a fresh install's Jobs page (docs/job-pipeline.md).
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Read every board, quiet ones included (--full)"
+        type: boolean
+        default: false
+      allow_drop:
+        description: "Commit even if the feed lost more than half its postings"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: scrape-jobs
+  cancel-in-progress: false
+
+env:
+  BRANCH: chore/job-postings-refresh
+  TITLE: "chore(data): refresh job postings"
+
+jobs:
+  scrape:
+    # Only on the real repository, never on a fork's copy of this schedule.
+    if: github.repository == 'RLinV1/HireLoop'
+    runs-on: ubuntu-latest
+    # The scraper's own deadlines end a run by 40 minutes.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore the scraper's memory
+        uses: actions/cache/restore@v4
+        with:
+          path: scraper/jobs.json
+          key: scraper-store-${{ github.run_id }}
+          restore-keys: scraper-store-
+
+      - name: Scrape
+        working-directory: scraper
+        env:
+          FULL: ${{ inputs.full && '--full' || '' }}
+        run: python3 -u -m workit_scraper $FULL
+
+      # Saved even when a later check fails: the store is the scraper's
+      # history, good whether or not this feed is committed.
+      - name: Save the scraper's memory
+        if: always() && hashFiles('scraper/jobs.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: scraper/jobs.json
+          key: scraper-store-${{ github.run_id }}
+
+      - name: Summary
+        if: always() && hashFiles('scraper/metrics.json') != ''
+        run: |
+          {
+            echo '### Scrape'
+            echo '```json'
+            jq .totals scraper/metrics.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Check the feed
+        working-directory: backend
+        env:
+          ALLOW_DROP: ${{ inputs.allow_drop && '1' || '0' }}
+        run: uv run --frozen python -m app.scripts.check_feed ../scraper/feed.json data/feed.json
+
+      - name: Open and merge the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp scraper/feed.json backend/data/feed.json
+          if git diff --quiet -- backend/data/feed.json; then
+            echo "No change to the job postings." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          COUNT=$(jq length backend/data/feed.json)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add backend/data/feed.json
+          git commit -m "$TITLE" -m "$COUNT postings, scraped $(date -u +%Y-%m-%dT%H:%MZ)."
+          git push --force origin "$BRANCH"
+
+          NUMBER=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -z "$NUMBER" ]; then
+            NUMBER=$(gh api "repos/$REPO/pulls" -f title="$TITLE" -f head="$BRANCH" -f base=main \
+              -f body="The scheduled scrape's job postings snapshot ($COUNT postings). Opened and merged by the Scrape jobs workflow." \
+              --jq .number)
+          fi
+          for attempt in 1 2 3 4 5; do
+            if gh api -X PUT "repos/$REPO/pulls/$NUMBER/merge" \
+                -f merge_method=squash -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
+              echo "Merged #$NUMBER ($COUNT postings)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1

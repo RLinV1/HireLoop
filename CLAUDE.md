@@ -19,7 +19,9 @@ builder with AI tailoring, stored resumes and cover letters, an applications
 tracker, auto-apply through HireLoop's own Chrome extension, Gmail
 notifications from each user's own Gmail, and a Claude connection through
 HireLoop's MCP server, with Ollama as the built-in local model option. The
-stack's `jobs` service scrapes postings at start-up and on a timer.
+stack's `jobs` service scrapes postings at start-up and on a timer; a GitHub
+Actions workflow refreshes the repo's job postings snapshot every 6 hours,
+which fills a fresh stack's Jobs page (`scraper/CLAUDE.md`).
 
 HireLoop is built on the MIT-licensed code of
 [WorkIt](https://github.com/workitjobs/workit). Keep WorkIt's copyright line

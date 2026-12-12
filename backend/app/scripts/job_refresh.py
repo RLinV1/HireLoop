@@ -25,6 +25,13 @@ or a database restart must not stop jobs from refreshing. The cycle lease
 (`scraper_cycle_leases`) keeps a manual `scrape_worker` run and this loop
 from overlapping; the one that loses the lease does nothing that round.
 
+Before the first round, an empty stack's Jobs page is filled from the job
+postings snapshot the repo carries, which a GitHub Actions workflow refreshes
+every 6 hours (`app.scraper.snapshot`; JOBS_SNAPSHOT=0 turns it off,
+JOBS_SNAPSHOT_URL picks where the newest copy is downloaded from, empty for
+the bundled copy only). Each round then closes the snapshot's postings that no
+board read found again within two days.
+
 Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
@@ -51,6 +58,7 @@ from workit_scout.settings import Endpoint
 from app.db import get_engine
 from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
+from app.scraper.snapshot import seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
 
@@ -143,6 +151,13 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
             except Exception:
                 logger.exception("Reading the Simplify and Jobright lists failed")
         if not summary.get("lease_held"):
+            # Seeded snapshot jobs no board read has found again close here.
+            try:
+                if closed := await sweep(engine):
+                    summary["snapshot_closed"] = closed
+            except Exception:
+                logger.exception("Closing stale snapshot postings failed")
+        if not summary.get("lease_held"):
             # Jobs the cycle didn't read this round (resting boards, the
             # lists' jobs) get their logos here. A failure costs only logos.
             try:
@@ -157,6 +172,19 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                         conn, local_llm(chosen), limit=keywords_limit
                     )
         return summary
+    finally:
+        await engine.dispose()
+
+
+async def seed_once() -> None:
+    """Fill an empty stack's Jobs page from the committed snapshot before the
+    first scrape, which takes many minutes (`app/scraper/snapshot.py`). A
+    failure is logged: the scrape fills the page anyway."""
+    engine = get_engine()
+    try:
+        await seed(engine)
+    except Exception:
+        logger.exception("Seeding the Jobs page from the snapshot failed")
     finally:
         await engine.dispose()
 
@@ -176,6 +204,9 @@ async def main(*, once: bool) -> None:
             loop.add_signal_handler(sig, stop.set)
         except NotImplementedError:  # Windows: Ctrl+C still raises KeyboardInterrupt
             pass
+
+    if snapshot_on():
+        await seed_once()
 
     while not stop.is_set():
         try:

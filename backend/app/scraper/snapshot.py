@@ -1,0 +1,153 @@
+"""The job postings snapshot: a fresh install's first Jobs page.
+
+The repo carries `data/feed.json`, the scraper's feed as the Scrape jobs
+workflow (`.github/workflows/scrape-jobs.yml`) last wrote it, every 6 hours.
+A fresh stack's own first scrape takes 10 to 40 minutes, so until then the
+Jobs page would be empty. `seed` fills it from the snapshot once:
+
+- **Only an empty stack is seeded**: no scraped board job at all (any status).
+  A stack that ever scraped or imported a feed keeps its own postings; an old
+  snapshot never overwrites newer reads.
+- **The newest snapshot first.** With `JOBS_SNAPSHOT_URL` set (the default is
+  the repo's `main` copy on raw.githubusercontent.com) it is downloaded once;
+  a failed download, or one that doesn't parse as `schemas/jobs.py` rows
+  (a stack older than the repo's schema), falls back to the copy bundled in
+  the image. An empty `JOBS_SNAPSHOT_URL` reads only the bundled copy, and
+  `JOBS_SNAPSHOT=0` seeds nothing (`selfhost/NO-PHONE-HOME.md`).
+- **Seeded jobs are ordinary board jobs** (source NULL) and close nothing
+  (`close_missing=False`). The board cycle claims each one it finds again:
+  its read writes the job's `job_sources` row, and from then on the
+  two-read closure rule covers it.
+
+`sweep` closes what the cycle never claims. A seeded job has no
+`job_sources` row until a board read lists it, so one still without a row
+`SNAPSHOT_KEEP` after its last update was not found by any complete read: its
+posting closed between the snapshot and the stack's first reads. It closes
+with reason `unknown`. Only once the cycle has completed two reads of some
+board (`prior_read_at`), so a stack that cannot reach the internet keeps its
+snapshot rather than losing every job.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import logging
+import os
+import urllib.request
+from pathlib import Path
+
+from pydantic import TypeAdapter
+from sqlalchemy import and_, exists, func, select, text, update
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.models import dto
+from app.models.jobs import Job_Post
+from app.models.scraper import Job_Source
+from app.schemas.jobs import JobListing
+
+logger = logging.getLogger(__name__)
+
+_jobs = Job_Post.__table__
+_sources = Job_Source.__table__
+_FEED = TypeAdapter(list[JobListing])
+
+BUNDLED = Path(__file__).parents[2] / "data" / "feed.json"
+DEFAULT_URL = "https://raw.githubusercontent.com/RLinV1/HireLoop/main/backend/data/feed.json"
+# Long enough for every board to be read twice: quiet boards wait at most a
+# day (scraper QUIET_LONGEST), Workday's about every fourth 3-hour round.
+SNAPSHOT_KEEP = dt.timedelta(days=2)
+DOWNLOAD_TIMEOUT_S = 60
+MAX_BYTES = 64 * 1024 * 1024
+
+
+def parse_feed(data: bytes) -> list[JobListing]:
+    return _FEED.validate_json(data)
+
+
+def snapshot_on() -> bool:
+    return os.environ.get("JOBS_SNAPSHOT", "").strip().lower() not in {"0", "off", "false", "no"}
+
+
+def snapshot_url() -> str:
+    raw = os.environ.get("JOBS_SNAPSHOT_URL")
+    return DEFAULT_URL if raw is None else raw.strip()
+
+
+def _download(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "hireloop-snapshot/0.1"})
+    with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_S) as response:
+        data = response.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError(f"over {MAX_BYTES} bytes")
+    return data
+
+
+def load(url: str, bundled: Path = BUNDLED, *, download=_download) -> tuple[list[JobListing], str]:
+    """The snapshot's rows and where they came from: the download when it
+    parses, else the bundled file. Raises only when neither can be read."""
+    if url:
+        try:
+            return parse_feed(download(url)), url
+        except Exception as exc:
+            logger.warning("Snapshot download failed (%s); using the bundled copy", type(exc).__name__)
+    return parse_feed(bundled.read_bytes()), str(bundled)
+
+
+async def _has_scraped_jobs(conn) -> bool:
+    return bool(await conn.scalar(
+        select(exists().where(_jobs.c.company_id.is_(None), _jobs.c.source.is_(None),
+                              _jobs.c.added_by_student.is_(False)))
+    ))
+
+
+async def seed(engine: AsyncEngine, *, url: str | None = None, bundled: Path = BUNDLED,
+               download=_download) -> int:
+    """Import the snapshot into an empty stack. Returns the rows imported, 0
+    when the stack already has scraped jobs."""
+    async with engine.connect() as conn:
+        if await _has_scraped_jobs(conn):
+            return 0
+    listings, origin = await asyncio.to_thread(
+        load, snapshot_url() if url is None else url, bundled, download=download
+    )
+    if not listings:
+        return 0
+    from app.scripts.import_jobs import import_feed
+
+    async with engine.begin() as conn:
+        # Checked again inside the write: a manual import may have landed.
+        if await _has_scraped_jobs(conn):
+            return 0
+        report = await import_feed(conn, listings, close_missing=False)
+    logger.info("Seeded the Jobs page with %d postings from %s", report.inserted, origin)
+    return report.inserted
+
+
+async def sweep(engine: AsyncEngine, *, keep: dt.timedelta = SNAPSHOT_KEEP) -> int:
+    """Close published scraped board jobs that no complete board read has
+    listed since `keep` ago (module docstring). Returns how many closed."""
+    async with engine.begin() as conn:
+        read_twice = await conn.scalar(
+            text("SELECT EXISTS (SELECT 1 FROM scraper_schedules WHERE prior_read_at IS NOT NULL)")
+        )
+        if not read_twice:
+            return 0
+        now = func.now()
+        result = await conn.execute(
+            update(_jobs)
+            .where(and_(
+                _jobs.c.company_id.is_(None),
+                _jobs.c.source.is_(None),
+                _jobs.c.added_by_student.is_(False),
+                _jobs.c.status == dto.job_post_status.published,
+                _jobs.c.updated_at < now - keep,
+                ~exists().where(_sources.c.apply_url == _jobs.c.apply_url),
+            ))
+            .values(status=dto.job_post_status.closed, closes_at=now, closed_reason="unknown",
+                    updated_at=now, embedding=None)
+        )
+    closed = result.rowcount or 0
+    if closed:
+        logger.info("Closed %d snapshot postings no board read found again", closed)
+    return closed

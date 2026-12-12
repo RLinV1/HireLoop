@@ -9,8 +9,9 @@ postings, reads each posting's facts and hands the result to the backend.
 
 ## How scraping runs in HireLoop
 
-Scraping runs inside the user's own stack. It never runs from GitHub Actions
-or any outside machine. Two entry points share the same readers and rules:
+Scraping runs inside the user's own stack. The one outside run is the Scrape
+jobs workflow (below), which only refreshes the repo's snapshot. Two entry
+points share the same readers and rules:
 
 - **The backend worker** (`backend/app/scraper/worker.py`, started by
   `backend/app/scripts/scrape_worker.py`) is the normal path. It installs this
@@ -29,8 +30,7 @@ or any outside machine. Two entry points share the same readers and rules:
 The scraper package starts nothing itself. The stack's `jobs` service
 (`selfhost/docker-compose.yml`, `backend/app/scripts/job_refresh.py`) runs the
 backend's worker cycle, which uses this package as a library, when the stack
-starts and every `JOBS_REFRESH_HOURS` after. No GitHub Actions job or cron
-exists. Requests carry `web.USER_AGENT` (`hireloop-scraper/0.1`). Any model
+starts and every `JOBS_REFRESH_HOURS` after. Requests carry `web.USER_AGENT` (`hireloop-scraper/0.1`). Any model
 step is a local Ollama, never a hosted API. `scheduling.RUN_EVERY` (three
 hours) must match `JOBS_REFRESH_HOURS`: a much faster timer only wastes
 requests, because boards rest between reads, and a slower one leaves quiet
@@ -312,6 +312,35 @@ Every request goes through `web.get`, behind `polite.Robots`.
   that pages must call `pace` before each page, or no deadline can stop it.
   Keep the deadlines plus the import well under any timeout a runner imposes.
 
+## The snapshot workflow
+
+`.github/workflows/scrape-jobs.yml` (Raymond asked for it on 2026-12-12,
+reversing "no GitHub Actions job") runs the CLI every 6 hours on GitHub
+Actions and lands its `feed.json` as `backend/data/feed.json` through a
+`chore(data): refresh job postings` pull request it opens and merges itself.
+That snapshot fills a fresh stack's Jobs page before its own first scrape
+(`backend/app/scraper/snapshot.py`, `docs/job-pipeline.md`).
+
+- **`jobs.json` lives in the Actions cache**, restored by prefix and saved
+  under each run's id. It is never committed: a lost cache only makes the next
+  run count nothing as new.
+- **The feed is checked before it lands** (`backend/app/scripts/check_feed.py`):
+  it must parse as `schemas/jobs.py` rows and keep at least half the committed
+  postings. A broken scrape (a network outage, a robots.txt that would not
+  load) otherwise replaces the snapshot with nothing. Run it by hand with
+  `allow_drop` when the drop is real.
+- **Every 6 hours, not 3.** A 6-hour run lands on 3-hour slots 0, 2, 1, so
+  every quiet board is still read in turn (`QUIET_EVERY` 3). A run count that
+  is a multiple of `QUIET_EVERY` slots (9 hours) would read a third of the
+  quiet boards only through `QUIET_LONGEST`.
+- **`chore(data):`, never `feat` or `fix`**: Release Please releases neither
+  `chore` nor the merge, and a merge made with the workflow's own token starts
+  no other workflow.
+- `main` takes changes only through pull requests (repository ruleset), so a
+  direct push from the workflow fails; the branch is `chore/job-postings-refresh`,
+  force-pushed each run and deleted on merge.
+- The lists (`lists.py`) are not in the snapshot; each stack reads them.
+
 ## `boards.csv` is a seed, not a conclusion
 
 Discovery proposes candidate boards from public lists and other sources. A
@@ -408,7 +437,8 @@ never the data.
 `learned_headings.json` and the discovery ledger are committed. `jobs.json` (the
 store, with the `first_seen_at` history and per-board read ledger),
 `internships.html`, `feed.json`, `closings.json` and `metrics.json` are
-gitignored. Each machine keeps its own history; a fresh store counts nothing as
+gitignored; the workflow above commits a copy of `feed.json` as
+`backend/data/feed.json`. Each machine keeps its own history; a fresh store counts nothing as
 new on its first run, and `--offline` refuses to run until a live run wrote
 `jobs.json`.
 

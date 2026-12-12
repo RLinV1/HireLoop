@@ -50,8 +50,11 @@ it scrapes the company job boards in `scraper/boards.csv` and imports what it
 keeps, then does it again every `JOBS_REFRESH_HOURS` (3 by default) while the
 stack runs. Nothing else schedules it.
 
-- The first round takes a while (thousands of boards, read politely). Jobs
-  appear in batches. Follow it with
+- A fresh stack's Jobs page fills within a minute from the job postings
+  snapshot the HireLoop repo refreshes every 6 hours (downloaded from GitHub,
+  else the copy in the image; `JOBS_SNAPSHOT=0` turns it off). Your own
+  scrape then takes over: the first round takes a while (thousands of
+  boards, read politely), and its jobs appear in batches. Follow it with
   `docker compose -f selfhost/docker-compose.yml logs -f jobs`.
 - It reads each hiring system's public API as `hireloop-scraper/0.1`,
   honours every robots.txt and paces each host. A board whose robots.txt
@@ -65,7 +68,7 @@ stack runs. Nothing else schedules it.
   refreshing with `stop jobs` in place of `restart jobs`.
 
 You can also run a cycle yourself, or load the snapshot bundled in the image
-to fill the page at once (for example offline):
+by hand (for example on a stack that already has jobs):
 
 ```sh
 C="docker compose -f selfhost/docker-compose.yml"

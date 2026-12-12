@@ -1,0 +1,125 @@
+"""The job postings snapshot (app/scraper/snapshot.py): it seeds only an empty
+stack, falls back to the bundled copy, and the sweep closes seeded jobs no
+board read found again, but never before the cycle has read a board twice.
+Plus the workflow's feed check (app/scripts/check_feed.py). Against real
+Postgres (backend/CLAUDE.md, Tests)."""
+
+import json
+from pathlib import Path
+
+import pytest
+from sqlalchemy import text
+
+from app.db import get_engine
+from app.schemas.jobs import JobListing
+from app.scraper.snapshot import load, seed, sweep
+from app.scripts.check_feed import check
+from app.scripts.import_jobs import import_feed
+
+pytestmark = pytest.mark.anyio
+
+
+def _row(url: str, title: str = "Software Engineer Intern") -> dict:
+    return {"id": url, "title": title, "company": "Acme", "apply_url": url,
+            "experience_level": "student", "job_type": "internship", "work_style": "onsite",
+            "location": "Austin, TX", "posted_at": "2026-12-01T00:00:00+00:00", "logo_url": None,
+            "description": "Build things."}
+
+
+def _feed(tmp_path: Path, *urls: str, name: str = "feed.json") -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps([_row(u) for u in urls]))
+    return path
+
+
+def _offline(url: str) -> bytes:
+    raise OSError("no network")
+
+
+async def _status() -> dict[str, tuple]:
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(text("SELECT apply_url, status::text, closed_reason FROM job_postings"))
+        return {r.apply_url: (r.status, r.closed_reason) for r in rows}
+
+
+def test_load_prefers_the_download_and_falls_back_to_the_bundled_copy(tmp_path) -> None:
+    bundled = _feed(tmp_path, "https://a.test/1")
+    fresh = json.dumps([_row("https://a.test/2")]).encode()
+    rows, origin = load("https://example.test/feed.json", bundled, download=lambda url: fresh)
+    assert [r.apply_url for r in rows] == ["https://a.test/2"] and origin.startswith("https://")
+    rows, origin = load("https://example.test/feed.json", bundled, download=_offline)
+    assert [r.apply_url for r in rows] == ["https://a.test/1"] and origin == str(bundled)
+    # A download from a newer schema that doesn't parse here: the bundled copy.
+    rows, _ = load("https://example.test/feed.json", bundled, download=lambda url: b'[{"title": 1}]')
+    assert [r.apply_url for r in rows] == ["https://a.test/1"]
+    # No URL: the bundled copy, no download at all.
+    rows, _ = load("", bundled, download=lambda url: pytest.fail("downloaded"))
+    assert len(rows) == 1
+
+
+async def test_seed_fills_only_an_empty_stack(database, tmp_path) -> None:
+    bundled = _feed(tmp_path, "https://a.test/1", "https://a.test/2")
+    assert await seed(get_engine(), url="", bundled=bundled) == 2
+    assert await _status() == {"https://a.test/1": ("published", None), "https://a.test/2": ("published", None)}
+    # Seeded once: a second start, or a newer snapshot, changes nothing.
+    newer = _feed(tmp_path, "https://a.test/3", name="newer.json")
+    assert await seed(get_engine(), url="", bundled=newer) == 0
+    assert "https://a.test/3" not in await _status()
+
+
+async def test_seed_leaves_a_stack_that_already_scraped_alone(database, tmp_path) -> None:
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [JobListing(**_row("https://b.test/1"))], close_missing=False)
+    assert await seed(get_engine(), url="", bundled=_feed(tmp_path, "https://a.test/1")) == 0
+    assert set(await _status()) == {"https://b.test/1"}
+
+
+async def _age_all(days: int) -> None:
+    async with get_engine().begin() as conn:
+        await conn.execute(text(f"UPDATE job_postings SET updated_at = now() - interval '{days} days'"))
+
+
+async def _board_read_twice(*claimed: str) -> None:
+    """One board with two complete reads, listing `claimed`."""
+    async with get_engine().begin() as conn:
+        schedule = await conn.scalar(text(
+            "INSERT INTO scraper_schedules (ats, token, company, prior_read_at)"
+            " VALUES ('greenhouse', 'acme', 'Acme', now()) RETURNING id"))
+        for url in claimed:
+            await conn.execute(text(
+                "INSERT INTO job_sources (id, schedule_id, apply_url, last_seen_at)"
+                " VALUES (gen_random_uuid(), :s, :u, now())"), {"s": schedule, "u": url})
+
+
+async def test_sweep_closes_seeded_jobs_no_board_read_found_again(database, tmp_path) -> None:
+    await seed(get_engine(), url="", bundled=_feed(tmp_path, "https://a.test/kept", "https://a.test/gone"))
+    await _age_all(3)
+    await _board_read_twice("https://a.test/kept")
+    assert await sweep(get_engine()) == 1
+    assert await _status() == {
+        "https://a.test/kept": ("published", None),
+        "https://a.test/gone": ("closed", "unknown"),
+    }
+
+
+async def test_sweep_waits_for_the_keep_window_and_for_a_board_read(database, tmp_path) -> None:
+    await seed(get_engine(), url="", bundled=_feed(tmp_path, "https://a.test/1"))
+    await _age_all(3)
+    # No board read twice yet (an offline stack): the snapshot stays.
+    assert await sweep(get_engine()) == 0
+    await _board_read_twice()
+    await _age_all(1)
+    # Updated a day ago, inside the two-day window: stays.
+    assert await sweep(get_engine()) == 0
+    assert (await _status())["https://a.test/1"] == ("published", None)
+
+
+def test_check_feed_refuses_a_broken_or_shrunken_feed(tmp_path) -> None:
+    old = _feed(tmp_path, *(f"https://a.test/{i}" for i in range(10)), name="old.json")
+    assert check(_feed(tmp_path, *(f"https://a.test/{i}" for i in range(6))), old, allow_drop=False) is None
+    assert "under half" in check(_feed(tmp_path, "https://a.test/1"), old, allow_drop=False)
+    assert check(_feed(tmp_path, "https://a.test/1"), old, allow_drop=True) is None
+    assert "empty" in check(_feed(tmp_path), old, allow_drop=False)
+    bad = tmp_path / "bad.json"
+    bad.write_text('[{"title": 1}]')
+    assert "schemas/jobs.py" in check(bad, old, allow_drop=False)
