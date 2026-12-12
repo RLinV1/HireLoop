@@ -13,10 +13,12 @@ Software Engineer, New Grad, on Ashby) in the home-page video.
   the form. `scan.js` now marks a file input in a small box that says
   autofill, on a page with another file input, as `siteAutofill`; the
   matcher skips it.
-- Date fields: Ashby's calendar stayed open after the fill. Escape closed it
-  but cleared the value (take 3); a blur left it open (take 4). Now blur plus
-  a pointer/mouse down and up on the body (a press, never a click). Not yet
-  confirmed live: take 5 was sent to Raymond's PC while it slept.
+- Date fields: Ashby's calendar stays open after the fill. Escape (take 3)
+  and a press on the body (take 5) both close it but make Ashby drop the
+  typed date; Ashby keeps a date only when a day is picked or Enter is
+  pressed. The fill now only blurs (take 4): the date stays, the calendar may
+  stay open. Open: close it without losing the date (pick the day in the
+  calendar?).
 - `live.mjs` `ALLOW_UPLOAD=1` lets Ashby store the resume file
   (ApiCreateFileUploadHandle, the S3 POST, ApiSetFormValueToFile). Every
   ApiSetFormValue and reCAPTCHA call stays blocked.
@@ -25,7 +27,6 @@ Software Engineer, New Grad, on Ashby) in the home-page video.
 
 ## Left
 
-- Confirm the calendar closes (take 5) and, if the clip is cleaner, re-splice.
 - On take 4 the panel counts 11 filled; the screenshot shows 10 plus the
   disability radio.
 - The RC runs used a wrapper that confirms the test account through Mailpit

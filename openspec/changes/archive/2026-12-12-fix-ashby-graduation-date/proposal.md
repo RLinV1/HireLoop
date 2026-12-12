@@ -12,9 +12,8 @@ clip out of the demo video.
 - The degree rule no longer matches a field that names a graduation or
   completion date; such a field gets the graduation date.
 - After filling a graduation or start date, the extension takes the focus
-  off the field and presses (never clicks) the page's empty body, so a
-  calendar the page opened closes. (Escape closed it but also cleared Ashby's
-  value; a blur alone left it open.)
+  off the field. Ashby's calendar may stay open: Escape or a press outside
+  it closed it but made Ashby drop the typed date.
 - A file field labelled as the hiring system's own autofill, or sitting in a
   small box that says so while the page has another file field ("Autofill
   from resume" on Ashby), is left alone: uploading there makes Ashby overwrite the

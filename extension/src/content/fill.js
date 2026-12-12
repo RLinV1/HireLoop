@@ -453,21 +453,11 @@
       if (words == null) return { status: "needs", reason: "Your saved answer doesn't fit a text box; type it yourself" };
       if (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(words)) return { status: "needs", reason: "Expects a number" };
       setText(d.el, words);
-      // A date box can open its own calendar on focus (Ashby's stays open over
-      // the next field). Escape closed it but cleared Ashby's value, and a blur
-      // left it open (live Quora posting, 2026-12-12). A calendar closes on a
-      // press outside it, so press the page's empty body: a press, not a
-      // click, so nothing on the page is activated.
-      if (key === "graduation" || key === "earliest_start") {
-        if (d.el.blur) d.el.blur();
-        const body = d.el.ownerDocument.body;
-        if (body) {
-          fire(body, "pointerdown", "PointerEvent");
-          fire(body, "mousedown", "MouseEvent");
-          fire(body, "pointerup", "PointerEvent");
-          fire(body, "mouseup", "MouseEvent");
-        }
-      }
+      // A date box can open its own calendar on focus (Ashby's). Escape or a
+      // press outside it closes it but makes Ashby drop the typed date (live
+      // Quora posting, 2026-12-12), so only take the focus away: the date
+      // stays, and the calendar may stay open until the person moves on.
+      if ((key === "graduation" || key === "earliest_start") && d.el.blur) d.el.blur();
       return { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };
