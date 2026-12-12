@@ -1,0 +1,269 @@
+"use strict";
+
+// The service worker's message door, run for real (docs/security-audit.md,
+// "Extension messaging"). no-remote.test.js reads the source for what must
+// never be there; these load src/background.js into a sandbox with a stand-in
+// `chrome`, send it messages as another extension, a web page's content
+// script and the side panel would, and check what it does: who is refused,
+// which address a saved password goes to, and which server it calls.
+// Node's standard library only: no jsdom, no npm install needed.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "..");
+const SRC = path.join(root, "src");
+const BACKGROUND = fs.readFileSync(path.join(SRC, "background.js"), "utf8");
+const ID = "hireloopextensionidabcdefghijklm";
+const OTHER_ID = "someotherextensionabcdefghijklmn";
+const SERVER = "https://hire.example";
+const POPUP = { id: ID, url: `chrome-extension://${ID}/src/popup/popup.html` };
+const page = (url, tabId = 7) => ({ id: ID, url, tab: { id: tabId }, frameId: 0 });
+
+// The requests only the side panel may make, as background.js lists them.
+const POPUP_ONLY = [.../const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(BACKGROUND)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+
+function area(data) {
+  return {
+    async get(keys) {
+      const list = keys == null ? Object.keys(data) : [].concat(keys);
+      return Object.fromEntries(list.filter((k) => k in data).map((k) => [k, data[k]]));
+    },
+    async set(values) {
+      Object.assign(data, values);
+    },
+    async remove(keys) {
+      for (const k of [].concat(keys)) delete data[k];
+    },
+  };
+}
+
+// IndexedDB as background.js uses it: one "kv" store, get, put and delete.
+function fakeIndexedDB() {
+  const kv = new Map();
+  const db = {
+    transaction() {
+      const tx = {};
+      const store = {
+        get: (k) => ({ result: kv.get(k) }),
+        put: (v, k) => (kv.set(k, v), {}),
+        delete: (k) => (kv.delete(k), {}),
+      };
+      tx.objectStore = () => store;
+      setTimeout(() => tx.oncomplete && tx.oncomplete());
+      return tx;
+    },
+  };
+  return {
+    open() {
+      const req = { result: db };
+      setTimeout(() => req.onsuccess && req.onsuccess());
+      return req;
+    },
+  };
+}
+
+/** background.js in a sandbox: its message listener and everything it touched. */
+function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
+  const listeners = {};
+  const event = (name) => ({ addListener: (fn) => { listeners[name] = fn; } });
+  const fetches = [];
+  const injected = [];
+  const chrome = {
+    runtime: { id: ID, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message") },
+    storage: {
+      local: area({ apiUrl, email: "sam@example.com" }),
+      session: area({ accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
+    },
+    permissions: { contains: async () => permitted },
+    tabs: { onRemoved: event("removed"), onUpdated: event("updated") },
+    scripting: { executeScript: async (options) => (injected.push(options), []) },
+    action: {
+      onClicked: event("clicked"),
+      setBadgeText: async () => {},
+      setBadgeBackgroundColor: async () => {},
+      setTitle: async () => {},
+    },
+    sidePanel: { open: async () => {} },
+    commands: { onCommand: event("command") },
+  };
+  async function fetch(url, init = {}) {
+    fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined });
+    const { pathname } = new URL(url);
+    const body = pathname in answers ? answers[pathname] : {};
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }
+  let context;
+  const importScripts = (...names) => {
+    for (const name of names) vm.runInContext(fs.readFileSync(path.join(SRC, name), "utf8"), context, { filename: name });
+  };
+  context = vm.createContext({
+    chrome, importScripts, fetch, indexedDB: fakeIndexedDB(), Response,
+    setTimeout, clearTimeout, URL, URLSearchParams, btoa, console,
+  });
+  vm.runInContext(BACKGROUND, context, { filename: "background.js" });
+  return { listener: listeners.message, fetches, injected };
+}
+
+/** One message, as Chrome delivers it; resolves with the answer, or {dropped} when the worker never answers. */
+function send(w, message, sender) {
+  return new Promise((resolve) => {
+    const kept = w.listener(message, sender, resolve);
+    if (kept !== true) resolve({ dropped: true });
+  });
+}
+
+test("the popup-only list is read from background.js", () => {
+  assert.ok(POPUP_ONLY.includes("signIn") && POPUP_ONLY.includes("fillTab") && POPUP_ONLY.includes("claudeNewToken"));
+});
+
+test("another extension's message is dropped unanswered", async () => {
+  const w = worker();
+  for (const type of ["status", "signIn", "bundle", "siteAccountsForSignIn", "claudeToken"]) {
+    const answer = await send(w, { type }, { id: OTHER_ID, url: `chrome-extension://${OTHER_ID}/x.html` });
+    assert.deepEqual(answer, { dropped: true }, type);
+  }
+  assert.equal(w.fetches.length, 0);
+});
+
+test("a message with no type is dropped", async () => {
+  const w = worker();
+  assert.deepEqual(await send(w, null, POPUP), { dropped: true });
+  assert.deepEqual(await send(w, { type: 42 }, POPUP), { dropped: true });
+});
+
+test("a web page's content script can't make a side-panel-only request", async () => {
+  const w = worker();
+  for (const type of POPUP_ONLY) {
+    const answer = await send(w, { type, tabId: 99, apiUrl: "https://evil.example", email: "x", password: "y" },
+      page("https://jobs.acme.example/apply"));
+    assert.equal(answer.ok, false, type);
+    assert.match(answer.error, /Not allowed from a page/, type);
+  }
+  assert.equal(w.fetches.length, 0);
+  assert.equal(w.injected.length, 0);
+});
+
+test("a page can't pass itself off as the side panel with an address of its own", async () => {
+  const w = worker();
+  // A content script's sender.url is its page, whatever the page's own address claims.
+  for (const url of [`https://evil.example/chrome-extension://${ID}/`, `http://chrome-extension.${ID}.example/`, ""]) {
+    const answer = await send(w, { type: "claudeToken" }, page(url));
+    assert.equal(answer.ok, false, url);
+  }
+  assert.equal(w.fetches.length, 0);
+});
+
+test("the side panel's own request goes through", async () => {
+  const answer = await send(worker(), { type: "status" }, POPUP);
+  assert.equal(answer.ok, true);
+  assert.equal(answer.data.apiUrl, SERVER);
+});
+
+test("a saved password is asked for the page Chrome names, never one the message names", async () => {
+  const w = worker();
+  const answer = await send(w, { type: "siteAccountsForSignIn", url: "https://victim.example/login", pageUrl: "https://victim.example/login" },
+    page("https://acme.wd5.myworkdayjobs.com/en-US/login"));
+  assert.equal(answer.ok, true, answer.error);
+  assert.equal(w.fetches.length, 1);
+  assert.equal(w.fetches[0].url, `${SERVER}/site-accounts/sign-in`);
+  assert.equal(w.fetches[0].body.url, "https://acme.wd5.myworkdayjobs.com/en-US/login");
+});
+
+test("a new site account is made for the page Chrome names", async () => {
+  const w = worker({ answers: { "/autofill/me": { profile: { email: "sam@example.com" } } } });
+  const answer = await send(w, { type: "siteAccountForSignup", url: "https://victim.example/", label: "x" },
+    page("https://careers-acme.icims.com/jobs/1/login"));
+  assert.equal(answer.ok, true, answer.error);
+  const made = w.fetches.find((f) => f.url === `${SERVER}/site-accounts/for-page`);
+  assert.equal(made.body.url, "https://careers-acme.icims.com/jobs/1/login");
+});
+
+test("passwords go to https pages only, and only to a page in a tab", async () => {
+  const w = worker();
+  for (const [sender, why] of [
+    [page("http://jobs.acme.example/login"), /https pages only/],
+    [page("data:text/html,<form>"), /https pages only/],
+    [page("not a url"), /no web address/],
+    [POPUP, /Not allowed from here/],
+  ]) {
+    for (const type of ["siteAccountsForSignIn", "siteAccountForSignup"]) {
+      const answer = await send(w, { type, url: "https://jobs.acme.example/login" }, sender);
+      assert.equal(answer.ok, false, `${type} ${sender.url}`);
+      assert.match(answer.error, why, `${type} ${sender.url}`);
+    }
+  }
+  assert.equal(w.fetches.length, 0);
+});
+
+test("a page's ATS score reads the page Chrome names", async () => {
+  const w = worker();
+  await send(w, { type: "atsScore", pageUrl: "https://elsewhere.example/job", description: "Go" }, page("https://jobs.lever.co/acme/1"));
+  assert.equal(w.fetches[0].body.page_url, "https://jobs.lever.co/acme/1");
+});
+
+test("a submit is tracked only from a page in a tab", async () => {
+  const w = worker();
+  const answer = await send(w, { type: "submitAttempt", job: { company: "Acme", title: "Intern" } }, POPUP);
+  assert.equal(answer.ok, false);
+  assert.equal(w.fetches.length, 0);
+});
+
+test("every call goes to the configured server, without cookies", async () => {
+  const w = worker({ answers: { "/autofill/me": { profile: { email: "sam@example.com" } } } });
+  const sender = page("https://boards.greenhouse.io/acme/jobs/1");
+  await send(w, { type: "bundle" }, sender);
+  await send(w, { type: "draft", question: "Why us?" }, sender);
+  await send(w, { type: "siteAccountsForSignIn" }, sender);
+  await send(w, { type: "coverLetter", pageUrl: "https://boards.greenhouse.io/acme/jobs/1" }, sender);
+  await send(w, { type: "claudeAnswers", id: "../../admin" }, sender);
+  await send(w, { type: "coverLetterFile", id: "00000000-0000-4000-8000-000000000001/../../x", format: "pdf" }, sender);
+  assert.ok(w.fetches.length >= 4);
+  for (const f of w.fetches) {
+    assert.ok(f.url.startsWith(`${SERVER}/`), f.url);
+    assert.equal(f.init.credentials, "omit", f.url);
+    assert.equal(f.init.headers.Authorization, "Bearer access-1", f.url);
+  }
+  // An id that is not a uuid never becomes part of a path.
+  assert.ok(w.fetches.every((f) => !f.url.includes("..")), w.fetches.map((f) => f.url).join("\n"));
+});
+
+test("nothing is fetched once the server's permission is gone", async () => {
+  const w = worker({ permitted: false });
+  const answer = await send(w, { type: "bundle" }, page("https://boards.greenhouse.io/acme/jobs/1"));
+  assert.equal(answer.ok, false);
+  assert.equal(w.fetches.length, 0);
+});
+
+test("a stored server address that isn't allowed is never called", async () => {
+  // Plain http away from this computer would carry the password in the clear.
+  const w = worker({ apiUrl: "http://hire.example" });
+  const answer = await send(w, { type: "bundle" }, page("https://boards.greenhouse.io/acme/jobs/1"));
+  assert.equal(answer.ok, false);
+  assert.equal(w.fetches.length, 0);
+});
+
+test("extension pages run only the extension's own scripts", () => {
+  const m = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  const policy = m.content_security_policy.extension_pages;
+  const directive = (name) => (policy.match(new RegExp(`(?:^|;)\\s*${name}\\s+([^;]*)`)) || [])[1] || "";
+  assert.equal(directive("script-src").trim(), "'self'");
+  assert.match(directive("object-src"), /^\s*'(self|none)'\s*$/);
+  assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline|wasm-unsafe-eval|https?:|\*/);
+  assert.match(policy, /base-uri 'none'/);
+});
+
+test("the manifest exposes nothing to pages and updates only from the store", () => {
+  const m = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  assert.equal(m.web_accessible_resources, undefined);
+  assert.equal(m.externally_connectable, undefined);
+  assert.equal(m.content_scripts, undefined);
+  assert.equal(m.update_url, undefined);
+  assert.equal(m.sandbox, undefined);
+  assert.equal(m.host_permissions, undefined);
+  for (const p of [...m.permissions, ...m.optional_host_permissions]) {
+    assert.doesNotMatch(p, /^(<all_urls>|tabs|cookies|webRequest|webRequestBlocking|debugger|nativeMessaging|history|downloads|management|proxy|declarativeNetRequest.*)$/, p);
+  }
+});
