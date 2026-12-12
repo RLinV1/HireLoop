@@ -117,7 +117,7 @@ async def test_me_picks_the_default_upload_over_a_newer_one(student):
 
     body = (await student.get("/autofill/me")).json()
 
-    assert body["resume"] == {"id": str(older), "filename": "main.pdf", "is_default": True}
+    assert body["resume"] == {"id": str(older), "kind": "uploaded", "filename": "main.pdf", "is_default": True}
 
 
 async def test_a_company_account_is_refused(student):

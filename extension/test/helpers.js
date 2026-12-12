@@ -105,7 +105,8 @@ function worker(fetchImpl, { local = {} } = {}) {
   const ctx = vm.createContext(sandbox);
   ctx.globalThis = ctx;
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
-  return (message) => new Promise((resolve) => handler(message, { id: "me", url: "https://jobs.example.test/apply", tab: { id: 1 } }, resolve).valueOf());
+  return (message, tab = 1, url = "https://jobs.example.test/apply") =>
+    new Promise((resolve) => handler(message, { id: "me", url, tab: { id: tab } }, resolve).valueOf());
 }
 
 module.exports = { load, sampleData, worker };

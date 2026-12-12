@@ -22,6 +22,28 @@ group, checkbox group, button group, combobox, listbox or single checkbox.
 - **WHEN** a listbox is labelled "Disability Status"
 - **THEN** it is matched to disability status
 
+### Requirement: A graduation date field gets the date, not the degree
+The extension SHALL match a field whose label names a graduation or
+completion date to the graduation date, even when the label also mentions a
+degree.
+
+#### Scenario: Ashby's graduation date with degree help text
+- **WHEN** a text field is labelled "Graduation Date or Anticipated Graduation Date For most recent or in progress degree."
+- **THEN** it is matched to graduation, not degree
+
+#### Scenario: A plain degree question
+- **WHEN** a select is labelled "Highest degree earned"
+- **THEN** it is matched to degree
+
+### Requirement: The hiring system's own resume autofill is left alone
+The extension SHALL NOT attach a file to a file field whose label says it
+autofills the application from a resume, or that sits in a small box saying
+so while the page has another file field for the resume.
+
+#### Scenario: Ashby's Autofill from resume box
+- **WHEN** a page has an unlabelled file field in a box reading "Autofill from resume. Upload your resume here to autofill key application fields." and a file field labelled "Resume"
+- **THEN** the first is not matched and nothing is attached to it, and the second gets the resume
+
 ### Requirement: The review panel lists only optional blank fields it can name
 
 The review panel SHALL leave out of "Optional fields left blank" any field that has no label, aria label, placeholder, name or known meaning.
@@ -36,6 +58,38 @@ The review panel SHALL leave out of "Optional fields left blank" any field that 
 - **WHEN** an optional field labelled "Website" is left blank
 - **THEN** the panel lists "Website" under "Optional fields left blank"
 
+### Requirement: A form gets the tailored or starred resume
+The extension SHALL attach, to a form's resume field, the resume tailored to
+the saved posting the page belongs to; else the starred resume, built or
+uploaded; else the newest uploaded resume; unless the applicant switched
+resume in that tab's panel, in which case it SHALL attach that one.
+
+#### Scenario: A starred built resume
+- **WHEN** the starred resume is a built resume and the applicant also has an uploaded file
+- **THEN** the form gets the built resume as a PDF
+
+#### Scenario: A resume tailored to this job
+- **WHEN** the page's address is under a saved posting's address and a built resume was tailored to that posting
+- **THEN** the form gets the tailored resume, marked "Tailored for this job" in the panel
+
+#### Scenario: A switch holds for its tab
+- **WHEN** the applicant picks another resume in the panel
+- **THEN** that tab's resume field gets the picked resume, and other tabs keep the starred one
+
+### Requirement: The panel shows the resume and its ATS score
+The review panel SHALL show the resume the form gets, a link to view it in
+HireLoop, a way to switch it, and its ATS score for the job: scored against
+the saved posting when the page's address matches one, else against the
+page's text.
+
+#### Scenario: A Workday application step under a saved posting
+- **WHEN** the page is `.../en-US/careers/job/Remote/Data-Engineer_R123/apply/applyManually` and the Jobs page lists `.../careers/job/Remote/Data-Engineer_R123`
+- **THEN** the score reads that posting's description and the panel says it scored against the saved posting
+
+#### Scenario: A page that shows no description
+- **WHEN** no saved posting matches and the page's text has no keywords
+- **THEN** the panel says the page doesn't show the job's description instead of scoring keywords
+
 ### Requirement: A star hidden from screen readers still marks a field required
 
 The extension SHALL treat a field as required when any of its labels holds a required star (`*` or `✱`) or an `abbr` titled "required", including a star marked `aria-hidden`.
@@ -44,6 +98,40 @@ The extension SHALL treat a field as required when any of its labels holds a req
 
 - **WHEN** a listbox's label reads "How Did You Hear About Us?" followed by `<abbr title="required" aria-hidden="true">*</abbr>` and the saved data has no answer for it
 - **THEN** the extension flags it "needs you" rather than listing it among optional fields left blank
+
+### Requirement: A saved "how did you hear" answer fills that question
+
+The applicant SHALL be able to save how they heard about jobs in Application Info, and the extension SHALL use that answer for "How did you hear about us?" questions.
+
+#### Scenario: Answer saved
+
+- **WHEN** the applicant saved "LinkedIn" as how they heard about jobs
+- **THEN** the extension's facts hold "LinkedIn" for that question and the fill engine tries "LinkedIn" first
+
+#### Scenario: No answer saved
+
+- **WHEN** the applicant saved no answer
+- **THEN** the fill engine keeps its default picks ("HireLoop", then "LinkedIn")
+
+### Requirement: A form is filled from the resume it gets
+The extension SHALL fill a form's name, contact details, links, jobs and
+schools from the resume the form gets: an uploaded resume's header and its
+own entries, or the entries a built resume shows. It SHALL keep the
+profile's value for any of these the resume does not show, and SHALL always
+take Application answers (work authorization, sponsorship, EEO, address)
+from the profile.
+
+#### Scenario: A starred upload with another name
+- **WHEN** the starred resume is an upload whose header reads "RAY LIN" and ray@resume.dev, and the profile says "Sam Seeker"
+- **THEN** the form's name fields get Ray and Lin and its email gets ray@resume.dev
+
+#### Scenario: A built resume
+- **WHEN** the form gets a built resume
+- **THEN** its name and contact come from the profile, and its jobs and schools are the ones that resume shows
+
+#### Scenario: Switching resume refills
+- **WHEN** the applicant switches resume in the panel
+- **THEN** the text fields the old resume filled, and that nobody changed, are filled again from the new resume
 
 ### Requirement: The user's own submit is tracked as Applied
 After the user fills a page with the extension, the extension SHALL watch

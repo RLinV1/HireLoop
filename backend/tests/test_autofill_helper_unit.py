@@ -98,12 +98,46 @@ def test_a_long_draft_is_trimmed_at_a_sentence_end():
 # --- which resume ------------------------------------------------------------
 
 
-def test_the_default_upload_wins_and_files_are_required():
-    old, new, empty = (helper.UploadRow(uuid.uuid4(), f"{n}.pdf", p) for n, p in (("old", "a"), ("new", "b"), ("x", None)))
-    assert helper.pick_resume([empty, new, old], old.id) == (old, True)
-    assert helper.pick_resume([empty, new, old], None) == (new, False)
-    assert helper.pick_resume([empty], empty.id) is None
-    assert helper.pick_resume([], None) is None
+def _row(kind, starred=False, posting=None, name="r"):
+    return helper.ResumeRow(kind, uuid.uuid4(), name, starred, posting)
+
+
+def test_tailored_then_starred_then_newest_upload_then_built():
+    job = uuid.uuid4()
+    new_up, old_up = _row("uploaded"), _row("uploaded")
+    star, tailored, other = _row("built", starred=True), _row("built", posting=job), _row("built")
+    rows = [new_up, old_up, star, tailored, other]
+    assert helper.pick_resume(rows, job) == tailored
+    assert helper.pick_resume(rows, uuid.uuid4()) == star
+    assert helper.pick_resume(rows) == star
+    assert helper.pick_resume([new_up, old_up, other]) == new_up
+    assert helper.pick_resume([other]) == other
+    assert helper.pick_resume([]) is None
+
+
+def test_a_starred_upload_beats_a_newer_one():
+    new_up, star = _row("uploaded"), _row("uploaded", starred=True)
+    assert helper.pick_resume([new_up, star]) == star
+
+
+def test_page_url_candidates_reach_a_workday_posting_from_its_apply_step():
+    url = "https://ebay.wd5.myworkdayjobs.com/en-US/apply/job/San-Jose/Engineer_R0065432/apply/applyManually?source=x#top"
+    found = helper.page_url_candidates(url)
+    assert "https://ebay.wd5.myworkdayjobs.com/apply/job/San-Jose/Engineer_R0065432" in found
+    assert "https://ebay.wd5.myworkdayjobs.com/en-US/apply/job/San-Jose/Engineer_R0065432/apply/applyManually" in found
+    assert not any("?" in c or "#" in c for c in found)
+    # Never a board's home page or a bare host.
+    assert "https://ebay.wd5.myworkdayjobs.com/apply" not in found
+    assert "https://ebay.wd5.myworkdayjobs.com" not in found
+
+
+def test_page_url_candidates_of_nonsense_are_empty():
+    assert helper.page_url_candidates("") == []
+    assert helper.page_url_candidates("javascript:alert(1)") == []
+    assert helper.page_url_candidates("https://boards.greenhouse.io/acme/jobs/123") == [
+        "https://boards.greenhouse.io/acme/jobs/123", "https://boards.greenhouse.io/acme/jobs/123/",
+        "https://boards.greenhouse.io/acme/jobs", "https://boards.greenhouse.io/acme/jobs/",
+    ]
 
 
 # --- failed sign-ins ---------------------------------------------------------
@@ -253,3 +287,28 @@ async def test_sign_out_with_auth_down_is_a_502(client, monkeypatch):
     monkeypatch.setattr(routes, "revoke_session", down)
     res = await client.post("/autofill/session/logout", headers={"Authorization": "Bearer access-1"})
     assert res.status_code == 502
+
+
+# --- the resume's own details ------------------------------------------------
+
+
+def test_the_header_gives_name_contact_place_and_links():
+    from app.services.resume_contact import read_contact
+
+    c = read_contact(
+        "RAYMOND LIN\nNew York, NY | (631) 555-0100 | ray@example.com | linkedin.com/in/raylin | github.com/rlin\n"
+        "EDUCATION\nStony Brook University\nreference@example.com"
+    )
+    assert (c.name, c.first_name, c.last_name) == ("Raymond Lin", "Raymond", "Lin")
+    assert (c.email, c.phone, c.location) == ("ray@example.com", "(631) 555-0100", "New York, NY")
+    assert c.linkedin_url == "https://linkedin.com/in/raylin"
+    assert c.github_url == "https://github.com/rlin"
+
+
+def test_a_phone_is_no_website_and_a_title_is_no_name():
+    from app.services.resume_contact import read_contact
+
+    c = read_contact("Sam Q. Seeker\nsam@example.com · 631.555.0100 · samseeker.dev\nSan Jose, California\nExperience")
+    assert c.middle_name == "Q." and c.portfolio_url == "https://samseeker.dev"
+    assert read_contact("Software Engineer\nExperience\nfoo@bar.com").name is None
+    assert read_contact("").email is None

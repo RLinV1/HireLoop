@@ -3,7 +3,7 @@
 A Manifest V3 Chrome extension that fills job application forms from the
 data you saved in **your own HireLoop server**: your profile, contact details
 and links, your Application answers (work authorization, sponsorship, EEO
-self-identification), your experience bank and your default resume.
+self-identification), your experience bank and your starred resume.
 
 You stay in charge of every application.
 
@@ -57,9 +57,12 @@ There is no build step. The extension is plain JavaScript.
 | `GET`/`POST /autofill/cover-letter`, `GET /autofill/cover-letter/{id}/file?format=pdf\|docx\|txt` | Cover letters: look up the saved letter for this job (else your default letter), ask your server to write one, and read a letter's file to attach it. |
 | `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
 
-It also reads your resume file (`GET /applicants/{id}/resumes/{id}/bytes`) and
-adds a job to your tracker (`POST /jobs/added-by-link` with `track_only`),
-then, when you submit, marks it applied (`POST /jobs/{id}/applied`).
+| `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file. A built resume comes as a PDF. |
+| `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
+
+It also adds a job to your tracker (`POST /jobs/added-by-link` with
+`track_only`), then, when you submit, marks it applied
+(`POST /jobs/{id}/applied`). Which resume and why: `docs/extension-resume.md`.
 
 Server settings in `selfhost/.env`: `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE`
 set the daily limit on drafted answers. Compose passes `ANON_KEY` to the API
@@ -72,6 +75,16 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 2. Click the toolbar icon and **Fill this page**, or press **Alt+Shift+F**
    (change it at `chrome://extensions/shortcuts`).
 3. A panel opens on the right:
+   - **Resume and ATS score**: the resume this form gets (the one tailored
+     for this job, else your starred one), with **View** to open it in
+     HireLoop and a list to switch to another for this tab. A switch
+     re-attaches the file and fills your name, contact details, jobs and
+     schools again from it. The fill always takes those from the resume the
+     form gets (an uploaded resume's own header and entries), and your
+     Application answers from your profile. Below it, the resume's ATS score for this job, the
+     keywords it misses and what to fix; **Get AI suggestions** asks your
+     server's model. On an application step that shows no job description,
+     the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
    - **Written questions**: press **Draft answer**, edit it, then **Insert
      into form**. A placeholder such as `[name]` means the AI never saw that
@@ -352,7 +365,10 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   never presses anything on the page and blocks every request to the job
   site that is not a GET or a read-only GraphQL `query` (Ashby loads its job
   and form that way; every `mutation`, such as a saved value or an upload,
-  stays blocked), so nothing is sent. Use it only on a posting's public form;
+  stays blocked), so nothing is sent. `ALLOW_UPLOAD=1` lets the site store
+  the test applicant's resume file, as it does when a person picks one (an
+  upload or file request; anything naming submit or apply stays blocked):
+  without it Ashby shows "failed to upload". Use it only on a posting's public form;
   on Ashby, open the posting's `/application` URL. `PROXY` sets a proxy,
   `SHOT` the screenshot path. On Windows, where Node resolves `localhost` to
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the popup still gets

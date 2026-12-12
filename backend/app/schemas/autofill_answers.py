@@ -144,6 +144,8 @@ class AutofillAnswers(BaseModel):
     communities: list[Community] | None = None
     role_interests: list[RoleInterest] | None = None
     x_url: Short | None = None
+    # what to answer "How did you hear about us?" ("LinkedIn")
+    how_heard: Short | None = None
 
 
 def answers_from_bank(bank: dict) -> AutofillAnswers:

@@ -1,16 +1,21 @@
 """
-The browser form helper's reads (routers/autofill.py): the student's
-uploaded resumes, newest first, and which one is their default.
+The browser form helper's reads (routers/autofill.py,
+routers/autofill_resumes.py): the student's resumes and which one is
+starred, and the saved posting a job page belongs to.
 """
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
+from app.models.built_resume import Built_Resume
+from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
-from app.services.autofill import UploadRow
+from app.services.autofill import ResumeRow, UploadRow, page_url_candidates
+from app.services.postings import LISTED, tracked_by
 
 
 async def uploads_newest_first(db: AsyncSession, applicant_id: uuid.UUID) -> list[UploadRow]:
@@ -26,3 +31,59 @@ async def default_upload_id(db: AsyncSession, applicant_id: uuid.UUID) -> uuid.U
     return await db.scalar(
         select(Applicant_Profile.default_resume_id).where(Applicant_Profile.id == applicant_id)
     )
+
+
+async def resume_rows(db: AsyncSession, applicant_id: uuid.UUID) -> list[ResumeRow]:
+    """Every resume the extension may attach, starred one marked: uploads
+    with a stored file, newest first, then built resumes, newest first."""
+    profile = (
+        await db.execute(
+            select(Applicant_Profile.default_resume_id, Applicant_Profile.default_built_resume_id)
+            .where(Applicant_Profile.id == applicant_id)
+        )
+    ).first()
+    star_upload = profile.default_resume_id if profile else None
+    star_built = profile.default_built_resume_id if profile else None
+    uploads = await db.execute(
+        select(Resume.id, Resume.original_filename)
+        .where(Resume.applicant_id == applicant_id, Resume.storage_path.is_not(None))
+        .order_by(Resume.created_at.desc(), Resume.id)
+    )
+    built = await db.execute(
+        select(Built_Resume.id, Built_Resume.name, Built_Resume.job_posting_id)
+        .where(Built_Resume.applicant_id == applicant_id)
+        .order_by(Built_Resume.created_at.desc(), Built_Resume.id)
+    )
+    return [
+        *(ResumeRow("uploaded", r.id, r.original_filename or "Resume", r.id == star_upload) for r in uploads),
+        *(ResumeRow("built", r.id, r.name, r.id == star_built, r.job_posting_id) for r in built),
+    ]
+
+
+async def posting_for_page(db: AsyncSession, applicant_id: uuid.UUID, page_url: str | None) -> Job_Post | None:
+    """The saved posting a job page belongs to, by its address
+    (`services/autofill.page_url_candidates`): one the Jobs page lists or
+    this applicant tracks. The longest matching address wins. Loads the
+    posting's cached keywords too, for the ATS score."""
+    candidates = page_url_candidates(page_url or "")
+    if not candidates:
+        return None
+    rows = await db.scalars(
+        select(Job_Post)
+        .where(Job_Post.apply_url.in_(candidates), or_(LISTED, tracked_by(applicant_id)))
+        .options(undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash))
+    )
+    found = list(rows)
+    return max(found, key=lambda j: len(j.apply_url or "")) if found else None
+
+
+async def upload_path(db: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID) -> str | None:
+    """Where an applicant's upload's file is stored, or None."""
+    return await db.scalar(
+        select(Resume.storage_path).where(Resume.id == resume_id, Resume.applicant_id == applicant_id))
+
+
+async def upload_text(db: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID) -> str | None:
+    """An applicant's upload's stored text, or None."""
+    return await db.scalar(
+        select(Resume.raw_text).where(Resume.id == resume_id, Resume.applicant_id == applicant_id))

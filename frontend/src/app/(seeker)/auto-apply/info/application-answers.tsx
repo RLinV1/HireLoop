@@ -99,7 +99,10 @@ export function ApplicationAnswers({
     answers.age_18_or_over != null ||
       answers.expected_hourly_pay != null ||
       answers.accept_posted_pay != null,
-    !!answers.role_interests?.length || !!answers.x_url || !!answers.citizenship_countries?.length,
+    !!answers.role_interests?.length ||
+      !!answers.x_url ||
+      !!answers.how_heard ||
+      !!answers.citizenship_countries?.length,
     answers.communities != null,
     SCREENERS.some((sc) => {
       const value = answers[sc.key];
@@ -111,7 +114,13 @@ export function ApplicationAnswers({
   // is typed, so a space can be typed. A pay that reads as no figure is
   // `undefined`, which Save refuses.
   const typed = { ...draft };
-  for (const key of ["internship_location", "address_line1", "postal_code", "x_url"] as const) {
+  for (const key of [
+    "internship_location",
+    "address_line1",
+    "postal_code",
+    "x_url",
+    "how_heard",
+  ] as const) {
     typed[key] = typed[key]?.trim() || null;
   }
   const pay = parsePay(payText);
@@ -333,6 +342,14 @@ export function ApplicationAnswers({
               value={draft.x_url ?? ""}
               onChange={(e) => set({ x_url: e.target.value || null })}
             />
+            <TextField
+              id="answers-how_heard"
+              label="How You Heard About Jobs"
+              placeholder="LinkedIn"
+              value={draft.how_heard ?? ""}
+              onChange={(e) => set({ how_heard: e.target.value || null })}
+            />
+            <Note>Used for &ldquo;How did you hear about us?&rdquo; on applications.</Note>
           </Group>
 
           <Group title="Communities">

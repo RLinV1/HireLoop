@@ -14,11 +14,13 @@ server. The number comes from rules; the model can only add advice.
   (`/resumes/uploaded/[id]`), in a card under the resume: a tailored resume
   is scored against its own posting, any other against a posting the user
   pastes.
-- **Extension popup**, "ATS score for this job": the popup reads the open
-  tab's title and text and scores the primary resume against it.
+- **Extension panel and popup**: the resume the form gets (tailored, else
+  starred, or the one switched to in the panel), against the saved posting
+  the page belongs to, else the page's own text (`extension-resume.md`).
 
-All three call `POST /applicants/{id}/ats-score`
-(`backend/app/routers/ats_score.py`, whose docstring is the API reference).
+The web app calls `POST /applicants/{id}/ats-score`
+(`backend/app/routers/ats_score.py`, whose docstring is the API reference);
+the extension calls `POST /autofill/ats-score`, which runs the same code.
 
 ## The rules (`backend/app/services/ats_score.py`)
 
@@ -77,7 +79,5 @@ Until it has been run on real hardware, the stack's default stays
 - No real-model results yet: the cloud sandbox this was built in cannot
   download Ollama models. Run `ats_eval` on a real machine and record the
   pick here.
-- The extension scores the primary resume only; a picker in the popup would
-  need the resume list there too.
 - Years-of-experience and degree requirements (`services/requirements.py`)
   are not checked yet.

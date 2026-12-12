@@ -5,7 +5,7 @@ form asks for, and the drafted answer to a written question.
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
@@ -50,16 +50,61 @@ class HelperSession(BaseModel):
 
 
 class HelperResume(BaseModel):
-    """The uploaded resume a form's resume field gets: the default upload, else
-    the newest. Its bytes are GET /applicants/{id}/resumes/{id}/bytes."""
+    """The resume a form's resume field gets (`services/autofill.pick_resume`):
+    the starred one, built or uploaded, else the newest upload. Its file is
+    GET /autofill/resumes/{kind}/{id}/file."""
 
     id: uuid.UUID
+    kind: Literal["uploaded", "built"] = "uploaded"
     filename: str
     is_default: bool
 
 
+class ResumeOption(BaseModel):
+    """One resume the extension's panel offers. `tailored_here`: a built
+    resume tailored to the posting this page belongs to."""
+
+    kind: Literal["uploaded", "built"]
+    id: uuid.UUID
+    name: str
+    starred: bool
+    tailored_here: bool = False
+    # The web app page that shows this resume.
+    view_url: str
+
+
+class ResumeOptions(BaseModel):
+    """GET /autofill/resumes: the applicant's resumes and which one the form
+    gets. `job_posting_id`: the saved posting this page belongs to, if any."""
+
+    resumes: list[ResumeOption]
+    picked: ResumeOption | None
+    job_posting_id: uuid.UUID | None
+
+
+class PageScoreRequest(BaseModel):
+    """POST /autofill/ats-score: one resume against the job page the
+    applicant has open. A page that belongs to a saved posting is scored
+    against that posting's own description (an application form rarely
+    shows it); else against the page's title and text. No resume named means
+    the one the form gets. The page's text is data, never instructions."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    page_url: str = Field(default="", max_length=2000)
+    title: Line | None = None
+    company: Line | None = None
+    posting: str = Field(default="", max_length=60_000)
+    resume_kind: Literal["uploaded", "built"] | None = None
+    resume_id: uuid.UUID | None = None
+    refine: bool = False
+
+
 class HelperData(BaseModel):
-    """GET /autofill/me: what the signed-in student saved, in one read."""
+    """GET /autofill/me: what the signed-in student saved, in one read, as
+    the resume the form gets shows it: its header's name and contact details
+    over the profile's, and its own entries and skills. Everything the resume
+    does not show (Application answers, EEO, other links) is the profile's."""
 
     applicant_id: uuid.UUID
     profile: ApplicantProfileResponse
@@ -67,6 +112,12 @@ class HelperData(BaseModel):
     bank: BankResponse
     resume: HelperResume | None
     web_url: str
+    # The profile fields the resume's header replaced (docs/extension-resume.md,
+    # "Filling from the resume"): "name", "email", "phone", "location",
+    # "linkedin_url", "github_url", "portfolio_url". `bank_from_resume`: the
+    # bank is that resume's entries and skills, not every one saved.
+    from_resume: list[str] = []
+    bank_from_resume: bool = False
 
 
 class DraftRequest(BaseModel):

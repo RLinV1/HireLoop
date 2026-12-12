@@ -141,7 +141,7 @@ See the table under Legibility. In code: `text-<token>` only. `Inter` is the san
 - **A form's footer:** a page form keeps its buttons left with the step's primary first. A dialog keeps them right with the primary last. A wizard footer is a third kind: a progress bar with Skip and Continue.
 - **Empty states** use `ui/empty-state.tsx`: a title (`text-subtitle`), one line of body copy, one action. A filtered empty state offers Clear Filters.
 - **Tables** use `shared-ui/table.tsx` and `table-group.tsx` for the quiet group heading row, with `table-settings.tsx` for Group By.
-- **Avatars and logos:** `Avatar` for people, `CompanyLogo` for employers (logo from the scraper, then Brandfetch if configured, then initials).
+- **Avatars and logos:** `Avatar` for people, `CompanyLogo` for employers (Brandfetch if configured, then the logo uploaded to the job board, then the website's icon from the stack's `/company-logos/<domain>`, then initials; `src/lib/job-logo.ts`).
 
 ## Design kit
 

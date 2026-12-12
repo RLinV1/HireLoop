@@ -70,6 +70,8 @@ export type AutofillAnswers = {
   internship_location: string | null;
   /** The city and state are the profile's location. */
   address_line1: string | null;
+  /** What to answer "How did you hear about us?" ("LinkedIn"). */
+  how_heard: string | null;
   postal_code: string | null;
   /** The languages they speak and write fluently. */
   languages: string[] | null;
@@ -152,6 +154,7 @@ export const NO_ANSWERS: AutofillAnswers = {
   location_preferences: null,
   internship_location: null,
   address_line1: null,
+  how_heard: null,
   postal_code: null,
   languages: null,
   relatives_at: null,

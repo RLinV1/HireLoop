@@ -90,3 +90,12 @@ def test_a_home_is_read_only_when_its_state_or_country_is_sure():
     assert home_place("Columbus, Ohio, USA") == {"city": "Columbus", "state": "OH", "country": "United States"}
     assert home_place("London, UK") == {}
     assert home_place("USA") == {"country": "United States"}
+
+
+def test_own_how_heard_answer_leads_the_policy():
+    from app.services.engine_profile import engine_policies
+
+    got = engine_policies({"answers": {"how_heard": "LinkedIn"}})["how_heard"]
+    assert got["first"] == ["LinkedIn"]
+    assert got["text"] == "LinkedIn"
+    assert engine_policies({"answers": {}})["how_heard"]["text"] == "HireLoop"

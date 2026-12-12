@@ -4,6 +4,41 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.6.0](https://github.com/RLinV1/HireLoop/compare/v0.5.0...v0.6.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** fill from the starred or chosen resume ([#59](https://github.com/RLinV1/HireLoop/issues/59)) ([4032f7e](https://github.com/RLinV1/HireLoop/commit/4032f7ed3ab7db3e1d6b309efd979f4bc29c1d77))
+
+## [0.5.0](https://github.com/RLinV1/HireLoop/compare/v0.4.0...v0.5.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** show the resume and its ATS score in the panel ([#57](https://github.com/RLinV1/HireLoop/issues/57)) ([f04e076](https://github.com/RLinV1/HireLoop/commit/f04e0766b67029143e434f335316cfbd22dd5aae))
+
+## [0.4.0](https://github.com/RLinV1/HireLoop/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **jobs:** show company logos from the stack ([#55](https://github.com/RLinV1/HireLoop/issues/55)) ([bf1b18d](https://github.com/RLinV1/HireLoop/commit/bf1b18daa6a0fdc00cd87121f7b83c5cb0fa8faf))
+
+## [0.3.0](https://github.com/RLinV1/HireLoop/compare/v0.2.4...v0.3.0) (2026-12-12)
+
+
+### Features
+
+* save a "how did you hear about us" answer for applications ([#52](https://github.com/RLinV1/HireLoop/issues/52)) ([883b6e1](https://github.com/RLinV1/HireLoop/commit/883b6e1a20bf7614010d5fbce5998811ceb495fd))
+
+## [0.2.4](https://github.com/RLinV1/HireLoop/compare/v0.2.3...v0.2.4) (2026-12-12)
+
+
+### Fixes
+
+* **selfhost:** commit the empty default CA file ([#50](https://github.com/RLinV1/HireLoop/issues/50)) ([9535dc2](https://github.com/RLinV1/HireLoop/commit/9535dc2e1b4b77091f7e52238e7e4bd3adce557c))
+
 ## [0.2.3](https://github.com/RLinV1/HireLoop/compare/v0.2.2...v0.2.3) (2026-12-12)
 
 

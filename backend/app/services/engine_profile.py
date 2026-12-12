@@ -88,8 +88,11 @@ def engine_profile(student: dict, today: date) -> dict:
 
 def engine_policies(student: dict) -> dict:
     """HireLoop's policies, with what the student brought from Apply over them, and their own pay answers."""
-    return layered(layered(POLICIES, (student.get("fill") or {}).get("policies")),
-                   {"compensation": _pay(student.get("answers") or {})})
+    answers = student.get("answers") or {}
+    own = {"compensation": _pay(answers)}
+    if answers.get("how_heard"):
+        own["how_heard"] = {"first": [answers["how_heard"]], "text": answers["how_heard"]}
+    return layered(layered(POLICIES, (student.get("fill") or {}).get("policies")), own)
 
 
 def _holds(value: Any) -> bool:

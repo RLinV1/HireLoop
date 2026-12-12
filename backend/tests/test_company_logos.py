@@ -1,0 +1,111 @@
+"""Company logos served from the stack (app/services/company_logos.py,
+app/routers/company_logos.py): only for a domain a posting names, read from
+the company's own site once, cached, and never from a private address."""
+
+import httpx
+import pytest
+from sqlalchemy import text
+
+from app.main import app
+from app.services import company_logos
+
+pytestmark = pytest.mark.anyio
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+
+
+def test_sniff_knows_images_by_their_bytes_not_their_name():
+    assert company_logos.sniff(PNG) == "image/png"
+    assert company_logos.sniff(b"\x00\x00\x01\x00rest") == "image/x-icon"
+    assert company_logos.sniff(b'<?xml version="1.0"?><svg xmlns="x"/>') == "image/svg+xml"
+    assert company_logos.sniff(b"<!doctype html><html>") is None
+
+
+def test_icon_links_put_the_sharpest_first_and_favicon_last():
+    page = """
+      <link rel="icon" href="/favicon-16.png" sizes="16x16">
+      <link rel="icon" href="/favicon-96.png" sizes="96x96">
+      <link rel="apple-touch-icon" href="https://cdn.acme.com/touch.png">
+      <link rel="stylesheet" href="/site.css">
+      <link rel="icon" href="data:image/png;base64,AAAA">
+    """
+    assert company_logos.icon_links(page, "https://acme.com/home") == [
+        "https://cdn.acme.com/touch.png",
+        "https://acme.com/favicon-96.png",
+        "https://acme.com/favicon-16.png",
+        "https://acme.com/favicon.ico",
+    ]
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "10.0.0.5", "169.254.169.254"])
+def test_a_private_address_is_refused(host):
+    with pytest.raises(company_logos.Refused):
+        company_logos._check_host(host)
+
+
+def test_a_bad_domain_reads_nothing():
+    assert company_logos.fetch_icon("acme.com/../x") is None
+
+
+async def _seed(database, domain: str) -> None:
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO job_postings (id, title, status, company_name, apply_url, company_domain)"
+                " VALUES (gen_random_uuid(), 'Intern', 'published', 'Acme', :url, :domain)"
+            ),
+            {"url": f"https://jobs.ashbyhq.com/acme/{domain}", "domain": domain},
+        )
+        await session.commit()
+
+
+async def _get(path: str) -> httpx.Response:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        return await client.get(path)
+
+
+async def test_a_known_domain_is_read_once_then_served_from_the_stack(database, monkeypatch):
+    await _seed(database, "acme.com")
+    reads = []
+
+    def fetch(domain):
+        reads.append(domain)
+        return PNG, "image/png"
+    monkeypatch.setattr(company_logos, "fetch_icon", fetch)
+
+    first = await _get("/company-logos/acme.com")
+    second = await _get("/company-logos/ACME.com")
+
+    assert first.status_code == second.status_code == 200
+    assert first.content == PNG and first.headers["content-type"] == "image/png"
+    assert "sandbox" in first.headers["content-security-policy"]
+    assert reads == ["acme.com"]
+
+
+async def test_a_domain_no_posting_names_is_never_read(database, monkeypatch):
+    def fetch(domain):
+        raise AssertionError("read a domain no posting names")
+    monkeypatch.setattr(company_logos, "fetch_icon", fetch)
+
+    assert (await _get("/company-logos/internal.example")).status_code == 404
+
+
+async def test_a_site_with_no_icon_is_a_remembered_miss(database, monkeypatch):
+    await _seed(database, "acme.com")
+    reads = []
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: reads.append(domain))
+
+    assert (await _get("/company-logos/acme.com")).status_code == 404
+    assert (await _get("/company-logos/acme.com")).status_code == 404
+    assert reads == ["acme.com"]
+
+
+async def test_logos_off_reads_no_website(database, monkeypatch):
+    await _seed(database, "acme.com")
+    monkeypatch.setenv("COMPANY_LOGOS", "0")
+
+    def fetch(domain):
+        raise AssertionError("read a website with COMPANY_LOGOS=0")
+    monkeypatch.setattr(company_logos, "fetch_icon", fetch)
+
+    assert (await _get("/company-logos/acme.com")).status_code == 404

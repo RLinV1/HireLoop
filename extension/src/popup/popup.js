@@ -203,8 +203,8 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
-// The ATS score of the primary resume for the job on this tab
-// (docs/ats_score.md). The popup reads the page's title and text itself,
+// The ATS score, for the job on this tab, of the resume this tab's form gets
+// (the one switched to in its panel, else the starred one; docs/ats_score.md). The popup reads the page's title and text itself,
 // with the activeTab grant this click gives; the page sees nothing.
 function readJobPage() {
   const meta = (name) => document.querySelector(`meta[property="${name}"]`)?.content || "";
@@ -247,7 +247,7 @@ async function scoreAts(refine) {
     const page = read && read.result;
     if (!page || !page.text.trim()) return say("This page has no text to score.", true);
     const job = globalThis.__jfh.job.guessJob(page);
-    atsPage = jfhAts.pageRequest({ title: job.title, text: page.text });
+    atsPage = { ...jfhAts.pageRequest({ title: job.title, text: page.text }), pageUrl: page.url, tabId: tab.id };
   }
   say(refine ? "Asking your AI model..." : "Scoring...");
   const reply = await send({ type: "atsScore", ...atsPage, refine });

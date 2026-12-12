@@ -69,12 +69,23 @@ CHECKED_CSV = Path(__file__).resolve().parent.parent / "checked_websites.csv"
 
 
 def _checked(path: Path) -> dict[str, str]:
+    # An installed copy (the API's virtualenv) has no CSV beside it: the API
+    # loads the repo's own with `load_checked` instead.
+    if not path.is_file():
+        return {}
     with path.open(newline="", encoding="utf-8") as handle:
         rows = csv.DictReader(line for line in handle if not line.startswith("#"))
         return {row["board"]: row["website"] for row in rows}
 
 
 CHECKED_WEBSITES = _checked(CHECKED_CSV)
+
+
+def load_checked(path: Path) -> None:
+    """Read the checked websites from `path`, for a caller whose installed copy
+    of this package has no `checked_websites.csv` beside it."""
+    CHECKED_WEBSITES.clear()
+    CHECKED_WEBSITES.update(_checked(path))
 # Hosts that serve companies' careers sites for them: a website on one is the
 # vendor's, and so is its logo (micron.eightfold.ai gave Eightfold's).
 VENDOR_DOMAINS = frozenset(

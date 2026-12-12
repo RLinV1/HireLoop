@@ -48,16 +48,29 @@ another host.
 `test/browser/live.mjs <posting URL>` with `RECORD=<file.webm>` records the
 extension filling a real public posting with a made-up test applicant, then
 scrolling through the filled form. It blocks every request to the job site
-that is not a GET, so nothing is sent, and never presses Submit. Run it on
-your own computer (hiring-system hosts are usually blocked in a cloud
-sandbox) and only on a posting the owner of the demo chose.
+that is not a GET (`ALLOW_UPLOAD=1` lets the resume file through, so the
+page shows no upload error), so no application is sent, and never presses
+Submit. Run it on your own computer (hiring-system hosts are usually blocked
+in a cloud sandbox) and only on a posting the owner of the demo chose. On
+Ashby, use the posting's `/application` URL.
+
+The current video swaps the practice application (the "fill", "flags" and
+"stop" lines) for such a clip: Quora's Full Stack Software Engineer posting
+on Ashby, recorded 2026-12-12, about 92 seconds in all. To redo it, cut the
+clip from just before the fill to the end of the scroll, scale it to
+1280x800, burn a caption for each of its three lines (same style as
+`demo.mjs`: dark rounded box, Inter 20 px, bottom center) and a corner label
+"Real posting: Quora on Ashby. Made-up test applicant. Nothing is
+submitted.", speak the lines with `demo-tts.py`, and join it between the
+practice-page parts with ffmpeg's concat demuxer (encode every part with the
+same codec settings first: H.264, 25 fps, AAC mono 24 kHz).
 
 ## Rules
 
 - The practice pages (`test/fixtures/demo-application.html`,
   `demo-create-account.html`, a made-up company with no hiring system's
   branding) say so on screen. A real posting goes in only through
-  `live.mjs`, as above.
+  `live.mjs`, as above, and says so on screen too.
 - The extension never presses Submit or Create Account in the recording;
   `demo.mjs` fails a step if a fixture saw a submit.
 - Nothing in the video is staged: every result is what the stack and the
