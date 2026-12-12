@@ -4,6 +4,13 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.10.1](https://github.com/RLinV1/HireLoop/compare/v0.10.0...v0.10.1) (2026-12-12)
+
+
+### Fixes
+
+* **onboarding:** start the resume reading's entries collapsed ([#73](https://github.com/RLinV1/HireLoop/issues/73)) ([12233cd](https://github.com/RLinV1/HireLoop/commit/12233cd612527062f5a09935f9f899a71c25c5b3))
+
 ## [0.10.0](https://github.com/RLinV1/HireLoop/compare/v0.9.0...v0.10.0) (2026-12-12)
 
 
