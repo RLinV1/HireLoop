@@ -141,6 +141,9 @@ each new file; add imports every migration needs there.
   everyone. Before you merge a branch with a migration, merge the main branch
   into it and run `uv run alembic heads`. Resolve a clash by re-parenting the
   migration that no database has applied yet, or add a merge revision.
+  `tests/test_migration_heads.py` fails on two heads and needs no database;
+  run it before you push (PRs #31 and #32 left main with two heads, fixed by
+  merge revision `5e92876f1097`).
 - **Never re-parent a migration someone has applied.** Alembic would treat its
   new parent as applied too and skip it. Add a merge revision with both heads
   as parents instead.
