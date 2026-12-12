@@ -27,8 +27,11 @@ Claude. Tailor with My Claude leaves the run for Claude to pick up and waits
 the local model.
 
 The choice is per user (`ai_preferences.writer`, `local` or `claude`). The
-extension can read it from `GET /applicants/{id}/ai` to pick its default;
-today it is shown and saved, and the extension's Ask Claude works either way.
+extension's auto-draft reads it from `GET /autofill/ai`, with whether each
+option can answer now (`services/models.large_ready` for the local model, a
+live MCP token for Claude): it drafts a form's written questions with the
+chosen writer when that one can answer, else with the other one, else not at
+all (`extension/README.md`). Draft answer and Ask Claude work either way.
 
 ## The local model
 

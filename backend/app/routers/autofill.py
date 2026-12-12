@@ -55,6 +55,14 @@ POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
                                other model call, so a draft may hold
                                placeholders, listed in `placeholders`.
 
+GET  /autofill/ai               HelperAI: which model can write this
+                               applicant's answers now (the Settings > AI
+                               Models writer, the stack's model answering,
+                               their Claude connected, drafts left today),
+                               so the extension drafts written questions on
+                               its own only when one can. Asks no model and
+                               counts no use (services/models.large_ready).
+
 GET  /autofill/cover-letter    ?page_url=&company=&title=&job_id= -> {"letter",
                                "match"}: the newest ready letter for this job
                                (by posting id, else page address, else the
@@ -95,6 +103,7 @@ from workit_scout.identity import placeholders_in
 from workit_scout.llm import LLM, ScoutUnavailable
 
 from app.config import get_settings
+from app.connector import oauth, personal
 from app.db import get_session
 from app.deps import get_current_account
 from app.models.profiles import Applicant_Profile
@@ -107,6 +116,7 @@ from app.schemas.autofill import (
     DraftReading,
     DraftReply,
     DraftRequest,
+    HelperAI,
     HelperConfig,
     HelperData,
     HelperResume,
@@ -118,13 +128,13 @@ from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
 from app.services import autofill as helper
-from app.services import letter_writer
+from app.services import letter_writer, local_models, tailor_run
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.built_resumes import file_name as built_file_name
 from app.services.built_resumes import load_choices
 from app.services.identity import load_identity
-from app.services.models import get_large_llm
+from app.services.models import get_large_llm, large_ready
 from app.services.resume_contact import Contact, read_contact
 from app.services.resume_contact import bank_for_resume as helper_bank
 from app.services.usage import Feature, count_use, uses_left
@@ -365,6 +375,24 @@ async def draft(
         missing=[m.strip() for m in reading.missing if m.strip()],
         placeholders=placeholders_in(answer),
         uses_left=left - 1,
+    )
+
+
+@router.get("/ai", response_model=HelperAI)
+async def ai_status(
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> HelperAI:
+    """Which model can write this applicant's answers now (HelperAI). Reads
+    only; asks no model, so it spends no AI use."""
+    applicant_id = _applicant(account)
+    await local_models.load_chosen(session)
+    claude = await oauth.added(session, applicant_id) or await personal.current(session, applicant_id) is not None
+    return HelperAI(
+        writer=await tailor_run.writer(session, applicant_id),
+        local=await large_ready(),
+        claude=claude,
+        drafts_left=max(0, await uses_left(session, applicant_id, Feature.AUTOFILL)),
     )
 
 
