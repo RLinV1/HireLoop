@@ -12,6 +12,13 @@ and each website is read at most once a month (`HIT_DAYS`). A site with no
 usable icon is remembered as a miss and tried again after `MISS_DAYS`; the
 page shows the company's initials meanwhile.
 
+A read that could not reach the site (a timeout, a dropped connection, a 5xx,
+an unreachable robots.txt, the whole read running past `DEADLINE_S`) is not a
+miss: it raises `Unreachable`, nothing is stored, and the domain is tried again
+after `RETRY_S`. Until 2026-12-12 such a read was stored as a miss, so one slow
+first load (twenty cards each reading a website at once) left those companies
+on initials for a week.
+
 Safe to call from a request:
 
 - **Only a domain the Jobs page knows.** The route checks the domain is a
@@ -20,6 +27,9 @@ Safe to call from a request:
 - **Only public addresses.** Every host, after each redirect, must resolve to
   global IP addresses only (no loopback, private, link-local or metadata
   address), so a domain that points inside the stack's network is refused.
+  The request then goes to the address that was checked, with the host name
+  kept for Host and TLS, so a DNS answer that changes in between (rebinding)
+  reaches nothing.
 - **Small, real images only.** At most `MAX_BYTES`, and the bytes must be a
   PNG, JPEG, GIF, WebP, ICO or SVG by their first bytes, whatever the server
   says. An SVG is served with a CSP that stops scripts.
@@ -33,6 +43,7 @@ read, and the route answers 404 for every domain (`selfhost/NO-PHONE-HOME.md`).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime
 import html
 import ipaddress
@@ -51,11 +62,14 @@ from workit_scraper.polite import Robots
 from workit_scraper.web import USER_AGENT
 
 from app.models.company_logos import Company_Logo
+from app.services.page_fetch import _public
 
 logger = logging.getLogger(__name__)
 
 HIT_DAYS = 30
 MISS_DAYS = 7
+# A site we could not reach is asked again after this long, not after a week.
+RETRY_S = 15 * 60
 MAX_BYTES = 512 * 1024
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_REDIRECTS = 4
@@ -80,16 +94,35 @@ class Refused(Exception):
     """A host or answer this module won't read from."""
 
 
-def _check_host(host: str) -> None:
-    """Refuse a host that resolves to anything but public addresses."""
+class Unreachable(Exception):
+    """The site could not be read just now (timeout, network, 5xx, robots.txt
+    unreachable): worth asking again soon, unlike a site with no icon."""
+
+
+# Domain -> when (time.monotonic) it may be read again after an `Unreachable`.
+# In memory: a restart is a fair moment to try again.
+_retry_after: dict[str, float] = {}
+
+
+def _check_host(host: str) -> str:
+    """The address to connect to for `host`, once every address it resolves
+    to is public (page_fetch's `_public`: no loopback, private, link-local,
+    shared, reserved or multicast address, IPv4-mapped ones included). A bare
+    address is refused: a website is read by its name."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise Refused(f"a bare address: {host}")
     try:
         infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except OSError as error:
         raise Refused(f"no address: {host}") from error
-    for info in infos:
-        address = ipaddress.ip_address(info[4][0])
-        if not address.is_global:
-            raise Refused(f"not a public address: {host}")
+    addresses = [str(info[4][0]) for info in infos]
+    if not addresses or not all(_public(address) for address in addresses):
+        raise Refused(f"not a public address: {host}")
+    return addresses[0].split("%", 1)[0]
 
 
 def sniff(data: bytes) -> str | None:
@@ -141,34 +174,57 @@ def icon_links(page: str, base: str) -> list[str]:
 
 
 class _Reader:
-    """GETs that check every host they reach and honour robots.txt."""
+    """GETs that check every host they reach, connect only to the address
+    checked, and honour robots.txt."""
 
     def __init__(self, client: httpx.Client, robots: Robots) -> None:
         self.client = client
         self.robots = robots
         self.deadline = time.monotonic() + DEADLINE_S
+        # Why the last read failed, when it failed only for now (a timeout, the
+        # network, a 5xx): None when it got an answer, or a lasting refusal.
+        self.trouble: str | None = None
 
     def get(self, url: str, limit: int) -> tuple[bytes, str] | None:
-        """`(body, final url)`, or None for a refusal, an error or a non-200."""
+        """`(body, final url)`, or None for a refusal, an error or a non-200.
+        A failure that may pass sets `trouble`; any other clears it."""
+        self.trouble = None
         for _ in range(MAX_REDIRECTS + 1):
             if time.monotonic() > self.deadline:
+                self.trouble = f"took longer than {DEADLINE_S:.0f}s"
                 return None
             parts = urlsplit(url)
             if parts.scheme not in ("http", "https") or not parts.hostname or parts.port not in (None, 80, 443):
                 return None
             try:
-                _check_host(parts.hostname)
+                address = _check_host(parts.hostname)
             except Refused as why:
                 logger.info("Company logo: %s", why)
+                if str(why).startswith("no address"):
+                    self.trouble = str(why)
                 return None
             if not self.robots.allows(url):
+                # robots.txt says no, or could not be read: only the second passes.
+                if getattr(self.robots, "unreadable", lambda _: False)(url):
+                    self.trouble = f"robots.txt unreachable for {parts.hostname}"
                 return None
+            # To the address just checked, with the name kept for Host and TLS
+            # (as page_fetch does): a DNS answer that changes between the
+            # check and the connect (rebinding) reaches nothing.
+            request = self.client.build_request(
+                "GET",
+                httpx.URL(url).copy_with(host=address),
+                headers={"host": parts.netloc.rsplit("@", 1)[-1]},
+                extensions={"sni_hostname": parts.hostname},
+            )
             try:
-                with self.client.stream("GET", url) as answer:
+                with contextlib.closing(self.client.send(request, stream=True)) as answer:
                     if answer.is_redirect and "location" in answer.headers:
                         url = urljoin(url, answer.headers["location"])
                         continue
                     if answer.status_code != 200:
+                        if answer.status_code == 429 or answer.status_code >= 500:
+                            self.trouble = f"HTTP {answer.status_code} from {parts.hostname}"
                         return None
                     body = b""
                     for chunk in answer.iter_bytes():
@@ -176,14 +232,16 @@ class _Reader:
                         if len(body) > limit:
                             return None
                     return body, url
-            except httpx.HTTPError:
+            except httpx.HTTPError as error:
+                self.trouble = f"{type(error).__name__} reading {parts.hostname}"
                 return None
         return None
 
 
 def fetch_icon(domain: str) -> tuple[bytes, str] | None:
-    """`(bytes, content type)` of the website's best icon, or None. Blocking:
-    run it in a thread."""
+    """`(bytes, content type)` of the website's best icon, or None when the
+    site answered and has none. Raises `Unreachable` when its home page could
+    not be read just now and no icon was found. Blocking: run it in a thread."""
     if not DOMAIN.fullmatch(domain):
         return None
     with httpx.Client(
@@ -192,23 +250,31 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
         headers={"User-Agent": USER_AGENT, "Accept": "text/html,image/*;q=0.9,*/*;q=0.5"},
     ) as client:
         reader = _Reader(client, Robots())
-        home = reader.get(f"https://{domain}/", MAX_PAGE_BYTES) or reader.get(
-            f"https://www.{domain}/", MAX_PAGE_BYTES
-        )
+        home = reader.get(f"https://{domain}/", MAX_PAGE_BYTES)
+        trouble = reader.trouble
+        if home is None:
+            home = reader.get(f"https://www.{domain}/", MAX_PAGE_BYTES)
+            # Unreachable only if neither address answered for good.
+            trouble = trouble and reader.trouble
         if home:
             page, base = home[0].decode("utf-8", "replace"), home[1]
+            trouble = None
         else:
             page, base = "", f"https://{domain}/"
         for link in icon_links(page, base)[:5]:
             got = reader.get(link, MAX_BYTES)
             if got and (kind := sniff(got[0])):
                 return got[0], kind
+    if trouble:
+        raise Unreachable(trouble)
     return None
 
 
 async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | None:
     """The domain's icon from `company_logos`, read from its website when there
-    is no fresh row. Flushes the row it writes; the route commits."""
+    is no fresh row. Flushes the row it writes; the route commits. Raises
+    `Unreachable`, storing nothing, when the site could not be read just now
+    (or was not, within `RETRY_S`) and there is no earlier icon to serve."""
     row = (
         await session.execute(select(Company_Logo).where(Company_Logo.domain == domain))
     ).scalar_one_or_none()
@@ -219,11 +285,26 @@ async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] |
             return (row.content, row.content_type) if row.content and row.content_type else None
     if not logos_enabled():
         return None
+    old = (row.content, row.content_type) if row is not None and row.content and row.content_type else None
+    if _retry_after.get(domain, 0.0) > time.monotonic():
+        if old:
+            return old
+        raise Unreachable("tried a moment ago")
     try:
         found = await asyncio.to_thread(fetch_icon, domain)
-    except Exception:
-        logger.warning("Company logo for %s not read", domain, exc_info=True)
-        found = None
+    except Exception as error:
+        why = str(error) if isinstance(error, Unreachable) else "the read failed"
+        logger.warning(
+            "Company logo for %s not read (%s); trying again in %d minutes",
+            domain, why, RETRY_S // 60, exc_info=not isinstance(error, Unreachable),
+        )
+        _retry_after[domain] = time.monotonic() + RETRY_S
+        if old:
+            return old
+        raise Unreachable(why) from error
+    _retry_after.pop(domain, None)
+    if found is None:
+        logger.info("Company logo for %s: the site has no usable icon", domain)
     if found is None and row is not None and row.content:
         # A site that answered once and fails now keeps its old icon a while.
         content, kind = row.content, row.content_type
