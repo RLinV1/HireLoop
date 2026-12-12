@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change collapse-resume-reading-entries. Update Purpose after archive.
+How onboarding shows a new user what HireLoop read from their resume, so they can check and fix it before saving.
 
 ## Requirements
 
