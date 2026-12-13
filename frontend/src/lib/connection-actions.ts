@@ -1,7 +1,7 @@
 "use server";
 
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
-import type { ConnectionKind } from "@/lib/connections";
+import type { ConnectionKind, FoundPerson } from "@/lib/connections";
 import { getApplicantSession } from "@/lib/session";
 
 /**
@@ -35,5 +35,28 @@ export async function draftConnectionNote(input: {
     return { note: body.note, error: null };
   } catch {
     return { note: null, error: "Sign in as a job seeker to draft a note." };
+  }
+}
+
+/**
+ * People for one job, found by a model that searches the web live
+ * (`POST /connections/search`, docs/connections.md). Only offered when the
+ * API says one is set. Nothing is stored and no one is contacted.
+ */
+export async function searchConnectionPeople(
+  jobId: string,
+): Promise<{ people: FoundPerson[]; error: null } | { people: null; error: string }> {
+  try {
+    const { token } = await getApplicantSession();
+    const res = await apiFetch(
+      "/connections/search",
+      { method: "POST", body: JSON.stringify({ job_posting_id: jobId }) },
+      token,
+    );
+    if (!res.ok) return { people: null, error: await extractErrorMessage(res) };
+    const body = (await res.json()) as { people: FoundPerson[] };
+    return { people: body.people, error: null };
+  } catch {
+    return { people: null, error: "Sign in as a job seeker to search the web." };
   }
 }

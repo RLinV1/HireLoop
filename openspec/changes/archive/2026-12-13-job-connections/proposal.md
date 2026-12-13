@@ -24,6 +24,10 @@ outreach started from a blank search.
     saved posting when the address matches, else the page's text);
   - `POST /connections/note`: a short first note drafted by the large model
     from the experience bank, counted against the drafted-answer limit.
+  - `POST /connections/search`: people found by a model that searches the
+    web live, only when `SCOUT_ENDPOINTS_SEARCH` is set (Raymond: "we can
+    integrate it with the ai models if they have live web search"). Each
+    person comes with the page that names them; nothing is stored.
 - The job page's Company tab gets a "Possible Connections" section, and the
   extension's side panel review gets a "Possible connections" section that
   loads when opened. Both open searches in a new tab and let a signed-in

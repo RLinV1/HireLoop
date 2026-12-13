@@ -91,6 +91,7 @@
       case "track": return view.onTrack(arg);
       case "connections": return view.onConnections();
       case "note": return view.onConnectionNote(arg);
+      case "search": return view.onConnectionSearch(arg);
       default: throw new Error("Unknown review action.");
     }
   }

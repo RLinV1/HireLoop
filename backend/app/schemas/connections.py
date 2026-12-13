@@ -39,6 +39,9 @@ class Connections(BaseModel):
     searches: list[SearchLinkOut] = []
     # The saved posting the answer used, when there was one.
     job_posting_id: uuid.UUID | None = None
+    # Whether a live web search model is set, so the page offers
+    # "Search the web" (POST /connections/search).
+    web_search: bool = False
 
 
 class PageConnectionsRequest(BaseModel):
@@ -73,4 +76,32 @@ class NoteRequest(BaseModel):
 
 class NoteReply(BaseModel):
     note: str
+    uses_left: int
+
+
+class WebSearchRequest(BaseModel):
+    """POST /connections/search: find people for one job with a model that
+    searches the web live. The job is a saved posting (`job_posting_id`) or
+    the open page's company and title."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    job_posting_id: uuid.UUID | None = None
+    company: Line | None = None
+    title: Line | None = None
+
+
+class FoundPersonOut(BaseModel):
+    """Someone the web search found, with the page that names them. Shown
+    once; HireLoop keeps no copy and never opens the page."""
+
+    name: str
+    title: str
+    kind: Kind
+    why: str
+    source_url: str
+
+
+class WebSearchReply(BaseModel):
+    people: list[FoundPersonOut]
     uses_left: int

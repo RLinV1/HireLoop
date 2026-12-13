@@ -91,6 +91,7 @@ function sidebar({ resetPage, say }) {
       onTrack: (job) => call("track", job),
       onConnections: () => call("connections"),
       onConnectionNote: (request) => call("note", request),
+      onConnectionSearch: (request) => call("search", request),
     }, container);
     if (tabId === active) {
       settings = false;

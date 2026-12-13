@@ -646,6 +646,17 @@ async function handle(message, sender) {
           posting: String(message.posting || "").slice(0, 60000),
         },
       });
+    case "connectionSearch":
+      // People for this job found by a model that searches the web live,
+      // when one is set (docs/connections.md). Shown once, never stored.
+      return api("/connections/search", {
+        method: "POST",
+        body: {
+          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+        },
+      });
     case "submitAttempt": {
       const job = submittedJob(message, sender);
       await setPending(sender.tab.id, { job, at: Date.now() });

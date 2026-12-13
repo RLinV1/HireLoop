@@ -116,3 +116,35 @@ test("the side panel and the page pass connections through, and the worker calls
   assert.match(bg, /api\("\/connections\/note"/);
   assert.doesNotMatch(bg, /linkedin\.com/, "the worker never reaches LinkedIn");
 });
+
+test("web search is offered only when the API has a search model set", async () => {
+  const { shadow } = await opened({ onConnections: async () => DATA, onConnectionSearch: async () => ({ people: [] }) });
+  assert.doesNotMatch(shadow.textContent, /Search the web for people/);
+});
+
+test("people a web search found link only to their https source, in a new tab", async () => {
+  const asked = [];
+  const people = [
+    { name: "Dana Park", title: "Technical Recruiter", kind: "recruiter", why: "Hires engineers.", source_url: "https://acme.com/team" },
+    { name: "Bad Link", title: "Engineer", kind: "peers", why: "", source_url: "javascript:alert(1)" },
+  ];
+  const { shadow } = await opened({
+    onConnections: async () => ({ ...DATA, web_search: true }),
+    onConnectionSearch: async (request) => { asked.push(request); return { people }; },
+    onConnectionNote: async () => ({ note: "" }),
+  });
+  const button = [...shadow.querySelectorAll("details.people button")].find((b) => b.textContent === "Search the web for people");
+  assert.ok(button, "the search button is drawn");
+  button.click();
+  await tick();
+  await tick();
+  assert.deepEqual(asked, [{ jobPostingId: DATA.job_posting_id }]);
+  const text = shadow.textContent;
+  assert.match(text, /Dana Park/);
+  assert.match(text, /Open each source to check/);
+  assert.doesNotMatch(text, /Bad Link/);
+  const source = shadow.querySelector("details.people a.source");
+  assert.equal(source.getAttribute("href"), "https://acme.com/team");
+  assert.equal(source.getAttribute("target"), "_blank");
+  assert.equal(source.getAttribute("rel"), "noopener noreferrer nofollow");
+});

@@ -20,6 +20,15 @@ POST /connections/note   NoteRequest -> NoteReply
      drafted-answer limit (`AI_AUTOFILL_CAP`, Feature.AUTOFILL), 429 past
      it, 503 when no model answers.
 
+POST /connections/search   WebSearchRequest -> WebSearchReply
+     People for one job, found by a model that searches the web live
+     (SCOUT_ENDPOINTS_SEARCH: Groq's groq/compound or Perplexity's sonar).
+     The model is told the company, the role and the applicant's schools,
+     nothing else about them. Each person comes with the page that names
+     them; HireLoop never opens it. Shown once and never stored. 503 when
+     no search model is set or none answers; counts against the
+     drafted-answer limit like a note, 429 past it.
+
 HireLoop never opens a search link or reads the page it leads to: the
 applicant opens it in their own browser. Posting contacts are read from the
 description on each request and never stored.
@@ -41,11 +50,14 @@ from app.queries.connections import schools_of
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.connections import (
     Connections,
+    FoundPersonOut,
     NoteReply,
     NoteRequest,
     PageConnectionsRequest,
     PostingContactOut,
     SearchLinkOut,
+    WebSearchReply,
+    WebSearchRequest,
 )
 from app.services import autofill as helper
 from app.services import connections as found
@@ -53,7 +65,7 @@ from app.services import postings
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.identity import load_identity
-from app.services.models import get_large_llm
+from app.services.models import get_large_llm, get_search_llm, search_enabled
 from app.services.usage import Feature, count_use, uses_left
 
 router = APIRouter(tags=["connections"])
@@ -63,6 +75,14 @@ AI = AIMessages(
     offline="The AI model isn't reachable, so no note was written.",
     lost="The AI model's answer didn't make sense, so no note was written. Try again.",
 )
+
+
+SEARCH = AIMessages(
+    spent="You've used today's drafted answers, so the web search didn't run. They reset at midnight UTC.",
+    offline="The web search model isn't reachable, so no one was found. Try again later.",
+    lost="The web search model's answer didn't make sense. Try again.",
+)
+NO_SEARCH = "Web search isn't set up. Set SCOUT_ENDPOINTS_SEARCH to a model that searches the web."
 
 
 class NoteReading(BaseModel):
@@ -93,6 +113,7 @@ def _answer(
         contacts=[PostingContactOut(**vars(c)) for c in found.contacts_in_posting(description)],
         searches=[SearchLinkOut(**vars(link)) for link in links],
         job_posting_id=job_posting_id,
+        web_search=search_enabled(),
     )
 
 
@@ -164,3 +185,38 @@ async def draft_note(
     await count_use(session, applicant_id, Feature.AUTOFILL)
     await session.commit()
     return NoteReply(note=helper.trimmed(reading.note, 140), uses_left=left - 1)
+
+
+@router.post("/connections/search", response_model=WebSearchReply)
+async def search_people(
+    body: WebSearchRequest,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    llm: LLM | None = Depends(get_search_llm),
+    session: AsyncSession = Depends(get_session),
+) -> WebSearchReply:
+    applicant_id = _applicant(account)
+    if llm is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_SEARCH)
+    job: Job_Post | None = None
+    if body.job_posting_id is not None:
+        job = await postings.listed(session, body.job_posting_id)
+    company = (job.company_name if job else None) or body.company or ""
+    title = (job.title if job else None) or body.title
+    if not company:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Name the company first.")
+    left = await uses_left(session, applicant_id, Feature.AUTOFILL)
+    if left <= 0:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, SEARCH.spent)
+    schools = await schools_of(session, applicant_id)
+    messages = found.search_prompt(company, title, schools, job.company_domain if job else None)
+    identity = await load_identity(session, account)
+    # Plain text, not a JSON schema: search models (Groq's compound) take
+    # no response_format. `people_in_reply` checks what comes back.
+    try:
+        reply = "".join([part async for part in llm.stream(messages, identity=identity)])
+    except ScoutUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, SEARCH.failure(exc)) from exc
+    await count_use(session, applicant_id, Feature.AUTOFILL)
+    await session.commit()
+    people = [FoundPersonOut(**vars(person)) for person in found.people_in_reply(reply)]
+    return WebSearchReply(people=people, uses_left=left - 1)

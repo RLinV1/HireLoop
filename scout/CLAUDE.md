@@ -105,6 +105,12 @@ would turn a retired model into a code change; a size turns it into an env
 change. Which feature uses which size is the API's choice
 (`backend/app/services/models.py`).
 
+`SCOUT_ENDPOINTS_SEARCH` is a chain of its own, same format, for models that
+search the web live by themselves (Groq's `groq/compound`, Perplexity's
+`sonar`). Only Possible connections' web search uses it
+(`docs/connections.md`). `ScoutSettings.search_chain()` is that list alone:
+it never falls back to the default chain, and unset turns the search off.
+
 `reasoning_effort` is per endpoint because providers disagree. Ollama's Qwen
 takes `none` (thinking off, so replies start at once). Gemini and GPT-5 reject
 `none` and want `minimal`. It is sent only when set. **Never send

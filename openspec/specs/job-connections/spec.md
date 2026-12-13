@@ -55,3 +55,18 @@ it.
 #### Scenario: Past the daily limit
 - **WHEN** the applicant has no drafted answers left today
 - **THEN** no note is written and the applicant is told the limit resets at midnight UTC
+
+### Requirement: A live web search finds people only when a search model is set
+When a model that searches the web by itself is set (`SCOUT_ENDPOINTS_SEARCH`),
+a signed-in applicant SHALL be able to ask it to find people for a job. The
+model SHALL be sent only the company, the role and the applicant's schools.
+Each person shown SHALL come with an https page that names them. HireLoop
+SHALL NOT store the people found or fall back to a model that can't search.
+
+#### Scenario: No search model set
+- **WHEN** `SCOUT_ENDPOINTS_SEARCH` is unset
+- **THEN** no Search the Web for People button is shown and the search route answers 503
+
+#### Scenario: A person with no source
+- **WHEN** the search model lists someone without an https source page
+- **THEN** that person is not shown

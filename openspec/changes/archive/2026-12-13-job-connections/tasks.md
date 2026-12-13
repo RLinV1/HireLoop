@@ -20,3 +20,10 @@
 ## 4. Docs
 
 - [x] 4.1 `docs/connections.md`, root `CLAUDE.md` doc list, `extension/README.md`, `GLOSSARY.md`, session note
+
+## 5. Live web search
+
+- [x] 5.1 `SCOUT_ENDPOINTS_SEARCH` chain with no fallback, `get_search_llm`
+- [x] 5.2 `POST /connections/search`, `web_search` flag, reply checks and tests
+- [x] 5.3 "Search the Web for People" on the Company tab and in the side panel, with tests
+- [x] 5.4 Docs: `docs/connections.md`, `scout/CLAUDE.md`, `.env.example`, Compose, NO-PHONE-HOME, extension README and PRIVACY

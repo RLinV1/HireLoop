@@ -372,6 +372,11 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't draft a note.");
         return reply.data;
       },
+      onConnectionSearch: async ({ jobPostingId }) => {
+        const reply = await ask({ type: "connectionSearch", jobPostingId, company: job.company || null, title: job.title || null });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't search the web.");
+        return reply.data;
+      },
       onTrack: async ({ company, title }) => {
         const reply = await ask({ type: "track", url: location.href, company, title });
         if (!reply.ok) throw new Error(reply.error || "Couldn't track this application.");

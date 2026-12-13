@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mailHref, noteTarget, searchHref } from "./connections.ts";
+import { mailHref, noteTarget, searchHref, sourceHref } from "./connections.ts";
 
 test("search links open only https LinkedIn and Google searches", () => {
   const ok = "https://www.linkedin.com/search/results/people/?keywords=Acme+recruiter";
@@ -35,4 +35,12 @@ test("an alumni search drafts its note for that school", () => {
     kind: "recruiter",
     school: null,
   });
+});
+
+test("a web search's source opens only over https", () => {
+  assert.equal(sourceHref("https://acme.com/team"), "https://acme.com/team");
+  assert.equal(sourceHref("http://acme.com/team"), null);
+  assert.equal(sourceHref("javascript:alert(1)"), null);
+  assert.equal(sourceHref("https://localhost/x"), null);
+  assert.equal(sourceHref("not a url"), null);
 });

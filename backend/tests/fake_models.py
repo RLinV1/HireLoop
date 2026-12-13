@@ -5,9 +5,15 @@ feature uses swaps one dependency itself (tests/test_model_sizes.py).
 """
 
 from app.main import app
-from app.services.models import get_large_llm, get_llm, get_reading_llm, get_small_llm
+from app.services.models import (
+    get_large_llm,
+    get_llm,
+    get_reading_llm,
+    get_search_llm,
+    get_small_llm,
+)
 
-MODELS = (get_llm, get_reading_llm, get_large_llm, get_small_llm)
+MODELS = (get_llm, get_reading_llm, get_large_llm, get_small_llm, get_search_llm)
 
 
 def use(fake) -> None:

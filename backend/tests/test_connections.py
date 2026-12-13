@@ -3,6 +3,7 @@ routers/connections.py, docs/connections.md): the posting's own contacts,
 the people-search links and the drafted note. No database: the routes'
 reads are stood in."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlparse
@@ -313,3 +314,119 @@ def test_note_needs_a_company(note_http, monkeypatch):
     fake_models.use(FakeLLM())
     res = http.post("/connections/note", json={"kind": "recruiter"})
     assert res.status_code == 422
+
+
+# --- Live web search -------------------------------------------------------
+
+REPLY = """```json
+{"people": [
+  {"name": "Dana Park [1]", "title": "Technical Recruiter", "kind": "recruiter",
+   "why": "Hires engineers at Acme.", "source_url": "https://www.linkedin.com/in/danapark"},
+  {"name": "dana park", "title": "Recruiter", "kind": "recruiter", "why": "Same person.",
+   "source_url": "https://acme.com/team"},
+  {"name": "Lee Wong", "title": "Engineering Manager", "kind": "boss",
+   "why": "Leads the API team.", "source_url": "https://acme.com/team"},
+  {"name": "No Source", "title": "Engineer", "kind": "peers", "why": "", "source_url": "acme.com/x"},
+  {"name": "Plain Http", "title": "Engineer", "kind": "peers", "why": "", "source_url": "http://acme.com"},
+  {"name": "jo@acme.com", "title": "Engineer", "kind": "peers", "why": "", "source_url": "https://acme.com"}
+]}
+```"""
+
+
+def test_people_in_reply_keeps_only_sourced_people_once():
+    people = found.people_in_reply(REPLY)
+    assert [p.name for p in people] == ["Dana Park", "Lee Wong"]
+    assert people[0].source_url == "https://www.linkedin.com/in/danapark"
+    # A kind the page has no section for is shown with the peers.
+    assert people[1].kind == "peers"
+
+
+@pytest.mark.parametrize("text", ["", "No one found.", "{not json}", '{"people": "none"}', "[1, 2]"])
+def test_a_reply_that_is_not_the_json_finds_no_one(text):
+    assert found.people_in_reply(text) == []
+
+
+def test_found_people_are_capped():
+    many = [{"name": f"Person {chr(65 + i)}", "source_url": f"https://acme.com/{i}"} for i in range(20)]
+    assert len(found.people_in_reply(json.dumps({"people": many}))) == found.MAX_FOUND
+
+
+def test_search_prompt_names_the_job_and_schools_only():
+    messages = found.search_prompt("Acme", "Senior Backend Engineer", ["Stony Brook University"], "acme.com")
+    user = messages[1]["content"]
+    assert "COMPANY: Acme" in user
+    assert "COMPANY WEBSITE: acme.com" in user
+    assert "SEEKER'S SCHOOLS: Stony Brook University" in user
+    assert "TEAM THAT HIRES: engineering manager" in user
+    assert "Never guess or make up a person" in messages[0]["content"]
+
+
+class SearchLLM:
+    def __init__(self, reply=REPLY, fail=False):
+        self.reply, self.fail, self.messages = reply, fail, None
+
+    async def stream(self, messages, **_):
+        self.messages = messages
+        if self.fail:
+            raise ScoutUnavailable("down")
+        for piece in (self.reply[:40], self.reply[40:]):
+            yield piece
+
+
+def test_web_search_finds_people_and_counts_a_use(note_http):
+    http, session = note_http
+    llm = SearchLLM()
+    app.dependency_overrides[route.get_search_llm] = lambda: llm
+    res = http.post("/connections/search", json={"job_posting_id": str(JOB.id)})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert [p["name"] for p in body["people"]] == ["Dana Park", "Lee Wong"]
+    assert body["uses_left"] == 2
+    route.count_use.assert_awaited_once()
+    session.commit.assert_awaited_once()
+    assert "SEEKER'S SCHOOLS: Stony Brook University" in llm.messages[1]["content"]
+
+
+def test_web_search_off_is_503_and_not_counted(note_http):
+    http, _ = note_http
+    app.dependency_overrides[route.get_search_llm] = lambda: None
+    res = http.post("/connections/search", json={"company": "Acme"})
+    assert res.status_code == 503
+    assert "SCOUT_ENDPOINTS_SEARCH" in res.json()["detail"]
+    route.count_use.assert_not_awaited()
+
+
+def test_web_search_model_down_is_503_and_not_counted(note_http):
+    http, _ = note_http
+    app.dependency_overrides[route.get_search_llm] = lambda: SearchLLM(fail=True)
+    res = http.post("/connections/search", json={"company": "Acme"})
+    assert res.status_code == 503
+    route.count_use.assert_not_awaited()
+
+
+def test_web_search_past_the_limit_is_429(note_http, monkeypatch):
+    http, _ = note_http
+    monkeypatch.setattr(route, "uses_left", AsyncMock(return_value=0))
+    app.dependency_overrides[route.get_search_llm] = lambda: SearchLLM()
+    assert http.post("/connections/search", json={"company": "Acme"}).status_code == 429
+
+
+def test_web_search_is_for_applicants_only(http):
+    app.dependency_overrides[get_current_account] = lambda: _account(AccountType.COMPANY)
+    app.dependency_overrides[route.get_search_llm] = lambda: SearchLLM()
+    assert http.post("/connections/search", json={"company": "Acme"}).status_code == 403
+
+
+def test_connections_say_whether_web_search_is_set(http, monkeypatch):
+    monkeypatch.setattr(route, "search_enabled", lambda: True)
+    assert http.get(f"/jobs/{JOB.id}/connections").json()["web_search"] is True
+    monkeypatch.setattr(route, "search_enabled", lambda: False)
+    assert http.get(f"/jobs/{JOB.id}/connections").json()["web_search"] is False
+
+
+def test_the_search_chain_never_falls_back_to_the_default():
+    from workit_scout.settings import Endpoint, ScoutSettings
+
+    assert ScoutSettings(_env_file=None).search_chain() == []
+    groq = Endpoint("https://api.groq.com/openai/v1", "groq/compound", "key")
+    assert ScoutSettings(_env_file=None, endpoints_search=[groq]).search_chain() == [groq]

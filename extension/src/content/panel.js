@@ -690,6 +690,17 @@
     }
   }
 
+  // A page a web search cited for a person: any https address. Opened only
+  // by the applicant, in a new tab, never by HireLoop.
+  function sourceHref(url) {
+    try {
+      const u = new URL(String(url || ""));
+      return u.protocol === "https:" && u.hostname.includes(".") ? u.href : null;
+    } catch {
+      return null;
+    }
+  }
+
   function mailHref(email) {
     return email && /^[^\s@<>"?&]+@[^\s@<>"?&]+\.[A-Za-z]{2,24}$/.test(email) ? `mailto:${email}` : null;
   }
@@ -699,7 +710,9 @@
    * posting names, and people searches (recruiters, the hiring team, people
    * in this role, alumni of the applicant's schools) that open in a new tab,
    * signed in as the applicant. Hooks: onConnections() -> Promise<Connections>,
-   * onConnectionNote({kind, name, school, jobPostingId}) -> Promise<{note}>.
+   * onConnectionNote({kind, name, school, jobPostingId}) -> Promise<{note}>,
+   * onConnectionSearch({jobPostingId}) -> Promise<{people}>, offered only
+   * when the answer says a live web search model is set (web_search).
    * Loads when the section is first opened. Nothing is ever sent to anyone.
    */
   function connectionsBox(doc, view, host) {
@@ -758,13 +771,46 @@
           h(doc, "div", { class: "note" }, s.why),
           view.onConnectionNote && s.kind !== "company" ? noteBox({ kind: s.kind, name: null, school }, data.job_posting_id) : null));
       }
-      if (!rows.length) {
+      const search = data.web_search && view.onConnectionSearch ? webSearchBox(data) : null;
+      if (!rows.length && !search) {
         list.replaceChildren(h(doc, "div", { class: "note" }, "HireLoop couldn't tell the company from this page. Save the job in HireLoop to see connections for it."));
         return;
       }
       list.replaceChildren(
         h(doc, "div", { class: "note" }, "Searches open in a new tab, signed in as you. HireLoop never messages anyone."),
-        h(doc, "ul", {}, rows));
+        h(doc, "ul", {}, rows),
+        search);
+    }
+
+    function webSearchBox(data) {
+      const out = h(doc, "div", {});
+      const button = h(doc, "button", { onclick: async () => {
+        button.disabled = true;
+        button.textContent = "Searching the web...";
+        try {
+          const reply = await view.onConnectionSearch({ jobPostingId: data.job_posting_id });
+          if (!host.isConnected) return;
+          const rows = [];
+          for (const p of (reply && reply.people) || []) {
+            const href = sourceHref(p.source_url);
+            if (!href) continue;
+            rows.push(h(doc, "li", {},
+              h(doc, "div", { class: "who" }, p.name),
+              h(doc, "div", { class: "note" }, [p.title, p.why].filter(Boolean).join(". ")),
+              h(doc, "a", { class: "source", href, target: "_blank", rel: "noopener noreferrer nofollow" }, `Source: ${new URL(href).hostname}`),
+              view.onConnectionNote ? noteBox({ kind: p.kind, name: p.name, school: null }, data.job_posting_id) : null));
+          }
+          out.replaceChildren(rows.length
+            ? h(doc, "div", {}, h(doc, "div", { class: "note" }, "Found by an AI web search. Open each source to check before you reach out."), h(doc, "ul", {}, rows))
+            : h(doc, "div", { class: "note" }, "The web search found no one it could back with a source."));
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = "Search the web for people";
+          out.replaceChildren(button, h(doc, "div", { class: "error" }, String((err && err.message) || err)));
+        }
+      } }, "Search the web for people");
+      out.append(button);
+      return h(doc, "div", { class: "actions" }, out);
     }
 
     box.addEventListener("toggle", async () => {

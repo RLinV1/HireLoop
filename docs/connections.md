@@ -7,7 +7,8 @@ tab and in the extension's side panel review ("Possible connections").
 
 ## Where the people come from
 
-HireLoop reads no site to find people. It has three sources:
+HireLoop itself reads no site to find people. It has three sources, and a
+fourth that is off until a web search model is set:
 
 1. **The posting's own contacts.** `services/connections.contacts_in_posting`
    reads the description for names after a label ("Recruiter: Jane Doe",
@@ -25,12 +26,26 @@ HireLoop reads no site to find people. It has three sources:
    the employer's domain it adds a web search of that site for team pages.
    HireLoop builds only the address. The applicant's own browser opens it,
    signed in as them. LinkedIn's terms forbid scraping, so HireLoop never
-   fetches these pages, and the stack makes no new outbound call.
+   fetches these pages.
 3. **A drafted note.** `POST /connections/note` has the large model write a
    60 to 110 word first message from the experience bank (`note_prompt`;
    the posting and names are fenced as data). It counts against the drafted
    answer limit (`AI_AUTOFILL_CAP`). The applicant edits it, copies it and
    sends it themselves. HireLoop never sends a message.
+4. **A live web search (off by default).** With `SCOUT_ENDPOINTS_SEARCH`
+   set to a model that searches the web on its own (Groq's
+   `groq/compound`, Perplexity's `sonar`), the page offers **Search the Web
+   for People**. `POST /connections/search` sends the model the company,
+   the role, the team that hires and the applicant's schools, nothing else
+   about them (`search_prompt`). The model's provider runs the searches.
+   The model must name only people a page it found says work there, each
+   with that page's address, and no contact details. `people_in_reply`
+   keeps at most 8 with an https source, once each, and drops any reply
+   that isn't the asked-for JSON. The answer is plain text, not a JSON
+   schema, because Groq's compound models take no `response_format`. The
+   people are shown once with **Source** links the applicant opens and
+   checks; HireLoop never opens them and stores nothing. It counts against
+   the drafted answer limit like a note.
 
 ## Routes
 
@@ -38,6 +53,7 @@ HireLoop reads no site to find people. It has three sources:
 | --- | --- |
 | `GET /jobs/{id}/connections` | A listed job. Signed out: no alumni searches. 404 for a job that isn't listed. |
 | `POST /autofill/connections` | The extension's open page: its saved posting when the address matches one, else the page's company, title and text. Applicant accounts only. |
+| `POST /connections/search` | The live web search: `job_posting_id` or the page's company and title. 503 when `SCOUT_ENDPOINTS_SEARCH` is unset or no search model answers, 429 past the limit. `web_search` on the connections answer says whether to offer it. |
 | `POST /connections/note` | The drafted note: `kind`, optional `name` or `school`, and `job_posting_id` or the page's company, title and text. 429 past the limit, 503 with no model. |
 
 ## Rules
@@ -48,6 +64,24 @@ HireLoop reads no site to find people. It has three sources:
 - The extension loads connections only when the section is opened, so a
   fill never waits on them.
 - Nothing about the people found is written to the database or the logs.
+- The search chain never falls back to the default chain or the stack's
+  Ollama (`ScoutSettings.search_chain`): a model that can't search would
+  make people up.
+- A web search's source link may be any https page (`sourceHref`), drawn
+  with `rel="noopener noreferrer nofollow"`. The page says the people were
+  found by AI and to check each source.
+
+## Setting up web search
+
+Add a search model to the `.env` and restart the API:
+
+```
+SCOUT_ENDPOINTS_SEARCH=[{"base_url": "https://api.groq.com/openai/v1", "model": "groq/compound-mini", "api_key": "<your Groq key>"}]
+```
+
+or Perplexity: `{"base_url": "https://api.perplexity.ai", "model": "sonar", "api_key": "<your key>"}`.
+Any OpenAI-compatible model that searches by itself works. The provider
+bills its own searches.
 
 ## Open
 

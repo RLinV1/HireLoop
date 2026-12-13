@@ -5,13 +5,15 @@ import { useState } from "react";
 import { GrowTextarea } from "@/components/grow-textarea";
 import { ExternalLinkIcon, LinkedInIcon, MailIcon, UserIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { draftConnectionNote } from "@/lib/connection-actions";
+import { draftConnectionNote, searchConnectionPeople } from "@/lib/connection-actions";
 import {
   mailHref,
   noteTarget,
   searchHref,
+  sourceHref,
   type ConnectionKind,
   type Connections,
+  type FoundPerson,
 } from "@/lib/connections";
 
 /**
@@ -101,7 +103,80 @@ export function ConnectionsSection({
           })}
         </ul>
       )}
+      {canDraft && connections.web_search && <WebSearch jobId={jobId} />}
     </section>
+  );
+}
+
+/** Search the Web for People, then the people found with their sources.
+ *  Only when a live web search model is set; nothing is stored. */
+function WebSearch({ jobId }: { jobId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [people, setPeople] = useState<FoundPerson[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function search() {
+    setBusy(true);
+    setError(null);
+    const result = await searchConnectionPeople(jobId);
+    setBusy(false);
+    if (result.error != null) return setError(result.error);
+    setPeople(result.people);
+  }
+
+  if (people == null) {
+    return (
+      <div className="mt-4">
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => void search()}>
+          {busy ? "Searching the web…" : "Search the Web for People"}
+        </Button>
+        <p className="text-body text-ink-meta mt-1">
+          An AI model searches the web for recruiters, the hiring team and alumni at this company.
+        </p>
+        {error && <p className="text-danger text-body mt-1">{error}</p>}
+      </div>
+    );
+  }
+  const shown = people.filter((person) => sourceHref(person.source_url) != null);
+  if (shown.length === 0) {
+    return (
+      <p className="text-body text-ink-meta mt-4">
+        The web search found no one it could back with a source.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-4">
+      <p className="text-body text-ink-meta">
+        Found by an AI web search. Open each source to check before you reach out.
+      </p>
+      <ul className="mt-2 flex flex-col gap-3" aria-label="Found on the web">
+        {shown.map((person) => {
+          const href = sourceHref(person.source_url) as string;
+          return (
+            <li key={`${person.name}-${href}`} className="text-body">
+              <div className="flex flex-wrap items-center gap-2">
+                <UserIcon className="text-ink-meta size-4" />
+                <span className="text-ink font-medium">{person.name}</span>
+                {person.title && <span className="text-ink-meta">{person.title}</span>}
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="text-brand hover:text-brand-hover inline-flex items-center gap-1"
+                >
+                  Source: {new URL(href).hostname}
+                  <ExternalLinkIcon className="size-4" />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </div>
+              {person.why && <p className="text-ink-meta">{person.why}</p>}
+              <NoteDraft jobId={jobId} kind={person.kind} name={person.name} school={null} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

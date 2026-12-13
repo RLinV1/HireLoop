@@ -39,6 +39,15 @@ job.
 - Not run: the extension's Chromium run (`npm run test:browser`) and a look
   at the Company tab on a live stack.
 
+## Live web search (added after the PR opened)
+- Raymond: "we can integrate it with the ai models if they have live web
+  search". Added `SCOUT_ENDPOINTS_SEARCH`, its own chain with no fallback
+  (a model that can't search would make people up), `POST /connections/search`
+  and a "Search the Web for People" button on the Company tab and in the side
+  panel, shown only when the chain is set. Off by default.
+- Plain text reply parsed by `people_in_reply`, since Groq's compound models
+  take no `response_format`. Not tried against a live Groq or Perplexity key.
+
 ## Left
 - Importing the user's own contacts (a LinkedIn connections export or Gmail
   contacts) to name people directly. Needs a table and a retention rule.

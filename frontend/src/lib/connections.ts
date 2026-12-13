@@ -18,6 +18,18 @@ export type Connections = {
   contacts: PostingContact[];
   searches: SearchLink[];
   job_posting_id: string | null;
+  /** A live web search model is set, so "Search the web" is offered. */
+  web_search?: boolean;
+};
+
+/** Someone a live web search found (`POST /connections/search`), with the
+ *  page that names them. Shown once; HireLoop keeps no copy. */
+export type FoundPerson = {
+  name: string;
+  title: string;
+  kind: ConnectionKind;
+  why: string;
+  source_url: string;
 };
 
 /** The only hosts a search link may open. The API builds every link; this
@@ -46,4 +58,15 @@ export function noteTarget(link: SearchLink): { kind: ConnectionKind; school: st
   if (link.kind !== "alumni") return { kind: link.kind, school: null };
   const at = link.label.lastIndexOf(" alumni at ");
   return { kind: "alumni", school: at > 0 ? link.label.slice(0, at) : null };
+}
+
+/** A web search's source page, when it is an https address; else null.
+ *  Any site may name a person, so only the scheme is checked. */
+export function sourceHref(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.hostname.includes(".") ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
