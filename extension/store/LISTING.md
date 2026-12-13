@@ -38,7 +38,7 @@ HireLoop is a free, open-source, self-hosted job search app. Run it on your own 
 WHAT IT DOES
 • Fills your name, contact details, links, work authorization, sponsorship and self-identification answers on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and company application pages.
 • Attaches your default resume.
-• Drafts answers to written questions ("Why do you want to work here?") from your saved experience. You edit each draft and insert it yourself.
+• Drafts answers to written questions ("Why do you want to work here?") from your saved experience. With your AI model running, each draft goes into its empty box for you to read and edit; you can turn that off and insert each one yourself.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
 • Adds the job to your applications tracker as Applied when you submit the form yourself and the site confirms it (you can turn this off).

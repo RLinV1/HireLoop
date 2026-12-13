@@ -333,6 +333,12 @@
         const wrapped = found.letter ? found : { letter: found, match: "job" };
         return useLetter(wrapped, results);
       },
+      onAiStatus: async () => {
+        const reply = await ask({ type: "aiStatus" });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't check your AI models.");
+        return reply.data;
+      },
+      onFillAnswer: (r, value) => ns.fill.fillAnswer(r.d, value),
       onInsert: (r, value) => {
         ns.fill.setText(r.d.el, value);
         ns.fill.mark(r.d, "review");

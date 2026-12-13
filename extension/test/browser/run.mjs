@@ -85,6 +85,8 @@ const api = http.createServer((req, res) => {
         suggestions: [{ priority: "high", text: "The posting asks for Go. If you have used it, name it in your skills.", by: "rules" }],
       });
     }
+    // No model running: auto-draft leaves the written questions to the applicant (test/auto-draft.test.js covers drafting).
+    if (req.url === "/autofill/ai") return json(res, 200, { writer: "local", local: false, claude: false, drafts_left: 9 });
     if (req.url === "/autofill/draft") return json(res, 200, { answer: "At Acme I built a billing service in Python.", missing: [], placeholders: [], uses_left: 9 });
     if (req.url === "/site-accounts/for-page" && req.method === "POST") {
       const { url, label, login, max_length: max } = JSON.parse(body);
@@ -127,7 +129,7 @@ await new Promise((r) => pages.listen(PAGE_PORT, "127.0.0.1", r));
 // a test can't answer) and enters pages through activeTab (a toolbar click a
 // test can't make).
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work);
+const { context, worker, extensionId } = await launch(copy, work, { autoDraft: true });
 
 let failures = 0;
 async function check(name, fn) {
@@ -493,7 +495,7 @@ try {
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
       "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
       "/applicants/:id/gmail/notify", "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);

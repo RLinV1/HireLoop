@@ -319,6 +319,15 @@ $("auto-track").addEventListener("change", (event) => {
   chrome.storage.local.set({ autoTrack: event.currentTarget.checked });
 });
 
+// Auto-draft (openspec/specs/extension-autofill): on unless turned off here.
+// Off, written questions are drafted only when Draft answer or Ask Claude is pressed.
+chrome.storage.local.get("autoDraft").then(({ autoDraft }) => {
+  $("auto-draft").checked = autoDraft !== false;
+});
+$("auto-draft").addEventListener("change", (event) => {
+  chrome.storage.local.set({ autoDraft: event.currentTarget.checked });
+});
+
 $("disconnect").addEventListener("click", forget);
 $("change-server").addEventListener("click", forget);
 

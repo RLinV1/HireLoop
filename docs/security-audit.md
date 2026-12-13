@@ -1,0 +1,219 @@
+# Security tests: audit
+
+What HireLoop's tests protect today, where they leave gaps, and the tests
+added to close the clearest ones. Audit of `main` on 2026-12-12. The rules
+the tests enforce live in `backend/CLAUDE.md` (Auth),
+`backend/app/routers/CLAUDE.md` and `extension/README.md`; this page does not
+repeat them.
+
+## Summary
+
+Authorization, token checks, the extension's message rules and the
+connector's redirect rules hold. No High finding. Top findings, most severe
+first:
+
+1. **Medium. Company logo reads can be steered inside the network (DNS
+   rebinding).** `_check_host` checks a host's addresses, then httpx looks the
+   name up again to connect (`backend/app/services/company_logos.py:83`,
+   `:167`). A domain whose DNS changes between the two can reach a private
+   address. The route is public (`backend/app/routers/company_logos.py:24`),
+   and any signed-in applicant can make a domain "known" by adding a job by
+   link (`backend/app/services/added_logos.py:71`,
+   `backend/app/queries/applications.py:319`). Only GET, only ports 80 and
+   443, and only an answer that looks like an image is kept, so it is mostly
+   blind. Fixed by #104 (2026-12-12): requests now go to the checked address.
+   `test_security_ssrf.py` checks it.
+2. **Medium. The web app sends no anti-framing header.** `frontend/next.config.ts`
+   has no `headers()`, so any site can frame HireLoop's pages (clickjacking on
+   the Password Manager, Delete account, Connect Claude). Only `/app-session`
+   sets `X-Frame-Options` and `frame-ancestors`. New test:
+   `frontend/src/lib/security-config.test.ts`, a todo finding.
+3. **Low. Baseline headers are missing on web pages.** No `nosniff`,
+   `Referrer-Policy` or HSTS, and Next's `X-Powered-By` is on
+   (`frontend/next.config.ts:6`). Same test file, a todo finding.
+4. **Low. Control characters pass the LaTeX escape.** `escape()` turns only CR
+   and LF into spaces (`backend/app/services/resume_render/__init__.py:72`,
+   `:590`). A form feed is `\par` in LaTeX and DEL is an invalid character, so
+   either fails the user's own compile. Not code execution. New test:
+   `test_security_latex.py`, an xfail finding.
+5. **Low. A bank entry's link has no scheme check.** `link` is free text
+   (`backend/app/schemas/bank.py:87`, `:206`) and goes into `\href`
+   (`backend/app/services/resume_render/jakes.py:167`), so a `javascript:`
+   link can reach the PDF. Profile links are checked (`web_link`). No test
+   yet.
+6. **Low. A DOCX upload can be a zip bomb.** `is_docx` reads
+   `[Content_Types].xml` whole (`backend/app/services/text_extraction.py:260`),
+   and extraction reads `document.xml` whole. A 5 MB upload can inflate to
+   gigabytes in memory. Signed-in users only. No test yet.
+7. **Low. No CI runs any test.** The workflows are `openspec`, `release`,
+   `scrape-jobs` and `versions`. Every test below runs only by hand.
+
+Deliberate and noted, not findings: any signed-in account may read any
+applicant's avatar (`backend/app/routers/avatars.py:115`); FastAPI's `/docs`,
+`/redoc` and `/openapi.json` are public; the MCP transport turns off its Host
+check because every call carries a token (`backend/app/connector/server.py:77`).
+
+## What is covered today
+
+| Area | Tests | Notes |
+| --- | --- | --- |
+| Token checks | `backend/tests/test_token_clock.py` | Clock leeway, expiry, bad signature, rejection logs hold no token. |
+| Sign-in brakes | `test_rate_limit.py`, `test_autofill_helper.py`, `test_app_sign_in.py`, `test_site_accounts.py` (reveal cap), `test_gmail.py` | `FailedAttempts`, the app sign-in hourly cap, the password reveal cap. |
+| Signup and accounts | `test_signup.py`, `test_delete_account.py`, `test_sign_in_email.py` | Company signup refused, files removed before the auth user. |
+| Cross-account access | `test_site_accounts.py`, `test_cover_letters.py`, `test_autofill_resumes.py`, `test_sent_resumes.py`, `test_tailor_claude.py`, `test_hireloop_mcp.py`, `test_connector_added.py`, `test_notifications.py`, `test_gmail.py` | Each checks another applicant's rows answer 403 or 404. |
+| Secrets at rest | `test_site_secrets.py`, `test_site_accounts.py`, `test_gmail.py` | Sealing with `SITE_ACCOUNTS_KEY`, a wrong or missing key, Gmail's Fernet key. |
+| Signed links | `test_public_urls.py`, `test_avatar_links.py` | Only the internal Storage prefix is rewritten. |
+| SSRF | `test_page_fetch.py`, `test_company_logos.py` | page_fetch: redirects, private addresses, size, type. Logos: a few private hosts, unknown domains. |
+| LaTeX | `test_latex_escape.py` | Each special character, `\input`. |
+| MCP connector OAuth | `test_connector.py`, `test_hireloop_mcp.py`, `test_connector_added.py` | Only Claude's callbacks register, loopback behind a setting, refresh rotation, revoke, personal client refused, registration cap. |
+| Model privacy | `scout/` tests, `test_model_sizes.py` | No identity data reaches a model. |
+| Extension network and messaging | `extension/test/no-remote.test.js` | Only the worker fetches, no remote code, permission snapshot, no external messaging, popup-only list (source read). |
+| Extension never submits | `extension/test/never-submit.test.js` | No Submit, Next or Create Account press. |
+| Extension server address | `extension/test/job-server.test.js` | https off this computer, no user:password. |
+| Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv. |
+| Frontend redirects | `frontend/src/lib/sign-in-next.test.ts`, `google-oauth.test.ts`, `app-session/hand-over.test.ts` | No open redirect after sign-in, Google state and nonce, the app hand-over's frame and referrer policy. |
+| Scraper | `scraper/tests/test_web.py` | Body size cap. |
+| Running stack | `selfhost/smoke_test.py` | Happy path only: signup, sign-in, signed-in routes, MCP. No negative checks. |
+
+## Gaps and new tests
+
+How to run them: backend tests with `uv run pytest tests/test_security_*.py`
+from `backend/`; the extension's with `node --test test/security.test.js`
+from `extension/`; the frontend's with `npm test` from `frontend/`.
+
+### Every route needs an account (Medium)
+
+Gap: nothing walked every route. A new route that forgets
+`get_current_account` would ship. Where: `backend/app/main.py`, every router.
+
+New test: `backend/tests/test_security_routes.py`. It walks the app's
+routes and fails when a route lacks an account check and is not on the
+`PUBLIC` list with a reason. It also checks that every `/applicants/{applicant_id}`
+route uses `owned_applicant`, `token_applicant` or `assert_applicant_owns`,
+that `/admin/*` and `/company/*` use their guards, that an optional token
+never guards a write, that nothing else is served outside FastAPI's routes
+but the connector and the docs, and that no CORS policy allows every origin.
+It calls every protected route with no token and expects 401. Status: should
+pass (needs the backend venv; not run here).
+
+### Token verification (Medium)
+
+Gap: no test for a wrong issuer, an anon-key audience, `alg: none`, the
+HS256 "alg confusion" token, a tampered payload, missing claims, or an
+account type in `user_metadata`. Where: `backend/app/security.py`,
+`backend/app/deps.py`.
+
+New test: `backend/tests/test_security_tokens.py`. Real ES256 tokens, the
+JWKS lookup stood in. Covers `decode_access_token`, `get_current_account`,
+`token_applicant`, `get_signed_in_applicant_id` and `get_verified_identity`.
+No database. Status: should pass (needs the backend venv; not run here).
+
+### MCP connector OAuth (Medium)
+
+Gap: PKCE was never tested from the attacker's side, and look-alike redirect
+URIs were only tested at registration. Where: `backend/app/connector/oauth.py:66`
+and the MCP SDK's `/authorize` and `/token`.
+
+New test: `backend/tests/test_security_connector_oauth.py`. A wrong
+`code_verifier`, a code used twice, a code with another redirect URI or
+client, the `plain` PKCE method and an unregistered redirect are refused.
+`_allowed_redirect` refuses look-alikes of Claude's callback and any loopback
+URI but `http://localhost|127.0.0.1:<port>/callback`. Status: should pass
+(redirect cases need the venv; `/token` cases need Postgres; not run here).
+
+### SSRF in company logos (Medium, finding)
+
+Gap: redirects into the network, ports, schemes, IPv4-mapped addresses and
+icon links to private hosts were untested, and the connection was not pinned
+(fixed by #104).
+Where: `backend/app/services/company_logos.py:83`, `:151`, `:184`.
+
+New test: `backend/tests/test_security_ssrf.py`, with httpx's MockTransport
+and a stand-in DNS. Status: all pass. `test_the_request_goes_to_the_address_that_was_checked`
+was the rebinding finding, an `xfail(strict=True)` until #104 pinned the
+connection; it is now a plain test.
+
+### Resume rendering (Low, finding)
+
+Gap: `test_latex_escape.py` checks each character, not attack strings.
+Where: `backend/app/services/resume_render/__init__.py:590`, `:613`.
+
+New test: `backend/tests/test_security_latex.py`. Twenty-three TeX payloads
+(`\write18`, `^^5c`, `\catcode`, `\directlua`, unbalanced braces, math)
+through `escape` and `escape_url`: no control sequence but the escapes' own,
+no raw special character, balanced braces. Status: run, passes. The
+control-character case is `xfail(strict=True)`, finding 4.
+
+### Secrets in the repo and the web container (Low)
+
+Gap: nothing checked that `.env` files stay ignored, that templates hold no
+values, or that the web container gets no server secret. Where: `.gitignore`,
+`*.env.example`, `selfhost/docker-compose.yml`, `frontend/src`.
+
+New tests: `backend/tests/test_security_repo_hygiene.py` (git-ignored `.env`
+files, no tracked `.env`, no credential-shaped string in a tracked file,
+empty templates, no server secret in the `web` service or a `NEXT_PUBLIC_`
+build argument, every published port on 127.0.0.1 or `WEB_BIND`) and
+`frontend/src/lib/security-config.test.ts` (no `process.env` read of a server
+secret, every `NEXT_PUBLIC_` name on a public list). Status: run, pass.
+
+### Security headers and CORS (Medium, finding)
+
+Gap: no test of the web app's headers. Where: `frontend/next.config.ts`,
+`frontend/public/_headers` (cache only).
+
+New test: `frontend/src/lib/security-config.test.ts`, two `todo` tests that
+fail today: anti-framing headers (finding 2) and `nosniff`,
+`Referrer-Policy`, `poweredByHeader: false` (finding 3). Node reports them as
+todo, so `npm test` stays green. CORS: the API sets none, which is right
+(`test_security_routes.py` keeps a wildcard out).
+
+### Extension messaging and the configured server (Low)
+
+Gap: `no-remote.test.js` reads the source; nothing ran the message handler.
+Where: `extension/src/background.js:487`, `:640`.
+
+New test: `extension/test/security.test.js`. Loads `background.js` in a
+`node:vm` sandbox with a stand-in `chrome`. Another extension's message is
+dropped; a page's content script gets no popup-only request; a saved password
+is asked for the address Chrome reports, never one in the message, and only
+on https; every call goes to the configured server with `credentials: "omit"`;
+nothing is fetched without the host permission or for a plain-http remote
+address; ids that are not uuids never reach a path. It also checks the
+manifest's CSP and that it exposes nothing to pages. Status: run, passes
+(16 tests). Needs no jsdom or npm install. A mutation check (dropping the
+popup-only check, or taking the password's address from the message) made
+four of them fail.
+
+### Not covered by a new test
+
+- File uploads: size and type are checked by magic bytes and tested in the
+  feature tests. The DOCX zip bomb (finding 6) has no test.
+- Path traversal: storage paths are built from uuids; download names go
+  through `stored_files.attachment` or `built_resumes.file_name`. No gap
+  found.
+- Rate limits: `/auth/signup` relies on Turnstile (optional) and GoTrue's own
+  limits; the in-process brakes reset on restart (documented in
+  `backend/CLAUDE.md`).
+
+## Recommended CI scanning
+
+A separate change adds the CI workflow; this is what it should run.
+
+- **Tests:** `uv run pytest` in `backend/` with a pgvector service and `CI=1`
+  (so database tests fail instead of skipping); `uvx pytest` in `scraper/`;
+  `npm test` in `extension/` and `frontend/`.
+- **Python dependencies:** `uvx pip-audit` against each lockfile
+  (`uv export --frozen --format requirements-txt | uvx pip-audit -r /dev/stdin`)
+  in `backend/` and `scout/`. `scraper/` has no dependencies.
+- **Node dependencies:** `npm audit --omit=dev --audit-level=high` in
+  `frontend/`, and `npm audit --audit-level=high` in `extension/` (its
+  packages are dev only; nothing ships in the zip).
+- **Secrets:** `gitleaks detect` on every push, with full history on a
+  schedule.
+- **Code:** GitHub CodeQL for Python and JavaScript/TypeScript.
+- **Images and config:** Trivy on the built `api` and `web` images
+  (`selfhost/*.Dockerfile`) and `trivy config` on `selfhost/` and any
+  Terraform. Pin base images by digest.
+- **Extension:** `npm run package` already refuses remote code; run it in CI
+  so a manifest change fails early.
