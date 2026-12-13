@@ -1,0 +1,46 @@
+name: Extension on live postings (video)
+
+# Records the extension filling a few current public postings (Greenhouse,
+# Lever, Ashby) through Auto Apply's queue. Runs only on pushes to
+# demo/live-video. Every send to the job sites is blocked; Submit is never
+# pressed. The videos are uploaded as the run's artifact.
+
+on:
+  push:
+    branches: [demo/live-video]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Install Chromium and ffmpeg
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          npx playwright-core install --with-deps chromium
+          echo "CHROME_PATH=$(node -e 'console.log(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Record Auto Apply on live postings
+        run: OUT=live-videos node test/browser/live-queue.mjs 2>&1 | tee live-videos.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-videos
+          path: |
+            extension/live-videos
+            extension/live-videos.log
+          retention-days: 7

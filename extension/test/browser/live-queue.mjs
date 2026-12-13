@@ -1,0 +1,316 @@
+// Auto Apply on live job postings, recorded. The unpacked extension, a
+// stand-in HireLoop API that queues a few current public postings
+// (Greenhouse, Lever, Ashby, picked at run time from their public job-board
+// APIs) and a stand-in Auto Apply page running the web app's own client code.
+// Start opens the postings in tabs and the extension fills them. Then each
+// tab is shown filling again, beside the side panel, and scrolled through.
+//
+// Nothing is ever sent to a job site: every request to a non-local host other
+// than GET, HEAD or OPTIONS (or a GraphQL query that only reads) is aborted,
+// and the script never presses Submit. The run prints what it blocked.
+//
+//   CHROME_PATH=/path/to/chromium OUT=live-videos node test/browser/live-queue.mjs
+//
+// Needs ffmpeg. Writes OUT/queue.mp4, OUT/<n>-<board>.mp4 and OUT/all.mp4.
+import { testCopy, launch, fillAndReview, extensionDir } from "./harness.mjs";
+import { screencast } from "./screencast.mjs";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { sampleData } = require("../helpers.js");
+const OUT = path.resolve(process.env.OUT || "live-videos");
+fs.mkdirSync(OUT, { recursive: true });
+
+const API_PORT = 18785;
+const WEB_PORT = 18787;
+const WEB = `http://localhost:${WEB_PORT}`;
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+const APPLICANT = sampleData().applicant_id;
+const FIT = /software|engineer|developer|intern|new grad|backend|full.?stack/i;
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  return r.json();
+}
+const choose = (list) => list.find((j) => FIT.test(j.title)) || list[0];
+
+async function greenhouse(token) {
+  const { jobs } = await getJson(`https://boards-api.greenhouse.io/v1/boards/${token}/jobs`);
+  if (!jobs?.length) throw new Error("no jobs");
+  const board = await getJson(`https://boards-api.greenhouse.io/v1/boards/${token}`).catch(() => ({}));
+  const j = choose(jobs);
+  return { board: "greenhouse", title: j.title, company: board.name || token, form_url: `https://job-boards.greenhouse.io/${token}/jobs/${j.id}` };
+}
+async function lever(company) {
+  const jobs = await getJson(`https://api.lever.co/v0/postings/${company}?mode=json&limit=100`);
+  if (!jobs?.length) throw new Error("no jobs");
+  const j = choose(jobs.map((x) => ({ ...x, title: x.text })));
+  return { board: "lever", title: j.title, company, form_url: j.applyUrl || `${j.hostedUrl}/apply` };
+}
+async function ashby(org) {
+  const { jobs } = await getJson(`https://api.ashbyhq.com/posting-api/job-board/${org}`);
+  const listed = (jobs || []).filter((j) => j.isListed !== false);
+  if (!listed.length) throw new Error("no jobs");
+  const j = choose(listed);
+  return { board: "ashby", title: j.title, company: org, form_url: j.applyUrl || `${j.jobUrl}/application` };
+}
+async function first(fn, names) {
+  for (const n of names) {
+    try {
+      return await fn(n);
+    } catch (e) {
+      console.log(`# skip ${fn.name}/${n}: ${e.message}`);
+    }
+  }
+  return null;
+}
+
+const picked = [
+  await first(greenhouse, ["discord", "figma", "robinhood", "dropbox", "gitlab", "airbnb"]),
+  await first(lever, ["palantir", "spotify", "plaid", "mistral", "zoox"]),
+  await first(ashby, ["ramp", "notion", "linear", "openai", "vercel"]),
+  await first(greenhouse, ["cloudflare", "datadog", "duolingo", "reddit", "coinbase"]),
+].filter(Boolean);
+if (!picked.length) throw new Error("no live postings found");
+const JOBS = picked.map((j, i) => ({ ...j, n: i + 1, id: `00000000-0000-4000-8000-0000000020${String(i + 1).padStart(2, "0")}`, apply_url: j.form_url, stage: "queued" }));
+const byId = new Map(JOBS.map((j) => [j.id, j]));
+for (const j of JOBS) console.log(`# job ${j.n}: ${j.board} | ${j.company} | ${j.title} | ${j.form_url}`);
+
+const seen = [];
+const json = (res, code, body) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+const application = (j) => ({ job_id: j.id, stage: j.stage, job: { id: j.id, title: j.title, company: j.company, apply_url: j.apply_url, form_url: j.form_url } });
+
+const api = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    const auth = req.headers.authorization || "";
+    seen.push({ method: req.method, url: req.url, body });
+    const data = sampleData();
+    const url = new URL(req.url, "http://x");
+    if (url.pathname === "/autofill/config") return json(res, 200, { service: "workit-autofill", version: 1, web_url: WEB, sign_in: ["password"] });
+    if (url.pathname === "/autofill/session" && req.method === "POST") {
+      const { email, password } = JSON.parse(body);
+      if (email === "sam@example.com" && password === "correct horse") return json(res, 200, { access_token: "access-1", refresh_token: "refresh-1", expires_at: Math.floor(Date.now() / 1000) + 3600, email });
+      return json(res, 401, { detail: "Wrong email or password." });
+    }
+    if (auth !== "Bearer access-1") return json(res, 401, { detail: "Not authenticated." });
+    if (url.pathname === "/autofill/me") return json(res, 200, data);
+    if (url.pathname === `/autofill/resumes/uploaded/${data.resume.id}/file`) { res.writeHead(200, { "Content-Type": "application/pdf" }); return res.end(PDF); }
+    if (url.pathname === "/autofill/resumes") {
+      const starred = { kind: "uploaded", id: data.resume.id, name: data.resume.filename, starred: true, tailored_here: false, view_url: `${WEB}/resumes/uploaded/${data.resume.id}` };
+      return json(res, 200, { resumes: [starred], picked: starred, job_posting_id: null });
+    }
+    if (url.pathname === "/site-accounts/sign-in") return json(res, 200, []);
+    const base = `/applicants/${APPLICANT}`;
+    if (url.pathname === `${base}/gmail/notify` && req.method === "POST") return json(res, 200, { sent: false });
+    if (url.pathname === `${base}/applications/next` && req.method === "GET") {
+      const skip = url.searchParams.getAll("skip");
+      const next = JOBS.find((j) => !skip.includes(j.id) && j.stage === "queued");
+      return json(res, 200, next ? application(next) : null);
+    }
+    const one = new RegExp(`^${base}/applications/([0-9a-f-]{36})/(fill|finish)$`).exec(url.pathname);
+    const j = one && byId.get(one[1]);
+    if (j && one[2] === "fill" && req.method === "PUT") {
+      const { state } = JSON.parse(body);
+      j.fill = state;
+      j.stage = state === "ready" ? "queued" : "needs_you";
+      return json(res, 200, { stage: j.stage });
+    }
+    if (j && one[2] === "finish" && req.method === "POST") {
+      const { outcome } = JSON.parse(body);
+      j.finish = outcome;
+      j.stage = { submitted: "applied", failed: "failed", closed: "closed", skipped: "skipped" }[outcome] || j.stage;
+      return json(res, 200, application(j));
+    }
+    return json(res, 404, { detail: "Not Found" });
+  });
+});
+
+async function webAppClient() {
+  const esbuild = await import("esbuild");
+  const lib = path.resolve(extensionDir, "../frontend/src/lib/autofill-extension.ts");
+  const out = await esbuild.build({
+    stdin: { contents: `import * as lib from ${JSON.stringify(lib)}; window.webApp = lib;`, resolveDir: extensionDir, loader: "js" },
+    bundle: true, write: false, format: "iife",
+    nodePaths: [path.join(extensionDir, "node_modules")],
+    define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL": '""' },
+    logLevel: "silent",
+  });
+  return out.outputFiles[0].text;
+}
+const client = await webAppClient();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const rows = JOBS.map((j) => `<tr data-job="${j.id}"><td>${esc(j.company)}</td><td>${esc(j.title)}</td><td>${esc(j.board)}</td><td class="state">Queued</td></tr>`).join("");
+const web = http.createServer((req, res) => {
+  if (new URL(req.url, "http://x").pathname !== "/auto-apply") { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(`<!doctype html><html><head><title>Auto Apply - HireLoop (test run)</title><style>
+body{font:16px system-ui,sans-serif;margin:40px;color:#1d1d2b}h1{margin:0 0 4px}p{color:#555;margin:0 0 24px}
+table{border-collapse:collapse;width:100%}td,th{padding:12px 14px;border-bottom:1px solid #e4e4ee;text-align:left}
+th{color:#666;font-weight:600;font-size:14px}.state{font-weight:600}button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:12px 22px;font-size:16px;margin-bottom:24px}
+</style></head><body><h1>Auto Apply</h1><p>Test run on live postings. The extension fills each form; Submit is never pressed and every send to the job sites is blocked.</p>
+<button id="start">Start</button><table><tr><th>Company</th><th>Role</th><th>Board</th><th>State</th></tr>${rows}</table>
+<script>${client}</script><script>
+const NAMES={filling:"Filling…",ready:"Ready for you",needs_you:"Needs you",failed:"Failed",applied:"Applied"};
+document.getElementById("start").onclick=()=>window.webApp.openNextApplication().then(r=>window.started=r);
+function ask(message){return new Promise(res=>{const id="s"+Math.random();const t=setTimeout(()=>res(),3000);
+addEventListener("message",function on(e){if(e.data&&e.data.hireloop==="reply"&&e.data.id===id){clearTimeout(t);removeEventListener("message",on);res(e.data.answer);}});
+postMessage({hireloop:"request",id,message},location.origin);});}
+setInterval(async()=>{const s=await ask({type:"run/status"});if(!s||!s.jobs)return;for(const t of s.jobs){const td=document.querySelector('tr[data-job="'+t.jobId+'"] .state');if(td)td.textContent=NAMES[t.state]||t.state;}},700);
+</script></body></html>`);
+});
+await new Promise((r) => api.listen(API_PORT, "127.0.0.1", r));
+await new Promise((r) => web.listen(WEB_PORT, "localhost", r));
+
+const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*", "https://*/*"], { openPanel: true });
+const { context, worker, extensionId } = await launch(copy, work, { video: true });
+
+function isGraphqlRead(req) {
+  if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
+  try {
+    return [JSON.parse(req.postData() || "")].flat().every((op) => typeof op.query === "string" && /^\s*query\b/.test(op.query));
+  } catch { return false; }
+}
+const blocked = [];
+await context.route("**/*", (route) => {
+  const req = route.request();
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
+  if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method()) && !isGraphqlRead(req)) {
+    blocked.push(`${req.method()} ${req.url().slice(0, 140)}`);
+    return route.abort();
+  }
+  return route.continue();
+});
+
+async function until(fn, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn().catch(() => null);
+    if (v) return v;
+    if (Date.now() > end) { console.log(`# timed out waiting for ${what}`); return null; }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+const clips = [];
+const font = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"].find((f) => fs.existsSync(f));
+/** Puts a caption bar over the top of a clip. */
+function caption(file, text) {
+  if (!font) return file;
+  const txt = `${file}.txt`;
+  fs.writeFileSync(txt, text);
+  const out = file.replace(/\.mp4$/, "-c.mp4");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", file, "-vf",
+    `drawbox=x=0:y=ih-64:w=iw:h=64:color=black@0.72:t=fill,drawtext=fontfile=${font}:textfile=${txt}:fontcolor=white:fontsize=30:x=24:y=h-47`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out]);
+  return out;
+}
+
+try {
+  console.log(`# extension ${extensionId} loaded`);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
+  await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+  await popup.fill("#api-url", `http://localhost:${API_PORT}`);
+  await popup.click("#connect-form button[type=submit]");
+  await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 10000 });
+  await popup.fill("#email", "sam@example.com");
+  await popup.fill("#password", "correct horse");
+  await popup.click("#sign-in-form button[type=submit]");
+  await popup.waitForSelector("#ready:not([hidden])", { timeout: 10000 });
+  console.log(`# signed in; side panel says: ${(await popup.textContent("#auto-apply-state").catch(() => "")).trim()}`);
+
+  // 1. The Auto Apply page: Start, the tabs open and fill, the states come back.
+  const app = await context.newPage();
+  await app.goto(`${WEB}/auto-apply`);
+  await app.bringToFront();
+  const rec = await screencast(context, app, `${work}/app-frames`);
+  await app.waitForTimeout(1500);
+  await app.click("#start");
+  await until(() => app.evaluate(() => window.started), 20000, "Start's answer");
+  console.log(`# Start: ${JSON.stringify(await app.evaluate(() => window.started))}`);
+  await until(async () => JOBS.every((j) => j.fill || j.finish), 120000, "every job's fill state");
+  await app.bringToFront();
+  await app.waitForTimeout(3000);
+  clips.push(caption(await rec.stop(`${OUT}/queue.mp4`), "HireLoop Auto Apply: Start opens live postings in tabs and the extension fills them"));
+  for (const j of JOBS) console.log(`# queue result ${j.n} ${j.board} ${j.company}: fill=${j.fill || "-"} finish=${j.finish || "-"}`);
+
+  // 2. Each posting: the extension's fill, beside the side panel, then a scroll through.
+  for (const j of JOBS) {
+    const host = new URL(j.form_url).host;
+    const page = context.pages().find((p) => p.url().includes(host) && p.url().includes(new URL(j.form_url).pathname.split("/").slice(0, 3).join("/")))
+      || context.pages().find((p) => p.url().includes(host));
+    if (!page) { console.log(`# no tab for job ${j.n}`); continue; }
+    await page.bringToFront();
+    await page.setViewportSize({ width: 1020, height: 900 });
+    await popup.setViewportSize({ width: 420, height: 900 });
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(Number(process.env.WAIT || 6000));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const left = await screencast(context, page, `${work}/p${j.n}-frames`);
+    const right = await screencast(context, popup, `${work}/s${j.n}-frames`, { t0: left.t0, maxWidth: 840 });
+    await page.waitForTimeout(1500);
+    const tabId = await worker.evaluate(async (u) => (await chrome.tabs.query({ url: u }))[0]?.id, page.url());
+    try {
+      await fillAndReview(worker, popup, tabId);
+    } catch (e) {
+      console.log(`# job ${j.n} fill: ${e.message.split("\n")[0]}`);
+    }
+    await popup.locator(`.review[data-tab="${tabId}"]`).first().scrollIntoViewIfNeeded().catch(() => {});
+    // Scroll to the first filled field, then down through the form.
+    await page.evaluate(() => {
+      const f = [...document.querySelectorAll("input, textarea, select")].find((el) => el.type !== "hidden" && el.offsetParent && el.value);
+      if (f) f.scrollIntoView({ block: "center" });
+    }).catch(() => {});
+    await page.waitForTimeout(2000);
+    await page.mouse.move(500, 500);
+    const height = await page.evaluate(() => document.body.scrollHeight).catch(() => 4000);
+    for (let y = 0; y < Math.min(height, 9000); y += 380) {
+      await page.mouse.wheel(0, 380);
+      await page.waitForTimeout(700);
+    }
+    await page.waitForTimeout(1200);
+    const a = await left.stop(`${work}/p${j.n}.mp4`, { width: 1360, height: 1200 });
+    const b = await right.stop(`${work}/s${j.n}.mp4`, { width: 560, height: 1200 });
+    if (a && b) {
+      const out = `${OUT}/${j.n}-${j.board}.mp4`;
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex",
+        "[1:v]drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill[r];[0:v][r]hstack=inputs=2:shortest=1,format=yuv420p[v]",
+        "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "16", out]);
+      clips.push(caption(out, `${j.company} on ${j.board[0].toUpperCase()}${j.board.slice(1)}: filled by the HireLoop extension, Submit not pressed`));
+    }
+    const fields = await page.$$eval("input, textarea, select", (els) => els
+      .filter((el) => el.type !== "hidden" && (el.offsetParent || el.type === "file"))
+      .map((el) => {
+        const label = (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute("aria-label") || el.name || el.id;
+        const value = el.type === "file" ? [...el.files].map((f) => f.name).join(",") : el.type === "checkbox" || el.type === "radio" ? (el.checked ? "checked" : "") : el.value;
+        return [String(label).replace(/\s+/g, " ").trim().slice(0, 50), String(value).slice(0, 40)];
+      })).catch(() => []);
+    const filled = fields.filter(([, v]) => v);
+    console.log(`# job ${j.n} ${j.board} ${j.company} "${j.title}": ${filled.length} of ${fields.length} fields hold a value`);
+    for (const [l, v] of filled) console.log(`    ${l} = ${v}`);
+    await page.screenshot({ path: `${OUT}/${j.n}-${j.board}.png`, fullPage: true }).catch(() => {});
+  }
+} finally {
+  console.log(`# blocked outgoing requests to job sites: ${blocked.length}`);
+  for (const b of blocked) console.log(`  ${b}`);
+  const submits = seen.filter((s) => s.url.endsWith("/finish") && JSON.parse(s.body || "{}").outcome === "submitted");
+  console.log(`# submitted finishes reported: ${submits.length}`);
+  await context.close();
+  api.close();
+  web.close();
+}
+
+const good = clips.filter((c) => c && fs.existsSync(c));
+if (good.length) {
+  const inputs = good.flatMap((c) => ["-i", c]);
+  const norm = good.map((_, i) => `[${i}:v]scale=1920:1200:force_original_aspect_ratio=decrease,pad=1920:1200:(ow-iw)/2:(oh-ih)/2:white,fps=25,setsar=1,format=yuv420p[v${i}]`).join(";");
+  const cat = `${good.map((_, i) => `[v${i}]`).join("")}concat=n=${good.length}:v=1:a=0[out]`;
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", `${norm};${cat}`, "-map", "[out]", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-movflags", "+faststart", `${OUT}/all.mp4`]);
+  console.log(`# video: ${OUT}/all.mp4`);
+}
