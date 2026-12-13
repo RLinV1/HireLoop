@@ -11,6 +11,7 @@ restricts to Greenhouse: a digest links to HireLoop's own job page, never
 The one caller is app/scripts/send_job_alerts.py.
 """
 
+import html
 import logging
 import re
 import sys
@@ -157,21 +158,28 @@ def _job_tags(job: ScoredJob, description: str | None) -> list[str]:
 
 
 def _job_row_html(job: ScoredJob, web_url: str, description: str | None) -> str:
-    link = f"{web_url}/jobs/{job.id}"
+    # Title, company, logo and tags come from company job boards, so each is
+    # escaped before it lands in the email, as notices.py and
+    # fill_report_alerts.py already do. A logo that is not an https address is
+    # left out: the letter tile stands in.
+    link = html.escape(f"{web_url}/jobs/{job.id}", quote=True)
     color = _match_color(job.match)
+    title = html.escape(job.title)
+    company = html.escape(job.company)
+    logo_url = job.logo_url if job.logo_url and job.logo_url.startswith("https://") else None
     logo = (
-        f'<img src="{job.logo_url}" width="40" height="40" alt="" '
+        f'<img src="{html.escape(logo_url, quote=True)}" width="40" height="40" alt="" '
         f'style="border-radius:8px;display:block;object-fit:contain">'
-        if job.logo_url
+        if logo_url
         else (
             f'<div style="width:40px;height:40px;border-radius:8px;background:#e7ecff;'
             f'color:#4f46e5;font-size:16px;font-weight:600;text-align:center;line-height:40px">'
-            f"{job.company[:1].upper()}</div>"
+            f"{html.escape(job.company[:1].upper())}</div>"
         )
     )
     tags = "".join(
         f'<span style="display:inline-block;font-size:12px;color:#63677b;background:#f5f5f5;'
-        f'border-radius:999px;padding:2px 10px;margin:4px 6px 0 0">{tag}</span>'
+        f'border-radius:999px;padding:2px 10px;margin:4px 6px 0 0">{html.escape(tag)}</span>'
         for tag in _job_tags(job, description)
     )
     return f"""
@@ -180,8 +188,8 @@ def _job_row_html(job: ScoredJob, web_url: str, description: str | None) -> str:
         <table style="width:100%;border-collapse:collapse"><tr>
           <td style="width:40px;vertical-align:top">{logo}</td>
           <td style="padding-left:12px;vertical-align:top">
-            <a href="{link}" style="font-size:16px;font-weight:600;color:#161726;text-decoration:none">{job.title}</a>
-            <div style="font-size:14px;color:#63677b;margin-top:2px">{job.company}</div>
+            <a href="{link}" style="font-size:16px;font-weight:600;color:#161726;text-decoration:none">{title}</a>
+            <div style="font-size:14px;color:#63677b;margin-top:2px">{company}</div>
             <div>{tags}</div>
           </td>
           <td style="width:90px;text-align:right;vertical-align:top">

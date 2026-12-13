@@ -30,7 +30,7 @@ Pure functions; the same resume and posting always get the same score.
 |---|---|---|
 | Keyword Match | 45 | The posting's keywords the resume shows, as a whole word or another spelling the skills catalog knows ("ReactJS" shows "React"). Required keywords count twice. |
 | Job Title | 10 | The posting title's words without level words ("Senior", "II", "Intern", seasons). The whole phrase earns all 10; single words earn up to 7. |
-| Sections and Contact | 20 | Email 4, phone 2, Experience 6 (Projects alone earn 3), Education 4, Skills 4. An upload's headings are read from its text, a built resume's from its sections. |
+| Sections and Contact | 20 | Email 4, phone 2, Experience 6 (Projects alone earn 3), Education 4, Skills 4. An upload's headings are read from its text, a built resume's from its sections. Digits inside an email address or a link never count as a phone. |
 | Readable by a Hiring System | 15 | Readable text (150+ words), a usual length (250 to 1,000 words), no broken characters, dates an upload states. |
 | Measurable Results | 10 | The share of bullets with a number; 40% earns all 10. |
 

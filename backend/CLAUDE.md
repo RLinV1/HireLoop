@@ -438,6 +438,11 @@ job-alert digest (`services/job_alerts.py`, `scripts/send_job_alerts.py`)
 writes the in-app notification first, then tries the email, so a failed
 email loses nothing. A user opts in with `job_alerts_enabled` (default off).
 
+- **Escape what a posting sent.** Every email builder passes text it did not
+  write (a posting's title, company, logo address, tags) through
+  `html.escape`, and an image address must be `https://`. The job-alert
+  digest put a job board's markup straight into the email until 2026-12-12.
+
 - **Email is off by default.** With nothing configured, `send_email` returns
   `False`. Sign-up mail comes from the auth service (Mailpit in Compose, or
   the SMTP server the user sets in `selfhost/.env`).
