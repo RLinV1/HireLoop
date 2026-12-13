@@ -6,6 +6,13 @@ domain = "jobs.example.com"
 # The bucket bootstrap/ created: terraform -chdir=bootstrap output -raw state_bucket_name
 state_bucket_name = "hireloop-tfstate-123456789012-us-east-1"
 
+# Required. The GitHub repository (owner/name) whose Actions may sign in
+# to deploy, for example RLinV1/HireLoop. It has no default and this
+# placeholder fails validation, so a copied value never trusts someone
+# else's repository. The deploy workflows run only in RLinV1/HireLoop, so a
+# fork can't deploy with them (README.md, "7. GitHub").
+github_repository = "<owner>/<name>"
+
 # Optional. With a Route 53 hosted zone for the domain, Terraform creates
 # the three A records. Leave empty to create them at your DNS host.
 # route53_zone_id = "Z0123456789ABCDEFGHIJ"
@@ -15,7 +22,6 @@ state_bucket_name = "hireloop-tfstate-123456789012-us-east-1"
 # instance_type     = "t3.medium"
 # cpu_credits       = "standard"
 # data_volume_size  = 40
-# github_repository = "RLinV1/HireLoop"
 
 # After the first apply, pin the zone it picked (terraform output
 # availability_zone), so a change in AWS's zone list can never move the host

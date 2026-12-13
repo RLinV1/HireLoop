@@ -9,7 +9,9 @@ runs on the VM:
 - `docker-compose.gcp.yml` is a Compose override. It runs the images from
   Artifact Registry and adds `edge`, a Caddy server that serves HTTPS for the
   three public hostnames.
-- `Caddyfile` is the config of `edge`.
+- `Caddyfile` is the config of `edge`. On the Supabase hostname it passes
+  Storage and only the Auth paths a browser opens itself; the rest of
+  `/auth/v1` answers 404 (`docs/auth.md`, "The public edge").
 
 ## How a deploy works
 
@@ -41,6 +43,11 @@ port stay on 127.0.0.1.
 The workflow is skipped until `GCP_WORKLOAD_IDENTITY_PROVIDER` is set.
 Nothing here runs `terraform apply`. You apply Terraform by hand on your own
 machine.
+
+Forks can't deploy, by design: the Deploy (Google Cloud) workflow runs
+only in `RLinV1/HireLoop`, and the VM fetches the commit from that
+repository. That keeps a fork's copy of the workflow, and any pull request,
+away from the deploy service account and the VM.
 
 ## What to set in GitHub
 

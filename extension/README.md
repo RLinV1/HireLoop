@@ -207,7 +207,8 @@ Auto Apply needs two things the rest of the extension doesn't:
   sites for you, so the side panel's Auto Apply section asks once, in a
   click, for `https://*/*` (plus your web app's address). Until then the
   queue opens nothing and the Auto Apply page says so. Remove it in
-  Chrome's extension settings; filling a tab you opened yourself still
+  Chrome's extension settings, or with **Forget server**, which removes it
+  and the web app's address too; filling a tab you opened yourself still
   works through the toolbar button.
 - **A link to the web app.** Once you connect to your server, the extension
   registers one small script, `src/web/bridge.js`, on your web app's
@@ -284,13 +285,22 @@ Routes (`backend/app/routers/site_accounts.py`):
   your own web app's address (see Auto Apply above).
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
-  injected into pages cannot read either. `chrome.storage.local`, which they
-  can read, holds only the server address, your email and the auto-track
-  setting. A new server address is checked as a HireLoop API before it is
+  injected into pages cannot read either. `chrome.storage.local` holds only
+  the server address, the web app's address, your email and the auto-track
+  and auto-draft settings. Chrome lets content scripts read and write it by
+  default, so the service worker locks it to the extension's own pages
+  (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
+  even one on a job site Auto Apply opened, can't read the address or point
+  your tokens at another server. No content script touches
+  `chrome.storage`; when the server or account changes, the worker tells
+  each tab to close its review (`reviewReset`). A new server address is
+  checked as a HireLoop API before it is
   saved or sent a password, and an account that isn't an applicant's is
   signed straight back out. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
-  removes the host permission.
+  removes every host permission the extension holds: your server's, your
+  web app's and Auto Apply's `https://*/*`. `test/security.test.js` and
+  `test/no-remote.test.js` check this.
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
 - Your data is fetched when you fill a page and cached in session storage for
@@ -310,7 +320,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   panel, never in the page. The page's content
   script keeps the fields and sends the side panel only what it shows
   (`src/content/review.js`); the side panel's actions go back by row number,
-  and the content script answers only the side panel page. Only its own content scripts and side panel reach the service
+  and the content script answers only the side panel page (and the worker's
+  `reviewReset`, which only closes the review). Only its own content scripts and side panel reach the service
   worker, which keeps sign-in, server and token requests side-panel-only
   (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
@@ -399,6 +410,12 @@ The content scripts read a page's fields (`scan`), match each to your data
 (`matcher`, `options`, `profile`), fill what is safe (`fill`) and hand the
 review to the side panel (`review`), which draws it (`panel`). `job` finds the company and title for tracking;
 `submitted` watches for your own Submit and the page that confirms it.
+
+The service worker changes a session storage value it read (each tab's
+resume pick, pending submits, tracked links) inside `locked(key, ...)`, so two
+messages handled at once can't both read the old value and lose one change.
+Use it for any new read-modify-write of a storage key, and never nest two
+calls for the same key (it would wait on itself).
 
 ## Publish to the Chrome Web Store
 

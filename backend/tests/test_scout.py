@@ -155,7 +155,13 @@ async def test_route_hands_the_asked_job_to_scout(applicant, client, monkeypatch
     monkeypatch.setattr("app.routers.scout.fetch_listing", lookup)
     body = {**CHAT, "job_id": listing.id}
     assert (await client.post("/scout/chat", json=body)).status_code == 200
-    assert "Rhoda AI" in model.system_prompt and "ROS nodes." in model.system_prompt
+    # The posting is an employer's text: a user-role message marked as data,
+    # before the conversation, never the system message.
+    system, posting, asked = model.prompts[0]
+    assert posting["role"] == "user" and asked == {"role": "user", "content": "hi"}
+    assert "Rhoda AI" in posting["content"] and "ROS nodes." in posting["content"]
+    assert "<job_posting>" in posting["content"]
+    assert "Rhoda AI" not in system["content"] and "ROS nodes." not in system["content"]
 
 
 async def test_route_answers_about_a_job_that_is_gone(applicant, client, monkeypatch):
@@ -167,7 +173,8 @@ async def test_route_answers_about_a_job_that_is_gone(applicant, client, monkeyp
     monkeypatch.setattr("app.routers.scout.fetch_listing", lookup)
     body = {**CHAT, "job_id": str(uuid.uuid4())}
     assert (await client.post("/scout/chat", json=body)).status_code == 200
-    assert "Rhoda AI" not in model.system_prompt
+    assert "Rhoda AI" not in json.dumps(model.prompts)
+    assert [m["role"] for m in model.prompts[0]] == ["system", "user"]
 
 
 # --- the provider seam behind the route ----------------------------------------------

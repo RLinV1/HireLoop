@@ -15,6 +15,12 @@ resource "google_compute_disk" "data" {
     backup = var.name
   }
 
+  # A last snapshot before the disk is deleted (terraform destroy, or a
+  # restore that replaces it), like final_snapshot on AWS. It is named
+  # <name>-data-final-YYYYMMDD-HHMMSS and stays until you delete it.
+  create_snapshot_before_destroy        = true
+  create_snapshot_before_destroy_prefix = "${var.name}-data-final"
+
   lifecycle {
     # snapshot only matters when the disk is made. A later change must
     # never replace the disk by itself; a restore is an explicit -replace.

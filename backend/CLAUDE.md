@@ -96,6 +96,9 @@ docstring of each field says what breaks without it. Rules:
 - **Embeddings:** `EMBEDDING_PROVIDER` is `none` (default), `ollama` or
   `gemini`. With `none` nothing is embedded and nothing is called.
   `OLLAMA_EMBEDDING_URL` and `OLLAMA_EMBEDDING_MODEL` name the model.
+- **`FORWARDED_ALLOW_IPS`**: the proxy hops whose X-Forwarded-For counts
+  (addresses or networks, comma-separated; default `127.0.0.1`). Read from
+  the environment by uvicorn and the API alike (Auth, "A client address").
 - **`TURNSTILE_SECRET_KEY`** is optional. Empty skips the CAPTCHA check on
   signup. An empty value once blocked every signup; keep the skip.
 
@@ -145,6 +148,12 @@ Layers, from the outside in. Keep them apart.
 - **Check `ruff` after you remove an import.** Two branches that each pass
   alone can break `main` together. Merge `main`, then run
   `uv run ruff check .`.
+- **App code imports only what `pyproject.toml` declares.** A package that
+  arrives only with another (`httpx2`, which the OpenAI and Anthropic SDKs
+  bring) can vanish in their next release and break the import of the module
+  that names it. `services/ai_keys.py` once imported `httpx2` to catch its
+  errors, which both SDKs already turn into their own `APIConnectionError`.
+  Tests may still reach for such a package to build a stand-in transport.
 
 ### Invariants worth knowing
 
@@ -274,9 +283,22 @@ what the account may do. It never hashes a password or signs a token. Read
   (5 Gmail refusals per applicant per 10 minutes; each try logs in to Gmail
   from the server's address). Count only real failures, never a 503. The state
   is **per process** and resets on restart: fine for the single-API
-  self-hosted stack, wrong if the API ever runs as several workers. Behind a
-  reverse proxy every caller shares one client address, so keep the per-address
-  cap wide. Auth's own limits are set in `selfhost/docker-compose.yml`.
+  self-hosted stack, wrong if the API ever runs as several workers. Keep the
+  per-address cap wide: callers behind one NAT share an address, and so does
+  everyone behind a proxy that `FORWARDED_ALLOW_IPS` leaves out. Auth's own
+  limits are set in `selfhost/docker-compose.yml`.
+- **A client address comes from `app/client_address.py`**, never from a
+  header read by hand. uvicorn rewrites `request.client` from
+  X-Forwarded-For only for a peer in `FORWARDED_ALLOW_IPS`, taking the
+  rightmost address no trusted hop added; the API reads the same variable
+  (`Settings.forwarded_allow_ips`) to believe a hop's own header
+  (`relayed_address`, the web server's `x-workit-client-ip`) only when the
+  request came straight from a trusted hop. The image defaults to
+  `127.0.0.1` (`../selfhost/api.Dockerfile`); Compose passes the hops in
+  front of the API. Never `*`: uvicorn then takes the leftmost address, which
+  the client writes itself, and until 2026-12-13 the image did exactly that.
+  Never read `cf-connecting-ip` or X-Forwarded-For in a route: a proxy passes
+  them on from the browser. Tests: `tests/test_client_address.py`.
 - **Company accounts are gated.** Signup and OAuth completion answer 403 for
   `AccountType.COMPANY`.
 

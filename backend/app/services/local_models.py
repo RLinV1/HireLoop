@@ -239,21 +239,33 @@ def reading_model() -> str | None:
     return _reading or _chosen
 
 
+#: The reasoning effort the stack's Ollama gets when SCOUT_* names none.
+OLLAMA_EFFORT = "none"
+
+
 def apply(chain: list[Endpoint], model: str | None = None) -> list[Endpoint]:
     """`chain` with every Ollama endpoint asking `model` (the saved choice
-    when not given), or with no Ollama endpoint while local AI is off.
+    when not given) with thinking off unless an effort is set
+    (`OLLAMA_EFFORT`), or with no Ollama endpoint while local AI is off.
     Endpoints that are not Ollama are kept as they are; a duplicate made by
     the swap is tried once. The result may be empty (`LLM.offline()`)."""
     url = ollama_url(chain)
     if not _enabled:
         return [e for e in chain if not is_ollama(e, url)]
     model = model if model is not None else _chosen
-    if not model:
-        return chain
     out: list[Endpoint] = []
     for endpoint in chain:
         if is_ollama(endpoint, url):
-            endpoint = dataclasses.replace(endpoint, model=model)
+            endpoint = dataclasses.replace(
+                endpoint,
+                model=model or endpoint.model,
+                # Thinking off for the stack's own model unless the env says
+                # otherwise (SCOUT_REASONING_EFFORT=low for gpt-oss): a CPU
+                # thinking first takes minutes to start a reply. Scout sends
+                # no effort when none is set, so a hosted model never gets
+                # "none", which Gemini and GPT-5 reject.
+                reasoning_effort=endpoint.reasoning_effort or OLLAMA_EFFORT,
+            )
         if endpoint not in out:
             out.append(endpoint)
     return out

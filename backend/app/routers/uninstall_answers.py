@@ -10,10 +10,13 @@ POST /uninstall-answers  {"reason", "detail"?, "version"?}
      answer is anonymous. The row names no account and no address.
      429 past either cap:
      - PER_SENDER_PER_DAY from one sender. The sender is the address the
-       webapp's server forwards (x-workit-client-ip, from Cloudflare's
-       cf-connecting-ip), else this request's own. It is counted in memory
-       only, as a hash, and forgotten each day, so nothing about it is
-       stored; a caller that sets the header itself can get round it.
+       webapp's server forwards (x-workit-client-ip), believed only when the
+       request came straight from a proxy hop in FORWARDED_ALLOW_IPS, else
+       this request's own address as uvicorn resolved it
+       (app/client_address.py). It is counted in memory only, as a hash,
+       and forgotten each day, so nothing about it is stored. The web
+       server takes the address from a header the browser can also set
+       when no Cloudflare is in front, so the cap stays a soft one.
      - PER_DAY from everyone, counted in the table: the bound that holds
        whatever the header says, so the table grows by at most PER_DAY rows
        a day.
@@ -25,6 +28,7 @@ import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.client_address import relayed_address
 from app.db import get_session
 from app.queries.uninstall_answers import add_answer, count_answered_since
 from app.schemas.uninstall_answers import UninstallAnswer
@@ -47,12 +51,10 @@ def reset_sender_counts() -> None:
 
 
 def _sender(request: Request) -> str:
-    address = (
-        request.headers.get("x-workit-client-ip")
-        or request.headers.get("cf-connecting-ip")
-        or (request.client.host if request.client else "")
-    )
-    return hashlib.sha256(address.strip().encode()).hexdigest()
+    # Not cf-connecting-ip from the request itself: a proxy passes it on
+    # from the browser unchanged, so anyone could pick it.
+    address = relayed_address(request, "x-workit-client-ip")
+    return hashlib.sha256(address.encode()).hexdigest()
 
 
 def _take_sender_turn(request: Request) -> bool:

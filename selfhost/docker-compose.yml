@@ -271,6 +271,12 @@ services:
       # The public key the API sends to Auth for the extension's sign-in, so
       # the service key is never used for it.
       SUPABASE_ANON_KEY: ${ANON_KEY}
+      # Proxy hops whose X-Forwarded-For the API believes. The API's port is
+      # published on 127.0.0.1 only, so every peer in these ranges is a stack
+      # container (the edge, web) or this host's own reverse proxy. Never `*`:
+      # a client could then pick its address and dodge the sign-in brakes
+      # (backend/app/client_address.py).
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       # Signed Storage links (avatars, resumes) are rewritten to this address,
       # which browsers must be able to open (app/services/public_urls.py).
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}
@@ -301,7 +307,10 @@ services:
       # The live site only: no Local AI; answers come from the user's own
       # Claude or ChatGPT (MCP) or their own API key (docs/ai-models.md).
       HIRELOOP_HOSTED: ${HIRELOOP_HOSTED:-false}
-      SCOUT_REASONING_EFFORT: ${SCOUT_REASONING_EFFORT:-none}
+      # Sent to the model only when set: low/medium/high for gpt-oss, minimal
+      # for Gemini and GPT-5, none for Qwen on Ollama (thinking off). Empty by
+      # default, so a hosted model never gets "none", which some reject.
+      SCOUT_REASONING_EFFORT: ${SCOUT_REASONING_EFFORT:-}
       SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
       SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}
       SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
@@ -413,8 +422,15 @@ services:
   # until a user presses Turn On Local AI in Settings > AI Models
   # (docs/ai-models.md); a model downloads from there too, or with:
   #   docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
+  #
+  # Pinned to one release, so every host runs the same version and a restart
+  # never pulls a new one. To update: pick the newest vX.Y.Z at
+  # https://github.com/ollama/ollama/releases, check that Docker Hub has the
+  # tag without the "v" (ollama/ollama:X.Y.Z), change it here, and run
+  # `docker compose -f selfhost/docker-compose.yml up -d ollama`.
+  # OLLAMA_VERSION in .env overrides it.
   ollama:
-    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama

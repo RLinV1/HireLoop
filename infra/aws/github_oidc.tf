@@ -111,6 +111,14 @@ data "aws_iam_policy_document" "github_deploy" {
     resources = ["*"]
   }
 
+  # deploy.yml cancels its own command when it runs past 20 minutes.
+  # CancelCommand takes no resource ARN (like the reads above), so it is "*".
+  statement {
+    sid       = "CancelTimedOutDeploy"
+    actions   = ["ssm:CancelCommand"]
+    resources = ["*"]
+  }
+
   statement {
     sid       = "FindHost"
     actions   = ["ec2:DescribeInstances"]

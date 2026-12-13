@@ -27,15 +27,16 @@ def _dns(monkeypatch):
 
 
 class _AllowAll:
-    def __init__(self, *args) -> None:
+    def __init__(self, *args, **kwargs) -> None:
         pass
 
     def allows(self, url: str) -> bool:
         return True
 
 
-def _serve(monkeypatch, handler) -> list[httpx.Request]:
-    """Route fetch_icon's client through `handler`; returns what it asked."""
+def _serve(monkeypatch, handler, *, robots: bool = False) -> list[httpx.Request]:
+    """Route fetch_icon's client through `handler`; returns what it asked.
+    `robots=True` keeps the real robots.txt check, read through `handler` too."""
     seen: list[httpx.Request] = []
 
     def record(request: httpx.Request) -> httpx.Response:
@@ -44,7 +45,8 @@ def _serve(monkeypatch, handler) -> list[httpx.Request]:
 
     real = httpx.Client
     monkeypatch.setattr(company_logos.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(record), **kw))
-    monkeypatch.setattr(company_logos, "Robots", _AllowAll)
+    if not robots:
+        monkeypatch.setattr(company_logos, "Robots", _AllowAll)
     return seen
 
 
@@ -79,17 +81,37 @@ def test_a_site_that_refuses_us_is_a_miss(monkeypatch):
 
 
 def test_an_unreadable_robots_txt_is_unreachable(monkeypatch):
-    class _RobotsDown(_AllowAll):
-        def allows(self, url):
-            return False
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(503)
+        return httpx.Response(200, content=PNG)
 
-        def unreadable(self, url):
-            return True
-
-    _serve(monkeypatch, lambda request: httpx.Response(200, content=PNG))
-    monkeypatch.setattr(company_logos, "Robots", _RobotsDown)
+    seen = _serve(monkeypatch, handler, robots=True)
     with pytest.raises(company_logos.Unreachable):
         company_logos.fetch_icon("acme.example")
+    # Disallowed for the run: only robots.txt was asked for.
+    assert {r.url.path for r in seen} == {"/robots.txt"}
+
+
+def test_a_robots_txt_that_disallows_us_is_a_miss(monkeypatch):
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        return httpx.Response(200, content=PNG)
+
+    seen = _serve(monkeypatch, handler, robots=True)
+    assert company_logos.fetch_icon("acme.example") is None
+    assert {r.url.path for r in seen} == {"/robots.txt"}
+
+
+def test_a_missing_robots_txt_means_no_rules(monkeypatch):
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, content=PNG)
+
+    _serve(monkeypatch, handler, robots=True)
+    assert company_logos.fetch_icon("acme.example") == (PNG, "image/png")
 
 
 def test_an_icon_is_found_and_its_bytes_checked(monkeypatch):

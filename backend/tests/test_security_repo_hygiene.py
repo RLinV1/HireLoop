@@ -130,3 +130,19 @@ def test_every_published_port_listens_on_this_computer_only():
     open_ports = [p for p in published if not p.startswith(("127.0.0.1:", "${WEB_BIND:-127.0.0.1}:"))]
     assert published, "no published ports found; did the Compose file's layout change?"
     assert open_ports == []
+
+
+def test_the_api_image_never_trusts_every_forwarder():
+    """uvicorn with `--forwarded-allow-ips "*"` takes the leftmost
+    X-Forwarded-For address, which the client writes itself, so any caller
+    could pick the address the per-address brakes see. The image names its
+    trusted hops in FORWARDED_ALLOW_IPS (app/client_address.py)."""
+    dockerfile = (REPO / "selfhost" / "api.Dockerfile").read_text(encoding="utf-8")
+    cmd = next(line for line in dockerfile.splitlines() if line.startswith("CMD ") and "uvicorn" in line)
+    assert "--forwarded-allow-ips" not in cmd
+    default = re.search(r"^ENV FORWARDED_ALLOW_IPS=(\S+)$", dockerfile, re.MULTILINE)
+    assert default, "the image sets no FORWARDED_ALLOW_IPS default"
+    assert "*" not in default.group(1)
+    passed = re.search(r"FORWARDED_ALLOW_IPS:\s*(\S+)", _service("api"))
+    if passed:
+        assert "*" not in passed.group(1)

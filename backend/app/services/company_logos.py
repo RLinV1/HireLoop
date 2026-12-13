@@ -34,7 +34,10 @@ Safe to call from a request:
   PNG, JPEG, GIF, WebP, ICO or SVG by their first bytes, whatever the server
   says. An SVG is served with a CSP that stops scripts.
 - **robots.txt is honoured**, as every read the scraper makes is, with the
-  same user agent (`workit_scraper.web.USER_AGENT`).
+  same user agent (`workit_scraper.web.USER_AGENT`). robots.txt itself is read
+  through the same checked, pinned connection (`_Reader.robots_txt`, handed to
+  `Robots(get=...)`), never by the scraper's urllib fetch: that resolved the
+  name again, so a rebinding domain could send it inside the network.
 
 `COMPANY_LOGOS=0` turns all of it off: no board logo page and no website is
 read, and the route answers 404 for every domain (`selfhost/NO-PHONE-HOME.md`).
@@ -52,6 +55,7 @@ import os
 import re
 import socket
 import time
+import urllib.error
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -60,6 +64,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scraper.polite import Robots
 from workit_scraper.web import USER_AGENT
+from workit_scraper.web import origin as web_origin
 
 from app.models.company_logos import Company_Logo
 from app.services.page_fetch import _public
@@ -175,48 +180,61 @@ def icon_links(page: str, base: str) -> list[str]:
 
 class _Reader:
     """GETs that check every host they reach, connect only to the address
-    checked, and honour robots.txt."""
+    checked, and honour robots.txt. robots.txt itself is read the same way
+    (`robots_txt`), never through the scraper's own urllib fetch, which would
+    resolve the name again and could be sent inside the network."""
 
-    def __init__(self, client: httpx.Client, robots: Robots) -> None:
+    def __init__(self, client: httpx.Client, robots: Robots | None = None) -> None:
         self.client = client
-        self.robots = robots
+        self.robots = robots if robots is not None else Robots(get=self.robots_txt)
         self.deadline = time.monotonic() + DEADLINE_S
         # Why the last read failed, when it failed only for now (a timeout, the
         # network, a 5xx): None when it got an answer, or a lasting refusal.
         self.trouble: str | None = None
+        # Origins whose robots.txt could not be read (a 5xx, a refused redirect,
+        # not reached): `Robots` then disallows them, a refusal that may pass.
+        self.robots_down: set[str] = set()
+
+    def _pinned(self, url: str) -> httpx.Request | None:
+        """A GET of `url` sent to the address its host was checked to resolve
+        to, or None (with `trouble` set when it may pass) when the address,
+        scheme, port or deadline rules it out."""
+        if time.monotonic() > self.deadline:
+            self.trouble = f"took longer than {DEADLINE_S:.0f}s"
+            return None
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.port not in (None, 80, 443):
+            return None
+        try:
+            address = _check_host(parts.hostname)
+        except Refused as why:
+            logger.info("Company logo: %s", why)
+            if str(why).startswith("no address"):
+                self.trouble = str(why)
+            return None
+        # To the address just checked, with the name kept for Host and TLS
+        # (as page_fetch does): a DNS answer that changes between the
+        # check and the connect (rebinding) reaches nothing.
+        return self.client.build_request(
+            "GET",
+            httpx.URL(url).copy_with(host=address),
+            headers={"host": parts.netloc.rsplit("@", 1)[-1]},
+            extensions={"sni_hostname": parts.hostname},
+        )
 
     def get(self, url: str, limit: int) -> tuple[bytes, str] | None:
         """`(body, final url)`, or None for a refusal, an error or a non-200.
         A failure that may pass sets `trouble`; any other clears it."""
         self.trouble = None
         for _ in range(MAX_REDIRECTS + 1):
-            if time.monotonic() > self.deadline:
-                self.trouble = f"took longer than {DEADLINE_S:.0f}s"
-                return None
-            parts = urlsplit(url)
-            if parts.scheme not in ("http", "https") or not parts.hostname or parts.port not in (None, 80, 443):
-                return None
-            try:
-                address = _check_host(parts.hostname)
-            except Refused as why:
-                logger.info("Company logo: %s", why)
-                if str(why).startswith("no address"):
-                    self.trouble = str(why)
+            request = self._pinned(url)
+            if request is None:
                 return None
             if not self.robots.allows(url):
                 # robots.txt says no, or could not be read: only the second passes.
-                if getattr(self.robots, "unreadable", lambda _: False)(url):
-                    self.trouble = f"robots.txt unreachable for {parts.hostname}"
+                if web_origin(url) in self.robots_down:
+                    self.trouble = f"robots.txt unreachable for {urlsplit(url).hostname}"
                 return None
-            # To the address just checked, with the name kept for Host and TLS
-            # (as page_fetch does): a DNS answer that changes between the
-            # check and the connect (rebinding) reaches nothing.
-            request = self.client.build_request(
-                "GET",
-                httpx.URL(url).copy_with(host=address),
-                headers={"host": parts.netloc.rsplit("@", 1)[-1]},
-                extensions={"sni_hostname": parts.hostname},
-            )
             try:
                 with contextlib.closing(self.client.send(request, stream=True)) as answer:
                     if answer.is_redirect and "location" in answer.headers:
@@ -224,18 +242,66 @@ class _Reader:
                         continue
                     if answer.status_code != 200:
                         if answer.status_code == 429 or answer.status_code >= 500:
-                            self.trouble = f"HTTP {answer.status_code} from {parts.hostname}"
+                            self.trouble = f"HTTP {answer.status_code} from {urlsplit(url).hostname}"
                         return None
-                    body = b""
-                    for chunk in answer.iter_bytes():
-                        body += chunk
-                        if len(body) > limit:
-                            return None
-                    return body, url
+                    return _body(answer, limit), url
+            except _TooBig:
+                return None
             except httpx.HTTPError as error:
-                self.trouble = f"{type(error).__name__} reading {parts.hostname}"
+                self.trouble = f"{type(error).__name__} reading {urlsplit(url).hostname}"
                 return None
         return None
+
+    def robots_txt(self, url: str, timeout: float = TIMEOUT_S) -> bytes:
+        """robots.txt for `Robots`, in `workit_scraper.web.get`'s shape: the
+        body, `HTTPError` for an HTTP status (a 4xx reads as no rules), `OSError`
+        when it could not be read (complete disallow). Pinned like `get`, and,
+        like `web.get`, it follows a redirect only within the origin. `timeout`
+        is the client's own (`TIMEOUT_S`); the read is inside `DEADLINE_S`."""
+        origin = web_origin(url)
+        try:
+            for _ in range(MAX_REDIRECTS + 1):
+                request = self._pinned(url)
+                if request is None:
+                    raise OSError(f"robots.txt not read from {urlsplit(url).hostname}")
+                try:
+                    with contextlib.closing(self.client.send(request, stream=True)) as answer:
+                        if answer.is_redirect and "location" in answer.headers:
+                            url = urljoin(url, answer.headers["location"])
+                            if web_origin(url) != origin:
+                                raise urllib.error.HTTPError(
+                                    url, answer.status_code, "refused cross-origin redirect", None, None
+                                )
+                            continue
+                        if not 200 <= answer.status_code < 300:
+                            raise urllib.error.HTTPError(
+                                url, answer.status_code, "robots.txt", None, None
+                            )
+                        return _body(answer, MAX_PAGE_BYTES)
+                except (_TooBig, httpx.HTTPError) as error:
+                    raise OSError(f"robots.txt not read from {urlsplit(url).hostname}") from error
+            raise OSError(f"robots.txt redirected too often at {urlsplit(url).hostname}")
+        except urllib.error.HTTPError as error:
+            if not 400 <= error.code < 500:
+                self.robots_down.add(origin)
+            raise
+        except OSError:
+            self.robots_down.add(origin)
+            raise
+
+
+class _TooBig(Exception):
+    """An answer longer than its limit."""
+
+
+def _body(answer: httpx.Response, limit: int) -> bytes:
+    """The streamed answer's body, or `_TooBig` past `limit` bytes."""
+    body = b""
+    for chunk in answer.iter_bytes():
+        body += chunk
+        if len(body) > limit:
+            raise _TooBig
+    return body
 
 
 def fetch_icon(domain: str) -> tuple[bytes, str] | None:
@@ -249,7 +315,7 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
         timeout=TIMEOUT_S,
         headers={"User-Agent": USER_AGENT, "Accept": "text/html,image/*;q=0.9,*/*;q=0.5"},
     ) as client:
-        reader = _Reader(client, Robots())
+        reader = _Reader(client)
         home = reader.get(f"https://{domain}/", MAX_PAGE_BYTES)
         trouble = reader.trouble
         if home is None:

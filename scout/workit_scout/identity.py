@@ -8,7 +8,15 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# An email is a local part (`_LOCAL`), "@" and a domain (`_DOMAIN`), as the
+# pattern `[\w.+-]+@[\w-]+(?:\.[\w-]+)+` reads it. Not searched with that
+# pattern: a search tries it from every position of a long run of word
+# characters with no "@", each try reading to the run's end, so 200,000
+# characters took minutes (audit, 2026-12-13). `_emails` finds each "@" and
+# reads the local part back from it instead, matching exactly what the
+# pattern would.
+_LOCAL = re.compile(r"[\w.+-]")
+_DOMAIN = re.compile(r"[\w-]+(?:\.[\w-]+)+")
 # A path after a host, ending before any trailing punctuation and before a
 # "<": a link never holds one, and in "<url>...</url>" it starts the tag.
 _TAIL = r"""(?:[^\s<]*[^\s<.,;:!?)\]'"])?"""
@@ -52,6 +60,30 @@ def _plain(kind: str, value: str) -> str:
     return f"[{kind}]"
 
 
+def _emails(text: str, put: Put) -> str:
+    """Every email in `text` through `put`, as `re.sub` with the pattern
+    above would replace them (leftmost first, none overlapping), in time
+    linear in the text. A local part is the run of `_LOCAL` characters
+    just before an "@", never reaching back into the last match."""
+    out: list[str] = []
+    done = 0
+    for at in (m.start() for m in re.finditer("@", text)):
+        if at < done:
+            continue
+        start = at
+        while start > done and _LOCAL.match(text, start - 1):
+            start -= 1
+        if start == at:
+            continue
+        domain = _DOMAIN.match(text, at + 1)
+        if domain is None:
+            continue
+        out += [text[done:start], put("email", text[start : domain.end()])]
+        done = domain.end()
+    out.append(text[done:])
+    return "".join(out)
+
+
 def _literal(text: str, value: str | None, kind: str, put: Put) -> str:
     if not value or not value.strip():
         return text
@@ -92,7 +124,7 @@ def _removed(
     # pattern, the name last so a name inside an email or a link cannot
     # break that match. Without `any_link`, only the profile's own links go.
     text = _literal(text, email, "email", put)
-    text = _EMAIL.sub(lambda m: put("email", m[0]), text)
+    text = _emails(text, put)
     for link in links:
         text = _profile_link(text, link or "", put)
     if any_link:

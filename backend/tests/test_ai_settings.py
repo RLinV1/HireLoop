@@ -114,6 +114,26 @@ def test_apply_swaps_only_ollama_endpoints():
     assert out[1] == HOSTED
 
 
+def test_apply_turns_the_local_models_thinking_off_unless_an_effort_is_set():
+    """Scout sends no reasoning effort unless one is set, so a hosted model
+    never gets "none" (Gemini and GPT-5 reject it); the stack's own Ollama
+    still gets "none" by default, or a CPU thinks for minutes first."""
+    was = local_models.chosen()
+    local_models.set_enabled(True)
+    try:
+        unset = Endpoint("http://ollama:11434/v1", "qwen3.5:4b", None, None)
+        own = Endpoint("http://ollama:11434/v1", "gpt-oss:20b", None, "low")
+        hosted = Endpoint("https://api.example/v1", "gpt-5-mini", "key", None)
+        local_models.set_chosen(None)
+        out = local_models.apply([unset, hosted])
+        assert out[0].reasoning_effort == local_models.OLLAMA_EFFORT == "none"
+        assert out[1] == hosted
+        assert local_models.apply([own])[0].reasoning_effort == "low"
+        assert local_models.apply([unset], "qwen3.5:9b")[0] == Endpoint("http://ollama:11434/v1", "qwen3.5:9b", None, "none")
+    finally:
+        local_models.set_chosen(was)
+
+
 def test_apply_drops_ollama_while_local_ai_is_off():
     local_models.set_enabled(False)
     assert local_models.apply([OLLAMA, HOSTED], "qwen3.5:9b") == [HOSTED]

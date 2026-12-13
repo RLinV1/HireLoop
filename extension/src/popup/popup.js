@@ -160,11 +160,11 @@ $("sign-out").addEventListener("click", async () => {
   if (reply.ok) draw(reply.data);
 });
 
+// Forget server: the service worker signs out and removes every host
+// permission the extension holds (the server's, the web app's and Auto
+// Apply's https://*/*).
 async function forget() {
-  const status = await send({ type: "status" });
-  const server = status.ok ? jfhServer.normalizeServer(status.data.apiUrl) : { ok: false };
   const reply = await send({ type: "disconnect" });
-  if (server.ok) await chrome.permissions.remove({ origins: [server.pattern] }).catch(() => {});
   if (reply.ok) draw(reply.data);
 }
 

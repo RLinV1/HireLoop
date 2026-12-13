@@ -56,9 +56,6 @@
       if (current?.port === port) clear();
     });
   });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes.email || changes.apiUrl)) clear();
-  });
 
   async function act({ id, action, arg }) {
     if (!current || current.display.id !== id) throw new Error("This form changed. Fill the page again.");
@@ -99,6 +96,13 @@
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    // A new server address or account, from the service worker (extension
+    // storage is locked to the extension's own pages). Only those pages and
+    // the worker can message a tab, and they have no tab of their own.
+    if (message?.type === "reviewReset" && sender.id === chrome.runtime.id && !sender.tab) {
+      clear();
+      return false;
+    }
     if (!trusted(sender)) return false;
     if (message.type === "getReview") {
       announce();

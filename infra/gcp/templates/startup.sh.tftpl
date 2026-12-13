@@ -97,6 +97,34 @@ cat > /etc/systemd/system/docker.service.d/hireloop-data.conf <<UNIT
 RequiresMountsFor=$DATA_MOUNT
 UNIT
 
+# --- Keep containers away from the metadata server ---------------------
+# The metadata server (169.254.169.254) hands out the VM's service account
+# token, which can read the stack's .env in Secret Manager. Only the host
+# needs it (deploy.sh), so TCP from containers to it is rejected in
+# DOCKER-USER, the chain Docker leaves to us and never changes. The host's
+# own requests are not forwarded, so they are not affected. Port 53 stays
+# open: Docker's embedded DNS asks the metadata server's resolver from inside
+# the container, and blocking it would break every lookup. The rule is put in
+# before Docker starts (ExecStartPre), so it is there before any container
+# runs, on every boot. It does nothing if Docker is switched to its nftables
+# firewall backend, which has no DOCKER-USER chain. README.md, Security.
+GUARD=/usr/local/sbin/hireloop-metadata-guard
+cat > "$GUARD" <<'SCRIPT'
+#!/bin/sh
+# Written by the HireLoop startup script (infra/gcp/templates/startup.sh.tftpl).
+# Rejects TCP from containers to the metadata server, except DNS.
+set -eu
+iptables -w -N DOCKER-USER 2>/dev/null || true
+RULE="-d 169.254.169.254/32 -p tcp ! --dport 53 -j REJECT --reject-with tcp-reset"
+# shellcheck disable=SC2086 # RULE is split into iptables arguments on purpose
+iptables -w -C DOCKER-USER $RULE 2>/dev/null || iptables -w -I DOCKER-USER 1 $RULE
+SCRIPT
+chmod 0755 "$GUARD"
+cat > /etc/systemd/system/docker.service.d/hireloop-metadata.conf <<UNIT
+[Service]
+ExecStartPre=$GUARD
+UNIT
+
 # Keep container logs from filling the disk, and keep images under
 # /var/lib/docker (on the data disk) instead of /var/lib/containerd, which
 # newer Docker releases use by default. Written once; edit it freely.
@@ -154,6 +182,9 @@ fi
 # --- Docker -------------------------------------------------------------
 systemctl daemon-reload
 systemctl enable --now docker.service
+# Docker may have started before this boot's drop-in existed (a VM made
+# before the guard, or the first install): put the rule in now too.
+"$GUARD"
 docker version --format 'docker {{.Server.Version}}'
 docker compose version
 
