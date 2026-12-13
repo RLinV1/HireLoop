@@ -184,11 +184,36 @@ def _message(address: str, notice: Notice) -> EmailMessage:
 # ---------------------------------------------------------------- SMTP
 
 
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+def _test_server() -> tuple[str, int] | None:
+    """GMAIL_SMTP_TEST_SERVER as (host, port), or None when unset. Raises
+    GmailNotConfigured for a host that isn't this machine."""
+    value = get_settings().gmail_smtp_test_server.strip()
+    if not value:
+        return None
+    host, _, port = value.rpartition(":")
+    host = host.strip("[]")
+    if host not in _LOOPBACK or not port.isdigit():
+        raise GmailNotConfigured("GMAIL_SMTP_TEST_SERVER must be a loopback host:port, such as localhost:1025.")
+    return host, int(port)
+
+
+def _connect() -> smtplib.SMTP:
+    test = _test_server()
+    if test:
+        # A local mail catcher (Mailpit) in tests: plain SMTP, never Gmail.
+        return smtplib.SMTP(test[0], test[1], timeout=SMTP_TIMEOUT)
+    return smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT, context=ssl.create_default_context())
+
+
 def _smtp_send(address: str, app_password: str, msg: EmailMessage | None) -> None:
     """Logs in to Gmail's SMTP over TLS; sends `msg` when given. Blocking:
-    callers run it through asyncio.to_thread."""
+    callers run it through asyncio.to_thread. With GMAIL_SMTP_TEST_SERVER set
+    (tests), the same login and send go to that local server instead."""
     try:
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT, context=ssl.create_default_context()) as smtp:
+        with _connect() as smtp:
             smtp.login(address, app_password)
             if msg is not None:
                 smtp.send_message(msg)
