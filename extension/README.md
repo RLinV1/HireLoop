@@ -274,7 +274,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local`, which they
   can read, holds only the server address, your email and the auto-track
-  setting. **Sign out** ends the
+  setting. A new server address is checked as a HireLoop API before it is
+  saved or sent a password, and an account that isn't an applicant's is
+  signed straight back out. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
   removes the host permission.
 - A saved job-site password goes only to the page of the site it belongs

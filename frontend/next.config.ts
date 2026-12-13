@@ -3,7 +3,24 @@ import type { NextConfig } from "next";
 import { PRICING_LIVE } from "./src/app/(landing)/pricing/live";
 import { ICON_WEIGHTS } from "./src/components/icon-weights";
 
+// Browser protections on every page (docs/security-audit.md, findings 2 and
+// 3). `SAMEORIGIN`, not `DENY`: the app frames its own pages (the resume
+// preview's blob frame, /dev/app-host). /app-session sets its own, stricter
+// headers (src/app/app-session/hand-over.ts), so it is left out here rather
+// than sent two different X-Frame-Options. HSTS belongs on the TLS proxy
+// (infra/*/host/Caddyfile), not here: a plain-http self-host would be pinned.
+const SECURITY_HEADERS = [
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/((?!app-session(?:/|$)).*)", headers: SECURITY_HEADERS }];
+  },
   // Phosphor's glyphs keep only the weights the app draws (KAN-801): each
   // shipped all six, in the browser's bundle and copied into every route's
   // server chunk that draws it, and the Worker's size is its cold start

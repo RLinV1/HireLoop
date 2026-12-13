@@ -143,7 +143,10 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   allowance let SuccessFactors pass 25 of 938, or none, as whole.
 - **Providers disagree about types.** Lever sends `createdAt` as an int in some
   records and a string in others. Normalise dates through `_iso()`. A time with
-  no zone is UTC.
+  no zone is UTC. A timestamp out of range is no date, never a failed board.
+- **A broken answer is a board to try next run, never a crashed cycle.** The
+  logo step treats an answer that isn't the JSON it expects, and a dropped
+  connection, as unreachable.
 - **A location that is only a work model is not a place.** Greenhouse has no
   work-model field, and some companies name every location "In-Office".
   `Job.places` takes the city from the posting page's `offices`. Two cards that

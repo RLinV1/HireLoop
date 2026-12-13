@@ -257,6 +257,9 @@ class Settings(BaseSettings):
     # batch tabs at a time, stays far below; a scraper pulling the table over and over doesn't.
     rules_token_daily_cap: int = 400
     rules_fetch_daily_cap: int = 400
+    # Notice emails the extension asks for (routers/gmail.py): about one per application, so a
+    # stolen extension token can't make the applicant's own Gmail send without end.
+    gmail_notice_daily_cap: int = 100
 
     # HireLoop Auto Apply's Model route (KAN-723, routers/apply_app.py): each student's model use a
     # day (UTC) in tokens, the Usage cap the app shows, and calls a minute, which keep one student

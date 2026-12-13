@@ -178,6 +178,13 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   Set `maxAge` in that helper's `setAll` path, never through
   `createServerClient`'s `cookieOptions`: @supabase/ssr 0.12 overwrites it.
   httpOnly holds only while no `createBrowserClient()` exists.
+- **Every page sends the baseline security headers** (`next.config.ts`
+  `headers()`): no framing by other sites, `nosniff`, a strict referrer
+  policy, and no `X-Powered-By`. `/app-session` keeps its own stricter
+  headers, so the rule leaves it out. HSTS is the edge's job (Caddy).
+  `src/lib/security-config.test.ts` checks them.
+- **A route handler builds redirects from `routeOrigin(request)`**, never
+  `request.url`, which behind a proxy is the container's address.
 - **`src/proxy.ts` refreshes the session** on every request that renders
   session-dependent content. Server Components cannot write cookies, so
   without it sessions die with the hour-long access token. It is a

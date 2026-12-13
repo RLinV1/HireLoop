@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import html
+import http.client
 import json
 import re
 import urllib.error
@@ -307,7 +308,7 @@ def check_addresses(boards: list[tuple[str, str, str]]) -> dict[str, str | None]
         for url in (f"https://www.{domain}/", f"https://{domain}/"):
             try:
                 heading = title(url)
-            except OSError:  # DNS, refused, timeout
+            except (OSError, http.client.HTTPException):  # DNS, refused, timeout, a broken answer
                 unreachable += 1
                 continue
             if heading is not None:
@@ -452,8 +453,14 @@ def fetch(
                 jobs = read(GREENHOUSE_JOBS.format(token), timeout=30)[0]
                 if jobs is None or (not jobs and logo is None):
                     return None
-                listed = json.loads(jobs)["jobs"] if jobs else []
-                contents = (job.get("content") or "" for job in listed)
+                # A 200 that isn't the jobs JSON (a maintenance page) leaves this
+                # board for the next run, as a failed read does, instead of
+                # failing the whole batch.
+                try:
+                    listed = json.loads(jobs)["jobs"] if jobs else []
+                    contents = [job.get("content") or "" for job in listed]
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    return None
                 link = GREENHOUSE_LOGO_LINK.search(page)
                 text = " ".join([link.group(1) if link else "", *contents, text])
             elif ats == "lever":
@@ -461,11 +468,15 @@ def fetch(
                 if jobs is None or (not jobs and logo is None):
                     return None
                 parts = [text]
-                for job in json.loads(jobs) if jobs else []:
-                    # Its lists hold the bullets, an "About us" among them.
-                    parts += [job.get("description", ""), job.get("additional", "")]
-                    parts += [item.get("content", "") for item in job.get("lists", [])]
-                text = " ".join(parts)
+                # As Greenhouse's above: a page that isn't the jobs JSON waits.
+                try:
+                    for job in json.loads(jobs) if jobs else []:
+                        # Its lists hold the bullets, an "About us" among them.
+                        parts += [job.get("description", ""), job.get("additional", "")]
+                        parts += [item.get("content", "") for item in job.get("lists", [])]
+                    text = " ".join(parts)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    return None
             site = stated_site(text, *names)
             if logo is None and site:
                 logo = favicon(site)

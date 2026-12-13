@@ -165,7 +165,9 @@ strict mode takes) and checks the reply with `Schema.model_validate_json`.
 - `LLM.stream` moves to the next endpoint only when one is rate-limited, still
   erroring after its tries, or unreachable **before it has sent any text**. Once
   text reached the user a retry would repeat it, so a failure mid-reply ends the
-  reply with an `error` event.
+  reply with an `error` event. That includes an error the endpoint sends inside
+  the stream (the SDK raises `APIError`), and a structured reply with no
+  choices is an invalid reply, not a crash.
 - **A request too large for one endpoint moves down the chain too**: a 413, or a
   400 whose code or message says the context length is exceeded
   (`_too_large`). If the last endpoint refused it, the call raises

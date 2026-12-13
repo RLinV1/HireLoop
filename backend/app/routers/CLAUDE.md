@@ -40,7 +40,10 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   checks the daily cap with `app/services/usage.py` and is listed in
   `tests/test_model_sizes.py` (`../../CLAUDE.md`, "The model layer").
 - **The extension's writes have daily caps** (`app/services/daily_caps.py`);
-  a write past one answers 429.
+  a write past one answers 429. A route that sends something outside the stack
+  for the extension takes one too: `POST /gmail/notify` stops at
+  `GMAIL_NOTICE_DAILY_CAP` (100) and answers `{"sent": false}`, like its other
+  quiet refusals.
 
 ## Password reveals (`site_accounts.py`)
 

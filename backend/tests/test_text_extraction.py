@@ -135,3 +135,35 @@ def test_plain_mode_joins_a_word_split_at_a_kerning_pair():
     assert "Peer Tutor" in text
     assert "Wind Turbine Blade Study" in text
     assert "T utor" not in text
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    import zipfile
+    from io import BytesIO
+
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in entries.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
+_WORD_TYPES = b'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+
+
+def test_a_word_file_that_unpacks_too_big_is_refused(monkeypatch):
+    """A zip bomb (docs/security-audit.md, finding 6): a small upload whose
+    parts unpack past the limit is neither accepted nor read."""
+    from app.services import text_extraction
+
+    monkeypatch.setattr(text_extraction, "MAX_UNPACKED", 1024 * 1024)
+    bomb = _zip({"[Content_Types].xml": _WORD_TYPES, "word/document.xml": b"\0" * (2 * 1024 * 1024)})
+    assert len(bomb) < 64 * 1024
+    assert text_extraction.is_docx(bomb) is False
+    assert text_extraction.extract_docx_text(bomb) is None
+
+
+def test_a_word_file_under_the_limit_is_still_a_word_file():
+    from app.services import text_extraction
+
+    assert text_extraction.is_docx(_zip({"[Content_Types].xml": _WORD_TYPES, "word/document.xml": b"<w/>"}))

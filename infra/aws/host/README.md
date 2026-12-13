@@ -84,6 +84,7 @@ public URLs in it. For example:
 
 ```sh
 aws ssm put-parameter --name /hireloop/selfhost-env --type SecureString \
+  --tier Intelligent-Tiering \
   --value file://selfhost/.env --overwrite
 ```
 

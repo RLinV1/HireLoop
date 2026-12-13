@@ -321,16 +321,27 @@ def test_a_structured_call_sends_no_identity_data():
     assert fake.prompts == [[{"role": "user", "content": "[name] at [email]"}]]
 
 
-def mocked(sent: list, finish_reason: str = "stop") -> LLM:
+def mocked(
+    sent: list, finish_reason: str = "stop", *, no_choices: bool = False, stream_error_after: list | None = None
+) -> LLM:
     """A real LLM whose one endpoint is a fake HTTP server: it records each
     request body in `sent` and ends each structured reply with
-    `finish_reason`."""
+    `finish_reason`. `no_choices` answers a structured call with none;
+    `stream_error_after` streams those pieces, then an `error` event."""
 
     def answer(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         sent.append(body)
         content = '{"title": "T", "bullets": []}'
         if body.get("stream"):
+            if stream_error_after is not None:
+                text = "".join(
+                    f"data: {json.dumps({'choices': [{'index': 0, 'delta': {'content': piece}}]})}\n\n"
+                    for piece in stream_error_after
+                ) + f"data: {json.dumps({'error': {'message': 'model failed to load'}})}\n\n"
+                return httpx.Response(
+                    200, text=text, headers={"content-type": "text/event-stream"}
+                )
             chunk = {"choices": [{"index": 0, "delta": {"content": "hi"}}]}
             text = f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n"
             return httpx.Response(
@@ -347,7 +358,7 @@ def mocked(sent: list, finish_reason: str = "stop") -> LLM:
                 "object": "chat.completion",
                 "created": 0,
                 "model": "m",
-                "choices": [choice],
+                "choices": [] if no_choices else [choice],
                 "usage": usage,
             },
         )
@@ -393,6 +404,24 @@ def test_a_reply_cap_is_sent_and_a_reply_stopped_at_it_is_cut_off():
             )
         )
     assert sent[0]["max_tokens"] == 500
+
+
+def test_an_error_event_mid_reply_ends_with_an_error_event():
+    # Ollama sends an `error` event inside the stream; the reply once just
+    # stopped, with nothing in the panel to say why (audit, 2026-12-13).
+    events = collect(mocked([], stream_error_after=["Half a"]), "hello")
+    assert reply(events) == "Half a"
+    assert events[-1] == ErrorEvent(message=llm_module.CUT_OFF)
+
+
+def test_an_error_event_before_any_text_is_an_error_event():
+    events = collect(mocked([], stream_error_after=[]), "hello")
+    assert events == [ErrorEvent(message=llm_module.OFFLINE)]
+
+
+def test_a_reply_with_no_choices_is_an_invalid_reply():
+    with pytest.raises(llm_module.InvalidReply):
+        ask_json(mocked([], no_choices=True))
 
 
 # --- a schema as data (the Model route, KAN-723) ----------------------------------
