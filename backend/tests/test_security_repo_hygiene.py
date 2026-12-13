@@ -51,7 +51,7 @@ def _tracked() -> list[str]:
 def _service(name: str) -> str:
     """One service's block of the Compose file, as text."""
     text = COMPOSE.read_text(encoding="utf-8")
-    match = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|^[a-z])", text, re.M | re.S)
+    match = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|^[a-z])", text, re.MULTILINE | re.DOTALL)
     assert match, f"no {name} service in {COMPOSE}"
     return match.group(1)
 
@@ -125,7 +125,7 @@ def test_every_published_port_listens_on_this_computer_only():
     """The API, the database, Supabase's gateway and Mailpit publish on
     127.0.0.1. The web app's address is WEB_BIND, 127.0.0.1 unless the
     self-hoster opens it on purpose."""
-    ports = re.findall(r"^\s+- \"?([^\s\"]+:\d+)\"?\s*$", COMPOSE.read_text(encoding="utf-8"), re.M)
+    ports = re.findall(r"^\s+- \"?([^\s\"]+:\d+)\"?\s*$", COMPOSE.read_text(encoding="utf-8"), re.MULTILINE)
     published = [p for p in ports if re.search(r":\d+$", p) and p.count(":") >= 1]
     open_ports = [p for p in published if not p.startswith(("127.0.0.1:", "${WEB_BIND:-127.0.0.1}:"))]
     assert published, "no published ports found; did the Compose file's layout change?"

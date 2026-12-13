@@ -21,8 +21,8 @@ first:
    link (`backend/app/services/added_logos.py:71`,
    `backend/app/queries/applications.py:319`). Only GET, only ports 80 and
    443, and only an answer that looks like an image is kept, so it is mostly
-   blind. `services/page_fetch.py` already pins the checked address; reuse
-   that. New test: `test_security_ssrf.py`, an xfail finding.
+   blind. Fixed by #104 (2026-12-12): requests now go to the checked address.
+   `test_security_ssrf.py` checks it.
 2. **Medium. The web app sends no anti-framing header.** `frontend/next.config.ts`
    has no `headers()`, so any site can frame HireLoop's pages (clickjacking on
    the Password Manager, Delete account, Connect Claude). Only `/app-session`
@@ -124,14 +124,14 @@ URI but `http://localhost|127.0.0.1:<port>/callback`. Status: should pass
 ### SSRF in company logos (Medium, finding)
 
 Gap: redirects into the network, ports, schemes, IPv4-mapped addresses and
-icon links to private hosts were untested, and the connection is not pinned.
+icon links to private hosts were untested, and the connection was not pinned
+(fixed by #104).
 Where: `backend/app/services/company_logos.py:83`, `:151`, `:184`.
 
 New test: `backend/tests/test_security_ssrf.py`, with httpx's MockTransport
-and a stand-in DNS. Status: the checks should pass;
-`test_the_request_goes_to_the_address_that_was_checked` is
-`xfail(strict=True)`, the rebinding finding. Needs the backend venv; not run
-here.
+and a stand-in DNS. Status: all pass. `test_the_request_goes_to_the_address_that_was_checked`
+was the rebinding finding, an `xfail(strict=True)` until #104 pinned the
+connection; it is now a plain test.
 
 ### Resume rendering (Low, finding)
 

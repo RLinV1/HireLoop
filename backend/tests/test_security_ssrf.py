@@ -62,7 +62,7 @@ def _reader(handler) -> company_logos._Reader:
 
 def _redirect(to: str):
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "acme.example":
+        if request.headers["host"] == "acme.example":
             return httpx.Response(302, headers={"location": to})
         raise AssertionError(f"the reader reached {request.url}")
 
@@ -127,10 +127,10 @@ def test_an_icon_link_into_the_network_is_never_read(monkeypatch):
     )
 
     def handler(request):
-        seen.append(request.url.host)
-        if request.url.host == "acme.example" and request.url.path == "/":
+        seen.append(request.headers["host"])
+        if request.headers["host"] == "acme.example" and request.url.path == "/":
             return httpx.Response(200, text=page)
-        if request.url.host == "cdn.acme.example":
+        if request.headers["host"] == "cdn.acme.example":
             return httpx.Response(200, content=PNG)
         return httpx.Response(404)
 
@@ -153,17 +153,12 @@ def test_only_a_plain_public_domain_is_read(domain, monkeypatch):
     assert company_logos.fetch_icon(domain) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="security gap: company_logos checks a host's addresses, then lets httpx resolve it again "
-    "(DNS rebinding); page_fetch.py connects to the checked address instead",
-)
 def test_the_request_goes_to_the_address_that_was_checked():
-    """services/page_fetch.py pins the connection to the address it checked,
-    with the name kept for TLS and Host. company_logos does not: a domain
-    whose DNS answers a public address for the check and 127.0.0.1 a moment
-    later is read from inside the stack. Fix: connect to the checked address
-    (page_fetch's `_checked`), then flip this test to a plain pass."""
+    """The connection goes to the address `_check_host` checked, with the
+    name kept for TLS and Host, so a domain whose DNS answers a public address
+    for the check and 127.0.0.1 a moment later still reaches only the checked
+    address (DNS rebinding). The mock sees the pinned address in the URL and
+    the name in Host."""
     hosts = []
 
     def handler(request):

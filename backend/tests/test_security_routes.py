@@ -87,15 +87,44 @@ def _calls(route: APIRoute) -> set:
     return found
 
 
+def _flat() -> list:
+    """Every route the app serves, with included routers opened up. Since
+    FastAPI 0.141 an included router stays one entry in `app.routes`; its
+    routes, with the prefix and the router's dependencies applied, come from
+    `effective_route_contexts()`."""
+    flat = []
+    for route in app.routes:
+        contexts = getattr(route, "effective_route_contexts", None)
+        flat.extend(contexts() if contexts else [route])
+    return flat
+
+
+def _is_api(route) -> bool:
+    """An APIRoute, or an included router's route built from one."""
+    return isinstance(route, APIRoute) or isinstance(getattr(route, "original_route", None), APIRoute)
+
+
 def _routes() -> list[tuple[str, str, APIRoute]]:
     return sorted(
-        ((method, route.path, route) for route in app.routes if isinstance(route, APIRoute) for method in route.methods),
+        ((method, route.path, route) for route in _flat() if _is_api(route) for method in route.methods),
         key=lambda r: (r[1], r[0]),
     )
 
 
 ROUTES = _routes()
-PROTECTED = [(m, p, r) for m, p, r in ROUTES if (m, p) not in PUBLIC and not (_calls(r) & OPTIONAL)]
+
+
+def test_the_route_list_is_not_empty():
+    """If FastAPI changes how it keeps routes again, every check below would
+    pass on an empty list."""
+    assert len(ROUTES) > 100
+def _optional_only(route) -> bool:
+    """Reads a token when one is sent, and never requires one."""
+    calls = _calls(route)
+    return bool(calls & OPTIONAL) and not calls & SIGNED_IN
+
+
+PROTECTED = [(m, p, r) for m, p, r in ROUTES if (m, p) not in PUBLIC and not _optional_only(r)]
 
 
 def test_every_route_needs_an_account_unless_it_is_public_on_purpose():
@@ -117,7 +146,7 @@ def test_a_token_read_when_sent_never_authorizes_a_write():
     writes = [
         f"{method} {path}"
         for method, path, route in ROUTES
-        if _calls(route) & OPTIONAL and method != "GET"
+        if _optional_only(route) and method != "GET"
     ]
     assert writes == []
 
@@ -154,7 +183,7 @@ def test_only_the_connector_and_the_docs_are_served_outside_fastapi_routes():
     """The MCP SDK's routes (/mcp and its OAuth endpoints) check their own
     tokens (tests/test_connector.py). Anything else outside an APIRoute would
     skip every check above."""
-    others = {route.path for route in app.routes if not isinstance(route, APIRoute)}
+    others = {route.path for route in _flat() if not _is_api(route)}
     connector = {route.path for route in CONNECTOR_ROUTES}
     docs = {app.openapi_url, app.docs_url, app.redoc_url, app.swagger_ui_oauth2_redirect_url}
     assert others - connector - docs == set()
