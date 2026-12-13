@@ -275,6 +275,7 @@ export function JobViewHeader({
           <MatchRail
             score={match.score}
             highlights={match.highlights}
+            heading="Why it fits"
             // The panel's padding is the tile's margin. In the split
             // view's pane too (2026-11-10): the list card's small tile
             // has no reasons, and the open job read as unscored.
