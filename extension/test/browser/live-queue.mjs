@@ -14,6 +14,7 @@
 // Needs ffmpeg. Writes OUT/queue.mp4, OUT/<n>-<board>.mp4 and OUT/all.mp4.
 import { testCopy, launch, fillAndReview, extensionDir } from "./harness.mjs";
 import { screencast } from "./screencast.mjs";
+import { resumePdf } from "./stack.mjs";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +29,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const API_PORT = 18785;
 const WEB_PORT = 18787;
 const WEB = `http://localhost:${WEB_PORT}`;
-const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+const PDF = resumePdf(["Sam Seeker", "sam@example.com | 631-555-0100 | Stony Brook, NY", "linkedin.com/in/sam | github.com/sam", "", "Experience", "Software Intern, Acme (2025 - present): built a billing service in Python and PostgreSQL", "Tutor, Library (2023 - 2024)", "", "Education", "Stony Brook University, B.S. Computer Science, expected May 2027, GPA 3.8", "", "Skills: Python, PostgreSQL, TypeScript, Docker"]);
 const APPLICANT = sampleData().applicant_id;
 const FIT = /software|engineer|developer|intern|new grad|backend|full.?stack/i;
 
@@ -59,6 +60,25 @@ async function ashby(org) {
   const j = choose(listed);
   return { board: "ashby", title: j.title, company: org, form_url: j.applyUrl || `${j.jobUrl}/application` };
 }
+async function smartrecruiters(company) {
+  const { content } = await getJson(`https://api.smartrecruiters.com/v1/companies/${company}/postings?limit=50`);
+  if (!content?.length) throw new Error("no jobs");
+  const j = choose(content.map((x) => ({ ...x, title: x.name })));
+  const uuid = j.uuid || j.id;
+  return { board: "smartrecruiters", title: j.title, company: j.company?.name || company, form_url: `https://jobs.smartrecruiters.com/oneclick-ui/company/${company}/publication/${uuid}?dcr_ci=${company}` };
+}
+async function workday(site) {
+  const [host, tenant, board] = site.split("|");
+  const r = await fetch(`https://${host}/wday/cxs/${tenant}/${board}/jobs`, {
+    method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: "software engineer" }), signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw new Error(`${r.status}`);
+  const { jobPostings } = await r.json();
+  if (!jobPostings?.length) throw new Error("no jobs");
+  const j = choose(jobPostings);
+  return { board: "workday", title: j.title, company: tenant, form_url: `https://${host}/en-US/${board}${j.externalPath}/apply` };
+}
 async function first(fn, names) {
   for (const n of names) {
     try {
@@ -74,7 +94,8 @@ const picked = [
   await first(greenhouse, ["discord", "figma", "robinhood", "dropbox", "gitlab", "airbnb"]),
   await first(lever, ["palantir", "spotify", "plaid", "mistral", "zoox"]),
   await first(ashby, ["ramp", "notion", "linear", "openai", "vercel"]),
-  await first(greenhouse, ["cloudflare", "datadog", "duolingo", "reddit", "coinbase"]),
+  await first(smartrecruiters, ["Visa", "BoschGroup", "ServiceNow", "Ubisoft2", "experian"]),
+  await first(workday, ["nvidia.wd5.myworkdayjobs.com|nvidia|NVIDIAExternalCareerSite", "salesforce.wd12.myworkdayjobs.com|salesforce|External_Career_Site", "adobe.wd5.myworkdayjobs.com|adobe|external_experienced"]),
 ].filter(Boolean).filter((j) => !process.env.BOARDS || process.env.BOARDS.split(",").includes(j.board));
 // NO_RESUME=1: the applicant has no resume, so no file is attached (to see
 // whether a job site's own resume handling changes the other fields).
@@ -85,6 +106,7 @@ const byId = new Map(JOBS.map((j) => [j.id, j]));
 for (const j of JOBS) console.log(`# job ${j.n}: ${j.board} | ${j.company} | ${j.title} | ${j.form_url}`);
 
 const seen = [];
+const drafts = [];
 const json = (res, code, body) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
 const application = (j) => ({ job_id: j.id, stage: j.stage, job: { id: j.id, title: j.title, company: j.company, apply_url: j.apply_url, form_url: j.form_url } });
 
@@ -95,6 +117,13 @@ const api = http.createServer((req, res) => {
     const auth = req.headers.authorization || "";
     seen.push({ method: req.method, url: req.url, body });
     const data = sampleData();
+    // The answers a real applicant saves on My Profile > Application answers.
+    Object.assign(data.answers, {
+      languages: ["English", "Mandarin"], how_heard: "LinkedIn", willing_to_relocate: "yes", onsite_ok: "yes",
+      work_authorization_status: "us_citizen", citizenship_countries: ["United States"], security_clearance: "none",
+      transgender: "declined", sexual_orientation: "declined", accept_posted_pay: "yes", x_url: null,
+      location_preferences: ["New York, NY", "San Francisco, CA"], relatives_at: [], non_compete: "no", pending_offers: [],
+    });
     if (NO_RESUME) data.resume = null;
     const url = new URL(req.url, "http://x");
     if (url.pathname === "/autofill/config") return json(res, 200, { service: "workit-autofill", version: 1, web_url: WEB, sign_in: ["password"] });
@@ -106,12 +135,26 @@ const api = http.createServer((req, res) => {
     if (auth !== "Bearer access-1") return json(res, 401, { detail: "Not authenticated." });
     if (url.pathname === "/autofill/me") return json(res, 200, data);
     if (NO_RESUME && url.pathname.startsWith("/autofill/resumes")) return json(res, 200, { resumes: [], picked: null, job_posting_id: null });
-    if (url.pathname === `/autofill/resumes/uploaded/${data.resume.id}/file`) { res.writeHead(200, { "Content-Type": "application/pdf" }); return res.end(PDF); }
+    if (data.resume && url.pathname === `/autofill/resumes/uploaded/${data.resume.id}/file`) { res.writeHead(200, { "Content-Type": "application/pdf" }); return res.end(PDF); }
     if (url.pathname === "/autofill/resumes") {
       const starred = { kind: "uploaded", id: data.resume.id, name: data.resume.filename, starred: true, tailored_here: false, view_url: `${WEB}/resumes/uploaded/${data.resume.id}` };
       return json(res, 200, { resumes: [starred], picked: starred, job_posting_id: null });
     }
     if (url.pathname === "/site-accounts/sign-in") return json(res, 200, []);
+    if (url.pathname === "/site-accounts/for-page") return json(res, 404, { detail: "No account is made in this test run." });
+    // A stand-in model: each written question gets its own placeholder answer, numbered, so the video shows each one matched.
+    if (url.pathname === "/autofill/ai") return json(res, 200, { writer: "local", local: true, claude: false, drafts_left: 99 });
+    if (url.pathname === "/autofill/draft" && req.method === "POST") {
+      const { question } = JSON.parse(body);
+      drafts.push(question);
+      const short = String(question).replace(/\s+/g, " ").trim().slice(0, 70);
+      return json(res, 200, { answer: `[Test answer ${drafts.length}] HireLoop test answer for: "${short}"`, missing: [], placeholders: [], uses_left: 99 });
+    }
+    if (url.pathname === "/autofill/ats-score" && req.method === "POST") {
+      const sent = JSON.parse(body);
+      return json(res, 200, { score: 71, resume_kind: "uploaded", resume_id: data.resume?.id || null, resume_name: data.resume?.filename || null, job_posting_id: null, job_title: sent.title,
+        checks: [], keywords_from: "rules", refined: false, refine_note: null, keywords: [{ keyword: "Python", kind: "required", found: true }, { keyword: "SQL", kind: "required", found: true }] });
+    }
     const base = `/applicants/${APPLICANT}`;
     if (url.pathname === `${base}/gmail/notify` && req.method === "POST") return json(res, 200, { sent: false });
     if (url.pathname === `${base}/applications/next` && req.method === "GET") {
@@ -174,7 +217,7 @@ await new Promise((r) => api.listen(API_PORT, "127.0.0.1", r));
 await new Promise((r) => web.listen(WEB_PORT, "localhost", r));
 
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*", "https://*/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work, { video: true });
+const { context, worker, extensionId } = await launch(copy, work, { video: true, autoDraft: true });
 
 function isGraphqlRead(req) {
   if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
@@ -183,10 +226,30 @@ function isGraphqlRead(req) {
   } catch { return false; }
 }
 const blocked = [];
+const uploads = [];
+// A file upload to storage (Greenhouse puts the resume in S3 the moment it is
+// picked) is answered here as if it worked and never leaves the browser; the
+// run records how big it was and whether it held the resume PDF's bytes.
+const STORAGE = /\.(amazonaws\.com|storage\.googleapis\.com|blob\.core\.windows\.net)(\/|$)/;
 await context.route("**/*", (route) => {
   const req = route.request();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
   if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method()) && !isGraphqlRead(req)) {
+    const host = new URL(req.url()).host;
+    if (STORAGE.test(host) && ["POST", "PUT"].includes(req.method())) {
+      const raw = req.postDataBuffer() || Buffer.alloc(0);
+      const pdfAt = raw.indexOf(PDF.subarray(0, 200));
+      const text = raw.toString("latin1");
+      const key = (/name="key"\r\n\r\n([^\r]+)/.exec(text) || [])[1] || "resume.pdf";
+      const status = (/name="success_action_status"\r\n\r\n(\d+)/.exec(text) || [])[1];
+      uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: pdfAt >= 0 && raw.includes(PDF), key });
+      blocked.push(`${req.method()} ${req.url().slice(0, 100)} (upload caught here, ${raw.length} bytes, resume PDF inside: ${raw.includes(PDF)})`);
+      if (status === "201") {
+        return route.fulfill({ status: 201, contentType: "application/xml",
+          body: `<?xml version="1.0" encoding="UTF-8"?><PostResponse><Location>https://${host}/${key}</Location><Bucket>test</Bucket><Key>${key}</Key><ETag>"0"</ETag></PostResponse>` });
+      }
+      return route.fulfill({ status: req.method() === "PUT" ? 200 : 204, body: "" });
+    }
     blocked.push(`${req.method()} ${req.url().slice(0, 140)}`);
     return route.abort();
   }
@@ -203,13 +266,21 @@ async function until(fn, ms, what) {
   }
 }
 const clips = [];
+const results = [];
 /** Every visible field: [type, label, value]. */
 function dump(page) {
   return page.$$eval("input, textarea, select", (els) => els
     .filter((el) => el.type !== "hidden" && (el.offsetParent || el.type === "file"))
     .map((el) => {
-      const label = (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute("aria-label") || el.name || el.id;
-      const value = el.type === "file" ? [...el.files].map((f) => f.name).join(",") : el.type === "checkbox" || el.type === "radio" ? (el.checked ? "checked" : "") : el.value;
+      const labelledBy = el.getAttribute("aria-labelledby");
+      const byId = labelledBy && labelledBy.split(/\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ");
+      const label = (el.labels && el.labels[0] && el.labels[0].textContent) || byId || el.getAttribute("aria-label") || el.closest("fieldset")?.querySelector("legend")?.textContent || el.name || el.id;
+      let value = el.type === "file" ? [...el.files].map((f) => `${f.name} (${f.size} bytes)`).join(",") : el.type === "checkbox" || el.type === "radio" ? (el.checked ? `checked: ${el.closest("label")?.textContent?.trim() || el.value}` : "") : el.value;
+      // A react-select (Greenhouse) keeps its choice beside the input, not in it.
+      if (!value && el.getAttribute("role") === "combobox") {
+        const shown = el.closest("[class*=control]")?.querySelector("[class*=single-value],[class*=multi-value]");
+        if (shown) value = `selected: ${shown.parentElement.textContent.trim()}`;
+      }
       return [`${el.tagName.toLowerCase()}:${el.type || ""}#${el.id || ""}`, String(label).replace(/\s+/g, " ").trim().slice(0, 50), String(value).slice(0, 40)];
     })).catch(() => []);
 }
@@ -287,7 +358,7 @@ try {
     await popup.locator(`.review[data-tab="${tabId}"]`).first().scrollIntoViewIfNeeded().catch(() => {});
     // Scroll to the first filled field, then down through the form.
     await page.evaluate(() => {
-      const f = [...document.querySelectorAll("input, textarea, select")].find((el) => el.type !== "hidden" && el.offsetParent && el.value);
+      const f = [...document.querySelectorAll("input, textarea, select")].find((el) => !["hidden", "file", "search"].includes(el.type) && el.offsetParent && el.getBoundingClientRect().width > 80);
       if (f) f.scrollIntoView({ block: "center" });
     }).catch(() => {});
     await page.waitForTimeout(2000);
@@ -307,7 +378,14 @@ try {
         "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "16", out]);
       clips.push(caption(out, `${j.company} on ${j.board[0].toUpperCase()}${j.board.slice(1)}: filled by the HireLoop extension, Submit not pressed`));
     }
+    const files = await page.$$eval("input[type=file]", async (els) => Promise.all(els.filter((el) => el.files.length).map(async (el) => {
+      const f = el.files[0];
+      const head = new TextDecoder("latin1").decode((await f.arrayBuffer()).slice(0, 8));
+      return { id: el.id || el.name, name: f.name, size: f.size, head };
+    }))).catch(() => []);
+    for (const f of files) console.log(`# job ${j.n} file on the form: ${f.name} ${f.size} bytes, starts "${f.head.replace(/\n/g, "\\n")}" (the resume is ${PDF.length} bytes)`);
     const fields = await dump(page);
+    results.push({ ...j, fields, files });
     console.log(`# job ${j.n} ${j.board} ${j.company} "${j.title}": ${fields.filter(([, , v]) => v).length} of ${fields.length} fields hold a value`);
     for (const [t, l, v] of fields) console.log(`    ${v ? "+" : "-"} ${t} | ${l} = ${v}`);
     const panel = await popup.$eval(`.review[data-tab="${tabId}"][data-frame="0"] #jfh-panel-host`, (h) => (h.shadowRoot.querySelector(".panel") || h.shadowRoot).textContent.replace(/\s+/g, " ").trim()).catch((e) => `(no panel: ${e.message.split("\n")[0]})`);
@@ -319,6 +397,9 @@ try {
   for (const b of blocked) console.log(`  ${b}`);
   const submits = seen.filter((s) => s.url.endsWith("/finish") && JSON.parse(s.body || "{}").outcome === "submitted");
   console.log(`# submitted finishes reported: ${submits.length}`);
+  console.log(`# uploads caught in the browser: ${JSON.stringify(uploads)}`);
+  console.log(`# written questions drafted: ${drafts.length}`);
+  fs.writeFileSync(`${OUT}/fields.json`, JSON.stringify({ results, uploads, drafts, blocked }, null, 2));
   await context.close();
   api.close();
   web.close();
