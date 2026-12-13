@@ -68,7 +68,7 @@ function sampleData() {
 }
 
 // The service worker, run in a sandbox with a fake chrome and a mocked fetch.
-function worker(fetchImpl, { local = {} } = {}) {
+function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
   const store = { local: { apiUrl: "http://localhost:8000", ...local }, session: { accessToken: "tok", expiresAt: Date.now() / 1000 + 3600 } };
   const area = (o) => ({
     get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in o).map((k) => [k, o[k]])),
@@ -79,12 +79,19 @@ function worker(fetchImpl, { local = {} } = {}) {
   const sandbox = {
     chrome: {
       storage: { local: area(store.local), session: area(store.session) },
-      runtime: { id: "me", getURL: () => "chrome-extension://me/", onMessage: { addListener: (f) => { handler = f; } } },
+      runtime: {
+        id: "me", getURL: () => "chrome-extension://me/", getManifest: () => ({ version: "0.0.0" }),
+        onMessage: { addListener: (f) => { handler = f; } }, onStartup: { addListener() {} }, onInstalled: { addListener() {} },
+      },
+      windows: { update: async () => ({}) },
       commands: { onCommand: { addListener() {} } },
       permissions: { contains: async () => true },
       scripting: {},
-      tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} } },
-      action: { onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {} },
+      tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} }, ...(chromeExtra.tabs || {}) },
+      action: {
+        onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {},
+        getUserSettings: async () => ({ isOnToolbar: true }),
+      },
     },
     indexedDB: { open: () => {
       const req = {};
@@ -105,8 +112,8 @@ function worker(fetchImpl, { local = {} } = {}) {
   const ctx = vm.createContext(sandbox);
   ctx.globalThis = ctx;
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
-  return (message, tab = 1, url = "https://jobs.example.test/apply") =>
-    new Promise((resolve) => handler(message, { id: "me", url, tab: { id: tab } }, resolve).valueOf());
+  return (message, tab = 1, url = "https://jobs.example.test/apply", extra = {}) =>
+    new Promise((resolve) => handler(message, { id: "me", url, tab: { id: tab, windowId: 7 }, ...extra }, resolve).valueOf());
 }
 
 module.exports = { load, sampleData, worker };

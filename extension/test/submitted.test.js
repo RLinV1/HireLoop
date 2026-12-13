@@ -114,13 +114,16 @@ test("by default only a person's own (trusted) click counts", () => {
 });
 
 // The service worker's half: one tracked application per submit.
-const { worker } = require("./helpers.js");
+const { worker, sampleData } = require("./helpers.js");
 
 function recording() {
   const seen = [];
   const fetchImpl = async (url, init) => {
     seen.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
-    const body = url.endsWith("/jobs/added-by-link") ? { job_id: "11111111-2222-3333-4444-555555555555", stage: "saved" } : { applied_at: "2026-12-12T00:00:00Z", sent_resume_id: null };
+    const body = url.endsWith("/jobs/added-by-link") ? { job_id: "11111111-2222-3333-4444-555555555555", stage: "saved" }
+      : url.includes("/autofill/me") ? sampleData()
+        : url.endsWith("/gmail/notify") ? { sent: true }
+          : { applied_at: "2026-12-12T00:00:00Z", sent_resume_id: null };
     return { ok: true, status: 200, json: async () => body, headers: new Map() };
   };
   return { seen, fetchImpl };
@@ -137,12 +140,16 @@ test("service worker: the applicant's submit, once confirmed, is tracked as Appl
   assert.deepEqual(seen.map((c) => c.url), [
     "http://localhost:8000/jobs/added-by-link",
     "http://localhost:8000/jobs/11111111-2222-3333-4444-555555555555/applied",
+    "http://localhost:8000/autofill/me",
+    // The applicant's Gmail notice (sent only if they connected Gmail and left it on).
+    "http://localhost:8000/applicants/00000000-0000-4000-8000-000000000001/gmail/notify",
   ]);
   assert.deepEqual(seen[0].body, { url: "https://jobs.example.test/apply", company: "Initech", title: "Backend Intern", track_only: true });
   assert.equal(seen[1].method, "POST");
+  assert.deepEqual(seen[3].body, { kind: "submitted", title: "Backend Intern", company: "Initech", link: "https://jobs.example.test/apply" });
   // A second sign of the same submit tracks nothing more.
   assert.equal((await send({ type: "submitConfirmed", job })).data, false);
-  assert.equal(seen.length, 2);
+  assert.equal(seen.length, 4);
 });
 
 test("service worker: with auto-track turned off, nothing is sent", async () => {
@@ -152,4 +159,13 @@ test("service worker: with auto-track turned off, nothing is sent", async () => 
   await send({ type: "submitAttempt", job });
   assert.equal((await send({ type: "submitConfirmed", job })).data, false);
   assert.equal(seen.length, 0);
+});
+
+test("service worker: a notice that fails never undoes the tracking", async () => {
+  const { seen, fetchImpl } = recording();
+  const send = worker(async (url, init) => (url.endsWith("/gmail/notify") ? { ok: false, status: 503, json: async () => ({ detail: "Gmail is not set up" }), headers: new Map() } : fetchImpl(url, init)));
+  const job = { company: "Initech", title: "Backend Intern" };
+  await send({ type: "submitAttempt", job });
+  assert.equal((await send({ type: "submitConfirmed", job })).data, true);
+  assert.equal(seen.length, 3);
 });

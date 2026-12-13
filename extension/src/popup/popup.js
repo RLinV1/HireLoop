@@ -71,8 +71,43 @@ function draw(status) {
       ai.hidden = true;
     }
     show("ready");
+    drawAutoApply();
   }
 }
+
+// Auto Apply: the queue's tabs open job sites the applicant never clicked
+// on, so it needs Chrome's permission for every https site, asked here in a
+// click, together with the web app's address (src/queue.js).
+async function drawAutoApply() {
+  const reply = await send({ type: "autoApply" });
+  if (!reply.ok) return;
+  const s = reply.data;
+  const on = s.jobSites && s.webApp;
+  $("auto-apply-allow").hidden = on || !s.webPattern;
+  $("auto-apply-state").textContent = !s.webPattern
+    ? "Your server didn't say where its web app is, so Auto Apply can't start from it."
+    : on
+      ? "On. Start it from the Auto Apply page: queued jobs open in tabs here, filled for you to check and submit."
+      : "Allow HireLoop to fill the job sites your queue opens. You still check and submit each application yourself.";
+  const link = $("auto-apply-link");
+  link.hidden = !on || !s.autoApplyUrl;
+  if (s.autoApplyUrl) link.href = s.autoApplyUrl;
+  $("auto-apply-allow").dataset.web = s.webPattern || "";
+}
+
+$("auto-apply-allow").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  busy(button, async () => {
+    // Asked here, in the click: Chrome only shows the prompt for a user gesture.
+    const origins = ["https://*/*", button.dataset.web].filter(Boolean);
+    const granted = await chrome.permissions.request({ origins });
+    if (!granted) return say("Auto Apply needs to fill the job sites in your queue.", true);
+    const reply = await send({ type: "autoApplyAllowed" });
+    if (!reply.ok) return say(reply.error, true);
+    say("Auto Apply is on. Reload the Auto Apply page if it is open.");
+    drawAutoApply();
+  });
+});
 
 async function refresh() {
   const reply = await send({ type: "status" });

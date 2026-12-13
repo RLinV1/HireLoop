@@ -365,6 +365,19 @@
         return "Tracked. You'll find it on your applications board.";
       },
     });
+    // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
+    // this count. Outside a queue tab the service worker ignores it.
+    ask({ type: "queueFill", counts: fillCounts(results, account) });
+  }
+
+  /** What one fill left for the applicant: required fields, written questions, an account form. */
+  function fillCounts(results, account) {
+    return {
+      total: results.length + (account ? account.results.length : 0),
+      needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
+      questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
+      account: Boolean(account),
+    };
   }
 
   run();

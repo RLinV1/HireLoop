@@ -1,0 +1,52 @@
+name: Extension in Chromium
+
+# The extension loaded unpacked in a real Chromium (extension/test/browser):
+# test:queue drives Auto Apply end to end against a stand-in API, fixture
+# job pages and the web app's own client code; test:browser fills the
+# fixture forms. Branded Google Chrome no longer loads unpacked extensions,
+# so the job installs Playwright's Chromium. Nothing here reaches a real
+# job site: the pages and the API are local.
+
+on:
+  pull_request:
+    paths:
+      - "extension/**"
+      - "frontend/src/lib/autofill-extension.ts"
+      - ".github/workflows/extension-browser.yml"
+  push:
+    branches: [main]
+    paths:
+      - "extension/**"
+      - "frontend/src/lib/autofill-extension.ts"
+      - ".github/workflows/extension-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    name: Extension (Chromium end to end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROME_PATH=$(node -e 'console.log(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Auto Apply queue, bridge and notices
+        run: npm run test:queue
+      - name: Fills on the fixture forms
+        run: npm run test:browser
