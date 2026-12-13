@@ -283,10 +283,19 @@ await context.route("**/*", (route) => {
     // Ashby asks its server where to upload the file, then uploads it there.
     // Answered here with a storage address this run catches, so the file
     // never reaches Ashby and the page still shows it attached.
+    // Ashby's page may only talk to its own site, so the test upload address
+    // is on that site; the file is caught here and answered as stored.
+    if (/ashbyhq\.com$/.test(host) && new URL(req.url()).pathname === "/__hireloop_test_upload") {
+      const raw = req.postDataBuffer() || Buffer.alloc(0);
+      uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: raw.includes(PDF), key: "ashby-test-upload", at: Date.now() });
+      console.log(`# ${new Date().toISOString().slice(11, 23)} upload to ${host} caught`);
+      blocked.push(`${req.method()} ${req.url().slice(0, 100)} (upload caught here, ${raw.length} bytes, resume PDF inside: ${raw.includes(PDF)})`);
+      return route.fulfill({ status: 204, body: "" });
+    }
     if (/ashbyhq\.com$/.test(host) && /ApiCreateFileUploadHandle/.test(req.url())) {
       blocked.push(`${req.method()} ${req.url().slice(0, 100)} (answered here with a test upload address)`);
       return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": req.headers().origin || "*", "access-control-allow-credentials": "true" },
-        body: JSON.stringify({ data: { fileUploadHandle: { handle: "hireloop-test-handle", url: "https://hireloop-test-uploads.s3.amazonaws.com/", fields: { key: "hireloop-test/Sam_Seeker_Resume.pdf" }, __typename: "FileUploadHandle" } } }) });
+        body: JSON.stringify({ data: { fileUploadHandle: { handle: "hireloop-test-handle", url: `${new URL(req.url()).origin}/__hireloop_test_upload`, fields: { key: "hireloop-test/Sam_Seeker_Resume.pdf" }, __typename: "FileUploadHandle" } } }) });
     }
     // Cloudflare's own browser check posts what the browser is like, not the
     // application; refusing it leaves Lever's location search answering
@@ -307,7 +316,7 @@ context.on("response", async (r) => {
   if (!/\.js(\?|$)/.test(r.url()) || !/greenhouse|ashby/.test(r.url())) return;
   try {
     const t = await r.text();
-    for (const [needle, file] of [["geocode-earth", "gh-location.js.txt"], ["createFileUploadHandle", "ashby-upload.js.txt"], ["fileUploadHandle", "ashby-upload.js.txt"]]) {
+    for (const [needle, file] of [["geocode", "gh-location.js.txt"], ["layers=", "gh-location.js.txt"], ["candidate-location", "gh-location.js.txt"], ["createFileUploadHandle", "ashby-upload.js.txt"], ["fileUploadHandle", "ashby-upload.js.txt"]]) {
       let at = t.indexOf(needle);
       let n = 0;
       while (at >= 0 && n < 4) {
@@ -592,6 +601,22 @@ try {
     const panel = await popup.$eval(`.review[data-tab="${tabId}"][data-frame="0"] #jfh-panel-host`, (h) => (h.shadowRoot.querySelector(".panel") || h.shadowRoot).textContent.replace(/\s+/g, " ").trim()).catch((e) => `(no panel: ${e.message.split("\n")[0]})`);
     console.log(`# panel ${j.n}: ${panel.slice(0, 2500)}`);
     await page.screenshot({ path: `${OUT}/${j.n}-${j.board}.png`, fullPage: true }).catch(() => {});
+    // After the video and the dump: does Greenhouse's city list show places
+    // when a person types one key at a time?
+    if (tracing && j.board === "greenhouse") {
+      try {
+        const city = page.locator("#candidate-location");
+        await city.click({ timeout: 3000 });
+        await page.keyboard.press("Control+A");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("Stony Brook", { delay: 120 });
+        await page.waitForTimeout(2500);
+        const shown = await page.$$eval("#react-select-candidate-location-listbox [role=option]", (els) => els.map((e) => e.textContent.trim())).catch(() => []);
+        const menu = await page.$eval("#react-select-candidate-location-listbox", (e) => e.outerHTML.slice(0, 600)).catch(() => "(no menu)");
+        console.log(`# city typed key by key: ${shown.length} options ${JSON.stringify(shown)} menu ${menu}`);
+        await page.keyboard.press("Escape");
+      } catch (e) { console.log(`# city typed key by key failed: ${e.message.split("\n")[0]}`); }
+    }
   }
 } finally {
   console.log(`# blocked outgoing requests to job sites: ${blocked.length}`);
