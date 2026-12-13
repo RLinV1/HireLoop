@@ -298,6 +298,9 @@ services:
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}
       SCOUT_MODEL: ${SCOUT_MODEL:-qwen3.5:4b}
       SCOUT_API_KEY: ${SCOUT_API_KEY:-}
+      # The live site only: no Local AI; answers come from the user's own
+      # Claude or ChatGPT (MCP) or their own API key (docs/ai-models.md).
+      HIRELOOP_HOSTED: ${HIRELOOP_HOSTED:-false}
       SCOUT_REASONING_EFFORT: ${SCOUT_REASONING_EFFORT:-none}
       SCOUT_ENDPOINTS: ${SCOUT_ENDPOINTS:-[]}
       SCOUT_ENDPOINTS_LARGE: ${SCOUT_ENDPOINTS_LARGE:-[]}

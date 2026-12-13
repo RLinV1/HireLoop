@@ -13,10 +13,23 @@ Ollama until a user turns it on.
 `ai_preferences` is per applicant: whether their written answers and cover
 letters go to the local model or to their own Claude through the MCP server
 (docs/claude-mcp.md). The extension reads it to pick its default.
+
+`ai_keys` is per applicant: their own Anthropic or OpenAI API key, sealed
+(services/ai_keys.py), which drafts the extension's written answers on their
+own account when saved. One key per applicant; `hint` is its last four
+characters, the only part ever shown again.
 '''
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, SmallInteger, String, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    LargeBinary,
+    SmallInteger,
+    String,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import BaseModel
@@ -49,4 +62,20 @@ class AI_Preference(BaseModel):
 
     __table_args__ = (
         CheckConstraint("writer IN ('local', 'claude')", name="ai_preferences_writer_check"),
+    )
+
+
+class AI_Key(BaseModel):
+    __tablename__ = "ai_keys"
+    applicant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("applicant_profiles.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider: Mapped[str] = mapped_column(String(10))
+    # AES-GCM: nonce + ciphertext + tag, under a key derived from
+    # SITE_ACCOUNTS_KEY. Never read back to a browser.
+    sealed: Mapped[bytes] = mapped_column(LargeBinary)
+    hint: Mapped[str] = mapped_column(String(4))
+
+    __table_args__ = (
+        CheckConstraint("provider IN ('anthropic', 'openai')", name="ai_keys_provider_check"),
     )

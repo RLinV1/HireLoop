@@ -166,6 +166,16 @@ class Settings(BaseSettings):
     # with the database. Unset: the site-account routes answer 503.
     site_accounts_key: str | None = None
 
+    # The live, shared HireLoop site (not a self-hosted stack): no Local AI.
+    # The extension's written answers come from the applicant's own Claude
+    # or ChatGPT through the MCP server, or from their own API key when they
+    # add one (docs/ai-models.md). Self-hosted stacks leave it off.
+    hireloop_hosted: bool = False
+    # The models an applicant's own API key drafts written answers with
+    # (services/ai_keys.py). The applicant's account pays for each answer.
+    ai_key_anthropic_model: str = "claude-opus-5-5"
+    ai_key_openai_model: str = "gpt-5-mini"
+
     # The connector (KAN-377, app/connector/): where this API and the webapp
     # are reached from outside. The API's is the OAuth issuer and the MCP
     # server's address Claude is given (<api>/mcp); the webapp's has the

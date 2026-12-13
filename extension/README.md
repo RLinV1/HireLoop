@@ -11,8 +11,9 @@ You stay in charge of every application.
   does not answer stays blank and is listed under **Needs you**. It never
   guesses.
 - Written questions ("Why do you want to work here?") get a **drafted answer**
-  from your saved experience. When your AI model is running (Local AI on
-  your server, or your own Claude through the MCP server), each answer is
+  from your saved experience. When your AI model is running (your own API
+  key, Local AI on your server, or your own Claude through the MCP server),
+  each answer is
   drafted on its own and typed into its box, if the box is still empty, for
   you to read and edit. With no model running, or with **Draft written
   answers with my AI model** turned off, press **Draft answer** and insert it
@@ -110,8 +111,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      insert. Set it up once under **Connect Claude** in the side panel
      (`docs/claude-mcp.md`).
      **Auto-draft**: once the panel opens, it asks your server which model
-     can write (`GET /autofill/ai`). It uses the writer you chose in
-     Settings > AI Models when that one can answer, else the other one.
+     can write (`GET /autofill/ai`). With your own API key saved in
+     Settings > AI Models, every question is drafted with it, with no daily
+     limit (billed to your Anthropic or OpenAI account). Otherwise it uses
+     the writer you chose there when that one can answer, else the other one.
      With the local model, each question is drafted in turn (one daily
      draft each) and typed into its empty box, marked "check". With Claude,
      the questions go to your Claude as if you pressed Ask Claude, and each
@@ -281,7 +284,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   question is drafted (you press **Draft answer**, or auto-draft does it
   when your model is running): the question and the page text go to your server, which
   passes them to the model it is set up with, after the server removes
-  identity details. **Track this application**, and auto-track after you
+  identity details. With your own API key, that model is Anthropic's or
+  OpenAI's, under your account. **Track this application**, and auto-track after you
   submit, send the form's address, company and title to your server.
   Auto-track reads the page's text in your browser only, to see if it says
   the application went in.

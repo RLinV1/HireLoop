@@ -120,7 +120,9 @@ outside Docker: from `backend/`, set `HIRELOOP_TOKEN` (export it from a
 ## Other MCP clients
 
 Any client that speaks Streamable HTTP can use `<API>/mcp` with the header
-`Authorization: Bearer <token>`. A client that only starts local commands
+`Authorization: Bearer <token>`. On the live site this is how ChatGPT would
+connect (a custom connector with the server URL and the token); that path is
+not yet tested, and ChatGPT may ask for OAuth instead. A client that only starts local commands
 can use the stdio bridge above.
 
 ## Settings (API)

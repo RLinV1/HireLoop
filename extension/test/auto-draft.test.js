@@ -53,6 +53,48 @@ test("pickWriter: the chosen writer first, else the other one that can answer", 
   assert.equal(panel.pickWriter(null), null);
 });
 
+test("pickWriter: the applicant's own API key comes first, with no daily limit", () => {
+  assert.equal(panel.pickWriter({ ...READY, api_key: "anthropic" }), "key");
+  assert.equal(panel.pickWriter({ ...READY, writer: "claude", claude: true, api_key: "openai" }), "key");
+  assert.equal(panel.pickWriter({ ...READY, drafts_left: 0, api_key: "openai" }), "key", "the daily limit is the site's, not the key's");
+  assert.equal(panel.pickWriter({ off: true, api_key: "anthropic" }), null, "the setting off still wins");
+  // The live site runs no model: Claude or ChatGPT over MCP, or nothing.
+  const live = { writer: "local", local: false, claude: false, drafts_left: 20, hosted: true };
+  assert.equal(panel.pickWriter(live), null);
+  assert.equal(panel.pickWriter({ ...live, claude: true }), "claude");
+});
+
+test("with an API key saved, every written question is drafted on it", async () => {
+  const { doc, results } = await form();
+  let drafts = 0;
+  const { view: v, inserted } = view(results, {
+    onAiStatus: async () => ({ writer: "claude", local: false, claude: true, drafts_left: 0, api_key: "anthropic", hosted: true }),
+    onDraft: async () => { drafts += 1; return { answer: "I want to build payments at Initech.", missing: [], placeholders: [], uses_left: 0 }; },
+    onAskClaude: async () => { throw new Error("Claude is not asked when a key is saved"); },
+    onClaudeAnswers: async () => ({ answers: {}, done: false }),
+    onCancelClaude: async () => {},
+  });
+  const shadow = panel.render(doc, v);
+  await tick();
+  assert.equal(drafts, 1);
+  assert.deepEqual(inserted, [["q_why", "I want to build payments at Initech."]]);
+  assert.match(shadow.textContent, /Your Anthropic API key drafted 1 answer and put 1 in the form/);
+  panel.remove(doc);
+});
+
+test("on the live site with nothing connected, the panel points to Claude, ChatGPT or an API key", async () => {
+  const { doc, results } = await form();
+  let drafts = 0;
+  const shadow = panel.render(doc, view(results, {
+    onDraft: async () => { drafts += 1; return {}; },
+    onAiStatus: async () => ({ writer: "local", local: false, claude: false, drafts_left: 20, hosted: true }),
+  }).view);
+  await tick();
+  assert.match(shadow.textContent, /Connect Claude or ChatGPT to HireLoop, or add your own API key/);
+  assert.equal(drafts, 0);
+  panel.remove(doc);
+});
+
 test("with a local model running, each written question is drafted and put in its empty box", async () => {
   const { doc, results } = await form();
   let drafts = 0;
