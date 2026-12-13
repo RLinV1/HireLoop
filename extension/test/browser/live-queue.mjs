@@ -350,6 +350,34 @@ try {
     const right = await screencast(context, popup, `${work}/s${j.n}-frames`, { t0: left.t0, maxWidth: 840 });
     await page.waitForTimeout(1500);
     const tabId = await worker.evaluate(async (u) => (await chrome.tabs.query({ url: u }))[0]?.id, page.url());
+    // TRACE=greenhouse,...: log the page's own requests and every change to
+    // the contact boxes, to see what empties them after the fill.
+    const tracing = (process.env.TRACE || "").split(",").includes(j.board);
+    const t0 = Date.now();
+    const netLog = [];
+    const onReq = (r) => {
+      const u = r.url();
+      if (/^(data|blob|chrome-extension):|localhost|\.(js|css|png|svg|woff2?|ico|jpg|gif)(\?|$)/.test(u) || /datadog|google-analytics|hcaptcha|recaptcha/.test(u)) return;
+      netLog.push(`${Date.now() - t0}ms ${r.method()} ${u.slice(0, 160)}`);
+    };
+    const onRes = (r) => {
+      const u = r.url();
+      if (!/greenhouse|grnhse|lever|ashby/.test(u) || /\.(js|css|png|svg|woff2?)(\?|$)/.test(u)) return;
+      netLog.push(`${Date.now() - t0}ms <- ${r.status()} ${u.slice(0, 120)}`);
+    };
+    if (tracing) {
+      page.on("request", onReq);
+      page.on("response", onRes);
+      await page.evaluate((start) => {
+        window.__hlTrace = [];
+        let last = "";
+        setInterval(() => {
+          const boxes = [...document.querySelectorAll("#first_name, #last_name, #email")];
+          const now = boxes.map((b) => `${b.id}=${JSON.stringify(b.value)}${b._valueTracker ? `/react=${JSON.stringify(b._valueTracker.getValue())}` : ""}`).join(" ");
+          if (now !== last) { window.__hlTrace.push(`${Date.now() - start}ms ${now}`); last = now; }
+        }, 100);
+      }, t0).catch((e) => console.log(`# trace inject: ${e.message}`));
+    }
     try {
       await fillAndReview(worker, popup, tabId);
     } catch (e) {
@@ -388,6 +416,14 @@ try {
     results.push({ ...j, fields, files });
     console.log(`# job ${j.n} ${j.board} ${j.company} "${j.title}": ${fields.filter(([, , v]) => v).length} of ${fields.length} fields hold a value`);
     for (const [t, l, v] of fields) console.log(`    ${v ? "+" : "-"} ${t} | ${l} = ${v}`);
+    if (tracing) {
+      page.off("request", onReq);
+      page.off("response", onRes);
+      console.log(`# trace ${j.n} contact boxes:`);
+      for (const line of await page.evaluate(() => window.__hlTrace || []).catch(() => [])) console.log(`    ${line}`);
+      console.log(`# trace ${j.n} requests:`);
+      for (const line of netLog) console.log(`    ${line}`);
+    }
     const panel = await popup.$eval(`.review[data-tab="${tabId}"][data-frame="0"] #jfh-panel-host`, (h) => (h.shadowRoot.querySelector(".panel") || h.shadowRoot).textContent.replace(/\s+/g, " ").trim()).catch((e) => `(no panel: ${e.message.split("\n")[0]})`);
     console.log(`# panel ${j.n}: ${panel.slice(0, 2500)}`);
     await page.screenshot({ path: `${OUT}/${j.n}-${j.board}.png`, fullPage: true }).catch(() => {});
