@@ -66,7 +66,7 @@ function fakeIndexedDB() {
 }
 
 /** background.js in a sandbox: its message listener and everything it touched. */
-function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
+function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}, session = null } = {}) {
   const listeners = {};
   const event = (name) => ({ addListener: (fn) => { listeners[name] = fn; } });
   const fetches = [];
@@ -75,7 +75,7 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
     runtime: { id: ID, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
     storage: {
       local: area({ apiUrl, email: "sam@example.com" }),
-      session: area({ accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
+      session: area(session || { accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
     },
     permissions: { contains: async () => permitted },
     tabs: { onRemoved: event("removed"), onUpdated: event("updated") },
@@ -90,10 +90,12 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
     commands: { onCommand: event("command") },
   };
   async function fetch(url, init = {}) {
-    fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined });
+    const { apiUrl: savedApiUrl } = await chrome.storage.local.get("apiUrl");
+    fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined, savedApiUrl });
     const { pathname } = new URL(url);
     const body = pathname in answers ? answers[pathname] : {};
-    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    const status = statuses[pathname] || 200;
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   }
   let context;
   const importScripts = (...names) => {
@@ -104,7 +106,7 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
     setTimeout, clearTimeout, URL, URLSearchParams, btoa, console,
   });
   vm.runInContext(BACKGROUND, context, { filename: "background.js" });
-  return { listener: listeners.message, fetches, injected };
+  return { listener: listeners.message, fetches, injected, chrome };
 }
 
 /** One message, as Chrome delivers it; resolves with the answer, or {dropped} when the worker never answers. */
@@ -266,4 +268,47 @@ test("the manifest exposes nothing to pages and updates only from the store", ()
   for (const p of [...m.permissions, ...m.optional_host_permissions]) {
     assert.doesNotMatch(p, /^(<all_urls>|tabs|cookies|webRequest|webRequestBlocking|debugger|nativeMessaging|history|downloads|management|proxy|declarativeNetRequest.*)$/, p);
   }
+});
+
+test("a new server address is checked before anything else is sent to it", async () => {
+  const NEW = "https://new.example";
+  const w = worker({ answers: { "/autofill/config": { service: "workit-autofill", web_url: "https://web.new.example" } } });
+  const answer = await send(w, { type: "connect", apiUrl: NEW }, POPUP);
+  assert.equal(answer.ok, true, answer.error);
+  // Only the unauthenticated check went to the new address, and the old
+  // session was dropped before the address was saved.
+  assert.deepEqual(w.fetches.map((f) => f.url), [`${NEW}/autofill/config`]);
+  assert.equal(w.fetches[0].init.headers.Authorization, undefined);
+  // While the check runs, other calls still go to the old address.
+  assert.equal(w.fetches[0].savedApiUrl, SERVER);
+  const { apiUrl } = await w.chrome.storage.local.get("apiUrl");
+  assert.equal(apiUrl, NEW);
+  const { accessToken } = await w.chrome.storage.session.get("accessToken");
+  assert.equal(accessToken, undefined);
+});
+
+test("an address that isn't a HireLoop API is never saved", async () => {
+  const w = worker({ answers: { "/autofill/config": { service: "something-else" } } });
+  const answer = await send(w, { type: "connect", apiUrl: "https://other.example" }, POPUP);
+  assert.equal(answer.ok, false);
+  const { apiUrl } = await w.chrome.storage.local.get("apiUrl");
+  assert.equal(apiUrl, SERVER);
+  const { accessToken } = await w.chrome.storage.session.get("accessToken");
+  assert.equal(accessToken, "access-1");
+});
+
+test("signing in with an account that isn't an applicant's leaves the extension signed out", async () => {
+  const w = worker({
+    session: {},
+    answers: {
+      "/autofill/session": { access_token: "a", refresh_token: "r", expires_at: Date.now() / 1000 + 3600 },
+      "/autofill/me": { detail: "This account can't use the form helper." },
+    },
+    statuses: { "/autofill/me": 403 },
+  });
+  const answer = await send(w, { type: "signIn", email: "co@example.com", password: "pw" }, POPUP);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.status, 403);
+  const after = await send(w, { type: "status" }, POPUP);
+  assert.equal(after.data.signedIn, false);
 });

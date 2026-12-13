@@ -1066,3 +1066,18 @@ class TestProviderRecords:
         for ats, provider in providers.PROVIDERS.items():
             assert provider.subdomains or not provider.case_blind, ats
         assert polite.FOLD_CASE == ("myworkdayjobs.com",)
+
+
+@pytest.mark.parametrize("value", [10**20, 1e300, float("nan"), float("inf"), "9" * 30])
+def test_a_timestamp_out_of_range_is_no_date_not_a_failed_board(value) -> None:
+    # One bad record once failed the whole board read with an OSError (audit, 2026-12-13).
+    from workit_scraper.providers.fetch import _iso
+
+    assert _iso(value) is None
+
+
+def test_an_ordinary_timestamp_still_reads() -> None:
+    from workit_scraper.providers.fetch import _iso
+
+    assert _iso(1_700_000_000_000) == "2023-11-14T22:13:20+00:00"
+    assert _iso("2026-05-29") == "2026-05-29T00:00:00+00:00"

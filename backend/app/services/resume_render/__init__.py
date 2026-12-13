@@ -69,7 +69,12 @@ _SPECIAL = {
     ">": r"\textgreater{}",
     "|": r"\textbar{}",
 }
-_TABLE = str.maketrans({**_SPECIAL, "\n": " ", "\r": " "})
+# Every C0 control character and DEL (docs/security-audit.md, finding 4): TeX
+# makes a form feed (^^L) an active \par, which ends a command's argument
+# early, and DEL is an invalid character, so either broke the compile. PDF
+# text extraction puts a form feed between pages.
+_CONTROLS = [chr(c) for c in (*range(0x20), 0x7F)]
+_TABLE = str.maketrans({**_SPECIAL, **dict.fromkeys(_CONTROLS, " ")})
 
 # Position markers (KAN-209, research/KAN-181-pdf-click-targets). A body
 # starts with MARKS, defined after \begin{document} so Jake's preamble stays
@@ -607,13 +612,32 @@ def escape(text: str) -> str:
 # In a link target hyperref turns \textasciitilde{} into "~{}", which breaks
 # the link; \string~ is the plain character. The other escapes ("\_", "\%",
 # "\#") already reach the PDF as the bare character.
-_URL_TABLE = str.maketrans({**_SPECIAL, "~": r"\string~", "^": r"\string^", "\n": "", "\r": ""})
+_URL_TABLE = str.maketrans({**_SPECIAL, **dict.fromkeys(_CONTROLS, ""), "~": r"\string~", "^": r"\string^"})
 
 
 def escape_url(url: str) -> str:
     '''A URL as an \\href target that links to exactly that URL. Never
     the printed text: that goes through escape().'''
     return url.translate(_URL_TABLE)
+
+
+# A scheme at the start of a link ("javascript:"), but not a host and port
+# ("localhost:3000"), and not a dotted host ("github.com/x" has no scheme).
+_SCHEME_RE = re.compile(r"([A-Za-z][A-Za-z0-9+-]*):(?!\d)")
+_LINK_SCHEMES = frozenset({"http", "https", "mailto"})
+
+
+def linkable(url: str) -> bool:
+    '''Whether a free-text link may become an \\href (docs/security-audit.md,
+    finding 5). A bank entry's link is never checked on the way in (the
+    editor and resume import both store it as typed), so a "javascript:"
+    or "file:" link stays printed text, never clickable in the PDF. A link
+    with no scheme stays clickable, as before. Control characters and spaces
+    are dropped first, as escape_url drops them, so "java\\tscript:" is
+    caught too.'''
+    cleaned = "".join(ch for ch in url if ch not in _CONTROLS and ch != " ")
+    m = _SCHEME_RE.match(cleaned)
+    return m is None or m.group(1).lower() in _LINK_SCHEMES
 
 
 def _leading(size: float) -> float:

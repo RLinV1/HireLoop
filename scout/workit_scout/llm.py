@@ -16,7 +16,13 @@ from dataclasses import dataclass
 from typing import Any, TypeVar
 
 from jsonschema import Draft202012Validator
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
+from openai import (
+    APIConnectionError,
+    APIError,
+    APIStatusError,
+    AsyncOpenAI,
+    RateLimitError,
+)
 from pydantic import BaseModel, ValidationError
 from referencing import Registry
 
@@ -275,7 +281,11 @@ class LLM:
                         started = True
                         yield delta
                     return
-                except (APIConnectionError, APIStatusError) as exc:
+                # APIError too: an `error` event the provider sends inside the
+                # stream (Ollama, when a model fails to load) is neither a
+                # status nor a connection error, and once escaped this loop the
+                # reply just stopped, with no error event for the panel.
+                except APIError as exc:
                     # Before any text only: once some has reached the user,
                     # asking again would send it twice.
                     if not started and await self._paused(endpoint, exc, tries):
@@ -465,6 +475,11 @@ class LLM:
             **_effort(endpoint),
             **limit,
         )
+        if not response.choices:
+            # Some providers answer no choices at all (a content filter): an
+            # empty reply, which the caller's check turns into InvalidReply
+            # rather than an IndexError and a 500.
+            return "", _spent(response.usage)
         choice = response.choices[0]
         if choice.finish_reason == "length":
             _log_failure(endpoint, ReplyCutOff(TOO_LONG))

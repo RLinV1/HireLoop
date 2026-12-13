@@ -40,6 +40,8 @@ class Capped(StrEnum):
     APPLY_REPORT = "apply_report"
     # What an application HireLoop Auto Apply filled sent (W11, routers/sent_applications.py).
     SENT_APPLICATION = "sent_application"
+    # A notice email the extension asks for (routers/gmail.py, POST .../gmail/notify).
+    GMAIL_NOTICE = "gmail_notice"
 
 
 _OPENED = "You've opened a lot of applications today. Try again tomorrow."
@@ -56,6 +58,8 @@ REFUSALS = {
     Capped.APPLY_REPORT: "You've sent a lot of reports today. Try again tomorrow.",
     # Never shown: the app keeps the write and sends it after the reset (apply.workit.CapReached).
     Capped.SENT_APPLICATION: "HireLoop kept what your applications sent today. Try again tomorrow.",
+    # Never shown: /gmail/notify answers sent false instead of a 429.
+    Capped.GMAIL_NOTICE: "You've sent a lot of notice emails today. Try again tomorrow.",
 }
 
 

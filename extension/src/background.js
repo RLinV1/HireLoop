@@ -114,8 +114,10 @@ function detailOf(body, fallback) {
   return fallback;
 }
 
-async function raw(path, { method = "GET", body, token, accept = "json" } = {}) {
-  const base = await serverBase();
+// `base` is only for `connect`, which checks a new address (already allowed by
+// the user) before it is saved; every other call uses the saved one.
+async function raw(path, { method = "GET", body, token, accept = "json", base: checked } = {}) {
+  const base = checked || (await serverBase());
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -682,21 +684,21 @@ async function handle(message, sender) {
       if (!(await chrome.permissions.contains({ origins: [s.pattern] }))) {
         throw new ApiError("Allow the extension to reach that address to continue.", 0);
       }
+      // Check the new address before saving it, and drop the old session
+      // before any call can use it: until then the saved address stays the
+      // one the tokens belong to, so no token reaches an unchecked server.
       const previous = (await settings()).apiUrl;
-      await local.set({ apiUrl: s.base });
       let config;
       try {
-        config = await raw("/autofill/config");
+        config = await raw("/autofill/config", { base: s.base });
       } catch (err) {
-        await local.set({ apiUrl: previous || "" });
         throw new ApiError(`That address didn't answer like a HireLoop API: ${err.message}`, 0);
       }
       if (!config || config.service !== "workit-autofill") {
-        await local.set({ apiUrl: previous || "" });
         throw new ApiError("That address isn't a HireLoop API with the form helper routes.", 0);
       }
       if (previous && previous !== s.base) await clearSession();
-      await local.set({ webUrl: config.web_url || "" });
+      await local.set({ apiUrl: s.base, webUrl: config.web_url || "" });
       await ensureBridge().catch(() => false);
       return status();
     }
@@ -704,7 +706,14 @@ async function handle(message, sender) {
       const s = await raw("/autofill/session", { method: "POST", body: { email: message.email, password: message.password } });
       await storeSession(s);
       await session.remove(["bundle", "bundleAt"]);
-      await bundle({ fresh: true }); // checks the account is an applicant's
+      try {
+        await bundle({ fresh: true }); // checks the account is an applicant's
+      } catch (err) {
+        // A company or admin account answers 403: don't stay signed in with
+        // tokens every fill would be refused with.
+        if (err.status === 403) await signOut();
+        throw err;
+      }
       return status();
     }
     case "signOut":
@@ -898,7 +907,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Open directly in the user gesture. Clicking the icon on a new tab grants
 // activeTab there even when the window's side panel is already open.
 chrome.action.onClicked.addListener((tab) => {
-  chrome.sidePanel.open({ windowId: tab.windowId });
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {

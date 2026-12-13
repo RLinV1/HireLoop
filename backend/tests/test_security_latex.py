@@ -15,7 +15,7 @@ import re
 
 import pytest
 
-from app.services.resume_render import escape, escape_url
+from app.services.resume_render import escape, escape_url, linkable
 
 # The only TeX escape() and escape_url() write. Each one prints a character.
 TEXT_ESCAPES = (
@@ -103,14 +103,31 @@ def test_braces_stay_balanced(payload):
         assert depth == 0, out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="security gap (low): escape() turns only CR and LF into spaces; form feed (LaTeX's \\par), "
-    "vertical tab, DEL and other control characters pass through and can break the compile",
-)
-@pytest.mark.parametrize("control", ["\f", "\v", "\x7f", "\x00", "\x1b"])
+@pytest.mark.parametrize("control", ["\f", "\v", "\x7f", "\x00", "\x1b", "\t"])
 def test_control_characters_do_not_reach_tex(control):
     """LaTeX makes ^^L (form feed) an active \\par, so one ends a command's
     argument early, as a blank line does; DEL is an invalid character. PDF
     text extraction can put a form feed between pages."""
     assert control not in escape(f"Built the API{control}and shipped it")
+    assert control not in escape_url(f"https://example.com/a{control}b")
+
+
+@pytest.mark.parametrize(
+    "link",
+    ["javascript:alert(1)", " JavaScript:alert(1)", "java\tscript:alert(1)", "file:///etc/passwd",
+     "data:text/html,<b>x</b>", "vbscript:msgbox"],
+)
+def test_a_link_with_a_dangerous_scheme_is_never_clickable(link):
+    """A bank entry's link is free text (docs/security-audit.md, finding 5):
+    only http, https and mailto links, or a link with no scheme, become an
+    \\href in the PDF."""
+    assert not linkable(link)
+
+
+@pytest.mark.parametrize(
+    "link",
+    ["https://github.com/jake/app", "http://example.com", "github.com/jake/app", "localhost:3000/demo",
+     "mailto:jake@example.com"],
+)
+def test_an_ordinary_link_stays_clickable(link):
+    assert linkable(link)

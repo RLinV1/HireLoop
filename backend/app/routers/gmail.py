@@ -46,6 +46,7 @@ from app.schemas.gmail import (
     TestResult,
 )
 from app.services import gmail
+from app.services.daily_caps import Capped, OverDailyCap, take_daily
 from app.services.rate_limit import FailedAttempts
 
 log = logging.getLogger(__name__)
@@ -211,9 +212,16 @@ async def send_test(
 async def extension_notice(
     body: NotifyRequest,
     applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
 ) -> TestResult:
-    """Answers sent false (never an error) when Gmail is not connected or the
-    applicant turned this kind off: the extension never has to care."""
+    """Answers sent false (never an error) when Gmail is not connected, the
+    applicant turned this kind off, or today's cap is reached: the extension
+    never has to care."""
+    try:
+        await take_daily(session, applicant_id, Capped.GMAIL_NOTICE)
+    except OverDailyCap:
+        return TestResult(sent=False)
+    await session.commit()
     notice = gmail.build_notice(
         body.kind, title=body.title, company=body.company, detail=body.detail, link=body.link
     )

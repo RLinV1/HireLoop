@@ -150,12 +150,16 @@ def _iso(value: object) -> str | None:
         return None
     if isinstance(value, bool):
         return None
-    if isinstance(value, int | float):
-        return datetime.fromtimestamp(value / 1000, UTC).isoformat()
-    if not isinstance(value, str):
+    # A timestamp out of range (or NaN) is one bad record, not a failed board.
+    try:
+        if isinstance(value, int | float):
+            return datetime.fromtimestamp(value / 1000, UTC).isoformat()
+        if not isinstance(value, str):
+            return None
+        if value.isdigit():
+            return datetime.fromtimestamp(int(value) / 1000, UTC).isoformat()
+    except (OSError, OverflowError, ValueError):
         return None
-    if value.isdigit():
-        return datetime.fromtimestamp(int(value) / 1000, UTC).isoformat()
     try:
         parsed = datetime.fromisoformat(value.removesuffix(" UTC"))
     except ValueError:
