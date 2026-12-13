@@ -11,7 +11,16 @@ saves both answers; the panel shows them under each question
 import datetime
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Text, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Text,
+    Uuid,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,6 +29,7 @@ from app.db import Base
 
 class Claude_Request(Base):
     __tablename__ = "claude_requests"
+    __table_args__ = (CheckConstraint("resume_kind IN ('uploaded', 'built')", name="claude_requests_resume_kind"),)
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     applicant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("applicant_profiles.id", ondelete="CASCADE"), index=True)
@@ -33,6 +43,11 @@ class Claude_Request(Base):
     questions: Mapped[list] = mapped_column(JSONB)
     # {question id: answer text}, filled by Claude
     answers: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    # The resume the form gets, picked in the extension
+    # (docs/extension-resume.md): Claude answers from its entries and skills.
+    # No foreign key, since it names an upload or a built resume by kind.
+    resume_kind: Mapped[str | None] = mapped_column(Text)
+    resume_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     wants_cover_letter: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     cover_letter: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime.datetime] = mapped_column(

@@ -274,6 +274,30 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   chooseResume(tabId, null).catch(() => {});
 });
 
+/**
+ * The resume a tab's form gets, as {kind, id}: the one picked for that tab
+ * (in the side panel, the review panel or Auto Apply's Up Next), else the
+ * server's pick for the page. The fill attaches it and the AI writes the
+ * form's answers from it (docs/extension-resume.md). Null with no resume.
+ */
+async function formResume(tabId, pageUrl) {
+  const choice = await chosenResume(tabId);
+  if (choice) return { kind: choice.kind, id: choice.id };
+  try {
+    const data = await bundle({ tabId, pageUrl });
+    const r = data && data.resume;
+    return r && RESUME_KINDS.has(r.kind || "uploaded") && REQUEST_ID.test(String(r.id || "")) ? { kind: r.kind || "uploaded", id: r.id } : null;
+  } catch {
+    return null; // The server picks again from the page.
+  }
+}
+
+/** The request fields that name the form's resume (POST /autofill/draft, /autofill/claude/requests). */
+async function resumeFields(message, sender) {
+  const r = await formResume(tabOf(message, sender), pageOf(message, sender));
+  return { resume_kind: r ? r.kind : null, resume_id: r ? r.id : null };
+}
+
 /** The resumes the panel offers for a page, with the one this tab uses. */
 async function resumes(tabId, pageUrl) {
   const q = new URLSearchParams();
@@ -505,6 +529,9 @@ const queue = jfhQueue.create({
     const u = new URL(url);
     return chrome.permissions.contains({ origins: [`${u.protocol}//${u.hostname}/*`] });
   },
+  // Up Next's pick for a job (sent_resume): the resume its tab's fill
+  // attaches and its AI answers read.
+  chooseResume,
   tabs: chrome.tabs,
   windows: chrome.windows,
   store: {
@@ -717,6 +744,8 @@ async function handle(message, sender) {
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           max_words: Number(message.maxWords) || 150,
+          page_url: pageOf(message, sender).slice(0, 2000) || null,
+          ...(await resumeFields(message, sender)),
         },
       });
     case "aiStatus":
@@ -749,6 +778,7 @@ async function handle(message, sender) {
             max_length: Number(q.max_length) > 0 ? Math.floor(Number(q.max_length)) : null,
             required: Boolean(q.required),
           })),
+          ...(await resumeFields(message, sender)),
         },
       });
     case "coverLetter":

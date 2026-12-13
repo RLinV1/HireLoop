@@ -44,6 +44,11 @@
         <div id="start">
           <h2>Fill an application</h2>
           <p>Open a job application, then fill the empty fields from your resume and profile.</p>
+          <div id="resume-choice" class="resume-choice" hidden>
+            <label for="resume-pick">Resume for this job</label>
+            <select id="resume-pick"></select>
+            <p class="hint" id="resume-note">The form gets this resume, and your AI writes its answers from it.</p>
+          </div>
           <button type="button" class="primary big" id="fill">Fill this page <kbd id="shortcut">Alt+Shift+F</kbd></button>
           <p class="hint">Review the results here. Only you can submit.</p>
         </div>
@@ -115,6 +120,7 @@
   <script src="../content/text.js"></script>
   <script src="../content/profile.js"></script>
   <script src="../content/panel.js"></script>
+  <script src="resume-pick.js"></script>
   <script src="sidebar.js"></script>
   <script src="popup.js"></script>
 </body>

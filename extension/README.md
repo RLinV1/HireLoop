@@ -80,6 +80,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    SmartRecruiters or a company's own page.
 2. Click the toolbar icon. HireLoop opens in Chrome's own side panel,
    docked beside the page (the page makes room; nothing covers the form).
+   Under **Resume for this job**, pick the resume this job gets (the one
+   tailored for it, else your starred one, is picked to start). The form
+   attaches it and your AI writes the form's answers from it. The pick
+   holds for this tab only.
    Press **Fill this page** there, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
@@ -92,7 +96,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      re-attaches the file and fills your name, contact details, jobs and
      schools again from it. The fill always takes those from the resume the
      form gets (an uploaded resume's own header and entries), and your
-     Application answers from your profile. Below it, the resume's ATS score for this job, the
+     Application answers from your profile. Drafted answers and Ask Claude
+     read that resume too. Below it, the resume's ATS score for this job, the
      keywords it misses and what to fix; **Get AI suggestions** asks your
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
@@ -161,7 +166,8 @@ you, blue is a written question.
 The web app's **Auto Apply** page keeps a queue of jobs you picked. Press
 **Start** there and the extension opens the queued applications in
 background tabs in that window, at most five at once, fills each one and
-marks it for you (`src/queue.js`):
+marks it for you (`src/queue.js`). A job you picked a resume for on **Up
+Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
   press Submit yourself.

@@ -18,11 +18,39 @@ Uploads without a stored file are never offered. A built resume is sent as a
 PDF rendered on request (`GET /autofill/resumes/built/{id}/file`, 503 when
 Tectonic cannot make it).
 
-**A switch in the panel holds for that tab only.** The service worker keeps
+**A pick holds for that tab only.** The service worker keeps
 `{kind, id, name}` per tab in `chrome.storage.session` (pages cannot read
-it) and drops it when the tab closes. The resume file, the ATS score and the
-side panel's home score all read it. Switching re-attaches the file to every resume
-field the fill already dealt with.
+it) and drops it when the tab closes. Three places set it:
+
+- the side panel's **Resume for this job**, before a fill
+  (`extension/src/popup/resume-pick.js`);
+- the review panel's switch, after one; switching re-attaches the file to
+  every resume field the fill already dealt with;
+- Auto Apply, when the queue opens a job whose application names a resume
+  picked on Up Next (`sent_resume`), before the tab is filled
+  (`extension/src/queue.js`, `resumeOf`).
+
+The resume file, the fill's data, the AI's answers, the ATS score and the
+side panel's home score all read it.
+
+## What the AI reads
+
+The AI writes a form's answers from the same resume the form gets
+(`services/picked_resume.py`, shared with `GET /autofill/me`): its own
+entries and skills, as the fill uses them. The service worker sends the
+tab's resume (picked, else the one `/autofill/me` answered) with each
+request:
+
+- `POST /autofill/draft` takes `resume_kind`, `resume_id` and `page_url`;
+  with none named, the server picks from the page as `/me` does.
+- `POST /autofill/claude/requests` takes `resume_kind` and `resume_id`,
+  kept on the form (`claude_requests`, only when the resume is the
+  applicant's). `get_pending_questions` gives Claude each form's `resume`
+  (name and experience), and the answer prompt says to write from it.
+  `get_my_profile` still gives the whole profile.
+
+A resume with no entries of its own gives the whole bank, as for the fill.
+Answers already drafted are not drafted again after a switch.
 
 ## Which posting a page belongs to
 
@@ -77,6 +105,9 @@ filled that nobody has changed, then fills again. Workday's repeated
 job and school panels already added are not redone.
 
 ## Still open
+
+- A cover letter the server writes (`POST /autofill/cover-letter`) still
+  reads the whole bank, not the tab's resume.
 
 - When no posting matches, the score could reuse a description the
   extension saw on the posting page earlier in the same tab.
