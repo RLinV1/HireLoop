@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import { jakartaSans } from "../fonts";
 import { KitNav } from "./nav";
@@ -24,6 +25,9 @@ export const metadata: Metadata = {
  * route per section costs a nav and gives all three back.
  */
 export default function DesignKitLayout({ children }: { children: React.ReactNode }) {
+  // Dev only (docs/design.md): a production build answers 404 here, so a
+  // deployed stack does not publish the kit (2026-12-13 audit).
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     // The marketing headline face, so the Type page can show it
     // (../fonts.ts): app pages do not load it.
