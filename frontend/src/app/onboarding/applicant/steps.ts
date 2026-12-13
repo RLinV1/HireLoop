@@ -57,6 +57,14 @@ export const SETUP_PAGES = [
 
 export const EXTENSION_PAGES = ["Extension", "Claude", "Practice"] as const;
 
+/**
+ * Whether the extension runs onboarding's practice batch yet. It doesn't
+ * (lib/autofill-extension: it answers with an error), so the wizard ends on
+ * the Claude page and goes to Jobs, and ?step=practice sends the student on
+ * too. Turn this on once the extension handles the practice messages.
+ */
+export const PRACTICE_READY = false;
+
 export const WIZARD_PAGES = [...SETUP_PAGES, ...EXTENSION_PAGES] as const;
 
 export type Page = (typeof WIZARD_PAGES)[number];

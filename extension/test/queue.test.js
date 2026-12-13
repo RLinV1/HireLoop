@@ -146,6 +146,14 @@ test("without permission for job sites it opens nothing and says how to allow it
   assert.equal(w.tabs.size, 0);
 });
 
+test("a job on a site the extension may not open is skipped, stays queued, and the next one opens", async () => {
+  const w = world({ queued: 3, permitted: (url) => !url.endsWith("/jobs/1") });
+  const r = await w.q.open({});
+  assert.deepEqual(r.jobIds, [job(2), job(3)]);
+  assert.equal(w.queue[0].stage, "queued");
+  assert.ok(!w.calls.some((c) => c.method === "POST" && c.path.includes(job(1))));
+});
+
 test("a queued job with no usable address finishes as failed, and the next one opens", async () => {
   const w = world({ queued: 2 });
   w.queue[0].job.apply_url = "javascript:void(0)";

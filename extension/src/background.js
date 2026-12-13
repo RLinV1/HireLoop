@@ -732,10 +732,42 @@ function senderPage(sender) {
   return url.href;
 }
 
+// Hiring systems whose forms a company's own careers page embeds in a frame
+// (Greenhouse and Lever boards, Workday, iCIMS and the like).
+const HIRING_HOSTS = [
+  "greenhouse.io", "lever.co", "myworkdayjobs.com", "myworkday.com", "workday.com", "ashbyhq.com",
+  "smartrecruiters.com", "icims.com", "jobvite.com", "workable.com", "taleo.net", "successfactors.com",
+  "successfactors.eu", "bamboohr.com", "recruitee.com", "breezy.hr", "jazzhr.com", "applytojob.com",
+];
+
+/**
+ * Whether a content script's frame may ask for the user's data. The top page
+ * may; a frame inside it only when it is the same site as the tab or a known
+ * hiring system's form, so an ad or other third-party frame on a job page
+ * gets nothing.
+ */
+function frameAllowed(sender) {
+  if (!sender.tab || !Number.isInteger(sender.frameId) || sender.frameId === 0) return true;
+  let frame;
+  try {
+    frame = new URL(sender.url || "");
+  } catch {
+    return false;
+  }
+  try {
+    if (sender.tab.url && new URL(sender.tab.url).origin === frame.origin) return true;
+  } catch {
+    // no readable top address: fall through to the hiring systems
+  }
+  const host = frame.hostname.toLowerCase();
+  return frame.protocol === "https:" && HIRING_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
 async function handle(message, sender) {
   // The side panel is an extension page; a content script's sender is the web page it runs in.
   const fromPage = !String(sender.url || "").startsWith(chrome.runtime.getURL(""));
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
+  if (fromPage && !frameAllowed(sender)) throw new ApiError("Not allowed from a frame on this page.", 0);
   switch (message.type) {
     case "status":
       return status();
