@@ -44,6 +44,26 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      # Lists each change once in the release pull request's notes and its
+      # CHANGELOG.md entry. A pull request merged with "Create a merge commit"
+      # reaches main as its own commits and as the merge commit, whose message
+      # holds the pull request title, and Release Please lists both. The
+      # script drops the merge commit's line when that pull request's own
+      # commits are listed, and lists repeated text once. It needs the full
+      # history to see which commits each merge brought in. A failure here
+      # leaves the notes as Release Please wrote them and stops nothing.
+      # docs/releases.md.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: List each change once in the release notes
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/dedupe-release-notes.mjs
+
       # Only on the weekly run or a manual run: a push just adds to the
       # pending release. The open release pull request is found by its
       # "autorelease: pending" label, because the step above reports no pull

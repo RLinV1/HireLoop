@@ -33,6 +33,30 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    merge the release pull request himself; the push run that follows makes
    the release. Coding agents never merge or edit a release pull request.
 
+## Each change listed once
+
+Squash-merge every pull request. A pull request merged with "Create a merge
+commit" reaches `main` twice: as its own commits and as the merge commit,
+whose message GitHub fills with the pull request title. Release Please reads
+both, so the change showed up twice in the 0.15.0 notes (2026-12-13:
+"pick the resume a job gets before the fill" as 616916c and 364b3f2).
+
+The Release workflow tidies this up on every run, after Release Please has
+written the release pull request:
+`.github/scripts/dedupe-release-notes.mjs` drops a merge commit's line when
+that pull request's own commits are also listed, and lists repeated text
+once. It edits the release pull request's body (the GitHub Release notes are
+read from it) and the newest `CHANGELOG.md` entry on its branch. Release
+Please writes both again on the next push, and the step tidies them again.
+If the step fails, the notes keep the repeats and the release still goes out.
+
+To stop the repeats at the source, set Settings > General > Pull Requests to
+squash merging only: untick "Allow merge commits" and "Allow rebase merging",
+and set the squash commit message to "Pull request title". A
+`BEGIN_COMMIT_OVERRIDE` block in a merged pull request's body does not fix a
+merge-commit repeat: Release Please applies it to every commit of that pull
+request, the real one included.
+
 The version moves once per release, from everything in it: a week with three
 fixes and a feature goes from 0.12.2 to 0.13.0, not through 0.12.3, 0.12.4,
 0.12.5 and 0.13.0.
