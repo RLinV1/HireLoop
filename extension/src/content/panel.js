@@ -21,7 +21,7 @@
   const CSS = `
     :host { display: block; height: 100%; }
     *, *::before, *::after { box-sizing: border-box; }
-    .panel { --brand: #4f46e5; --brand-dark: #4338ca; --tint: #edf0fe; --ink: #181825; --muted: #535669; --line: #e6e6ed;
+    .panel { --brand: #4b3df5; --brand-dark: #3a2de0; --tint: #efedff; --ink: #0e1320; --muted: #535669; --line: #e6e6ed;
       height: 100%; min-width: 0;
       display: flex; flex-direction: column; background: #fff; color: var(--ink); color-scheme: light;
       overflow-wrap: anywhere; text-align: left;
@@ -95,6 +95,12 @@
     .ats .strong { color: #13733e; } .ats .fair { color: #92400e; } .ats .weak { color: #bc3030; }
     .tips { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
     .tips li { margin: 0; padding: 2px 0; font-size: 12px; }
+    .people li { padding: 0; }
+    .people .who { font-weight: 500; }
+    .people a.search { font-weight: 500; text-decoration: none; }
+    .people a.search:hover { text-decoration: underline; }
+    .people .actions { margin-top: 4px; }
+    .people textarea { min-height: 90px; }
     @media (max-height: 460px) {
       .panel { overflow: auto; }
       .body { flex: none; overflow: visible; }
@@ -264,6 +270,7 @@
           r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
         ]));
       }
+      if (view.onConnections) body.appendChild(connectionsBox(doc, view, host));
       if (view.job && view.onTrack) body.appendChild(trackBox(doc, view));
       if (view.webUrl) {
         body.appendChild(h(doc, "p", { class: "note" }, "Missing answers? Save them on your profile: ",
@@ -562,7 +569,7 @@
     }
     if (!host.isConnected) return;
     if (ai && ai.off) {
-      note.textContent = "Auto-drafting is off in Settings. Press Draft answer on a question, or Ask Claude.";
+      note.textContent = "AI answers are off in the extension's settings. Press Draft answer on a question, or Ask Claude.";
       return;
     }
     const writer = pickWriter(ai, Boolean(claude.start));
@@ -806,6 +813,157 @@
       drawPick();
       await drawScore(false);
     })();
+    return box;
+  }
+
+  // The only hosts a people search may open. The server builds each link;
+  // this keeps a bad answer from drawing a link to anywhere else.
+  const SEARCH_HOSTS = new Set(["www.linkedin.com", "www.google.com"]);
+
+  function searchHref(url) {
+    try {
+      const u = new URL(String(url || ""));
+      return u.protocol === "https:" && SEARCH_HOSTS.has(u.hostname) ? u.href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // A page a web search cited for a person: any https address. Opened only
+  // by the applicant, in a new tab, never by HireLoop.
+  function sourceHref(url) {
+    try {
+      const u = new URL(String(url || ""));
+      return u.protocol === "https:" && u.hostname.includes(".") ? u.href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function mailHref(email) {
+    return email && /^[^\s@<>"?&]+@[^\s@<>"?&]+\.[A-Za-z]{2,24}$/.test(email) ? `mailto:${email}` : null;
+  }
+
+  /**
+   * Possible connections for this job (docs/connections.md): the people the
+   * posting names, and people searches (recruiters, the hiring team, people
+   * in this role, alumni of the applicant's schools) that open in a new tab,
+   * signed in as the applicant. Hooks: onConnections() -> Promise<Connections>,
+   * onConnectionNote({kind, name, school, jobPostingId}) -> Promise<{note}>,
+   * onConnectionSearch({jobPostingId}) -> Promise<{people}>, offered only
+   * when the answer says a live web search model is set (web_search).
+   * Loads when the section is first opened. Nothing is ever sent to anyone.
+   */
+  function connectionsBox(doc, view, host) {
+    const box = h(doc, "details", { class: "people" }, h(doc, "summary", {}, "Possible connections"));
+    const list = h(doc, "div", {}, h(doc, "div", { class: "note" }, "Open this to find people you could reach out to."));
+    box.append(list);
+    let loaded = false;
+
+    function noteBox(target, jobPostingId) {
+      const out = h(doc, "div", {});
+      const button = h(doc, "button", { onclick: async () => {
+        button.disabled = true;
+        button.textContent = "Drafting...";
+        try {
+          const reply = await view.onConnectionNote({ ...target, jobPostingId });
+          if (!host.isConnected) return;
+          const text = h(doc, "textarea", { "aria-label": "Your note" });
+          text.value = reply.note || "";
+          const status = h(doc, "span", { class: "note" }, "Fill in anything in [brackets], then send it yourself.");
+          const copy = h(doc, "button", { onclick: async () => {
+            try {
+              await globalThis.navigator.clipboard.writeText(text.value);
+              status.textContent = "Copied.";
+            } catch {
+              text.select();
+              status.textContent = "Press Ctrl+C (or Cmd+C) to copy.";
+            }
+          } }, "Copy");
+          out.replaceChildren(text, h(doc, "div", { class: "actions" }, copy, status));
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = "Draft a note";
+          out.replaceChildren(button, h(doc, "div", { class: "error" }, String((err && err.message) || err)));
+        }
+      } }, "Draft a note");
+      out.append(button);
+      return h(doc, "div", { class: "actions" }, out);
+    }
+
+    function draw(data) {
+      const rows = [];
+      for (const c of data.contacts || []) {
+        const mail = mailHref(c.email);
+        rows.push(h(doc, "li", {},
+          h(doc, "div", { class: "who" }, c.name || c.role),
+          h(doc, "div", { class: "note" }, [c.name ? c.role : null, "named in the posting"].filter(Boolean).join(", ")),
+          mail ? h(doc, "a", { href: mail }, c.email) : null,
+          view.onConnectionNote ? noteBox({ kind: "recruiter", name: c.name || null, school: null }, data.job_posting_id) : null));
+      }
+      for (const s of data.searches || []) {
+        const href = searchHref(s.url);
+        if (!href) continue;
+        const school = s.kind === "alumni" && s.label.includes(" alumni at ") ? s.label.slice(0, s.label.lastIndexOf(" alumni at ")) : null;
+        rows.push(h(doc, "li", {},
+          h(doc, "a", { class: "search", href, target: "_blank", rel: "noopener noreferrer" }, s.label),
+          h(doc, "div", { class: "note" }, s.why),
+          view.onConnectionNote && s.kind !== "company" ? noteBox({ kind: s.kind, name: null, school }, data.job_posting_id) : null));
+      }
+      const search = data.web_search && view.onConnectionSearch ? webSearchBox(data) : null;
+      if (!rows.length && !search) {
+        list.replaceChildren(h(doc, "div", { class: "note" }, "HireLoop couldn't tell the company from this page. Save the job in HireLoop to see connections for it."));
+        return;
+      }
+      list.replaceChildren(
+        h(doc, "div", { class: "note" }, "Searches open in a new tab, signed in as you. HireLoop never messages anyone."),
+        h(doc, "ul", {}, rows),
+        search);
+    }
+
+    function webSearchBox(data) {
+      const out = h(doc, "div", {});
+      const button = h(doc, "button", { onclick: async () => {
+        button.disabled = true;
+        button.textContent = "Searching the web...";
+        try {
+          const reply = await view.onConnectionSearch({ jobPostingId: data.job_posting_id });
+          if (!host.isConnected) return;
+          const rows = [];
+          for (const p of (reply && reply.people) || []) {
+            const href = sourceHref(p.source_url);
+            if (!href) continue;
+            rows.push(h(doc, "li", {},
+              h(doc, "div", { class: "who" }, p.name),
+              h(doc, "div", { class: "note" }, [p.title, p.why].filter(Boolean).join(". ")),
+              h(doc, "a", { class: "source", href, target: "_blank", rel: "noopener noreferrer nofollow" }, `Source: ${new URL(href).hostname}`),
+              view.onConnectionNote ? noteBox({ kind: p.kind, name: p.name, school: null }, data.job_posting_id) : null));
+          }
+          out.replaceChildren(rows.length
+            ? h(doc, "div", {}, h(doc, "div", { class: "note" }, "Found by an AI web search. Open each source to check before you reach out."), h(doc, "ul", {}, rows))
+            : h(doc, "div", { class: "note" }, "The web search found no one it could back with a source."));
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = "Search the web for people";
+          out.replaceChildren(button, h(doc, "div", { class: "error" }, String((err && err.message) || err)));
+        }
+      } }, "Search the web for people");
+      out.append(button);
+      return h(doc, "div", { class: "actions" }, out);
+    }
+
+    box.addEventListener("toggle", async () => {
+      if (!box.open || loaded) return;
+      loaded = true;
+      list.replaceChildren(h(doc, "div", { class: "note" }, "Looking for connections..."));
+      try {
+        const data = await view.onConnections();
+        if (host.isConnected) draw(data || {});
+      } catch (err) {
+        loaded = false;
+        list.replaceChildren(h(doc, "div", { class: "error" }, String((err && err.message) || err)));
+      }
+    });
     return box;
   }
 

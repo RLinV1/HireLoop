@@ -396,6 +396,22 @@ class TestWebsiteBesideAnUpload:
         with mock.patch.object(logos, "Robots"), mock.patch.object(logos.web, "get", get):
             assert logos.fetch([("greenhouse", "axios", "Axios")]) == ({}, {})
 
+    def test_descriptions_that_are_not_json_leave_the_board_for_the_next_run(self) -> None:
+        # A 200 maintenance page in place of the jobs JSON once failed the whole
+        # batch, and with it the scrape's save (audit, 2026-12-13).
+        for ats, board, api in (
+            ("greenhouse", "axios", "https://boards-api.greenhouse.io/"),
+            ("lever", "aircall", "https://api.lever.co/"),
+        ):
+            found = fetch_both(
+                (ats, board, board.title()),
+                {
+                    "https://job-boards.greenhouse.io/": GREENHOUSE.encode(),
+                    api: b"<html>Down for maintenance</html>",
+                },
+            )
+            assert found == ({}, {}), ats
+
     def test_a_board_read_with_an_upload_before_websites_were_kept_is_read_again(self) -> None:
         upload = "https://app.ashbyhq.com/api/images/x.png"
         read = {"ashby/a": upload, "ashby/b": logos.favicon("b.com"), "lever/c": None}
@@ -600,6 +616,19 @@ class TestCheckAddresses:
         with (
             mock.patch.object(logos, "Robots"),
             mock.patch.object(logos.web, "get", unreachable),
+        ):
+            assert logos.check_addresses([("jibe", "careers.garmin.com", "Garmin")]) == {}
+
+    def test_a_broken_answer_counts_as_unreachable(self) -> None:
+        # http.client's errors (IncompleteRead, BadStatusLine) aren't OSErrors.
+        import http.client
+
+        def broken(url: str, *, timeout: float) -> bytes:
+            raise http.client.IncompleteRead(b"")
+
+        with (
+            mock.patch.object(logos, "Robots"),
+            mock.patch.object(logos.web, "get", broken),
         ):
             assert logos.check_addresses([("jibe", "careers.garmin.com", "Garmin")]) == {}
 

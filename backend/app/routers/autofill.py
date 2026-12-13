@@ -110,6 +110,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.identity import placeholders_in
 from workit_scout.llm import LLM, ScoutUnavailable
 
+from app.client_address import client_address
 from app.config import get_settings
 from app.connector import oauth, personal
 from app.db import get_session
@@ -223,7 +224,9 @@ async def get_config() -> HelperConfig:
 @router.post("/session", response_model=HelperSession)
 async def sign_in(body: PasswordSignIn, request: Request) -> HelperSession:
     key = body.email.lower()
-    ip = request.client.host if request.client else ""
+    # As uvicorn resolved it from a trusted proxy's X-Forwarded-For, never
+    # the header a client sent (app/client_address.py).
+    ip = client_address(request)
     failed_sign_ins.check(key)
     failed_sign_ins_by_ip.check(ip)
     try:

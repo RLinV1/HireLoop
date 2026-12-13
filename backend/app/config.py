@@ -100,6 +100,15 @@ class Settings(BaseSettings):
     # None = skip verification (local dev without Turnstile).
     turnstile_secret_key: str | None = None
 
+    # The proxy hops in front of the API whose X-Forwarded-For is believed:
+    # comma-separated addresses or networks. uvicorn reads the same variable
+    # to rewrite the client address (selfhost/api.Dockerfile); the API reads
+    # it to decide whether a hop may name the browser in a header of its own
+    # (app/client_address.py). Read from the environment only, as uvicorn
+    # reads it. "*" trusts every peer, so any client could pick the address
+    # the per-address brakes see; the default trusts only this machine.
+    forwarded_allow_ips: str = "127.0.0.1"
+
     gemini_api_key: str | None = None
     # Only the team computer makes vectors (KAN-726,
     # docs/scraper_gh_action/plan.md, Decision 3): its bank job and its
@@ -257,6 +266,9 @@ class Settings(BaseSettings):
     # batch tabs at a time, stays far below; a scraper pulling the table over and over doesn't.
     rules_token_daily_cap: int = 400
     rules_fetch_daily_cap: int = 400
+    # Notice emails the extension asks for (routers/gmail.py): about one per application, so a
+    # stolen extension token can't make the applicant's own Gmail send without end.
+    gmail_notice_daily_cap: int = 100
 
     # HireLoop Auto Apply's Model route (KAN-723, routers/apply_app.py): each student's model use a
     # day (UTC) in tokens, the Usage cap the app shows, and calls a minute, which keep one student
@@ -339,6 +351,12 @@ class Settings(BaseSettings):
     # <CONNECTOR_API_URL>/gmail/oauth/callback.
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
+    # Tests only: "host:port" of a local mail catcher such as Mailpit. Set,
+    # app-password notices go there over plain SMTP instead of to
+    # smtp.gmail.com, so CI can read the emails the routes send. Only a
+    # loopback host (localhost, 127.0.0.1, ::1) is taken; anything else is
+    # refused, so no app password ever leaves the machine unencrypted.
+    gmail_smtp_test_server: str = ""
 
     @property
     def app_url(self) -> str:

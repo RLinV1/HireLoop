@@ -143,7 +143,10 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   allowance let SuccessFactors pass 25 of 938, or none, as whole.
 - **Providers disagree about types.** Lever sends `createdAt` as an int in some
   records and a string in others. Normalise dates through `_iso()`. A time with
-  no zone is UTC.
+  no zone is UTC. A timestamp out of range is no date, never a failed board.
+- **A broken answer is a board to try next run, never a crashed cycle.** The
+  logo step treats an answer that isn't the JSON it expects, and a dropped
+  connection, as unreachable.
 - **A location that is only a work model is not a place.** Greenhouse has no
   work-model field, and some companies name every location "In-Office".
   `Job.places` takes the city from the posting page's `offices`. Two cards that
@@ -292,6 +295,16 @@ Every request goes through `web.get`, behind `polite.Robots`.
   as seconds, fractions kept: urllib's parser takes digits only, so
   `Crawl-delay: 1.5` read as none and the origin ran at the default. A provider with a host per company is paced as one host
   (`polite.SHARED_PACE`).
+- **A Crawl-delay over `polite.MAX_CRAWL_DELAY_S` (60 s) skips the origin for
+  the run** (`allows` says no, reason "robots.txt"), never reads it faster than
+  asked. A pace is a sleep that holds a worker and the origin's lock, and no
+  run deadline can cut a sleep short: an unbounded `Crawl-delay: 86400` would
+  hold a lane for a day. `pace` also never sleeps past the ceiling, as a
+  backstop for a caller that paces without asking `allows`.
+- `Robots(get=...)` reads robots.txt through another fetcher with `web.get`'s
+  shape. The API's logo reader passes one that connects only to the address it
+  checked (`backend/app/services/company_logos.py`), so the robots.txt read is
+  pinned like the logo read.
 - **A 429 holds the whole host** (`fetch._hold`): every request waits for
   `Retry-After`, else `HOLD_FIRST` (1 s), doubling to `HOLD_LONGEST` (a
   minute). The request that got it is retried once. A 5xx holds no one.

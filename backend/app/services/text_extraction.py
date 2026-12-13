@@ -23,6 +23,12 @@ MIN_MEDIAN_WORDS_PER_LINE = 3
 PDF_MAGIC = b"%PDF"
 DOCX_MAGIC = b"PK\x03\x04"
 MAX_SIZE = 5 * 1024 * 1024
+# A DOCX is a ZIP, so a 5 MB upload can unpack to gigabytes (a zip bomb,
+# docs/security-audit.md, finding 6). Real resumes unpack to a few MB, photos
+# included. zipfile never inflates an entry past its declared size (it fails
+# the CRC instead), so checking the declared sizes bounds the memory used.
+MAX_UNPACKED = 100 * 1024 * 1024
+MAX_ENTRIES = 2000
 
 
 def extract_pdf_text(data: bytes) -> str | None:
@@ -194,8 +200,22 @@ def _tidy_lines(text: str) -> str:
     return "\n".join(lines).strip()
 
 
+def unpacks_too_big(z: zipfile.ZipFile) -> bool:
+    """Whether a ZIP would unpack past MAX_UNPACKED, or holds more entries
+    than any Word file does."""
+    infos = z.infolist()
+    return len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_UNPACKED
+
+
 def extract_docx_text(data: bytes) -> str | None:
     from docx import Document
+    try:
+        with zipfile.ZipFile(BytesIO(data)) as z:
+            if unpacks_too_big(z):
+                logger.warning("DOCX text extraction skipped: unpacks past the limit")
+                return None
+    except zipfile.BadZipFile:
+        return None
     try:
         doc = Document(BytesIO(data))
         lines = list(_docx_lines(doc))
@@ -255,7 +275,7 @@ def is_docx(data: bytes) -> bool:
     Tightens the check around file type"""
     try:
         with zipfile.ZipFile(BytesIO(data)) as z:
-            if "[Content_Types].xml" not in z.namelist():
+            if "[Content_Types].xml" not in z.namelist() or unpacks_too_big(z):
                 return False
             ct = z.read("[Content_Types].xml").decode("utf-8", errors="ignore")
             return "wordprocessingml" in ct

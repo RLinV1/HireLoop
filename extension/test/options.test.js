@@ -136,6 +136,16 @@ test("a place picks the suggestion that names its city and state", () => {
   assert.equal(at("location", "Austin, TX"), null);
 });
 
+test("a city is not the university named after it (Greenhouse's city list, live 2026-12-13)", () => {
+  const labels = ["Stony Brook, New York, United States", "Stony Brook University, New York, United States",
+    "Stony Brook, Pennsylvania, United States", "Stony Brook, Massachusetts, United States"];
+  const i = choose("location", "Stony Brook, NY", opts(...labels));
+  assert.equal(labels[i], "Stony Brook, New York, United States");
+  // A suggestion with a county between the city and the state still counts when it is the only one.
+  const county = ["Stony Brook, Suffolk County, New York, United States", "Stony Point, New York, United States"];
+  assert.equal(county[choose("location", "Stony Brook, NY", opts(...county))], county[0]);
+});
+
 test("a master's of science is not the MBA, a PhD is not an MD, on Greenhouse's degree list", () => {
   const list = ["High School", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "Master of Business Administration (M.B.A.)",
     "Juris Doctor (J.D.)", "Doctor of Medicine (M.D.)", "Doctor of Philosophy (Ph.D.)", "Other"];

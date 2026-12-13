@@ -72,6 +72,15 @@ ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 # Keep connections open across requests (app/config.py, db_pool_size)
 ENV DB_POOL_SIZE=5
 
+# The proxy hops whose X-Forwarded-For uvicorn believes (comma-separated
+# addresses or networks). uvicorn reads this variable itself, and the API
+# reads it too (backend/app/client_address.py). It then takes the rightmost
+# address no trusted hop added, so a client can't pick the address the
+# per-address brakes see. Never "*": uvicorn then takes the leftmost address,
+# which the client writes itself. This default trusts only the container;
+# the Compose stack passes the hops in front of it (selfhost/docker-compose.yml).
+ENV FORWARDED_ALLOW_IPS=127.0.0.1
+
 USER api
 EXPOSE 8080
-CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers"]

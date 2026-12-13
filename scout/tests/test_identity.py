@@ -138,3 +138,39 @@ def test_a_mask_hides_the_students_own_links_and_leaves_an_employers_whole():
     texts = ["<link>https://acme.example.com/jobs/123</link>\nGitHub: https://github.com/samseeker/robot\n"]
     mask = Masked(Identity(links=("github.com/samseeker",)), texts)
     assert mask.hide(texts[0]) == "<link>https://acme.example.com/jobs/123</link>\nGitHub: [link]\n"
+
+
+def test_emails_glued_together_are_each_removed():
+    # What the pattern `[\w.+-]+@[\w-]+(?:\.[\w-]+)+` would remove, read from
+    # each "@" (identity._emails): the next email may start right where the
+    # last one ended.
+    assert remove_identity("x@y@z.com") == "x@[email]"
+    assert remove_identity("a@b.cc+d@e.ff") == "[email][email]"
+    assert remove_identity("me@x.com..you@y.com") == "[email][email]"
+    assert remove_identity("@a.b and a@ and a@b") == "@a.b and a@ and a@b"
+
+
+def test_long_text_with_no_identity_data_is_read_quickly():
+    """Each pattern once tried a long run of word characters from every
+    position: 200,000 characters with no "@" took minutes in the email
+    pattern (audit, 2026-12-13). Each of these takes well under a tenth of a
+    second now; the bound only catches the quadratic case."""
+    import time
+
+    n = 200_000
+    texts = [
+        "a" * n,
+        "a." * (n // 2),
+        "a+" * (n // 2),
+        "a@" * (n // 2),
+        "1" * n,
+        "1 " * (n // 2),
+        "https://" + "." * n,
+        "www." * (n // 4),
+        ("x" * 50 + "@") * (n // 51),
+    ]
+    identity = Identity(name="Sam Seeker", email="sam@example.com", phone="555 123 4567", links=["github.com/sam"])
+    for text in texts:
+        started = time.perf_counter()
+        identity.remove(text)
+        assert time.perf_counter() - started < 2, text[:12]

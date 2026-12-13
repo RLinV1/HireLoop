@@ -150,7 +150,10 @@ For a fallback chain across providers, set `SCOUT_ENDPOINTS` (one line of
 JSON; the format is in `.env.example` and `scout/CLAUDE.md`).
 
 **B. A local model with Ollama.** Nothing leaves the machine. Leave the
-`SCOUT_*` values empty. The `ollama` service starts with the stack but stays
+`SCOUT_*` values empty. Qwen on the stack's own Ollama answers without
+thinking first, which is faster; set `SCOUT_REASONING_EFFORT` (for example
+`low`) to turn thinking on. Hosted models get no effort unless you set one,
+because some, such as Gemini and GPT-5, reject `none`. The `ollama` service starts with the stack but stays
 unused, with no model, until you open **Settings > AI Models** and press
 **Turn On Local AI**. Then download a model there with one click (about 3.5
 GB for `qwen3.5:4b`), or from a terminal:
@@ -259,7 +262,22 @@ reverse proxy that handles HTTPS in front of both.
        reverse_proxy 127.0.0.1:3000
    }
    supabase.example.com {
-       reverse_proxy 127.0.0.1:54321
+       # Only the Auth paths a browser opens itself (docs/auth.md,
+       # "The public edge"); the rest of /auth/v1 stays inside the stack.
+       @auth_public expression `{http.request.method} == "GET" && {http.request.uri.path} in ["/auth/v1/verify", "/auth/v1/authorize", "/auth/v1/health"]`
+       @auth_callback expression `{http.request.method} in ["GET", "POST"] && {http.request.uri.path} == "/auth/v1/callback"`
+       handle @auth_public {
+           reverse_proxy 127.0.0.1:54321
+       }
+       handle @auth_callback {
+           reverse_proxy 127.0.0.1:54321
+       }
+       handle /storage/v1/* {
+           reverse_proxy 127.0.0.1:54321
+       }
+       handle {
+           respond "Not found" 404
+       }
    }
    api.example.com {
        reverse_proxy 127.0.0.1:8000
@@ -267,7 +285,11 @@ reverse proxy that handles HTTPS in front of both.
    ```
 
    With nginx, use one `server` block per hostname with `proxy_pass`, the
-   `Host` and `X-Forwarded-*` headers, and `client_max_body_size 10m;`.
+   `Host` and `X-Forwarded-*` headers, and `client_max_body_size 10m;`. On
+   the Supabase hostname, pass only `/storage/v1/` and the four Auth paths
+   above (`location = /auth/v1/verify` and so on) and answer 404 for the
+   rest. A proxy that passes all of `/auth/v1` lets anyone call sign-up and
+   password sign-in directly, without the web app's bot check.
 5. Use real SMTP, or accept that only you can confirm accounts. Keep Mailpit,
    Postgres and, unless you need it, the API off the internet. They bind to
    127.0.0.1 and your proxy should not forward them.
@@ -320,8 +342,9 @@ Each release also attaches the Chrome extension zip
 (`hireloop-extension-<version>.zip`); load the new one from the same release.
 
 `migrate` applies new database migrations before the new API starts. Supabase
-image versions are pinned in `docker-compose.yml` and change only with the
-repository.
+and Ollama image versions are pinned in `docker-compose.yml` and change only
+with the repository (`OLLAMA_VERSION` in `.env` overrides Ollama's; the
+comment above the `ollama` service says how to bump it).
 
 ## Everyday commands
 

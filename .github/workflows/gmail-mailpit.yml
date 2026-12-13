@@ -1,0 +1,77 @@
+name: Gmail notices in Mailpit
+
+# Auto Apply's emails (Needs your input, Application problem, Application
+# submitted), sent for real by the API's routes to a local Mailpit and read
+# back from its API (backend/tests/test_gmail_mailpit.py). The API's
+# GMAIL_SMTP_TEST_SERVER points app-password sends at Mailpit; it takes only
+# a loopback host, so nothing here reaches Gmail.
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/services/gmail.py"
+      - "backend/app/routers/gmail.py"
+      - "backend/app/routers/auto_apply.py"
+      - "backend/app/auto_apply/**"
+      - "backend/app/config.py"
+      - "backend/tests/test_gmail_mailpit.py"
+      - ".github/workflows/gmail-mailpit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/app/services/gmail.py"
+      - "backend/app/routers/gmail.py"
+      - "backend/app/routers/auto_apply.py"
+      - "backend/app/auto_apply/**"
+      - "backend/app/config.py"
+      - "backend/tests/test_gmail_mailpit.py"
+      - ".github/workflows/gmail-mailpit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mailpit:
+    name: Gmail notices arrive in Mailpit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54330:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.27
+        env:
+          # Takes any SMTP login over plain SMTP, as the test's stand-in for Gmail.
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:54330/postgres
+      MAILPIT_SMTP: localhost:1025
+      MAILPIT_API: http://localhost:8025
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - name: Emails arrive in Mailpit
+        run: uv run pytest tests/test_gmail_mailpit.py -v -s -p no:xdist

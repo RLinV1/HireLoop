@@ -170,6 +170,14 @@
     const abbr = Object.keys(STATES).find((k) => STATES[k] === full) || "";
     const names = [full, abbr].filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const state = names.length ? new RegExp(`\\b(${names.join("|")})\\b`) : null;
+    // The state straight after the city first: "Stony Brook University, New
+    // York" also starts with the city and names the state (live Greenhouse,
+    // 2026-12-13).
+    if (names.length) {
+      const next = new RegExp(`^ (${names.join("|")})\\b`);
+      const exact = only(labels, (w) => w.startsWith(city + " ") && next.test(w.slice(city.length)));
+      if (exact >= 0) return exact;
+    }
     return only(labels, (w) => (w === city || w.startsWith(city + " ")) && (!state || state.test(w.slice(city.length))));
   }
 
@@ -338,7 +346,7 @@
     if (value == null) return null;
     if (profile.YES_NO.has(key)) return value === "yes" ? "Yes" : value === "no" ? "No" : null;
     if (profile.CHOICE_KEYS.has(key)) return null;
-    if (key === "graduation" || key === "earliest_start") return formatDate(value, d);
+    if (key === "graduation" || key === "earliest_start" || key === "today") return formatDate(value, d);
     if (Array.isArray(value)) return value.join(", ");
     return String(value);
   }

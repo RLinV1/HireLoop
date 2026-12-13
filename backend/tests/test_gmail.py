@@ -283,6 +283,21 @@ async def test_prefs_test_email_and_notify(database, key, smtp):
         assert r.json()["sent"] is False
 
 
+async def test_notify_stops_at_the_daily_cap(database, key, smtp, monkeypatch):
+    """A stolen extension token can't make the applicant's own Gmail send
+    without end (docs/audit-2026-12-13.md): past the cap, /notify answers
+    sent false, as for any other reason it didn't send."""
+    monkeypatch.setattr(get_settings(), "gmail_notice_daily_cap", 2)
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        await c.put(f"/applicants/{applicant_id}/gmail/app-password", json={"address": "sam@gmail.com", "app_password": PASSWORD})
+        sent = [
+            (await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error", "title": "Intern"})).json()["sent"]
+            for _ in range(3)
+        ]
+    assert sent == [True, True, False]
+
+
 async def test_a_failed_send_is_recorded_not_raised(database, key, monkeypatch, smtp):
     applicant_id = await _seed(database)
     async with _client(applicant_id) as c:

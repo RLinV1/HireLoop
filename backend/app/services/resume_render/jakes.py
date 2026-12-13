@@ -21,6 +21,7 @@ from app.services.resume_render import (
     PageSettings,
     escape,
     escape_url,
+    linkable,
     mark,
     printed_order,
     type_size,
@@ -160,7 +161,7 @@ def _entry(entry: ViewEntry, marks: bool, printed: Printed, page: PageSettings) 
         # A project's link is clickable, as the header's are, after what
         # leads the tag: its context, or its tools on a page that puts them
         # after the name (`tools_lead`)
-        if name == "tag" and entry.link and entry.section not in TWO_ROW and entry.section != "certifications":
+        if name == "tag" and entry.link and linkable(entry.link) and entry.section not in TWO_ROW and entry.section != "certifications":
             shown = link_text(entry.link)
             lead = ", ".join(entry.tools) if kinds["tag"] == "tools" else entry.organization
             org = escape(lead) + r" $|$ " if lead else ""

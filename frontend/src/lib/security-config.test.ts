@@ -75,32 +75,16 @@ function nextConfig(): string {
   return readFileSync(join(FRONTEND, "next.config.ts"), "utf8");
 }
 
-test(
-  "every page refuses to be framed by another site",
-  {
-    todo:
-      "security gap (medium): next.config.ts sends no X-Frame-Options or CSP frame-ancestors, so another " +
-      "site can frame the consent page (/connect/claude), the Password Manager or account deletion " +
-      "(clickjacking). Only /app-session sets them. Add headers() for every route, then drop this todo.",
-  },
-  () => {
-    const config = nextConfig();
-    assert.match(config, /async headers\s*\(/);
-    assert.match(config, /X-Frame-Options|frame-ancestors/);
-  },
-);
+test("every page refuses to be framed by another site", () => {
+  const config = nextConfig();
+  assert.match(config, /async headers\s*\(/);
+  assert.match(config, /"X-Frame-Options", value: "SAMEORIGIN"/);
+  assert.match(config, /frame-ancestors 'self'/);
+});
 
-test(
-  "every page sends the baseline browser protections",
-  {
-    todo:
-      "security gap (low): no X-Content-Type-Options: nosniff, Referrer-Policy or HSTS on the web app's " +
-      "pages; the Next server also announces itself (poweredByHeader).",
-  },
-  () => {
-    const config = nextConfig();
-    assert.match(config, /X-Content-Type-Options/);
-    assert.match(config, /Referrer-Policy/);
-    assert.match(config, /poweredByHeader:\s*false/);
-  },
-);
+test("every page sends the baseline browser protections", () => {
+  const config = nextConfig();
+  assert.match(config, /X-Content-Type-Options/);
+  assert.match(config, /Referrer-Policy/);
+  assert.match(config, /poweredByHeader:\s*false/);
+});

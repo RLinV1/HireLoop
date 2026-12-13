@@ -93,3 +93,28 @@ test("the service worker's privileged requests stay popup-only", () => {
     assert.match(set, new RegExp(`"${type}"`), type);
   }
 });
+
+// chrome.storage.local holds the server address and is locked to the
+// extension's own pages (background.js, setAccessLevel). A content script
+// that read it would break once locked, so none may touch chrome.storage:
+// every script the worker injects or registers, and everything under
+// src/content/ and src/web/.
+test("no content script touches chrome.storage", () => {
+  const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
+  const injected = [.../const CONTENT_FILES = \[([\s\S]*?)\];/.exec(bg)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const registered = [...bg.matchAll(/js: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  assert.ok(injected.includes("src/content/review.js") && registered.includes("src/web/bridge.js"));
+  const folders = sources
+    .map((f) => path.relative(root, f).split(path.sep).join("/"))
+    .filter((rel) => /^src\/(content|web)\/.*\.js$/.test(rel));
+  for (const rel of new Set([...injected, ...registered, ...folders])) {
+    const code = fs.readFileSync(path.join(root, rel), "utf8");
+    assert.doesNotMatch(code, /\bchrome\s*(\.\s*|\[\s*["'`])storage\b|\bstorage\s*\.\s*(local|session|sync|onChanged)\b/, rel);
+  }
+  assert.match(bg, /local\.setAccessLevel\(\{ accessLevel: "TRUSTED_CONTEXTS" \}\)/);
+});
+
+test("a review resets only on the extension's own message, never a page's", () => {
+  const code = fs.readFileSync(path.join(root, "src", "content", "review.js"), "utf8");
+  assert.match(code, /message\?\.type === "reviewReset" && sender\.id === chrome\.runtime\.id && !sender\.tab/);
+});

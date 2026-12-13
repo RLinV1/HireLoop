@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { listBuiltResumes } from "@/lib/built-resume-actions";
 import { cn } from "@/lib/cn";
+import type { Connections } from "@/lib/connections";
 import { listSentResumes } from "@/lib/sent-resume-actions";
 
 import type { ApplicationStage } from "../../auto-apply/actions";
@@ -28,7 +29,7 @@ import { ApplySplitButton } from "../apply-split-button";
 import { JobMoreMenu } from "../job-more-menu";
 import { ApplyButton } from "../apply-button";
 import { JobDescription } from "./description";
-import { getCompany, type JobCompany } from "./company-tab";
+import { getCompany, getConnections, type JobCompany } from "./company-tab";
 import { getRequirements, KeyRequirementsCard, type Requirement } from "./key-requirements";
 import { AppliedNote } from "./page-actions";
 import { SentNote } from "./sent-note";
@@ -76,6 +77,7 @@ const NO_RESUMES: Promise<{ data: null }> = Promise.resolve({ data: null });
 
 /** No Company tab: the application's page draws none. */
 const NO_COMPANY: Promise<JobCompany | null> = Promise.resolve(null);
+const NO_CONNECTIONS: Promise<Connections | null> = Promise.resolve(null);
 
 /** A job's match for the viewer, as its card's rail draws it; null for none. */
 export type JobMatch = { score: number; highlights: Highlight[] } | null;
@@ -119,7 +121,7 @@ export async function loadJobView(
     fromList?: FromList;
   } = {},
 ) {
-  const [{ job, error }, resumes, sent, applied, stage, requirements, company, match] =
+  const [{ job, error }, resumes, sent, applied, stage, requirements, company, match, connections] =
     await Promise.all([
       getJobListing(jobId),
       fromList ? NO_RESUMES : listBuiltResumes(),
@@ -133,6 +135,7 @@ export async function loadJobView(
       descriptionOnly ? NO_REQUIREMENTS : getRequirements(jobId),
       descriptionOnly ? NO_COMPANY : getCompany(jobId),
       fromList ? fromList.match : getJobMatch(jobId),
+      descriptionOnly ? NO_CONNECTIONS : getConnections(jobId),
     ]);
   // The sent resumes linked to this posting, newest first, so the first is
   // the last one sent.
@@ -147,6 +150,7 @@ export async function loadJobView(
     requirements,
     company,
     match,
+    connections,
   };
 }
 

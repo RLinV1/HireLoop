@@ -89,16 +89,25 @@ export const config = {
   // build output and static images, which carry no session, and the static
   // marketing pages. Those are prerendered (app/not-found.tsx says why) and
   // read no session, so the proxy would only add a function call, in front
-  // of a page that needs no session.
+  // of a page that needs no session. Two public route handlers that read no
+  // session are left out too: /company-logos/<domain> (a card's logo, from
+  // the API) and /practice/* (onboarding's practice forms, read by the
+  // extension without cookies).
   // The pattern ends in `.+` rather than `.*` so the bare "/" (the landing
-  // page) is left out too, and each marketing name must be followed by "/"
+  // page) is left out too, and each left-out name must be followed by "/"
   // or the end, so /docs/mcp is left out but a seeker path that merely
-  // starts with one of the names is not. /login, /signup, /auth/*,
-  // /onboarding/*, /company*, /go-home, /dashboard and every seeker path stay
-  // matched: they read the session, and the redirects above live here. A
-  // new marketing page needs its name added below; one left out still works,
-  // with one proxy call more.
+  // starts with one of the names is not (/company-logos is not /company).
+  // Images skip the proxy only where public/ keeps them: at the top level,
+  // in demo/ and in hiring-systems/. Any image extension anywhere skipped
+  // it before, so /company/x.png passed the business gate above (2026-12-13
+  // audit). A new public/ image folder goes in that list; one left out still
+  // works, with one proxy call more.
+  // /login, /signup, /auth/*, /onboarding/*, /company*, /go-home,
+  // /api/session, /dashboard and every seeker path stay matched: they read
+  // the session, and the redirects above live here. A new marketing page
+  // needs its name added below; one left out still works, with one proxy
+  // call more. src/lib/route-gates.test.ts checks this list.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|(?:pricing|terms|privacy|features|blog|help-center|docs|coming-soon)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).+)",
+    "/((?!_next/static|_next/image|favicon.ico|(?:pricing|terms|privacy|features|blog|help-center|docs|coming-soon|company-logos|practice)(?:/|$)|(?:(?:demo|hiring-systems)/)?[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).+)",
   ],
 };

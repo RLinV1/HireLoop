@@ -10,7 +10,19 @@ and why they differ: ../CLAUDE.md.
 from dataclasses import dataclass
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+#: Seconds an endpoint gets to accept the connection. Short: an endpoint that
+#: is down (Ollama not started, a dead host) should fail over at once.
+CONNECT_TIMEOUT_S = 10.0
+#: Seconds an endpoint may stay silent: before the first piece of a streamed
+#: reply and between pieces, or for the whole of a structured reply (Ollama
+#: sends that in one piece at the end). Long, for a local model on a CPU: a
+#: resume reading there may take eight minutes (RESUME_MODEL_WAIT_SCALE), and
+#: a caller that needs less passes `wait=`. It is the OpenAI SDK's own
+#: default, written down so it is a setting rather than a library's choice.
+READ_TIMEOUT_S = 600.0
 
 # A feature asks for a size, never a model by name, so a provider's renamed
 # or retired model is an env change. "large" is for writing and judgment
@@ -39,9 +51,17 @@ class ScoutSettings(BaseSettings):
     base_url: str = "http://localhost:11434/v1"
     model: str = "qwen3.5:4b"
     api_key: str | None = None
-    # "none" turns Qwen's thinking off so replies start at once. Gemini and
-    # GPT-5 reject "none" and want "minimal".
-    reasoning_effort: str | None = "none"
+    # Sent only when set (`llm._effort`); unset by default, because providers
+    # disagree: Gemini and GPT-5 reject "none" and want "minimal", gpt-oss
+    # wants "low". The API gives the stack's own Ollama "none" (Qwen's
+    # thinking off, so replies start at once) when this is unset
+    # (backend/app/services/local_models.py, OLLAMA_EFFORT).
+    reasoning_effort: str | None = None
+
+    # SCOUT_CONNECT_TIMEOUT and SCOUT_READ_TIMEOUT, in seconds, for every
+    # endpoint in every chain (see the constants above).
+    connect_timeout: float = Field(default=CONNECT_TIMEOUT_S, gt=0)
+    read_timeout: float = Field(default=READ_TIMEOUT_S, gt=0)
 
     # The endpoint chain, tried in order: a JSON list of objects with
     # base_url, model and, optionally, api_key and reasoning_effort. Unset
@@ -52,6 +72,12 @@ class ScoutSettings(BaseSettings):
     # say) is written once; unset, the size is the default chain alone.
     endpoints_large: list[Endpoint] = []
     endpoints_small: list[Endpoint] = []
+    # Models that search the web live on their own (Groq's groq/compound,
+    # Perplexity's sonar), same format (SCOUT_ENDPOINTS_SEARCH). Only for
+    # finding people a job seeker could reach out to (Possible connections,
+    # docs/connections.md). Unset turns that search off: it never falls back
+    # to the default chain, whose models would make people up.
+    endpoints_search: list[Endpoint] = []
 
     def chain(self, size: Size | None = None) -> list[Endpoint]:
         default = self.endpoints or [
@@ -60,3 +86,7 @@ class ScoutSettings(BaseSettings):
         own = {"large": self.endpoints_large, "small": self.endpoints_small}.get(size, [])
         # An endpoint in both is tried once, where the size's chain puts it.
         return [*own, *(e for e in default if e not in own)]
+
+    def search_chain(self) -> list[Endpoint]:
+        """The live web search models, in order; empty when none is set."""
+        return list(self.endpoints_search)

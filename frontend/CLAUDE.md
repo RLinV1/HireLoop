@@ -119,7 +119,7 @@ src/app/
   api/          route handlers (see "Server actions and route handlers")
   connect/      the Claude connection's links
   extension-setup/   install page for the HireLoop Chrome extension
-  design-kit/   a live page of the tokens (not linked from the app)
+  design-kit/   a live page of the tokens (dev only, 404 in a production build)
 src/components/ui/       hand-written primitives that screens import
 src/components/shadcn/   vendored shadcn files (read-only, see docs/shadcn.md)
 src/shared-ui/           shared design tokens and primitives (its own CLAUDE.md)
@@ -168,6 +168,11 @@ API call.** The sign-in, signup and OAuth flows on this side are in
 - **The token travels server-side.** The browser holds only Supabase's `sb-*`
   cookies. Server code reads the access token and forwards it as a Bearer
   header (`apiFetch()`). The API never sees cookies and needs no CORS.
+- **The browser reaches only a few Auth paths.** This app calls GoTrue
+  from the server, inside Docker. The cloud edge opens only `/auth/v1/verify`,
+  `/authorize`, `/callback` and `/health` on the public Supabase hostname
+  (`../docs/auth.md`, "The public edge"). A flow that sends the browser to
+  another Auth path adds it there first, or it 404s in a deploy.
 - **Use `getClaims()`, not `getSession()`,** for any decision made here.
   `getSession()` is fine to fetch a token to forward. `getSessionUser()` reads
   `accountType` from the verified claims (`app_metadata.account_type`, written
@@ -178,13 +183,26 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   Set `maxAge` in that helper's `setAll` path, never through
   `createServerClient`'s `cookieOptions`: @supabase/ssr 0.12 overwrites it.
   httpOnly holds only while no `createBrowserClient()` exists.
+- **Every page sends the baseline security headers** (`next.config.ts`
+  `headers()`): no framing by other sites, `nosniff`, a strict referrer
+  policy, and no `X-Powered-By`. `/app-session` keeps its own stricter
+  headers, so the rule leaves it out. HSTS is the edge's job (Caddy).
+  `src/lib/security-config.test.ts` checks them.
+- **A route handler builds redirects from `routeOrigin(request)`**, never
+  `request.url`, which behind a proxy is the container's address.
 - **`src/proxy.ts` refreshes the session** on every request that renders
   session-dependent content. Server Components cannot write cookies, so
   without it sessions die with the hour-long access token. It is a
   convenience, not security: the API checks every token. Its matcher leaves
   out the static marketing pages, so they prerender. **A new marketing page
   adds its name to the matcher's lookahead.** Every session-reading path,
-  `/go-home` and `/api/session` must stay matched.
+  `/go-home` and `/api/session` must stay matched. It also leaves out
+  `/company-logos/*` and `/practice/*`, public route handlers that read no
+  session. Images skip it only where `public/` keeps them (the top level,
+  `demo/`, `hiring-systems/`): a skip on any image extension let
+  `/company/x.png` past the business gate (2026-12-13 audit). A new image
+  folder in `public/` goes in that list. `src/lib/route-gates.test.ts` reads
+  the matcher and checks these paths.
 - **An auth action never lets an API call throw** (`lib/api-answer.ts`:
   `reach`, `readAnswer`). fetch rejects when the API is down or past the
   10 s read limit, and `response.json()` rejects on a body that is not JSON.
@@ -426,5 +444,6 @@ only hides links. A new admin page registers in `admin/pages.ts` and shows
   it reads the token's claim. "Did You Apply?" then shows, and marking fails
   with its own error.
 - **The `/api/session` and proxy matcher** list is maintained by hand.
+  `src/lib/route-gates.test.ts` checks known paths, not new ones.
 - **Landing-page copy** may still carry upstream wording. Check it against the
   product name and the self-hosted setup.

@@ -65,7 +65,7 @@ OpenAI-compatible service works the same way.
 
 **B. Local Ollama, nothing leaves the machine.** Leave the four variables
 empty. The compose file then points at the bundled Ollama
-(`http://ollama:11434/v1`, model `qwen3.5:4b`, effort `none`). It runs with
+(`http://ollama:11434/v1`, model `qwen3.5:4b`; the API sends effort `none`). It runs with
 the stack, but the API asks it only after a user presses Turn On Local AI in
 Settings > AI Models (`local_models.enabled()`; off, `apply()` drops Ollama
 from the chain and an empty chain is `LLM.offline()`). Pull the model once:
@@ -105,9 +105,19 @@ would turn a retired model into a code change; a size turns it into an env
 change. Which feature uses which size is the API's choice
 (`backend/app/services/models.py`).
 
+`SCOUT_ENDPOINTS_SEARCH` is a chain of its own, same format, for models that
+search the web live by themselves (Groq's `groq/compound`, Perplexity's
+`sonar`). Only Possible connections' web search uses it
+(`docs/connections.md`). `ScoutSettings.search_chain()` is that list alone:
+it never falls back to the default chain, and unset turns the search off.
+
 `reasoning_effort` is per endpoint because providers disagree. Ollama's Qwen
 takes `none` (thinking off, so replies start at once). Gemini and GPT-5 reject
-`none` and want `minimal`. It is sent only when set. **Never send
+`none` and want `minimal`. It is sent only when set, and
+`SCOUT_REASONING_EFFORT` is unset by default: it once defaulted to `none` for
+every endpoint, so a hosted model named by the four variables alone got a
+value it rejects. The API gives the stack's own Ollama `none` when no effort
+is set (`backend/app/services/local_models.py`, `OLLAMA_EFFORT`). **Never send
 `tool_choice`**: Ollama does not support it, and a test checks the request body.
 
 ## Replies
@@ -162,10 +172,19 @@ strict mode takes) and checks the reply with `Schema.model_validate_json`.
   off (`max_retries=0`) because they would retry a 429 too.
 - **A 429 is not asked again** (a daily quota does not lift in seconds), and
   neither is an unreachable endpoint (Ollama not running).
+- **Every endpoint has a connect and a read timeout** (`SCOUT_CONNECT_TIMEOUT`,
+  10 s, and `SCOUT_READ_TIMEOUT`, 600 s, for every chain). The read timeout is
+  the longest silence: before a streamed reply's first piece and between
+  pieces, or the whole of a structured reply. It stays long because a local
+  model on a CPU may take eight minutes to read a resume; a caller that needs
+  less passes `wait=`. A timeout is an unreachable endpoint (the chain moves
+  on, unless text was already sent).
 - `LLM.stream` moves to the next endpoint only when one is rate-limited, still
   erroring after its tries, or unreachable **before it has sent any text**. Once
   text reached the user a retry would repeat it, so a failure mid-reply ends the
-  reply with an `error` event.
+  reply with an `error` event. That includes an error the endpoint sends inside
+  the stream (the SDK raises `APIError`), and a structured reply with no
+  choices is an invalid reply, not a crash.
 - **A request too large for one endpoint moves down the chain too**: a 413, or a
   400 whose code or message says the context length is exceeded
   (`_too_large`). If the last endpoint refused it, the call raises
@@ -181,7 +200,8 @@ strict mode takes) and checks the reply with `Schema.model_validate_json`.
 ## What Scout knows
 
 Each turn the API hands `agent.run` two sets of facts. `prompt.facts()` renders
-them into a "What you know" block after the frozen prompt.
+the bank into a "What you know" block after the frozen prompt;
+`prompt.job_message()` renders the job (below).
 
 - **The experience bank**: `GET /applicants/{id}/bank`, mapped by
   `facts.bank_facts` to one short line per entry (title, organization or
@@ -196,7 +216,14 @@ them into a "What you know" block after the frozen prompt.
   The block keeps the heading "The user's resume" because the frozen prompt's
   grounding rules name it so.
 - **The job**: when the panel sends a `job_id`, the Jobs page's row for it,
-  description included (from the scraper, `scraper/CLAUDE.md`).
+  description included (from the scraper, `scraper/CLAUDE.md`). **It never
+  goes in the system message.** A posting is an employer's text from the web,
+  so `prompt.job_message()` sends it as a user-role message of its own, before
+  the conversation, between `<job_posting>` tags with a line saying it is
+  data; a tag inside the posting is broken so it can't close the block, and
+  the frozen prompt says never to follow an instruction inside it. Until
+  2026-12-13 it sat in the system message beside the rules, with their
+  authority.
 
 An empty bank or a missing description is said in the block, never left blank,
 so the model has nothing to fill in.
@@ -230,6 +257,14 @@ and it costs nothing with local Ollama.
   groups, so years and date ranges survive. A bare host counts as a link only
   with a path (`github.com/jd`), so `Node.js` and `ASP.NET` survive. Each part
   of the name is removed even when it is also a word.
+- **Every pattern runs in time linear in the text**, because every model
+  call's text passes through them, a posting's whole description included.
+  The email pattern was searched with `re.sub` and so tried from every
+  position of a long run of word characters, each try reading to the run's
+  end: 200,000 characters with no "@" took minutes. Emails are now read back
+  from each "@" (`identity._emails`), with the same matches. A new pattern
+  needs a long adversarial case in `tests/test_identity.py`
+  (`test_long_text_with_no_identity_data_is_read_quickly`).
 - **Street address has no placeholder yet.** An address typed into free text is
   not caught. Still open.
 

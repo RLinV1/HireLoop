@@ -342,3 +342,70 @@ test("a list's options are its own: another list left open is not read (Greenhou
   assert.equal(out[0].value, "Stony Brook, New York, United States");
   assert.equal(box.dataset.picked, "Stony Brook, New York, United States");
 });
+
+test("a resume HireLoop couldn't send says why, not that there is none (2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><form><label for="r">Resume/CV</label><input type="file" id="r"></form>`).window.document;
+  const facts = buildFacts(sampleData());
+  const fields = scan(doc).filter((d) => d.el.id === "r");
+  const failed = await fillAll(fields, facts, { ...quick, getResume: async () => ({ error: "Resume file not found" }) });
+  assert.equal(failed[0].status, "needs");
+  assert.match(failed[0].reason, /Couldn't get your resume from HireLoop \(Resume file not found\)/);
+  const none = await fillAll(fields, facts, { ...quick, getResume: async () => null });
+  assert.equal(none[0].reason, "No resume on your profile to attach");
+});
+
+test("a drafted answer to a number box goes in as its number (2026-12-13)", () => {
+  const { JSDOM } = require("jsdom");
+  const { fillAnswer } = require("../src/content/fill.js");
+  const doc = new JSDOM(`<!doctype html><form><label for="y">How many years of relevant work experience do you have?</label><input type="number" id="y"></form>`).window.document;
+  const d = scan(doc)[0];
+  assert.equal(require("../src/content/matcher.js").match(d).key, "question");
+  assert.equal(fillAnswer(d, "About 2 years, from my internships."), true);
+  assert.equal(d.el.value, "2");
+  const empty = new JSDOM(`<!doctype html><form><label for="y">How many years?</label><input type="number" id="y"></form>`).window.document;
+  assert.equal(fillAnswer(scan(empty)[0], "I'd rather discuss this."), false);
+});
+
+test("a date box for the day the form is filled gets today's date, in the box's format (2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><form>
+    <div><h4>Voluntary Self-Identification of Disability</h4>
+      <label>Name<input type="text" name="eeo[disabilitySignature]" id="sig"></label>
+      <label>Date<input type="text" name="eeo[disabilitySignatureDate]" id="d1" placeholder="MM/DD/YYYY"></label></div>
+    <label>Today's date<input type="date" id="d2"></label>
+    <label>Date available to start<input type="text" id="d3"></label>
+  </form>`).window.document;
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  const out = await fillAll(scan(doc), buildFacts(sampleData()), quick);
+  const by = (id) => out.find((r) => r.d.el.id === id);
+  assert.equal(doc.getElementById("d1").value, `${p(now.getMonth() + 1)}/${p(now.getDate())}/${now.getFullYear()}`);
+  assert.equal(doc.getElementById("d2").value, `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`);
+  assert.equal(doc.getElementById("sig").value, "", "the signature is the applicant's");
+  assert.notEqual(by("d3") && by("d3").key, "today");
+});
+
+test("a search box is searched only after the list the field before left open is closed (Greenhouse, 2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <div><label for="country">Country</label><div class="select__container"><input id="country" role="combobox" type="text"></div></div>
+    <div><label for="candidate-location">Location (City)</label><div class="select__container"><input id="candidate-location" role="combobox" type="text"></div></div>
+  </form></body>`).window.document;
+  const country = doc.getElementById("country");
+  const loc = doc.getElementById("candidate-location");
+  let countryClosed = false;
+  country.addEventListener("keydown", (e) => { if (e.key === "Escape") countryClosed = true; });
+  country.focus();
+  // The city list searches only once the other list is shut.
+  loc.addEventListener("input", () => {
+    const box = loc.parentElement;
+    box.querySelector("[role=listbox]")?.remove();
+    if (countryClosed && /stony brook/i.test(loc.value)) {
+      box.insertAdjacentHTML("beforeend", `<div role="listbox"><div role="option">Stony Brook, New York, United States</div></div>`);
+    }
+  });
+  const out = await fillAll(scan(doc).filter((d) => d.el === loc), buildFacts({ profile: { location: "Stony Brook, NY" }, answers: {} }), quick);
+  assert.equal(countryClosed, true);
+  assert.equal(out[0].status, "filled");
+});

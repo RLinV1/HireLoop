@@ -6,6 +6,13 @@ project_id = "my-hireloop-project"
 # Hostname of the web app. api.<domain> and supabase.<domain> are added.
 domain = "jobs.example.com"
 
+# Required. The GitHub repository (owner/name) whose Actions may sign in
+# to deploy, for example RLinV1/HireLoop. It has no default and this
+# placeholder fails validation, so a copied value never trusts someone
+# else's repository. The deploy workflows run only in RLinV1/HireLoop, so a
+# fork can't deploy with them (README.md, "7. GitHub").
+github_repository = "<owner>/<name>"
+
 # Optional. With a Cloud DNS managed zone for the domain in this project,
 # Terraform creates the three A records. This is the zone's name, not its
 # DNS name. Leave empty to create them at your DNS host.
@@ -16,7 +23,6 @@ domain = "jobs.example.com"
 # name              = "hireloop"
 # machine_type      = "e2-medium"
 # data_disk_size    = 40
-# github_repository = "RLinV1/HireLoop"
 
 # Who may reach the site over HTTPS. Anyone who can reach it can sign up.
 # Your own address keeps the instance private (README.md, "Who can sign up").

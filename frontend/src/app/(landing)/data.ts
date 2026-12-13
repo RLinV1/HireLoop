@@ -71,7 +71,10 @@ export const hero = {
   // and the share title keep `site.tagline`. Before that the rolling
   // "Stop ___ by hand." below (hero-title.tsx, now unmounted) read as a
   // template trope, and the user found the page AI-made.
-  title: "Your whole job search, in one place.",
+  // "in one loop" since the Orbit revamp (2026-12-13, the user's pick of
+  // the mockups): the hero's figure is the loop (the-loop.tsx), and the
+  // logo is a loop too.
+  title: "Your whole job search, in one loop.",
   // The tagline, "Stop ___ by hand." (hero-title.tsx): the blank loops
   // through the pipeline in the tour's order, one chore a student knows per
   // step, starting on `rest`, auto apply, which with matching matters most;

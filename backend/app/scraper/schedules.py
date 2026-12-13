@@ -304,35 +304,11 @@ async def bulk_record_missing(
         )
 
 
-async def record_failure(conn: AsyncConnection, schedule_id) -> None:
-    """Increment consecutive_failures and set rest_until if past threshold."""
-    row = (
-        await conn.execute(
-            select(_schedules.c.consecutive_failures).where(
-                _schedules.c.id == schedule_id
-            )
-        )
-    ).one()
-    new_failures = row.consecutive_failures + 1
-    rest = rest_for(new_failures)
-    await conn.execute(
-        update(_schedules)
-        .where(_schedules.c.id == schedule_id)
-        .values(
-            consecutive_failures=new_failures,
-            rest_until=text("now() + make_interval(secs => :rest_secs)")
-            if rest
-            else None,
-        ),
-        {"rest_secs": rest.total_seconds()} if rest else {},
-    )
-
-
 async def bulk_record_failure(
     conn: AsyncConnection,
     schedules: list[tuple],
 ) -> None:
-    """Bulk record_failure for many boards in one statement.
+    """Counts one more failure for many boards in one statement.
 
     *schedules* is a list of ``(schedule_id, consecutive_failures)`` tuples,
     where *consecutive_failures* is the value from the schedule row read at

@@ -8,7 +8,9 @@ IAM roles. The files here are what runs on the instance:
 - `docker-compose.aws.yml` is a Compose override. It runs the images from ECR
   and adds `edge`, a Caddy server that serves HTTPS for the three public
   hostnames.
-- `Caddyfile` is the config of `edge`.
+- `Caddyfile` is the config of `edge`. On the Supabase hostname it passes
+  Storage and only the Auth paths a browser opens itself; the rest of
+  `/auth/v1` answers 404 (`docs/auth.md`, "The public edge").
 
 ## How a deploy works
 
@@ -35,6 +37,11 @@ listens on them. Postgres, Mailpit, the API port and the web port stay on
 
 Deploy does nothing until `AWS_DEPLOY_ROLE_ARN` is set. Nothing here runs
 `terraform apply`. You apply Terraform by hand on your own machine.
+
+Forks can't deploy, by design: the Deploy workflow runs only in
+`RLinV1/HireLoop`, and the instance fetches the commit from that repository.
+That keeps a fork's copy of the workflow, and any pull request, away from
+the deploy role and the host.
 
 ## What to set in GitHub
 
@@ -84,6 +91,7 @@ public URLs in it. For example:
 
 ```sh
 aws ssm put-parameter --name /hireloop/selfhost-env --type SecureString \
+  --tier Intelligent-Tiering \
   --value file://selfhost/.env --overwrite
 ```
 

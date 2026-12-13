@@ -25,6 +25,12 @@
   }
 
   // US states and DC, by postal code, in the words text.words() gives.
+  /** Today's date where the applicant is, YYYY-MM-DD. */
+  function todayLocal(now = new Date()) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }
+
   const STATES = {
     al: "alabama", ak: "alaska", az: "arizona", ar: "arkansas", ca: "california", co: "colorado",
     ct: "connecticut", de: "delaware", dc: "district of columbia", fl: "florida", ga: "georgia",
@@ -108,6 +114,7 @@
       graduation_year: school && month(school.end_month) ? month(school.end_month).slice(0, 4) : null,
       graduation_month: school && month(school.end_month) ? month(school.end_month).slice(5, 7) : null,
       earliest_start: a.earliest_start,
+      today: todayLocal(),
       work_authorized_us: a.work_authorized_us,
       needs_sponsorship: a.needs_sponsorship,
       work_authorization_status: a.work_authorization_status,
@@ -149,7 +156,7 @@
     other_url: "Other link", x_url: "X / Twitter", address_line1: "Street address", address_line2: "Address line 2",
     city: "City", state: "State", postal_code: "Postal code", country: "Country", location: "Location",
     current_company: "Current company", current_title: "Current title", school: "School", degree: "Degree",
-    field_of_study: "Field of study", gpa: "GPA", graduation: "Graduation", graduation_year: "Graduation year", graduation_month: "Graduation month", earliest_start: "Start date",
+    field_of_study: "Field of study", gpa: "GPA", graduation: "Graduation", graduation_year: "Graduation year", graduation_month: "Graduation month", earliest_start: "Start date", today: "Today's date",
     work_authorized_us: "Work authorization", needs_sponsorship: "Sponsorship",
     work_authorization_status: "Citizenship / visa status", citizenship_countries: "Citizenship",
     security_clearance: "Security clearance", willing_to_relocate: "Relocation", located_in_us: "In the US", onsite_ok: "On-site work",

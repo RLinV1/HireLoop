@@ -125,7 +125,10 @@ project tools placement, hidden header fields and section order.
 - **All user text goes through `escape()`.** It also turns newlines into
   spaces. The tests feed it `\input{/etc/passwd}`. A `\href` target is the one
   exception and goes through `escape_url()` (`~` and `^` become `\string~` and
-  `\string^`). The PDF Title goes through `pdf_title()`, which writes UTF-16 hex
+  `\string^`). Both drop ASCII control characters (a form feed is `\par` in
+  TeX, DEL an invalid character). A link is printed as a link only when
+  `linkable()` passes it: http, https, mailto or no scheme. Any other
+  scheme (`javascript:`, `file:`) prints as plain text. The PDF Title goes through `pdf_title()`, which writes UTF-16 hex
   in an xdvipdfmx `\special`. **`--untrusted` is not the guard**: it turns off
   shell escape, but Tectonic still reads any file the process can. Escaping is
   the guard.

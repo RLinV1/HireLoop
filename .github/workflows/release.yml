@@ -16,9 +16,8 @@ on:
     - cron: "0 15 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+# Nothing by default; each job asks only for what it uses.
+permissions: {}
 
 concurrency:
   group: release
@@ -27,6 +26,11 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    # Release Please writes the release branch, tag and GitHub Release
+    # (contents) and opens, labels and merges the release pull request.
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.pr.outputs.release_created || steps.release.outputs.release_created }}
       tag_name: ${{ steps.pr.outputs.tag_name || steps.release.outputs.tag_name }}
@@ -35,7 +39,7 @@ jobs:
       # chore commit alone opens none, so nothing is released for it. If the
       # release pull request was merged by hand, this step makes the release.
       - id: pr
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -43,9 +47,13 @@ jobs:
       # Only on the weekly run or a manual run: a push just adds to the
       # pending release. The open release pull request is found by its
       # "autorelease: pending" label, because the step above reports no pull
-      # request when it had nothing new to add. Merged with this workflow's own
-      # token, so the merge starts no new workflow run: the next step makes the
-      # release instead.
+      # request when it had nothing new to add. A label alone is not trusted:
+      # anyone with triage access can set one. The pull request must also come
+      # from Release Please's own branch in this repository (not a fork),
+      # opened by github-actions[bot] (this workflow's token), and it is merged
+      # at the head commit read here, so nothing pushed after the check gets
+      # in. Merged with this workflow's own token, so the merge starts no new
+      # workflow run: the next step makes the release instead.
       - name: Merge the release pull request
         id: merge
         if: github.event_name != 'push'
@@ -53,16 +61,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           PR_JSON=$(gh api "repos/${{ github.repository }}/pulls?state=open&base=main&per_page=100" \
-            --jq '[.[] | select(any(.labels[]; .name == "autorelease: pending"))][0] // empty')
+            --jq '[.[] | select(
+                    any(.labels[]; .name == "autorelease: pending")
+                    and ((.head.repo.full_name // "") | ascii_downcase) == ("${{ github.repository }}" | ascii_downcase)
+                    and (.head.ref | startswith("release-please--branches--main"))
+                    and .user.login == "github-actions[bot]"
+                  )][0] // empty')
           if [ -z "$PR_JSON" ]; then
             echo "No release pull request is open: nothing to release."
             exit 0
           fi
           NUMBER=$(jq -r .number <<<"$PR_JSON")
           TITLE=$(jq -r .title <<<"$PR_JSON")
+          HEAD_SHA=$(jq -r .head.sha <<<"$PR_JSON")
           for attempt in 1 2 3 4 5; do
             if gh api -X PUT "repos/${{ github.repository }}/pulls/$NUMBER/merge" \
-                -f merge_method=squash -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
+                -f merge_method=squash -f sha="$HEAD_SHA" \
+                -f commit_title="$TITLE (#$NUMBER)" -f commit_message=""; then
               echo "merged=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -72,7 +87,7 @@ jobs:
 
       - id: release
         if: steps.merge.outputs.merged == 'true'
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -81,11 +96,16 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    # Uploads the zip to the release.
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
-      - uses: actions/setup-node@v4
+          # The upload below uses GH_TOKEN; the build needs no git credentials.
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Build the extension zip
@@ -93,4 +113,5 @@ jobs:
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist/*.zip --clobber
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG" dist/*.zip --clobber

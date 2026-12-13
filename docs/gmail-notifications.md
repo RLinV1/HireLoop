@@ -14,8 +14,9 @@ The extension reports a queue tab's fill and finish to those routes
 the queue didn't open, it sends its own Submitted notice once auto-track
 records the submit (`notifySubmitted` in `extension/src/background.js`)
 through `POST /applicants/{id}/gmail/notify {kind, title?, company?, detail?, link?}`.
-It answers `{"sent": false}` (never an error) when Gmail is not connected or
-the user turned that kind off. The `link` must be http or https, at most 2048
+It answers `{"sent": false}` (never an error) when Gmail is not connected,
+the user turned that kind off, or the applicant has had 100 notices today
+(`GMAIL_NOTICE_DAILY_CAP`). The `link` must be http or https, at most 2048
 characters, with no user name or password in it, no space or control character
 and a plain ASCII host (`schemas/gmail.py` `check_link`; else 422). The email
 prints "Link goes to: <host>" above the link, so the user sees where it leads.
@@ -115,3 +116,21 @@ After a sign-in, Google sends the browser back to
 - `frontend/src/app/(seeker)/settings/notifications/gmail-card.tsx` and
   `frontend/src/lib/gmail-actions.ts`: the Settings card.
 - Tests: `backend/tests/test_gmail.py` (no network: SMTP and HTTP are faked).
+
+## Testing with Mailpit
+
+`backend/tests/test_gmail_mailpit.py` sends the Auto Apply emails for real:
+it connects an app password, then calls the routes the extension calls
+(`PUT .../fill` with `needs_you`, `POST .../finish` with `failed` and
+`submitted`, and `POST .../gmail/notify`), and reads each email back from
+Mailpit's API. `.github/workflows/gmail-mailpit.yml` runs it with Mailpit and
+Postgres as services. Locally:
+
+    docker run -d -p 1025:1025 -p 8025:8025 -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 axllent/mailpit
+    MAILPIT_SMTP=localhost:1025 MAILPIT_API=http://localhost:8025 uv run pytest tests/test_gmail_mailpit.py
+
+The test sets `GMAIL_SMTP_TEST_SERVER` (config.py), which sends app-password
+mail over plain SMTP to that server instead of smtp.gmail.com. It takes only
+a loopback host (`localhost`, `127.0.0.1`, `::1`) and refuses anything else,
+so an app password never leaves the machine unencrypted. Leave it unset
+outside tests.

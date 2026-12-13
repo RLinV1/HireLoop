@@ -152,7 +152,7 @@ test("with no model running, or the setting off, nothing is drafted and the pane
 
   shadow = panel.render(doc, view(results, { onDraft, onAiStatus: async () => ({ off: true }) }).view);
   await tick();
-  assert.match(shadow.textContent, /Auto-drafting is off in Settings/);
+  assert.match(shadow.textContent, /AI answers are off in the extension's settings/);
 
   shadow = panel.render(doc, view(results, { onDraft, onAiStatus: async () => ({ ...READY, drafts_left: 0 }) }).view);
   await tick();
@@ -238,4 +238,13 @@ test("service worker: aiStatus reads GET /autofill/ai from the configured server
   assert.equal(reply.ok, true, reply.error);
   assert.deepEqual({ ...reply.data }, READY);
   assert.deepEqual(seen, [{ url: "http://localhost:8000/autofill/ai", method: "GET" }]);
+});
+
+test("service worker: with AI answers turned off in the extension, aiStatus says off and asks no server (2026-12-13)", async () => {
+  const seen = [];
+  const send = worker(async (url) => { seen.push(url); return json(READY); }, { local: { autoDraft: false } });
+  const reply = await send({ type: "aiStatus" });
+  assert.equal(reply.ok, true, reply.error);
+  assert.deepEqual({ ...reply.data }, { off: true });
+  assert.deepEqual(seen.filter((u) => /\/autofill\/ai/.test(u)), []);
 });

@@ -78,7 +78,6 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
     volumes:
       # Relative to selfhost/ (see Paths above).
       - ../infra/aws/host/Caddyfile:/etc/caddy/Caddyfile:ro

@@ -27,26 +27,33 @@ first:
    has no `headers()`, so any site can frame HireLoop's pages (clickjacking on
    the Password Manager, Delete account, Connect Claude). Only `/app-session`
    sets `X-Frame-Options` and `frame-ancestors`. New test:
-   `frontend/src/lib/security-config.test.ts`, a todo finding.
+   `frontend/src/lib/security-config.test.ts`. Fixed 2026-12-13
+   (`docs/audit-2026-12-13.md`): every other page sends `SAMEORIGIN` and
+   `frame-ancestors 'self'`.
 3. **Low. Baseline headers are missing on web pages.** No `nosniff`,
    `Referrer-Policy` or HSTS, and Next's `X-Powered-By` is on
-   (`frontend/next.config.ts:6`). Same test file, a todo finding.
+   (`frontend/next.config.ts:6`). Same test file. Fixed 2026-12-13, except
+   HSTS, which stays the edge's job.
 4. **Low. Control characters pass the LaTeX escape.** `escape()` turns only CR
    and LF into spaces (`backend/app/services/resume_render/__init__.py:72`,
    `:590`). A form feed is `\par` in LaTeX and DEL is an invalid character, so
    either fails the user's own compile. Not code execution. New test:
-   `test_security_latex.py`, an xfail finding.
+   `test_security_latex.py`. Fixed 2026-12-13: both escapes drop them.
 5. **Low. A bank entry's link has no scheme check.** `link` is free text
    (`backend/app/schemas/bank.py:87`, `:206`) and goes into `\href`
    (`backend/app/services/resume_render/jakes.py:167`), so a `javascript:`
-   link can reach the PDF. Profile links are checked (`web_link`). No test
-   yet.
+   link can reach the PDF. Profile links are checked (`web_link`). Fixed
+   2026-12-13: only http, https and mailto links are printed as links
+   (`linkable`, tested in `test_security_latex.py`).
 6. **Low. A DOCX upload can be a zip bomb.** `is_docx` reads
    `[Content_Types].xml` whole (`backend/app/services/text_extraction.py:260`),
    and extraction reads `document.xml` whole. A 5 MB upload can inflate to
-   gigabytes in memory. Signed-in users only. No test yet.
+   gigabytes in memory. Signed-in users only. Fixed 2026-12-13: a file that
+   unpacks past 100 MB or 2,000 entries is not read
+   (`test_text_extraction.py`).
 7. **Low. No CI runs any test.** The workflows are `openspec`, `release`,
-   `scrape-jobs` and `versions`. Every test below runs only by hand.
+   `scrape-jobs` and `versions`. Every test below runs only by hand. Closed:
+   `.github/workflows/ci.yml` runs the suites on every pull request.
 
 Deliberate and noted, not findings: any signed-in account may read any
 applicant's avatar (`backend/app/routers/avatars.py:115`); FastAPI's `/docs`,
@@ -142,7 +149,8 @@ New test: `backend/tests/test_security_latex.py`. Twenty-three TeX payloads
 (`\write18`, `^^5c`, `\catcode`, `\directlua`, unbalanced braces, math)
 through `escape` and `escape_url`: no control sequence but the escapes' own,
 no raw special character, balanced braces. Status: run, passes. The
-control-character case is `xfail(strict=True)`, finding 4.
+control-character case was `xfail(strict=True)` (finding 4) until it was
+fixed on 2026-12-13.
 
 ### Secrets in the repo and the web container (Low)
 
@@ -162,10 +170,9 @@ secret, every `NEXT_PUBLIC_` name on a public list). Status: run, pass.
 Gap: no test of the web app's headers. Where: `frontend/next.config.ts`,
 `frontend/public/_headers` (cache only).
 
-New test: `frontend/src/lib/security-config.test.ts`, two `todo` tests that
-fail today: anti-framing headers (finding 2) and `nosniff`,
-`Referrer-Policy`, `poweredByHeader: false` (finding 3). Node reports them as
-todo, so `npm test` stays green. CORS: the API sets none, which is right
+New test: `frontend/src/lib/security-config.test.ts`: anti-framing headers
+(finding 2) and `nosniff`, `Referrer-Policy`, `poweredByHeader: false`
+(finding 3). They were `todo` until both were fixed on 2026-12-13. CORS: the API sets none, which is right
 (`test_security_routes.py` keeps a wildcard out).
 
 ### Extension messaging and the configured server (Low)
@@ -188,7 +195,7 @@ four of them fail.
 ### Not covered by a new test
 
 - File uploads: size and type are checked by magic bytes and tested in the
-  feature tests. The DOCX zip bomb (finding 6) has no test.
+  feature tests. The DOCX zip bomb (finding 6) is tested since its fix.
 - Path traversal: storage paths are built from uuids; download names go
   through `stored_files.attachment` or `built_resumes.file_name`. No gap
   found.

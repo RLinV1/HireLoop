@@ -10,9 +10,18 @@ import pkgutil
 
 import pytest
 
-from app.services.models import get_large_llm, get_llm, get_reading_llm, get_small_llm
+from app.services.models import (
+    get_large_llm,
+    get_llm,
+    get_reading_llm,
+    get_search_llm,
+    get_small_llm,
+)
 
-SIZES = {get_llm: "default", get_reading_llm: "reading", get_large_llm: "large", get_small_llm: "small"}
+SIZES = {
+    get_llm: "default", get_reading_llm: "reading", get_large_llm: "large", get_small_llm: "small",
+    get_search_llm: "search",
+}
 
 
 def _sizes(module: str, name: str) -> set[str]:
@@ -47,6 +56,10 @@ FEATURES = [
     ("assistant", "ask", {"large"}),
     # The browser form helper's drafted answers to written questions.
     ("autofill", "draft", {"large"}),
+    # A drafted first note to a possible connection (docs/connections.md).
+    ("connections", "draft_note", {"large"}),
+    # Possible connections' live web search: only a model that searches.
+    ("connections", "search_people", {"search"}),
     # A cover letter the local model writes: from the library and from the extension.
     ("cover_letters", "generate_letter", {"large"}),
     ("autofill", "write_cover_letter", {"large"}),

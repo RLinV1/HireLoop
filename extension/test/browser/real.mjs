@@ -688,22 +688,30 @@ await check("tokens: a page can't ask for the popup's actions or read the tokens
     const [r] = await chrome.scripting.executeScript({
       target: { tabId: id },
       func: async () => {
-        const local = await chrome.storage.local.get(null);
-        let session;
+        const read = async (area) => {
+          try {
+            return Object.keys(await area.get(null));
+          } catch {
+            return "denied";
+          }
+        };
+        let wrote;
         try {
-          session = Object.keys(await chrome.storage.session.get(null));
-        } catch (e) {
-          session = "denied";
+          await chrome.storage.local.set({ apiUrl: "https://evil.example" });
+          wrote = "allowed";
+        } catch {
+          wrote = "denied";
         }
-        return { local, session };
+        return { local: await read(chrome.storage.local), session: await read(chrome.storage.session), wrote };
       },
     });
     return r.result;
   }, tabId);
   assert.equal(seen.session, "denied", "session storage (access token, cached profile) is closed to content scripts");
-  assert.equal(JSON.stringify(seen.local).includes("eyJ"), false, "no token in what content scripts can read");
-  assert.equal(seen.local.apiUrl, API, "chrome.storage.local itself is readable there, so no secret may live in it");
-  assert.equal(seen.local.refreshToken, undefined);
+  assert.equal(seen.local, "denied", "chrome.storage.local (the server address) is locked to the extension's own pages");
+  assert.equal(seen.wrote, "denied", "a content script can't repoint the server address");
+  const stored = await worker.evaluate(() => chrome.storage.local.get("apiUrl"));
+  assert.equal(stored.apiUrl, API);
   assert.ok(await worker.evaluate(() => readSecret("refreshToken")), "still signed in");
 });
 

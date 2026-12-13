@@ -78,7 +78,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
   let handler = null;
   const sandbox = {
     chrome: {
-      storage: { local: area(store.local), session: area(store.session) },
+      storage: { local: area(store.local), session: area(store.session), onChanged: { addListener() {} } },
       runtime: {
         id: "me", getURL: () => "chrome-extension://me/", getManifest: () => ({ version: "0.0.0" }),
         onMessage: { addListener: (f) => { handler = f; } }, onStartup: { addListener() {} }, onInstalled: { addListener() {} },

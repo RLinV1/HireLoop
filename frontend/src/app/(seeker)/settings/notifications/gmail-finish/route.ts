@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { extractErrorMessage, apiFetch } from "@/lib/auth";
+import { routeOrigin } from "@/lib/route-origin";
 import { getApplicantSession } from "@/lib/session";
 
 /**
@@ -14,7 +15,7 @@ import { getApplicantSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 function back(request: NextRequest, result: string, message?: string) {
-  const url = new URL("/settings/notifications", request.url);
+  const url = new URL("/settings/notifications", routeOrigin(request));
   url.searchParams.set("gmail", result);
   if (message) url.searchParams.set("gmail_error", message.slice(0, 200));
   return NextResponse.redirect(url, 303);
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   try {
     session = await getApplicantSession();
   } catch {
-    return NextResponse.redirect(new URL("/login", request.url), 303);
+    return NextResponse.redirect(new URL("/login", routeOrigin(request)), 303);
   }
   try {
     const res = await apiFetch(

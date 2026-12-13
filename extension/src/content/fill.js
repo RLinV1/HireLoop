@@ -205,6 +205,14 @@
     if (!el || !el.isConnected || !text) return false;
     const editable = el.isContentEditable || el.getAttribute("contenteditable") === "true";
     if (String((editable ? el.textContent : el.value) || "").trim()) return false;
+    if (!editable && (el.type || "").toLowerCase() === "number") {
+      // A number box takes the number the answer gives, or nothing.
+      const n = /-?\d+(\.\d+)?/.exec(text);
+      if (!n) return false;
+      setText(el, n[0]);
+      mark(d, "review");
+      return true;
+    }
     setText(el, text);
     mark(d, "review");
     return true;
@@ -312,11 +320,24 @@
       await (ctx.wait || wait)(100);
       return { status: "filled", value: label };
     };
+    const prior = el.ownerDocument.activeElement;
     el.focus && el.focus();
 
     if (typed) {
       // A search box: type, pick the option that says the saved answer.
       let sawOptions = false;
+      // A list the field before left open (Greenhouse's phone country beside
+      // Location (City), live 2026-12-13) keeps the focus, and this box's
+      // search never runs: close it and move on, as a person tabs away.
+      const doc = el.ownerDocument;
+      const before = prior;
+      if (before && before !== el && before !== doc.body && before.blur) {
+        fire(before, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+        before.blur();
+        fire(before, "focusout", "FocusEvent");
+        await (ctx.wait || wait)(100);
+      }
+      el.focus && el.focus();
       // Greenhouse's react-select searches its server only once the list is
       // open, so press it first, as a person would click into it.
       if (d.kind === "combobox") pointerClick(el);
@@ -428,6 +449,7 @@
       if (d.filled) return { status: "kept" };
       const file = ctx.getResume ? await ctx.getResume() : null;
       if (!file) return { status: "needs", reason: "No resume on your profile to attach" };
+      if (file.error) return { status: "needs", reason: `Couldn't get your resume from HireLoop (${file.error}); attach it yourself` };
       return setFile(d.el, file)
         ? { status: "filled", value: file.name }
         : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
@@ -499,7 +521,7 @@
       // press outside it closes it but makes Ashby drop the typed date (live
       // Quora posting, 2026-12-12), so only take the focus away: the date
       // stays, and the calendar may stay open until the person moves on.
-      if ((key === "graduation" || key === "earliest_start") && d.el.blur) d.el.blur();
+      if ((key === "graduation" || key === "earliest_start" || key === "today") && d.el.blur) d.el.blur();
       return { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };

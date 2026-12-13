@@ -25,14 +25,19 @@ const page = (url, tabId = 7) => ({ id: ID, url, tab: { id: tabId }, frameId: 0 
 // The requests only the side panel may make, as background.js lists them.
 const POPUP_ONLY = [.../const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(BACKGROUND)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 
+// Like Chrome, a read hands back copies: changing one changes nothing stored.
 function area(data) {
   return {
+    accessLevels: [],
+    async setAccessLevel(options) {
+      this.accessLevels.push(options.accessLevel);
+    },
     async get(keys) {
       const list = keys == null ? Object.keys(data) : [].concat(keys);
-      return Object.fromEntries(list.filter((k) => k in data).map((k) => [k, data[k]]));
+      return structuredClone(Object.fromEntries(list.filter((k) => k in data).map((k) => [k, data[k]])));
     },
     async set(values) {
-      Object.assign(data, values);
+      Object.assign(data, structuredClone(values));
     },
     async remove(keys) {
       for (const k of [].concat(keys)) delete data[k];
@@ -66,19 +71,29 @@ function fakeIndexedDB() {
 }
 
 /** background.js in a sandbox: its message listener and everything it touched. */
-function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
+function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}, session = null, local = {}, tabs = [], timers = true } = {}) {
   const listeners = {};
   const event = (name) => ({ addListener: (fn) => { listeners[name] = fn; } });
   const fetches = [];
   const injected = [];
+  const removed = [];
+  const tabMessages = [];
   const chrome = {
     runtime: { id: ID, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
     storage: {
-      local: area({ apiUrl, email: "sam@example.com" }),
-      session: area({ accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
+      local: area({ apiUrl, email: "sam@example.com", ...local }),
+      session: area(session || { accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
+      onChanged: event("storageChanged"),
     },
-    permissions: { contains: async () => permitted },
-    tabs: { onRemoved: event("removed"), onUpdated: event("updated") },
+    permissions: { contains: async () => permitted, remove: async ({ origins }) => (removed.push(...origins), true) },
+    tabs: {
+      onRemoved: event("removed"),
+      onUpdated: event("updated"),
+      query: async () => tabs,
+      sendMessage: async (tabId, message) => {
+        tabMessages.push({ tabId, message });
+      },
+    },
     scripting: { executeScript: async (options) => (injected.push(options), []) },
     action: {
       onClicked: event("clicked"),
@@ -90,10 +105,12 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
     commands: { onCommand: event("command") },
   };
   async function fetch(url, init = {}) {
-    fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined });
+    const { apiUrl: savedApiUrl } = await chrome.storage.local.get("apiUrl");
+    fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined, savedApiUrl });
     const { pathname } = new URL(url);
     const body = pathname in answers ? answers[pathname] : {};
-    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    const status = statuses[pathname] || 200;
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   }
   let context;
   const importScripts = (...names) => {
@@ -101,10 +118,11 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
   };
   context = vm.createContext({
     chrome, importScripts, fetch, indexedDB: fakeIndexedDB(), Response,
-    setTimeout, clearTimeout, URL, URLSearchParams, btoa, console,
+    // timers: false drops the worker's later page checks, so the test ends at once.
+    setTimeout: timers ? setTimeout : () => 0, clearTimeout, URL, URLSearchParams, btoa, console,
   });
   vm.runInContext(BACKGROUND, context, { filename: "background.js" });
-  return { listener: listeners.message, fetches, injected };
+  return { listener: listeners.message, listeners, fetches, injected, removed, tabMessages, chrome };
 }
 
 /** One message, as Chrome delivers it; resolves with the answer, or {dropped} when the worker never answers. */
@@ -266,4 +284,125 @@ test("the manifest exposes nothing to pages and updates only from the store", ()
   for (const p of [...m.permissions, ...m.optional_host_permissions]) {
     assert.doesNotMatch(p, /^(<all_urls>|tabs|cookies|webRequest|webRequestBlocking|debugger|nativeMessaging|history|downloads|management|proxy|declarativeNetRequest.*)$/, p);
   }
+});
+
+test("a new server address is checked before anything else is sent to it", async () => {
+  const NEW = "https://new.example";
+  const w = worker({ answers: { "/autofill/config": { service: "workit-autofill", web_url: "https://web.new.example" } } });
+  const answer = await send(w, { type: "connect", apiUrl: NEW }, POPUP);
+  assert.equal(answer.ok, true, answer.error);
+  // Only the unauthenticated check went to the new address, and the old
+  // session was dropped before the address was saved.
+  assert.deepEqual(w.fetches.map((f) => f.url), [`${NEW}/autofill/config`]);
+  assert.equal(w.fetches[0].init.headers.Authorization, undefined);
+  // While the check runs, other calls still go to the old address.
+  assert.equal(w.fetches[0].savedApiUrl, SERVER);
+  const { apiUrl } = await w.chrome.storage.local.get("apiUrl");
+  assert.equal(apiUrl, NEW);
+  const { accessToken } = await w.chrome.storage.session.get("accessToken");
+  assert.equal(accessToken, undefined);
+});
+
+test("an address that isn't a HireLoop API is never saved", async () => {
+  const w = worker({ answers: { "/autofill/config": { service: "something-else" } } });
+  const answer = await send(w, { type: "connect", apiUrl: "https://other.example" }, POPUP);
+  assert.equal(answer.ok, false);
+  const { apiUrl } = await w.chrome.storage.local.get("apiUrl");
+  assert.equal(apiUrl, SERVER);
+  const { accessToken } = await w.chrome.storage.session.get("accessToken");
+  assert.equal(accessToken, "access-1");
+});
+
+test("signing in with an account that isn't an applicant's leaves the extension signed out", async () => {
+  const w = worker({
+    session: {},
+    answers: {
+      "/autofill/session": { access_token: "a", refresh_token: "r", expires_at: Date.now() / 1000 + 3600 },
+      "/autofill/me": { detail: "This account can't use the form helper." },
+    },
+    statuses: { "/autofill/me": 403 },
+  });
+  const answer = await send(w, { type: "signIn", email: "co@example.com", password: "pw" }, POPUP);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.status, 403);
+  const after = await send(w, { type: "status" }, POPUP);
+  assert.equal(after.data.signedIn, false);
+});
+
+// docs/security-audit.md: the server address in chrome.storage.local must not
+// be readable or writable from a page, once Auto Apply reaches every https page.
+test("the worker locks chrome.storage.local to the extension's own pages, and never opens session storage", () => {
+  const w = worker();
+  assert.deepEqual(w.chrome.storage.local.accessLevels, ["TRUSTED_CONTEXTS"]);
+  assert.deepEqual(w.chrome.storage.session.accessLevels, []);
+  assert.doesNotMatch(BACKGROUND, /UNTRUSTED_CONTEXTS/);
+});
+
+test("a new server or account ends the reviews in every tab, from the worker", async () => {
+  const w = worker({ tabs: [{ id: 3 }, { id: 4 }, {}] });
+  const changed = w.listeners.storageChanged;
+  changed({ autoTrack: { newValue: false } }, "local");
+  changed({ email: { newValue: "x@example.com" } }, "session");
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(w.tabMessages, []);
+  changed({ apiUrl: { newValue: "https://new.example" } }, "local");
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(JSON.parse(JSON.stringify(w.tabMessages)), [{ tabId: 3, message: { type: "reviewReset" } }, { tabId: 4, message: { type: "reviewReset" } }]);
+});
+
+test("Forget server takes back the server's, the web app's and Auto Apply's host access", async () => {
+  const w = worker({ local: { webUrl: "https://app.hire.example" } });
+  const answer = await send(w, { type: "disconnect" }, POPUP);
+  assert.equal(answer.ok, true, answer.error);
+  assert.deepEqual([...w.removed].sort(), ["https://*/*", "https://app.hire.example/*", "https://hire.example/*"]);
+  assert.equal(answer.data.apiUrl, "");
+  const { apiUrl, webUrl } = await w.chrome.storage.local.get(["apiUrl", "webUrl"]);
+  assert.equal(apiUrl, undefined);
+  assert.equal(webUrl, undefined);
+});
+
+test("a page can't make the worker forget the server", async () => {
+  const w = worker({ local: { webUrl: "https://app.hire.example" } });
+  const answer = await send(w, { type: "disconnect" }, page("https://jobs.acme.example/apply"));
+  assert.equal(answer.ok, false);
+  assert.deepEqual(w.removed, []);
+});
+
+// Session storage read-modify-write: two messages at once both keep their change.
+const RESUME_A = "00000000-0000-4000-8000-00000000000a";
+const RESUME_B = "00000000-0000-4000-8000-00000000000b";
+
+test("two tabs' resume picks made at once both survive", async () => {
+  const w = worker();
+  const [a, b] = await Promise.all([
+    send(w, { type: "chooseResume", tabId: 1, choice: { kind: "uploaded", id: RESUME_A, name: "A" } }, POPUP),
+    send(w, { type: "chooseResume", tabId: 2, choice: { kind: "built", id: RESUME_B, name: "B" } }, POPUP),
+  ]);
+  assert.equal(a.ok && b.ok, true);
+  const { resumeChoice } = await w.chrome.storage.session.get("resumeChoice");
+  assert.deepEqual(Object.keys(resumeChoice).sort(), ["1", "2"]);
+  assert.equal(resumeChoice[1].id, RESUME_A);
+  assert.equal(resumeChoice[2].id, RESUME_B);
+});
+
+test("two tabs' submits seen at once both stay pending", async () => {
+  const w = worker({ timers: false });
+  await Promise.all([
+    send(w, { type: "submitAttempt", job: { company: "Acme", title: "Intern" } }, page("https://boards.greenhouse.io/acme/jobs/1", 5)),
+    send(w, { type: "submitAttempt", job: { company: "Beta", title: "Intern" } }, page("https://jobs.lever.co/beta/2", 6)),
+  ]);
+  const { pendingSubmits } = await w.chrome.storage.session.get("pendingSubmits");
+  assert.deepEqual(Object.keys(pendingSubmits).sort(), ["5", "6"]);
+});
+
+test("one submit confirmed twice at once is tracked once", async () => {
+  const w = worker({ answers: { "/jobs/added-by-link": { job_id: RESUME_A } } });
+  const sender = page("https://boards.greenhouse.io/acme/jobs/1", 5);
+  const job = { company: "Acme", title: "Intern" };
+  const answers = await Promise.all([
+    send(w, { type: "submitConfirmed", job }, sender),
+    send(w, { type: "submitConfirmed", job }, sender),
+  ]);
+  assert.deepEqual(answers.map((a) => a.data).sort(), [false, true]);
+  assert.equal(w.fetches.filter((f) => f.url.endsWith("/jobs/added-by-link")).length, 1);
 });

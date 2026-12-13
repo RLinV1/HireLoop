@@ -28,12 +28,38 @@ const REFRESH_MARGIN_S = 60;
 // Tokens: the short-lived access token in session storage (memory, cleared
 // when the browser closes), the refresh token in this extension's own
 // IndexedDB so the applicant stays signed in. Neither is readable by the
-// content script: session storage defaults to trusted contexts, and
-// IndexedDB belongs to the extension's origin, whereas chrome.storage.local
-// is open to content scripts, which run inside web pages. The content
-// script never asks for tokens, only for results.
+// content script: session storage defaults to trusted contexts (never
+// loosened here), and IndexedDB belongs to the extension's origin. The
+// content script never asks for tokens, only for results.
 const local = chrome.storage.local;
 const session = chrome.storage.session;
+
+// chrome.storage.local holds the server address every token request goes
+// to. Chrome opens it to content scripts by default, which run inside web
+// pages (with Auto Apply, any https page), so lock it to the extension's own
+// pages and this worker. No content script reads storage: a review learns
+// of a new server or account from this worker ("reviewReset" below).
+// Set on every start, before any message is answered.
+if (typeof local.setAccessLevel === "function") {
+  local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => {});
+}
+
+// One read-modify-write of a session storage key at a time. Two messages
+// handled together would otherwise both read the old value, and the second
+// write would drop the first one's change (the resume picks, the pending
+// submits, the tracked links). Work for one key runs in order; never nest
+// two calls for the same key.
+const keyLocks = new Map();
+
+function locked(key, work) {
+  const run = (keyLocks.get(key) || Promise.resolve()).then(work);
+  const tail = run.catch(() => {});
+  keyLocks.set(key, tail);
+  tail.then(() => {
+    if (keyLocks.get(key) === tail) keyLocks.delete(key);
+  });
+  return run;
+}
 
 let secretsDb = null;
 
@@ -114,8 +140,10 @@ function detailOf(body, fallback) {
   return fallback;
 }
 
-async function raw(path, { method = "GET", body, token, accept = "json" } = {}) {
-  const base = await serverBase();
+// `base` is only for `connect`, which checks a new address (already allowed by
+// the user) before it is saved; every other call uses the saved one.
+async function raw(path, { method = "GET", body, token, accept = "json", base: checked } = {}) {
+  const base = checked || (await serverBase());
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -248,6 +276,7 @@ function toBase64(buffer) {
 // Kept per tab in session storage, which pages cannot read, and dropped when
 // the tab closes or the browser does.
 const RESUME_KINDS = new Set(["uploaded", "built"]);
+const CONNECTION_KINDS = new Set(["recruiter", "hiring_team", "peers", "alumni", "company"]);
 
 async function tabChoices() {
   return (await session.get("resumeChoice")).resumeChoice || {};
@@ -260,14 +289,16 @@ async function chosenResume(tabId) {
 
 async function chooseResume(tabId, choice) {
   if (tabId == null) throw new ApiError("Not allowed from here.", 0);
-  const all = await tabChoices();
-  if (choice && RESUME_KINDS.has(choice.kind) && REQUEST_ID.test(String(choice.id || ""))) {
-    all[tabId] = { kind: choice.kind, id: choice.id, name: String(choice.name || "Resume").slice(0, 200) };
-  } else {
-    delete all[tabId];
-  }
-  await session.set({ resumeChoice: all });
-  return all[tabId] || null;
+  return locked("resumeChoice", async () => {
+    const all = await tabChoices();
+    if (choice && RESUME_KINDS.has(choice.kind) && REQUEST_ID.test(String(choice.id || ""))) {
+      all[tabId] = { kind: choice.kind, id: choice.id, name: String(choice.name || "Resume").slice(0, 200) };
+    } else {
+      delete all[tabId];
+    }
+    await session.set({ resumeChoice: all });
+    return all[tabId] || null;
+  });
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -400,11 +431,34 @@ async function pendingSubmits() {
   return all;
 }
 
-async function setPending(tabId, value) {
-  const all = await pendingSubmits();
-  if (value) all[tabId] = value;
-  else delete all[tabId];
-  await session.set({ pendingSubmits: all });
+function setPending(tabId, value) {
+  return locked("pendingSubmits", async () => {
+    const all = await pendingSubmits();
+    if (value) all[tabId] = value;
+    else delete all[tabId];
+    await session.set({ pendingSubmits: all });
+  });
+}
+
+/** Notes a link as tracked; false when it already was in the last ten minutes. */
+function markTracked(url) {
+  return locked("trackedLinks", async () => {
+    const { trackedLinks = {} } = await session.get("trackedLinks");
+    const now = Date.now();
+    for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
+    if (trackedLinks[url]) return false;
+    trackedLinks[url] = now;
+    await session.set({ trackedLinks });
+    return true;
+  });
+}
+
+function unmarkTracked(url) {
+  return locked("trackedLinks", async () => {
+    const { trackedLinks = {} } = await session.get("trackedLinks");
+    delete trackedLinks[url];
+    await session.set({ trackedLinks });
+  });
 }
 
 /** The job a content script names, at the address Chrome gives for its frame. */
@@ -425,7 +479,7 @@ async function trackApplied(job) {
 
 function badge(tabId, text, title) {
   chrome.action.setBadgeText({ tabId, text }).catch(() => {});
-  chrome.action.setBadgeBackgroundColor({ tabId, color: text === "!" ? "#b42318" : "#4f46e5" }).catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: text === "!" ? "#b42318" : "#4b3df5" }).catch(() => {});
   chrome.action.setTitle({ tabId, title }).catch(() => {});
 }
 
@@ -442,12 +496,7 @@ async function confirmSubmit(tabId, fallback) {
   if (!job) return false;
   await setPending(tabId, null);
   // The page and this worker can both see one confirmation: count it once.
-  const { trackedLinks = {} } = await session.get("trackedLinks");
-  const now = Date.now();
-  for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
-  if (trackedLinks[job.url]) return false;
-  trackedLinks[job.url] = now;
-  await session.set({ trackedLinks });
+  if (!(await markTracked(job.url))) return false;
   if (!(await autoTrackOn())) return false;
   try {
     await trackApplied(job);
@@ -455,8 +504,7 @@ async function confirmSubmit(tabId, fallback) {
     await notifySubmitted(job);
     return true;
   } catch (err) {
-    delete trackedLinks[job.url];
-    await session.set({ trackedLinks });
+    await unmarkTracked(job.url);
     badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
     return false;
   }
@@ -575,6 +623,22 @@ async function ensureBridge() {
   return true;
 }
 
+/** Gives back host access, one pattern at a time so one Chrome refuses doesn't keep the rest. */
+async function removeHostAccess(origins) {
+  for (const origin of new Set(origins)) await chrome.permissions.remove({ origins: [origin] }).catch(() => false);
+}
+
+// A new server address or account ends every open review
+// (src/content/review.js): its rows came from the old one. Content scripts
+// can't watch chrome.storage (it is locked to the extension's own pages,
+// above), so this worker tells each tab. Tabs without a review ignore it.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(changes.email || changes.apiUrl)) return;
+  chrome.tabs.query({}).then((tabs) => {
+    for (const tab of tabs) if (tab.id != null) chrome.tabs.sendMessage(tab.id, { type: "reviewReset" }).catch(() => {});
+  }).catch(() => {});
+});
+
 async function autoApplyStatus() {
   const web = await webApp();
   return {
@@ -681,21 +745,21 @@ async function handle(message, sender) {
       if (!(await chrome.permissions.contains({ origins: [s.pattern] }))) {
         throw new ApiError("Allow the extension to reach that address to continue.", 0);
       }
+      // Check the new address before saving it, and drop the old session
+      // before any call can use it: until then the saved address stays the
+      // one the tokens belong to, so no token reaches an unchecked server.
       const previous = (await settings()).apiUrl;
-      await local.set({ apiUrl: s.base });
       let config;
       try {
-        config = await raw("/autofill/config");
+        config = await raw("/autofill/config", { base: s.base });
       } catch (err) {
-        await local.set({ apiUrl: previous || "" });
         throw new ApiError(`That address didn't answer like a HireLoop API: ${err.message}`, 0);
       }
       if (!config || config.service !== "workit-autofill") {
-        await local.set({ apiUrl: previous || "" });
         throw new ApiError("That address isn't a HireLoop API with the form helper routes.", 0);
       }
       if (previous && previous !== s.base) await clearSession();
-      await local.set({ webUrl: config.web_url || "" });
+      await local.set({ apiUrl: s.base, webUrl: config.web_url || "" });
       await ensureBridge().catch(() => false);
       return status();
     }
@@ -703,17 +767,32 @@ async function handle(message, sender) {
       const s = await raw("/autofill/session", { method: "POST", body: { email: message.email, password: message.password } });
       await storeSession(s);
       await session.remove(["bundle", "bundleAt"]);
-      await bundle({ fresh: true }); // checks the account is an applicant's
+      try {
+        await bundle({ fresh: true }); // checks the account is an applicant's
+      } catch (err) {
+        // A company or admin account answers 403: don't stay signed in with
+        // tokens every fill would be refused with.
+        if (err.status === 403) await signOut();
+        throw err;
+      }
       return status();
     }
     case "signOut":
       await signOut();
       return status();
-    case "disconnect":
+    case "disconnect": {
+      // Forget server: sign out, forget both addresses, drop the web app's
+      // bridge, and take back every host access the extension was given
+      // (the server's, the web app's and Auto Apply's job sites).
+      const { apiUrl } = await settings();
+      const web = await webApp();
       await signOut();
       await local.remove(["apiUrl", "webUrl"]);
       await ensureBridge().catch(() => false);
+      const server = jfhServer.normalizeServer(apiUrl || "");
+      await removeHostAccess([...(server.ok ? [server.pattern] : []), ...(web ? [web.pattern] : []), ...JOB_SITES]);
       return status();
+    }
     case "fillTab":
       await inject(message.tabId);
       return true;
@@ -748,9 +827,13 @@ async function handle(message, sender) {
           ...(await resumeFields(message, sender)),
         },
       });
-    case "aiStatus":
-      // Which model can write this form's answers now (GET /autofill/ai).
+    case "aiStatus": {
+      // Which model can write this form's answers now (GET /autofill/ai),
+      // unless the applicant turned AI answers off in the extension (on by default).
+      const { autoDraft } = await chrome.storage.local.get("autoDraft");
+      if (autoDraft === false) return { off: true };
       return api("/autofill/ai");
+    }
     case "siteAccountForSignup": {
       const url = senderPage(sender);
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });
@@ -823,6 +906,44 @@ async function handle(message, sender) {
         },
       });
     }
+    case "connections":
+      // Possible connections for the open page (docs/connections.md): the
+      // people its posting names and people searches the applicant opens
+      // themselves. Read only; HireLoop messages no one.
+      return api("/autofill/connections", {
+        method: "POST",
+        body: {
+          page_url: pageOf(message, sender).slice(0, 2000),
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          posting: String(message.posting || "").slice(0, 60000),
+        },
+      });
+    case "connectionNote":
+      // A drafted first note the applicant edits and sends themselves.
+      return api("/connections/note", {
+        method: "POST",
+        body: {
+          kind: CONNECTION_KINDS.has(message.kind) ? message.kind : "company",
+          name: message.name ? String(message.name).slice(0, 300) : null,
+          school: message.school ? String(message.school).slice(0, 300) : null,
+          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          posting: String(message.posting || "").slice(0, 60000),
+        },
+      });
+    case "connectionSearch":
+      // People for this job found by a model that searches the web live,
+      // when one is set (docs/connections.md). Shown once, never stored.
+      return api("/connections/search", {
+        method: "POST",
+        body: {
+          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+        },
+      });
     case "submitAttempt": {
       const job = submittedJob(message, sender);
       await setPending(sender.tab.id, { job, at: Date.now() });
@@ -855,7 +976,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Open directly in the user gesture. Clicking the icon on a new tab grants
 // activeTab there even when the window's side panel is already open.
 chrome.action.onClicked.addListener((tab) => {
-  chrome.sidePanel.open({ windowId: tab.windowId });
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {

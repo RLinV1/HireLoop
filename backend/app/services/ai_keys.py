@@ -20,7 +20,6 @@ from typing import Literal
 
 import anthropic
 import httpx
-import httpx2
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -49,14 +48,16 @@ CHECK_WAIT = 15.0
 DRAFT_WAIT = 120.0
 
 
-def _anthropic_http() -> httpx2.AsyncClient | None:
-    """The HTTP client Anthropic's SDK uses (it is built on httpx2); None
-    builds its own. Tests swap this for a MockTransport."""
+def _anthropic_http() -> anthropic.DefaultAsyncHttpxClient | None:
+    """The HTTP client Anthropic's SDK uses (it is built on httpx2, which
+    only comes with the SDK, so this module never imports it); None builds
+    its own. Tests swap this for a MockTransport."""
     return None
 
 
 def _openai_http() -> httpx.AsyncClient | None:
-    """The same for OpenAI's SDK, built on httpx."""
+    """The same for OpenAI's SDK. It is built on httpx2 too but also takes
+    an httpx client, which is a declared dependency."""
     return None
 
 
@@ -142,7 +143,9 @@ async def check(provider: Provider, api_key: str) -> None:
         if exc.status_code in (401, 403):
             raise KeyRefused() from None
         raise ProviderDown() from None
-    except (anthropic.APIError, APIConnectionError, httpx.HTTPError, httpx2.HTTPError):
+    # Both SDKs turn a transport failure (httpx's or httpx2's) into their own
+    # APIConnectionError, so httpx2 needs no clause of its own here.
+    except (anthropic.APIError, APIConnectionError, httpx.HTTPError):
         raise ProviderDown() from None
 
 

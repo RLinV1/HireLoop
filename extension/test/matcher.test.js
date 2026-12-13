@@ -281,3 +281,31 @@ test("common questions seen on live postings map to saved answers (Greenhouse, L
   assert.equal(match(d("Are you currently based in or willing to relocate to the Bay Area for this position?", "combobox")).key, "willing_to_relocate");
   assert.equal(match(d("Which university are you currently attending or did you last attend? Please select \"Other\" if your university is not listed.")).key, "school");
 });
+
+test("Lever's Palantir form: pronunciation, high school year and the disability form's name are not the applicant's facts (2026-12-13)", () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <ul><li class="application-question"><label><div class="application-label">Name Pronunciation | How do you pronounce your name?</div>
+      <div class="application-field"><input type="text" name="cards[a][field2]" id="pron"></div></label></li>
+    <li class="application-question"><label><div class="application-label">Year of High School Graduation</div>
+      <div class="application-field"><select name="cards[b][field0]" id="hs"><option value="">Select...</option><option>2019</option><option>2020</option></select></div></label></li>
+    <li class="application-question"><label><div class="application-label">Graduation Year</div>
+      <div class="application-field"><select name="cards[c][field0]" id="grad"><option value="">Select...</option><option>2026</option></select></div></label></li>
+    </ul>
+    <div class="section"><h4>Voluntary Self-Identification of Disability</h4>
+      <p>Form CC-305</p>
+      <div class="application-question"><label>Name<input type="text" name="eeo[disabilitySignature]" id="sig"></label></div>
+      <div class="application-question"><label>Date<input type="text" name="eeo[disabilitySignatureDate]" id="sigdate"></label></div>
+    </div>
+    <div><label>Full name<input type="text" name="name" id="full"></label></div>
+  </form></body>`).window.document;
+  const key = (id) => match(scan(doc).find((d) => d.el.id === id)).key;
+  assert.notEqual(key("pron"), "full_name");
+  // Only the applicant knows how their name is said: not one for the AI to make up.
+  assert.equal(key("pron"), null);
+  assert.notEqual(key("hs"), "graduation");
+  assert.notEqual(key("hs"), "graduation_year");
+  assert.notEqual(key("sig"), "full_name");
+  assert.equal(key("sigdate"), "today");
+  assert.equal(key("full"), "full_name");
+});

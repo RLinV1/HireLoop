@@ -947,6 +947,50 @@ class TestCrawlDelay:
         text = "User-agent: *\nCrawl-delay: soon\n"
         assert self.slept(monkeypatch, text) == [polite.DEFAULT_DELAY_S]
 
+    def robots(self, monkeypatch, robots_txt: str) -> polite.Robots:
+        monkeypatch.setattr(polite.web, "get", lambda url, timeout: robots_txt.encode())
+        monkeypatch.setattr(polite.time, "sleep", lambda seconds: None)
+        return polite.Robots(["https://example.test/"])
+
+    def test_a_delay_at_the_ceiling_is_kept(self, monkeypatch) -> None:
+        text = f"User-agent: *\nCrawl-delay: {polite.MAX_CRAWL_DELAY_S:g}\n"
+        assert self.slept(monkeypatch, text) == [polite.MAX_CRAWL_DELAY_S]
+        assert self.robots(monkeypatch, text).allows("https://example.test/jobs")
+
+    def test_a_delay_over_the_ceiling_skips_the_origin_this_run(self, monkeypatch) -> None:
+        # A day's sleep would hold a worker and the origin's lock past every run
+        # deadline. Reading faster than asked is not ours to choose, so the
+        # origin is not read at all this run.
+        robots = self.robots(monkeypatch, "User-agent: *\nCrawl-delay: 86400\n")
+        assert not robots.allows("https://example.test/jobs")
+
+    def test_a_long_delay_for_another_agent_does_not_skip_us(self, monkeypatch) -> None:
+        text = "User-agent: googlebot\nCrawl-delay: 3600\n\nUser-agent: *\nCrawl-delay: 1\n"
+        assert self.robots(monkeypatch, text).allows("https://example.test/jobs")
+
+    def test_a_pace_never_sleeps_past_the_ceiling(self, monkeypatch) -> None:
+        # A caller that paces without asking `allows` first still waits no more
+        # than the ceiling.
+        assert self.slept(monkeypatch, "User-agent: *\nCrawl-delay: 86400\n") == [
+            polite.MAX_CRAWL_DELAY_S
+        ]
+
+    def test_robots_txt_can_be_read_through_another_get(self, monkeypatch) -> None:
+        # The API's logo reader passes its own `get`, which reaches a host only
+        # by the address it checked; `web.get` is then never used.
+        monkeypatch.setattr(polite.web, "get", lambda url, timeout: pytest.fail(url))
+        monkeypatch.setattr(polite.time, "sleep", lambda seconds: None)
+        asked: list[str] = []
+
+        def get(url: str, timeout: float) -> bytes:
+            asked.append(url)
+            return b"User-agent: *\nDisallow: /private\n"
+
+        robots = polite.Robots(get=get)
+        assert robots.allows("https://example.test/jobs")
+        assert not robots.allows("https://example.test/private/x")
+        assert asked == ["https://example.test/robots.txt"]
+
 
 class Clock:
     """`time` for `fetch` alone: sleeping moves the clock, and nothing waits."""
@@ -1066,3 +1110,18 @@ class TestProviderRecords:
         for ats, provider in providers.PROVIDERS.items():
             assert provider.subdomains or not provider.case_blind, ats
         assert polite.FOLD_CASE == ("myworkdayjobs.com",)
+
+
+@pytest.mark.parametrize("value", [10**20, 1e300, float("nan"), float("inf"), "9" * 30])
+def test_a_timestamp_out_of_range_is_no_date_not_a_failed_board(value) -> None:
+    # One bad record once failed the whole board read with an OSError (audit, 2026-12-13).
+    from workit_scraper.providers.fetch import _iso
+
+    assert _iso(value) is None
+
+
+def test_an_ordinary_timestamp_still_reads() -> None:
+    from workit_scraper.providers.fetch import _iso
+
+    assert _iso(1_700_000_000_000) == "2023-11-14T22:13:20+00:00"
+    assert _iso("2026-05-29") == "2026-05-29T00:00:00+00:00"
