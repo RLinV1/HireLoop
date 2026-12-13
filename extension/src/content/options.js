@@ -107,17 +107,7 @@
     [/\b(high school|ged|diploma)\b/, /\bhigh school|\bged\b/],
   ];
 
-  const STATES = {
-    al: "alabama", ak: "alaska", az: "arizona", ar: "arkansas", ca: "california", co: "colorado",
-    ct: "connecticut", de: "delaware", dc: "district of columbia", fl: "florida", ga: "georgia",
-    hi: "hawaii", id: "idaho", il: "illinois", in: "indiana", ia: "iowa", ks: "kansas", ky: "kentucky",
-    la: "louisiana", me: "maine", md: "maryland", ma: "massachusetts", mi: "michigan", mn: "minnesota",
-    ms: "mississippi", mo: "missouri", mt: "montana", ne: "nebraska", nv: "nevada", nh: "new hampshire",
-    nj: "new jersey", nm: "new mexico", ny: "new york", nc: "north carolina", nd: "north dakota",
-    oh: "ohio", ok: "oklahoma", or: "oregon", pa: "pennsylvania", ri: "rhode island", sc: "south carolina",
-    sd: "south dakota", tn: "tennessee", tx: "texas", ut: "utah", vt: "vermont", va: "virginia",
-    wa: "washington", wv: "west virginia", wi: "wisconsin", wy: "wyoming", pr: "puerto rico",
-  };
+  const STATES = profile.STATES;
 
   function isPlaceholder(label) {
     const w = words(label);
@@ -289,6 +279,15 @@
    * saved that they are.
    */
   function chooseMany(key, value, options, facts = {}) {
+    // A saved list (languages): every item the group lists, each once.
+    if (Array.isArray(value) && value.length > 1) {
+      const out = [];
+      for (const one of value) {
+        const i = choose(key, one, options, facts);
+        if (i >= 0 && !out.includes(i)) out.push(i);
+      }
+      return out;
+    }
     if (key !== "race" || value === "declined") {
       const i = choose(key, value, options, facts);
       return i < 0 ? [] : [i];
