@@ -10,7 +10,7 @@ The web app's Auto Apply page asks "the extension" to open the queue, but it was
 - A submit tracked outside the queue asks the server for a Submitted email.
 - A Chromium end-to-end test (`npm run test:queue`) and a CI workflow that runs it with the existing browser test.
 
-Out of scope: onboarding's practice batch and Settings' Workday sign-up (answered with an error, as before in effect); attaching each job's tailored resume through the queue's resume route.
+Out of scope: onboarding's practice batch and Settings' Workday sign-up (answered with an error, as before in effect); a resume picked for one job on Up Next (`POST .../resume`); a resume tailored to the posting still attaches by the posting's address, as before.
 
 Pull request: `feat(extension): run Auto Apply's queue and notices from HireLoop's extension`.
 

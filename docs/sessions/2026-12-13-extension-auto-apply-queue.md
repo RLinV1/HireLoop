@@ -28,8 +28,9 @@
 
 ## Left
 
-- The queue doesn't call `POST .../resume` (each job's tailored resume) or
-  `PUT .../questions`; tabs use the resume the side panel picks.
+- The queue doesn't call `POST .../resume` or `PUT .../questions`, so a
+  resume picked for one job on Up Next isn't used; a resume tailored to the
+  posting still attaches by the posting's address, as before.
 - Onboarding's practice batch and Settings' Workday sign-up messages are not
   implemented; the web app shows an error for them.
 - Only fixture pages are tested; a real hiring system and real Gmail sending
