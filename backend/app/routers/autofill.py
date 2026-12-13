@@ -54,6 +54,11 @@ POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
                                through the model seam's removal like every
                                other model call, so a draft may hold
                                placeholders, listed in `placeholders`.
+                               With the applicant's own API key saved
+                               (services/ai_keys.py), the draft is written on
+                               their key and counts no use. On the live site
+                               (HIRELOOP_HOSTED) there is no stack model:
+                               without a key it answers 409.
 
 GET  /autofill/ai               HelperAI: which model can write this
                                applicant's answers now (the Settings > AI
@@ -62,6 +67,8 @@ GET  /autofill/ai               HelperAI: which model can write this
                                so the extension drafts written questions on
                                its own only when one can. Asks no model and
                                counts no use (services/models.large_ready).
+                               `api_key` names the provider of their own
+                               saved key; `hosted` is the live site.
 
 GET  /autofill/cover-letter    ?page_url=&company=&title=&job_id= -> {"letter",
                                "match"}: the newest ready letter for this job
@@ -106,6 +113,7 @@ from app.config import get_settings
 from app.connector import oauth, personal
 from app.db import get_session
 from app.deps import get_current_account
+from app.models.ai_settings import AI_Key
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
 from app.queries.autofill import posting_for_page, resume_rows, upload_text
@@ -127,8 +135,8 @@ from app.schemas.autofill import (
 from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
+from app.services import ai_keys, letter_writer, local_models, site_secrets, tailor_run
 from app.services import autofill as helper
-from app.services import letter_writer, local_models, tailor_run
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.built_resumes import file_name as built_file_name
@@ -346,6 +354,30 @@ def _with_contact(view: ApplicantProfileResponse, contact: Contact) -> tuple[App
     return view.model_copy(update=update), taken
 
 
+async def _drafter(session: AsyncSession, applicant_id: uuid.UUID, llm: LLM) -> tuple[Any, bool]:
+    """Who drafts this applicant's answer, and whether it counts against the
+    daily cap. Their own API key comes first: they chose it, and it is theirs
+    to spend. Then the stack's model, counted, where the site runs one (a
+    self-hosted stack). The live site (HIRELOOP_HOSTED) runs none: 409, and
+    the applicant asks Claude or ChatGPT over MCP. A paid plan's HireLoop
+    credits would be the next source here, counted against the plan."""
+    row = await session.get(AI_Key, applicant_id)
+    if row is not None:
+        try:
+            return ai_keys.drafter(row.provider, ai_keys.open_sealed(row.sealed, applicant_id, row.provider)), False
+        except (ai_keys.KeyBroken, site_secrets.KeyMissing):
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Your saved API key can't be read anymore. Add it again in AI settings.",
+            ) from None
+    if get_settings().hireloop_hosted:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This site has no AI model of its own. Ask Claude or ChatGPT, or add your own API key in AI settings.",
+        )
+    return llm, True
+
+
 @router.post("/draft", response_model=DraftReply)
 async def draft(
     body: DraftRequest,
@@ -355,7 +387,8 @@ async def draft(
 ) -> DraftReply:
     applicant_id = _applicant(account)
     left = await uses_left(session, applicant_id, Feature.AUTOFILL)
-    if left <= 0:
+    drafter, counted = await _drafter(session, applicant_id, llm)
+    if counted and left <= 0:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, AI.spent)
     profile = await session.get(Applicant_Profile, applicant_id)
     facts = helper.facts_text(bank_response(await load_bank(session, applicant_id)), profile.headline if profile else None)
@@ -364,17 +397,20 @@ async def draft(
     )
     identity = await load_identity(session, account)
     try:
-        reading = await llm.complete_json(messages, DraftReading, identity=identity, max_tokens=4000)
+        reading = await drafter.complete_json(messages, DraftReading, identity=identity, max_tokens=4000)
     except ScoutUnavailable as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, AI.failure(exc)) from exc
-    await count_use(session, applicant_id, Feature.AUTOFILL)
-    await session.commit()
+        detail = str(exc) if isinstance(exc, ai_keys.DraftFailed) else AI.failure(exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from exc
+    if counted:
+        await count_use(session, applicant_id, Feature.AUTOFILL)
+        await session.commit()
+        left -= 1
     answer = helper.trimmed(reading.answer, body.max_words)
     return DraftReply(
         answer=answer,
         missing=[m.strip() for m in reading.missing if m.strip()],
         placeholders=placeholders_in(answer),
-        uses_left=left - 1,
+        uses_left=max(0, left),
     )
 
 
@@ -388,11 +424,15 @@ async def ai_status(
     applicant_id = _applicant(account)
     await local_models.load_chosen(session)
     claude = await oauth.added(session, applicant_id) or await personal.current(session, applicant_id) is not None
+    key = await session.get(AI_Key, applicant_id)
+    hosted = get_settings().hireloop_hosted
     return HelperAI(
         writer=await tailor_run.writer(session, applicant_id),
-        local=await large_ready(),
+        local=not hosted and await large_ready(),
         claude=claude,
         drafts_left=max(0, await uses_left(session, applicant_id, Feature.AUTOFILL)),
+        api_key=key.provider if key else None,
+        hosted=hosted,
     )
 
 

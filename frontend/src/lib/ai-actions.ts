@@ -36,8 +36,19 @@ export type PullStatus = {
   error: string | null;
 };
 
+/** Where the user's own API key goes. HireLoop bills nothing for it: each
+ *  answer is billed to the user's account with that provider. */
+export type KeyProvider = "anthropic" | "openai";
+
+/** A saved key, as the API shows it: never the key, only its last four. */
+export type APIKeyStatus = { provider: KeyProvider; hint: string; model: string };
+
 export type AISettings = {
   writer: Writer;
+  /** The live site: no Local AI, so answers come from the user's own Claude
+   *  or ChatGPT (MCP) or their own API key. */
+  hosted: boolean;
+  api_key: APIKeyStatus | null;
   local: {
     ollama_url: string;
     /** The Local AI switch, off by default: off, no feature asks Ollama. */
@@ -157,4 +168,18 @@ export async function revokeClaudeToken(): Promise<{ error: string | null }> {
   } catch {
     return { error: UNREACHABLE };
   }
+}
+
+/** Saves the user's own Anthropic or OpenAI key. The API checks it with the
+ *  provider first, then keeps it encrypted; it never comes back here. */
+export async function saveApiKey(
+  provider: KeyProvider,
+  key: string,
+): Promise<Result<APIKeyStatus>> {
+  return call<APIKeyStatus>("/key", { method: "PUT", body: JSON.stringify({ provider, key }) });
+}
+
+export async function forgetApiKey(): Promise<{ error: string | null }> {
+  const { error } = await call("/key", { method: "DELETE" }, false);
+  return { error };
 }

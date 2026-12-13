@@ -158,9 +158,13 @@ class HelperAI(BaseModel):
     model answers (Local AI on and its model on Ollama, or a hosted
     endpoint); `claude` says the applicant has connected their own Claude
     to the MCP server (a live personal or OAuth token); `drafts_left` is
-    today's `autofill` uses left (AI_AUTOFILL_CAP)."""
+    today's `autofill` uses left (AI_AUTOFILL_CAP); `api_key` is the
+    provider of the applicant's own saved API key, which drafts with no cap;
+    `hosted` is the live, shared site, where `local` is always false."""
 
     writer: Literal["local", "claude"]
     local: bool
     claude: bool
     drafts_left: int
+    api_key: Literal["anthropic", "openai"] | None = None
+    hosted: bool = False

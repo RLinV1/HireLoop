@@ -32,9 +32,12 @@ never see yours.
   other than filling forms you choose to fill.
 - It never presses Submit for you.
 
-If your server is set to use an AI model (a local Ollama model, or your own
-Claude through HireLoop's MCP server), drafting an answer sends the question
-and the relevant parts of your profile to that model. That happens on your
+If your server is set to use an AI model (a local Ollama model, your own
+Claude or ChatGPT through HireLoop's MCP server, or your own Anthropic or
+OpenAI API key), drafting an answer sends the question and the relevant parts
+of your profile to that model. With your own API key, the server sends them to
+that provider under your account; the key itself stays encrypted on the
+server and never reaches the extension. That happens on your
 server under your settings, not in the extension. With a model running, the
 extension drafts written questions on its own after you fill a page; turn
 this off in the side panel's Settings ("Draft written answers with my AI

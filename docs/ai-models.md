@@ -1,9 +1,11 @@
 # AI models: Settings > AI Models
 
-How a user picks where HireLoop's AI runs. Everything runs on the user's own
-machine or their own Claude. There are no API keys to paste here (a hosted
-endpoint with a key is still possible through `SCOUT_*`, see
-`../scout/CLAUDE.md`).
+How a user picks where HireLoop's AI runs. On a self-hosted stack it runs on
+the user's own machine, their own Claude, or their own API key. On the live
+site (`HIRELOOP_HOSTED=true`) there is no Local AI: answers come from the
+user's own Claude or ChatGPT through MCP, or from their own API key ("The
+live site and your own API key" below). A hosted endpoint for the whole
+stack is still possible through `SCOUT_*`, see `../scout/CLAUDE.md`.
 
 ## The two options
 
@@ -32,6 +34,46 @@ option can answer now (`services/models.large_ready` for the local model, a
 live MCP token for Claude): it drafts a form's written questions with the
 chosen writer when that one can answer, else with the other one, else not at
 all (`extension/README.md`). Draft answer and Ask Claude work either way.
+
+## The live site and your own API key
+
+`HIRELOOP_HOSTED` (`backend/app/config.py`, off by default) marks the live
+site, where nobody runs Ollama. Set `HIRELOOP_HOSTED=true` in the live site's
+`selfhost/.env` (for AWS, the SSM parameter in `infra/aws/host/README.md`);
+`selfhost/docker-compose.yml` passes it to the API. With it on:
+
+- Local AI is off and can't be turned on: `PUT .../ai/local`,
+  `.../local-model`, `.../reading-model` and `POST .../pulls` return 409, and
+  `services/local_models.enabled()` is false.
+- The default is MCP only: the user connects their own Claude or ChatGPT
+  (`claude-mcp.md`) and asks it to answer, as with **Ask Claude**. The server
+  can't make that model answer by itself, so nothing is drafted on its own.
+- `POST /autofill/draft` answers only with the user's own API key, and
+  returns 409 without one. Settings > AI Models hides the Local AI parts and
+  shows the two ways in.
+
+**Your own API key** (any stack, live or self-hosted). Settings > AI Models >
+Your Own API Key takes an Anthropic or OpenAI key. `PUT .../ai/key` checks
+its shape (`sk-ant-` for Anthropic, `sk-` for OpenAI), then checks it with the
+provider by listing models, then saves it; `DELETE .../ai/key` removes it.
+The key is sealed with AES-256-GCM under a subkey of `SITE_ACCOUNTS_KEY`
+(HKDF, its own label, bound to the applicant and provider), in `ai_keys`
+(`models/ai_settings.py`). It is never logged or sent back: the API shows the
+provider, the last four characters and the model it drafts with.
+
+With a key, auto-draft drafts every written question on its own when the user
+presses Fill, ahead of Local AI or Claude, and counts nothing against
+`AI_AUTOFILL_CAP`: each answer is billed to the user's account with the
+provider. The models are `AI_KEY_ANTHROPIC_MODEL` (default `claude-opus-5-5`,
+with the provider's server-side fallback when it declines) and
+`AI_KEY_OPENAI_MODEL` (default `gpt-5-mini`). Identity details are removed
+before the question goes out, as for any model. The code is
+`services/ai_keys.py`; `routers/autofill.py`'s `_drafter()` is the one place
+that picks where a draft comes from, so a third source (HireLoop credits on a
+paid plan) can slot in next to MCP and the user's key there.
+
+Back up `SITE_ACCOUNTS_KEY` with the database: a lost or changed key leaves
+saved API keys unreadable (the draft says so and asks for the key again).
 
 ## The local model
 
@@ -206,6 +248,11 @@ it is. Any other Ollama model can be downloaded by name from the page.
 Ollama; nothing reaches the network).
 
 ## Still open
+
+- Own API keys draft written answers only. Tailor, cover letters and the
+  server-side features still use Local AI or Claude.
+- ChatGPT through MCP is not yet tested end to end; ChatGPT may need OAuth
+  where Claude takes a bearer token.
 
 - The extension does not yet default to Ask Claude when the writer is
   `claude`; it only links to this page.
