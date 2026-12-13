@@ -243,6 +243,7 @@ await context.route("**/*", (route) => {
       const key = (/name="key"\r\n\r\n([^\r]+)/.exec(text) || [])[1] || "resume.pdf";
       const status = (/name="success_action_status"\r\n\r\n(\d+)/.exec(text) || [])[1];
       uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: pdfAt >= 0 && raw.includes(PDF), key, at: Date.now() });
+      console.log(`# ${new Date().toISOString().slice(11, 23)} upload to ${host} caught`);
       blocked.push(`${req.method()} ${req.url().slice(0, 100)} (upload caught here, ${raw.length} bytes, resume PDF inside: ${raw.includes(PDF)})`);
       if (status === "201") {
         return route.fulfill({ status: 201, contentType: "application/xml",
@@ -260,6 +261,48 @@ await context.route("**/*", (route) => {
   return route.continue();
 });
 
+// TRACE: from the first byte of every page on a traced board, note each
+// change to the contact boxes, each input event on them, and whether the
+// box is still the same element, so the log shows what empties them.
+const TRACE_HOSTS = { greenhouse: "greenhouse.io", lever: "lever.co", ashby: "ashbyhq.com" };
+const traceHosts = (process.env.TRACE || "").split(",").map((b) => TRACE_HOSTS[b]).filter(Boolean);
+if (traceHosts.length) {
+  await context.addInitScript((hosts) => {
+    if (!hosts.some((h) => location.host.endsWith(h))) return;
+    const start = performance.timeOrigin;
+    const now = () => Math.round(performance.timeOrigin + performance.now() - start);
+    const log = (line) => {
+      try {
+        const all = JSON.parse(sessionStorage.getItem("__hlTrace") || "[]");
+        all.push(`${new Date().toISOString().slice(11, 23)} (+${now()}ms) ${line}`);
+        sessionStorage.setItem("__hlTrace", JSON.stringify(all.slice(-400)));
+      } catch { /* storage full */ }
+    };
+    log(`page start ${location.href.slice(0, 90)}`);
+    const ids = ["first_name", "last_name", "email"];
+    const known = {};
+    let last = "";
+    setInterval(() => {
+      const parts = ids.map((id) => {
+        const el = document.getElementById(id);
+        if (!el) return `${id}:none`;
+        if (known[id] && known[id] !== el) log(`${id} is a NEW element (old connected=${known[id].isConnected})`);
+        known[id] = el;
+        return `${id}=${JSON.stringify(el.value)}`;
+      }).join(" ");
+      if (parts !== last) { log(parts); last = parts; }
+    }, 50);
+    for (const type of ["input", "change"]) {
+      document.addEventListener(type, (e) => {
+        const t = e.target;
+        if (t.type === "file") return log(`${type} on file ${t.id || t.name}: ${[...(t.files || [])].map((f) => f.name).join(",")}`);
+        if (ids.includes(t.id)) log(`${type} on #${t.id} value=${JSON.stringify(t.value)} trusted=${e.isTrusted}`);
+      }, true);
+    }
+  }, traceHosts);
+}
+
+const tracing0 = (j) => (process.env.TRACE || "").split(",").includes(j.board);
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
   for (;;) {
@@ -347,6 +390,7 @@ try {
     await page.bringToFront();
     await page.setViewportSize({ width: 1020, height: 900 });
     await popup.setViewportSize({ width: 420, height: 900 });
+    if (tracing0(j)) console.log(`# ${new Date().toISOString().slice(11, 23)} job ${j.n}: reload`);
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(Number(process.env.WAIT || 6000));
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -392,6 +436,7 @@ try {
         }, 100);
       }, t0).catch((e) => console.log(`# trace inject: ${e.message}`));
     }
+    if (tracing) console.log(`# ${new Date().toISOString().slice(11, 23)} job ${j.n}: fill pressed`);
     try {
       await fillAndReview(worker, popup, tabId);
     } catch (e) {
@@ -433,6 +478,8 @@ try {
     if (tracing) {
       page.off("request", onReq);
       page.off("response", onRes);
+      console.log(`# trace ${j.n} from page start (UTC times):`);
+      for (const line of JSON.parse(await page.evaluate(() => sessionStorage.getItem("__hlTrace")).catch(() => "[]") || "[]")) console.log(`    ${line}`);
       console.log(`# trace ${j.n} contact boxes:`);
       for (const line of await page.evaluate(() => window.__hlTrace || []).catch(() => [])) console.log(`    ${line}`);
       for (const u of uploads.filter((u) => u.at >= t0)) console.log(`    ${u.at - t0}ms upload to ${u.host} caught`);
