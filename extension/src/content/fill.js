@@ -428,6 +428,7 @@
       if (d.filled) return { status: "kept" };
       const file = ctx.getResume ? await ctx.getResume() : null;
       if (!file) return { status: "needs", reason: "No resume on your profile to attach" };
+      if (file.error) return { status: "needs", reason: `Couldn't get your resume from HireLoop (${file.error}); attach it yourself` };
       return setFile(d.el, file)
         ? { status: "filled", value: file.name }
         : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };

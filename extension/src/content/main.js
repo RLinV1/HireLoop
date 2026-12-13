@@ -57,7 +57,9 @@
   async function getResume() {
     if (resumeCache) return resumeCache;
     const reply = await ask({ type: "resume" });
-    if (!reply.ok || !reply.data) return null;
+    // A failed fetch says why, and is asked again next time; no resume is null.
+    if (!reply.ok) return { error: reply.error || "the server didn't answer" };
+    if (!reply.data) return null;
     resumeCache = { name: reply.data.name, type: reply.data.type, bytes: fromBase64(reply.data.base64) };
     return resumeCache;
   }
@@ -108,7 +110,7 @@
     const fields = results.filter((r) => r.key === "resume" && (r.status === "filled" || r.status === "needs"));
     if (!fields.length) return `This tab now uses ${name}. It is attached when a page asks for a resume.`;
     const file = await getResume();
-    if (!file) return "Couldn't get that resume's file; attach it yourself.";
+    if (!file || file.error) return `Couldn't get that resume's file${file && file.error ? ` (${file.error})` : ""}; attach it yourself.`;
     let done = 0;
     for (const r of fields) {
       if (ns.fill.setFile(r.d.el, file)) {

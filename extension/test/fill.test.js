@@ -342,3 +342,15 @@ test("a list's options are its own: another list left open is not read (Greenhou
   assert.equal(out[0].value, "Stony Brook, New York, United States");
   assert.equal(box.dataset.picked, "Stony Brook, New York, United States");
 });
+
+test("a resume HireLoop couldn't send says why, not that there is none (2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><form><label for="r">Resume/CV</label><input type="file" id="r"></form>`).window.document;
+  const facts = buildFacts(sampleData());
+  const fields = scan(doc).filter((d) => d.el.id === "r");
+  const failed = await fillAll(fields, facts, { ...quick, getResume: async () => ({ error: "Resume file not found" }) });
+  assert.equal(failed[0].status, "needs");
+  assert.match(failed[0].reason, /Couldn't get your resume from HireLoop \(Resume file not found\)/);
+  const none = await fillAll(fields, facts, { ...quick, getResume: async () => null });
+  assert.equal(none[0].reason, "No resume on your profile to attach");
+});
