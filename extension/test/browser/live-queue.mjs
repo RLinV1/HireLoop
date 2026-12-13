@@ -242,7 +242,7 @@ await context.route("**/*", (route) => {
       const text = raw.toString("latin1");
       const key = (/name="key"\r\n\r\n([^\r]+)/.exec(text) || [])[1] || "resume.pdf";
       const status = (/name="success_action_status"\r\n\r\n(\d+)/.exec(text) || [])[1];
-      uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: pdfAt >= 0 && raw.includes(PDF), key });
+      uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: pdfAt >= 0 && raw.includes(PDF), key, at: Date.now() });
       blocked.push(`${req.method()} ${req.url().slice(0, 100)} (upload caught here, ${raw.length} bytes, resume PDF inside: ${raw.includes(PDF)})`);
       if (status === "201") {
         return route.fulfill({ status: 201, contentType: "application/xml",
@@ -250,6 +250,10 @@ await context.route("**/*", (route) => {
       }
       return route.fulfill({ status: req.method() === "PUT" ? 200 : 204, body: "" });
     }
+    // Cloudflare's own browser check posts what the browser is like, not the
+    // application; refusing it leaves Lever's location search answering
+    // "No location found".
+    if (/\/cdn-cgi\/(challenge-platform|rum)\b/.test(new URL(req.url()).pathname)) return route.continue();
     blocked.push(`${req.method()} ${req.url().slice(0, 140)}`);
     return route.abort();
   }
@@ -370,6 +374,16 @@ try {
       page.on("response", onRes);
       await page.evaluate((start) => {
         window.__hlTrace = [];
+        const same = document.querySelectorAll("#first_name, [name=first_name], [autocomplete=given-name]");
+        window.__hlTrace.push(`boxes named first_name: ${same.length} (${[...same].map((b) => `${b.tagName}#${b.id} visible=${Boolean(b.offsetParent)} form=${b.form ? b.form.id || "yes" : "none"}`).join("; ")})`);
+        for (const type of ["input", "change"]) {
+          document.addEventListener(type, (e) => {
+            const t = e.target;
+            if (!/first|last|email|name/i.test(`${t.id} ${t.name}`)) return;
+            window.__hlTrace.push(`${Date.now() - start}ms ${type} on ${t.tagName}#${t.id}[name=${t.name}] value=${JSON.stringify(t.value)} connected=${t.isConnected} visible=${Boolean(t.offsetParent)}`);
+            setTimeout(() => window.__hlTrace.push(`${Date.now() - start}ms   +50ms ${t.id} value=${JSON.stringify(t.value)} connected=${t.isConnected}`), 50);
+          }, true);
+        }
         let last = "";
         setInterval(() => {
           const boxes = [...document.querySelectorAll("#first_name, #last_name, #email")];
@@ -421,6 +435,7 @@ try {
       page.off("response", onRes);
       console.log(`# trace ${j.n} contact boxes:`);
       for (const line of await page.evaluate(() => window.__hlTrace || []).catch(() => [])) console.log(`    ${line}`);
+      for (const u of uploads.filter((u) => u.at >= t0)) console.log(`    ${u.at - t0}ms upload to ${u.host} caught`);
       console.log(`# trace ${j.n} requests:`);
       for (const line of netLog) console.log(`    ${line}`);
     }
