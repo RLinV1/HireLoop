@@ -15,7 +15,9 @@ const inFolder = (folder, extension) =>
 
 const files = [
   path.join("src", "background.js"),
-  path.join("src", "popup", "popup.js"),
+  ...inFolder(path.join("src", "popup"), ".js"),
+  path.join("src", "queue.js"),
+  ...inFolder(path.join("src", "web"), ".js"),
   ...inFolder(path.join("src", "content"), ".js"),
   ...inFolder(path.join("src", "shared"), ".js"),
   ...inFolder(path.join("test", "browser"), ".mjs"),

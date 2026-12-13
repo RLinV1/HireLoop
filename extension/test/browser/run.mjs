@@ -495,7 +495,7 @@ try {
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/applicants/:id/gmail/notify", "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
       "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
       "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);

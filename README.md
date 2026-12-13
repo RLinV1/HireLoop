@@ -65,14 +65,7 @@ Contributors and coding agents: read [CONTRIBUTING.md](CONTRIBUTING.md), then
 `docs/sessions/` for recent work and open items, then the `CLAUDE.md` file in
 the folder you're changing.
 
-## Credits
-
-HireLoop is built on [WorkIt](https://github.com/workitjobs/workit) by Xiang
-Liu, Brian Cao, Andrew Shi, Lisul Elvitigala and Vedant Vyas, used under the
-MIT license. Only WorkIt's MIT-licensed code is included. WorkIt's proprietary
-browser extension, desktop app and private engine are not part of this
-repository; HireLoop's extension is a separate, original implementation.
-
 ## License
 
-[MIT](LICENSE). The WorkIt copyright notice is kept as the license requires.
+[MIT](LICENSE). HireLoop started from the MIT-licensed code of WorkIt. Thanks
+to its authors.

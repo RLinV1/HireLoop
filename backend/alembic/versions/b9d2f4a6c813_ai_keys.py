@@ -5,7 +5,7 @@ extension's written answers on their own account (app/models/ai_settings.py,
 app/services/ai_keys.py).
 
 Revision ID: b9d2f4a6c813
-Revises: c3e8a1f5d702
+Revises: a9d3e6c2f418
 Create Date: 2026-12-13 01:00:00.000000
 
 """
@@ -17,7 +17,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'b9d2f4a6c813'
-down_revision: str | Sequence[str] | None = 'c3e8a1f5d702'
+down_revision: str | Sequence[str] | None = 'a9d3e6c2f418'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

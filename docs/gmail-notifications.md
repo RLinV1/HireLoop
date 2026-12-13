@@ -9,8 +9,11 @@ HireLoop then emails them, from their Gmail to their Gmail, when:
   on the move into that stage);
 - an application **fails** (`POST .../finish` with `failed`).
 
-The extension can also send its own notice for a form HireLoop's queue does
-not track: `POST /applicants/{id}/gmail/notify {kind, title?, company?, detail?, link?}`.
+The extension reports a queue tab's fill and finish to those routes
+(`extension/src/queue.js`), so these emails come from the server. For a form
+the queue didn't open, it sends its own Submitted notice once auto-track
+records the submit (`notifySubmitted` in `extension/src/background.js`)
+through `POST /applicants/{id}/gmail/notify {kind, title?, company?, detail?, link?}`.
 It answers `{"sent": false}` (never an error) when Gmail is not connected or
 the user turned that kind off. The `link` must be http or https, at most 2048
 characters, with no user name or password in it, no space or control character

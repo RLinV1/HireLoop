@@ -1,0 +1,328 @@
+"use strict";
+
+// Auto Apply's queue in the browser (src/queue.js): opening queued jobs in
+// tabs, marking each Ready or Needs you, telling the server about submits
+// and failures, and remembering tabs the applicant closed. Driven with a
+// fake Chrome and a fake server.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { create, fillState, formUrl, MAX_TABS } = require("../src/queue.js");
+const { worker, sampleData } = require("./helpers.js");
+
+const APPLICANT = "00000000-0000-4000-8000-000000000001";
+const job = (n) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+
+/** A fake world: the server's queue, Chrome's tabs, and every call made. */
+function world({ queued = 3, signedIn = true, permitted = () => true, inject = async () => {}, onCreate = () => {}, status = "loading" } = {}) {
+  const calls = [];
+  const queue = Array.from({ length: queued }, (_, i) => ({
+    job: { id: job(i + 1), title: `Role ${i + 1}`, company: `Co ${i + 1}`, apply_url: `https://boards.example.test/jobs/${i + 1}` },
+    stage: "queued",
+  }));
+  const store = {};
+  const tabs = new Map();
+  let nextTab = 100;
+  const badges = [];
+  const deps = {
+    api: async (path, options = {}) => {
+      calls.push({ path, method: options.method || "GET", body: options.body });
+      const url = new URL(path, "http://api.test");
+      if (url.pathname.endsWith("/applications/next")) {
+        const skip = url.searchParams.getAll("skip");
+        const only = url.searchParams.getAll("only");
+        return queue.find((a) => a.stage === "queued" && !skip.includes(a.job.id) && (!only.length || only.includes(a.job.id))) || null;
+      }
+      const m = /\/applications\/([^/]+)\/(fill|finish)$/.exec(url.pathname);
+      if (m) {
+        const a = queue.find((x) => x.job.id === m[1]);
+        if (m[2] === "finish") a.stage = { submitted: "applied", failed: "failed" }[options.body.outcome];
+        return { job_id: m[1], stage: a.stage };
+      }
+      throw new Error(`unexpected ${path}`);
+    },
+    applicantId: async () => APPLICANT,
+    signedIn: async () => signedIn,
+    permitted: async (url) => permitted(url),
+    inject,
+    tabs: {
+      create: async ({ url, active, windowId }) => {
+        const tab = { id: nextTab++, url, active, windowId, status };
+        tabs.set(tab.id, tab);
+        await onCreate(tab.id);
+        return tab;
+      },
+      get: async (id) => {
+        if (!tabs.has(id)) throw new Error("No tab");
+        return tabs.get(id);
+      },
+      update: async (id, props) => {
+        if (!tabs.has(id)) throw new Error("No tab");
+        return Object.assign(tabs.get(id), props, { windowId: 7 });
+      },
+      remove: async (id) => tabs.delete(id),
+    },
+    windows: { update: async () => ({}) },
+    store: { get: async (k) => store[k], set: async (v) => Object.assign(store, v) },
+    badge: (tabId, text, title) => badges.push({ tabId, text, title }),
+  };
+  return { q: create(deps), calls, queue, tabs, badges, deps };
+}
+
+test("fillState: needs you while anything it needs is empty, else ready; nothing for a page with no form", () => {
+  assert.equal(fillState({ total: 12, needs: 0, questions: 0, account: false }), "ready");
+  assert.equal(fillState({ total: 12, needs: 1, questions: 0 }), "needs_you");
+  assert.equal(fillState({ total: 12, needs: 0, questions: 2 }), "needs_you");
+  assert.equal(fillState({ total: 3, needs: 0, questions: 0, account: true }), "needs_you");
+  assert.equal(fillState({ total: 0, needs: 0, questions: 0 }), null);
+  assert.equal(fillState(null), null);
+});
+
+test("formUrl: the employer's form first, http(s) only, no user name in it", () => {
+  assert.equal(formUrl({ job: { apply_url: "https://www.linkedin.com/jobs/1", form_url: "https://jobs.lever.co/acme/1/apply" } }), "https://jobs.lever.co/acme/1/apply");
+  assert.equal(formUrl({ job: { apply_url: "https://boards.greenhouse.io/acme/jobs/1" } }), "https://boards.greenhouse.io/acme/jobs/1");
+  assert.equal(formUrl({ job: { apply_url: "javascript:alert(1)" } }), null);
+  assert.equal(formUrl({ job: { apply_url: "https://me:pw@evil.test/" } }), null);
+  assert.equal(formUrl({ job: { apply_url: "not a url" } }), null);
+});
+
+test("run/open opens the queue's jobs in background tabs, oldest first, at most five", async () => {
+  const w = world({ queued: 7 });
+  const r = await w.q.open({ windowId: 3 });
+  assert.equal(r.opened, true);
+  assert.equal(r.fill, "started");
+  assert.deepEqual(r.jobIds, [1, 2, 3, 4, 5].map(job));
+  assert.equal(r.jobId, job(1));
+  assert.equal(r.url, "https://boards.example.test/jobs/1");
+  assert.equal(w.tabs.size, MAX_TABS);
+  for (const tab of w.tabs.values()) {
+    assert.equal(tab.active, false);
+    assert.equal(tab.windowId, 3);
+  }
+  // Each ask skips the jobs already open.
+  const asks = w.calls.filter((c) => c.path.includes("/next"));
+  assert.equal(asks.length, 5);
+  assert.match(asks[4].path, /skip=.*0101.*skip=.*0104/);
+  const status = await w.q.status();
+  assert.deepEqual(status.jobs.map((j) => j.state), Array(5).fill("filling"));
+  assert.deepEqual(status.closed, []);
+});
+
+test("run/open again with every tab busy keeps them and opens nothing", async () => {
+  const w = world({ queued: 7 });
+  await w.q.open({});
+  const before = w.calls.length;
+  const r = await w.q.open({});
+  assert.equal(r.opened, true);
+  assert.equal(r.fill, "kept");
+  assert.equal(w.calls.length, before);
+  assert.equal(w.tabs.size, 5);
+});
+
+test("two quick run/open calls never open one job twice", async () => {
+  const w = world({ queued: 2 });
+  await Promise.all([w.q.open({}), w.q.open({})]);
+  assert.equal(w.tabs.size, 2);
+  assert.deepEqual([...w.tabs.values()].map((t) => t.url).sort(), ["https://boards.example.test/jobs/1", "https://boards.example.test/jobs/2"]);
+});
+
+test("picked jobs open alone", async () => {
+  const w = world({ queued: 5 });
+  const r = await w.q.open({ jobIds: [job(4), "not-an-id"] });
+  assert.deepEqual(r.jobIds, [job(4)]);
+  assert.match(w.calls[0].path, /only=00000000-0000-4000-8000-000000000104/);
+  assert.doesNotMatch(w.calls[0].path, /not-an-id/);
+});
+
+test("an empty queue, or a signed-out extension, opens nothing and says why", async () => {
+  assert.deepEqual(await world({ queued: 0 }).q.open({}), { opened: false, reason: "queue_empty" });
+  const out = world({ signedIn: false });
+  assert.deepEqual(await out.q.open({}), { opened: false, reason: "signed_out" });
+  assert.equal(out.calls.length, 0);
+});
+
+test("without permission for job sites it opens nothing and says how to allow it", async () => {
+  const w = world({ permitted: () => false });
+  await assert.rejects(w.q.open({}), /press Allow under Auto Apply/);
+  assert.equal(w.tabs.size, 0);
+});
+
+test("a queued job with no usable address finishes as failed, and the next one opens", async () => {
+  const w = world({ queued: 2 });
+  w.queue[0].job.apply_url = "javascript:void(0)";
+  const r = await w.q.open({});
+  assert.deepEqual(r.jobIds, [job(2)]);
+  assert.deepEqual(w.calls.find((c) => c.method === "POST"), {
+    path: `/applicants/${APPLICANT}/applications/${job(1)}/finish`, method: "POST", body: { outcome: "failed" },
+  });
+});
+
+test("a fill marks the tab ready or needs you, here and on the server, once per change", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open({});
+  const [a, b] = [...w.tabs.keys()];
+  assert.equal(await w.q.filled(a, { total: 10, needs: 0, questions: 0 }), "ready");
+  assert.equal(await w.q.filled(b, { total: 10, needs: 2, questions: 0 }), "needs_you");
+  // The same state again sends nothing.
+  assert.equal(await w.q.filled(a, { total: 10, needs: 0, questions: 0 }), "ready");
+  const puts = w.calls.filter((c) => c.method === "PUT");
+  assert.deepEqual(puts, [
+    { path: `/applicants/${APPLICANT}/applications/${job(1)}/fill`, method: "PUT", body: { state: "ready" } },
+    { path: `/applicants/${APPLICANT}/applications/${job(2)}/fill`, method: "PUT", body: { state: "needs_you" } },
+  ]);
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "ready" }, { jobId: job(2), state: "needs_you" }]);
+  assert.ok(w.badges.some((x) => x.tabId === b && x.text === "!"));
+  // A page that isn't in the queue is left alone.
+  assert.equal(await w.q.filled(999, { total: 3, needs: 0, questions: 0 }), null);
+});
+
+test("a page with no form needs you at first, and never undoes a later fill", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 0 }), "needs_you");
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0 }), "ready");
+  assert.equal(await w.q.filled(tab, { total: 0 }), "ready");
+});
+
+test("the applicant's submit finishes the application as submitted, once", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  await w.q.filled(tab, { total: 5, needs: 0, questions: 0 });
+  assert.equal(await w.q.submitted(tab), true);
+  assert.equal(await w.q.submitted(tab), true);
+  const finishes = w.calls.filter((c) => c.path.endsWith("/finish"));
+  assert.deepEqual(finishes, [{ path: `/applicants/${APPLICANT}/applications/${job(1)}/finish`, method: "POST", body: { outcome: "submitted" } }]);
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "applied" }]);
+  // A later page in that tab is not filled again.
+  let injected = 0;
+  w.deps.inject = async () => injected++;
+  await w.q.loaded(tab);
+  assert.equal(injected, 0);
+  // Not a queue tab: the caller tracks it the usual way.
+  assert.equal(await w.q.submitted(555), false);
+});
+
+test("a submit the server didn't take leaves the tab as it was and says so", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const api = w.deps.api;
+  w.deps.api = async (path, o) => (path.endsWith("/finish") ? Promise.reject(new Error("down")) : api(path, o));
+  assert.equal(await w.q.submitted(tab), true);
+  assert.equal((await w.q.status()).jobs[0].state, "filling");
+  assert.match(w.badges.at(-1).title, /couldn't tell your server/);
+});
+
+test("a tab the applicant closes before submitting shows as closed; run/close and submitted tabs don't", async () => {
+  const w = world({ queued: 3 });
+  await w.q.open({});
+  const [a, b, c] = [...w.tabs.keys()];
+  await w.q.removed(a);
+  assert.equal(await w.q.close(job(2)), true);
+  assert.equal(w.tabs.has(b), false);
+  await w.q.removed(b); // Chrome's own event for the close above.
+  await w.q.submitted(c);
+  await w.q.removed(c);
+  const status = await w.q.status();
+  assert.deepEqual(status.jobs, []);
+  assert.deepEqual(status.closed, [job(1)]);
+  // Opening the closed job again takes it off the list.
+  w.queue[0].stage = "queued";
+  await w.q.open({ jobIds: [job(1)] });
+  assert.deepEqual((await w.q.status()).closed, []);
+});
+
+test("run/show switches to the job's tab, and says false for a job with none", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  assert.equal(await w.q.show(job(1)), true);
+  assert.equal([...w.tabs.values()][0].active, true);
+  assert.equal(await w.q.show(job(9)), false);
+  assert.equal(await w.q.close(job(9)), false);
+});
+
+test("a tab the helper can't fill finishes as failed; a later page of a filled form doesn't", async () => {
+  const w = world({ queued: 2, inject: async () => { throw new Error("Cannot access contents of the page"); } });
+  await w.q.open({});
+  const [a, b] = [...w.tabs.keys()];
+  await w.q.loaded(a);
+  assert.deepEqual((await w.q.status()).jobs[0], { jobId: job(1), state: "failed" });
+  assert.deepEqual(w.calls.filter((c) => c.path.endsWith("/finish")).map((c) => c.body), [{ outcome: "failed" }]);
+  await w.q.filled(b, { total: 4, needs: 0, questions: 0 });
+  await w.q.loaded(b);
+  assert.equal((await w.q.status()).jobs[1].state, "ready");
+  assert.equal(w.calls.filter((c) => c.path.endsWith("/finish")).length, 1);
+});
+
+// --- The service worker's side: who may ask, and what a fill report may carry ---
+
+function serverFake(seen) {
+  return async (url, init = {}) => {
+    seen.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
+    const path = new URL(url).pathname;
+    const body = path === "/autofill/me" ? sampleData() : path.endsWith("/next") ? null : {};
+    return { ok: true, status: 200, json: async () => body, headers: { get: () => "application/json" } };
+  };
+}
+
+test("the service worker answers the web app's own origin, and refuses every other page", async () => {
+  const seen = [];
+  const send = worker(serverFake(seen), { local: { webUrl: "http://localhost:3000" } });
+  const ping = await send({ type: "webApp", message: { type: "ping" } }, 4, "http://localhost:3000/auto-apply", { origin: "http://localhost:3000" });
+  assert.equal(ping.ok, true);
+  assert.equal(ping.data.installed, true);
+  assert.equal(ping.data.pinned, true);
+  for (const url of ["http://localhost:3001/auto-apply", "https://evil.test/", "https://jobs.example.test/apply"]) {
+    const r = await send({ type: "webApp", message: { type: "run/status" } }, 4, url, { origin: new URL(url).origin });
+    assert.equal(r.ok, false, url);
+  }
+  const other = await send({ type: "webApp", message: { type: "practice/open", urls: ["https://x.test"] } }, 4, "http://localhost:3000/", { origin: "http://localhost:3000" });
+  assert.deepEqual(JSON.parse(JSON.stringify(other.data)), { ok: false, error: "This version of the HireLoop extension can't do that." });
+  // The side panel's own Auto Apply requests are refused from a page.
+  const status = await send({ type: "autoApply" }, 4, "http://localhost:3000/");
+  assert.equal(status.ok, false);
+});
+
+test("run/open from the web app reads the queue from the server and answers in the web app's words", async () => {
+  const seen = [];
+  const send = worker(serverFake(seen), { local: { webUrl: "http://localhost:3000" } });
+  const r = await send({ type: "webApp", message: { type: "run/open" } }, 4, "http://localhost:3000/auto-apply", { origin: "http://localhost:3000" });
+  assert.equal(r.ok, true);
+  // The fake worker has no refresh token, so it says signed out, and asks the server nothing.
+  assert.deepEqual(JSON.parse(JSON.stringify(r.data)), { ok: true, opened: false, reason: "signed_out" });
+});
+
+test("a tab whose page loaded before the queue saved it is still filled", async () => {
+  // A fast page: Chrome says "complete" before run/open has saved the tab.
+  const injected = [];
+  let q;
+  const w = world({
+    queued: 2,
+    status: "complete",
+    inject: async (id) => injected.push(id),
+    onCreate: async (id) => q.loaded(id),
+  });
+  q = w.q;
+  await q.open();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(injected.sort(), [...w.tabs.keys()].sort(), "each tab filled once it is the queue's");
+});
+
+test("a tab that fails while run/open is still opening others stays failed", async () => {
+  let q;
+  const w = world({
+    queued: 3,
+    status: "complete",
+    inject: async () => {
+      throw new Error("error page");
+    },
+    onCreate: async () => {},
+  });
+  q = w.q;
+  await q.open();
+  await new Promise((r) => setTimeout(r, 20));
+  const status = await q.status();
+  assert.deepEqual(status.jobs.map((t) => t.state), ["failed", "failed", "failed"]);
+  assert.equal(w.calls.filter((c) => c.path.endsWith("/finish")).length, 3, "each failed once");
+});

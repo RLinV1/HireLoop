@@ -81,6 +81,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    SmartRecruiters or a company's own page.
 2. Click the toolbar icon. HireLoop opens in Chrome's own side panel,
    docked beside the page (the page makes room; nothing covers the form).
+   Under **Resume for this job**, pick the resume this job gets (the one
+   tailored for it, else your starred one, is picked to start). The form
+   attaches it and your AI writes the form's answers from it. The pick
+   holds for this tab only.
    Press **Fill this page** there, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
@@ -93,7 +97,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      re-attaches the file and fills your name, contact details, jobs and
      schools again from it. The fill always takes those from the resume the
      form gets (an uploaded resume's own header and entries), and your
-     Application answers from your profile. Below it, the resume's ATS score for this job, the
+     Application answers from your profile. Drafted answers and Ask Claude
+     read that resume too. Below it, the resume's ATS score for this job, the
      keywords it misses and what to fix; **Get AI suggestions** asks your
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
@@ -159,6 +164,50 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
 
+## Auto Apply: your queue, opened and filled in tabs
+
+The web app's **Auto Apply** page keeps a queue of jobs you picked. Press
+**Start** there and the extension opens the queued applications in
+background tabs in that window, at most five at once, fills each one and
+marks it for you (`src/queue.js`). A job you picked a resume for on **Up
+Next** gets that resume, for its file and its AI answers:
+
+- **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
+  press Submit yourself.
+- **Needs you** (`!`): a required field your data doesn't answer, a written
+  question, or a job-site account form is left for you. Your server emails
+  you once if you connected Gmail (`../docs/gmail-notifications.md`).
+- **Failed** (`×`): the job has no web address, or its page didn't load.
+  Your server marks it failed and emails you.
+
+When you press Submit and the page says the application went in, the job
+moves to **Applied** on your server, which emails you (one email; the
+extension doesn't add its own for a queue job). A tab you close without
+submitting shows as **Tab Closed** on the Auto Apply page; Remove there
+closes the tab without that. **Start** again fills the free tabs from the
+queue. On Workday, each next step fills itself once you press Save and
+Continue, and the tab's mark follows. The extension never presses Submit,
+Next or Create Account for you.
+
+Auto Apply needs two things the rest of the extension doesn't:
+
+- **Permission to fill job sites you didn't click on.** The queue opens
+  sites for you, so the side panel's Auto Apply section asks once, in a
+  click, for `https://*/*` (plus your web app's address). Until then the
+  queue opens nothing and the Auto Apply page says so. Remove it in
+  Chrome's extension settings; filling a tab you opened yourself still
+  works through the toolbar button.
+- **A link to the web app.** Once you connect to your server, the extension
+  registers one small script, `src/web/bridge.js`, on your web app's
+  address only (the `web_url` your server names). It passes the page's
+  requests to the service worker, which answers just five messages
+  (`ping`, `run/open`, `run/status`, `run/show`, `run/close`) and only for
+  pages whose origin is exactly that address. No profile data goes to the
+  page: only job ids and each tab's state. **Forget server** removes it.
+
+Onboarding's practice batch and Settings' Workday sign-up are not in this
+extension yet; the web app shows that.
+
 ## ATS score for the job you have open
 
 Open a job posting, click the toolbar icon and open **ATS score for this
@@ -218,7 +267,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   code. Only the service worker uses the network, and only to the configured
   server. `test/no-remote.test.js` checks this.
 - It has no access to a site until you press the button or the shortcut on
-  that tab (`activeTab`). There is no always-on content script.
+  that tab (`activeTab`), or, once you allow Auto Apply, until the queue
+  opens a job in a tab. The one always-on content script is the bridge on
+  your own web app's address (see Auto Apply above).
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local`, which they
@@ -238,9 +289,11 @@ Routes (`backend/app/routers/site_accounts.py`):
   submit, send the form's address, company and title to your server.
   Auto-track reads the page's text in your browser only, to see if it says
   the application went in.
-- No page can message the extension: it has no `window` message listener, no
-  `postMessage`, no `externally_connectable`, and the review is drawn in
-  the extension's own side panel, never in the page. The page's content
+- No job page can message the extension: it has no `externally_connectable`,
+  the only `window` message listener and `postMessage` are the bridge's, which
+  runs on your web app's address only and answers the queue messages above
+  for that exact origin, and the review is drawn in the extension's own side
+  panel, never in the page. The page's content
   script keeps the fields and sends the side panel only what it shows
   (`src/content/review.js`); the side panel's actions go back by row number,
   and the content script answers only the side panel page. Only its own content scripts and side panel reach the service
@@ -362,6 +415,7 @@ npm install
 npm test             # node --test: matcher, options, profile, job, fill, panel, submitted, no-remote
 npm run lint         # syntax check of every script
 CHROME_PATH=/path/to/chromium npm run test:browser
+CHROME_PATH=/path/to/chromium npm run test:queue     # Auto Apply end to end
 CHROME_PATH=/path/to/chromium npm run test:e2e
 CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
 npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
@@ -380,6 +434,16 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   Chrome for Testing: branded Chrome no longer loads unpacked extensions from
   the command line. The test copy of the manifest grants the local hosts up
   front, because a test cannot answer Chrome's permission prompt.
+- `test:queue` (`test/browser/queue.mjs`) drives Auto Apply end to end: a
+  stand-in API that keeps a queue like the server, fixture pages in the
+  style of Greenhouse, Lever, Workday, Ashby and SmartRecruiters, and a
+  stand-in Auto Apply page running the web app's own client
+  (`../frontend/src/lib/autofill-extension.ts`, bundled with esbuild). It
+  checks Start, the fill states the server gets, failed jobs, a Workday
+  step, Show, Remove, a tab you close, top-ups, your own submit, the
+  Submitted notice outside the queue, sign-out, and that nothing was
+  submitted for you. CI runs it in Playwright's Chromium
+  (`.github/workflows/extension-browser.yml`).
 - `test:e2e` (`test/browser/real.mjs`) runs against a running Compose stack.
   It creates an applicant through the API, signs in through the side panel, fills
   every fixture and checks each field, the resume bytes, that nothing was

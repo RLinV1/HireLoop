@@ -274,3 +274,71 @@ When the user has saved their own API key, auto-draft SHALL draft written questi
 #### Scenario: Live site without a key
 - **WHEN** the user fills a form on the live site with no API key and no Claude connected
 - **THEN** nothing is drafted and the panel says to connect Claude or ChatGPT or add an API key
+
+### Requirement: Auto Apply opens and fills the queue in tabs
+
+When the applicant presses Start on the web app's Auto Apply page, the extension SHALL open the queued applications in background tabs, at most five at once, fill each one, and tell the server each tab's state: ready when everything it needs is filled, needs_you when a required field, a written question or an account form is left for the applicant. It SHALL never press Submit.
+
+#### Scenario: Start with a full queue
+
+- **WHEN** the applicant presses Start with eight jobs queued
+- **THEN** five tabs open in the background, each is filled, and the server gets one fill state for each
+
+#### Scenario: A job that cannot open
+
+- **WHEN** a queued job has no http or https address, or its page does not load
+- **THEN** the extension tells the server the job failed and fills the next one
+
+### Requirement: The applicant's own submit finishes a queue job
+
+When the applicant submits a queue tab's form themselves and the page confirms it, the extension SHALL tell the server the job was submitted, once, and the server sends the Submitted email. A queue tab the applicant closes unsubmitted SHALL show as Tab Closed; one closed from the web app SHALL not.
+
+#### Scenario: Submit in a queue tab
+
+- **WHEN** the applicant presses Submit in a queue tab and the page thanks them
+- **THEN** the server records the job as submitted once, and the extension sends no second notice
+
+### Requirement: Only the web app's own address can start Auto Apply
+
+The extension SHALL answer Auto Apply's messages (`ping`, `run/open`, `run/status`, `run/show`, `run/close`) only from a page whose origin is exactly the web app address the connected server names, and SHALL send that page job ids and tab states only, never profile data.
+
+#### Scenario: Another site asks
+
+- **WHEN** a job site's page posts an Auto Apply request
+- **THEN** nothing answers and no tab opens
+
+### Requirement: The resume is picked before the fill
+The side panel SHALL offer, before a fill, the applicant's resumes for the
+active tab with the one its form gets selected, and SHALL keep a pick for
+that tab only, so the fill attaches the picked resume.
+
+#### Scenario: Picking another resume before pressing Fill
+- **WHEN** the applicant picks "backend.pdf" under "Resume for this job" and presses Fill
+- **THEN** the form's resume field gets backend.pdf and its text fields are filled from that resume
+
+#### Scenario: Another tab
+- **WHEN** the applicant picked a resume on one tab
+- **THEN** a form in another tab still gets its own resume (tailored, else starred)
+
+### Requirement: The AI writes a form's answers from the resume it gets
+Drafted answers and questions sent to the applicant's own Claude SHALL be
+written from the entries and skills of the resume the form gets: the one
+picked for the tab, else the form's own pick. A resume that is not the
+applicant's SHALL never be used.
+
+#### Scenario: A drafted answer
+- **WHEN** the tab's resume is an upload that lists only Globex, and the bank also holds Acme
+- **THEN** the drafted answer's facts hold Globex and not Acme
+
+#### Scenario: Ask Claude
+- **WHEN** the applicant presses Ask Claude on a form whose tab uses "backend.pdf"
+- **THEN** get_pending_questions gives that form a resume named backend.pdf with that resume's experience
+
+### Requirement: Auto Apply uses the resume picked on Up Next
+When the queue opens a job whose application names a resume picked on Up
+Next, the extension SHALL set that tab's resume to it before the tab is
+filled.
+
+#### Scenario: A job with a picked resume
+- **WHEN** the queue opens a job whose application was sent with "Data resume"
+- **THEN** that tab's fill attaches Data resume and its AI answers read it
