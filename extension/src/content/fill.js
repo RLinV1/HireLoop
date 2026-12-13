@@ -205,6 +205,14 @@
     if (!el || !el.isConnected || !text) return false;
     const editable = el.isContentEditable || el.getAttribute("contenteditable") === "true";
     if (String((editable ? el.textContent : el.value) || "").trim()) return false;
+    if (!editable && (el.type || "").toLowerCase() === "number") {
+      // A number box takes the number the answer gives, or nothing.
+      const n = /-?\d+(\.\d+)?/.exec(text);
+      if (!n) return false;
+      setText(el, n[0]);
+      mark(d, "review");
+      return true;
+    }
     setText(el, text);
     mark(d, "review");
     return true;

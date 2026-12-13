@@ -29,6 +29,12 @@
     return bytes;
   }
 
+  /** How long a drafted answer may be (the server takes 20 to 500 words): a one-line box gets a short one. */
+  function draftWords(d) {
+    const cap = d.kind === "text" || d.kind === "number" ? 40 : 200;
+    return d.maxLength ? Math.max(20, Math.min(cap, Math.floor(d.maxLength / 7))) : cap;
+  }
+
   function meta(name) {
     const el = document.querySelector(`meta[property="${name}"], meta[name="${name}"]`);
     return el ? el.getAttribute("content") || "" : "";
@@ -335,11 +341,11 @@
       onDraft: async (r) => {
         const reply = await ask({
           type: "draft",
-          question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || ""),
+          question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || "") + (r.d.kind === "number" ? " (Answer with a number only.)" : ""),
           pageText: pageText(),
           company: job.company || null,
           title: job.title || null,
-          maxWords: r.d.maxLength ? Math.max(20, Math.min(500, Math.floor(r.d.maxLength / 7))) : 200,
+          maxWords: draftWords(r.d),
         });
         if (!reply.ok) throw new Error(reply.error || "Couldn't draft an answer.");
         return reply.data;

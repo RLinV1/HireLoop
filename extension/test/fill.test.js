@@ -354,3 +354,15 @@ test("a resume HireLoop couldn't send says why, not that there is none (2026-12-
   const none = await fillAll(fields, facts, { ...quick, getResume: async () => null });
   assert.equal(none[0].reason, "No resume on your profile to attach");
 });
+
+test("a drafted answer to a number box goes in as its number (2026-12-13)", () => {
+  const { JSDOM } = require("jsdom");
+  const { fillAnswer } = require("../src/content/fill.js");
+  const doc = new JSDOM(`<!doctype html><form><label for="y">How many years of relevant work experience do you have?</label><input type="number" id="y"></form>`).window.document;
+  const d = scan(doc)[0];
+  assert.equal(require("../src/content/matcher.js").match(d).key, "question");
+  assert.equal(fillAnswer(d, "About 2 years, from my internships."), true);
+  assert.equal(d.el.value, "2");
+  const empty = new JSDOM(`<!doctype html><form><label for="y">How many years?</label><input type="number" id="y"></form>`).window.document;
+  assert.equal(fillAnswer(scan(empty)[0], "I'd rather discuss this."), false);
+});
