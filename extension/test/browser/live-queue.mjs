@@ -267,6 +267,11 @@ await context.route("**/*", (route) => {
 const TRACE_HOSTS = { greenhouse: "greenhouse.io", lever: "lever.co", ashby: "ashbyhq.com" };
 const traceHosts = (process.env.TRACE || "").split(",").map((b) => TRACE_HOSTS[b]).filter(Boolean);
 if (traceHosts.length) {
+  context.on("request", (r) => {
+    if (/maps\.googleapis|places|geocod|location/i.test(r.url()) && !/\.(css|png|svg|woff2?)(\?|$)/.test(r.url())) {
+      console.log(`# ${new Date().toISOString().slice(11, 23)} ${r.resourceType()} ${r.method()} ${r.url().slice(0, 150)}`);
+    }
+  });
   await context.addInitScript((hosts) => {
     if (!hosts.some((h) => location.host.endsWith(h))) return;
     const start = performance.timeOrigin;
