@@ -13,6 +13,11 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 TEXT_LIMIT = 10_000
 
 
+
+# The word limit a user may set on a written letter (`GenerateIn.max_words`).
+MIN_WORD_LIMIT = 100
+MAX_WORD_LIMIT = 800
+
 class LetterJob(BaseModel):
     id: uuid.UUID
     company: str | None
@@ -77,6 +82,8 @@ class GenerateIn(BaseModel):
     base_letter_id: uuid.UUID | None = None
     writer: Literal["local", "claude"] | None = None
     notes: str | None = Field(default=None, max_length=2000)
+    # The most words the local model's letter body may run to; unset is 300-400.
+    max_words: int | None = Field(default=None, ge=MIN_WORD_LIMIT, le=MAX_WORD_LIMIT)
 
 
 class LetterReading(BaseModel):

@@ -228,6 +228,11 @@ class LLM:
         llm._endpoints = []
         return llm
 
+    @property
+    def endpoints(self) -> list[Endpoint]:
+        """The chain, in the order it is asked (empty for `offline`)."""
+        return [endpoint for endpoint, _ in self._endpoints]
+
     @classmethod
     def from_settings(cls, s: ScoutSettings, size: Size | None = None) -> "LLM":
         return cls(s.chain(size))

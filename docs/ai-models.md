@@ -131,6 +131,45 @@ and restart the stack. Docker Desktop (Windows, macOS) resolves
 `host.docker.internal`; on Linux add `extra_hosts: host-gateway` or use the
 host's address.
 
+Give that Ollama 16,384 tokens too: start it with
+`OLLAMA_CONTEXT_LENGTH=16384` (or set the context length in the Ollama
+app's settings). See "The context window" below.
+
+### The context window
+
+Ollama gives a model a fixed number of tokens, prompt and reply together,
+and below 24 GB of graphics memory its default is 4,096. That is too few:
+Tailor sends up to 5,000 tokens and allows a 3,000-token reply, and a
+two-page resume's reading needs about as much. On 2026-12-12 a
+7,000-character resume on qwen3.5:4b hit the limit, its reply was cut off
+(`ReplyCutOff`) and the rules read it instead; with 16,384 tokens the same
+reading kept all 18 entries. The OpenAI-compatible API the app calls cannot
+set it per request, so the stack's `ollama` service sets
+`OLLAMA_CONTEXT_LENGTH` (default 16384, `selfhost/.env`).
+`backend/tests/test_ollama_context.py` fails if that default drops below
+Tailor's or the longest resume reading's need.
+
+### How long a resume reading may take
+
+A hosted model gets 10 to 40 s to read an upload before the rules' reading
+is saved (`backend/app/utils/CLAUDE.md`). A reading whose first model is
+the stack's Ollama gets twelve times that unless `RESUME_MODEL_WAIT_SCALE`
+is set: qwen3.5:4b on a 4-core CPU took about a minute on a one-page resume.
+
+### Checking a real model
+
+`backend/tests/test_ollama_live.py` runs resume reading, Tailor and a cover
+letter through their routes against a real Ollama model. It is skipped unless
+`OLLAMA_LIVE_MODEL` names an installed model:
+
+```
+OLLAMA_LIVE_MODEL=qwen3.5:4b OLLAMA_LIVE_OUT=live.json uv run pytest tests/test_ollama_live.py
+```
+
+`OLLAMA_LIVE_OUT` keeps what each step read and wrote, to check the wording.
+On a 4-core CPU with qwen3.5:4b (2026-12-12) it took about 2.5 minutes:
+reading 54 s, keywords 24 s, Tailor 36 s, the letter 38 s.
+
 ### For a feature that wants a recommended model
 
 Never hardcode a model name. Ask for a size through `models.py` and let the
