@@ -259,6 +259,9 @@
   function isQuestion(d, h) {
     if (d.kind === "textarea" || d.kind === "editable") return h.primary.length > 0 || h.secondary.length > 0;
     if (d.kind === "text") return h.primary.length >= 25 && QUESTION_WORDS.test(h.primary);
+    // "How many years of relevant work experience do you have?" in a number
+    // box: the AI answers it from the resume with a number.
+    if (d.kind === "number") return h.primary.length >= 15 && QUESTION_WORDS.test(h.primary);
     return false;
   }
 
