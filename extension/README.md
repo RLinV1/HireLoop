@@ -432,8 +432,8 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   checks Start, the fill states the server gets, failed jobs, a Workday
   step, Show, Remove, a tab you close, top-ups, your own submit, the
   Submitted notice outside the queue, sign-out, and that nothing was
-  submitted for you. CI runs it and `test:browser` in Playwright's
-  Chromium (`.github/workflows/extension-browser.yml`).
+  submitted for you. CI runs it in Playwright's Chromium
+  (`.github/workflows/extension-browser.yml`).
 - `test:e2e` (`test/browser/real.mjs`) runs against a running Compose stack.
   It creates an applicant through the API, signs in through the side panel, fills
   every fixture and checks each field, the resume bytes, that nothing was

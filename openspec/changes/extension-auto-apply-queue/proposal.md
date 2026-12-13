@@ -8,7 +8,7 @@ The web app's Auto Apply page asks "the extension" to open the queue, but it was
 - The web app reaches the extension through a small bridge script on the web app's own address (`extension/src/web/bridge.js`), answered only for that origin, in place of WorkIt's extension id (`frontend/src/lib/autofill-extension.ts`).
 - The side panel gains an Auto Apply section that asks, in a click, for permission to fill the job sites the queue opens.
 - A submit tracked outside the queue asks the server for a Submitted email.
-- A Chromium end-to-end test (`npm run test:queue`) and a CI workflow that runs it with the existing browser test.
+- A Chromium end-to-end test (`npm run test:queue`) and a CI workflow that runs it.
 
 Out of scope: onboarding's practice batch and Settings' Workday sign-up (answered with an error, as before in effect); a resume picked for one job on Up Next (`POST .../resume`); a resume tailored to the posting still attaches by the posting's address, as before.
 

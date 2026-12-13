@@ -1,11 +1,11 @@
 name: Extension in Chromium
 
-# The extension loaded unpacked in a real Chromium (extension/test/browser):
-# test:queue drives Auto Apply end to end against a stand-in API, fixture
-# job pages and the web app's own client code; test:browser fills the
-# fixture forms. Branded Google Chrome no longer loads unpacked extensions,
-# so the job installs Playwright's Chromium. Nothing here reaches a real
-# job site: the pages and the API are local.
+# Auto Apply in a real Chromium (extension/test/browser/queue.mjs): the
+# unpacked extension against a stand-in API that keeps a queue, fixture job
+# pages and the web app's own client code. The fill tests (test:browser) run
+# in ci.yml's extension job. Branded Google Chrome no longer loads unpacked
+# extensions, so the job installs Playwright's Chromium. Nothing here reaches
+# a real job site: the pages and the API are local.
 
 on:
   pull_request:
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   chromium:
-    name: Extension (Chromium end to end)
+    name: Extension (Auto Apply in Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -48,5 +48,3 @@ jobs:
           echo "CHROME_PATH=$(node -e 'console.log(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
       - name: Auto Apply queue, bridge and notices
         run: npm run test:queue
-      - name: Fills on the fixture forms
-        run: npm run test:browser
