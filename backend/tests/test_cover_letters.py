@@ -240,10 +240,35 @@ async def test_the_local_model_writes_a_letter_from_the_bank_and_the_posting(stu
     assert (letter["source"], letter["status"], letter["job_id"]) == ("ollama", "ready", job)
     assert letter["name"] == "Cover letter: Backend Intern at Initech"
     assert "billing service" in letter["text"] and "Sam Seeker" in letter["text"]  # [name] put back
+    assert letter["text"].startswith("Sam Seeker\n") and letter["text"].count("Dear Hiring Manager,") == 1
+    assert letter["text"].endswith("Sincerely,\nSam Seeker") and "Dear team" not in letter["text"]
+    assert len(fake.prompts) == 2 and "too short" in fake.prompts[1][-1]["content"]  # a short body is asked again
     sent = "\n".join(m["content"] for m in fake.prompts[0])
     assert "Built a billing service" in sent and "We build payment systems." in sent and "Keep it warm" in sent
     assert "Sam Seeker" not in sent
     assert len((await client.get(f"{me}/letters")).json()) == 1
+
+
+async def test_a_full_length_letter_is_not_asked_for_again(student, use_model):
+    client, me = student
+    body = "\n\n".join(" ".join(["At Acme I built and ran a billing service for our customers."] * 7) for _ in range(4))
+    fake = use_model(json.dumps({"letter": body, "missing": []}))
+    res = await client.post(f"{me}/letters/generate", json={"posting": "Build things", "company": "Hooli", "writer": "local"})
+    assert res.status_code == 200, res.text
+    assert len(fake.prompts) == 1 and "Hiring Manager\nHooli" in res.json()["text"]
+
+
+async def test_a_word_limit_shapes_the_prompt_and_a_letter_over_it_is_asked_again(student, use_model):
+    client, me = student
+    body = "\n\n".join(" ".join(["At Acme I built and ran a billing service for our customers."] * 7) for _ in range(4))
+    fake = use_model(json.dumps({"letter": body, "missing": []}))  # about 280 words
+    res = await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "local", "max_words": 150})
+    assert res.status_code == 200, res.text
+    assert "never go over 150 words" in fake.prompts[0][0]["content"]
+    assert len(fake.prompts) == 2 and "too long" in fake.prompts[1][-1]["content"]
+    for bad in (50, 900, "lots"):
+        no = await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "local", "max_words": bad})
+        assert no.status_code == 422
 
 
 async def test_a_posting_text_alone_is_enough_and_nothing_is_not(student, use_model):

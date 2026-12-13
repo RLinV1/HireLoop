@@ -1,0 +1,144 @@
+name: Infra plan
+
+# Runs `terraform plan` for infra/aws on a pull request that changes it, and
+# posts the plan as one pull request comment (updated on each push). Nothing
+# here applies: Terraform applies stay manual, on the owner's machine
+# (infra/aws/host/README.md).
+#
+# Skipped until the owner sets AWS_PLAN_ROLE_ARN, and for pull requests from
+# forks (they get no OIDC token for this repository's role). The job runs in
+# the `plan` environment, the only identity the plan role trusts. Give that
+# environment a required reviewer, so no branch can use the role without
+# your approval (infra/aws/host/README.md, "GitHub settings").
+#
+# Inputs, all repository variables (Settings > Secrets and variables >
+# Actions > Variables):
+#   AWS_PLAN_ROLE_ARN  read-only role; trusts the `plan` environment only
+#   AWS_REGION         region of the state bucket
+#   TF_STATE_BUCKET    the bucket infra/aws/bootstrap created
+#   HIRELOOP_TFVARS    the non-secret terraform.tfvars content (domain,
+#                      state_bucket_name, ...), written to a file per run.
+#                      Never put a secret in it: variables are not masked.
+
+on:
+  pull_request:
+    paths:
+      - "infra/aws/**"
+
+permissions: {}
+
+concurrency:
+  group: infra-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: terraform plan
+    if: vars.AWS_PLAN_ROLE_ARN != '' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: plan
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: infra/aws
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_INPUT: "0"
+    steps:
+      - name: Check settings
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          HIRELOOP_TFVARS: ${{ vars.HIRELOOP_TFVARS }}
+        working-directory: .
+        run: |
+          missing=()
+          for name in AWS_REGION TF_STATE_BUCKET HIRELOOP_TFVARS; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing repository variables: ${missing[*]} (infra/aws/host/README.md)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          # infra/aws/versions.tf: >= 1.10 (S3-native state locking)
+          terraform_version: "^1.10"
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          role-session-name: hireloop-plan-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Write tfvars
+        env:
+          HIRELOOP_TFVARS: ${{ vars.HIRELOOP_TFVARS }}
+        run: printf '%s\n' "$HIRELOOP_TFVARS" > "$RUNNER_TEMP/hireloop.tfvars"
+
+      - name: terraform init
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          terraform init -input=false -no-color \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=hireloop/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: terraform plan
+        id: plan
+        run: |
+          set +e
+          terraform plan -input=false -no-color -lock-timeout=5m \
+            -var-file="$RUNNER_TEMP/hireloop.tfvars" > "$RUNNER_TEMP/plan.txt" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/plan.txt"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the pull request
+        if: always() && steps.plan.outputs.rc != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RC: ${{ steps.plan.outputs.rc }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          marker='<!-- hireloop-infra-plan -->'
+          if [ "$RC" = 0 ]; then result="succeeded"; else result="**failed** (exit $RC)"; fi
+          plan=$(cat "$RUNNER_TEMP/plan.txt")
+          limit=60000
+          if [ "${#plan}" -gt "$limit" ]; then
+            plan="${plan:0:$limit}"$'\n\n'"... cut at $limit characters; the full plan is in the workflow log."
+          fi
+          # shellcheck disable=SC2016 # the backticks are Markdown, not a command
+          body=$(printf '%s\n### Infra plan %s\n\nCommit `%s`. Nothing was applied; apply by hand (infra/aws/host/README.md).\n\n<details><summary>terraform plan</summary>\n\n```\n%s\n```\n\n</details>\n' \
+            "$marker" "$result" "$HEAD_SHA" "$plan")
+
+          existing=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -n1)
+          if [ -n "$existing" ]; then
+            jq -n --arg body "$body" '{body: $body}' | gh api -X PATCH "repos/$REPO/issues/comments/$existing" --input - >/dev/null
+            echo "Updated comment $existing."
+          else
+            jq -n --arg body "$body" '{body: $body}' | gh api -X POST "repos/$REPO/issues/$PR/comments" --input - >/dev/null
+            echo "Posted a new comment."
+          fi
+
+      - name: Fail on a failed plan
+        if: steps.plan.outputs.rc != '0'
+        run: exit 1

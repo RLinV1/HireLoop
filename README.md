@@ -56,8 +56,14 @@ Frontend: `cd frontend && npm install && npm run dev`. Both read settings from
 a `.env` file (see `.env.example` and `frontend/.env.example`); pointing them
 at the compose stack's Supabase works.
 
-Contributors and coding agents: read `docs/sessions/` first for recent work
-and open items, then the `CLAUDE.md` file in the folder you're changing.
+Tests: `uv run pytest` in `backend/`, `npm test` in `frontend/` and
+`extension/`, `uvx pytest` in `scraper/`. The backend's database tests need a
+local Postgres with pgvector: [CONTRIBUTING.md](CONTRIBUTING.md) has the
+one-line Docker command and the rest of the checks.
+
+Contributors and coding agents: read [CONTRIBUTING.md](CONTRIBUTING.md), then
+`docs/sessions/` for recent work and open items, then the `CLAUDE.md` file in
+the folder you're changing.
 
 ## Credits
 

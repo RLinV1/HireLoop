@@ -1,0 +1,11 @@
+# Trivy config findings accepted on purpose for HireLoop's single-VM setup.
+# Add a line only with the reason beside it.
+
+# The firewall lets anyone reach ports 80 and 443 of the VM: it serves the
+# web app, the API and the Supabase gateway to browsers, the extension and
+# Claude. Only Caddy (`edge`) listens there. SSH is open to IAP's range only.
+AVD-GCP-0027
+
+# The VM has a static external IP because it is the public web server. There
+# is no load balancer or Cloud NAT on purpose (cost).
+AVD-GCP-0031

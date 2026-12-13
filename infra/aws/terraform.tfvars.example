@@ -1,0 +1,30 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+# Hostname of the web app. api.<domain> and supabase.<domain> are added.
+domain = "jobs.example.com"
+
+# The bucket bootstrap/ created: terraform -chdir=bootstrap output -raw state_bucket_name
+state_bucket_name = "hireloop-tfstate-123456789012-us-east-1"
+
+# Optional. With a Route 53 hosted zone for the domain, Terraform creates
+# the three A records. Leave empty to create them at your DNS host.
+# route53_zone_id = "Z0123456789ABCDEFGHIJ"
+
+# region            = "us-east-1"
+# name              = "hireloop"
+# instance_type     = "t3.medium"
+# cpu_credits       = "standard"
+# data_volume_size  = 40
+# github_repository = "RLinV1/HireLoop"
+
+# After the first apply, pin the zone it picked (terraform output
+# availability_zone), so a change in AWS's zone list can never move the host
+# and its data volume.
+# availability_zone = "us-east-1a"
+
+# Set false if the account already has the GitHub Actions OIDC provider.
+# create_github_oidc_provider = true
+
+# Who may reach the site over HTTPS. Anyone who can reach it can sign up.
+# Your own address keeps the instance private (README.md, "Who can sign up").
+# https_ingress_cidrs = ["203.0.113.7/32"]

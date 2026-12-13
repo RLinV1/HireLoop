@@ -16,6 +16,8 @@ import httpx
 import pytest
 from openai import RateLimitError
 from sqlalchemy import text
+from workit_scout.llm import LLM
+from workit_scout.settings import Endpoint
 from workit_scout.testing import ScriptedLLM
 
 from app.config import get_settings
@@ -1242,9 +1244,39 @@ def test_a_local_models_wait_scales_with_its_setting(monkeypatch):
     from app.config import get_settings
     from app.services.bank_import import wait_scale
 
+    monkeypatch.delenv("OLLAMA_URL", raising=False)
+    local = LLM([Endpoint("http://localhost:11434/v1", "qwen3.5:4b")])
+    hosted = LLM([Endpoint("https://api.groq.com/openai/v1", "openai/gpt-oss-120b")])
+    monkeypatch.setattr(get_settings(), "resume_model_wait_scale", 3.0)
+    assert (wait_scale(local), wait_scale(hosted), wait_scale()) == (3, 3, 3)
+
+
+def test_unset_the_wait_scale_is_twelve_for_the_stacks_ollama_and_one_for_a_hosted_model(monkeypatch):
+    # qwen3.5:4b on a 4-core CPU took about a minute to read a one-page resume
+    # (2026-12-12): at 1 it ran out of its 10 s, and the rules read every upload.
+    from app.config import get_settings
+    from app.services.bank_import import LOCAL_WAIT_SCALE, wait_scale
+
+    monkeypatch.setenv("OLLAMA_URL", "http://ollama:11434")
+    monkeypatch.setattr(get_settings(), "resume_model_wait_scale", None)
+    stack = LLM([Endpoint("http://ollama:11434/v1", "qwen3.5:4b")])
+    hosted_first = LLM([Endpoint("https://api.groq.com/openai/v1", "m"), Endpoint("http://ollama:11434/v1", "q")])
+
+    assert LOCAL_WAIT_SCALE == 12
+    assert wait_scale(stack) == 12
+    assert wait_scale(hosted_first) == 1
+    assert wait_scale(LLM.offline()) == 1
     assert wait_scale() == 1
-    monkeypatch.setattr(get_settings(), "resume_model_wait_scale", 6.0)
-    assert wait_scale() == 6
+
+
+def test_an_empty_wait_scale_setting_is_unset(monkeypatch):
+    # Compose passes ${RESUME_MODEL_WAIT_SCALE:-}, an empty string when unset
+    from app.config import Settings
+
+    monkeypatch.setenv("RESUME_MODEL_WAIT_SCALE", "")
+    assert Settings().resume_model_wait_scale is None
+    monkeypatch.setenv("RESUME_MODEL_WAIT_SCALE", "2.5")
+    assert Settings().resume_model_wait_scale == 2.5
 
 
 async def test_a_long_resume_gives_a_slow_first_model_time_to_answer(monkeypatch):

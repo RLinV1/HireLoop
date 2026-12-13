@@ -20,7 +20,7 @@ from dataclasses import replace
 from workit_scraper import details
 from workit_scraper.providers import fetch
 from workit_scraper.providers.fetch import _iso
-from workit_scraper.providers.model import Incomplete, Job, Provider, TooLarge
+from workit_scraper.providers.model import BoardNotFound, Incomplete, Job, Provider, TooLarge
 from workit_scraper.providers.registry import job_url, listing_url
 from workit_scraper.providers.text import _described, _page, _work_style
 
@@ -49,17 +49,25 @@ def smartrecruiters(
     """
     jobs: list[Job] = []
     offset = 0
-    first = True
+    total: int | None = None
     while True:
         url = f"{listing_url('smartrecruiters', token)}?limit={SR_PAGE}&offset={offset}"
-        if not first:
+        if total is not None:
             pace(url)
-        payload = fetch._get_json(url)
+        # Only the first request can say the board does not exist: a later page's
+        # 404 is a partial read, evidence of nothing.
+        try:
+            payload = fetch._get_json(url)
+        except BoardNotFound as error:
+            if total is None:
+                raise
+            raise Incomplete(f"no page at offset {offset:,}") from error
         assert isinstance(payload, dict)
-        total = int(payload.get("totalFound") or 0)
-        if first and total > SR_MAX:
-            raise TooLarge(f"{token}: {total} postings")
-        first = False
+        if total is None:
+            # The first page's count decides what a whole read is.
+            total = int(payload.get("totalFound") or 0)
+            if total > SR_MAX:
+                raise TooLarge(f"{token}: {total} postings")
         content = payload.get("content") or []
         for row in content:
             loc = row.get("location") or {}
@@ -85,7 +93,7 @@ def smartrecruiters(
         if not content or offset + len(content) >= total:
             break
         offset += SR_PAGE
-    if jobs and len(jobs) < total:
+    if len(jobs) < total:
         raise Incomplete(f"{token}: got {len(jobs)} of {total}")
     return jobs
 

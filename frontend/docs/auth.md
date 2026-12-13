@@ -21,6 +21,13 @@ onboarding state, and redirects from that answer.
   onboarding check, because nothing sets their onboarding flag yet.
 - If the account type does not match the tab the user signed in on, the
   action signs out again and shows the wrong-password message.
+- **Every failure after the session is set signs it out again**
+  (`signOutHere`, `lib/sign-out-here.ts`), as the OAuth finish does. That
+  includes an API that gave no answer: down, past the 10 s read limit, or a
+  body that is not JSON. `GET /auth/me` is read with `readAnswer`
+  (`lib/api-answer.ts`), which never throws, and the form says "We couldn't
+  reach the HireLoop server". Before 2026-12-12 fetch's error escaped the
+  action: the student saw Next's generic error and stayed half signed in.
 - Every path picks its destination with `homePath` (`lib/auth.ts`).
 
 ## Signup
@@ -39,6 +46,8 @@ The API writes the type to `app_metadata`.
 - **A key the API's schema does not declare is dropped silently.** A new
   field in the request body does nothing until `backend/app/schemas/` names
   it.
+- An API that is down shows "We couldn't reach the HireLoop server" on the
+  form, which keeps what was typed (`reach`, `lib/api-answer.ts`).
 
 ## Email links
 
@@ -51,6 +60,9 @@ A bad or used link goes to `/login?error=...`, which says so above the form.
 Password reset: `/login/reset-password` sends the email and always shows
 "Check your email". The link lands on `/auth/confirm`, then
 `/login/new-password`, where `updateUser({ password })` sets the new one.
+The new password is saved before `GET /auth/me` picks the page to open, so an
+API that gives no answer there sends the student to `/home` and keeps the
+session.
 
 ## OAuth (Google and LinkedIn)
 
@@ -68,7 +80,9 @@ Both are optional and need provider credentials on your own Supabase
   `/signup/choose-account-type`, whose action calls
   `POST /auth/oauth/account-type` and then `supabase.auth.refreshSession()`.
   The refresh is needed because the token in hand was issued before the type
-  was set.
+  was set. An API that gives no answer there shows an error and keeps the
+  session: the page exists for a session with no account, and the API's call
+  is safe to send again.
 - An identity that already has a type goes straight to its normal
   destination.
 - **The Google button sends `prompt: "select_account"`.** Without it, an

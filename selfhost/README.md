@@ -167,10 +167,17 @@ usual pick. It is better at tool calls. For a GPU, add the usual
 model, stop the idle service with
 `docker compose -f selfhost/docker-compose.yml stop ollama`.
 
-A local model reads an uploaded resume far slower than a hosted one. An
-upload waits 10 to 40 seconds for the model, then saves the rule-based
-parser's reading instead. On a laptop's CPU set `RESUME_MODEL_WAIT_SCALE=6`
-(up to 4 minutes) in `selfhost/.env`, or more for a bigger model.
+A local model reads an uploaded resume far slower than a hosted one. A
+hosted model gets 10 to 40 seconds before the rule-based parser's reading is
+saved instead; the stack's Ollama gets twelve times that (2 to 8 minutes),
+enough for `qwen3.5:4b` on a laptop's CPU. Set `RESUME_MODEL_WAIT_SCALE` in
+`selfhost/.env` to change it, higher for a bigger model on a CPU.
+
+The `ollama` service gives a model 16,384 tokens (`OLLAMA_CONTEXT_LENGTH`).
+Ollama's own default is 4,096 on a machine with less than 24 GB of graphics
+memory, which cuts off a two-page resume's reading and a Tailor run. If you
+run Ollama yourself (below, and `docs/ai-models.md`), set
+`OLLAMA_CONTEXT_LENGTH=16384` for it too.
 
 With no model reachable, the app still works. The AI features say they are
 offline.

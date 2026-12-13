@@ -1,8 +1,8 @@
 ---
 type: cover-letter
-summary: "the formal letter, in four short paragraphs"
+summary: "the formal letter, in four full paragraphs"
 company_link: same-kind
-length: [200, 260]
+length: [300, 400]
 match:
   - "cover letter"
   - "note to (the )?hiring manager"
@@ -37,7 +37,7 @@ slots:
 
 ## What the reader is checking
 
-In under a minute, and often only the first sentence: who the student is, what proof the student has, and whether this letter was written to this company. The four paragraphs below fix the shape, and their word caps win over anything here. Each slot name above starts with the paragraph it fills (`second-proof` fills `second_proof`). Open with a plain salutation and sign off with the student's name, as the form expects a letter.
+In under a minute, and often only the first sentence: who the student is, what proof the student has, and whether this letter was written to this company. The four paragraphs below fix the shape, and their word ranges win over anything here. Each slot name above starts with the paragraph it fills (`second-proof` fills `second_proof`). Open with a plain salutation and sign off with the student's name, as the form expects a letter.
 
 - "They're the very first thing we read when people apply. And when they're bad, they're definitely the last thing we read from that applicant. We just stop there." (Jason Fried, 37signals, cover-letters reader quotes)
 - "Are they applying for this job or just any job? It's pretty obvious if it's a general purpose mail merge, or a personal letter written to us about their passion for that position." (Fried)
@@ -47,12 +47,12 @@ In under a minute, and often only the first sentence: who the student is, what p
 
 ## Order
 
-Four paragraphs, in order, 180-260 words in all:
+Four paragraphs, in order, 300-400 words in all, about one page:
 
-1. **opening** (3 short sentences, at most 65 words): opening-who, opening-built, opening-company. Never the company's mission; never the letter itself.
-2. **proof** (3 sentences, at most 85 words): proof-problem, proof-steps, proof-why. Most of the letter's evidence lives here.
-3. **second_proof** (2 sentences, at most 50 words): second-proof. Empty when no other experience answers anything the role needs.
-4. **closing** (1-2 sentences): closing-availability, that the resume has the rest, a conversation, thanks. Restate nothing.
+1. **opening** (3-4 sentences, 60-90 words): opening-who, opening-built, opening-company. Never the company's mission; never the letter itself.
+2. **proof** (4-5 sentences, 100-140 words): proof-problem, proof-steps, proof-why. Most of the letter's evidence lives here.
+3. **second_proof** (3-4 sentences, 70-110 words): second-proof. Empty when no other experience answers anything the role needs.
+4. **closing** (2-3 sentences, 40-60 words): closing-availability, that the resume has the rest, a conversation, thanks. Restate nothing.
 
 ## Rules
 

@@ -18,7 +18,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { getAISettings } from "@/lib/ai-actions";
 import { generateLetter, listLetterJobs, type LetterJob } from "@/lib/letter-actions";
-import type { GenerateInput, Letter, Writer } from "@/lib/letters";
+import { type GenerateInput, type Letter, WORD_LIMIT, type Writer } from "@/lib/letters";
 
 import { LETTER_TEXT_BOX } from "./letter-dialog";
 
@@ -54,6 +54,7 @@ export function WriteLetterDialog({
   const picked = useRef(false);
   const [baseId, setBaseId] = useState(NO_BASE);
   const [notes, setNotes] = useState("");
+  const [maxWords, setMaxWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,9 +87,17 @@ export function WriteLetterDialog({
     };
   }, [open]);
 
+  // A word limit is for the local model; My Claude follows the letter guide.
+  const limit = writer !== "local" || maxWords.trim() === "" ? null : Number(maxWords);
+  const limitError =
+    limit !== null && !(Number.isInteger(limit) && limit >= WORD_LIMIT.min && limit <= WORD_LIMIT.max)
+      ? `Enter a whole number from ${WORD_LIMIT.min} to ${WORD_LIMIT.max}, or leave it empty.`
+      : null;
   const bases = letters.filter((l) => l.status === "ready" && l.text.trim());
   const canWrite =
-    mode === "job" ? jobId !== "" : company.trim() !== "" && posting.trim() !== "" && !busy;
+    (mode === "job" ? jobId !== "" : company.trim() !== "" && posting.trim() !== "") &&
+    !busy &&
+    !limitError;
 
   async function write() {
     setBusy(true);
@@ -97,6 +106,7 @@ export function WriteLetterDialog({
       writer,
       ...(baseId !== NO_BASE ? { base_letter_id: baseId } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(limit !== null ? { max_words: limit } : {}),
       ...(mode === "job"
         ? { job_id: jobId }
         : {
@@ -228,6 +238,24 @@ export function WriteLetterDialog({
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
+          {writer === "local" && (
+            <TextField
+              id="letter-max-words"
+              label="Word Limit (Optional)"
+              type="number"
+              inputMode="numeric"
+              min={WORD_LIMIT.min}
+              max={WORD_LIMIT.max}
+              placeholder="300 to 400 words"
+              value={maxWords}
+              onChange={(event) => setMaxWords(event.target.value)}
+            />
+          )}
+          {writer === "local" && limitError && (
+            <p role="alert" className="text-note text-danger">
+              {limitError}
+            </p>
+          )}
           {writer === "claude" && (
             <p className="text-note text-ink-meta">
               Your Claude writes it. The letter waits here until you open Claude and run

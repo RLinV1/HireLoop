@@ -682,7 +682,7 @@ async def read_with_model(
         {"role": "user", "content": raw_text[:MAX_RESUME_CHARS]},
     ]
     return await llm.complete_json(
-        prompt, ModelReading, identity=identity, wait=(MODEL_TRY_SECONDS + extra_seconds(raw_text)) * wait_scale(),
+        prompt, ModelReading, identity=identity, wait=(MODEL_TRY_SECONDS + extra_seconds(raw_text)) * wait_scale(llm),
         answered=answered,
     )
 
@@ -848,12 +848,28 @@ MODEL_SECONDS_PER_CHAR = 0.0035
 MODEL_TRY_MOST = 30
 
 
-def wait_scale() -> float:
-    """RESUME_MODEL_WAIT_SCALE: a slow local model's readings get this many
-    times the waits above (1 for a hosted model)."""
-    from app.config import get_settings
+# The wait scale of a reading whose first model is the stack's Ollama, when
+# RESUME_MODEL_WAIT_SCALE is unset. qwen3.5:4b on a 4-core CPU read the same
+# one-page resume in 54 s, then in over 60 s (2026-12-12): at 1 it ran out of
+# its 10 s every time, so Local AI never read a resume, and 6 still lost one
+# reading in two. 12 gives a one-page resume 2 minutes and a long one up to
+# 6. A GPU answers well inside the wait, so it costs only a stalled model's
+# longer wait before the parser's reading is saved.
+LOCAL_WAIT_SCALE = 12.0
 
-    return get_settings().resume_model_wait_scale
+
+def wait_scale(llm: LLM | None = None) -> float:
+    """How many times the waits above a reading by `llm` gets:
+    RESUME_MODEL_WAIT_SCALE when set, else LOCAL_WAIT_SCALE when the chain's
+    first model is the stack's Ollama, else 1 (a hosted model)."""
+    from app.config import get_settings
+    from app.services import local_models
+
+    if (setting := get_settings().resume_model_wait_scale) is not None:
+        return setting
+    if llm is not None and local_models.first_is_ollama(llm.endpoints):
+        return LOCAL_WAIT_SCALE
+    return 1.0
 
 
 def extra_seconds(sent: str) -> float:
@@ -945,7 +961,7 @@ async def read_resume(raw_text: str | None, llm: LLM | None = None, identity: Id
     answered = Answered()
     sent = _from_first_heading(text)
     try:
-        async with asyncio.timeout((MODEL_WAIT_SECONDS + extra_seconds(sent)) * wait_scale()):
+        async with asyncio.timeout((MODEL_WAIT_SECONDS + extra_seconds(sent)) * wait_scale(llm)):
             reading = await read_with_model(sent, llm, identity=identity, answered=answered)
     except Exception as exc:
         # ScoutUnavailable (down, out of quota, the wrong shape), the wait
