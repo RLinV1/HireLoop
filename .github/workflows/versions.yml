@@ -18,3 +18,5 @@ jobs:
           node-version: 22
       - name: Every version field matches the release manifest
         run: node .github/scripts/check-version.mjs
+      - name: The release-notes tidy-up lists each change once
+        run: node --test .github/scripts/dedupe-release-notes.test.mjs
