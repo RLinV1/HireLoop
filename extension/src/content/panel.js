@@ -21,7 +21,7 @@
   const CSS = `
     :host { display: block; height: 100%; }
     *, *::before, *::after { box-sizing: border-box; }
-    .panel { --brand: #4f46e5; --brand-dark: #4338ca; --tint: #edf0fe; --ink: #181825; --muted: #535669; --line: #e6e6ed;
+    .panel { --brand: #4b3df5; --brand-dark: #3a2de0; --tint: #efedff; --ink: #0e1320; --muted: #535669; --line: #e6e6ed;
       height: 100%; min-width: 0;
       display: flex; flex-direction: column; background: #fff; color: var(--ink); color-scheme: light;
       overflow-wrap: anywhere; text-align: left;
