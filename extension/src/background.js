@@ -547,6 +547,9 @@ async function handle(message, sender) {
           max_words: Number(message.maxWords) || 150,
         },
       });
+    case "aiStatus":
+      // Which model can write this form's answers now (GET /autofill/ai).
+      return api("/autofill/ai");
     case "siteAccountForSignup": {
       const url = senderPage(sender);
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });

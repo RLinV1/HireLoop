@@ -76,6 +76,8 @@
       case "refill": return view.onRefill();
       case "draft": return view.onDraft(rows[arg]);
       case "insert": return view.onInsert(rows[arg.index], arg.value);
+      case "ai": return view.onAiStatus();
+      case "fillAnswer": return view.onFillAnswer(rows[arg.index], arg.value);
       case "ask": return view.onAskClaude({
         questions: arg.questions.map(({ id, index }) => ({ id, r: rows[index] })),
         coverLetter: arg.coverLetter,

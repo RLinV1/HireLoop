@@ -171,3 +171,31 @@ async def test_a_model_failure_is_a_503_and_counts_nothing(student):
     assert res.status_code == 503
     again = await student.post("/autofill/draft", json={"question": "Why us?"})
     assert again.status_code == 503
+
+
+async def test_ai_status_says_which_model_can_write_answers(student, monkeypatch):
+    import app.routers.autofill as router
+
+    async def ready() -> bool:
+        return True
+
+    async def down() -> bool:
+        return False
+
+    monkeypatch.setattr(router, "large_ready", down)
+    body = (await student.get("/autofill/ai")).json()
+    assert body == {"writer": "local", "local": False, "claude": False, "drafts_left": get_settings().ai_autofill_cap}
+
+    monkeypatch.setattr(router, "large_ready", ready)
+    assert (await student.post("/autofill/claude/token")).status_code == 200
+    res = await student.patch(f"/applicants/{student.applicant_id}/ai", json={"writer": "claude"})
+    assert res.status_code == 204, res.text
+    body = (await student.get("/autofill/ai")).json()
+    assert body == {"writer": "claude", "local": True, "claude": True, "drafts_left": get_settings().ai_autofill_cap}
+
+
+async def test_ai_status_counts_no_use_and_shows_none_left_past_the_cap(student, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ai_autofill_cap", 0)
+    assert (await student.get("/autofill/ai")).json()["drafts_left"] == 0
+    app.dependency_overrides[get_current_account] = lambda: _account(student.applicant_id, AccountType.COMPANY)
+    assert (await student.get("/autofill/ai")).status_code == 403
