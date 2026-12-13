@@ -9,6 +9,17 @@ It signs up a throwaway user the way the web app does (POST /auth/signup),
 confirms the email, signs in at Supabase Auth, calls a few signed-in API
 routes, then deletes the user (DELETE /auth/me). It exits 1 if a check fails.
 Keep it in step with the routes it calls (selfhost/CLAUDE.md).
+
+Two more checks are opt-in, because they need the internet (CI turns both
+on, .github/workflows/ci.yml, job "Compose stack"):
+
+    --jobs-wait 600   wait up to 600 s for the Jobs page to have postings
+                      (the `jobs` service fills it from the snapshot), then
+                      check the API lists them
+    --logos           read a real company's logo through the web app
+                      (GET /company-logos/{domain}), check it is an image,
+                      that the second read is the stack's own copy, and that
+                      a domain no posting names is refused
 """
 
 import argparse
@@ -16,6 +27,7 @@ import json
 import re
 import secrets
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -57,6 +69,22 @@ def call(method, url, body=None, headers=None, form=False):
         return status, raw
 
 
+def fetch(url, timeout=60):
+    """GET returning (status, content type, body bytes). Never raises on HTTP errors."""
+    req = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.headers.get("Content-Type", ""), exc.read()
+    except (urllib.error.URLError, OSError) as exc:
+        return 0, "", str(exc).encode()
+
+
+# The first bytes of each image kind the API serves (services/company_logos.py).
+IMAGE_MAGIC = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF", b"\x00\x00\x01\x00", b"<svg", b"<?xml")
+
+
 def check(name, fn):
     """fn returns a short detail string, or raises AssertionError/Exception."""
     try:
@@ -84,6 +112,10 @@ def main():
     ap.add_argument("--mailpit", default="http://localhost:8025")
     ap.add_argument("--env-file", default=str(ENV_FILE), help="default: selfhost/.env next to this script")
     ap.add_argument("--keep-user", action="store_true", help="do not delete the test user")
+    ap.add_argument("--jobs-wait", type=int, default=0, metavar="SECONDS",
+                    help="wait this long for postings on the Jobs page, then check them (0: skip)")
+    ap.add_argument("--logos", action="store_true",
+                    help="read a real company's logo through the web app (needs the internet)")
     args = ap.parse_args()
     api, web, sb, mail = (u.rstrip("/") for u in (args.api, args.web, args.supabase, args.mailpit))
 
@@ -105,6 +137,60 @@ def main():
     check("API /health/db", lambda: get_ok(api + "/health/db") and "")
     check("Web root", lambda: get_ok(web + "/", want=(200,)) and "")
     check("Supabase auth health", lambda: get_ok(sb + "/auth/v1/health", sb_headers) and "")
+    check("Web sign-in page", lambda: get_ok(web + "/login") and "")
+    check("Web sign-up page", lambda: get_ok(web + "/signup") and "")
+
+    if args.jobs_wait:
+        def jobs_listed():
+            deadline = time.monotonic() + args.jobs_wait
+            while True:
+                s, p = call("GET", api + "/jobs/count")
+                if s == 200 and p.get("jobs", 0) > 0:
+                    break
+                if time.monotonic() > deadline:
+                    raise AssertionError(f"no postings after {args.jobs_wait} s (last: HTTP {s} {p})")
+                time.sleep(5)
+            listed = get_ok(api + "/jobs?limit=500")
+            assert listed, "GET /jobs listed nothing while /jobs/count is above 0"
+            assert all(j.get("title") and j.get("company") and j.get("apply_url") for j in listed), \
+                "a listed posting has no title, company or apply link"
+            state["jobs"] = listed
+            return f"{p['jobs']} postings"
+
+        check("Jobs page has postings", jobs_listed)
+        check("Web Jobs page", lambda: get_ok(web + "/jobs") and "")
+
+    if args.logos:
+        def logo():
+            jobs = state.get("jobs") or get_ok(api + "/jobs?limit=500")
+            counts = {}
+            for job in jobs:
+                if job.get("company_domain"):
+                    counts[job["company_domain"]] = counts.get(job["company_domain"], 0) + 1
+            domains = sorted(counts, key=counts.get, reverse=True)[:12]
+            assert domains, "no listed posting names its company's website"
+            tried = []
+            for domain in domains:
+                s, kind, body = fetch(f"{web}/company-logos/{domain}")
+                tried.append(f"{domain} {s}")
+                if s != 200:
+                    continue
+                assert kind.startswith("image/"), f"{domain}: served as {kind!r}, not an image"
+                assert body.lstrip().startswith(IMAGE_MAGIC), f"{domain}: the bytes are not an image"
+                again = fetch(f"{api}/company-logos/{domain}")
+                assert again[0] == 200 and again[2] == body, \
+                    f"{domain}: the second read differs (HTTP {again[0]}), so it was not kept"
+                return f"{domain}, {kind}, {len(body)} bytes"
+            raise AssertionError("no company's logo was served: " + ", ".join(tried))
+
+        check("Company logo through the web app", logo)
+
+        def unknown_refused():
+            domain = f"not-a-posting-{secrets.token_hex(3)}.com"
+            s, _, _ = fetch(f"{web}/company-logos/{domain}")
+            assert s == 404, f"HTTP {s} for {domain}, which no posting names"
+
+        check("Logo of a domain no posting names is refused", unknown_refused)
 
     email = f"smoke-{secrets.token_hex(4)}@example.com"
     password = secrets.token_urlsafe(16)

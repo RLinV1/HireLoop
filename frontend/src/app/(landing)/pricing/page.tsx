@@ -107,8 +107,8 @@ export default function PricingPage() {
                 Start your search for free.
               </h2>
               <p className="text-ink-meta mx-auto mt-4 max-w-xl text-lg text-pretty">
-                Sign up and upload a resume, and HireLoop starts ranking jobs by how well you fit. No
-                card needed.
+                Sign up and upload a resume, and HireLoop starts ranking jobs by how well you fit.
+                No card needed.
               </p>
               <PrimaryButton href="/signup" size="lg" className="mt-8">
                 Get started for free

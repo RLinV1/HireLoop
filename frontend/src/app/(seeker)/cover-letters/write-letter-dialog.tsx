@@ -90,7 +90,8 @@ export function WriteLetterDialog({
   // A word limit is for the local model; My Claude follows the letter guide.
   const limit = writer !== "local" || maxWords.trim() === "" ? null : Number(maxWords);
   const limitError =
-    limit !== null && !(Number.isInteger(limit) && limit >= WORD_LIMIT.min && limit <= WORD_LIMIT.max)
+    limit !== null &&
+    !(Number.isInteger(limit) && limit >= WORD_LIMIT.min && limit <= WORD_LIMIT.max)
       ? `Enter a whole number from ${WORD_LIMIT.min} to ${WORD_LIMIT.max}, or leave it empty.`
       : null;
   const bases = letters.filter((l) => l.status === "ready" && l.text.trim());

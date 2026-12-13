@@ -63,8 +63,8 @@ export function ClaudeStep({ added, link }: { added: boolean | null; link: strin
           <>
             <p>
               Many forms ask written questions, like why you want the job. Add HireLoop to your own
-              Claude, and it writes each answer from your experience. HireLoop never runs an AI model
-              itself.
+              Claude, and it writes each answer from your experience. HireLoop never runs an AI
+              model itself.
             </p>
             <ButtonLink
               href={link}

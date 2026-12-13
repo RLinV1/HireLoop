@@ -285,7 +285,8 @@ const UPLOAD = {
 };
 
 /** Contact's line once a saved resume may have filled the fields. */
-const CONTACT_FILLED = "Applications ask for these by name. HireLoop filled in what your resume had.";
+const CONTACT_FILLED =
+  "Applications ask for these by name. HireLoop filled in what your resume had.";
 
 const AUTHORIZATION_PAGE = pageOf("Authorization");
 const EXTENSION = pageOf("Extension");
