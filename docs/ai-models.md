@@ -38,9 +38,10 @@ all (`extension/README.md`). Draft answer and Ask Claude work either way.
 ## The live site and your own API key
 
 `HIRELOOP_HOSTED` (`backend/app/config.py`, off by default) marks the live
-site, where nobody runs Ollama. Set `HIRELOOP_HOSTED=true` in the live site's
-`selfhost/.env` (for AWS, the SSM parameter in `infra/aws/host/README.md`);
-`selfhost/docker-compose.yml` passes it to the API. With it on:
+site, where nobody runs Ollama. The live deploys set it in their Compose
+files (`infra/aws/host/docker-compose.aws.yml`,
+`infra/gcp/host/docker-compose.gcp.yml`), for the API and the jobs service;
+a self-hosted stack can set it in `selfhost/.env`. With it on:
 
 - Local AI is off and can't be turned on: `PUT .../ai/local`,
   `.../local-model`, `.../reading-model` and `POST .../pulls` return 409, and
