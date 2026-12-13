@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { mailHref, noteTarget, searchHref } from "./connections.ts";
+
+test("search links open only https LinkedIn and Google searches", () => {
+  const ok = "https://www.linkedin.com/search/results/people/?keywords=Acme+recruiter";
+  assert.equal(searchHref(ok), ok);
+  assert.equal(
+    searchHref("https://www.google.com/search?q=site%3Aacme.com"),
+    "https://www.google.com/search?q=site%3Aacme.com",
+  );
+  assert.equal(searchHref("http://www.linkedin.com/search/results/people/"), null);
+  assert.equal(searchHref("https://evil.example/search"), null);
+  assert.equal(searchHref("javascript:alert(1)"), null);
+  assert.equal(searchHref("not a url"), null);
+});
+
+test("a posting's address becomes a mailto only when it reads as one", () => {
+  assert.equal(mailHref("jane@acme.com"), "mailto:jane@acme.com");
+  assert.equal(mailHref("jane@acme.com?cc=x@y.com"), null);
+  assert.equal(mailHref("<script>@x.com"), null);
+  assert.equal(mailHref(null), null);
+});
+
+test("an alumni search drafts its note for that school", () => {
+  const link = {
+    kind: "alumni" as const,
+    label: "Stony Brook University alumni at Acme",
+    why: "",
+    url: "",
+  };
+  assert.deepEqual(noteTarget(link), { kind: "alumni", school: "Stony Brook University" });
+  assert.deepEqual(noteTarget({ ...link, kind: "recruiter", label: "Recruiters at Acme" }), {
+    kind: "recruiter",
+    school: null,
+  });
+});

@@ -47,6 +47,8 @@ FEATURES = [
     ("assistant", "ask", {"large"}),
     # The browser form helper's drafted answers to written questions.
     ("autofill", "draft", {"large"}),
+    # A drafted first note to a possible connection (docs/connections.md).
+    ("connections", "draft_note", {"large"}),
     # A cover letter the local model writes: from the library and from the extension.
     ("cover_letters", "generate_letter", {"large"}),
     ("autofill", "write_cover_letter", {"large"}),

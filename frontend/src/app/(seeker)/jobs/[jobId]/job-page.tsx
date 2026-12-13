@@ -84,6 +84,9 @@ export async function JobPage({
               <CompanyTab
                 name={job.company}
                 company={view.company}
+                jobId={job.id}
+                connections={view.connections}
+                canDraft={view.applied != null}
                 about={job.description ? companyFromPosting(job.description, job.company) : null}
               />
             }

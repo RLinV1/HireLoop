@@ -1,6 +1,6 @@
 # HireLoop extension privacy policy
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 The HireLoop Chrome extension ("the extension") fills job application forms
 with data from **your own HireLoop server**. HireLoop is self-hosted and open
@@ -18,6 +18,7 @@ never see yours.
 | The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. Written questions you send for a draft go to your server. |
 | Your saved cover letters | Your server | The letter for the job you are filling is read, put into the form or attached as a file, then dropped. When you press **Write a cover letter**, the page's job text, company and title go to your server to write it. |
 | The job you submitted (page address, company, title) and whether the page says the application went in | The page you filled, after you press its Submit yourself | The page's text is read in your browser only. The address, company and title go to your server, which adds the job to your tracker as Applied. Turn it off in the side panel. |
+| The job on the page (address, company, title, its text) for **Possible connections** | The page, only when you open that section | Sent to your server, which finds the people the posting names and builds people searches. Nothing is stored. A search opens only when you click it, in a new tab. A drafted note shows in the side panel for you to copy; the extension never sends it. |
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
 
 ## What it does not do

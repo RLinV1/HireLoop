@@ -1,0 +1,48 @@
+## ADDED Requirements
+
+### Requirement: Possible connections come from the posting and from searches the applicant opens
+For a job, HireLoop SHALL list the people and recruiting inboxes its posting
+names, and people searches for the company's recruiters, the team that hires
+for the title, people in the same role, alumni of each school in the
+applicant's experience bank (at most three), and the employer's own site.
+HireLoop SHALL only build each search's address. It SHALL NOT open the
+search, read LinkedIn or any other site for it, or store the people found.
+
+#### Scenario: A posting that names its recruiter
+- **WHEN** the posting says "Recruiter: Jane Doe"
+- **THEN** the connections list Jane Doe as the recruiter, named in the posting
+
+#### Scenario: Addresses that are not for networking
+- **WHEN** the posting lists careers@acme.com, privacy@acme.com and accommodations@acme.com
+- **THEN** only careers@acme.com is listed, as a recruiting inbox
+
+#### Scenario: Alumni of the applicant's school
+- **WHEN** a signed-in applicant's experience bank has an education entry at Stony Brook University
+- **THEN** a "Stony Brook University alumni at Acme" search is listed, and a signed-out visitor sees no alumni search
+
+#### Scenario: No company
+- **WHEN** the extension cannot tell the company and the page matches no saved posting
+- **THEN** no search is listed and the section says to save the job in HireLoop
+
+### Requirement: Search links open only known search pages
+The web app and the extension SHALL draw a search link only when it is an
+https address on www.linkedin.com or www.google.com, opened in a new tab.
+
+#### Scenario: A link to another host
+- **WHEN** an answer holds a search whose address is on another host or uses another scheme
+- **THEN** that search is not drawn
+
+### Requirement: A drafted note is the applicant's to send
+A signed-in applicant SHALL be able to draft a short first note to any
+possible connection. The note SHALL be written from their experience bank
+by the model set in Settings > AI Models, count against the daily drafted
+answer limit, and appear in a box to edit and copy. HireLoop SHALL NOT send
+it.
+
+#### Scenario: Drafting a note to an alum
+- **WHEN** the applicant presses Draft a note on the alumni search
+- **THEN** the note is addressed to a fellow alum of that school and shows in an editable box with Copy
+
+#### Scenario: Past the daily limit
+- **WHEN** the applicant has no drafted answers left today
+- **THEN** no note is written and the applicant is told the limit resets at midnight UTC

@@ -37,6 +37,7 @@ from app.routers.built_resumes import router as built_resumes_router
 from app.routers.claude_requests import router as claude_requests_router
 from app.routers.company_jobs import router as company_jobs_router
 from app.routers.company_logos import router as company_logos_router
+from app.routers.connections import router as connections_router
 from app.routers.connector import added_router as connector_added_router
 from app.routers.connector import router as connector_router
 from app.routers.cover_letters import router as cover_letters_router
@@ -179,6 +180,7 @@ app.include_router(uninstall_answers_router)
 app.include_router(apply_app_router)
 app.include_router(apply_reports_router)
 app.include_router(education_router)
+app.include_router(connections_router)
 # The connector's MCP server and its OAuth endpoints (app/connector/server.py).
 app.router.routes.extend(CONNECTOR_ROUTES)
 

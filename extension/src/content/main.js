@@ -359,6 +359,19 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't score your resume.");
         return reply.data;
       },
+      onConnections: async () => {
+        const reply = await ask({ type: "connections", company: job.company || null, title: job.title || null, posting: pageText() });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't look for connections.");
+        return reply.data;
+      },
+      onConnectionNote: async ({ kind, name, school, jobPostingId }) => {
+        const reply = await ask({
+          type: "connectionNote", kind, name, school, jobPostingId,
+          company: job.company || null, title: job.title || null, posting: pageText(),
+        });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't draft a note.");
+        return reply.data;
+      },
       onTrack: async ({ company, title }) => {
         const reply = await ask({ type: "track", url: location.href, company, title });
         if (!reply.ok) throw new Error(reply.error || "Couldn't track this application.");

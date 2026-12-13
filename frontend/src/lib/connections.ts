@@ -1,0 +1,49 @@
+/**
+ * Possible connections for one job (`GET /jobs/{id}/connections`,
+ * docs/connections.md): the people its posting names and people searches
+ * the user opens in their own browser. Pure, so `connections.test.ts` can
+ * run it under Node.
+ */
+
+export type ConnectionKind = "recruiter" | "hiring_team" | "peers" | "alumni" | "company";
+
+export type PostingContact = { role: string; name: string | null; email: string | null };
+
+export type SearchLink = { kind: ConnectionKind; label: string; why: string; url: string };
+
+export type Connections = {
+  company: string;
+  title: string;
+  schools: string[];
+  contacts: PostingContact[];
+  searches: SearchLink[];
+  job_posting_id: string | null;
+};
+
+/** The only hosts a search link may open. The API builds every link; this
+ *  check keeps a changed or bad answer from drawing a link to anywhere else. */
+const SEARCH_HOSTS = new Set(["www.linkedin.com", "www.google.com"]);
+
+/** The link, when it is an https address on a search host; else null. */
+export function searchHref(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && SEARCH_HOSTS.has(parsed.hostname) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A mailto: for a posting's address, when it reads as one; else null. */
+export function mailHref(email: string | null): string | null {
+  if (!email || !/^[^\s@<>"]+@[^\s@<>"]+\.[A-Za-z]{2,24}$/.test(email)) return null;
+  return `mailto:${email}`;
+}
+
+/** Who a drafted note is for, as the API's note request names it: the
+ *  school for an alumni search (the label's text before " alumni at "). */
+export function noteTarget(link: SearchLink): { kind: ConnectionKind; school: string | null } {
+  if (link.kind !== "alumni") return { kind: link.kind, school: null };
+  const at = link.label.lastIndexOf(" alumni at ");
+  return { kind: "alumni", school: at > 0 ? link.label.slice(0, at) : null };
+}

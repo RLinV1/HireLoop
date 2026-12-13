@@ -190,6 +190,9 @@ of its files. When you learn something the hard way, write it into the nearest
   rules, its optional model pass and how to pick a local model.
 - `docs/extension-resume.md`: which resume the extension attaches, the
   panel's resume switch and its ATS score for the open page.
+- `docs/connections.md`: possible connections for a job (posting contacts,
+  people searches the user opens, the drafted note) and why HireLoop never
+  reads LinkedIn.
 - `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
 - `docs/ai-models.md`: Settings > AI Models, the local model picker and the
   shared model setting every AI feature reads.
