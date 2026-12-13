@@ -11,7 +11,10 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+import pytest
+
 from workit_scraper import providers
+from workit_scraper.providers.model import BoardNotFound, Incomplete
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 
@@ -79,6 +82,41 @@ class TestSmartRecruiters:
         assert "offset=2" in asked[1]
         # Pace called before the second page, not the first.
         assert len(paced) == 1
+
+    def serve(self, monkeypatch, *answers) -> None:
+        """Each answer in turn, two postings a page: a payload, or an exception to
+        raise."""
+        replies = iter(answers)
+
+        def answer(url: str) -> object:
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(providers.fetch, "_get_json", answer)
+        monkeypatch.setattr("workit_scraper.providers.systems.smartrecruiters.SR_PAGE", 2)
+
+    def first_of_three(self) -> dict:
+        content = fixture("smartrecruiters-list.json")["content"][:2]
+        return {"offset": 0, "limit": 2, "totalFound": 3, "content": content}
+
+    def test_a_404_on_a_later_page_is_incomplete(self, monkeypatch) -> None:
+        # Only the first request can say a board does not exist.
+        self.serve(monkeypatch, self.first_of_three(), BoardNotFound("offset=2"))
+        with pytest.raises(Incomplete):
+            providers.smartrecruiters("ExampleCorp", "Example Corp")
+
+    def test_a_later_page_without_a_count_is_incomplete(self, monkeypatch) -> None:
+        # The first page's count decides what a whole read is.
+        self.serve(monkeypatch, self.first_of_three(), {"offset": 2, "limit": 2, "content": []})
+        with pytest.raises(Incomplete):
+            providers.smartrecruiters("ExampleCorp", "Example Corp")
+
+    def test_no_postings_under_a_count_is_incomplete(self, monkeypatch) -> None:
+        self.serve(monkeypatch, {"offset": 0, "limit": 2, "totalFound": 3, "content": []})
+        with pytest.raises(Incomplete):
+            providers.smartrecruiters("ExampleCorp", "Example Corp")
 
     def test_an_empty_board_returns_no_jobs(self, monkeypatch) -> None:
         """An invalid slug returns 200 with totalFound: 0 -- not BoardNotFound."""
