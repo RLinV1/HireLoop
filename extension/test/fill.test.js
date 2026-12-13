@@ -314,3 +314,55 @@ test("a page that empties its boxes as its script starts (Greenhouse's React, 20
   assert.equal(doc.getElementById("email").value, "sam@example.com");
   assert.equal(results.filter((r) => r.d.el.id === "first_name").length, 1, "one result per box");
 });
+
+test("a list's options are its own: another list left open is not read (Greenhouse's phone country beside Location, 2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <div class="phone"><label for="country">Country</label>
+      <div class="select__container"><input id="country" role="combobox" aria-autocomplete="list" type="text">
+        <div class="select__menu" role="listbox"><div role="option">Afghanistan+93</div><div role="option">Albania+355</div></div></div></div>
+    <div class="loc"><label for="candidate-location">Location (City)</label>
+      <div class="select__container"><input id="candidate-location" role="combobox" aria-autocomplete="list" type="text"></div></div>
+  </form></body>`).window.document;
+  const loc = doc.getElementById("candidate-location");
+  const box = loc.parentElement;
+  // The city search answers from a server, a few looks after the typing.
+  let asked = null;
+  let looks = 0;
+  loc.addEventListener("input", () => { box.querySelector("[role=listbox]")?.remove(); asked = loc.value; looks = 0; });
+  const ctx = { ...quick, wait: async () => {
+    looks++;
+    if (asked && looks === 3 && /stony brook/i.test(asked) && !box.querySelector("[role=listbox]")) {
+      box.insertAdjacentHTML("beforeend", `<div class="select__menu" role="listbox"><div role="option">Stony Brook, New York, United States</div></div>`);
+      box.querySelector("[role=option]").addEventListener("click", (e) => { box.dataset.picked = e.target.textContent; });
+    }
+  } };
+  const out = await fillAll(scan(doc).filter((d) => d.el === loc), buildFacts({ profile: { location: "Stony Brook, NY" }, answers: {} }), ctx);
+  assert.equal(out[0].status, "filled");
+  assert.equal(out[0].value, "Stony Brook, New York, United States");
+  assert.equal(box.dataset.picked, "Stony Brook, New York, United States");
+});
+
+test("a resume HireLoop couldn't send says why, not that there is none (2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><form><label for="r">Resume/CV</label><input type="file" id="r"></form>`).window.document;
+  const facts = buildFacts(sampleData());
+  const fields = scan(doc).filter((d) => d.el.id === "r");
+  const failed = await fillAll(fields, facts, { ...quick, getResume: async () => ({ error: "Resume file not found" }) });
+  assert.equal(failed[0].status, "needs");
+  assert.match(failed[0].reason, /Couldn't get your resume from HireLoop \(Resume file not found\)/);
+  const none = await fillAll(fields, facts, { ...quick, getResume: async () => null });
+  assert.equal(none[0].reason, "No resume on your profile to attach");
+});
+
+test("a drafted answer to a number box goes in as its number (2026-12-13)", () => {
+  const { JSDOM } = require("jsdom");
+  const { fillAnswer } = require("../src/content/fill.js");
+  const doc = new JSDOM(`<!doctype html><form><label for="y">How many years of relevant work experience do you have?</label><input type="number" id="y"></form>`).window.document;
+  const d = scan(doc)[0];
+  assert.equal(require("../src/content/matcher.js").match(d).key, "question");
+  assert.equal(fillAnswer(d, "About 2 years, from my internships."), true);
+  assert.equal(d.el.value, "2");
+  const empty = new JSDOM(`<!doctype html><form><label for="y">How many years?</label><input type="number" id="y"></form>`).window.document;
+  assert.equal(fillAnswer(scan(empty)[0], "I'd rather discuss this."), false);
+});

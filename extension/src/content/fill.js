@@ -205,6 +205,14 @@
     if (!el || !el.isConnected || !text) return false;
     const editable = el.isContentEditable || el.getAttribute("contenteditable") === "true";
     if (String((editable ? el.textContent : el.value) || "").trim()) return false;
+    if (!editable && (el.type || "").toLowerCase() === "number") {
+      // A number box takes the number the answer gives, or nothing.
+      const n = /-?\d+(\.\d+)?/.exec(text);
+      if (!n) return false;
+      setText(el, n[0]);
+      mark(d, "review");
+      return true;
+    }
     setText(el, text);
     mark(d, "review");
     return true;
@@ -227,6 +235,21 @@
     return true;
   }
 
+  /**
+   * Whether an option sits in another field's own box: the nearest wrapper
+   * around it that holds a field holds a different one. A list left open by
+   * the field before (Greenhouse's phone country list beside Location (City))
+   * would otherwise be read as this field's answers (live run, 2026-12-13).
+   * A list moved to the end of the page holds no field and still counts.
+   */
+  function belongsElsewhere(option, el) {
+    for (let node = option.parentElement; node && node !== el.ownerDocument.body; node = node.parentElement) {
+      if (node.contains(el)) return false;
+      if (node.querySelector("input:not([type='hidden']), select, textarea, [role='combobox']")) return true;
+    }
+    return false;
+  }
+
   /** The options a combobox or listbox button opened, nearest list first. */
   function openOptions(el) {
     const doc = el.ownerDocument;
@@ -238,7 +261,7 @@
         if (found.length) return found;
       }
     }
-    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host"));
+    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el));
     if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
     // Lever's location suggestions are plain divs beside the box.
     const near = el.closest(".application-question, .application-field, li, form") || doc;
@@ -413,6 +436,7 @@
       if (d.filled) return { status: "kept" };
       const file = ctx.getResume ? await ctx.getResume() : null;
       if (!file) return { status: "needs", reason: "No resume on your profile to attach" };
+      if (file.error) return { status: "needs", reason: `Couldn't get your resume from HireLoop (${file.error}); attach it yourself` };
       return setFile(d.el, file)
         ? { status: "filled", value: file.name }
         : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
