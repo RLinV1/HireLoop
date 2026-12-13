@@ -167,3 +167,15 @@ test("a graduation month list gets the month; a year list gets the year (Greenho
   assert.equal(pick("graduation_year", "2027", ["2028", "2027", "2026"]), "2027");
   assert.equal(pick("graduation_month", "05", Array.from({ length: 31 }, (_, i) => String(i + 1))), null, "a day list is not a month list");
 });
+
+test("languages as 'check all that apply' boxes: every saved language that is listed (Lever, 2026-12-13)", () => {
+  const labels = ["English", "Spanish", "Mandarin", "Cantonese", "French", "Other"];
+  const picked = chooseMany("languages", ["English", "Mandarin"], opts(...labels)).map((i) => labels[i]);
+  assert.deepEqual(picked, ["English", "Mandarin"]);
+  assert.deepEqual(chooseMany("languages", ["Klingon"], opts(...labels)), []);
+  assert.equal(labels[choose("languages", ["English", "Mandarin"], opts(...labels))], "English", "a one-answer list gets the first");
+});
+
+test("'Are you currently located in the US?' gets the yes the location implies", () => {
+  assert.equal(choose("located_in_us", "yes", opts("Select...", "Yes", "No")), 1);
+});

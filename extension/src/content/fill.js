@@ -238,7 +238,11 @@
         if (found.length) return found;
       }
     }
-    return Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host"));
+    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host"));
+    if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
+    // Lever's location suggestions are plain divs beside the box.
+    const near = el.closest(".application-question, .application-field, li, form") || doc;
+    return Array.from(near.querySelectorAll(".dropdown-location")).filter(shown);
   }
 
   function optionText(o) {
@@ -248,6 +252,12 @@
   function typeInto(el, value) {
     setNativeValue(el, value);
     fire(el, "input", "InputEvent", { inputType: "insertText", data: value });
+    // Lever searches its locations on a key press, not on the input event.
+    if (value && el.classList && el.classList.contains("location-input")) {
+      const key = value.slice(-1);
+      fire(el, "keydown", "KeyboardEvent", { key, code: "Key" + key.toUpperCase() });
+      fire(el, "keyup", "KeyboardEvent", { key, code: "Key" + key.toUpperCase() });
+    }
   }
 
   async function waitForOptions(el, ctx, tries = 6) {
@@ -525,7 +535,25 @@
       fresh.forEach((d) => seen.add(d.el));
       results.push(...(await fillAll(fresh, facts, ctx)));
     }
+    await refillLost(results, ctx);
     return results;
+  }
+
+  /**
+   * Puts back the words of any box the page emptied after the fill. A page
+   * whose script starts after the fill resets its boxes to its own state:
+   * on Greenhouse (2026-12-13) React's hydration emptied First Name, Last
+   * Name and Email about 70 ms after they were filled.
+   */
+  async function refillLost(results, ctx, tries = 2) {
+    const typed = results.filter((r) => (r.status === "filled" || r.status === "review") && !r.letter && typeof r.value === "string" && r.value
+      && r.d && r.d.el && r.d.el.tagName !== "SELECT" && ["text", "email", "tel", "url", "number", "textarea"].includes(r.d.kind));
+    for (let n = 0; n < tries && typed.length; n++) {
+      await (ctx.wait || wait)(1200);
+      const lost = typed.filter((r) => r.d.el.isConnected && !String(r.d.el.value || "").trim());
+      if (!lost.length) return;
+      for (const r of lost) setText(r.d.el, r.value);
+    }
   }
 
   return {
