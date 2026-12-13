@@ -248,6 +248,7 @@ function toBase64(buffer) {
 // Kept per tab in session storage, which pages cannot read, and dropped when
 // the tab closes or the browser does.
 const RESUME_KINDS = new Set(["uploaded", "built"]);
+const CONNECTION_KINDS = new Set(["recruiter", "hiring_team", "peers", "alumni", "company"]);
 
 async function tabChoices() {
   return (await session.get("resumeChoice")).resumeChoice || {};
@@ -827,6 +828,44 @@ async function handle(message, sender) {
         },
       });
     }
+    case "connections":
+      // Possible connections for the open page (docs/connections.md): the
+      // people its posting names and people searches the applicant opens
+      // themselves. Read only; HireLoop messages no one.
+      return api("/autofill/connections", {
+        method: "POST",
+        body: {
+          page_url: pageOf(message, sender).slice(0, 2000),
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          posting: String(message.posting || "").slice(0, 60000),
+        },
+      });
+    case "connectionNote":
+      // A drafted first note the applicant edits and sends themselves.
+      return api("/connections/note", {
+        method: "POST",
+        body: {
+          kind: CONNECTION_KINDS.has(message.kind) ? message.kind : "company",
+          name: message.name ? String(message.name).slice(0, 300) : null,
+          school: message.school ? String(message.school).slice(0, 300) : null,
+          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+          posting: String(message.posting || "").slice(0, 60000),
+        },
+      });
+    case "connectionSearch":
+      // People for this job found by a model that searches the web live,
+      // when one is set (docs/connections.md). Shown once, never stored.
+      return api("/connections/search", {
+        method: "POST",
+        body: {
+          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
+          company: message.company ? String(message.company).slice(0, 300) : null,
+          title: message.title ? String(message.title).slice(0, 300) : null,
+        },
+      });
     case "submitAttempt": {
       const job = submittedJob(message, sender);
       await setPending(sender.tab.id, { job, at: Date.now() });

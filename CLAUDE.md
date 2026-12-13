@@ -194,6 +194,9 @@ of its files. When you learn something the hard way, write it into the nearest
   rules, its optional model pass and how to pick a local model.
 - `docs/extension-resume.md`: which resume the extension attaches, the
   panel's resume switch and its ATS score for the open page.
+- `docs/connections.md`: possible connections for a job (posting contacts,
+  people searches the user opens, the drafted note) and why HireLoop never
+  reads LinkedIn.
 - `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
 - `docs/security-audit.md`: what the security tests cover, open findings
   and the CI scanning to add.

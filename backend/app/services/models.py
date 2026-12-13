@@ -11,6 +11,9 @@ A feature asks for a size, never a model by name (`workit_scout.settings`):
   (KAN-732: upload, the parse preview, Import Updated Resume, Import Again).
 - `get_large_llm` (SCOUT_ENDPOINTS_LARGE, then the default chain): Tailor's
   rewrite, the editor assistant.
+- `get_search_llm` (SCOUT_ENDPOINTS_SEARCH alone): a model that searches
+  the web live, for Possible connections' web search. None when unset, so
+  that search is off; never the stack's Ollama, which can't search.
 - `large_ready()`: whether the large chain can answer now, without asking
   it anything (the extension's auto-drafted answers, GET /autofill/ai).
 - `get_small_llm` (SCOUT_ENDPOINTS_SMALL, then the default chain): every
@@ -72,6 +75,21 @@ def get_large_llm() -> LLM:
 
 def get_small_llm() -> LLM:
     return _llm("small", local_models.chosen())
+
+
+@lru_cache
+def _search_built() -> LLM | None:
+    chain = get_scout_settings().search_chain()
+    return LLM(chain) if chain else None
+
+
+def search_enabled() -> bool:
+    """Whether a live web search model is set (SCOUT_ENDPOINTS_SEARCH)."""
+    return bool(get_scout_settings().search_chain())
+
+
+def get_search_llm() -> LLM | None:
+    return _search_built()
 
 
 async def large_ready() -> bool:

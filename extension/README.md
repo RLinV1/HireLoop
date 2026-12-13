@@ -66,6 +66,7 @@ There is no build step. The extension is plain JavaScript.
 
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
+| `POST /autofill/connections`, `POST /connections/note`, `POST /connections/search` | Possible connections for this job (people the posting names, people searches you open yourself, and people an AI web search finds when the server has a search model set) and a drafted first note you copy and send yourself (`docs/connections.md`). |
 
 It also adds a job to your tracker (`POST /jobs/added-by-link` with
 `track_only`), then, when you submit, marks it applied
@@ -137,6 +138,17 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      saved. The helper never submits.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
+   - **Possible connections**: open it to see the people the posting
+     names and people searches for this job (recruiters, the hiring team,
+     people in this role, alumni of your schools). Each search opens in a new
+     tab on LinkedIn, signed in as you; the extension never reads LinkedIn.
+     **Draft a note** writes a short first message from your experience bank
+     (it counts against your daily drafted answers). Copy it and send it
+     yourself. Nothing is ever sent for you. When your server has a web
+     search model set, **Search the web for people** asks it to find
+     recruiters, the hiring team and alumni by name, each with a **Source**
+     link to the page that names them. Check each source before you reach
+     out.
    - **Track this application**: adds the job to your applications tracker
      now, as saved. You rarely need it: see step 6.
 4. On Workday, fill once on the first step. After you press **Save and

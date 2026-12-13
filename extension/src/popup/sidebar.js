@@ -96,6 +96,9 @@ function sidebar({ resetPage, say }) {
       onChooseResume: (choice) => call("choose", choice),
       onScore: (request) => call("score", request),
       onTrack: (job) => call("track", job),
+      onConnections: () => call("connections"),
+      onConnectionNote: (request) => call("note", request),
+      onConnectionSearch: (request) => call("search", request),
     }, container);
     if (tabId === active) {
       settings = false;

@@ -52,6 +52,12 @@ class ScoutSettings(BaseSettings):
     # say) is written once; unset, the size is the default chain alone.
     endpoints_large: list[Endpoint] = []
     endpoints_small: list[Endpoint] = []
+    # Models that search the web live on their own (Groq's groq/compound,
+    # Perplexity's sonar), same format (SCOUT_ENDPOINTS_SEARCH). Only for
+    # finding people a job seeker could reach out to (Possible connections,
+    # docs/connections.md). Unset turns that search off: it never falls back
+    # to the default chain, whose models would make people up.
+    endpoints_search: list[Endpoint] = []
 
     def chain(self, size: Size | None = None) -> list[Endpoint]:
         default = self.endpoints or [
@@ -60,3 +66,7 @@ class ScoutSettings(BaseSettings):
         own = {"large": self.endpoints_large, "small": self.endpoints_small}.get(size, [])
         # An endpoint in both is tried once, where the size's chain puts it.
         return [*own, *(e for e in default if e not in own)]
+
+    def search_chain(self) -> list[Endpoint]:
+        """The live web search models, in order; empty when none is set."""
+        return list(self.endpoints_search)
