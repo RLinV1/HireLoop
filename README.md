@@ -67,4 +67,5 @@ the folder you're changing.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). HireLoop started from the MIT-licensed code of WorkIt. Thanks
+to its authors.

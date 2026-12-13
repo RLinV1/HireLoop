@@ -55,6 +55,9 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 # next.config.ts imports from src/, so the whole built folder comes along.
 COPY --from=build --chown=node:node /app/frontend ./
+# The repo's license, with WorkIt's copyright line: MIT asks that it go with
+# every copy, and the image is one
+COPY LICENSE /app/LICENSE
 USER node
 EXPOSE 3000
 CMD ["node_modules/.bin/next", "start", "-p", "3000", "-H", "0.0.0.0"]

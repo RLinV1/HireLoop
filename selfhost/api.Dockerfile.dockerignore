@@ -1,9 +1,10 @@
 # BuildKit reads this for selfhost/api.Dockerfile (context: the repo root).
-# Only backend/, scout/ and scraper/ go in.
+# Only backend/, scout/, scraper/ and LICENSE go in.
 *
 !backend
 !scout
 !scraper
+!LICENSE
 **/.venv
 **/__pycache__
 **/*.py[cod]
