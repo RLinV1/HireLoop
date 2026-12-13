@@ -222,9 +222,36 @@
     }
   }
 
+  /**
+   * The page's fields, waiting up to `ms` for a form that a page script is
+   * still drawing: Auto Apply fills a tab when it says "complete", and
+   * Ashby's form (Ramp, 2026-12-13) appears only after that.
+   */
+  async function fieldsSoon(ms = 10000) {
+    let fields = ns.scan.scan(document);
+    if (fields.length || !document.body) return fields;
+    await new Promise((resolve) => {
+      let timer = null;
+      const observer = new MutationObserver(() => {
+        if (!ns.scan.scan(document).length) return;
+        observer.disconnect();
+        clearTimeout(timer);
+        // A moment more for the rest of the form to follow its first field.
+        setTimeout(resolve, 800);
+      });
+      timer = setTimeout(() => {
+        observer.disconnect();
+        resolve();
+      }, ms);
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    fields = ns.scan.scan(document);
+    return fields;
+  }
+
   async function runOnce() {
     const isTop = window.top === window;
-    const fields = ns.scan.scan(document);
+    const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
 

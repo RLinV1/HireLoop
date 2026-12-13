@@ -24,12 +24,38 @@
     return pool.slice().sort((a, b) => String(month(b.end_month) || "9999").localeCompare(String(month(a.end_month) || "9999")))[0];
   }
 
-  /** "Stony Brook, NY" -> city and state, only when the location has exactly that shape. */
+  // US states and DC, by postal code, in the words text.words() gives.
+  const STATES = {
+    al: "alabama", ak: "alaska", az: "arizona", ar: "arkansas", ca: "california", co: "colorado",
+    ct: "connecticut", de: "delaware", dc: "district of columbia", fl: "florida", ga: "georgia",
+    hi: "hawaii", id: "idaho", il: "illinois", in: "indiana", ia: "iowa", ks: "kansas", ky: "kentucky",
+    la: "louisiana", me: "maine", md: "maryland", ma: "massachusetts", mi: "michigan", mn: "minnesota",
+    ms: "mississippi", mo: "missouri", mt: "montana", ne: "nebraska", nv: "nevada", nh: "new hampshire",
+    nj: "new jersey", nm: "new mexico", ny: "new york", nc: "north carolina", nd: "north dakota",
+    oh: "ohio", ok: "oklahoma", or: "oregon", pa: "pennsylvania", ri: "rhode island", sc: "south carolina",
+    sd: "south dakota", tn: "tennessee", tx: "texas", ut: "utah", vt: "vermont", va: "virginia",
+    wa: "washington", wv: "west virginia", wi: "wisconsin", wy: "wyoming", pr: "puerto rico",
+  };
+
+  const US = /^(u\.?s\.?(a\.?)?|united states( of america)?)$/i;
+
+  function usState(written) {
+    const w = String(written || "").trim().toLowerCase().replace(/\s+\d{5}(-\d{4})?$/, "");
+    return Boolean(STATES[w] || Object.values(STATES).includes(w));
+  }
+
+  /**
+   * "Stony Brook, NY" -> city and state, only when the location has exactly
+   * that shape. A US state names the country too: "NY" is in the United
+   * States, as the server's engine profile reads it (engine_profile.home_place).
+   */
   function splitLocation(location) {
     if (!location) return {};
     const parts = String(location).split(",").map((p) => p.trim()).filter(Boolean);
-    if (parts.length === 2 || parts.length === 3) return { city: parts[0], state: parts[1], country: parts[2] || null };
-    return {};
+    if (parts.length !== 2 && parts.length !== 3) return {};
+    const written = parts[2] || null;
+    const country = written ? (US.test(written) ? "United States" : written) : usState(parts[1]) ? "United States" : null;
+    return { city: parts[0], state: parts[1], country };
   }
 
   function compact(map) {
@@ -68,6 +94,8 @@
       city: place.city,
       state: place.state,
       country: place.country,
+      // Only when the country is known: "Toronto, ON" says nothing either way.
+      located_in_us: place.country ? (place.country === "United States" ? "yes" : "no") : null,
       address_line1: a.address_line1,
       postal_code: a.postal_code,
       current_company: current && current.organization,
@@ -106,7 +134,7 @@
   // Facts whose value is an option key, not words: a text box gets words
   // only for yes/no ones.
   const YES_NO = new Set([
-    "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over",
+    "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "located_in_us",
   ]);
   const CHOICE_KEYS = new Set([
     ...YES_NO, "work_authorization_status", "security_clearance", "pronouns", "transgender",
@@ -124,7 +152,7 @@
     field_of_study: "Field of study", gpa: "GPA", graduation: "Graduation", graduation_year: "Graduation year", graduation_month: "Graduation month", earliest_start: "Start date",
     work_authorized_us: "Work authorization", needs_sponsorship: "Sponsorship",
     work_authorization_status: "Citizenship / visa status", citizenship_countries: "Citizenship",
-    security_clearance: "Security clearance", willing_to_relocate: "Relocation", onsite_ok: "On-site work",
+    security_clearance: "Security clearance", willing_to_relocate: "Relocation", located_in_us: "In the US", onsite_ok: "On-site work",
     age_18_or_over: "18 or older", pronouns: "Pronouns", transgender: "Transgender",
     sexual_orientation: "Sexual orientation", gender: "Gender", hispanic_latino: "Hispanic or Latino",
     race: "Race", veteran_status: "Veteran status", disability_status: "Disability status",
@@ -132,5 +160,5 @@
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",
   };
 
-  return { buildFacts, splitLocation, currentEducation, YES_NO, CHOICE_KEYS, LABELS };
+  return { buildFacts, splitLocation, currentEducation, YES_NO, CHOICE_KEYS, LABELS, STATES };
 });
