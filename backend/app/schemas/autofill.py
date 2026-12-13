@@ -149,3 +149,18 @@ class DraftReply(BaseModel):
     # model never sees those values, so the student puts them in.
     placeholders: list[str]
     uses_left: int
+
+
+class HelperAI(BaseModel):
+    """GET /autofill/ai: which model can write a form's answers right now,
+    so the extension drafts written questions on its own only when one can.
+    `writer` is the Settings > AI Models choice; `local` says the stack's
+    model answers (Local AI on and its model on Ollama, or a hosted
+    endpoint); `claude` says the applicant has connected their own Claude
+    to the MCP server (a live personal or OAuth token); `drafts_left` is
+    today's `autofill` uses left (AI_AUTOFILL_CAP)."""
+
+    writer: Literal["local", "claude"]
+    local: bool
+    claude: bool
+    drafts_left: int

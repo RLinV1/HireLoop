@@ -14,6 +14,8 @@ A feature asks for a size, never a model by name (`workit_scout.settings`):
 - `get_search_llm` (SCOUT_ENDPOINTS_SEARCH alone): a model that searches
   the web live, for Possible connections' web search. None when unset, so
   that search is off; never the stack's Ollama, which can't search.
+- `large_ready()`: whether the large chain can answer now, without asking
+  it anything (the extension's auto-drafted answers, GET /autofill/ai).
 - `get_small_llm` (SCOUT_ENDPOINTS_SMALL, then the default chain): every
   keyword extraction, so one posting's keywords come from one chain
   whichever path reads them first: the keyword match, Tailor, a company
@@ -32,6 +34,7 @@ with no restart.
 
 from functools import lru_cache
 
+import httpx
 from workit_scout.llm import LLM
 from workit_scout.settings import ScoutSettings, Size
 
@@ -87,3 +90,22 @@ def search_enabled() -> bool:
 
 def get_search_llm() -> LLM | None:
     return _search_built()
+
+
+async def large_ready() -> bool:
+    """Whether `get_large_llm` can answer now, asked of nothing but Ollama's
+    model list: False with no endpoint left (Local AI off and none hosted);
+    True when a hosted endpoint is in the chain (it is not probed, and it
+    may still fail); else True only when the stack's Ollama answers and has
+    the model the chain asks for. Never raises."""
+    chain = local_models.apply(get_scout_settings().chain("large"), local_models.chosen())
+    if not chain:
+        return False
+    url = local_models.ollama_url(chain)
+    if any(not local_models.is_ollama(e, url) for e in chain):
+        return True
+    try:
+        names = [m.name for m in await local_models.installed(url)]
+    except (httpx.HTTPError, ValueError):
+        return False
+    return any(local_models.same_model(e.model, n) for e in chain for n in names)

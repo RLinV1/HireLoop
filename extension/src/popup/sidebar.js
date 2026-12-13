@@ -77,6 +77,13 @@ function sidebar({ resetPage, say }) {
       onClose: () => { call("close").catch(report); drop(r); },
       onDraft: (row) => call("draft", row.d.index),
       onInsert: (row, value) => call("insert", { index: row.d.index, value }),
+      // Auto-draft (Settings: "Draft written answers with my AI model"): on
+      // unless turned off; off, the panel drafts only on a click.
+      onAiStatus: async () => {
+        const { autoDraft } = await chrome.storage.local.get("autoDraft");
+        return autoDraft === false ? { off: true } : call("ai");
+      },
+      onFillAnswer: (row, value) => call("fillAnswer", { index: row.d.index, value }),
       onAskClaude: ({ questions, coverLetter }) => call("ask", {
         questions: questions.map(({ id, r }) => ({ id, index: r.d.index })), coverLetter,
       }),

@@ -11,7 +11,12 @@ You stay in charge of every application.
   does not answer stays blank and is listed under **Needs you**. It never
   guesses.
 - Written questions ("Why do you want to work here?") get a **drafted answer**
-  from your saved experience. You edit it and insert it yourself.
+  from your saved experience. When your AI model is running (Local AI on
+  your server, or your own Claude through the MCP server), each answer is
+  drafted on its own and typed into its box, if the box is still empty, for
+  you to read and edit. With no model running, or with **Draft written
+  answers with my AI model** turned off, press **Draft answer** and insert it
+  yourself.
 - It **never presses Submit**, Next, Create Account or Sign In. It never
   touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
   details into someone else's fields (references, emergency contacts,
@@ -53,6 +58,7 @@ There is no build step. The extension is plain JavaScript.
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
 | `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit. |
+| `GET /autofill/ai` | Which model can write answers now (your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for auto-draft. Asks no model. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting. |
 | `GET`/`POST /autofill/cover-letter`, `GET /autofill/cover-letter/{id}/file?format=pdf\|docx\|txt` | Cover letters: look up the saved letter for this job (else your default letter), ask your server to write one, and read a letter's file to attach it. |
 | `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
@@ -99,6 +105,18 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      questions" in Claude, and each answer appears in its box to edit and
      insert. Set it up once under **Connect Claude** in the side panel
      (`docs/claude-mcp.md`).
+     **Auto-draft**: once the panel opens, it asks your server which model
+     can write (`GET /autofill/ai`). It uses the writer you chose in
+     Settings > AI Models when that one can answer, else the other one.
+     With the local model, each question is drafted in turn (one daily
+     draft each) and typed into its empty box, marked "check". With Claude,
+     the questions go to your Claude as if you pressed Ask Claude, and each
+     answer goes into its empty box when Claude saves it. A box you already
+     typed in is never replaced, and a draft with a placeholder such as
+     `[name]` stays in the panel until you fix it. With no model running,
+     or no drafts left today, nothing is drafted and the panel says why.
+     Turn it off in Settings: **Draft written answers with my AI model**.
+     It never submits.
    - **Cover letter**: a cover letter box or file field is filled from your
      saved letters (`docs/cover_letters.md`): the letter for this job if you
      have one, else your default letter. A text box gets the letter's text
@@ -220,8 +238,9 @@ Routes (`backend/app/routers/site_accounts.py`):
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
 - Your data is fetched when you fill a page and cached in session storage for
-  two minutes. Nothing from the page goes anywhere, except when you press
-  **Draft answer**: the question and the page text go to your server, which
+  two minutes. Nothing from the page goes anywhere, except when a written
+  question is drafted (you press **Draft answer**, or auto-draft does it
+  when your model is running): the question and the page text go to your server, which
   passes them to the model it is set up with, after the server removes
   identity details. **Track this application**, and auto-track after you
   submit, send the form's address, company and title to your server.

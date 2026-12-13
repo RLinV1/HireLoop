@@ -69,7 +69,9 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review in
-  Chrome's own side panel (never a card drawn over the page). It
+  Chrome's own side panel (never a card drawn over the page). When the
+  user's AI model is running it drafts written questions into their empty
+  boxes for review (auto-draft, `GET /autofill/ai`). It
   never presses Submit or Create Account (a real person always does;
   `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.
@@ -174,6 +176,8 @@ of its files. When you learn something the hard way, write it into the nearest
 - `CLAUDE.md`: guidance for coding agents and developers: rules, invariants,
   reasons, what is still open.
 - `README.md`: short, for people who run HireLoop.
+- `CONTRIBUTING.md`: for people who change HireLoop: set-up and test
+  commands per part, and pointers to the rules here. It links, never copies.
 - `frontend/docs/`, `scraper/docs/`: each part's longer prose, linked from its
   `CLAUDE.md`.
 - `docs/architecture.md`: how the parts fit together. Start here if you are
@@ -194,6 +198,8 @@ of its files. When you learn something the hard way, write it into the nearest
   people searches the user opens, the drafted note) and why HireLoop never
   reads LinkedIn.
 - `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
+- `docs/security-audit.md`: what the security tests cover, open findings
+  and the CI scanning to add.
 - `docs/ai-models.md`: Settings > AI Models, the local model picker and the
   shared model setting every AI feature reads.
 - `docs/gmail-notifications.md`: notification emails from each user's own
