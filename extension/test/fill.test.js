@@ -251,3 +251,66 @@ test("a saved 'how did you hear' answer reaches the facts", () => {
   data.answers.how_heard = "LinkedIn";
   assert.equal(buildFacts(data).how_heard, "LinkedIn");
 });
+
+test("Lever's location search: typed with key presses, a suggestion picked, so leaving the box keeps it (Palantir, 2026-12-13)", async () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form class="application">
+    <div class="application-question"><label>Current location<span class="required">✱</span>
+      <input class="location-input" id="location-input" type="text" name="location" required>
+      <input type="hidden" id="selected-location" name="selectedLocation">
+      <div class="dropdown-container" style="display:none"><div class="dropdown-results"></div>
+        <div class="dropdown-no-results">No location found. Try entering a different location</div>
+        <div class="dropdown-loading-results">Loading</div></div>
+    </label></div></form></body>`).window.document;
+  // Lever's retrieveLocations.js, in short: a key press searches; a press on a
+  // result picks it; leaving the box with the list still open empties it.
+  const box = doc.getElementById("location-input");
+  const container = doc.querySelector(".dropdown-container");
+  const results = doc.querySelector(".dropdown-results");
+  const places = ["Stony Brook, NY, USA", "Stony Point, NY, USA"];
+  box.addEventListener("input", () => { container.style.display = "block"; });
+  box.addEventListener("keydown", () => {
+    results.innerHTML = places.filter((p) => p.toLowerCase().startsWith(box.value.toLowerCase().split(",")[0]))
+      .map((p, i) => `<div class="dropdown-location" id="location-${i}">${p}</div>`).join("");
+  });
+  box.addEventListener("blur", () => {
+    if (container.style.display !== "none") { box.value = ""; doc.getElementById("selected-location").value = ""; }
+  });
+  doc.addEventListener("mousedown", (e) => {
+    if (!e.target.classList.contains("dropdown-location")) return;
+    container.style.display = "none";
+    box.value = e.target.textContent;
+    doc.getElementById("selected-location").value = e.target.id;
+    results.innerHTML = "";
+  });
+  const out = await fillAll(scan(doc), buildFacts({ profile: { location: "Stony Brook, NY" }, answers: {} }), quick);
+  const r = out.find((x) => x.d.el === box);
+  assert.equal(r.status, "filled");
+  assert.equal(box.value, "Stony Brook, NY, USA");
+  assert.equal(doc.getElementById("selected-location").value, "location-0");
+  box.dispatchEvent(new doc.defaultView.FocusEvent("blur"));
+  assert.equal(box.value, "Stony Brook, NY, USA", "leaving the box keeps the pick");
+});
+
+test("a page that empties its boxes as its script starts (Greenhouse's React, 2026-12-13) gets them filled again", async () => {
+  const { fillPage } = require("../src/content/fill.js");
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <label for="first_name">First Name</label><input id="first_name" type="text">
+    <label for="email">Email</label><input id="email" type="text">
+  </form></body>`).window.document;
+  // The page's own script takes over a moment after the fill and resets the
+  // boxes to its own empty state, as React's hydration did on the live page.
+  let hydrated = false;
+  const wait = async () => {
+    if (!hydrated) {
+      hydrated = true;
+      doc.getElementById("first_name").value = "";
+      doc.getElementById("email").value = "";
+    }
+  };
+  const results = await fillPage(() => scan(doc), buildFacts(sampleData()), { wait });
+  assert.equal(doc.getElementById("first_name").value, "Sam");
+  assert.equal(doc.getElementById("email").value, "sam@example.com");
+  assert.equal(results.filter((r) => r.d.el.id === "first_name").length, 1, "one result per box");
+});
