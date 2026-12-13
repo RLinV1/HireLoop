@@ -301,6 +301,27 @@ await context.route("**/*", (route) => {
 // TRACE: from the first byte of every page on a traced board, note each
 // change to the contact boxes, each input event on them, and whether the
 // box is still the same element, so the log shows what empties them.
+// The page code behind Greenhouse's city list and Ashby's upload, saved to read.
+const savedCode = new Set();
+context.on("response", async (r) => {
+  if (!/\.js(\?|$)/.test(r.url()) || !/greenhouse|ashby/.test(r.url())) return;
+  try {
+    const t = await r.text();
+    for (const [needle, file] of [["geocode-earth", "gh-location.js.txt"], ["createFileUploadHandle", "ashby-upload.js.txt"], ["fileUploadHandle", "ashby-upload.js.txt"]]) {
+      let at = t.indexOf(needle);
+      let n = 0;
+      while (at >= 0 && n < 4) {
+        const key = `${file}:${r.url()}:${at}`;
+        if (!savedCode.has(key)) {
+          savedCode.add(key);
+          fs.appendFileSync(path.join(OUT, file), `\n===== ${r.url()} @${at}\n${t.slice(Math.max(0, at - 6000), at + 6000)}\n`);
+        }
+        at = t.indexOf(needle, at + 1);
+        n++;
+      }
+    }
+  } catch { /* body gone */ }
+});
 context.on("requestfailed", (r) => {
   if (/amazonaws|hireloop-test|geocode/.test(r.url())) console.log(`# ${new Date().toISOString().slice(11, 23)} request failed: ${r.method()} ${r.url().slice(0, 90)} (${r.failure() && r.failure().errorText}) headers ${JSON.stringify(r.headers()).slice(0, 300)}`);
 });
