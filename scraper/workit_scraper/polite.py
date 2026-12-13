@@ -161,6 +161,12 @@ class Robots:
             web.USER_AGENT, url.lower() if _folds(origin) else url
         )
 
+    def unreadable(self, url: str) -> bool:
+        """Whether the origin's robots.txt could not be read (a 5xx, or not
+        reached at all), which `allows` treats as a disallow. Such a refusal may
+        pass, unlike one the file states."""
+        return self._rules(web.origin(url)) is None
+
     def pace(self, url: str) -> None:
         """Hold the origin's lock for its Crawl-delay, or for our own default.
 

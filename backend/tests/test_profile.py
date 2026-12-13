@@ -193,3 +193,10 @@ async def test_the_home_location_saves_reads_back_and_clears(database):
             assert (await c.patch(url, json={"location": ""})).json()["location"] is None
     finally:
         app.dependency_overrides.pop(get_current_account, None)
+
+
+def test_job_alerts_take_true_or_false_but_never_null():
+    assert ApplicantProfileUpdate(job_alerts_enabled=False).job_alerts_enabled is False
+    assert "job_alerts_enabled" not in ApplicantProfileUpdate().model_fields_set
+    with pytest.raises(ValidationError):
+        ApplicantProfileUpdate.model_validate({"job_alerts_enabled": None})

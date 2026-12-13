@@ -1,0 +1,147 @@
+#!/bin/bash
+# HireLoop host bootstrap, rendered by Terraform (infra/aws/compute.tf).
+# Installs Docker, the Compose v2 plugin and git, mounts the data volume at
+# /var/lib/docker, and makes /opt/hireloop. Safe to run again. Holds no
+# secrets: the app's settings come from SSM at deploy time.
+#
+# Note for editors: Terraform's templatefile() reads "$" followed by "{" as
+# its own interpolation, so shell variables here are written $NAME, or
+# $${NAME} where braces are needed.
+set -euo pipefail
+
+LOG=/var/log/hireloop-bootstrap.log
+# cloud-init also keeps this output in /var/log/cloud-init-output.log.
+exec > >(tee -a "$LOG") 2>&1
+echo "=== HireLoop bootstrap started $(date -u +%FT%TZ) ==="
+
+COMPOSE_VERSION="${compose_version}"
+DATA_VOLUME_ID="${data_volume_id}"   # vol0123..., without the dash
+SWAP_SIZE_GB="${swap_size_gb}"
+DATA_MOUNT=/var/lib/docker
+PLUGIN_DIR=/usr/local/lib/docker/cli-plugins
+
+# The Elastic IP replaces the boot-time public address a minute or so after
+# launch, which can drop a download. Retry network steps.
+retry() {
+  local tries=0
+  until "$@"; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 10 ]; then
+      echo "giving up after $tries tries: $*"
+      return 1
+    fi
+    echo "retrying in 15s ($tries): $*"
+    sleep 15
+  done
+}
+
+# --- Packages -----------------------------------------------------------
+retry dnf -y install docker git xfsprogs amazon-ssm-agent
+systemctl enable --now amazon-ssm-agent
+
+# --- Docker Compose v2 plugin, pinned and checked against its checksum ---
+case "$(uname -m)" in
+  x86_64) COMPOSE_ARCH=x86_64 ;;
+  aarch64) COMPOSE_ARCH=aarch64 ;;
+  *) echo "unsupported architecture: $(uname -m)"; exit 1 ;;
+esac
+WANT="$${COMPOSE_VERSION#v}"
+HAVE="$("$PLUGIN_DIR/docker-compose" version --short 2>/dev/null || true)"
+if [ "$HAVE" != "$WANT" ]; then
+  echo "installing docker compose $COMPOSE_VERSION (found: $${HAVE:-none})"
+  FILE="docker-compose-linux-$COMPOSE_ARCH"
+  URL="https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/$FILE"
+  TMP="$(mktemp -d)"
+  retry curl -fsSL --retry 3 -o "$TMP/$FILE" "$URL"
+  retry curl -fsSL --retry 3 -o "$TMP/$FILE.sha256" "$URL.sha256"
+  (cd "$TMP" && sha256sum -c "$FILE.sha256")
+  install -D -m 0755 "$TMP/$FILE" "$PLUGIN_DIR/docker-compose"
+  rm -rf "$TMP"
+fi
+
+# --- Data volume at /var/lib/docker ------------------------------------
+# Terraform attaches the volume after the instance starts, so wait for it.
+# On Nitro instances it shows up under its EBS volume id.
+DEVICE=""
+for _ in $(seq 1 120); do
+  udevadm settle || true
+  for candidate in "/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$DATA_VOLUME_ID" /dev/xvdf; do
+    if [ -b "$candidate" ]; then
+      DEVICE="$(readlink -f "$candidate")"
+      break
+    fi
+  done
+  [ -n "$DEVICE" ] && break
+  sleep 5
+done
+if [ -z "$DEVICE" ]; then
+  echo "data volume $DATA_VOLUME_ID did not appear after 10 minutes"
+  exit 1
+fi
+echo "data volume is $DEVICE"
+
+FSTYPE="$(blkid -o value -s TYPE "$DEVICE" || true)"
+if [ -z "$FSTYPE" ]; then
+  echo "no filesystem on $DEVICE: formatting it as xfs"
+  mkfs.xfs -L hireloop-data "$DEVICE"
+  udevadm settle || true
+else
+  echo "keeping the existing $FSTYPE filesystem on $DEVICE"
+fi
+
+UUID="$(blkid -o value -s UUID "$DEVICE")"
+if ! grep -q "^UUID=$UUID[[:space:]]" /etc/fstab; then
+  # Drop any older entry for the mount point (a replaced volume).
+  sed -i "\|[[:space:]]$DATA_MOUNT[[:space:]]|d" /etc/fstab
+  echo "UUID=$UUID $DATA_MOUNT xfs defaults,nofail,x-systemd.device-timeout=60s 0 2" >> /etc/fstab
+  systemctl daemon-reload
+fi
+
+if ! mountpoint -q "$DATA_MOUNT"; then
+  systemctl stop docker.socket docker.service 2>/dev/null || true
+  mkdir -p "$DATA_MOUNT"
+  mount "$DATA_MOUNT"
+fi
+echo "mounted: $(findmnt -n -o SOURCE,TARGET,FSTYPE "$DATA_MOUNT")"
+
+# Docker must never start without the data volume, or it would write the
+# database to the root disk.
+mkdir -p /etc/systemd/system/docker.service.d
+cat > /etc/systemd/system/docker.service.d/hireloop-data.conf <<UNIT
+[Unit]
+RequiresMountsFor=$DATA_MOUNT
+UNIT
+
+# Keep container logs from filling the disk. Written once; edit it freely.
+if [ ! -f /etc/docker/daemon.json ]; then
+  mkdir -p /etc/docker
+  cat > /etc/docker/daemon.json <<'JSON'
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+JSON
+fi
+
+# --- Swap on the root volume (the stack is tight in 4 GB) ----------------
+if [ "$SWAP_SIZE_GB" -gt 0 ] && [ ! -f /swapfile ]; then
+  echo "making a $SWAP_SIZE_GB GB swap file"
+  dd if=/dev/zero of=/swapfile bs=1M count=$((SWAP_SIZE_GB * 1024)) status=none
+  chmod 600 /swapfile
+  mkswap /swapfile
+fi
+if [ -f /swapfile ]; then
+  grep -q '^/swapfile[[:space:]]' /etc/fstab || echo "/swapfile none swap sw,nofail 0 0" >> /etc/fstab
+  swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+fi
+
+# --- Docker -------------------------------------------------------------
+systemctl daemon-reload
+systemctl enable --now docker.service
+docker version --format 'docker {{.Server.Version}}'
+docker compose version
+
+# --- App directory (the deploy fills it; infra/aws/host/README.md) -------
+install -d -m 0750 /opt/hireloop
+
+echo "=== HireLoop bootstrap finished $(date -u +%FT%TZ) ==="
