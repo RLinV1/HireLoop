@@ -14,8 +14,9 @@ The extension reports a queue tab's fill and finish to those routes
 the queue didn't open, it sends its own Submitted notice once auto-track
 records the submit (`notifySubmitted` in `extension/src/background.js`)
 through `POST /applicants/{id}/gmail/notify {kind, title?, company?, detail?, link?}`.
-It answers `{"sent": false}` (never an error) when Gmail is not connected or
-the user turned that kind off. The `link` must be http or https, at most 2048
+It answers `{"sent": false}` (never an error) when Gmail is not connected,
+the user turned that kind off, or the applicant has had 100 notices today
+(`GMAIL_NOTICE_DAILY_CAP`). The `link` must be http or https, at most 2048
 characters, with no user name or password in it, no space or control character
 and a plain ASCII host (`schemas/gmail.py` `check_link`; else 422). The email
 prints "Link goes to: <host>" above the link, so the user sees where it leads.
