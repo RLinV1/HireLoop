@@ -293,6 +293,15 @@ services:
       GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      # AI credits and Stripe Billing (docs/billing.md). Off by default.
+      BILLING_ENABLED: ${BILLING_ENABLED:-false}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_ALLOW_LIVE: ${STRIPE_ALLOW_LIVE:-false}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PLAN: ${STRIPE_PRICE_PLAN:-}
+      STRIPE_PRICE_PACK_500: ${STRIPE_PRICE_PACK_500:-}
+      STRIPE_PRICE_PACK_1000: ${STRIPE_PRICE_PACK_1000:-}
+      STRIPE_PRICE_PACK_2000: ${STRIPE_PRICE_PACK_2000:-}
       # The model (selfhost/README.md, "The AI model"). Unset: the bundled
       # Ollama (the `ollama` service) with qwen3.5:4b, once Local AI is on.
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}

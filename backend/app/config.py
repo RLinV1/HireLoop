@@ -255,6 +255,36 @@ class Settings(BaseSettings):
     apply_app_daily_tokens: int = Field(default=80_000, ge=0)
     apply_app_calls_per_minute: int = Field(default=20, ge=1)
 
+    # AI credits and Stripe Billing (docs/billing.md, services/credits.py,
+    # services/stripe_billing.py). Off by default: nothing reaches Stripe,
+    # the billing routes answer 404, and credits.spend answers False so an AI
+    # feature uses the user's own key. 1 credit is 1 cent of AI.
+    billing_enabled: bool = False
+    # A Stripe secret key. A live key (sk_live_) is refused unless
+    # STRIPE_ALLOW_LIVE is set, so a test install can't charge anyone.
+    stripe_secret_key: str = ""
+    stripe_allow_live: bool = False
+    # The webhook endpoint's signing secret (whsec_...). Empty: every webhook
+    # call answers 400.
+    stripe_webhook_secret: str = ""
+    stripe_api_url: str = "https://api.stripe.com/v1"
+    # Stripe Price ids: the monthly plan and the three packs.
+    stripe_price_plan: str = ""
+    stripe_price_pack_500: str = ""
+    stripe_price_pack_1000: str = ""
+    stripe_price_pack_2000: str = ""
+    # Credits a paid plan month grants, and how long a grant is kept after
+    # its paid period ends (one more month: the balance tops out at two
+    # months' worth). A pack's credits are kept a year.
+    billing_monthly_credits: int = Field(default=500, ge=0)
+    billing_rollover_days: int = Field(default=31, ge=0)
+    billing_pack_days: int = Field(default=365, ge=1)
+    # What each AI action costs in credits.
+    credits_tailor: int = Field(default=5, ge=0)
+    credits_form_answer: int = Field(default=1, ge=0)
+    credits_cover_letter: int = Field(default=1, ge=0)
+    credits_resume_read: int = Field(default=1, ge=0)
+
     # How long a site token fetches its job system's rules (KAN-756): long enough for the extension's
     # prefetch on posting open, short enough that a copied one dies quickly.
     rules_token_minutes: int = 5

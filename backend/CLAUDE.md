@@ -96,6 +96,8 @@ docstring of each field says what breaks without it. Rules:
 - **Embeddings:** `EMBEDDING_PROVIDER` is `none` (default), `ollama` or
   `gemini`. With `none` nothing is embedded and nothing is called.
   `OLLAMA_EMBEDDING_URL` and `OLLAMA_EMBEDDING_MODEL` name the model.
+- **Billing:** `BILLING_ENABLED` (false), `STRIPE_*`, `CREDITS_*` and
+  `BILLING_*` (below, "AI credits and billing").
 - **`TURNSTILE_SECRET_KEY`** is optional. Empty skips the CAPTCHA check on
   signup. An empty value once blocked every signup; keep the skip.
 
@@ -558,6 +560,27 @@ without a decision, and do not delete them in passing:
   starts and `/extension/rules` answers 503.
 - **The desktop download page** in the web app, which reads
   `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`.
+
+## AI credits and billing
+
+`../docs/billing.md` is the design. Off unless `BILLING_ENABLED` is set, for
+an install whose owner charges its users for AI.
+
+- **Every Stripe call is in `app/services/stripe_billing.py`**, and none
+  runs while billing is off. A live key (`sk_live_`) is refused unless
+  `STRIPE_ALLOW_LIVE` is set, so a test install can't charge anyone.
+- **Credits come only from the webhook** (`POST /billing/stripe-webhook`),
+  after `stripe_billing.verify` checks the Stripe-Signature. Each event id
+  is stored in `stripe_events` and each grant's `source_id` is unique, so a
+  retried event grants nothing twice. Never grant from Checkout's return page.
+- **The customer row decides who paid**, never metadata alone: it is made
+  before Checkout opens, and a session whose metadata names another account
+  grants nothing.
+- **`credits.spend` locks the account's live grants** (`FOR UPDATE`) and
+  takes the whole cost or nothing, plan credits first. Commit before the
+  model call so the lock is short; on a failed call, `credits.refund`.
+  It answers None when billing is off, and the caller uses the user's own key.
+- Tests: `tests/test_billing.py` (a fake Stripe over `MockTransport`).
 
 ## Tests
 
