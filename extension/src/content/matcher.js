@@ -233,6 +233,9 @@
     // (live Lever, Palantir 2026-12-13). Its yes or no question is still asked.
     // Today's date goes in the box for it, the one beside a signature too.
     if (["text", "date"].includes(d.kind) && TODAY.test(h.primary)) return { key: "today", via: "label" };
+    // How the applicant says their name: only they know it, so the AI
+    // doesn't draft it (live Lever, 2026-12-13).
+    if (/\bpronounc/.test(h.all)) return { key: null, via: "personal" };
     if (!EEO.includes(d.kind) && (SIGNED_FORM.test(norm(d.section || "")) || /\bsignature\b/.test(h.all))) return { key: null, via: "signature" };
 
     const tokens = String(d.autocomplete || "").toLowerCase().split(/\s+/).filter(Boolean);

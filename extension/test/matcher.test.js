@@ -290,6 +290,8 @@ test("Lever's Palantir form: pronunciation, high school year and the disability 
   </form></body>`).window.document;
   const key = (id) => match(scan(doc).find((d) => d.el.id === id)).key;
   assert.notEqual(key("pron"), "full_name");
+  // Only the applicant knows how their name is said: not one for the AI to make up.
+  assert.equal(key("pron"), null);
   assert.notEqual(key("hs"), "graduation");
   assert.notEqual(key("hs"), "graduation_year");
   assert.notEqual(key("sig"), "full_name");
