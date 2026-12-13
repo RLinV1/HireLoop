@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and set the bucket that
+# `terraform -chdir=bootstrap output -raw state_bucket_name` prints.
+bucket       = "hireloop-tfstate-123456789012-us-east-1"
+key          = "hireloop/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

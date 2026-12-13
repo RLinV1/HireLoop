@@ -30,6 +30,12 @@ Always `uv run ...` from inside `backend/`. Add a dependency with `uv add`;
 `pip install` writes nothing to `pyproject.toml` and the next `uv sync` undoes
 it.
 
+Check the lock for known advisories before a release:
+`uv export --frozen --no-hashes --all-groups --no-emit-project | grep -v workit > /tmp/req.txt`,
+then `uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip`. `pypdf` is held
+below 7 (`pyproject.toml`) until someone checks the 7.0 changes against
+`services/text_extraction.py` and `services/pdf_spaces.py`.
+
 ```
 uv sync                                         install from the lock
 uv run uvicorn app.main:app --reload            dev server on :8000
@@ -377,7 +383,12 @@ to the board's jobs, older ones too. Only an uploaded image is stored as
 its website's icon from `GET /company-logos/{domain}`
 (`services/company_logos.py`, table `company_logos`): read once from the
 company's own site, re-read after 30 days (7 for a miss), only for a domain a
-posting names, only from public addresses, images checked by their bytes.
+posting names, only from public addresses (each request sent to the address
+checked, against DNS rebinding), images checked by their bytes. **A site not
+reached is not a miss**: a timeout, network error, 5xx or unreadable
+robots.txt raises `Unreachable`, stores nothing, answers 404 `no-store`, and is
+tried again after `RETRY_S` (15 minutes). Storing those as misses kept cards on
+initials for a week after one slow first load (2026-12-12).
 Before this the Jobs page had no logos at all: the worker wrote `logo_url` and
 `company_domain` as None, and the inherited fallbacks were Brandfetch (needs a
 client ID) and Google.
@@ -404,10 +415,10 @@ access (a TLS-intercepting proxy whose CA the image lacks) every board logs
 a warning naming `EXTRA_CA_FILE`. `selfhost/api.Dockerfile` adds that CA to the
 image's trust store at build, so the running `jobs` and `api` containers trust it.
 
-**The snapshot seeds an empty stack** (`app/scraper/snapshot.py`). The repo's
-`data/feed.json` is refreshed every 6 hours by the Scrape jobs workflow
-(`../scraper/CLAUDE.md`, The snapshot workflow), which runs
-`app.scripts.check_feed` on it first. Before its first round, `job_refresh`
+**The snapshot seeds an empty stack** (`app/scraper/snapshot.py`). The Scrape
+jobs workflow publishes `feed.json.gz` on the `job-postings` branch every 6
+hours (`../scraper/CLAUDE.md`, The snapshot workflow), after
+`app.scripts.check_feed`; `parse_feed` reads it gzipped or plain. Before its first round, `job_refresh`
 imports it when the database holds no scraped board job: the newest copy from
 `JOBS_SNAPSHOT_URL` (GitHub), else the image's. `JOBS_SNAPSHOT=0` turns it off.
 Seeded rows are plain board jobs (source NULL), imported with
@@ -426,6 +437,11 @@ it logs and returns `False` when email is off or the send fails. The daily
 job-alert digest (`services/job_alerts.py`, `scripts/send_job_alerts.py`)
 writes the in-app notification first, then tries the email, so a failed
 email loses nothing. A user opts in with `job_alerts_enabled` (default off).
+
+- **Escape what a posting sent.** Every email builder passes text it did not
+  write (a posting's title, company, logo address, tags) through
+  `html.escape`, and an image address must be `https://`. The job-alert
+  digest put a job board's markup straight into the email until 2026-12-12.
 
 - **Email is off by default.** With nothing configured, `send_email` returns
   `False`. Sign-up mail comes from the auth service (Mailpit in Compose, or
@@ -504,6 +520,9 @@ applications for them. The consent page is in the web app
   `updated_at` alone (`queries.clear_default`). PDF goes through the resume
   renderer's Tectonic and is a 501 without it. The model sees placeholders;
   `fill_placeholders` puts the user's own details back into the saved letter.
+  The local model writes only the body (300-400 words, `cover_letters.WORDS`,
+  asked once more under `SHORT`, or a user's `max_words` limit); `framed` adds the header, date, "Dear Hiring
+  Manager," and "Sincerely," with the name, so never ask the model for them.
 - **Ask Claude.** The extension hands a form's questions over through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
   on that row, and the panel reads them back.

@@ -7,11 +7,11 @@ import { cn } from "@/lib/cn";
 /**
  * An auth form's one main button: the marketing pages' primary button
  * (`.primary-btn` in landing.css, `PrimaryButton` in buttons.tsx, which is
- * a link) as a submit. Solid HireLoop violet, flat, ending in an arrow on
+ * a link) as a submit. Solid HireLoop indigo, flat, ending in an arrow on
  * the grid's square tile; on hover the arrow leaves right as a second
  * comes in from the left, and while the form's action runs the two keep
  * passing through the tile (`data-pending`, auth-card.css), so the button
- * shows the wait where the click landed. It keeps its violet while it
+ * shows the wait where the click landed. It keeps its indigo while it
  * waits: the app's grey disabled fill would read as "you cannot sign in".
  */
 export function AuthSubmit({

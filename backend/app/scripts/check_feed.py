@@ -3,8 +3,9 @@
     uv run python -m app.scripts.check_feed NEW [OLD]
 
 The Scrape jobs workflow (.github/workflows/scrape-jobs.yml) runs this before
-it commits `scraper/feed.json` over `data/feed.json`. It fails (exit 1) when
-the new feed:
+it publishes `scraper/feed.json` to the `job-postings` branch; OLD is the last
+published snapshot. Either file may be gzipped. It fails (exit 1) when the new
+feed:
 
 - does not parse as `schemas/jobs.py` rows, so the stack's seed step
   (`app/scraper/snapshot.py`) would refuse it;

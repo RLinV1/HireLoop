@@ -409,7 +409,7 @@ export function HiringSystems() {
               {feed.arrivals > 0 && (
                 <motion.span
                   key={`dot-${feed.arrivals}`}
-                  className="bg-brand absolute top-1/2 left-full -mt-[3px] hidden size-1.5 rounded-full shadow-[0_0_8px_2px_rgba(109,63,216,0.45)] lg:block"
+                  className="bg-brand absolute top-1/2 left-full -mt-[3px] hidden size-1.5 rounded-full shadow-[0_0_8px_2px_rgba(79,70,229,0.45)] lg:block"
                   initial={{ x: 0, opacity: 0 }}
                   animate={{ x: 62, opacity: [0, 1, 1, 0] }}
                   transition={{ duration: 0.45, ease: "easeInOut" }}

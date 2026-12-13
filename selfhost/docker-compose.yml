@@ -304,7 +304,7 @@ services:
       SCOUT_ENDPOINTS_SMALL: ${SCOUT_ENDPOINTS_SMALL:-[]}
       # A local model reads a resume slowly: its readings may take this many
       # times a hosted model's wait (10 to 40 s) before the parser's is saved.
-      RESUME_MODEL_WAIT_SCALE: ${RESUME_MODEL_WAIT_SCALE:-1}
+      RESUME_MODEL_WAIT_SCALE: ${RESUME_MODEL_WAIT_SCALE:-}
       # Ollama's own address for Settings > AI Models (installed models,
       # downloads, the model every AI feature uses). docs/ai-models.md.
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
@@ -351,7 +351,7 @@ services:
       # Fill an empty Jobs page from the repo's job postings snapshot before
       # the first scrape. An empty URL uses only the copy in the image.
       JOBS_SNAPSHOT: ${JOBS_SNAPSHOT:-1}
-      JOBS_SNAPSHOT_URL: ${JOBS_SNAPSHOT_URL-https://raw.githubusercontent.com/RLinV1/HireLoop/main/backend/data/feed.json}
+      JOBS_SNAPSHOT_URL: ${JOBS_SNAPSHOT_URL-https://raw.githubusercontent.com/RLinV1/HireLoop/job-postings/feed.json.gz}
       # Each board's logo, read once off its own page. 0 reads none.
       COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
       JOBS_KEYWORDS_PER_ROUND: ${JOBS_KEYWORDS_PER_ROUND:-100}
@@ -415,6 +415,11 @@ services:
       - ollama-data:/root/.ollama
     environment:
       OLLAMA_KEEP_ALIVE: 30m
+      # Without it Ollama gives a model 4,096 tokens on a machine with less
+      # than 24 GB of graphics memory, prompt and reply together. A two-page
+      # resume's reading or a Tailor run (5,000 + 3,000) needs more; past it
+      # the reply is cut off and the rules read the resume instead.
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
 
 volumes:
   db-data:

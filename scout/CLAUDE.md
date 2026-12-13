@@ -74,6 +74,11 @@ from the chain and an empty chain is `LLM.offline()`). Pull the model once:
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
 ```
 
+The `ollama` service sets `OLLAMA_CONTEXT_LENGTH` (16384): Ollama's own
+4,096-token default cuts off a Tailor run or a long resume's reading
+(`../docs/ai-models.md`, "The context window"). An Ollama run by hand needs
+the same.
+
 The web app's **Settings > AI Models** lists recommended models by hardware,
 downloads them into Ollama and switches the stack to one with no restart. The
 API swaps the model on the chain's Ollama endpoints only

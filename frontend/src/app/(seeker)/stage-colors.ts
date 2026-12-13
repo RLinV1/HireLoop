@@ -24,7 +24,7 @@ import type { EventKind } from "./tracker";
  * matched --color-kpi-* shades, globals.css) so a colour means the same stage wherever it appears:
  *
  *   saved         grey    not applied yet
- *   applied       violet  the brand: in, and waiting
+ *   applied       indigo  the brand: in, and waiting
  *   interviewing  amber   the expensive, nerve-racking step
  *   offer         green   finished well
  *   rejected      red     ended badly (--color-danger, KAN-413)
@@ -126,10 +126,10 @@ export const STAGE_COLOR: Record<
  * screen that lists them: Home's Up Next, the detail panel's
  * timeline, the Calendar. An interview is Interviewing's amber wherever it
  * appears, and so is an assessment, a round of the same process; the day an
- * application went in is Applied's violet. A student's own Apply by is
- * violet too, the step toward applied (KAN-429). A posting's closing date
+ * application went in is Applied's indigo. A student's own Apply by is
+ * indigo too, the step toward applied (KAN-429). A posting's closing date
  * is Saved's grey, not danger red: red means rejected. A follow-up is a
- * nudge on something already sent, so it is Applied's violet. A rejection
+ * nudge on something already sent, so it is Applied's indigo. A rejection
  * is Rejected's red. Kinds that share a colour differ by glyph (KIND_ICON).
  *
  * It maps kinds, not the application's own stage, so an offer-stage job's

@@ -30,6 +30,11 @@ in the user's own database.
   application: an interview, an assessment's due date, an offer, a rejection, a
   follow-up. Create Event and Delete are on an application's page. Events feed
   the timeline, the Calendar and Home's Interviewing number.
+- **A timed event's end is after its start, or there is none.** The API
+  refuses `ends_at <= at`. Create Event's times are quarter hours
+  (`(seeker)/applications/event-times.ts`): a start at 23:45 has no later
+  quarter, so its End field reads "No end time" and the event is sent with
+  no end. It used to get 23:45 as its end and failed (2026-12-12).
 - **The Inbox's routes and screens** (`/inbox`, a list with a reading pane, an
   Emails tab on each application) are built, but nothing writes an email event
   yet, so they would show nothing.

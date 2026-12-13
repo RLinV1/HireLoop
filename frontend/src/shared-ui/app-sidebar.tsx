@@ -106,7 +106,7 @@ const MENU_BUTTON = "h-9";
 /**
  * What marks the item you are on, once the fill stopped being brand-coloured.
  *
- * A deeper lavender than a hover (--color-rail-selected over
+ * A deeper light indigo than a hover (--color-rail-selected over
  * --color-rail-hover) plus a brand label, where stock shadcn gives the
  * current item the same fill as a hovered one and separates the two by
  * font-weight alone. With both fills alike that reads as "something is under
@@ -273,7 +273,7 @@ export type SidebarNavGroup = { label?: string; items: SidebarNavItem[] };
  * It is shadcn's default `sidebar` variant held open (RailSidebarProvider),
  * not its `collapsible="none"`, which would drop the phone's sheet.
  *
- * DOCKED is the company shell's: the full-bleed lavender panel under a
+ * DOCKED is the company shell's: the full-bleed light indigo panel under a
  * full-width bar, offset by the bar's height. See "WHY IT IS OFFSET".
  */
 // The rail's edge is the control edge, as the top bar's rule is (2026-11-03).
@@ -374,7 +374,7 @@ export function AppSidebar({
       // it over the page. Never on the phone's sheet, which has no hover.
       {...(!isMobile && hoverProps)}
     >
-      {/* The sheet keeps shadcn's lavender, so on a phone the seeker panel
+      {/* The sheet keeps shadcn's light indigo, so on a phone the seeker panel
           paints its own white to match the shell it opens over. */}
       <div className={cn("flex size-full min-h-0 flex-col", rail && "bg-panel")}>
         {isMobile && (

@@ -148,3 +148,22 @@ test("a master's of science is not the MBA, a PhD is not an MD, on Greenhouse's 
 test("a protected veteran picks a bare 'Protected Veteran' option", () => {
   assert.equal(pick("veteran_status", "protected_veteran", ["Protected Veteran", "Not a Protected Veteran", "Decline to Identify"]), "Protected Veteran");
 });
+
+test("options that say the same thing are one answer: the first is picked", () => {
+  // Adobe's Workday (2026-12-12): searching "LinkedIn" in How Did You Hear
+  // About Us? lists LinkedIn twice, under Job Board and Social Media.
+  assert.equal(choose("how_heard", "LinkedIn", opts("LinkedIn", "LinkedIn")), 0);
+  assert.equal(choose("how_heard", "LinkedIn", opts("Indeed", "LinkedIn", "linkedin")), 1, "case and spacing don't make two answers");
+  assert.equal(choose("needs_sponsorship", "no", opts("Yes", "No", "No")), 1);
+  assert.equal(pick("how_heard", "LinkedIn", ["LinkedIn Job Board", "LinkedIn Social Media"]), null, "different words are still a tie: left");
+  assert.equal(pick("gender", "declined", ["I don't wish to answer", "Decline to self identify"]), null);
+});
+
+test("a graduation month list gets the month; a year list gets the year (Greenhouse, 2026-12-12)", () => {
+  const months = ["Select...", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  assert.equal(pick("graduation_month", "05", months), "May");
+  assert.equal(pick("graduation_month", "05", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]), "May");
+  assert.equal(pick("graduation_month", "05", ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]), "05");
+  assert.equal(pick("graduation_year", "2027", ["2028", "2027", "2026"]), "2027");
+  assert.equal(pick("graduation_month", "05", Array.from({ length: 31 }, (_, i) => String(i + 1))), null, "a day list is not a month list");
+});

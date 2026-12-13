@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 
-import { apiFetch, extractErrorMessage, type AuthenticatedAccount } from "@/lib/auth";
+import { API_UNREACHABLE, errorMessage, readAnswer } from "@/lib/api-answer";
+import { apiFetch, type AuthenticatedAccount } from "@/lib/auth";
 import { getAccessToken } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -49,31 +50,41 @@ export async function chooseAccountType(
     redirect("/login");
   }
 
-  const response = await apiFetch(
-    "/auth/oauth/account-type",
-    {
-      method: "POST",
-      body: JSON.stringify({
-        accountType,
-        ...(accountType === "company" && {
-          company: {
-            name: companyName.trim(),
-            websiteUrl: websiteUrl.trim() || null,
-            contactEmail: contactEmail.trim(),
-            contactPhone: contactPhone.trim() || null,
-            sizeRange: companySize,
-          },
+  // An API that gave no answer, or a body that isn't JSON, is a message on
+  // the form, never a thrown action (lib/api-answer.ts). The session stays:
+  // this page exists for a session with no account yet, and the API's
+  // account-type call is safe to send again, so Continue simply retries.
+  const answer = await readAnswer<AuthenticatedAccount>(() =>
+    apiFetch(
+      "/auth/oauth/account-type",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          accountType,
+          ...(accountType === "company" && {
+            company: {
+              name: companyName.trim(),
+              websiteUrl: websiteUrl.trim() || null,
+              contactEmail: contactEmail.trim(),
+              contactPhone: contactPhone.trim() || null,
+              sizeRange: companySize,
+            },
+          }),
         }),
-      }),
-    },
-    token,
+      },
+      token,
+    ),
   );
 
-  if (!response.ok) {
-    return { error: await extractErrorMessage(response), ...echo };
+  if (answer.kind === "refused") {
+    return { error: errorMessage(answer.body), ...echo };
+  }
+  if (answer.kind === "unreachable") {
+    console.error("[choose-account-type] unreachable", answer.detail);
+    return { error: API_UNREACHABLE, ...echo };
   }
 
-  const account: AuthenticatedAccount = await response.json();
+  const account = answer.body;
 
   const supabase = await createSupabaseServerClient();
   await supabase.auth.refreshSession();

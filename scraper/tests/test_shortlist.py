@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -618,6 +619,22 @@ class TestPick:
         )
         assert len(roles) == 1
         assert roles[0].location_label == "2 locations"
+
+    def test_a_posting_with_no_apply_link_is_left_out(self):
+        # A board can send a posting with no link (Greenhouse's absolute_url, Lever's
+        # hostedUrl). Copies "at one URL" once merged every such posting, across
+        # companies, into one card; the feed and the import key on the link, so a
+        # card with none has no identity and nowhere to apply.
+        roles = roles_of(
+            [
+                replace(job("Software Engineer, Intern", company="Stripe", eid="a"), apply_url=""),
+                replace(job("Data Science Intern", company="Figma", eid="b"), apply_url=""),
+                job("Software Engineer, Intern", company="Ramp", eid="c"),
+            ]
+        )
+        assert [(role.company, role.apply_url) for role in roles] == [
+            ("Ramp", "https://example.test/c")
+        ]
 
     def test_keeps_suffixed_variants_separate(self):
         roles = roles_of(

@@ -45,7 +45,12 @@ export type GenerateInput = {
   base_letter_id?: string;
   writer?: Writer;
   notes?: string;
+  /** The most words the local model's letter may run to (100 to 800). */
+  max_words?: number;
 };
+
+/** The word limit a user may set on a written letter, as the API takes it. */
+export const WORD_LIMIT = { min: 100, max: 800 } as const;
 
 export type LetterFilter = "all" | "upload" | "written" | "own";
 

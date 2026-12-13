@@ -16,7 +16,7 @@ import pytest
 
 from build_boards import tokens
 from workit_scraper import providers
-from workit_scraper.providers import TooLarge
+from workit_scraper.providers import BoardNotFound, Incomplete, TooLarge
 from workit_scraper.providers.systems.jibe import JIBE_MAX
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
@@ -135,6 +135,54 @@ class TestSuccessFactors:
         answers = iter([first, page])  # then rows 1 and 2: row 1 again, row 2 new
         monkeypatch.setattr(providers.fetch, "_get_text", lambda url: next(answers))
         assert len(providers.successfactors("jobs.grainger.com", "Grainger")) == 2
+
+    def pages(self, *rows_per_page: int, count: int) -> list[str]:
+        """Search pages holding the fixture's first rows, each labelled "of `count`"."""
+        page = fixture("successfactors-search.html").replace("of <b>2</b>", f"of <b>{count:,}</b>")
+        head, *rows = page.split('<tr class="data-row">')
+        # The last row runs to the end of the page; keep its tail for every page.
+        last, tail = rows[-1].split("</tr>", 1)
+        rows[-1] = last + "</tr>"
+        return [
+            head + "".join('<tr class="data-row">' + row for row in rows[:n]) + tail
+            for n in rows_per_page
+        ]
+
+    def test_a_read_that_ends_far_short_of_its_count_is_incomplete(self, monkeypatch) -> None:
+        # A site that stops serving rows partway (25 of 938) passed as whole, so
+        # every posting it did not serve would close after two such reads.
+        answers = iter(self.pages(2, 0, count=938))
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: next(answers))
+        with pytest.raises(Incomplete):
+            providers.successfactors("jobs.grainger.com", "Grainger")
+
+    def test_no_rows_under_a_count_is_incomplete(self, monkeypatch) -> None:
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: self.pages(0, count=2)[0])
+        with pytest.raises(Incomplete):
+            providers.successfactors("jobs.grainger.com", "Grainger")
+
+    def test_a_count_one_over_what_the_site_serves_is_whole(self, monkeypatch) -> None:
+        # As on Oracle, the count can run a little over what the site serves.
+        answers = iter(self.pages(2, 0, count=3))
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: next(answers))
+        assert len(providers.successfactors("jobs.grainger.com", "Grainger")) == 2
+
+    def test_an_empty_site_is_an_empty_board(self, monkeypatch) -> None:
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: self.pages(0, count=0)[0])
+        assert providers.successfactors("jobs.grainger.com", "Grainger") == []
+
+    def test_a_missing_later_page_is_incomplete(self, monkeypatch) -> None:
+        answers = iter(self.pages(2, count=4))
+
+        def answer(url: str) -> str:
+            page = next(answers, None)
+            if page is None:
+                raise BoardNotFound(url)
+            return page
+
+        monkeypatch.setattr(providers.fetch, "_get_text", answer)
+        with pytest.raises(Incomplete):
+            providers.successfactors("jobs.grainger.com", "Grainger")
 
     def test_its_own_page_has_the_description(self, monkeypatch) -> None:
         job = providers.Job(

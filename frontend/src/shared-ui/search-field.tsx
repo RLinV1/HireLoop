@@ -20,8 +20,8 @@ import { cn } from "./cn.ts";
  * shade darker than the page, and the bar blended into the Jobs page
  * (2026-11-03). With no outline, as first drawn for a white page, the wash
  * was a 1.1:1 edge on the grey ground, under WCAG 1.4.11's 3:1 for the edge
- * of a control (KAN-556). A lavender fill tinted the bar for no reason.
- * Focus draws the app's solid violet ring around the pill.
+ * of a control (KAN-556). A light indigo fill tinted the bar for no reason.
+ * Focus draws the app's solid indigo ring around the pill.
  *
  * 40px tall, the bell's and the account photo's height, so the bar's
  * controls share one height. Type is 16px below `sm` so iOS Safari does not

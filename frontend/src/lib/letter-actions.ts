@@ -88,6 +88,7 @@ export async function generateLetter(input: GenerateInput): Promise<Result<Lette
     ...(input.base_letter_id ? { base_letter_id: input.base_letter_id } : {}),
     ...(input.writer ? { writer: input.writer } : {}),
     ...(input.notes ? { notes: input.notes } : {}),
+    ...(input.max_words ? { max_words: input.max_words } : {}),
   };
   // A local model can take a while. A POST has no read limit (lib/api-timeout.ts).
   return call<Letter>((id, token) =>

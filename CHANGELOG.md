@@ -4,6 +4,24 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.14.0](https://github.com/RLinV1/HireLoop/compare/v0.13.0...v0.14.0) (2026-12-12)
+
+
+### Features
+
+* **jobs:** refresh the job postings snapshot on a schedule ([#89](https://github.com/RLinV1/HireLoop/issues/89)) ([1b96448](https://github.com/RLinV1/HireLoop/commit/1b96448b87e299c92aafc1e8e519a429141db619))
+* **ui:** recolour the store art, share card and demo video in indigo ([71b006d](https://github.com/RLinV1/HireLoop/commit/71b006deef70226e5a51bf0cad2459673bfd23a2))
+* **ui:** revamp the brand and its tints in indigo ([a818b8d](https://github.com/RLinV1/HireLoop/commit/a818b8de7ea9e2871c15ebcdd2512293652593b4))
+* **ui:** revamp the brand and its tints in indigo ([705053b](https://github.com/RLinV1/HireLoop/commit/705053bbdc952a6e379a8f142820b545ffd5ad79))
+
+
+### Fixes
+
+* **extension:** fill Workday prompt ties and Greenhouse education end dates ([a2454f8](https://github.com/RLinV1/HireLoop/commit/a2454f8bfe7ba12c12000f0d6d31205753b80253))
+* **extension:** fill Workday prompt ties and Greenhouse education end dates ([4b2ed73](https://github.com/RLinV1/HireLoop/commit/4b2ed739f88e10fab339479c3793270bfc9d951e))
+* **jobs:** publish the job postings snapshot on its own branch, not main ([#92](https://github.com/RLinV1/HireLoop/issues/92)) ([bbfba7b](https://github.com/RLinV1/HireLoop/commit/bbfba7b05e4c5c0c4a95b35c1cee2ee1a4706024))
+* **release:** group changes into one weekly release ([#87](https://github.com/RLinV1/HireLoop/issues/87)) ([68748c9](https://github.com/RLinV1/HireLoop/commit/68748c95c595dbbde22ab47b718cfef4baec9604))
+
 ## [0.13.0](https://github.com/RLinV1/HireLoop/compare/v0.12.2...v0.13.0) (2026-12-12)
 
 

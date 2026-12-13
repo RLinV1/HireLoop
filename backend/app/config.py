@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -149,8 +149,15 @@ class Settings(BaseSettings):
     # (services/bank_import.py's MODEL_TRY_SECONDS and MODEL_WAIT_SECONDS times
     # this). A local Ollama model on a laptop's CPU needs a minute or more for
     # one resume; at 1 every such reading ran out of time and the parser's
-    # was saved instead.
-    resume_model_wait_scale: float = Field(default=1.0, ge=1.0, le=30.0)
+    # was saved instead. Unset (or empty, as Compose passes it), a reading
+    # whose first model is the stack's Ollama gets bank_import.LOCAL_WAIT_SCALE
+    # and any other gets 1.
+    resume_model_wait_scale: float | None = Field(default=None, ge=1.0, le=30.0)
+
+    @field_validator("resume_model_wait_scale", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
 
     # Seals the passwords the extension makes for hiring systems' sites
     # (routers/site_accounts.py, services/site_secrets.py): 32 random bytes,

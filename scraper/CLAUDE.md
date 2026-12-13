@@ -132,7 +132,15 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   board with nothing open.** Raise `BoardNotFound` for the first, return `[]`
   for the second. Collapsing them turns a typo into "this company stopped
   hiring". Only a board's first request can say it does not exist: a paged
-  reader turns a 404 on a later page into `Incomplete`.
+  reader turns a 404 or a malformed answer on a later page into `Incomplete`,
+  never `BoardNotFound` (that marks a live board missing and closes its postings
+  after two runs).
+- **The first page's count decides what a whole read is.** A read with no
+  posting under a count above 0 is never whole, and one short of its count is
+  `Incomplete`.
+  Where a system's count can run over what it serves (Oracle, SuccessFactors),
+  allow about 1 in 500 of the count, at least 1, and no more: an open-ended
+  allowance let SuccessFactors pass 25 of 938, or none, as whole.
 - **Providers disagree about types.** Lever sends `createdAt` as an int in some
   records and a string in others. Normalise dates through `_iso()`. A time with
   no zone is UTC.
@@ -140,7 +148,9 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   work-model field, and some companies name every location "In-Office".
   `Job.places` takes the city from the posting page's `offices`. Two cards that
   look identical are usually this, not a dedupe bug: `pick` keys on the apply
-  URL on purpose.
+  URL on purpose. A posting with no apply URL is left out of `pick`: `""` merged
+  every such posting, across companies, into one card, and the feed and the
+  import know a posting only by its URL.
 - **A Workday job on two careers sites is one role** (`shortlist.pick` merges the
   same company, tenant and requisition number). Only Workday. `docs/workday.md`.
 - **The company name comes from `boards.csv`**, not the provider. Greenhouse's
@@ -278,7 +288,9 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - A host with case-blind paths has its robots.txt read case-blind too
   (`polite.FOLD_CASE`, Workday).
 - `Robots.pace()` paces **every** origin: a published `Crawl-delay`, else
-  `DEFAULT_DELAY_S`. A provider with a host per company is paced as one host
+  `DEFAULT_DELAY_S`. `polite._Rules` reads the delay of the group that names us
+  as seconds, fractions kept: urllib's parser takes digits only, so
+  `Crawl-delay: 1.5` read as none and the origin ran at the default. A provider with a host per company is paced as one host
   (`polite.SHARED_PACE`).
 - **A 429 holds the whole host** (`fetch._hold`): every request waits for
   `Retry-After`, else `HOLD_FIRST` (1 s), doubling to `HOLD_LONGEST` (a
@@ -316,29 +328,37 @@ Every request goes through `web.get`, behind `polite.Robots`.
 
 `.github/workflows/scrape-jobs.yml` (Raymond asked for it on 2026-12-12,
 reversing "no GitHub Actions job") runs the CLI every 6 hours on GitHub
-Actions and lands its `feed.json` as `backend/data/feed.json` through a
-`chore(data): refresh job postings` pull request it opens and merges itself.
-That snapshot fills a fresh stack's Jobs page before its own first scrape
+Actions and publishes its `feed.json`, gzipped, as `feed.json.gz` on the
+`job-postings` branch: one commit, force-pushed each run. That snapshot fills a fresh stack's Jobs page before its own first scrape
 (`backend/app/scraper/snapshot.py`, `docs/job-pipeline.md`).
 
 - **`jobs.json` lives in the Actions cache**, restored by prefix and saved
   under each run's id. It is never committed: a lost cache only makes the next
   run count nothing as new.
 - **The feed is checked before it lands** (`backend/app/scripts/check_feed.py`):
-  it must parse as `schemas/jobs.py` rows and keep at least half the committed
-  postings. A broken scrape (a network outage, a robots.txt that would not
+  it must parse as `schemas/jobs.py` rows and keep at least half the last
+  published postings. A broken scrape (a network outage, a robots.txt that would not
   load) otherwise replaces the snapshot with nothing. Run it by hand with
   `allow_drop` when the drop is real.
 - **Every 6 hours, not 3.** A 6-hour run lands on 3-hour slots 0, 2, 1, so
   every quiet board is still read in turn (`QUIET_EVERY` 3). A run count that
   is a multiple of `QUIET_EVERY` slots (9 hours) would read a third of the
   quiet boards only through `QUIET_LONGEST`.
-- **`chore(data):`, never `feat` or `fix`**: Release Please releases neither
-  `chore` nor the merge, and a merge made with the workflow's own token starts
-  no other workflow.
-- `main` takes changes only through pull requests (repository ruleset), so a
-  direct push from the workflow fails; the branch is `chore/job-postings-refresh`,
-  force-pushed each run and deleted on merge.
+- **Never on `main`.** The first run (2026-12-12) landed it on `main` as
+  `backend/data/feed.json` through a pull request: the full feed was 88 MB
+  (18,604 roles), near GitHub's 100 MB file limit, every clone and image
+  carried it, and the bot's pull request ran the OpenSpec and Versions checks,
+  which failed once its branch was deleted on merge. A one-commit branch keeps
+  no history, needs no pull request (`main`'s ruleset requires one; other
+  branches have none), starts no workflow (a push with the workflow's token
+  never does) and is never released. Gzipped it is 19 MB.
+- **The snapshot has a size cap** (`backend/app/scripts/trim_feed.py`, 40 MB
+  gzipped; GitHub warns at 50 MB and refuses 100 MB). Over it, the oldest
+  postings go first: the feed is written newest first, so the cut is a prefix.
+  Postings with no date sort last and go before any dated one. The cap only
+  trims the snapshot; each stack's own scrape is not limited.
+- `backend/data/feed.json` on `main` is the image's fallback copy (1,096
+  postings, 2026-12-11); refresh it by hand only if it must change.
 - The lists (`lists.py`) are not in the snapshot; each stack reads them.
 
 ## `boards.csv` is a seed, not a conclusion
@@ -437,8 +457,8 @@ never the data.
 `learned_headings.json` and the discovery ledger are committed. `jobs.json` (the
 store, with the `first_seen_at` history and per-board read ledger),
 `internships.html`, `feed.json`, `closings.json` and `metrics.json` are
-gitignored; the workflow above commits a copy of `feed.json` as
-`backend/data/feed.json`. Each machine keeps its own history; a fresh store counts nothing as
+gitignored; the workflow above publishes `feed.json` to the `job-postings`
+branch. Each machine keeps its own history; a fresh store counts nothing as
 new on its first run, and `--offline` refuses to run until a live run wrote
 `jobs.json`.
 

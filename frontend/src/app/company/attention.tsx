@@ -46,7 +46,7 @@ function waitBadge(days: number) {
  *
  * Drawn exactly as the seeker hero, gradient, arcs and arrow alike, so the two
  * dashboards read as one product. White on the gradient is 6.26:1 at its light
- * end (#6d3fd8); the secondary lines are white at 85%, still above 4.5:1 there.
+ * end (#4f46e5); the secondary lines are white at 85%, still above 4.5:1 there.
  *
  * With nothing waiting it says so, rather than disappearing and leaving a hole
  * beside the numbers.

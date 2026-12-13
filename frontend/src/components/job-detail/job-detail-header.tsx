@@ -118,7 +118,7 @@ export function JobDetailHeader({
         <p className="text-label text-ink-muted min-w-0 flex-1 font-normal">
           {companyHref ? (
             // Ink, not brand: a name that turns brand on hover/focus
-            // rather than sitting violet at rest, the same call the feed
+            // rather than sitting indigo at rest, the same call the feed
             // card's own company name makes.
             <Link
               href={companyHref}

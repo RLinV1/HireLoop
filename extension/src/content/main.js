@@ -127,7 +127,7 @@
   const FROM_RESUME = new Set([
     "first_name", "middle_name", "last_name", "full_name", "email", "phone", "linkedin_url", "github_url",
     "portfolio_url", "location", "city", "current_company", "current_title", "school", "degree", "field_of_study",
-    "gpa", "graduation",
+    "gpa", "graduation", "graduation_year", "graduation_month",
   ]);
   const TEXT_KINDS = new Set(["text", "textarea", "email", "tel", "url"]);
 

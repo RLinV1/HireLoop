@@ -11,6 +11,7 @@ restricts to Greenhouse: a digest links to HireLoop's own job page, never
 The one caller is app/scripts/send_job_alerts.py.
 """
 
+import html
 import logging
 import re
 import sys
@@ -157,31 +158,38 @@ def _job_tags(job: ScoredJob, description: str | None) -> list[str]:
 
 
 def _job_row_html(job: ScoredJob, web_url: str, description: str | None) -> str:
-    link = f"{web_url}/jobs/{job.id}"
+    # Title, company, logo and tags come from company job boards, so each is
+    # escaped before it lands in the email, as notices.py and
+    # fill_report_alerts.py already do. A logo that is not an https address is
+    # left out: the letter tile stands in.
+    link = html.escape(f"{web_url}/jobs/{job.id}", quote=True)
     color = _match_color(job.match)
+    title = html.escape(job.title)
+    company = html.escape(job.company)
+    logo_url = job.logo_url if job.logo_url and job.logo_url.startswith("https://") else None
     logo = (
-        f'<img src="{job.logo_url}" width="40" height="40" alt="" '
+        f'<img src="{html.escape(logo_url, quote=True)}" width="40" height="40" alt="" '
         f'style="border-radius:8px;display:block;object-fit:contain">'
-        if job.logo_url
+        if logo_url
         else (
-            f'<div style="width:40px;height:40px;border-radius:8px;background:#efe9fc;'
-            f'color:#6d3fd8;font-size:16px;font-weight:600;text-align:center;line-height:40px">'
-            f"{job.company[:1].upper()}</div>"
+            f'<div style="width:40px;height:40px;border-radius:8px;background:#e7ecff;'
+            f'color:#4f46e5;font-size:16px;font-weight:600;text-align:center;line-height:40px">'
+            f"{html.escape(job.company[:1].upper())}</div>"
         )
     )
     tags = "".join(
-        f'<span style="display:inline-block;font-size:12px;color:#6b6478;background:#f5f5f5;'
-        f'border-radius:999px;padding:2px 10px;margin:4px 6px 0 0">{tag}</span>'
+        f'<span style="display:inline-block;font-size:12px;color:#63677b;background:#f5f5f5;'
+        f'border-radius:999px;padding:2px 10px;margin:4px 6px 0 0">{html.escape(tag)}</span>'
         for tag in _job_tags(job, description)
     )
     return f"""
     <tr>
-      <td style="padding:16px 0;border-bottom:1px solid #e5e1f5">
+      <td style="padding:16px 0;border-bottom:1px solid #dfe3f7">
         <table style="width:100%;border-collapse:collapse"><tr>
           <td style="width:40px;vertical-align:top">{logo}</td>
           <td style="padding-left:12px;vertical-align:top">
-            <a href="{link}" style="font-size:16px;font-weight:600;color:#1a1625;text-decoration:none">{job.title}</a>
-            <div style="font-size:14px;color:#6b6478;margin-top:2px">{job.company}</div>
+            <a href="{link}" style="font-size:16px;font-weight:600;color:#161726;text-decoration:none">{title}</a>
+            <div style="font-size:14px;color:#63677b;margin-top:2px">{company}</div>
             <div>{tags}</div>
           </td>
           <td style="width:90px;text-align:right;vertical-align:top">
@@ -189,7 +197,7 @@ def _job_row_html(job: ScoredJob, web_url: str, description: str | None) -> str:
               background:#f5f5f5;border-radius:999px;padding:3px 10px">{job.match}% match</div>
             <div style="margin-top:10px">
               <a href="{link}" style="display:inline-block;font-size:13px;font-weight:600;color:#ffffff;
-                background:#6d3fd8;border-radius:999px;padding:6px 16px;text-decoration:none">Apply</a>
+                background:#4f46e5;border-radius:999px;padding:6px 16px;text-decoration:none">Apply</a>
             </div>
           </td>
         </tr></table>
@@ -203,24 +211,24 @@ def _digest_html(jobs: list[ScoredJob], web_url: str, descriptions: dict[str, st
     content = f"""
       <table style="width:100%;border-collapse:collapse"><tr>
         <td style="vertical-align:middle">
-          <h1 style="font-size:20px;color:#1a1625;margin:0">{_title(len(jobs))}</h1>
+          <h1 style="font-size:20px;color:#161726;margin:0">{_title(len(jobs))}</h1>
         </td>
         <td style="width:40px;text-align:right;vertical-align:middle">
           <img src="{web_url}/workit-icon.svg" width="32" height="32" alt="HireLoop">
         </td>
       </tr></table>
-      <p style="font-size:13px;color:#9890a3;margin-top:8px">
+      <p style="font-size:13px;color:#9093a6;margin-top:8px">
         This email provides quick summaries of best matched jobs. Reading the full
         description for better insight of the company and position offered is recommended.
       </p>
       <table style="width:100%;border-collapse:collapse;margin-top:8px">{rows}</table>
-      <p style="font-size:14px;color:#1a1625;margin-top:28px;text-align:center">
+      <p style="font-size:14px;color:#161726;margin-top:28px;text-align:center">
         To look at more job offerings, visit
         <a href="{web_url}/jobs" style="display:inline-block;font-weight:600;color:#ffffff;
-          background:#6d3fd8;border-radius:999px;padding:6px 16px;text-decoration:none;margin-left:4px">HireLoop!</a>
+          background:#4f46e5;border-radius:999px;padding:6px 16px;text-decoration:none;margin-left:4px">HireLoop!</a>
       </p>
-      <p style="font-size:12px;color:#9890a3;margin-top:24px;text-align:center">
-        Turn these off any time in <a href="{web_url}/settings" style="color:#9890a3">Settings</a>.
+      <p style="font-size:12px;color:#9093a6;margin-top:24px;text-align:center">
+        Turn these off any time in <a href="{web_url}/settings" style="color:#9093a6">Settings</a>.
       </p>"""
     # The briefcase frame: the student's own photo of a hand gripping the
     # case's handle, centered above a thick rounded border so the bracket's
@@ -239,7 +247,7 @@ def _digest_html(jobs: list[ScoredJob], web_url: str, descriptions: dict[str, st
       </td></tr>
       <tr><td>
         <table role="presentation" width="504" cellpadding="0" cellspacing="0"
-          style="border:6px solid #6d3fd8;border-radius:20px;box-shadow:0 14px 24px -10px rgba(109,63,216,0.35)">
+          style="border:6px solid #4f46e5;border-radius:20px;box-shadow:0 14px 24px -10px rgba(79,70,229,0.35)">
           <tr><td style="padding:22px 18px;font-family:sans-serif">{content}</td></tr>
         </table>
       </td></tr>

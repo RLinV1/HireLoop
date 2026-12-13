@@ -1,0 +1,20 @@
+# Trivy config findings accepted on purpose for HireLoop's single-host setup.
+# CI's Trivy scan (.github/workflows/ci.yml) fails on any HIGH or CRITICAL
+# finding not listed here. Add a line only with the reason beside it.
+
+# State bucket uses SSE-S3 (AES256). A customer managed KMS key adds about
+# $1 a month and a key policy to manage, for a bucket holding no secrets.
+AVD-AWS-0132
+
+# ECR tags are mutable so each deploy can move `latest`. Deploys pin images by
+# commit SHA tag, which nothing overwrites.
+AVD-AWS-0031
+
+# The instance needs outbound internet: OS packages, ECR, SSM, Let's Encrypt,
+# company job boards and the user's chosen model provider.
+AVD-AWS-0104
+
+# The one public subnet gives the instance a public IP so first boot can
+# install packages before the Elastic IP attaches. There is no NAT gateway on
+# purpose (cost). Inbound is limited to 80 and 443 by the security group.
+AVD-AWS-0164

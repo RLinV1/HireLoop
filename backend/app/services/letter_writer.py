@@ -123,12 +123,14 @@ async def generate(
         writer = pref.writer if pref else "local"
     if writer == "claude":
         return await _ask_claude(db, applicant_id, job, posting, company, title, page_url)
-    return await _write_local(db, account, llm, job, posting, company, title, page_url, base, body.notes)
+    return await _write_local(
+        db, account, llm, job, posting, company, title, page_url, base, body.notes, body.max_words)
 
 
 async def _write_local(
     db: AsyncSession, account: AuthenticatedAccount, llm: LLM, job: Job_Post | None, posting: str,
     company: str | None, title: str | None, page_url: str | None, base: Cover_Letter | None, notes: str | None,
+    max_words: int | None = None,
 ) -> Cover_Letter:
     applicant_id = account.id
     if await uses_left(db, applicant_id, Feature.COVER_LETTER) <= 0:
@@ -136,13 +138,18 @@ async def _write_local(
     profile = await db.get(Applicant_Profile, applicant_id)
     facts = helper.facts_text(bank_response(await load_bank(db, applicant_id)), profile.headline if profile else None)
     messages = letters.letter_prompt(
-        facts, posting, company=company, title=title, base=base.text if base else None, notes=notes)
+        facts, posting, company=company, title=title, base=base.text if base else None, notes=notes,
+        max_words=max_words)
     identity = await load_identity(db, account)
     try:
         reading = await llm.complete_json(messages, LetterReading, identity=identity, max_tokens=4000)
     except ScoutUnavailable as exc:
         raise LetterError(502, AI.failure(exc)) from exc
-    text = letters.fill_placeholders(reading.letter.strip(), identity)
+    body = letters.letter_body(reading.letter)
+    words = letters.word_count(body)
+    if body and (letters.too_short(words, max_words) or letters.too_long(words, max_words)):
+        body = await _again(llm, messages, reading, body, identity, max_words)
+    text = letters.fill_placeholders(body, identity)
     if not text:
         need = "; ".join(m.strip() for m in reading.missing if m.strip())
         raise LetterError(502, "The AI could not write a letter from what your experience bank holds."
@@ -150,12 +157,34 @@ async def _write_local(
     await count_use(db, applicant_id, Feature.COVER_LETTER)
     row = Cover_Letter(
         id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(company, title), source="ollama",
-        job_id=job.id if job else None, company=company, title=title, page_url=page_url, text=text,
-        status="ready",
+        job_id=job.id if job else None, company=company, title=title, page_url=page_url,
+        text=letters.framed(text, identity, datetime.datetime.now(datetime.UTC).date(), company), status="ready",
     )
     db.add(row)
     await db.flush()
     return row
+
+
+async def _again(
+    llm: LLM, messages: list, first: LetterReading, body: str, identity, max_words: int | None,
+) -> str:
+    """Ask once more when the body came out too short (or over the user's
+    limit), and keep whichever body is nearer the range. A failed second ask
+    keeps the first letter."""
+    again = [*messages, {"role": "assistant", "content": first.model_dump_json()},
+             {"role": "user", "content": letters.retry_note(letters.word_count(body), max_words)}]
+    try:
+        second = await llm.complete_json(again, LetterReading, identity=identity, max_tokens=4000)
+    except ScoutUnavailable as exc:
+        logger.warning("The longer letter failed; keeping the short one: %s", exc)
+        return body
+    other = letters.letter_body(second.letter)
+    low, high = letters.word_range(max_words)
+
+    def off(text: str) -> int:
+        words = letters.word_count(text)
+        return max(low - words, words - high, 0)
+    return other if other and off(other) < off(body) else body
 
 
 async def _ask_claude(

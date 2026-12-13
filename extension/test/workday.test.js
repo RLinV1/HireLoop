@@ -29,11 +29,12 @@ function applicant() {
 }
 
 /** One applicant at one Workday page: the helper fills, the test plays the applicant. */
-async function flow() {
+async function flow(edit = () => {}) {
   const dom = load("workday-apply.html", { url: "https://initech.wd5.myworkdayjobs.com/en-US/careers/job/apply" });
   const doc = dom.window.document;
   const W = dom.window.__workday;
   const data = applicant();
+  edit(data);
   const facts = buildFacts(data);
   // jsdom draws nothing, so every element would count as hidden by checkVisibility.
   Object.defineProperty(dom.window.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
@@ -230,4 +231,19 @@ test("followSteps calls back once per new step, after Workday draws it", async (
   await wait(300);
   assert.deepEqual(seen, ["My Experience"]);
   stop();
+});
+
+test("a saved 'how did you hear' answer listed twice in Workday's search is picked once", async () => {
+  // Adobe's Workday (2026-12-12): typing "LinkedIn" in How Did You Hear
+  // About Us? leaves the categories on screen; Enter lists LinkedIn twice
+  // (Job Board and Social Media). The helper used to call that a tie and
+  // leave the question for the applicant.
+  const { W, run, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+  const results = await run();
+  assert.deepEqual(pills("source--source"), ["LinkedIn"]);
+  const src = results.find((r) => r.d.el.id === "source--source");
+  assert.equal(src.status, "filled");
+  assert.equal(src.value, "LinkedIn");
+  assert.deepEqual(Array.from(W.searches).filter((s) => s.id === "source--source").map((s) => s.q), ["LinkedIn"], "searched with Enter once");
+  assert.equal(W.presses, 0);
 });
