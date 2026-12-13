@@ -23,9 +23,10 @@ stack's `jobs` service scrapes postings at start-up and on a timer; a GitHub
 Actions workflow refreshes the repo's job postings snapshot every 6 hours,
 which fills a fresh stack's Jobs page (`scraper/CLAUDE.md`).
 
-HireLoop is built on the MIT-licensed code of
-[WorkIt](https://github.com/workitjobs/workit). Keep WorkIt's copyright line
-in `LICENSE` and the credit in `README.md`.
+HireLoop is built on the MIT-licensed code of WorkIt. Keep WorkIt's
+copyright line in `LICENSE`, its notice in `THIRD_PARTY_NOTICES.md`, and the
+web app's `/licenses` page. Don't name or link WorkIt in `README.md` (the
+user's call, 2026-12-13).
 
 ## Before you start
 

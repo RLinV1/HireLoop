@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+
+import { LegalPage } from "../legal-page";
+
+export const metadata: Metadata = {
+  title: "Open Source Licenses",
+  description: "The open-source code HireLoop is built on, and its license.",
+};
+
+/**
+ * The third-party notices, for people using the app: the same text as
+ * `THIRD_PARTY_NOTICES.md` at the repo root. WorkIt's MIT license asks that
+ * its copyright line and permission notice go with every copy, so keep this
+ * page in step with that file and with `LICENSE`. Linked from the footer's
+ * Legal column (`data.ts`).
+ */
+export default function LicensesPage() {
+  return (
+    <LegalPage title="Open Source Licenses">
+      <p>
+        HireLoop is released under the MIT license. It includes code from the open-source projects
+        below, used under their own licenses.
+      </p>
+
+      <h2>WorkIt</h2>
+      <p>Copyright (c) 2026 Xiang Liu, Brian Cao, Andrew Shi, Lisul Elvitigala, Vedant Vyas</p>
+      <p>MIT License</p>
+      <p>
+        Permission is hereby granted, free of charge, to any person obtaining a copy of this
+        software and associated documentation files (the &quot;Software&quot;), to deal in the
+        Software without restriction, including without limitation the rights to use, copy, modify,
+        merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+        persons to whom the Software is furnished to do so, subject to the following conditions:
+      </p>
+      <p>
+        The above copyright notice and this permission notice shall be included in all copies or
+        substantial portions of the Software.
+      </p>
+      <p>
+        THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+        PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+        BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+        OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+        DEALINGS IN THE SOFTWARE.
+      </p>
+    </LegalPage>
+  );
+}
