@@ -129,15 +129,29 @@
             break;
           }
           const tab = await deps.tabs.create({ url, active: false, ...(Number.isInteger(windowId) ? { windowId } : {}) });
-          all[tab.id] = { jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "" };
+          // Saved at once, over what is stored now: a fast page can finish
+          // loading (and a broken one fail) while the rest still open.
+          const now = await tabs();
+          now[tab.id] = { jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "" };
+          await saveTabs(now);
           started.push(jobId);
           free--;
+          // Chrome may have said "complete" before the tab was the queue's.
+          const loadedTab = await getTab(tab.id);
+          if (loadedTab && loadedTab.status === "complete") loaded(tab.id).catch(() => {});
         }
-        await saveTabs(all);
         if (started.length) await saveClosed((await closed()).filter((id) => !started.includes(id)));
-        const reply = answer(all, started.length ? "started" : "kept");
+        const reply = answer(await tabs(), started.length ? "started" : "kept");
         return reply || { opened: false, reason: "queue_empty" };
       });
+    }
+
+    async function getTab(tabId) {
+      try {
+        return deps.tabs.get ? await deps.tabs.get(tabId) : null;
+      } catch {
+        return null;
+      }
     }
 
     /** run/status: each queue tab's job and state, and the jobs whose tab was closed unsubmitted. */
@@ -230,10 +244,12 @@
         try {
           await deps.inject(tabId);
         } catch {
-          const now = (await tabs())[tabId];
-          if (!now || now.state !== "filling") return; // A later page of a form it already filled.
-          await setState(tabId, "failed");
-          await finish(await deps.applicantId(), entry.jobId, "failed");
+          await serial(async () => {
+            const now = (await tabs())[tabId];
+            if (!now || now.state !== "filling") return; // A later page of a form it already filled, or failed already.
+            await setState(tabId, "failed");
+            await finish(await deps.applicantId(), now.jobId, "failed");
+          });
         }
       }
     }

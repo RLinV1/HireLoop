@@ -320,12 +320,16 @@ try {
     const again = await app.evaluate(() => window.webApp.openNextApplication());
     assert.equal(again.opened, true, JSON.stringify(again));
     assert.equal(again.fill, "started");
-    const expected = [job(2), job(4), ...(reopenThree ? [job(3)] : []), job(7), job(8), job(9)];
-    assert.deepEqual([...again.jobIds].sort(), [...expected].sort());
+    // Three free tabs (2 and 4 are still open), filled from the queue in order;
+    // the page that won't load holds its tab until it fails.
+    const added = [...(reopenThree ? [job(3)] : []), job(7), job(8), job(9)].slice(0, 3);
+    assert.deepEqual([...again.jobIds].sort(), [job(2), job(4), ...added].sort());
     await until(() => finishes().some((f) => f.jobId === job(8) && f.outcome === "failed"), 30000, "the unreachable job to fail");
     const status = await app.evaluate(() => window.hl({ type: "run/status" }));
     assert.equal(status.jobs.find((t) => t.jobId === job(8)).state, "failed");
-    for (const n of [7, 9]) await until(() => lastFill(job(n)), 60000, `job ${n}'s fill state`);
+    for (const id of added.filter((id) => id !== job(8))) await until(() => lastFill(id), 60000, `${id}'s fill state`);
+    const more = await app.evaluate(() => window.webApp.openNextApplication());
+    if (!added.includes(job(9))) assert.ok(more.opened && more.jobIds.includes(job(9)), "the failed tab's place goes to the next job");
   });
 
   await check("a picked job whose tab was closed opens again", async () => {

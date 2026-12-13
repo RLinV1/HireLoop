@@ -13,7 +13,7 @@ const APPLICANT = "00000000-0000-4000-8000-000000000001";
 const job = (n) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
 
 /** A fake world: the server's queue, Chrome's tabs, and every call made. */
-function world({ queued = 3, signedIn = true, permitted = () => true, inject = async () => {} } = {}) {
+function world({ queued = 3, signedIn = true, permitted = () => true, inject = async () => {}, onCreate = () => {}, status = "loading" } = {}) {
   const calls = [];
   const queue = Array.from({ length: queued }, (_, i) => ({
     job: { id: job(i + 1), title: `Role ${i + 1}`, company: `Co ${i + 1}`, apply_url: `https://boards.example.test/jobs/${i + 1}` },
@@ -46,9 +46,14 @@ function world({ queued = 3, signedIn = true, permitted = () => true, inject = a
     inject,
     tabs: {
       create: async ({ url, active, windowId }) => {
-        const tab = { id: nextTab++, url, active, windowId };
+        const tab = { id: nextTab++, url, active, windowId, status };
         tabs.set(tab.id, tab);
+        await onCreate(tab.id);
         return tab;
+      },
+      get: async (id) => {
+        if (!tabs.has(id)) throw new Error("No tab");
+        return tabs.get(id);
       },
       update: async (id, props) => {
         if (!tabs.has(id)) throw new Error("No tab");
@@ -286,4 +291,38 @@ test("run/open from the web app reads the queue from the server and answers in t
   assert.equal(r.ok, true);
   // The fake worker has no refresh token, so it says signed out, and asks the server nothing.
   assert.deepEqual(JSON.parse(JSON.stringify(r.data)), { ok: true, opened: false, reason: "signed_out" });
+});
+
+test("a tab whose page loaded before the queue saved it is still filled", async () => {
+  // A fast page: Chrome says "complete" before run/open has saved the tab.
+  const injected = [];
+  let q;
+  const w = world({
+    queued: 2,
+    status: "complete",
+    inject: async (id) => injected.push(id),
+    onCreate: async (id) => q.loaded(id),
+  });
+  q = w.q;
+  await q.open();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(injected.sort(), [...w.tabs.keys()].sort(), "each tab filled once it is the queue's");
+});
+
+test("a tab that fails while run/open is still opening others stays failed", async () => {
+  let q;
+  const w = world({
+    queued: 3,
+    status: "complete",
+    inject: async () => {
+      throw new Error("error page");
+    },
+    onCreate: async () => {},
+  });
+  q = w.q;
+  await q.open();
+  await new Promise((r) => setTimeout(r, 20));
+  const status = await q.status();
+  assert.deepEqual(status.jobs.map((t) => t.state), ["failed", "failed", "failed"]);
+  assert.equal(w.calls.filter((c) => c.path.endsWith("/finish")).length, 3, "each failed once");
 });
