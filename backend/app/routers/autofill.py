@@ -45,8 +45,9 @@ GET  /autofill/me              ?page_url=&resume_kind=&resume_id=
                                routers/autofill_resumes.py).
                                Applicant accounts only (403 otherwise).
 POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
-                               one written question, from the bank's facts
-                               and the job page's text, for the student to
+                               one written question, from the facts of the
+                               resume the form gets (named, else the page's
+                               pick, as /me) and the job page's text, for the student to
                                review and edit. Nothing is saved but the
                                count: one `autofill` AI use, counted only when
                                the model answers in shape (429 at the cap,
@@ -108,7 +109,7 @@ from app.db import get_session
 from app.deps import get_current_account
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
-from app.queries.autofill import posting_for_page, resume_rows, upload_text
+from app.queries.autofill import upload_text
 from app.queries.autofill_answers import fetch_bank
 from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
@@ -128,15 +129,13 @@ from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
 from app.services import autofill as helper
-from app.services import letter_writer, local_models, tailor_run
+from app.services import letter_writer, local_models, picked_resume, tailor_run
 from app.services.ai_messages import AIMessages
-from app.services.bank import bank_response, load_bank
+from app.services.bank import bank_response
 from app.services.built_resumes import file_name as built_file_name
-from app.services.built_resumes import load_choices
 from app.services.identity import load_identity
 from app.services.models import get_large_llm, large_ready
 from app.services.resume_contact import Contact, read_contact
-from app.services.resume_contact import bank_for_resume as helper_bank
 from app.services.usage import Feature, count_use, uses_left
 
 logger = logging.getLogger(__name__)
@@ -290,13 +289,9 @@ async def get_me(
     profile = await session.get(Applicant_Profile, applicant_id)
     if profile is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
-    rows = await resume_rows(session, applicant_id)
-    picked = next((r for r in rows if r.kind == resume_kind and r.id == resume_id), None)
-    if picked is None:
-        job = await posting_for_page(session, applicant_id, page_url) if page_url else None
-        picked = helper.pick_resume(rows, job.id if job is not None else None)
+    picked = await picked_resume.pick(session, applicant_id, resume_kind, resume_id, page_url)
     view = ApplicantProfileResponse.model_validate(profile)
-    bank = await load_bank(session, applicant_id, local_to=[picked.id] if picked and picked.kind == "built" else ())
+    bank, shown = await picked_resume.bank_for(session, applicant_id, picked)
     resume, taken, from_resume = None, [], False
     if picked is not None:
         filename = picked.name if picked.kind == "uploaded" else built_file_name(picked.name, "pdf")
@@ -305,14 +300,6 @@ async def get_me(
             # A built resume's header prints the profile's own details, so only
             # an upload's header can differ from the profile.
             view, taken = _with_contact(view, read_contact(await upload_text(session, applicant_id, picked.id)))
-            shown = helper_bank(bank, "uploaded", picked.id)
-        else:
-            choices = await load_choices(session, picked.id)
-            shown = helper_bank(
-                bank, "built", picked.id,
-                {i: c.position for i, c in choices.entries.items() if c.shown},
-                {i: c.position for i, c in choices.skills.items() if c.shown},
-            )
         from_resume = shown is not bank
         bank = shown
     return HelperData(
@@ -358,7 +345,11 @@ async def draft(
     if left <= 0:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, AI.spent)
     profile = await session.get(Applicant_Profile, applicant_id)
-    facts = helper.facts_text(bank_response(await load_bank(session, applicant_id)), profile.headline if profile else None)
+    # The resume the form gets (the one picked in the extension, else the
+    # page's pick), so the answer uses what the attached resume says.
+    picked = await picked_resume.pick(session, applicant_id, body.resume_kind, body.resume_id, body.page_url)
+    _, shown = await picked_resume.bank_for(session, applicant_id, picked)
+    facts = helper.facts_text(bank_response(shown), profile.headline if profile else None)
     messages = helper.draft_prompt(
         body.question, facts, body.page_text, company=body.company, title=body.title, max_words=body.max_words
     )

@@ -326,3 +326,51 @@ async def test_claudes_cover_letter_also_lands_in_the_library(running, applicant
     assert library["Second try."]["id"] == pending["id"]
     assert (library["Second try."]["status"], library["Second try."]["source"]) == ("ready", "claude")
     assert (library["For Initech."]["company"], library["For Initech."]["title"]) == ("Initech", "Backend Intern")
+
+
+async def _upload_with_entry(database, applicant_id: uuid.UUID, organization: str) -> str:
+    """An uploaded resume with one bank entry of its own (an upload's entries
+    are what its reading found)."""
+    from sqlalchemy import text
+
+    async with database() as session:
+        upload = await session.scalar(
+            text("INSERT INTO resumes (applicant_id, original_filename, storage_path, raw_text)"
+                 " VALUES (:a, :n, :p, '') RETURNING id"),
+            {"a": applicant_id, "n": f"{organization}.pdf", "p": f"{applicant_id}/{organization}.pdf"},
+        )
+        await session.execute(
+            text("INSERT INTO bank_entries (applicant_id, resume_id, section, title, organization)"
+                 " VALUES (:a, :r, 'experience', 'Engineer', :o)"),
+            {"a": applicant_id, "r": upload, "o": organization},
+        )
+        await session.commit()
+    return str(upload)
+
+
+async def test_a_form_sent_with_a_resume_gives_claude_that_resume_s_experience(running, applicant, database):
+    picked = await _upload_with_entry(database, applicant, "Globex")
+    await _upload_with_entry(database, applicant, "Initrode")
+    token = await _token(applicant)
+    with_resume = await _ask(applicant, resume_kind="uploaded", resume_id=picked)
+    without = await _ask(applicant)
+
+    forms = {f["request_id"]: f for f in (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"]}
+
+    resume = forms[with_resume]["resume"]
+    assert resume["name"] == "Globex.pdf"
+    assert "Globex" in resume["experience"] and "Initrode" not in resume["experience"]
+    assert forms[without]["resume"] is None
+
+
+async def test_another_applicants_resume_is_never_kept_on_a_form(running, applicant, database):
+    async with database() as session:
+        other = await _seed_applicant(session)
+    theirs = await _upload_with_entry(database, other, "Hooli")
+    token = await _token(applicant)
+    request_id = await _ask(applicant, resume_kind="uploaded", resume_id=theirs)
+
+    forms = (await _tool(token, "get_pending_questions"))["structuredContent"]["forms"]
+
+    assert [f["request_id"] for f in forms] == [request_id]
+    assert forms[0]["resume"] is None

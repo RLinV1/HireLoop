@@ -252,3 +252,27 @@ async def test_another_applicants_resume_is_never_used_for_the_fill(student):
 
     assert body["resume"]["id"] == student.built_id
     assert body["profile"]["full_name"] == "Sam Seeker"
+
+
+async def test_a_draft_is_written_from_the_resume_the_form_gets(student):
+    import json
+
+    from workit_scout.testing import ScriptedLLM
+
+    upload = await _upload_with_entry(student.database, student.applicant_id)
+    reply = json.dumps({"answer": "I built things.", "missing": []})
+    fake = ScriptedLLM([reply])
+    fake_models.use(fake)
+
+    picked_upload = await student.post("/autofill/draft", json={
+        "question": "Why are you a good fit?", "resume_kind": "uploaded", "resume_id": upload})
+    picked_built = await student.post("/autofill/draft", json={
+        "question": "Why are you a good fit?", "resume_kind": "built", "resume_id": student.built_id})
+    # Nothing named: the form's own pick, the starred upload.
+    starred = await student.post("/autofill/draft", json={"question": "Why are you a good fit?"})
+
+    assert picked_upload.status_code == picked_built.status_code == starred.status_code == 200
+    sent = ["\n".join(m["content"] for m in prompt) for prompt in fake.prompts]
+    assert "Globex" in sent[0] and "Acme" not in sent[0]
+    assert "Acme" in sent[1] and "Globex" not in sent[1]
+    assert "Globex" in sent[2] and "Acme" not in sent[2]

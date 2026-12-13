@@ -121,9 +121,9 @@ class HelperData(BaseModel):
 
 
 class DraftRequest(BaseModel):
-    """POST /autofill/draft: a written question on a form, and the job page's
-    text for context. The page's text is data for the model, never
-    instructions."""
+    """POST /autofill/draft: a written question on a form, the job page's
+    text for context, and the resume to write from. The page's text is data
+    for the model, never instructions."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -132,6 +132,12 @@ class DraftRequest(BaseModel):
     company: Line | None = None
     title: Line | None = None
     max_words: int = Field(default=150, ge=20, le=500)
+    # The resume the answer is written from: the one the form gets, picked
+    # in the extension (docs/extension-resume.md). A resume that isn't this
+    # applicant's, or none named, means the page's pick (`page_url`).
+    page_url: str | None = Field(default=None, max_length=2000)
+    resume_kind: Literal["uploaded", "built"] | None = None
+    resume_id: uuid.UUID | None = None
 
 
 class DraftReading(BaseModel):
