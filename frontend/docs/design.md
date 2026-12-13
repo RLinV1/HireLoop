@@ -28,13 +28,13 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 
   | Token | On white | Allowed for |
   | --- | --- | --- |
-  | `ink` #121a28 | 17.4:1 | Any text: headings, values. |
+  | `ink` #0e1320 | 18.5:1 | Any text: headings, values. |
   | `ink-muted` #3b3e46 | 10.7:1 | Any text: body copy, labels. |
   | `ink-meta` #465266 | 7.9:1 | Secondary lines, placeholders, icons that inform. |
   | `ink-faint` #8893a4 | 3.1:1 | No text. Marks on white only (a dash, a dot). |
   | `ink-subtle` #94969d | 2.95:1 | No text. A glyph that cannot be used now. |
 
-  `brand` (6.26:1) and `brand-ink` (7.99:1) may carry text. White goes on `positive-ink`, never on `positive` (2.80:1). Words and glyphs on the Scout amber are `ink`, never white.
+  `brand` (6.39:1) and `brand-ink` (6.9:1 on `brand-tint`) may carry text. White goes on `positive-ink`, never on `positive` (2.80:1). Words and glyphs on the Scout amber are `ink`, never white.
 - **Field edges, rings and chart marks hold 3:1.** A field's edge and any edge that alone marks a state use `border-control` (#929292). A field keeps its white fill and never sits on a `bg-well` fill. A card's outer edge is `border-surface` and a rule inside a card is `border` or `border-subtle`. Those are decoration and never mark a control.
 - **A prose block stops at about 68 characters a line** (`--measure-prose`, 68ch). A single-column form stops at `--measure-form` (48rem). Put the `ch` cap on the element whose font size is the text's. Tables and lists of short rows have no measure.
 - **Line height comes from the token.** A call site sets no `leading-*` on token text. A block of three or more lines may use `leading-5` on `text-note` or `leading-6` on `text-body`.
@@ -107,8 +107,9 @@ The seeker shell is flat: a section panel (the rail) flush with the window's lef
 
 ## Brand and icons
 
-- The logo is `shared-ui/logo.tsx` (re-exported as `components/logo.tsx`): a loop arrow around a check, beside "hireloop" in Figtree Bold outlines. The app icon is `public/hireloop-icon.svg`; `npm run favicon` rasterises it into `src/app/favicon.ico` and `../extension/icons/*.png`. Change the mark in `logo.tsx`, `hireloop-icon.svg` and `hireloop-logo.svg` together, then rerun `npm run favicon`.
-- **Icons are Phosphor's**, from `@phosphor-icons/react/ssr`. Never import the main entry and never add `lucide-react`. The weights the app draws are listed in `components/icon-weights.ts`. A new weight goes in that list first.
+- The logo is `shared-ui/logo.tsx` (re-exported as `components/logo.tsx`): the Orbit mark since 2026-12-13, an open white ring on a `brand` tile with a `mint` dot riding its gap (the application going round the loop), beside "hireloop" in Figtree Bold outlines. It replaced a loop arrow around a check. The app icon is `public/hireloop-icon.svg`; `npm run favicon` rasterises it into `src/app/favicon.ico` and `../extension/icons/*.png`. Change the mark in `logo.tsx`, `hireloop-icon.svg` and `hireloop-logo.svg` together, then rerun `npm run favicon`.
+- **The app's own line icons** are in `shared-ui/glyphs.tsx` (2026-12-13): one family on a 24px grid with a 1.75 stroke in `currentColor` and one accent stroke in `--glyph-accent` (default `brand`). The rail's sections, the landing page's loop and its sections use them. Add a glyph there, in the same grid and stroke, before reaching for a Phosphor icon for a section or product.
+- **Other icons are Phosphor's**, from `@phosphor-icons/react/ssr`. Never import the main entry and never add `lucide-react`. The weights the app draws are listed in `components/icon-weights.ts`. A new weight goes in that list first.
 - **One mark for Scout and AI:** `SparkleIcon`. Custom glyphs live in `custom-icons.tsx`.
 - **The icon colour rule:** a glyph beside a heading or label only informs, so it is `ink-meta`. It is `brand` only when it acts or is on. Experiences' group marks follow the same rule.
 
@@ -116,12 +117,12 @@ The seeker shell is flat: a section panel (the rail) flush with the window's lef
 
 Colour carries meaning, so each hue has one job.
 
-- **Brand indigo** (`brand` #4f46e5, hover #4338ca, active #3730a3; violet #6d3fd8 until 2026-12-12): primary fill, links, "is on", focus ring. Small brand text is `text-brand-ink`. `brand-tint` (#e8edff) fills chips, skill pills, avatars and a picked option. The rail uses `rail*` tints.
+- **Brand indigo** (`brand` #4b3df5, hover #3a2de0, active #2f23bf since the Orbit revamp, 2026-12-13; #4f46e5 until then, violet #6d3fd8 until 2026-12-12): primary fill, links, "is on", focus ring. Small brand text is `text-brand-ink` (#3a2de0). `brand-tint` (#efedff) fills chips, skill pills, avatars and a picked option. The rail uses `rail*` tints. **Mint** (`mint` #7ef0c4) is the logo's dot and a "done for you" mark on ink or brand; never under a word.
 - **Stages** have one colour and one icon each (`(seeker)/stage-colors.ts`): Saved grey, Applied indigo, Interviewing amber, Offer green, Rejected red. Home, the Tracker, the Calendar and every status filter read the same map. A stage in a dropdown, an All Filters chip or a group heading leads with its glyph in the stage colour. **The glyph carries the colour and the label stays ink**: amber or green words at 13px fail 4.5:1. A dated event wears the stage of its kind (`KIND_STAGE`). A closed posting is ink, never red: red is Rejected and failed fills.
 - **A kind is not a status, so it takes no colour.** A resume's type (Uploaded, Generated, Tailored) is a grey glyph and a word. Coloured, it would borrow a stage's hue and say something that did not happen.
 - **A match score is red, orange, yellow or green** in four bands: Weak (under 40) red, Fair (40 to 64) orange, Good (65 to 79) yellow, Excellent (80 and up) green. The yellow is dark (`#b98600`) so it holds 3:1 on white. The `--color-match-*` tokens are read only through `matchColor()` in `lib/match.ts`. They paint strokes and bars, never text. Every band keeps its colour, Weak included. Where a filter or a heading names a band, its glyph is the badge's ring filled to the band's middle (`MATCH_BAND_GLYPH`). A new score display takes `matchColor()`, and a new stage display takes the stage map, never the other's.
 - **One score display per context:** a posting's tile (ring over tier and reasons), the compact card's 48px tile, and a ring pill in a table row. A page shows a job's score once.
-- **Positive** (`positive` #17b076 for strokes and fills, `positive-ink` #107a52 for text and filled-button fills): offers, done, ready. **Warning** (`warning` #8a5a00 for text, `warning-fill` #f2a516): still needed, caution. **Danger** (`danger` #c02a3d): rejected, destructive, errors. **Advanced** (`advanced` #0369a1, a sky blue kept clear of the indigo brand): advanced options.
+- **Positive** (`positive` #14c08a for strokes and fills, `positive-ink` #107a52 for text and filled-button fills): offers, done, ready. **Warning** (`warning` #8a5a00 for text, `warning-fill` #f2a516): still needed, caution. **Danger** (`danger` #c02a3d): rejected, destructive, errors. **Advanced** (`advanced` #0369a1, a sky blue kept clear of the indigo brand): advanced options.
 - **Scout amber** marks the assistant. **`updates` pink** is for inherited marketing pages only and shares nothing with the match ramp.
 - **Step chips** (onboarding intake) say what became of each section with a corner badge: a check on `--color-step-done` green, a dash on `ink-faint` for a skip, on a white chip with a `--color-step-outline` edge (dashed when skipped). Brand marks where the walk is and never stands for a state. Their colours are measured on the stage card's light indigo.
 

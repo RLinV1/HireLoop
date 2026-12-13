@@ -12,14 +12,12 @@ import { getStarted, hero, homeDescription, site, testimonial } from "./data";
 import { DraftLines } from "./draft-lines";
 import { GrowIn } from "./grow-in";
 import { CONTAINER, PANEL, PANEL_INSET, studioGround, TYPE } from "./layout-parts";
-import { HeroCity } from "./hero-city";
 import { LogoStrip } from "./logo-strip";
-import { Problems } from "./problems";
-import { ProductSections } from "./product-sections";
+import { ExtensionSection, FourStops, ProblemSection, SelfHostSection } from "./loop-sections";
 import { SessionSwap } from "./session-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
 import { Testimonial } from "./testimonial";
-import { WhyExists } from "./why-exists";
+import { TheLoop } from "./the-loop";
 
 /** The home page's link preview has room for the whole tagline. */
 const shareTitle = `${site.name}: ${site.tagline}`;
@@ -38,50 +36,30 @@ export const metadata: Metadata = {
 };
 
 /**
- * The page at /, redesigned in KAN-923 after Calendly's home page
- * (frontend/docs/home-page-review.md) and being redrawn section by section
- * since (frontend/docs/home-page-makeover-brief.md says what was tried):
- * the hero says what HireLoop is, then each section leads into the next:
- * proof the jobs are real (the logo strip), where applications get lost
- * (the problems), why HireLoop exists over the whole pipeline as four cells
- * of the drafting grid, each product in depth, and get started
- * (closing-cta.tsx), which runs into the footer. The FAQ went on 2026-11-19 (the
- * user's call); its questions are on the Help Center's page. Every
- * animation sits in a `StudioBox`; only the product sections pin. The
- * scenes this replaced (the city hero, the bridge, the pinned tour, the 3D
- * pipeline, the applications route) and three the user took out on
- * 2026-11-19 (the statement and the journey, archived; the closing call
- * to action, deleted) are off the page; the archived ones' files stay. Every call to
- * action leads into the app's own sign-up, log-in or OAuth flow.
+ * The page at /, rebuilt in the Orbit revamp (2026-12-13, the user's pick
+ * of the mockups; docs/sessions/2026-12-13-brand-revamp.md) on the same
+ * drafting grid, paper white and colour blends: the hero says what HireLoop
+ * is over its figure, the loop (the-loop.tsx), where one application goes
+ * round the four products; then where the jobs come from (the logo strip),
+ * the problem against the loop, the four stops (each a link to its feature
+ * page), the Chrome extension, self-hosting, and get started (closing-cta.tsx),
+ * which runs into the footer. The sections this replaced (the city hero,
+ * the problems, That's why HireLoop exists, the product sections) are off
+ * the page and their files stay, as every earlier scene's did. Every call
+ * to action leads into the app's own sign-up, log-in or OAuth flow.
  */
 export default function LandingPage() {
   return (
     <main id="main" className="flex-1">
-      {/* Hero (redrawn 2026-11-21; its pipeline moved down on 2026-11-23):
-          the first screen, on the page's own white ground, in the drafting
-          grid's frame, the page's first, so its side lines start the rail
-          every section below continues. The headline, its line and the
-          sign-up pair are centred. The frame hangs from the header: its top
-          edge is the header's foot line (header.tsx draws it), so the
-          section has no padding above. It is as tall as its words for now:
-          the four pipeline cells under them moved to That's why HireLoop
-          exists, beside the product sections they link to (the team's
-          call), and the hero waits for a visual of its own. */}
-      <section
-        data-hero-panel
-        className="@container relative flex flex-col pb-10 lg:min-h-[max(45rem,min(calc(100svh-4.75rem),54rem))]"
-      >
-        {/* The city (hero-city.tsx), clipped at the frame's foot line, 1rem
-            above the section's foot, so that line is its ground and the
-            buildings rise from behind it. A clip of its own: on the
-            section it would cut the rails, which run on below. It is drawn
-            over the frame's lines (z-1; the lines have no z-index) and
-            under the text (z-2): the two side lines run down from the
-            header in the open sky and pass behind the buildings, as a
-            sheet's guide lines pass behind a model standing on it. */}
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 bottom-4 z-[1] overflow-hidden">
-          <HeroCity />
-        </div>
+      {/* Hero (redrawn 2026-11-21; its figure since the Orbit revamp,
+          2026-12-13): the first screen, on the page's own white ground, in
+          the drafting grid's frame, the page's first, so its side lines
+          start the rail every section below continues. The headline, its
+          line and the sign-up pair are centred, and the loop runs under
+          them. The frame hangs from the header: its top edge is the
+          header's foot line (header.tsx draws it), so the section has no
+          padding above. */}
+      <section data-hero-panel className="@container relative flex flex-col pb-10 sm:pb-16">
         <div className={cn(CONTAINER, "flex flex-1 flex-col")}>
           <div className="relative flex flex-1 flex-col">
             <DraftLines gap="1.5rem" first />
@@ -92,12 +70,8 @@ export default function LandingPage() {
                   stays inside the rails and its own box. At 72px in a box
                   held to 64rem it ran 86px past the box's right edge on a
                   wide screen: off centre, and its last words cut off until
-                  the entrance ended (the user's catch, 2026-11-23). The city's height
-                  caps are set for it (city-model.ts, `step`). The
-                  text is marked for the city's job cards, which keep clear
-                  of it (`data-hero-text`, `data-hero-box`: hero-city.tsx). */}
+                  the entrance ended (the user's catch, 2026-11-23). */}
               <h1
-                data-hero-text
                 className={cn(
                   TYPE.display,
                   "hero-reveal text-ink lg:text-[clamp(3rem,4.6vw,4.25rem)] lg:whitespace-nowrap",
@@ -107,7 +81,6 @@ export default function LandingPage() {
                 {hero.title}
               </h1>
               <p
-                data-hero-text
                 className={cn(TYPE.lead, "hero-reveal text-ink-muted mx-auto mt-5 max-w-2xl")}
                 style={{ "--rd": ".3s" } as CSSProperties}
               >
@@ -123,7 +96,6 @@ export default function LandingPage() {
                   build. The row wraps, so a third button needs no other
                   change. */}
               <div
-                data-hero-box
                 className="hero-reveal mt-7 flex w-full flex-col flex-wrap items-center justify-center gap-3 sm:flex-row"
                 style={{ "--rd": ".4s" } as CSSProperties}
               >
@@ -156,13 +128,15 @@ export default function LandingPage() {
                 />
               </div>
             </div>
-            {/* The city's room under the text: it is scaled to the panel's
-                width below lg (70% of it on a phone's larger build, 40% from
-                sm), and from lg up the section's own height leaves it. */}
+            {/* The figure under the words: the loop (the-loop.tsx), the
+                hero's own visual since the Orbit revamp. It comes in after
+                the buttons. */}
             <div
-              aria-hidden="true"
-              className="h-[70cqw] shrink-0 sm:h-[40cqw] lg:h-auto lg:flex-1"
-            />
+              className="hero-reveal relative z-[2] mt-12 sm:mt-14"
+              style={{ "--rd": ".55s" } as CSSProperties}
+            >
+              <TheLoop />
+            </div>
           </div>
         </div>
       </section>
@@ -172,22 +146,12 @@ export default function LandingPage() {
           said it again and went (the team's call, 2026-11-23). */}
       <LogoStrip />
 
-      {/* Applying as it is, before how HireLoop works: problems.tsx. It
-          follows the logo strip straight on: What is HireLoop stood between
-          them and said the hero's line again, so its line became the hero's
-          headline (the team's call, 2026-11-23). */}
-      <Problems />
-
-      {/* The turn from the problems to the product: the four pipeline cells,
-          each a link to its product section just below (why-exists.tsx). */}
-      <WhyExists />
-
-      {/* Each product in depth, from its feature page: product-sections.tsx.
-          A section of four product tiles under "One app for every step of
-          applying" stood before these until 2026-11-21: the hero now shows
-          the four products and links each to its section, so the tiles
-          said it twice (the user's call). */}
-      <ProductSections />
+      {/* The Orbit revamp's sections (loop-sections.tsx): the problem
+          against the loop, the four stops, the extension, self-hosting. */}
+      <ProblemSection />
+      <FourStops />
+      <ExtensionSection />
+      <SelfHostSection />
 
       {/* Get started, the page's last word before the footer
           (closing-cta.tsx), on HireLoop's violet blend at half a box's

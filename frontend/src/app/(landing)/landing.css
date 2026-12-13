@@ -271,8 +271,10 @@ html:has(.landing) {
  * utility on the element wins.
  */
 @layer components {
+  /* Ink since the Orbit revamp (2026-12-13): the page's one main action
+     reads as ink on paper, and indigo is left to the brand's own marks. */
   .primary-btn {
-    background: var(--color-brand);
+    background: var(--color-ink);
     color: white;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.16),
@@ -282,7 +284,7 @@ html:has(.landing) {
       transform 150ms ease;
   }
   .primary-btn:hover {
-    background: var(--color-landing-brand-700);
+    background: #262d3d;
   }
   .primary-btn:active {
     transform: scale(0.98);

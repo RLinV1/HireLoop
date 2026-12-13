@@ -428,7 +428,7 @@ async function trackApplied(job) {
 
 function badge(tabId, text, title) {
   chrome.action.setBadgeText({ tabId, text }).catch(() => {});
-  chrome.action.setBadgeBackgroundColor({ tabId, color: text === "!" ? "#b42318" : "#4f46e5" }).catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: text === "!" ? "#b42318" : "#4b3df5" }).catch(() => {});
   chrome.action.setTitle({ tabId, title }).catch(() => {});
 }
 
