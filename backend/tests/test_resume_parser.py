@@ -7,9 +7,8 @@ stored.
 When a new layout breaks parsing: extract its text, add it as a fixture, write
 down what it *should* parse to here, then fix the parser until every case passes.
 """
-from pathlib import Path
-
 from datetime import date
+from pathlib import Path
 
 import pytest
 

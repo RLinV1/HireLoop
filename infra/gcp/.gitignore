@@ -1,0 +1,13 @@
+# Terraform working files and state. State lives in Cloud Storage
+# (backend.tf); the bootstrap/ state is local and stays on your machine.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Your settings. Only the .example files are committed.
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+backend.hcl
