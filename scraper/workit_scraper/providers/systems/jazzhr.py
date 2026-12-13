@@ -48,12 +48,16 @@ def jazzhr(token: str, company: str) -> list[Job]:
     text = fetch._get_text(listing_url("jazzhr", token))
     jobs: dict[str, Job] = {}
     # Walk the page: each job link is followed by a <ul> with the location.
-    for match in _JAZZHR_JOB.finditer(text):
+    links = list(_JAZZHR_JOB.finditer(text))
+    for at, match in enumerate(links):
         url, job_id = match.groups()
         if job_id in jobs:
             continue
-        # The location <ul> sits after this link, within ~200 chars.
-        after = text[match.end() : match.end() + 500]
+        # The location <ul> sits after this link, within ~200 chars, and never past
+        # the next posting's link: a posting with no location would take the next
+        # one's.
+        end = next((n.start() for n in links[at + 1 :] if n[2] != job_id), len(text))
+        after = text[match.end() : min(match.end() + 500, end)]
         loc_match = _LOCATION.search(after)
         location = html.unescape(loc_match[1]).strip() if loc_match else None
         # Title is in the <a> tag's text: search from after the matched href

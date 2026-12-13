@@ -47,6 +47,17 @@ class TestJazzHR:
         second = jobs[1]
         assert second.location == "Remote"
 
+    def test_a_posting_with_no_location_does_not_take_the_next_ones(self, monkeypatch) -> None:
+        # The location was searched for in a fixed window after the link, which ran
+        # into the next posting's <ul>.
+        html = fixture_text("jazzhr-list.html").replace(
+            "<ul>\n        <li>New York, NY</li>\n      </ul>", "", 1
+        )
+        assert "New York, NY" not in html
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
+        jobs = providers.jazzhr("examplecorp", "Example Corp")
+        assert [job.location for job in jobs] == [None, "Remote", "San Francisco, CA"]
+
     def test_empty_board_returns_no_jobs(self, monkeypatch) -> None:
         monkeypatch.setattr(
             providers.fetch,

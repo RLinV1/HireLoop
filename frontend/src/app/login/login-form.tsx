@@ -7,6 +7,7 @@ import { AuthSubmit } from "@/components/auth-submit";
 import { Turnstile } from "@/components/turnstile";
 import { TextField } from "@/components/ui/text-field";
 import { TextLink } from "@/components/ui/text-link";
+import { clearJobSession } from "@/app/(seeker)/jobs/session-store";
 import { clearLocalDrafts } from "@/lib/local-drafts";
 
 import { signIn, type LoginState } from "./actions";
@@ -20,8 +21,12 @@ const INITIAL_STATE: LoginState = { error: null, email: "" };
  */
 export function LoginForm({ formId, next }: { formId: string; next?: string }) {
   const [state, formAction, pending] = useActionState(signIn, INITIAL_STATE);
-  // Sign-out and an expired session both land here: no draft outlives them.
-  useEffect(clearLocalDrafts, []);
+  // Sign-out and an expired session both land here: no draft, and none of
+  // the Jobs page's session stores, outlives them.
+  useEffect(() => {
+    clearLocalDrafts();
+    clearJobSession();
+  }, []);
 
   // The error never says which field was wrong (see actions.ts), so it marks
   // both and both point at it.

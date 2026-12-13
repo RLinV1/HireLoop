@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { API_UNREACHABLE, reach } from "@/lib/api-answer";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 
 // firstName/lastName/email round-trip the submitted values back
@@ -72,33 +73,41 @@ export async function createAccount(
   const password = fieldValue(formData, "password");
   const captchaToken = fieldValue(formData, "cf-turnstile-response") || null;
 
-  // create the user in backend with supabase
-  const response = await apiFetch("/auth/signup", {
-    method: "POST",
-    body: JSON.stringify({
-      accountType,
-      name,
-      captchaToken,
-      // The parts too (KAN-326), so the API stores the name as typed
-      // rather than splitting `name` again.
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      email,
-      password,
+  // create the user in backend with supabase. An API that is down makes
+  // fetch throw: that is a message on the form, which keeps what was typed,
+  // never a thrown action (lib/api-answer.ts).
+  const response = await reach(() =>
+    apiFetch("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify({
+        accountType,
+        name,
+        captchaToken,
+        // The parts too (KAN-326), so the API stores the name as typed
+        // rather than splitting `name` again.
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email,
+        password,
 
-      // fields for company sign up
-      ...(accountType === "company" && {
-        company: {
-          name: companyName.trim(),
-          websiteUrl: websiteUrl.trim() || null,
-          contactEmail: contactEmail.trim(),
-          contactPhone: contactPhone.trim() || null,
-          sizeRange: companySize,
-        },
+        // fields for company sign up
+        ...(accountType === "company" && {
+          company: {
+            name: companyName.trim(),
+            websiteUrl: websiteUrl.trim() || null,
+            contactEmail: contactEmail.trim(),
+            contactPhone: contactPhone.trim() || null,
+            sizeRange: companySize,
+          },
+        }),
       }),
     }),
-  });
+  );
 
+  if (response instanceof Error) {
+    console.error("[signup] /auth/signup unreachable", response.message);
+    return { error: API_UNREACHABLE, ...echo };
+  }
   if (!response.ok) {
     return { error: await extractErrorMessage(response), ...echo };
   }

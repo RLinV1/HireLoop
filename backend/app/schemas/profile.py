@@ -126,6 +126,15 @@ class ApplicantProfileUpdate(BaseModel):
     def _web_link(cls, value: str | None) -> str | None:
         return web_link(value)
 
+    @field_validator("job_alerts_enabled")
+    @classmethod
+    def _alerts_on_or_off(cls, value: bool | None) -> bool | None:
+        # Left out means "no change"; an explicit null would reach the NOT NULL
+        # column and come back as a 500 instead of a 422.
+        if value is None:
+            raise ValueError("job_alerts_enabled must be true or false")
+        return value
+
 
 class HeaderOffer(BaseModel):
     """A value the header has that differs from the profile's: the note's

@@ -2,8 +2,10 @@
 
 import { redirect } from "next/navigation";
 
-import { apiFetch, extractErrorMessage, homePath, type AuthenticatedAccount } from "@/lib/auth";
+import { readAnswer, signInAccount } from "@/lib/api-answer";
+import { apiFetch, homePath, type AuthenticatedAccount } from "@/lib/auth";
 import { signInNext } from "@/lib/sign-in-next";
+import { signOutHere } from "@/lib/sign-out-here";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY;
@@ -67,21 +69,21 @@ export async function signIn(_prevState: LoginState, formData: FormData): Promis
     return { error: message, email: emailValue };
   }
 
-  // get user information
-  const response = await apiFetch("/auth/me", { method: "GET" }, data.session.access_token);
-  const account: AuthenticatedAccount | null = response.ok ? await response.json() : null;
+  // get user information. Supabase has set the session cookie by now, so
+  // every way this can fail signs it out again: the wrong account type, a
+  // refusal, and an API that gave no answer (down, past the 10 s read
+  // limit, or a body that isn't JSON), which used to throw out of the
+  // action and leave the student half signed in (lib/api-answer.ts).
+  const answer = await readAnswer<AuthenticatedAccount>(() =>
+    apiFetch("/auth/me", { method: "GET" }, data.session.access_token),
+  );
+  const result = signInAccount(answer, formData.get("accountType"), INVALID_CREDENTIALS);
 
-  if (account?.account_type !== formData.get("accountType")) {
-    // user is logged into the wrong type with supabase already auth
-    // remove current browser token to sign them out
-    await supabase.auth.signOut({ scope: "local" });
-    // display error message
-    const message =
-      account || response.status === 401
-        ? INVALID_CREDENTIALS
-        : await extractErrorMessage(response);
-    return { error: message, email: emailValue };
+  if ("error" in result) {
+    if (answer.kind === "unreachable") console.error("[login] /auth/me unreachable", answer.detail);
+    await signOutHere(supabase, "login");
+    return { error: result.error, email: emailValue };
   }
 
-  redirect(signInNext(formData.get("next")) ?? homePath(account));
+  redirect(signInNext(formData.get("next")) ?? homePath(result.account));
 }

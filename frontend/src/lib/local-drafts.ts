@@ -13,6 +13,11 @@
  * same way in sessionStorage instead, under the same prefix: it matters only
  * in this tab, and `clearLocalDrafts` clears it too.
  *
+ * The Jobs page's lists and stages are kept in sessionStorage under their
+ * own keys, and leave by `clearJobSession`
+ * (app/(seeker)/jobs/session-store.ts), which every caller of
+ * `clearLocalDrafts` calls beside it.
+ *
  * Storage can be missing or refuse (private windows, blocked site data), so
  * every call here swallows its error; the page then works without it.
  */

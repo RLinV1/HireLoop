@@ -185,6 +185,13 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   out the static marketing pages, so they prerender. **A new marketing page
   adds its name to the matcher's lookahead.** Every session-reading path,
   `/go-home` and `/api/session` must stay matched.
+- **An auth action never lets an API call throw** (`lib/api-answer.ts`:
+  `reach`, `readAnswer`). fetch rejects when the API is down or past the
+  10 s read limit, and `response.json()` rejects on a body that is not JSON.
+  Uncaught in a server action, the form showed Next's generic error, and a
+  password sign-in that had already set the session stayed half signed in
+  (2026-12-12). A failure after Supabase set the session signs it out with
+  `signOutHere` (`lib/sign-out-here.ts`), as `lib/oauth-finish.ts` does.
 - **`/login` and `/signup` send a signed-in visitor home**
   (`redirectIfSignedIn` in `lib/session.ts`). Every sign-in path picks its
   destination with `homePath` (`lib/auth.ts`).
@@ -274,6 +281,14 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **My Profile's cache lives in the seeker layout** (`profile-cache.tsx`),
   never in a module variable. A module variable would show one account's
   profile to the next person in that browser tab after sign-out.
+- **The Jobs page's session stores leave at sign-out.** Each
+  `sessionStore` (`(seeker)/jobs/session-store.ts`) keeps one account's list,
+  match scores and stages in a module variable and in sessionStorage, and
+  both outlive Sign Out in the same tab. `clearJobSession()` drops them all,
+  called beside `clearLocalDrafts()` at Sign Out (the account menu and
+  Settings), Delete Account and the login page's mount. A new store adds its
+  key to `JOB_SESSION_KEYS`; `sessionStore` takes no other. Until 2026-12-12
+  the next account in that tab saw the last one's scores and stages.
 
 ## Conventions
 
