@@ -109,3 +109,57 @@ async def test_logos_off_reads_no_website(database, monkeypatch):
     monkeypatch.setattr(company_logos, "fetch_icon", fetch)
 
     assert (await _get("/company-logos/acme.com")).status_code == 404
+
+
+@pytest.fixture(autouse=True)
+def _no_retry_window():
+    company_logos._retry_after.clear()
+    yield
+    company_logos._retry_after.clear()
+
+
+def _unreachable(reads):
+    def fetch(domain):
+        reads.append(domain)
+        raise company_logos.Unreachable("ConnectTimeout reading acme.com")
+    return fetch
+
+
+async def test_a_site_not_reached_is_no_miss_and_is_asked_again_later(database, monkeypatch):
+    """A slow first load used to store a week-long miss: the card kept its
+    initials although the site has an icon."""
+    await _seed(database, "acme.com")
+    reads = []
+    monkeypatch.setattr(company_logos, "fetch_icon", _unreachable(reads))
+
+    first = await _get("/company-logos/acme.com")
+    again = await _get("/company-logos/acme.com")
+
+    assert first.status_code == again.status_code == 404
+    assert first.headers["cache-control"] == "no-store"
+    assert reads == ["acme.com"]  # not hammered inside the retry window
+    async with database() as session:
+        stored = await session.scalar(text("SELECT count(*) FROM company_logos WHERE domain = 'acme.com'"))
+    assert stored == 0
+
+    company_logos._retry_after.clear()  # the window has passed
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
+    later = await _get("/company-logos/acme.com")
+    assert later.status_code == 200 and later.content == PNG
+
+
+async def test_a_site_not_reached_keeps_its_old_icon(database, monkeypatch):
+    await _seed(database, "acme.com")
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_logos (domain, content, content_type, fetched_at)"
+                " VALUES ('acme.com', :png, 'image/png', now() - interval '60 days')"
+            ),
+            {"png": PNG},
+        )
+        await session.commit()
+    monkeypatch.setattr(company_logos, "fetch_icon", _unreachable([]))
+
+    answer = await _get("/company-logos/acme.com")
+    assert answer.status_code == 200 and answer.content == PNG

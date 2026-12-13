@@ -383,7 +383,12 @@ to the board's jobs, older ones too. Only an uploaded image is stored as
 its website's icon from `GET /company-logos/{domain}`
 (`services/company_logos.py`, table `company_logos`): read once from the
 company's own site, re-read after 30 days (7 for a miss), only for a domain a
-posting names, only from public addresses, images checked by their bytes.
+posting names, only from public addresses (each request sent to the address
+checked, against DNS rebinding), images checked by their bytes. **A site not
+reached is not a miss**: a timeout, network error, 5xx or unreadable
+robots.txt raises `Unreachable`, stores nothing, answers 404 `no-store`, and is
+tried again after `RETRY_S` (15 minutes). Storing those as misses kept cards on
+initials for a week after one slow first load (2026-12-12).
 Before this the Jobs page had no logos at all: the worker wrote `logo_url` and
 `company_domain` as None, and the inherited fallbacks were Brandfetch (needs a
 client ID) and Google.
