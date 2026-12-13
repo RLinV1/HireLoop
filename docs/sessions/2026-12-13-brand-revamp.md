@@ -12,8 +12,9 @@
 - Colours (`shared-ui/tokens.css`): brand #4b3df5, ink #0e1320, new tints, new
   `mint` #7ef0c4, positive #14c08a. `frontend/docs/design.md` has the values.
 - A line icon family, `shared-ui/glyphs.tsx`, now draws the rail's sections.
-- The extension popup and panel take the new colours (CSS and two colour
-  constants only).
+- The extension's in-page panel and toolbar badge take the new indigo (two
+  colour constants). The popup keeps its old colours: the owner asked for
+  them back after seeing the restyle.
 - The landing page: The Loop (`(landing)/the-loop.tsx`) is the hero's figure,
   and `(landing)/loop-sections.tsx` holds the problem, four stops, extension
   and self-host sections. The hero reads "Your whole job search, in one loop."

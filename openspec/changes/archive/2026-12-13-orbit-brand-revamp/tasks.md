@@ -8,7 +8,7 @@
 
 - [x] 2.1 Add the line icon family in `shared-ui/glyphs.tsx`
 - [x] 2.2 Draw the rail's sections with it
-- [x] 2.3 Restyle the extension popup and panel colours
+- [x] 2.3 Recolour the extension panel and badge (the popup keeps its colours)
 
 ## 3. Landing page
 
