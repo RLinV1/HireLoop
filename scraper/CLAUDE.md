@@ -132,7 +132,15 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   board with nothing open.** Raise `BoardNotFound` for the first, return `[]`
   for the second. Collapsing them turns a typo into "this company stopped
   hiring". Only a board's first request can say it does not exist: a paged
-  reader turns a 404 on a later page into `Incomplete`.
+  reader turns a 404 or a malformed answer on a later page into `Incomplete`,
+  never `BoardNotFound` (that marks a live board missing and closes its postings
+  after two runs).
+- **The first page's count decides what a whole read is.** A read with no
+  posting under a count above 0 is never whole, and one short of its count is
+  `Incomplete`.
+  Where a system's count can run over what it serves (Oracle, SuccessFactors),
+  allow about 1 in 500 of the count, at least 1, and no more: an open-ended
+  allowance let SuccessFactors pass 25 of 938, or none, as whole.
 - **Providers disagree about types.** Lever sends `createdAt` as an int in some
   records and a string in others. Normalise dates through `_iso()`. A time with
   no zone is UTC.
@@ -140,7 +148,9 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   work-model field, and some companies name every location "In-Office".
   `Job.places` takes the city from the posting page's `offices`. Two cards that
   look identical are usually this, not a dedupe bug: `pick` keys on the apply
-  URL on purpose.
+  URL on purpose. A posting with no apply URL is left out of `pick`: `""` merged
+  every such posting, across companies, into one card, and the feed and the
+  import know a posting only by its URL.
 - **A Workday job on two careers sites is one role** (`shortlist.pick` merges the
   same company, tenant and requisition number). Only Workday. `docs/workday.md`.
 - **The company name comes from `boards.csv`**, not the provider. Greenhouse's
@@ -278,7 +288,9 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - A host with case-blind paths has its robots.txt read case-blind too
   (`polite.FOLD_CASE`, Workday).
 - `Robots.pace()` paces **every** origin: a published `Crawl-delay`, else
-  `DEFAULT_DELAY_S`. A provider with a host per company is paced as one host
+  `DEFAULT_DELAY_S`. `polite._Rules` reads the delay of the group that names us
+  as seconds, fractions kept: urllib's parser takes digits only, so
+  `Crawl-delay: 1.5` read as none and the origin ran at the default. A provider with a host per company is paced as one host
   (`polite.SHARED_PACE`).
 - **A 429 holds the whole host** (`fetch._hold`): every request waits for
   `Retry-After`, else `HOLD_FIRST` (1 s), doubling to `HOLD_LONGEST` (a

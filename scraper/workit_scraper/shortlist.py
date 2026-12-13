@@ -1134,9 +1134,13 @@ def pick(jobs: list[Job], *, is_new: Callable[[Job], bool]) -> list[Role]:
             styles.setdefault(job.company, Counter())[job.facts.work_style] += 1
     # Copies at one URL are one posting. So are the URLs of one Workday
     # requisition on several of a company's careers sites (`_requisition`).
+    # A posting its board sent with no link is left out: "" would merge every such
+    # posting, across companies, into one card, and the feed and the import know a
+    # posting only by its link.
     by_url: dict[str, list[Job]] = {}
     for job in jobs:
-        by_url.setdefault(job.apply_url, []).append(job)
+        if job.apply_url:
+            by_url.setdefault(job.apply_url, []).append(job)
     grouped: dict[str | tuple[str, str, str], list[Job]] = {}
     for url, copies in by_url.items():
         grouped.setdefault(_requisition(copies) or url, []).extend(copies)

@@ -118,9 +118,12 @@ Tests: `tests/test_more_providers.py`.
 - **SuccessFactors** is read from a career site's search page
   (`/search/?q=&startrow=N`), HTML, plus each kept posting's page. The board is the
   host marked `?ats=successfactors`. **Sort by title**: in its default order a
-  site repeated postings across pages and left others out. The count can run over
-  what it serves, so a read that reached an empty page with no overlap is whole,
-  and one that saw every counted posting is whole even if pages overlapped. Its
+  site repeated postings across pages and left others out. A read that saw every
+  counted posting is whole even if pages overlapped. As on Oracle, the count can
+  run a little over what the site serves, so a read that reached an empty page with
+  no overlap is whole within about 1 in 500 of the count (at least 1). Further
+  short, or no row at all under a count, is `Incomplete`: an empty page once passed
+  25 of 938 as whole would close the 913 it never served. Its
   robots.txt disallows the RSS feed, so the search page is the only list. A
   posting's id is its path.
 

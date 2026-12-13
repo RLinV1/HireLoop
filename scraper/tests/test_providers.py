@@ -912,6 +912,42 @@ class TestSharedPace:
         assert polite._pace_key("https://notbamboohr.com") == "https://notbamboohr.com"
 
 
+class TestCrawlDelay:
+    """`Robots.pace` waits the Crawl-delay of the robots.txt group that names us."""
+
+    def slept(self, monkeypatch, robots_txt: str) -> list[float]:
+        monkeypatch.setattr(polite.web, "get", lambda url, timeout: robots_txt.encode())
+        slept: list[float] = []
+        monkeypatch.setattr(polite.time, "sleep", slept.append)
+        robots = polite.Robots(["https://example.test/"])
+        robots.pace("https://example.test/jobs")
+        return slept
+
+    def test_a_fractional_delay_is_kept(self, monkeypatch) -> None:
+        # urllib's parser reads digits only, so "1.5" read as no delay at all and
+        # the origin was paced at DEFAULT_DELAY_S.
+        assert self.slept(monkeypatch, "User-agent: *\nCrawl-delay: 1.5\n") == [1.5]
+
+    def test_the_group_that_names_us_wins_over_the_star(self, monkeypatch) -> None:
+        text = (
+            "User-agent: googlebot\nCrawl-delay: 9\n\n"
+            "User-agent: hireloop-scraper\nCrawl-delay: 0.5\n\n"
+            "User-agent: *\nCrawl-delay: 5\n"
+        )
+        assert self.slept(monkeypatch, text) == [0.5]
+
+    def test_another_agents_delay_is_not_ours(self, monkeypatch) -> None:
+        text = "User-agent: googlebot\nCrawl-delay: 2.5\nDisallow: /private\n"
+        assert self.slept(monkeypatch, text) == [polite.DEFAULT_DELAY_S]
+
+    def test_a_whole_number_delay_still_counts(self, monkeypatch) -> None:
+        assert self.slept(monkeypatch, "User-agent: *\nCrawl-delay: 2\n") == [2.0]
+
+    def test_a_delay_that_is_not_a_number_is_no_delay(self, monkeypatch) -> None:
+        text = "User-agent: *\nCrawl-delay: soon\n"
+        assert self.slept(monkeypatch, text) == [polite.DEFAULT_DELAY_S]
+
+
 class Clock:
     """`time` for `fetch` alone: sleeping moves the clock, and nothing waits."""
 
