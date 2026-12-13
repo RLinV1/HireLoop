@@ -249,8 +249,27 @@
     return fields;
   }
 
+  /**
+   * Waits for a freshly loaded page's own script to take over its form.
+   * Auto Apply fills a tab as soon as it says "complete", and Greenhouse's
+   * React page (2026-12-13) then reset every box it had filled and ignored
+   * what was typed into its lists, about 450 ms after the page began.
+   */
+  async function pageSettled(sinceStart = 2000) {
+    if (document.readyState !== "complete") {
+      // A page whose last picture never arrives still gets filled.
+      await new Promise((resolve) => {
+        window.addEventListener("load", resolve, { once: true });
+        setTimeout(resolve, 8000);
+      });
+    }
+    const left = sinceStart - performance.now();
+    if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+  }
+
   async function runOnce() {
     const isTop = window.top === window;
+    if (isTop) await pageSettled();
     const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
