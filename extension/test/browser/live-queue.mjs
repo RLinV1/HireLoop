@@ -316,7 +316,7 @@ context.on("response", async (r) => {
   if (!/\.js(\?|$)/.test(r.url()) || !/greenhouse|ashby/.test(r.url())) return;
   try {
     const t = await r.text();
-    for (const [needle, file] of [["geocode", "gh-location.js.txt"], ["layers=", "gh-location.js.txt"], ["candidate-location", "gh-location.js.txt"], ["createFileUploadHandle", "ashby-upload.js.txt"], ["fileUploadHandle", "ashby-upload.js.txt"]]) {
+    for (const [needle, file] of [["presigned", "gh-upload.js.txt"], ["success_action_status", "gh-upload.js.txt"], [".upload.", "gh-upload.js.txt"], ["geocode", "gh-location.js.txt"], ["layers=", "gh-location.js.txt"], ["candidate-location", "gh-location.js.txt"], ["createFileUploadHandle", "ashby-upload.js.txt"], ["fileUploadHandle", "ashby-upload.js.txt"]]) {
       let at = t.indexOf(needle);
       let n = 0;
       while (at >= 0 && n < 4) {
@@ -604,6 +604,12 @@ try {
     // After the video and the dump: does Greenhouse's city list show places
     // when a person types one key at a time?
     if (tracing && j.board === "greenhouse") {
+      const resumeBox = await page.evaluate(() => {
+        const label = [...document.querySelectorAll("label, div, span")].find((e) => /^Resume\/CV/.test(e.textContent.trim()) && e.children.length < 3);
+        const box = label && (label.closest(".file-upload, fieldset, .field-wrapper") || label.parentElement);
+        return box ? box.outerHTML.slice(0, 2500) : "(no resume box)";
+      }).catch((e) => e.message);
+      console.log(`# greenhouse resume box after the fill: ${resumeBox}`);
       try {
         const city = page.locator("#candidate-location");
         await city.click({ timeout: 3000 });
