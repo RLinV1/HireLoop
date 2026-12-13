@@ -231,6 +231,26 @@ const uploads = [];
 // picked) is answered here as if it worked and never leaves the browser; the
 // run records how big it was and whether it held the resume PDF's bytes.
 const STORAGE = /\.(amazonaws\.com|storage\.googleapis\.com|blob\.core\.windows\.net)(\/|$)/;
+// An upload answered here never goes over the network, so the browser never
+// reports its progress; Greenhouse moves its resume bar only on that report
+// and shows the file once it reaches 100%. Report it once the answer comes.
+await context.addInitScript(() => {
+  const STORE = /\.(amazonaws\.com|storage\.googleapis\.com|blob\.core\.windows\.net)(\/|$)/;
+  const open = XMLHttpRequest.prototype.open;
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) { this.__hlUrl = String(url); return open.call(this, method, url, ...rest); };
+  XMLHttpRequest.prototype.send = function (body) {
+    if (STORE.test(new URL(this.__hlUrl || "", location.href).host)) {
+      this.addEventListener("readystatechange", () => {
+        if (this.readyState !== 4) return;
+        const size = (body && body.size) || 1;
+        const e = new ProgressEvent("progress", { lengthComputable: true, loaded: size, total: size });
+        if (this.upload.onprogress) this.upload.onprogress(e); else this.upload.dispatchEvent(e);
+      });
+    }
+    return send.call(this, body);
+  };
+});
 await context.route("**/*", (route) => {
   const req = route.request();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
