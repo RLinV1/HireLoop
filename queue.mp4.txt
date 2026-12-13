@@ -1,0 +1,1 @@
+HireLoop Auto Apply: Start opens live postings in tabs and the extension fills them

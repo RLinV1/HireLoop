@@ -1,0 +1,751 @@
+{
+  "results": [
+    {
+      "board": "greenhouse",
+      "title": "Data Engineer",
+      "company": "Discord",
+      "form_url": "https://job-boards.greenhouse.io/discord/jobs/8942144002",
+      "n": 1,
+      "id": "00000000-0000-4000-8000-000000002001",
+      "apply_url": "https://job-boards.greenhouse.io/discord/jobs/8942144002",
+      "stage": "needs_you",
+      "fill": "needs_you",
+      "fields": [
+        [
+          "input:text#first_name",
+          "First Name*",
+          "Sam"
+        ],
+        [
+          "input:text#last_name",
+          "Last Name*",
+          "Seeker"
+        ],
+        [
+          "input:text#email",
+          "Email*",
+          "sam@example.com"
+        ],
+        [
+          "input:text#country",
+          "Country*",
+          "selected: +1"
+        ],
+        [
+          "input:tel#phone",
+          "Phone*",
+          "631-555-0100"
+        ],
+        [
+          "input:text#candidate-location",
+          "Location (City)*",
+          "selected: Stony Brook, New York, United "
+        ],
+        [
+          "input:file#cover_letter",
+          "Attach",
+          ""
+        ],
+        [
+          "input:text#school--0",
+          "School",
+          "selected: Stony Brook University - SUNY"
+        ],
+        [
+          "input:text#degree--0",
+          "Degree",
+          "selected: Bachelor's Degree"
+        ],
+        [
+          "input:text#discipline--0",
+          "Discipline",
+          "selected: Computer Science"
+        ],
+        [
+          "textarea:textarea#question_39233357002",
+          "Why do you want to work at Discord?*",
+          "[Test answer 11] HireLoop test answer fo"
+        ],
+        [
+          "input:text#question_39233358002",
+          "LinkedIn Profile",
+          "https://linkedin.com/in/sam"
+        ],
+        [
+          "input:text#question_39233359002",
+          "Website",
+          ""
+        ],
+        [
+          "input:text#question_39233360002",
+          "How did you hear about this job?",
+          "LinkedIn"
+        ],
+        [
+          "input:text#question_39233361002",
+          "Are you legally authorized to work in the United S",
+          "selected: Yes"
+        ],
+        [
+          "input:text#question_39233362002",
+          "Are you currently located in the US?*",
+          "selected: Yes"
+        ],
+        [
+          "input:text#question_39233363002",
+          "Are you currently based in or willing to relocate ",
+          "selected: Yes"
+        ],
+        [
+          "input:text#4033064002",
+          "Gender*",
+          "selected: I don't wish to answer"
+        ],
+        [
+          "input:text#4033065002",
+          "Race and Ethnicity*",
+          "selected: Asian"
+        ],
+        [
+          "input:text#4033066002",
+          "Veteran Status*",
+          "selected: I am not a protected veteran"
+        ],
+        [
+          "input:text#4033067002",
+          "Disability Status*",
+          "selected: No, I do not have a disability"
+        ],
+        [
+          "input:text#4033068002",
+          "Gender Identity (optional)",
+          "selected: I don't wish to answer"
+        ],
+        [
+          "input:text#4033069002",
+          "Race or Ethnicity (optional)",
+          ""
+        ],
+        [
+          "input:text#4033070002",
+          "I consider myself a member of the LGBTQ+ community",
+          ""
+        ],
+        [
+          "input:checkbox#gdpr_demographic_data_consent_given_1",
+          "By checking this box, I consent to Discord collect",
+          ""
+        ]
+      ],
+      "files": []
+    },
+    {
+      "board": "lever",
+      "title": "Backend Software Engineer - Application Development",
+      "company": "palantir",
+      "form_url": "https://jobs.lever.co/palantir/10dfc8bc-99ad-4ca2-ab76-853cb90a92c2/apply",
+      "n": 2,
+      "id": "00000000-0000-4000-8000-000000002002",
+      "apply_url": "https://jobs.lever.co/palantir/10dfc8bc-99ad-4ca2-ab76-853cb90a92c2/apply",
+      "stage": "needs_you",
+      "fill": "needs_you",
+      "fields": [
+        [
+          "input:file#resume-upload-input",
+          "Resume/CV ✱Sam_Seeker_Resume.pdfATTACH RESUME/CVCo",
+          "Sam_Seeker_Resume.pdf (1036 bytes)"
+        ],
+        [
+          "input:text#",
+          "Full name✱",
+          "Sam Seeker"
+        ],
+        [
+          "input:email#",
+          "Email✱",
+          "sam@example.com"
+        ],
+        [
+          "input:text#",
+          "Phone",
+          "631-555-0100"
+        ],
+        [
+          "input:text#location-input",
+          "Current location ✱No location found. Try entering ",
+          "Stony Brook, NY, USA"
+        ],
+        [
+          "input:text#",
+          "Current company",
+          "Acme"
+        ],
+        [
+          "input:text#",
+          "LinkedIn URL",
+          "https://linkedin.com/in/sam"
+        ],
+        [
+          "input:text#",
+          "GitHub URL",
+          "https://github.com/sam"
+        ],
+        [
+          "input:text#",
+          "Portfolio URL",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "English (ENG)",
+          "checked: English (ENG)"
+        ],
+        [
+          "input:checkbox#",
+          "Spanish (SPA)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "French (FRA)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "German (DEU)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Japanese (JPN)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Cantonese (CANT)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Mandarin (MAN)",
+          "checked: Mandarin (MAN)"
+        ],
+        [
+          "input:checkbox#",
+          "Dutch (NLD)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Hindi (HIN)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Arabic (ARA)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Danish (DAN)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Turkish (TUR)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Portuguese (POR)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Hebrew (HEB)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Swedish (SWE)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Norwegian (NOR)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Italian (ITA)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Vietnamese (VIE)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Tagalog (TGL)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Khmer (KHM)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Hmong (HMN)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Telugu (TEL)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Bengali (BNE)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Marathi (MAR)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Urdu (URD)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Gujarati (GUJ)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Lithuanian (LIT)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Korean (KOR)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "American Sign Language (ASL)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "British Sign Language (BSL)",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Choose not to disclose",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Polish",
+          ""
+        ],
+        [
+          "input:checkbox#",
+          "Other",
+          ""
+        ],
+        [
+          "input:text#",
+          "cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field1",
+          ""
+        ],
+        [
+          "input:text#",
+          "cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field2",
+          "[Test answer 12] HireLoop test answer fo"
+        ],
+        [
+          "input:radio#",
+          "Yes",
+          "checked: Yes"
+        ],
+        [
+          "input:radio#",
+          "No",
+          ""
+        ],
+        [
+          "input:radio#",
+          "Yes",
+          ""
+        ],
+        [
+          "input:radio#",
+          "No",
+          "checked: No"
+        ],
+        [
+          "select:select-one#",
+          "cards[3da58b41-acf5-40a1-945e-c7f047ef8050][field0",
+          "State University of New York - Stony Bro"
+        ],
+        [
+          "select:select-one#",
+          "cards[a6197d84-549e-4a91-8bb0-6af972510013][field0",
+          "LinkedIn"
+        ],
+        [
+          "input:radio#",
+          "Yes",
+          ""
+        ],
+        [
+          "input:radio#",
+          "No",
+          "checked: No"
+        ],
+        [
+          "input:radio#",
+          "Yes",
+          ""
+        ],
+        [
+          "input:radio#",
+          "No",
+          "checked: No"
+        ],
+        [
+          "select:select-one#",
+          "cards[3b373c5b-b2f7-4d2c-b330-c70733ef9f20][field0",
+          ""
+        ],
+        [
+          "textarea:textarea#",
+          "cards[eae64cf3-4389-4b68-9d89-0157c377e174][field0",
+          "[Test answer 13] HireLoop test answer fo"
+        ],
+        [
+          "textarea:textarea#",
+          "cards[1dd0c1f9-601c-48db-8a75-8034e0676ebf][field0",
+          "[Test answer 14] HireLoop test answer fo"
+        ],
+        [
+          "textarea:textarea#",
+          "cards[1dd0c1f9-601c-48db-8a75-8034e0676ebf][field1",
+          "[Test answer 15] HireLoop test answer fo"
+        ],
+        [
+          "input:radio#",
+          "Yes, I consent",
+          ""
+        ],
+        [
+          "input:radio#",
+          "No, I do not consent",
+          ""
+        ],
+        [
+          "textarea:textarea#additional-information",
+          "Additional information",
+          "[Test answer 16] HireLoop test answer fo"
+        ],
+        [
+          "input:checkbox#",
+          "Palantir Technologies has my consent to contact me",
+          ""
+        ]
+      ],
+      "files": [
+        {
+          "id": "resume-upload-input",
+          "name": "Sam_Seeker_Resume.pdf",
+          "size": 1036,
+          "head": "%PDF-1.4"
+        }
+      ]
+    },
+    {
+      "board": "ashby",
+      "title": " Software Engineer, Security, Cloud",
+      "company": "ramp",
+      "form_url": "https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245/application",
+      "n": 3,
+      "id": "00000000-0000-4000-8000-000000002003",
+      "apply_url": "https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245/application",
+      "stage": "queued",
+      "fill": "ready",
+      "fields": [
+        [
+          "input:file#",
+          "",
+          ""
+        ],
+        [
+          "input:text#_systemfield_name",
+          "Legal Name",
+          "Sam Seeker"
+        ],
+        [
+          "input:email#_systemfield_email",
+          "Email",
+          "sam@example.com"
+        ],
+        [
+          "input:tel#4b71793a-c95c-4cc9-9d06-02e6ef7c5777",
+          "Phone",
+          "631-555-0100"
+        ],
+        [
+          "input:radio#",
+          "Yes - I consent to receiving SMS text messages",
+          ""
+        ],
+        [
+          "input:radio#",
+          "No - I do not consent to receiving SMS text messag",
+          ""
+        ],
+        [
+          "input:radio#",
+          "Yes - I consent to receiving WhatsApp messages",
+          ""
+        ],
+        [
+          "input:radio#",
+          "No - I do not consent to receiving WhatsApp messag",
+          ""
+        ],
+        [
+          "input:text#",
+          "",
+          ""
+        ],
+        [
+          "input:file#_systemfield_resume",
+          "Resume",
+          "Sam_Seeker_Resume.pdf (1036 bytes)"
+        ],
+        [
+          "input:text#dc915b3a-c535-49df-abd6-dc8f3ddf6728",
+          "LinkedIn Profile",
+          "https://linkedin.com/in/sam"
+        ],
+        [
+          "input:file#6686ff1d-a7f9-484b-af56-4c32ff8cd99f",
+          "Cover Letter",
+          ""
+        ],
+        [
+          "textarea:textarea#0086e069-bc0c-467b-8d38-c3f023146e79",
+          "Please elaborate on your experience building softw",
+          "[Test answer 17] HireLoop test answer fo"
+        ],
+        [
+          "textarea:textarea#c88f753e-ac4c-461c-81ec-3495a671c5bd",
+          "Here's some text encoded in a common format. Figur",
+          "[Test answer 18] HireLoop test answer fo"
+        ],
+        [
+          "textarea:textarea#3285cb76-c9b1-4ac1-92ce-c4059b19e4a0",
+          "In the above question, we ask you to figure out a ",
+          "[Test answer 19] HireLoop test answer fo"
+        ],
+        [
+          "input:text#3e666775-f7f9-4eab-bbdb-1a3bb13bc8a4",
+          "We believe exceptional performance in one area is ",
+          "[Test answer 20] HireLoop test answer fo"
+        ]
+      ],
+      "files": [
+        {
+          "id": "_systemfield_resume",
+          "name": "Sam_Seeker_Resume.pdf",
+          "size": 1036,
+          "head": "%PDF-1.4"
+        }
+      ]
+    },
+    {
+      "board": "smartrecruiters",
+      "title": "Engineering Specialist I-II (depending on exp) C shift, Sunday- Tuesday, every other Saturday 6pm-6am",
+      "company": "Bosch Group",
+      "form_url": "https://jobs.smartrecruiters.com/oneclick-ui/company/BoschGroup/publication/540bc0db-1272-42d4-8e31-5bdd534d9677?dcr_ci=BoschGroup",
+      "n": 4,
+      "id": "00000000-0000-4000-8000-000000002004",
+      "apply_url": "https://jobs.smartrecruiters.com/oneclick-ui/company/BoschGroup/publication/540bc0db-1272-42d4-8e31-5bdd534d9677?dcr_ci=BoschGroup",
+      "stage": "needs_you",
+      "fill": "needs_you",
+      "fields": [],
+      "files": []
+    },
+    {
+      "board": "workday",
+      "title": "System Software Engineer",
+      "company": "nvidia",
+      "form_url": "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Israel-Yokneam/System-Software-Engineer_JR2016510/apply",
+      "n": 5,
+      "id": "00000000-0000-4000-8000-000000002005",
+      "apply_url": "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Israel-Yokneam/System-Software-Engineer_JR2016510/apply",
+      "stage": "needs_you",
+      "fill": "needs_you",
+      "fields": [],
+      "files": []
+    }
+  ],
+  "uploads": [
+    {
+      "host": "jobs.lever.co",
+      "method": "POST",
+      "bytes": 1370,
+      "holdsResume": true,
+      "key": "parseResume",
+      "at": 1797134115992
+    },
+    {
+      "host": "jobs.ashbyhq.com",
+      "method": "POST",
+      "bytes": 1475,
+      "holdsResume": true,
+      "key": "ashby-test-upload",
+      "at": 1797134116946
+    },
+    {
+      "host": "grnhse-prod-jben-us-east-1.s3.amazonaws.com",
+      "method": "POST",
+      "bytes": 3298,
+      "holdsResume": true,
+      "key": "stash/applications/resumes/1797134120057-10kkfyf8h85m-bd4c7c7e6cd7f0727dcedb33593dad06",
+      "at": 1797134120061
+    },
+    {
+      "host": "grnhse-prod-jben-us-east-1.s3.amazonaws.com",
+      "method": "POST",
+      "bytes": 3294,
+      "holdsResume": true,
+      "key": "stash/applications/resumes/1797134156298-o5100h2v-a0b9b03a2990372eb61a56db5d6298e0",
+      "at": 1797134156301
+    },
+    {
+      "host": "jobs.lever.co",
+      "method": "POST",
+      "bytes": 1370,
+      "holdsResume": true,
+      "key": "parseResume",
+      "at": 1797134214848
+    },
+    {
+      "host": "jobs.ashbyhq.com",
+      "method": "POST",
+      "bytes": 1475,
+      "holdsResume": true,
+      "key": "ashby-test-upload",
+      "at": 1797134252600
+    }
+  ],
+  "drafts": [
+    "Please elaborate on your experience building software in AWS (with Terraform)",
+    "Here's some text encoded in a common format. Figure out the correct secret and submit it in the field below. IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoKJycnCktlZXAgdXMgb3V0IG9mIGdvb2dsZSBzZWFyY2ggcmVzdWx0cy4uCgokIG9kIC1kIC9kZXYvdXJhbmRvbSB8IGhlYWQKMDAwMDAwMCAgICAgNjAyMTUgICAyODc3OCAgIDI5MjI3ICAgMjg1NDggICA2MjY4NiAgIDQ1MTcxICAgIDc4MjYgICA0ODc2NgowMDAwMDIwICAgICAxNzExOCAgIDE1MjI1ICAgMTI4NTIgICAzNDc4MSAgIDMxOTU1ICAgMTkwODcgICAzOTU2MyAgIDQzNjE0CjAwMDAwNDAgICAgICA2NzEwICAgMzg1MTUgICAxNDU3MyAgIDY0MDg3ICAgMTcwMjYgICAyNTU5OCAgIDQyOTEzICAgMTQyMDkKMDAwMDA2MCAgICAgMTA3MjMgICAzMTMwNyAgIDE5MDcxICAgMTQ3OTggICAgMjQ2MiAgIDQ2MjUzICAgMzU2MjYgICAzMjQzNgowMDAwMTAwICAgICAgMTczOSAgIDI3NzEyICAgIDU2NjcgICAxMjIxMiAgIDQ3MDc3ICAgNDE3MjIgICA1NDQ1MiAgIDM4NDYxCjAwMDAxMjAgICAgICA0ODE2ICAgMTUwMTQgICAyODYyMyAgIDEwOTI4ICAgNTQwMjggICA2NDUyMyAgIDU0NjMyICAgNTQxODcKMDAwMDE0MCAgICAgNjE2MzEgICA1NDQ5OSAgIDE4MzA3ICAgIDU1MTQgICA1MDc0MyAgIDUwNTkxICAgMjUxNzIgICA1NDAxOAowMDAwMTYwICAgICAzMTk5MCAgIDI2MjQ4ICAgIDQzODMgICA0NjQ1MiAgIDQyMTU2ICAgNjIzMjAgICA1MTA1MiAgIDI4NjIxCjAwMDAyMDAgICAgIDI3MjI2ICAgNjUyOTYgICA1NjMwNSAgIDMzMzc1ICAgIDQ4MTMgICA0MjI4MyAgIDE5OTgwICAgIDE5MjIKMDAwMDIyMCAgICAgNTcwNjEgICAyOTMyMiAgIDI3MDczICAgNjQ5ODYgICAxNTIxOSAgIDI2MjM0ICAgMjQxMDAgICAyMTIwNAonJycKCicnJwpDb3B5IHRoaXMgZmlsZSBhbmQgcnVuIGBwYnBhc3RlIHwgYmFzZTY0YCB0byBnZW5lcmF0ZSBjaGFsbGVuZ2UgdGV4dC4gQ29waW91cwp3aGl0ZSBzcGFjZSBpcyBhdCB0aGUgYm90dG9tIG9mIHRoZSBmaWxlIHRvIGVuc3VyZSB0cmFpbGluZyBgPT1gIGFuZCBoaW50IGF0CmJhc2U2NC4KJycnCgppbXBvcnQgY29kZWNzCmltcG9ydCBzdHJpbmcKaW1wb3J0IHN5cwppbXBvcnQgdGltZQoKZnJvbSBjcnlwdG9ncmFwaHkuaGF6bWF0LmJhY2tlbmRzIGltcG9ydCBkZWZhdWx0X2JhY2tlbmQKZnJvbSBjcnlwdG9ncmFwaHkuaGF6bWF0LnByaW1pdGl2ZXMuaGFzaGVzIGltcG9ydCBTSEExCmZyb20gY3J5cHRvZ3JhcGh5Lmhhem1hdC5wcmltaXRpdmVzLnR3b2ZhY3Rvci50b3RwIGltcG9ydCBUT1RQCgoKT05FX1dFRUtfSU5fU0VDT05EUyA9IDYwNF84MDAKCgpkZWYgZ2VuZXJhdGVfc2VjcmV0KCk6CiAgICB0b3RwID0gVE9UUCgKICAgICAgICBrZXk9Y29kZWNzLmVuY29kZShzdHJpbmcuYXNjaWlfbGV0dGVycywgZW5jb2Rpbmc9InV0Zi04IiksCiAgICAgICAgbGVuZ3RoPTgsCiAgICAgICAgYWxnb3JpdGhtPVN",
+    "In the above question, we ask you to figure out a secret to prove two things: (1) that you are not a bot auto-applying to the role and (2) that you are able to read and interact with code. With those goals in mind, what are the security properties (if any) of the resulting secret? Do we achieve our goals? How could we do so more effectively?",
+    "We believe exceptional performance in one area is a good indication of performance in other areas. Do you have any examples of exceptional performance you want to highlight?",
+    "Name Pronunciation | How do you pronounce your name?",
+    "Describe your experience designing and implementing a backend service to support a complex/new user workflow requirement, and/or a way you improved user experience through backend optimizations.",
+    "What has been your favorite project or proudest accomplishment? Why?",
+    "Why do you want to work at Palantir?",
+    "Additional information",
+    "Why do you want to work at Discord?",
+    "Why do you want to work at Discord?",
+    "Name Pronunciation | How do you pronounce your name?",
+    "Describe your experience designing and implementing a backend service to support a complex/new user workflow requirement, and/or a way you improved user experience through backend optimizations.",
+    "What has been your favorite project or proudest accomplishment? Why?",
+    "Why do you want to work at Palantir?",
+    "Additional information",
+    "Please elaborate on your experience building software in AWS (with Terraform)",
+    "Here's some text encoded in a common format. Figure out the correct secret and submit it in the field below. IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoKJycnCktlZXAgdXMgb3V0IG9mIGdvb2dsZSBzZWFyY2ggcmVzdWx0cy4uCgokIG9kIC1kIC9kZXYvdXJhbmRvbSB8IGhlYWQKMDAwMDAwMCAgICAgNjAyMTUgICAyODc3OCAgIDI5MjI3ICAgMjg1NDggICA2MjY4NiAgIDQ1MTcxICAgIDc4MjYgICA0ODc2NgowMDAwMDIwICAgICAxNzExOCAgIDE1MjI1ICAgMTI4NTIgICAzNDc4MSAgIDMxOTU1ICAgMTkwODcgICAzOTU2MyAgIDQzNjE0CjAwMDAwNDAgICAgICA2NzEwICAgMzg1MTUgICAxNDU3MyAgIDY0MDg3ICAgMTcwMjYgICAyNTU5OCAgIDQyOTEzICAgMTQyMDkKMDAwMDA2MCAgICAgMTA3MjMgICAzMTMwNyAgIDE5MDcxICAgMTQ3OTggICAgMjQ2MiAgIDQ2MjUzICAgMzU2MjYgICAzMjQzNgowMDAwMTAwICAgICAgMTczOSAgIDI3NzEyICAgIDU2NjcgICAxMjIxMiAgIDQ3MDc3ICAgNDE3MjIgICA1NDQ1MiAgIDM4NDYxCjAwMDAxMjAgICAgICA0ODE2ICAgMTUwMTQgICAyODYyMyAgIDEwOTI4ICAgNTQwMjggICA2NDUyMyAgIDU0NjMyICAgNTQxODcKMDAwMDE0MCAgICAgNjE2MzEgICA1NDQ5OSAgIDE4MzA3ICAgIDU1MTQgICA1MDc0MyAgIDUwNTkxICAgMjUxNzIgICA1NDAxOAowMDAwMTYwICAgICAzMTk5MCAgIDI2MjQ4ICAgIDQzODMgICA0NjQ1MiAgIDQyMTU2ICAgNjIzMjAgICA1MTA1MiAgIDI4NjIxCjAwMDAyMDAgICAgIDI3MjI2ICAgNjUyOTYgICA1NjMwNSAgIDMzMzc1ICAgIDQ4MTMgICA0MjI4MyAgIDE5OTgwICAgIDE5MjIKMDAwMDIyMCAgICAgNTcwNjEgICAyOTMyMiAgIDI3MDczICAgNjQ5ODYgICAxNTIxOSAgIDI2MjM0ICAgMjQxMDAgICAyMTIwNAonJycKCicnJwpDb3B5IHRoaXMgZmlsZSBhbmQgcnVuIGBwYnBhc3RlIHwgYmFzZTY0YCB0byBnZW5lcmF0ZSBjaGFsbGVuZ2UgdGV4dC4gQ29waW91cwp3aGl0ZSBzcGFjZSBpcyBhdCB0aGUgYm90dG9tIG9mIHRoZSBmaWxlIHRvIGVuc3VyZSB0cmFpbGluZyBgPT1gIGFuZCBoaW50IGF0CmJhc2U2NC4KJycnCgppbXBvcnQgY29kZWNzCmltcG9ydCBzdHJpbmcKaW1wb3J0IHN5cwppbXBvcnQgdGltZQoKZnJvbSBjcnlwdG9ncmFwaHkuaGF6bWF0LmJhY2tlbmRzIGltcG9ydCBkZWZhdWx0X2JhY2tlbmQKZnJvbSBjcnlwdG9ncmFwaHkuaGF6bWF0LnByaW1pdGl2ZXMuaGFzaGVzIGltcG9ydCBTSEExCmZyb20gY3J5cHRvZ3JhcGh5Lmhhem1hdC5wcmltaXRpdmVzLnR3b2ZhY3Rvci50b3RwIGltcG9ydCBUT1RQCgoKT05FX1dFRUtfSU5fU0VDT05EUyA9IDYwNF84MDAKCgpkZWYgZ2VuZXJhdGVfc2VjcmV0KCk6CiAgICB0b3RwID0gVE9UUCgKICAgICAgICBrZXk9Y29kZWNzLmVuY29kZShzdHJpbmcuYXNjaWlfbGV0dGVycywgZW5jb2Rpbmc9InV0Zi04IiksCiAgICAgICAgbGVuZ3RoPTgsCiAgICAgICAgYWxnb3JpdGhtPVN",
+    "In the above question, we ask you to figure out a secret to prove two things: (1) that you are not a bot auto-applying to the role and (2) that you are able to read and interact with code. With those goals in mind, what are the security properties (if any) of the resulting secret? Do we achieve our goals? How could we do so more effectively?",
+    "We believe exceptional performance in one area is a good indication of performance in other areas. Do you have any examples of exceptional performance you want to highlight?"
+  ],
+  "blocked": [
+    "POST https://www.google-analytics.com/j/collect?v=1&_v=j102&a=1735794185&t=pageview&_s=1&dl=https%3A%2F%2Fjobs.lever.co%2Fpalantir%2F10dfc8bc-99a",
+    "POST https://jobs.lever.co/parseResume (resume reading caught here, 1370 bytes, resume PDF inside: true)",
+    "POST https://geo.captcha-delivery.com/interstitial/",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8",
+    "POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8",
+    "POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&",
+    "POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&npa=0&dma=",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiCreateFileUploadHandle (answered here with a test upload address)",
+    "POST https://jobs.ashbyhq.com/__hireloop_test_upload (upload caught here, 1475 bytes, resume PDF inside: true)",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValueToFile",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://www.linkedin.com/talentwidgets/apply-with-linkedin",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://grnhse-prod-jben-us-east-1.s3.amazonaws.com/ (upload caught here, 3298 bytes, resume PDF inside: true)",
+    "POST https://geo.captcha-delivery.com/interstitial/",
+    "POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&",
+    "POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&npa=0&dma=",
+    "POST https://grnhse-prod-jben-us-east-1.s3.amazonaws.com/ (upload caught here, 3294 bytes, resume PDF inside: true)",
+    "POST https://www.google-analytics.com/j/collect?v=1&_v=j102&a=264152173&t=pageview&_s=1&dl=https%3A%2F%2Fjobs.lever.co%2Fpalantir%2F10dfc8bc-99ad",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b",
+    "POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8",
+    "POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8",
+    "POST https://jobs.lever.co/parseResume (resume reading caught here, 1370 bytes, resume PDF inside: true)",
+    "POST https://csp.withgoogle.com/csp/frame-ancestors/38fac9d5b82543fc4729580d18ff2d3d",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiCreateFileUploadHandle (answered here with a test upload address)",
+    "POST https://jobs.ashbyhq.com/__hireloop_test_upload (upload caught here, 1475 bytes, resume PDF inside: true)",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValueToFile",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue",
+    "POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&",
+    "POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&npa=0&dma=",
+    "POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&",
+    "POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&npa=0&dma="
+  ]
+}

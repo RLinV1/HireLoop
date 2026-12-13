@@ -1,0 +1,219 @@
+# skip smartrecruiters/Visa: no jobs
+# job 1: greenhouse | Discord | Data Engineer | https://job-boards.greenhouse.io/discord/jobs/8942144002
+# job 2: lever | palantir | Backend Software Engineer - Application Development | https://jobs.lever.co/palantir/10dfc8bc-99ad-4ca2-ab76-853cb90a92c2/apply
+# job 3: ashby | ramp |  Software Engineer, Security, Cloud | https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245/application
+# job 4: smartrecruiters | Bosch Group | Engineering Specialist I-II (depending on exp) C shift, Sunday- Tuesday, every other Saturday 6pm-6am | https://jobs.smartrecruiters.com/oneclick-ui/company/BoschGroup/publication/540bc0db-1272-42d4-8e31-5bdd534d9677?dcr_ci=BoschGroup
+# job 5: workday | nvidia | System Software Engineer | https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Israel-Yokneam/System-Software-Engineer_JR2016510/apply
+# extension licphdegcnaljemepooopohbcoifodkl loaded
+# signed in; side panel says: On. Start it from the Auto Apply page: queued jobs open in tabs here, filled for you to check and submit.
+# Start: {"opened":true,"jobId":"00000000-0000-4000-8000-000000002001","jobIds":["00000000-0000-4000-8000-000000002001","00000000-0000-4000-8000-000000002002","00000000-0000-4000-8000-000000002003","00000000-0000-4000-8000-000000002004","00000000-0000-4000-8000-000000002005"],"url":"https://job-boards.greenhouse.io/discord/jobs/8942144002","fill":"started"}
+# 03:55:16.946 upload to jobs.ashbyhq.com caught
+# 03:55:20.061 upload to grnhse-prod-jben-us-east-1.s3.amazonaws.com caught
+# queue result 1 greenhouse Discord: fill=needs_you finish=-
+# queue result 2 lever palantir: fill=needs_you finish=-
+# queue result 3 ashby ramp: fill=needs_you finish=-
+# queue result 4 smartrecruiters Bosch Group: fill=needs_you finish=-
+# queue result 5 workday nvidia: fill=needs_you finish=-
+# after the queue's own fill, job 1 greenhouse: 20 of 25 fields hold a value
+# after the queue's own fill, job 2 lever: 21 of 62 fields hold a value
+# after the queue's own fill, job 3 ashby: 9 of 16 fields hold a value
+# after the queue's own fill, job 4 smartrecruiters: 0 of 0 fields hold a value
+# after the queue's own fill, job 5 workday: 0 of 0 fields hold a value
+# 03:55:56.301 upload to grnhse-prod-jben-us-east-1.s3.amazonaws.com caught
+# job 1 greenhouse Discord "Data Engineer": 20 of 25 fields hold a value
+    + input:text#first_name | First Name* = Sam
+    + input:text#last_name | Last Name* = Seeker
+    + input:text#email | Email* = sam@example.com
+    + input:text#country | Country* = selected: +1
+    + input:tel#phone | Phone* = 631-555-0100
+    + input:text#candidate-location | Location (City)* = selected: Stony Brook, New York, United 
+    - input:file#cover_letter | Attach = 
+    + input:text#school--0 | School = selected: Stony Brook University - SUNY
+    + input:text#degree--0 | Degree = selected: Bachelor's Degree
+    + input:text#discipline--0 | Discipline = selected: Computer Science
+    + textarea:textarea#question_39233357002 | Why do you want to work at Discord?* = [Test answer 11] HireLoop test answer fo
+    + input:text#question_39233358002 | LinkedIn Profile = https://linkedin.com/in/sam
+    - input:text#question_39233359002 | Website = 
+    + input:text#question_39233360002 | How did you hear about this job? = LinkedIn
+    + input:text#question_39233361002 | Are you legally authorized to work in the United S = selected: Yes
+    + input:text#question_39233362002 | Are you currently located in the US?* = selected: Yes
+    + input:text#question_39233363002 | Are you currently based in or willing to relocate  = selected: Yes
+    + input:text#4033064002 | Gender* = selected: I don't wish to answer
+    + input:text#4033065002 | Race and Ethnicity* = selected: Asian
+    + input:text#4033066002 | Veteran Status* = selected: I am not a protected veteran
+    + input:text#4033067002 | Disability Status* = selected: No, I do not have a disability
+    + input:text#4033068002 | Gender Identity (optional) = selected: I don't wish to answer
+    - input:text#4033069002 | Race or Ethnicity (optional) = 
+    - input:text#4033070002 | I consider myself a member of the LGBTQ+ community = 
+    - input:checkbox#gdpr_demographic_data_consent_given_1 | By checking this box, I consent to Discord collect = 
+# panel 1: Application reviewData EngineerDiscord20Filled2Needs you1QuestionsFilled 20 · needs you 2 · questions 1Resume and ATS scoreSam_Seeker_Resume.pdfStarredViewScoring against this job...Needs you (2)Race or EthnicityNo option clearly matches your saved answer (asian)By checking this box, I consent to Discord collecting, storing, and processing my respo...A consent or attestation: tick it yourself if it's trueWritten questions (1)Your AI model drafted 1 answer and put 1 in the form. Read each one before you submit.Why do you want to work at Discord?Draft againReplace in formDrafted by your AI model and put in the form. Read it there and edit it before you submit.Let your own Claude write these answers from your HireLoop profile (Connect Claude in the side panel). Also write a cover letter for this jobAsk ClaudeStop waitingCopy cover letterCover letterNo cover letter is saved for this job. Have HireLoop write one from your experience and this posting.Write a cover letterStop waitingUse this cover letterFilled — check each one (20)First NameSamLast NameSeekerEmailsam@example.comCountryUnited States +1Phone631-555-0100Location (City)Stony Brook, New York, United StatesAttachSam_Seeker_Resume.pdfSchoolStony Brook University - SUNYDegreeBachelor's DegreeDisciplineComputer ScienceLinkedIn Profilehttps://linkedin.com/in/samHow did you hear about this job?LinkedInAre you legally authorized to work in the United States for our Company?YesAre you currently located in the US?YesAre you currently based in or willing to relocate to the Bay Area for this position?YesGenderI don't wish to answerRace and EthnicityAsianVeteran StatusI am not a protected veteranDisability StatusNo, I do not have a disability and have not had one in the pastGender IdentityI don't wish to answerOptional fields left blank (3)AttachNo cover letter saved for this job: write one from the panel, or attach your ownWebsiteNot in your saved dataI consider myself a member of the LGBTQ+ community.Track this applicationTrack this applicationWhen you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work.Missing answers? Save them on your profile: open your profileEnd reviewFill againReview every field. This helper never submits.
+# job 2 file on the form: Sam_Seeker_Resume.pdf 1036 bytes, starts "%PDF-1.4" (the resume is 1036 bytes)
+# job 2 lever palantir "Backend Software Engineer - Application Development": 21 of 62 fields hold a value
+    + input:file#resume-upload-input | Resume/CV ✱Sam_Seeker_Resume.pdfATTACH RESUME/CVCo = Sam_Seeker_Resume.pdf (1036 bytes)
+    + input:text# | Full name✱ = Sam Seeker
+    + input:email# | Email✱ = sam@example.com
+    + input:text# | Phone = 631-555-0100
+    + input:text#location-input | Current location ✱No location found. Try entering  = Stony Brook, NY, USA
+    + input:text# | Current company = Acme
+    + input:text# | LinkedIn URL = https://linkedin.com/in/sam
+    + input:text# | GitHub URL = https://github.com/sam
+    - input:text# | Portfolio URL = 
+    + input:checkbox# | English (ENG) = checked: English (ENG)
+    - input:checkbox# | Spanish (SPA) = 
+    - input:checkbox# | French (FRA) = 
+    - input:checkbox# | German (DEU) = 
+    - input:checkbox# | Japanese (JPN) = 
+    - input:checkbox# | Cantonese (CANT) = 
+    + input:checkbox# | Mandarin (MAN) = checked: Mandarin (MAN)
+    - input:checkbox# | Dutch (NLD) = 
+    - input:checkbox# | Hindi (HIN) = 
+    - input:checkbox# | Arabic (ARA) = 
+    - input:checkbox# | Danish (DAN) = 
+    - input:checkbox# | Turkish (TUR) = 
+    - input:checkbox# | Portuguese (POR) = 
+    - input:checkbox# | Hebrew (HEB) = 
+    - input:checkbox# | Swedish (SWE) = 
+    - input:checkbox# | Norwegian (NOR) = 
+    - input:checkbox# | Italian (ITA) = 
+    - input:checkbox# | Vietnamese (VIE) = 
+    - input:checkbox# | Tagalog (TGL) = 
+    - input:checkbox# | Khmer (KHM) = 
+    - input:checkbox# | Hmong (HMN) = 
+    - input:checkbox# | Telugu (TEL) = 
+    - input:checkbox# | Bengali (BNE) = 
+    - input:checkbox# | Marathi (MAR) = 
+    - input:checkbox# | Urdu (URD) = 
+    - input:checkbox# | Gujarati (GUJ) = 
+    - input:checkbox# | Lithuanian (LIT) = 
+    - input:checkbox# | Korean (KOR) = 
+    - input:checkbox# | American Sign Language (ASL) = 
+    - input:checkbox# | British Sign Language (BSL) = 
+    - input:checkbox# | Choose not to disclose = 
+    - input:checkbox# | Polish = 
+    - input:checkbox# | Other = 
+    - input:text# | cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field1 = 
+    + input:text# | cards[a69a985a-eae9-4c14-90fb-b5a4b891523e][field2 = [Test answer 12] HireLoop test answer fo
+    + input:radio# | Yes = checked: Yes
+    - input:radio# | No = 
+    - input:radio# | Yes = 
+    + input:radio# | No = checked: No
+    + select:select-one# | cards[3da58b41-acf5-40a1-945e-c7f047ef8050][field0 = State University of New York - Stony Bro
+    + select:select-one# | cards[a6197d84-549e-4a91-8bb0-6af972510013][field0 = LinkedIn
+    - input:radio# | Yes = 
+    + input:radio# | No = checked: No
+    - input:radio# | Yes = 
+    + input:radio# | No = checked: No
+    - select:select-one# | cards[3b373c5b-b2f7-4d2c-b330-c70733ef9f20][field0 = 
+    + textarea:textarea# | cards[eae64cf3-4389-4b68-9d89-0157c377e174][field0 = [Test answer 13] HireLoop test answer fo
+    + textarea:textarea# | cards[1dd0c1f9-601c-48db-8a75-8034e0676ebf][field0 = [Test answer 14] HireLoop test answer fo
+    + textarea:textarea# | cards[1dd0c1f9-601c-48db-8a75-8034e0676ebf][field1 = [Test answer 15] HireLoop test answer fo
+    - input:radio# | Yes, I consent = 
+    - input:radio# | No, I do not consent = 
+    + textarea:textarea#additional-information | Additional information = [Test answer 16] HireLoop test answer fo
+    - input:checkbox# | Palantir Technologies has my consent to contact me = 
+# panel 2: Application reviewPalantir TechnologiesPalantir0Filled2Needs you0QuestionsFilled 0 · needs you 2 · questions 0 · already filled 20Resume and ATS scoreSam_Seeker_Resume.pdfStarredViewScoring against this job...Needs you (2)How many years of relevant, post college work experience do you have?Required, and not in your saved dataAs part of our interview process, we may use AI notetakers to transcribe conversations ...Required, and not in your saved dataAlready had a value (left as is) (20)Resume/CV Sam_Seeker_Resume.pdfATTACH RESUME/CVCouldn't auto-read resume.Analyzing resu...Full nameEmailPhoneCurrent location No location found. Try entering a different locationLoadingCurrent companyLinkedIn URLGitHub URLLanguage Skill(s) (Check all that apply)Name Pronunciation | How do you pronounce your name?Are you legally authorized to work in the country for which you are applying?Will you now or in the future require sponsorship for employment visa status (e.g., H-1...Which university are you currently attending or did you last attend? Please select "Oth...Please tell us how you heard about this opportunity.Do you currently hold an active UK security clearance?Are you eligible to obtain the security clearance specified in the job description? Ple...Describe your experience designing and implementing a backend service to support a comp...What has been your favorite project or proudest accomplishment? Why?Why do you want to work at Palantir?Additional informationOptional fields left blank (3)Portfolio URLNot in your saved dataPreferred Name | What would you like us to call you?Not in your saved dataPalantir Technologies has my consent to contact me about future job opportunities.A consent or attestation: tick it yourself if it's trueTrack this applicationTrack this applicationWhen you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work.Missing answers? Save them on your profile: open your profileEnd reviewFill againReview every field. This helper never submits.
+# 03:57:32.600 upload to jobs.ashbyhq.com caught
+# job 3 file on the form: Sam_Seeker_Resume.pdf 1036 bytes, starts "%PDF-1.4" (the resume is 1036 bytes)
+# job 3 ashby ramp " Software Engineer, Security, Cloud": 9 of 16 fields hold a value
+    - input:file# |  = 
+    + input:text#_systemfield_name | Legal Name = Sam Seeker
+    + input:email#_systemfield_email | Email = sam@example.com
+    + input:tel#4b71793a-c95c-4cc9-9d06-02e6ef7c5777 | Phone = 631-555-0100
+    - input:radio# | Yes - I consent to receiving SMS text messages = 
+    - input:radio# | No - I do not consent to receiving SMS text messag = 
+    - input:radio# | Yes - I consent to receiving WhatsApp messages = 
+    - input:radio# | No - I do not consent to receiving WhatsApp messag = 
+    - input:text# |  = 
+    + input:file#_systemfield_resume | Resume = Sam_Seeker_Resume.pdf (1036 bytes)
+    + input:text#dc915b3a-c535-49df-abd6-dc8f3ddf6728 | LinkedIn Profile = https://linkedin.com/in/sam
+    - input:file#6686ff1d-a7f9-484b-af56-4c32ff8cd99f | Cover Letter = 
+    + textarea:textarea#0086e069-bc0c-467b-8d38-c3f023146e79 | Please elaborate on your experience building softw = [Test answer 17] HireLoop test answer fo
+    + textarea:textarea#c88f753e-ac4c-461c-81ec-3495a671c5bd | Here's some text encoded in a common format. Figur = [Test answer 18] HireLoop test answer fo
+    + textarea:textarea#3285cb76-c9b1-4ac1-92ce-c4059b19e4a0 | In the above question, we ask you to figure out a  = [Test answer 19] HireLoop test answer fo
+    + input:text#3e666775-f7f9-4eab-bbdb-1a3bb13bc8a4 | We believe exceptional performance in one area is  = [Test answer 20] HireLoop test answer fo
+# panel 3: Application reviewSoftware Engineer, Security, CloudRamp0Filled0Needs you0QuestionsFilled 0 · needs you 0 · questions 0 · already filled 9Resume and ATS scoreSam_Seeker_Resume.pdfStarredViewScoring against this job...Cover letterNo cover letter is saved for this job. Have HireLoop write one from your experience and this posting.Write a cover letterStop waitingUse this cover letterAlready had a value (left as is) (9)Legal NameEmailPhoneResumeLinkedIn ProfilePlease elaborate on your experience building software in AWS (with Terraform)Here's some text encoded in a common format. Figure out the correct secret and submit i...In the above question, we ask you to figure out a secret to prove two things: (1) that ...We believe exceptional performance in one area is a good indication of performance in o...Optional fields left blank (4)SMSWhatsAppWhere do you plan on working from (for payroll tax purposes)?Cover LetterNo cover letter saved for this job: write one from the panel, or attach your ownTrack this applicationTrack this applicationWhen you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work.Missing answers? Save them on your profile: open your profileEnd reviewFill againReview every field. This helper never submits.
+# job 4 smartrecruiters Bosch Group "Engineering Specialist I-II (depending on exp) C shift, Sunday- Tuesday, every other Saturday 6pm-6am": 0 of 0 fields hold a value
+# panel 4: Application reviewsmartrecruiters.comOneclick Ui0Filled0Needs you0QuestionsFilled 0 · needs you 0 · questions 0No form fields found on this page.Resume and ATS scoreSam_Seeker_Resume.pdfStarredViewScoring against this job...Track this applicationTrack this applicationWhen you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work.Missing answers? Save them on your profile: open your profileEnd reviewFill againReview every field. This helper never submits.
+# job 5 workday nvidia "System Software Engineer": 0 of 0 fields hold a value
+# panel 5: Application reviewSystem Software EngineerNvidia0Filled0Needs you0QuestionsFilled 0 · needs you 0 · questions 0No form fields found on this page.Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit.Resume and ATS scoreSam_Seeker_Resume.pdfStarredViewScoring against this job...Track this applicationTrack this applicationWhen you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work.Missing answers? Save them on your profile: open your profileEnd reviewFill againReview every field. This helper never submits.
+# blocked outgoing requests to job sites: 76
+  POST https://www.google-analytics.com/j/collect?v=1&_v=j102&a=1735794185&t=pageview&_s=1&dl=https%3A%2F%2Fjobs.lever.co%2Fpalantir%2F10dfc8bc-99a
+  POST https://jobs.lever.co/parseResume (resume reading caught here, 1370 bytes, resume PDF inside: true)
+  POST https://geo.captcha-delivery.com/interstitial/
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8
+  POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8
+  POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&
+  POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&npa=0&dma=
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiCreateFileUploadHandle (answered here with a test upload address)
+  POST https://jobs.ashbyhq.com/__hireloop_test_upload (upload caught here, 1475 bytes, resume PDF inside: true)
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValueToFile
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://www.linkedin.com/talentwidgets/apply-with-linkedin
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://grnhse-prod-jben-us-east-1.s3.amazonaws.com/ (upload caught here, 3298 bytes, resume PDF inside: true)
+  POST https://geo.captcha-delivery.com/interstitial/
+  POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&
+  POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134116253&gcd=13l3l3l3l1l1&npa=0&dma=
+  POST https://grnhse-prod-jben-us-east-1.s3.amazonaws.com/ (upload caught here, 3294 bytes, resume PDF inside: true)
+  POST https://www.google-analytics.com/j/collect?v=1&_v=j102&a=264152173&t=pageview&_s=1&dl=https%3A%2F%2Fjobs.lever.co%2Fpalantir%2F10dfc8bc-99ad
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bb
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://api2.hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9b
+  POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8
+  POST https://hcaptcha.com/checksiteconfig?v=4b876d4e4a6dba58210a37155e1f3e044a16d03c&host=jobs.lever.co&sitekey=e33f87f8-88ec-4e1a-9a13-df9bbb1d8
+  POST https://jobs.lever.co/parseResume (resume reading caught here, 1370 bytes, resume PDF inside: true)
+  POST https://csp.withgoogle.com/csp/frame-ancestors/38fac9d5b82543fc4729580d18ff2d3d
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiCreateFileUploadHandle (answered here with a test upload address)
+  POST https://jobs.ashbyhq.com/__hireloop_test_upload (upload caught here, 1475 bytes, resume PDF inside: true)
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValueToFile
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue
+  POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&
+  POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za208zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&npa=0&dma=
+  POST https://www.google-analytics.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&
+  POST https://www.google.com/g/collect?v=2&tid=G-K3YGRFJN0D&gtm=45je6c91v869487437za200zd869487437xf1&_p=1797134306584&gcd=13l3l3l3l1l1&npa=0&dma=
+# submitted finishes reported: 0
+# uploads caught in the browser: [{"host":"jobs.lever.co","method":"POST","bytes":1370,"holdsResume":true,"key":"parseResume","at":1797134115992},{"host":"jobs.ashbyhq.com","method":"POST","bytes":1475,"holdsResume":true,"key":"ashby-test-upload","at":1797134116946},{"host":"grnhse-prod-jben-us-east-1.s3.amazonaws.com","method":"POST","bytes":3298,"holdsResume":true,"key":"stash/applications/resumes/1797134120057-10kkfyf8h85m-bd4c7c7e6cd7f0727dcedb33593dad06","at":1797134120061},{"host":"grnhse-prod-jben-us-east-1.s3.amazonaws.com","method":"POST","bytes":3294,"holdsResume":true,"key":"stash/applications/resumes/1797134156298-o5100h2v-a0b9b03a2990372eb61a56db5d6298e0","at":1797134156301},{"host":"jobs.lever.co","method":"POST","bytes":1370,"holdsResume":true,"key":"parseResume","at":1797134214848},{"host":"jobs.ashbyhq.com","method":"POST","bytes":1475,"holdsResume":true,"key":"ashby-test-upload","at":1797134252600}]
+# written questions drafted: 20
+# video: /home/runner/work/HireLoop/HireLoop/extension/live-videos/all.mp4
