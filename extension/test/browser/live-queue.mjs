@@ -292,6 +292,27 @@ if (traceHosts.length) {
       }).join(" ");
       if (parts !== last) { log(parts); last = parts; }
     }, 50);
+    // The page's own searches (a location list asks a server as you type).
+    const origFetch = window.fetch;
+    window.fetch = function (input, init) {
+      const u = String((input && input.url) || input);
+      if (!/datadog|analytics|sentry|\.(js|css|png|svg|woff2?)(\?|$)/.test(u)) log(`fetch ${(init && init.method) || "GET"} ${u.slice(0, 140)}`);
+      return origFetch.apply(this, arguments);
+    };
+    const origOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      if (!/datadog|analytics|sentry/.test(String(url))) log(`xhr ${method} ${String(url).slice(0, 140)}`);
+      return origOpen.apply(this, arguments);
+    };
+    document.addEventListener("input", (e) => {
+      const t = e.target;
+      if (!/location|country/i.test(`${t.id} ${t.className}`)) return;
+      log(`typed in #${t.id}: ${JSON.stringify(t.value)}`);
+      setTimeout(() => {
+        const opts = [...document.querySelectorAll("[role=option], .dropdown-location")].map((o) => o.textContent.trim()).slice(0, 6);
+        log(`  1.5 s later #${t.id}=${JSON.stringify(t.value)}, options: ${JSON.stringify(opts)}`);
+      }, 1500);
+    }, true);
     for (const type of ["input", "change"]) {
       document.addEventListener(type, (e) => {
         const t = e.target;
