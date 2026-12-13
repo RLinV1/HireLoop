@@ -108,10 +108,12 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Set `domain` and `state_bucket_name`. Set `route53_zone_id` if the domain is
+Set `domain`, `state_bucket_name` and `github_repository`, the repository
+whose GitHub Actions may deploy (`owner/name`). `github_repository` has no
+default, so a value copied from someone else's setup never lets their
+repository's deploys into your account. Set `route53_zone_id` if the domain is
 in Route 53. If your account already has a GitHub Actions OIDC provider, set
-`create_github_oidc_provider = false`. If you forked the repository, set
-`github_repository` to your fork.
+`create_github_oidc_provider = false`.
 
 ### 4. Create everything
 
@@ -172,8 +174,10 @@ again whenever you change a setting. Keep your own copy of the file in a
 password manager: without `POSTGRES_PASSWORD` and `SITE_ACCOUNTS_KEY` a
 database backup cannot be opened.
 
-Job-alert email through SES needs `ses:SendEmail` on the host's role, which
-this setup does not grant. Leave `SES_FROM_EMAIL` empty unless you add it.
+Job-alert email through SES does not work on this host. The API would take
+SES rights from the instance role, but the role has none, and containers
+cannot reach the role at all (Security, metadata hop limit). Leave
+`SES_FROM_EMAIL` empty.
 
 ### 6. DNS
 
@@ -209,7 +213,8 @@ terraform output -json github_settings \
 
 The plan workflow also reads `HIRELOOP_TFVARS`: set it to the contents of
 your `terraform.tfvars`, which holds no secrets
-(`gh variable set HIRELOOP_TFVARS < terraform.tfvars`).
+(`gh variable set HIRELOOP_TFVARS < terraform.tfvars`). It must include
+`github_repository`, which has no default, or the plan fails.
 
 None of these are secrets. The first deploy is described in
 [`host/README.md`](host/README.md).
@@ -301,8 +306,12 @@ yourself:
 
 - No SSH and no port 22. Only 80 and 443 are open. Postgres, Mailpit and the
   other services bind to 127.0.0.1 on the host.
-- The instance metadata service needs IMDSv2 tokens. Both disks are
-  encrypted.
+- The instance metadata service needs IMDSv2 tokens, and its hop limit is 1,
+  so only the host can get a token. A container's request goes through
+  Docker's bridge, one hop more, so no container can take the instance role
+  and read the `.env` in SSM. Nothing in a container needs the role:
+  `deploy.sh` reads SSM and logs in to ECR on the host. Keep it at 1. Both
+  disks are encrypted.
 - Secrets live only in SSM as a SecureString, never in Terraform state, in
   the setup script or in GitHub.
 - The deploy role can push images and run shell commands as root on the

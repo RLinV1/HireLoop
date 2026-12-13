@@ -11,6 +11,12 @@
 	# The admin API stays on 127.0.0.1:2019 inside the container (the
 	# healthcheck reads it); no port publishes it.
 	admin localhost:2019
+	# HTTP/1.1 and HTTP/2 only. Caddy serves HTTP/3 on 443/udp by default
+	# and advertises it (Alt-Svc), but the cloud firewall opens TCP 443
+	# alone, so browsers would try a port nobody can reach.
+	servers {
+		protocols h1 h2
+	}
 }
 
 (common) {
@@ -39,6 +45,13 @@
 	# No access log, like the stack's own gateway; add `log` here to debug.
 }
 
+# The API and the Supabase gateway serve JSON and files that no page frames.
+# `?` keeps a header the service set itself. The web app sends its own
+# (SAMEORIGIN, frontend/next.config.ts), so its site does not import this.
+(no_framing) {
+	header ?X-Frame-Options DENY
+}
+
 # The web app (SITE_URL). Resume and photo uploads are capped at 5 MB
 # (Next's bodySizeLimit is 6 MB); 10 MB leaves room for multipart overhead.
 {$HIRELOOP_SITE_HOST} {
@@ -52,18 +65,48 @@
 # The API (API_PUBLIC_URL): the browser extension and Claude's MCP connection.
 {$HIRELOOP_API_HOST} {
 	import common
+	import no_framing
 	request_body {
 		max_size 10MB
 	}
 	reverse_proxy api:8080
 }
 
-# The Supabase gateway (SUPABASE_PUBLIC_URL): Auth links and signed Storage
-# links. Storage accepts files up to 50 MB (FILE_SIZE_LIMIT).
+# The Supabase gateway (SUPABASE_PUBLIC_URL): signed Storage links, and the
+# few Auth paths a browser opens itself. Storage accepts files up to 50 MB
+# (FILE_SIZE_LIMIT).
+#
+# Auth is an allowlist (docs/auth.md, "The public edge"). The web app and the
+# API reach Auth inside Docker (http://supabase:8000) for everything else:
+# sign-in, signup, password reset, token refresh, sign-out, the JWKS. Sent
+# here, those would skip the web app's Turnstile check and the API's signup
+# rules, so the rest of /auth/v1 answers 404.
+#   GET  /auth/v1/verify     the link in GoTrue's own emails (email change)
+#   GET  /auth/v1/authorize  the start of a Supabase OAuth sign-in or link
+#   GET/POST /auth/v1/callback  where Google or LinkedIn send the browser back
+#   GET  /auth/v1/health     the deploy workflows' check from the internet
+# The paths are compared exactly as sent (no cleaning, case-sensitive), so
+# `..`, doubled slashes or another case cannot reach a path off the list.
 {$HIRELOOP_SUPABASE_HOST} {
 	import common
+	import no_framing
 	request_body {
 		max_size 60MB
 	}
-	reverse_proxy supabase:8000
+
+	@auth_public expression `{http.request.method} == "GET" && {http.request.uri.path} in ["/auth/v1/verify", "/auth/v1/authorize", "/auth/v1/health"]`
+	@auth_callback expression `{http.request.method} in ["GET", "POST"] && {http.request.uri.path} == "/auth/v1/callback"`
+
+	handle @auth_public {
+		reverse_proxy supabase:8000
+	}
+	handle @auth_callback {
+		reverse_proxy supabase:8000
+	}
+	handle /storage/v1/* {
+		reverse_proxy supabase:8000
+	}
+	handle {
+		respond "Not found" 404
+	}
 }

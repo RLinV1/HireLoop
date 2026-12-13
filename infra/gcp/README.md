@@ -26,7 +26,8 @@ file covers the Google Cloud side.
   disk is mounted at `/var/lib/docker`, so every Docker image and volume
   (database, uploaded files, models) lives on it.
 - A snapshot schedule: a snapshot of the data disk every day, each kept 7
-  days.
+  days. Terraform also takes a last snapshot of the data disk before it
+  deletes it (destroy, or a restore), which stays until you delete it.
 - One Artifact Registry Docker repository, `hireloop`, with the images
   `hireloop/api` and `hireloop/web`. A cleanup policy keeps the 20 newest
   versions of each.
@@ -126,9 +127,11 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Set `project_id` and `domain`. Set `dns_managed_zone` if the domain is in a
-Cloud DNS zone in the same project. If you forked the repository, set
-`github_repository` to your fork.
+Set `project_id`, `domain` and `github_repository`, the repository whose
+GitHub Actions may deploy (`owner/name`). `github_repository` has no default,
+so a value copied from someone else's setup never lets their repository's
+deploys into your project. Set `dns_managed_zone` if the domain is in a Cloud
+DNS zone in the same project.
 
 ### 4. Create everything
 
@@ -294,9 +297,9 @@ deleting the disk leaves them in place until you delete them.
      --zone "$(terraform output -raw zone)"
    ```
 
-3. Build a new data disk from it. This deletes the current data disk, so take
-   a snapshot of it first if it holds anything you want to keep
-   (`gcloud compute disks snapshot hireloop-data --zone <zone>`):
+3. Build a new data disk from it. This deletes the current data disk, but
+   Terraform first takes a last snapshot of it, named
+   `hireloop-data-final-<date>-<time>`:
 
    ```sh
    terraform apply -replace=google_compute_disk.data -var data_disk_snapshot=<snapshot-name>
@@ -323,7 +326,9 @@ repository with its images, the empty secret, the service accounts and the
 Workload Identity pool. Some things stay and keep costing a little until you
 delete them yourself:
 
-- the daily snapshots (`gcloud compute snapshots list --filter=labels.backup=hireloop`);
+- the last snapshot of the data disk that destroy takes
+  (`gcloud compute snapshots list --filter="name~^hireloop-data-final"`), and
+  the daily snapshots (`gcloud compute snapshots list --filter=labels.backup=hireloop`);
 - the state bucket. `bootstrap/` protects it from `destroy`. Delete it in the
   console when you are sure.
 
@@ -336,6 +341,14 @@ again sooner, pick another `name`.
 - Only ports 80 and 443 are open to the internet. Port 22 is open only to
   IAP, so SSH needs a Google sign-in with IAM access to this VM. Postgres,
   Mailpit and the other services bind to 127.0.0.1 on the VM.
+- Containers can't reach the metadata server. The startup script rejects
+  TCP from Docker's networks to `169.254.169.254` (port 53 stays open for
+  DNS), so no container can take the VM's service account token and read
+  the `.env` in Secret Manager. Only the host needs that token: `deploy.sh`
+  reads the secret and logs in to Artifact Registry on the VM itself.
+  `sudo iptables -S DOCKER-USER` shows the rule. A VM made before the rule
+  gets it at its next boot, or at once with
+  `sudo google_metadata_script_runner startup`.
 - OS Login is on and project-wide SSH keys are blocked, so SSH access is
   granted and removed through IAM. Shielded VM (secure boot, vTPM, integrity
   monitoring) is on.

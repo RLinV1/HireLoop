@@ -43,9 +43,8 @@ variable "state_key" {
 }
 
 variable "github_repository" {
-  description = "The GitHub repository (owner/name) whose Actions may assume the deploy and plan roles."
+  description = "The GitHub repository (owner/name) whose Actions may assume the deploy and plan roles. No default: a copied default would let that repository's deploys into your account."
   type        = string
-  default     = "RLinV1/HireLoop"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))

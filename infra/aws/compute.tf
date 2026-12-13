@@ -19,9 +19,12 @@ resource "aws_instance" "host" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
-    # 2 lets a container reach the instance metadata service through
-    # Docker's bridge network.
-    http_put_response_hop_limit = 2
+    # 1: only the host itself gets a metadata token. A container's request
+    # crosses Docker's bridge, one hop more, so its token answer is dropped
+    # and it can never take the instance role (SSM parameters, KMS, ECR).
+    # Nothing in a container needs the role: deploy.sh reads SSM and logs in
+    # to ECR on the host. Keep it at 1 (README.md, Security).
+    http_put_response_hop_limit = 1
   }
 
   root_block_device {

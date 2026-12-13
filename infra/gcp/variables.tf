@@ -49,9 +49,8 @@ variable "dns_managed_zone" {
 }
 
 variable "github_repository" {
-  description = "The GitHub repository (owner/name) whose Actions may sign in through Workload Identity Federation."
+  description = "The GitHub repository (owner/name) whose Actions may sign in through Workload Identity Federation. No default: a copied default would let that repository's deploys into your project."
   type        = string
-  default     = "RLinV1/HireLoop"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
