@@ -62,8 +62,13 @@ test("every browser-visible variable is a public one", () => {
     for (const [name] of code.matchAll(/NEXT_PUBLIC_[A-Z0-9_]+/g)) seen.add(name);
   }
   const unknown = [...seen].filter((name) => !PUBLIC_VARIABLES.has(name));
-  assert.deepEqual(unknown, [], "a new NEXT_PUBLIC_ variable: check it holds nothing secret, then list it here");
-  for (const name of seen) assert.doesNotMatch(name, /SECRET|SERVICE|PASSWORD|PRIVATE|DATABASE/, name);
+  assert.deepEqual(
+    unknown,
+    [],
+    "a new NEXT_PUBLIC_ variable: check it holds nothing secret, then list it here",
+  );
+  for (const name of seen)
+    assert.doesNotMatch(name, /SECRET|SERVICE|PASSWORD|PRIVATE|DATABASE/, name);
 });
 
 function nextConfig(): string {
