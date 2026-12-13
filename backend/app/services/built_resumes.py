@@ -558,14 +558,20 @@ async def load_choices(session: AsyncSession, resume_id: uuid.UUID) -> Choices:
 
 async def _choices_of(session: AsyncSession, resume_ids: list[uuid.UUID]) -> dict[uuid.UUID, Choices]:
     """Each resume's choice rows, three queries for any number of resumes."""
+    # Ordered by key: without an ORDER BY, Postgres returns rows in whatever
+    # order the table holds them, which an update (even a rolled-back one)
+    # can change, so the same choices could read back in another order.
     entries = await session.scalars(
-        select(Built_Resume_Entry).where(Built_Resume_Entry.built_resume_id.in_(resume_ids)))
+        select(Built_Resume_Entry).where(Built_Resume_Entry.built_resume_id.in_(resume_ids))
+        .order_by(Built_Resume_Entry.built_resume_id, Built_Resume_Entry.entry_id))
     bullets = await session.execute(
         select(Built_Resume_Bullet, Bank_Bullet_Variant.text)
         .outerjoin(Bank_Bullet_Variant, Bank_Bullet_Variant.id == Built_Resume_Bullet.variant_id)
-        .where(Built_Resume_Bullet.built_resume_id.in_(resume_ids)))
+        .where(Built_Resume_Bullet.built_resume_id.in_(resume_ids))
+        .order_by(Built_Resume_Bullet.built_resume_id, Built_Resume_Bullet.bullet_id))
     skills = await session.scalars(
-        select(Built_Resume_Skill).where(Built_Resume_Skill.built_resume_id.in_(resume_ids)))
+        select(Built_Resume_Skill).where(Built_Resume_Skill.built_resume_id.in_(resume_ids))
+        .order_by(Built_Resume_Skill.built_resume_id, Built_Resume_Skill.skill_id))
     found = {i: Choices() for i in resume_ids}
     for r in entries:
         found[r.built_resume_id].entries[r.entry_id] = EntryChoice(r.shown, r.position, r.show_gpa, r.show_coursework)

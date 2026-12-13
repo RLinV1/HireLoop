@@ -228,6 +228,11 @@ be any Postgres with `pgvector`, `ltree` and `pg_trgm` and a stub
   null**, or deleting an account fails.
 - **Vectors:** pass numeric lists straight to pgvector's distance methods.
   Never stringify an embedding (`app/routers/AGENTS.md`).
+- **A query whose rows reach a response or a comparison has an ORDER BY.**
+  Without one, Postgres returns rows in storage order, which an update, even
+  a rolled-back one, can change. `built_resumes._choices_of` read choice rows
+  unordered, so `test_a_choices_save_that_finds_no_row_is_refused_whole`
+  failed now and then with the same rows in another order (2026-12-13).
 - **Storage buckets** are made by the Compose `supabase-buckets` service
   (`../selfhost/supabase/create-buckets.mjs`), not by migrations. A new
   bucket is added there. A bucket keyed by the account (`<applicant_id>/...`)
