@@ -198,6 +198,16 @@ async function until(fn, ms, what) {
   }
 }
 const clips = [];
+/** Every visible field: [type, label, value]. */
+function dump(page) {
+  return page.$$eval("input, textarea, select", (els) => els
+    .filter((el) => el.type !== "hidden" && (el.offsetParent || el.type === "file"))
+    .map((el) => {
+      const label = (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute("aria-label") || el.name || el.id;
+      const value = el.type === "file" ? [...el.files].map((f) => f.name).join(",") : el.type === "checkbox" || el.type === "radio" ? (el.checked ? "checked" : "") : el.value;
+      return [`${el.tagName.toLowerCase()}:${el.type || ""}#${el.id || ""}`, String(label).replace(/\s+/g, " ").trim().slice(0, 50), String(value).slice(0, 40)];
+    })).catch(() => []);
+}
 const font = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"].find((f) => fs.existsSync(f));
 /** Puts a caption bar over the top of a clip. */
 function caption(file, text) {
@@ -239,6 +249,14 @@ try {
   await app.waitForTimeout(3000);
   clips.push(caption(await rec.stop(`${OUT}/queue.mp4`), "HireLoop Auto Apply: Start opens live postings in tabs and the extension fills them"));
   for (const j of JOBS) console.log(`# queue result ${j.n} ${j.board} ${j.company}: fill=${j.fill || "-"} finish=${j.finish || "-"}`);
+
+  for (const j of JOBS) {
+    const host = new URL(j.form_url).host;
+    const page = context.pages().find((p) => p.url().includes(host) && p.url().includes(new URL(j.form_url).pathname.split("/").slice(0, 3).join("/")));
+    if (!page) continue;
+    const fields = await dump(page);
+    console.log(`# after the queue's own fill, job ${j.n} ${j.board}: ${fields.filter(([, , v]) => v).length} of ${fields.length} fields hold a value`);
+  }
 
   // 2. Each posting: the extension's fill, beside the side panel, then a scroll through.
   for (const j of JOBS) {
@@ -284,16 +302,11 @@ try {
         "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "16", out]);
       clips.push(caption(out, `${j.company} on ${j.board[0].toUpperCase()}${j.board.slice(1)}: filled by the HireLoop extension, Submit not pressed`));
     }
-    const fields = await page.$$eval("input, textarea, select", (els) => els
-      .filter((el) => el.type !== "hidden" && (el.offsetParent || el.type === "file"))
-      .map((el) => {
-        const label = (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute("aria-label") || el.name || el.id;
-        const value = el.type === "file" ? [...el.files].map((f) => f.name).join(",") : el.type === "checkbox" || el.type === "radio" ? (el.checked ? "checked" : "") : el.value;
-        return [String(label).replace(/\s+/g, " ").trim().slice(0, 50), String(value).slice(0, 40)];
-      })).catch(() => []);
-    const filled = fields.filter(([, v]) => v);
-    console.log(`# job ${j.n} ${j.board} ${j.company} "${j.title}": ${filled.length} of ${fields.length} fields hold a value`);
-    for (const [l, v] of filled) console.log(`    ${l} = ${v}`);
+    const fields = await dump(page);
+    console.log(`# job ${j.n} ${j.board} ${j.company} "${j.title}": ${fields.filter(([, , v]) => v).length} of ${fields.length} fields hold a value`);
+    for (const [t, l, v] of fields) console.log(`    ${v ? "+" : "-"} ${t} | ${l} = ${v}`);
+    const panel = await popup.$eval(`.review[data-tab="${tabId}"][data-frame="0"] #jfh-panel-host`, (h) => (h.shadowRoot.querySelector(".panel") || h.shadowRoot).textContent.replace(/\s+/g, " ").trim()).catch((e) => `(no panel: ${e.message.split("\n")[0]})`);
+    console.log(`# panel ${j.n}: ${panel.slice(0, 2500)}`);
     await page.screenshot({ path: `${OUT}/${j.n}-${j.board}.png`, fullPage: true }).catch(() => {});
   }
 } finally {

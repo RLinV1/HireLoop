@@ -10,7 +10,7 @@ on:
     branches: [demo/live-video]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   record:
@@ -36,6 +36,17 @@ jobs:
           echo "CHROME_PATH=$(node -e 'console.log(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
       - name: Record Auto Apply on live postings
         run: OUT=live-videos node test/browser/live-queue.mjs 2>&1 | tee live-videos.log
+      - name: Keep the videos on the demo/live-video-files branch
+        if: always()
+        working-directory: extension/live-videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp ../live-videos.log . || true
+          git init -q -b demo/live-video-files .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Live postings video, run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" demo/live-video-files
       - if: always()
         uses: actions/upload-artifact@v4
         with:
