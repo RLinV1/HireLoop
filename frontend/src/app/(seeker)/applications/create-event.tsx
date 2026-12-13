@@ -1,7 +1,6 @@
 "use client";
 
 import { ListChecksIcon } from "@phosphor-icons/react/ssr";
-import { addMinutes, format, parse } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
@@ -33,6 +32,15 @@ import type { EventKind } from "../tracker";
 
 import { addApplicationEvent, type NewEventKind } from "./actions";
 import { ApplicationTile } from "./application-tile";
+import {
+  DEFAULT_START,
+  QUARTERS,
+  clock,
+  endFor,
+  endOptions,
+  endsAtTime,
+  minutesOf,
+} from "./event-times";
 import { ApplicationTable, type PickableApplication } from "./pick-application";
 import { Tip } from "@/components/ui/tip";
 
@@ -88,48 +96,6 @@ const MOVES: Partial<Record<NewEventKind, string>> = {
   offer: "Creating it moves the application to Offer, unless it was rejected.",
   rejection: "Creating it moves the application to Rejected.",
 };
-
-/** The times a start or an end can take: every quarter hour, as Google
- *  Calendar offers, "HH:mm". */
-const QUARTERS = Array.from({ length: 96 }, (_, i) =>
-  format(addMinutes(new Date(2026, 0, 1), i * 15), "HH:mm"),
-);
-/** A new event's start, and its length until the student picks an end. */
-const DEFAULT_START = "09:00";
-const DEFAULT_MINUTES = 60;
-
-/** "14:30" as "2:30 PM". */
-function clock(time: string) {
-  return format(parse(time, "HH:mm", new Date(2026, 0, 1)), "h:mm a");
-}
-
-/** Minutes from midnight of "HH:mm". */
-function minutesOf(time: string) {
-  const [hour, minute] = time.split(":").map(Number);
-  return hour * 60 + minute;
-}
-
-/** A length as the End list names it: "30 min", "1 hr", "1.5 hrs". */
-function length(minutes: number) {
-  if (minutes < 60) return `${minutes} min`;
-  const hours = minutes / 60;
-  return `${hours} ${hours === 1 ? "hr" : "hrs"}`;
-}
-
-/** The End list: each quarter hour after the start, with its length. */
-function endOptions(startTime: string) {
-  const from = minutesOf(startTime);
-  return QUARTERS.filter((time) => minutesOf(time) > from).map((time) => ({
-    value: time,
-    label: `${clock(time)} (${length(minutesOf(time) - from)})`,
-  }));
-}
-
-/** The end a start gets: an hour on, or the day's last quarter. */
-function endFor(startTime: string) {
-  const end = Math.min(minutesOf(startTime) + DEFAULT_MINUTES, 23 * 60 + 45);
-  return QUARTERS.find((time) => minutesOf(time) === end) ?? "";
-}
 
 /** An application the Calendar's form can put an event on. */
 export type EventTarget = PickableApplication;
@@ -220,12 +186,15 @@ function CreateEventForm({
   // The form stays mounted under it, hidden, so what was typed survives.
   const [choosing, setChoosing] = useState(!jobId && !empty);
   const picked = applications?.find((app) => app.id === target);
+  const ends = endOptions(startTime);
 
   function pickStart(next: string) {
     setStartTime(next);
     // An end at or before the new start moves on with it, keeping the
-    // hour, as Google Calendar's does.
-    if (minutesOf(endTime) <= minutesOf(next)) setEndTime(endFor(next));
+    // hour, as Google Calendar's does. A start with no later quarter
+    // (23:45) gets no end (./event-times.ts). An empty end, left by such a
+    // start, gets one again once the start has room.
+    if (!endTime || minutesOf(endTime) <= minutesOf(next)) setEndTime(endFor(next));
   }
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -246,7 +215,8 @@ function CreateEventForm({
     // A time is read in the viewer's own zone and sent as an instant; All
     // Day is the bare date (../tracker.ts).
     const at = allDay ? null : new Date(`${day}T${startTime}`).toISOString();
-    const endsAt = allDay || !endTime ? null : new Date(`${day}T${endTime}`).toISOString();
+    const endAt = allDay ? null : endsAtTime(startTime, endTime);
+    const endsAt = endAt ? new Date(`${day}T${endAt}`).toISOString() : null;
     start(async () => {
       const result = await addApplicationEvent(target, {
         kind,
@@ -407,13 +377,16 @@ function CreateEventForm({
             disabled={allDay}
             className="sm:col-span-2"
           />
+          {/* A start with no later quarter (23:45) has no End to pick: the
+              field reads "No end time" and takes no pick. */}
           <SelectField
             id="event-end"
             label="End"
             value={endTime}
-            options={endOptions(startTime)}
+            options={ends}
+            placeholder="No end time"
             onValueChange={setEndTime}
-            disabled={allDay}
+            disabled={allDay || ends.length === 0}
             className="sm:col-span-2"
           />
           {/* ALL DAY, as Google Calendar's: for something due by the end of a

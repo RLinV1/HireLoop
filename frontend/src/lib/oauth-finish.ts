@@ -2,7 +2,9 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 
+import { reach } from "@/lib/api-answer";
 import { apiFetch, homePath, type OAuthStatus } from "@/lib/auth";
+import { signOutHere } from "@/lib/sign-out-here";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Logged server-side and echoed as ?reason= on the bounce-back to /login —
@@ -17,27 +19,18 @@ export function bounceToLogin(origin: string, reason: string, detail?: unknown):
 }
 
 /** apiFetch, with a call that got no answer returned as its Error instead
- *  of thrown: fetch rejects when the API is down or the read limit cuts it
- *  off, and the sign-in must sign out then, not crash. */
-async function reachApi(
-  path: string,
-  init: RequestInit,
-  accessToken: string,
-): Promise<Response | Error> {
-  try {
-    return await apiFetch(path, init, accessToken);
-  } catch (error) {
-    return error instanceof Error ? error : new Error(String(error));
-  }
+ *  of thrown (`reach`, lib/api-answer.ts): fetch rejects when the API is
+ *  down or the read limit cuts it off, and the sign-in must sign out then,
+ *  not crash. */
+function reachApi(path: string, init: RequestInit, accessToken: string): Promise<Response | Error> {
+  return reach(() => apiFetch(path, init, accessToken));
 }
 
 /**
  * bounceToLogin for a failure after Supabase made the session: signs that
- * session out first. Left in place, it let the student into the seeker
- * pages with no account (2026-12-04, lib/account-setup.ts): every page
- * loaded and every API call answered 401. Local scope, so only this
- * browser's session goes. If the sign-out itself fails, the seeker pages
- * still send the session to finish setup (FINISH_SETUP_PATH).
+ * session out first (`signOutHere`, lib/sign-out-here.ts). Left in place,
+ * it let the student into the seeker pages with no account (2026-12-04,
+ * lib/account-setup.ts): every page loaded and every API call answered 401.
  */
 async function failAfterSession(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -45,12 +38,7 @@ async function failAfterSession(
   reason: string,
   detail?: unknown,
 ): Promise<NextResponse> {
-  try {
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-    if (error) console.error("[oauth] sign_out_failed", error.code ?? error.message);
-  } catch (error) {
-    console.error("[oauth] sign_out_failed", error);
-  }
+  await signOutHere(supabase, "oauth");
   return bounceToLogin(origin, reason, detail);
 }
 

@@ -9,6 +9,8 @@ import { TextField } from "@/components/ui/text-field";
 import { deleteAccount } from "@/lib/account-actions";
 import { clearLocalDrafts } from "@/lib/local-drafts";
 
+import { clearJobSession } from "../../jobs/session-store";
+
 import { SettingsStep, StepActions, useSettingsStep } from "../settings-step";
 
 /**
@@ -46,8 +48,10 @@ function DeleteStep({ email }: { email: string }) {
   function remove() {
     setError(null);
     startDeleting(async () => {
-      // Drafts belong to this student alone (lib/local-drafts.ts).
+      // Drafts and the Jobs page's session stores belong to this student
+      // alone (lib/local-drafts.ts, ../../jobs/session-store.ts).
       clearLocalDrafts();
+      clearJobSession();
       const result = await deleteAccount();
       if (result?.error) setError(result.error);
     });
