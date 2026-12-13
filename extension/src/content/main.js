@@ -269,7 +269,12 @@
 
   async function runOnce() {
     const isTop = window.top === window;
-    if (isTop) await pageSettled();
+    if (isTop) {
+      // Watch the applicant's own Submit from the start, so a press while
+      // the page settles still counts.
+      watchSubmit();
+      await pageSettled();
+    }
     const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
