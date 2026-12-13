@@ -52,9 +52,24 @@
   }
 
   /**
+   * The resume the applicant picked for this job on Up Next, from the
+   * application's sent resume: {kind, id, name}, or null when it names none
+   * (the fill then uses the server's pick, tailored else starred).
+   */
+  function resumeOf(application) {
+    const sent = application && application.sent_resume;
+    if (!sent) return null;
+    const name = String(sent.name || "Resume");
+    if (JOB_ID.test(String(sent.built_resume_id || ""))) return { kind: "built", id: sent.built_resume_id, name };
+    if (JOB_ID.test(String(sent.uploaded_resume_id || ""))) return { kind: "uploaded", id: sent.uploaded_resume_id, name };
+    return null;
+  }
+
+  /**
    * deps: {
    *   api(path, options), applicantId(), signedIn(), inject(tabId),
-   *   permitted(url), tabs: {create, update, remove, get}, windows: {update},
+   *   permitted(url), chooseResume(tabId, choice),
+   *   tabs: {create, update, remove, get}, windows: {update},
    *   store: {get(key), set(obj)}, badge(tabId, text, title)
    * }
    */
@@ -129,6 +144,10 @@
             break;
           }
           const tab = await deps.tabs.create({ url, active: false, ...(Number.isInteger(windowId) ? { windowId } : {}) });
+          // Up Next's resume for this job, set before the tab is filled: the
+          // fill attaches it and the AI answers from it.
+          const resume = resumeOf(application);
+          if (resume && deps.chooseResume) await deps.chooseResume(tab.id, resume).catch(() => {});
           // Saved at once, over what is stored now: a fast page can finish
           // loading (and a broken one fail) while the rest still open.
           const now = await tabs();
@@ -302,5 +321,5 @@
     return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab };
   }
 
-  return { create, fillState, formUrl, MAX_TABS };
+  return { create, fillState, formUrl, resumeOf, MAX_TABS };
 });

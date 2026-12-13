@@ -1,6 +1,6 @@
 // The side panel: connect to the self-hosted server (asking Chrome for that one
 // host permission), sign in, and fill the current tab.
-/* global jfhServer, jfhAts */
+/* global jfhServer, jfhAts, jfhResumePick */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +72,7 @@ function draw(status) {
     }
     show("ready");
     drawAutoApply();
+    resumePick.draw().catch(() => {});
   }
 }
 
@@ -260,9 +261,20 @@ function readJobPage() {
   };
 }
 
+// "Resume for this job" (src/popup/resume-pick.js): picked before a fill,
+// kept for the tab; the fill attaches it and the AI answers from it.
+const resumePick = jfhResumePick.mount(
+  { box: $("resume-choice"), select: $("resume-pick"), note: $("resume-note") },
+  {
+    send,
+    activeTab: async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0] || null,
+  },
+);
+
 let atsPage = null;
 let pageVersion = 0;
 const showReviews = sidebar({ say, resetPage() {
+  resumePick.draw().catch(() => {});
   pageVersion++;
   atsPage = null;
   $("ats-result").hidden = true;
