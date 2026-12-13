@@ -193,6 +193,23 @@
     return el;
   }
 
+  /**
+   * An auto-drafted answer (panel.js, auto-draft): typed into a written
+   * question's box only while the box is still empty, so text the applicant
+   * typed (or an answer already there) is never replaced. Marked "review" for
+   * the applicant to read. Answers whether it went in.
+   */
+  function fillAnswer(d, value) {
+    const el = d && d.el;
+    const text = String(value || "").trim();
+    if (!el || !el.isConnected || !text) return false;
+    const editable = el.isContentEditable || el.getAttribute("contenteditable") === "true";
+    if (String((editable ? el.textContent : el.value) || "").trim()) return false;
+    setText(el, text);
+    mark(d, "review");
+    return true;
+  }
+
   function clearMarks(doc) {
     doc.querySelectorAll("[data-jfh]").forEach((n) => n.removeAttribute("data-jfh"));
   }
@@ -513,6 +530,6 @@
 
   return {
     fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
-    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, mark, clearMarks, targetOf, ensureStyle, wait,
+    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

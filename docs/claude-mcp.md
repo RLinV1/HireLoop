@@ -5,7 +5,10 @@ HireLoop runs an MCP server inside its API, at `<API>/mcp` (by default
 Claude plan. **No Anthropic API key is needed**, and HireLoop calls no model
 for this: your Claude does the writing, and HireLoop only hands it your data
 and keeps what it writes. Ollama stays the built-in option for the
-extension's one-click **Draft answer**.
+extension's one-click **Draft answer**. With **My Claude** as the writer in
+Settings > AI Models and Claude connected, the extension's auto-draft sends a
+form's written questions to your Claude when the panel opens, and types each
+answer into its empty box as Claude saves it (`extension/README.md`).
 
 ## What Claude can do
 
