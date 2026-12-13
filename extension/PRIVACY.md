@@ -46,8 +46,9 @@ model").
 ## Your control
 
 - **Sign out** in the side panel ends the session and deletes the saved token.
-- **Forget server** removes the saved address and Chrome's permission to
-  reach it.
+- **Forget server** removes the saved address and every site permission
+  the extension holds: your server's, your web app's and Auto Apply's
+  permission for job sites.
 - Removing the extension deletes everything it stored in the browser.
 - Data on your server is yours. Delete it there.
 

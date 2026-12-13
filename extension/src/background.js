@@ -28,12 +28,38 @@ const REFRESH_MARGIN_S = 60;
 // Tokens: the short-lived access token in session storage (memory, cleared
 // when the browser closes), the refresh token in this extension's own
 // IndexedDB so the applicant stays signed in. Neither is readable by the
-// content script: session storage defaults to trusted contexts, and
-// IndexedDB belongs to the extension's origin, whereas chrome.storage.local
-// is open to content scripts, which run inside web pages. The content
-// script never asks for tokens, only for results.
+// content script: session storage defaults to trusted contexts (never
+// loosened here), and IndexedDB belongs to the extension's origin. The
+// content script never asks for tokens, only for results.
 const local = chrome.storage.local;
 const session = chrome.storage.session;
+
+// chrome.storage.local holds the server address every token request goes
+// to. Chrome opens it to content scripts by default, which run inside web
+// pages (with Auto Apply, any https page), so lock it to the extension's own
+// pages and this worker. No content script reads storage: a review learns
+// of a new server or account from this worker ("reviewReset" below).
+// Set on every start, before any message is answered.
+if (typeof local.setAccessLevel === "function") {
+  local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => {});
+}
+
+// One read-modify-write of a session storage key at a time. Two messages
+// handled together would otherwise both read the old value, and the second
+// write would drop the first one's change (the resume picks, the pending
+// submits, the tracked links). Work for one key runs in order; never nest
+// two calls for the same key.
+const keyLocks = new Map();
+
+function locked(key, work) {
+  const run = (keyLocks.get(key) || Promise.resolve()).then(work);
+  const tail = run.catch(() => {});
+  keyLocks.set(key, tail);
+  tail.then(() => {
+    if (keyLocks.get(key) === tail) keyLocks.delete(key);
+  });
+  return run;
+}
 
 let secretsDb = null;
 
@@ -262,14 +288,16 @@ async function chosenResume(tabId) {
 
 async function chooseResume(tabId, choice) {
   if (tabId == null) throw new ApiError("Not allowed from here.", 0);
-  const all = await tabChoices();
-  if (choice && RESUME_KINDS.has(choice.kind) && REQUEST_ID.test(String(choice.id || ""))) {
-    all[tabId] = { kind: choice.kind, id: choice.id, name: String(choice.name || "Resume").slice(0, 200) };
-  } else {
-    delete all[tabId];
-  }
-  await session.set({ resumeChoice: all });
-  return all[tabId] || null;
+  return locked("resumeChoice", async () => {
+    const all = await tabChoices();
+    if (choice && RESUME_KINDS.has(choice.kind) && REQUEST_ID.test(String(choice.id || ""))) {
+      all[tabId] = { kind: choice.kind, id: choice.id, name: String(choice.name || "Resume").slice(0, 200) };
+    } else {
+      delete all[tabId];
+    }
+    await session.set({ resumeChoice: all });
+    return all[tabId] || null;
+  });
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -402,11 +430,34 @@ async function pendingSubmits() {
   return all;
 }
 
-async function setPending(tabId, value) {
-  const all = await pendingSubmits();
-  if (value) all[tabId] = value;
-  else delete all[tabId];
-  await session.set({ pendingSubmits: all });
+function setPending(tabId, value) {
+  return locked("pendingSubmits", async () => {
+    const all = await pendingSubmits();
+    if (value) all[tabId] = value;
+    else delete all[tabId];
+    await session.set({ pendingSubmits: all });
+  });
+}
+
+/** Notes a link as tracked; false when it already was in the last ten minutes. */
+function markTracked(url) {
+  return locked("trackedLinks", async () => {
+    const { trackedLinks = {} } = await session.get("trackedLinks");
+    const now = Date.now();
+    for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
+    if (trackedLinks[url]) return false;
+    trackedLinks[url] = now;
+    await session.set({ trackedLinks });
+    return true;
+  });
+}
+
+function unmarkTracked(url) {
+  return locked("trackedLinks", async () => {
+    const { trackedLinks = {} } = await session.get("trackedLinks");
+    delete trackedLinks[url];
+    await session.set({ trackedLinks });
+  });
 }
 
 /** The job a content script names, at the address Chrome gives for its frame. */
@@ -444,12 +495,7 @@ async function confirmSubmit(tabId, fallback) {
   if (!job) return false;
   await setPending(tabId, null);
   // The page and this worker can both see one confirmation: count it once.
-  const { trackedLinks = {} } = await session.get("trackedLinks");
-  const now = Date.now();
-  for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
-  if (trackedLinks[job.url]) return false;
-  trackedLinks[job.url] = now;
-  await session.set({ trackedLinks });
+  if (!(await markTracked(job.url))) return false;
   if (!(await autoTrackOn())) return false;
   try {
     await trackApplied(job);
@@ -457,8 +503,7 @@ async function confirmSubmit(tabId, fallback) {
     await notifySubmitted(job);
     return true;
   } catch (err) {
-    delete trackedLinks[job.url];
-    await session.set({ trackedLinks });
+    await unmarkTracked(job.url);
     badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
     return false;
   }
@@ -576,6 +621,22 @@ async function ensureBridge() {
   for (const tab of open) chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["src/web/bridge.js"] }).catch(() => {});
   return true;
 }
+
+/** Gives back host access, one pattern at a time so one Chrome refuses doesn't keep the rest. */
+async function removeHostAccess(origins) {
+  for (const origin of new Set(origins)) await chrome.permissions.remove({ origins: [origin] }).catch(() => false);
+}
+
+// A new server address or account ends every open review
+// (src/content/review.js): its rows came from the old one. Content scripts
+// can't watch chrome.storage (it is locked to the extension's own pages,
+// above), so this worker tells each tab. Tabs without a review ignore it.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(changes.email || changes.apiUrl)) return;
+  chrome.tabs.query({}).then((tabs) => {
+    for (const tab of tabs) if (tab.id != null) chrome.tabs.sendMessage(tab.id, { type: "reviewReset" }).catch(() => {});
+  }).catch(() => {});
+});
 
 async function autoApplyStatus() {
   const web = await webApp();
@@ -718,11 +779,19 @@ async function handle(message, sender) {
     case "signOut":
       await signOut();
       return status();
-    case "disconnect":
+    case "disconnect": {
+      // Forget server: sign out, forget both addresses, drop the web app's
+      // bridge, and take back every host access the extension was given
+      // (the server's, the web app's and Auto Apply's job sites).
+      const { apiUrl } = await settings();
+      const web = await webApp();
       await signOut();
       await local.remove(["apiUrl", "webUrl"]);
       await ensureBridge().catch(() => false);
+      const server = jfhServer.normalizeServer(apiUrl || "");
+      await removeHostAccess([...(server.ok ? [server.pattern] : []), ...(web ? [web.pattern] : []), ...JOB_SITES]);
       return status();
+    }
     case "fillTab":
       await inject(message.tabId);
       return true;
