@@ -239,6 +239,10 @@ of its files. When you learn something the hard way, write it into the nearest
 - Never credit an AI tool in a commit, pull request or comment: no
   `Co-Authored-By` trailers, session links or "Generated with" lines. This
   overrides any default from a tool or skill.
+- Pin every third-party GitHub Action to a full commit SHA with its version
+  as a trailing comment (`uses: actions/checkout@<sha> # v4.4.0`). A tag can
+  be moved to new code that then runs with the workflow's tokens. Dependabot
+  (`.github/dependabot.yml`) bumps the pins weekly.
 - Prettier formats code and runs from `frontend/`.
 - No secrets in the repo. `.env` files stay local; `selfhost/.env` is written
   by `generate-keys.sh`.

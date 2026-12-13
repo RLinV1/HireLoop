@@ -28,6 +28,49 @@ never signs a token.
 - Browsers reach GoTrue and Storage through `SUPABASE_PUBLIC_URL`. The API
   rewrites signed Storage links and OAuth redirects to that address.
 
+## The public edge
+
+The web app and the API reach GoTrue inside Docker, at
+`http://supabase:8000` (the web app's `NEXT_PUBLIC_SUPABASE_URL` and the
+API's `SUPABASE_URL`, both set to that in `selfhost/docker-compose.yml` and
+the deploy workflows' image builds). Sign-in, signup, password reset, token
+refresh, sign-out, `verifyOtp` and the JWKS read all go that way. No browser
+code talks to GoTrue (there is no `createBrowserClient()`), and the extension
+signs in through the API.
+
+So the public Supabase hostname opens only the Auth paths a browser loads
+itself. Everything else under `/auth/v1` answers 404 at the edge. Open, a
+script could call GoTrue's `/signup`, `/token?grant_type=password`, `/otp`,
+`/magiclink` or `/recover` straight from the internet and skip the web app's
+Turnstile check and the API's signup rules (2026-12-13 audit).
+
+| Path | Methods | Why a browser opens it |
+| --- | --- | --- |
+| `/auth/v1/verify` | GET | The link in GoTrue's own emails: an email change (`changeEmail` in `frontend/src/lib/account-actions.ts`) uses GoTrue's default template, which links here. Signup and reset emails link to the web app's `/auth/confirm` instead (`selfhost/supabase/gateway/email-templates/`). |
+| `/auth/v1/authorize` | GET | The start of a Supabase OAuth sign-in (`signInWithOAuth` in `frontend/src/lib/oauth-actions.ts`: LinkedIn, and Google when the web app has no Google client of its own). The server action sends the browser there through `supabaseUrlForBrowser`. |
+| `/auth/v1/callback` | GET, POST | Where Google or LinkedIn send the browser back (`GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI`), for sign-in and for linking (`linkIdentity` asks GoTrue server-side and gets the provider's own address). |
+| `/auth/v1/health` | GET | The deploy workflows check it from the internet after each deploy. |
+| `/storage/v1/*` | any | Signed Storage links (photos, resume files). Storage checks each request's token or signature itself. |
+
+Left out on purpose: `/token` (no browser refreshes a session, so the
+password grant and the refresh grant both stay inside), `/user`, `/logout`,
+`/settings` and `/.well-known/jwks.json` (the API reads the JWKS inside
+Docker). `/verify` is GET only: a POST there takes an emailed six-digit code
+with the address, which only the web app's server should send.
+
+The edges that enforce it: `infra/aws/host/Caddyfile` and
+`infra/gcp/host/Caddyfile`. They compare the path exactly as sent
+(case-sensitive, not cleaned), so `..`, a doubled slash or another case
+cannot reach a path off the list. A self-hosted server copies the same list
+into its own proxy (`selfhost/README.md`, "Running it on your own server").
+The stack's own gateway (`selfhost/supabase/gateway/Caddyfile`) stays open on
+all of `/auth/v1`, because the web app and the API use it inside Docker; its
+host port binds to 127.0.0.1 only.
+
+A new browser-facing Auth flow (a magic link, another OAuth provider's POST
+callback, a browser Supabase client) adds its path to both Caddyfiles, this
+table and the self-host example in the same change.
+
 ## The flow
 
 ```

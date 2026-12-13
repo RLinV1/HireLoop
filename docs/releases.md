@@ -23,7 +23,11 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    same notes, and attaches `hireloop-extension-X.Y.Z.zip`. With no release
    pull request open, the weekly run does nothing. The merge uses the
    workflow's own token, so it starts no new run; the workflow's second
-   Release Please step makes the release.
+   Release Please step makes the release. It merges only a pull request from
+   this repository whose branch starts `release-please--branches--main` and
+   whose author is `github-actions[bot]`, at the head it checked. If Release
+   Please ever runs with another token (a personal token or an app), update
+   that check in `release.yml`, or the weekly merge quietly does nothing.
 4. **To release early**, run the Release workflow from the Actions tab (Run
    workflow on `main`): it does what the weekly run does. Raymond may also
    merge the release pull request himself; the push run that follows makes
