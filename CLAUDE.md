@@ -174,6 +174,8 @@ of its files. When you learn something the hard way, write it into the nearest
 - `CLAUDE.md`: guidance for coding agents and developers: rules, invariants,
   reasons, what is still open.
 - `README.md`: short, for people who run HireLoop.
+- `CONTRIBUTING.md`: for people who change HireLoop: set-up and test
+  commands per part, and pointers to the rules here. It links, never copies.
 - `frontend/docs/`, `scraper/docs/`: each part's longer prose, linked from its
   `CLAUDE.md`.
 - `docs/architecture.md`: how the parts fit together. Start here if you are
