@@ -31,6 +31,13 @@
  * blue are history from the mockups rather than the current value. "Light
  * indigo" lives in the surfaces (tints, the rail); the action colour itself
  * has to stay deep enough to carry a white label at AA.
+ * THE ORBIT REVAMP (2026-12-13, openspec/changes/archive/*-brand-revamp).
+ * The brand moved to #4b3df5, a bluer, brighter indigo, with the new Orbit
+ * mark (shared-ui/logo.tsx). Ink went a step deeper (#0e1320) and the
+ * positive green to mint (#14c08a), the colour HireLoop uses only for work
+ * it finished for the student (a filled field, a sent application). Every
+ * tint kept its role and moved to the new hue. --color-mint (below) is the
+ * filled mint dot from the mark, never under a word.
  * ------------------------------------------------------------------------- */
 
 @theme static {
@@ -81,21 +88,22 @@
   --color-border-control: #929292; /* the edge of a field or a state: 3.11:1 on panel, 3.03:1 on the app ground, 2.85:1 on well (WCAG 1.4.11). Neutral and the lightest grey that holds 3:1 on white and the ground (2026-11-09); it was #878c97 (3.37:1), which the user found too strong */
 
   /* Ink ----------------------------------------------------------------- */
-  --color-ink: #121a28; /* headings, secondary-button labels */
+  --color-ink: #0e1320; /* headings, secondary-button labels */
   --color-ink-muted: #3b3e46; /* body copy, field labels, divider label */
   --color-ink-subtle: #94969d; /* de-emphasised glyphs; placeholders are ink-meta */
   /* The inverted surface: a toast (ui/toast.tsx), dark on the light page so
    * it stands out from every card (KAN-217). A pair, never ink and panel by
    * name, so a dark theme turns it light by setting these two; on it, words
    * and controls take on-inverse (17.4:1 on inverse). */
-  --color-inverse: #121a28; /* the inverted surface's fill */
+  --color-inverse: #0e1320; /* the inverted surface's fill */
   --color-on-inverse: #ffffff; /* words, glyphs and edges on the inverted surface */
 
   /* Brand --------------------------------------------------------------- */
-  --color-brand: #4f46e5; /* primary fill and links — white on it is 6.29:1 */
+  --color-brand: #4b3df5; /* primary fill and links — white on it is 6.39:1 */
   --color-on-brand: #ffffff; /* label sitting on a brand fill */
-  --color-brand-hover: #4338ca; /* derived: one step deeper */
-  --color-brand-active: #3730a3; /* derived: two steps deeper */
+  --color-mint: #7ef0c4; /* the Orbit mark's dot and "done for you" marks on ink; never under a word */
+  --color-brand-hover: #3a2de0; /* derived: one step deeper */
+  --color-brand-active: #2f23bf; /* derived: two steps deeper */
   /* Focus ring: the brand itself, the same solid ring the sidebar rows draw.
    * Measured 6.29:1 on white, 6.13:1 on --color-app and 5.83:1 on the rail,
    * over the 3:1 WCAG 1.4.11 asks of a focus indicator. The 35% violet it
@@ -222,13 +230,13 @@
    * company tile — measured 4.43:1 in blue, the shortfall an earlier note
    * here flagged. In violet it was 5.33:1 and in indigo it is 5.39:1, so that
    * one is closed. */
-  --color-brand-ink: #4338ca;
+  --color-brand-ink: #3a2de0; /* 6.9:1 on --color-brand-tint (2026-12-13) */
 
   /* App ink -------------------------------------------------------------- */
   --color-ink-meta: #465266; /* nav links, subtitles, dates, icon glyphs */
 
   /* App brand ------------------------------------------------------------ */
-  --color-brand-tint: #e8edff; /* skill pills, badges, avatars, company tiles —
+  --color-brand-tint: #efedff; /* skill pills, badges, avatars, company tiles —
                                 * brand marks only. Interaction states used to
                                 * live here too; see --color-hover above. */
 
@@ -238,15 +246,15 @@
    * leave nothing white for the work to sit on. Hover and selected are
    * light indigo too, where the shell's neutral --color-hover/--color-selected
    * would read as grey smudges on a coloured panel. */
-  --color-rail: #f4f6ff;
-  --color-rail-hover: #e8edff;
-  --color-rail-selected: #e0e6fe;
-  --color-rail-border: #dee3fb;
+  --color-rail: #f7f6ff;
+  --color-rail-hover: #efedff;
+  --color-rail-selected: #e7e4ff;
+  --color-rail-border: #e2defc;
 
   /* A pale indigo a step deeper than --color-rail. It was the ground under
    * the seeker shell's floating panels until the shell went flat
    * (2026-10-27); onboarding's story panel still fades to it. */
-  --color-frame: #edeffa;
+  --color-frame: #eeedfb;
 
   /* App borders ---------------------------------------------------------- */
   --color-border-strong: #dee5ee; /* a score ring's empty track; never a control's or a state's edge (1.27:1, KAN-556) */
@@ -332,8 +340,8 @@
   /* Status ---------------------------------------------------------------
    * A card's top edge carries its column: pale until it has been acted on,
    * brand once it is in flight, positive once there is an offer. */
-  --color-brand-pale: #d0d7fe; /* accent on a saved, not-yet-applied card */
-  --color-positive: #17b076; /* offer accent: strokes and fills, never under a word */
+  --color-brand-pale: #d8d3ff; /* accent on a saved, not-yet-applied card */
+  --color-positive: #14c08a; /* offer accent: strokes and fills, never under a word */
   /* Home's four number tiles (2026-11-09): white tiles, each with a small
    * tinted chip and its glyph in that chip's own colour, as Linear and Stripe
    * draw a dashboard. Every chip at OKLCH lightness 0.94 and chroma 0.045
