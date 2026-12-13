@@ -18,6 +18,7 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from urllib.parse import parse_qs, urlsplit
 
 from workit_scraper.providers import fetch
 from workit_scraper.providers.model import (
@@ -59,6 +60,16 @@ def _ts(value: object) -> str | None:
         return None
 
 
+def _with_domain(path: str, domain: str) -> str:
+    """The posting's path with the ``domain=`` its link needs (``apply_link``
+    reads the board from it): added only when missing, after ``&`` when the path
+    already has a query (``/careers/job?domain=micron.com&pid=1``)."""
+    query = urlsplit(path).query
+    if "domain" in parse_qs(query):
+        return path
+    return f"{path}{'&' if query else '?'}domain={domain}"
+
+
 def eightfold(
     token: str, company: str, *, pace: Callable[[str], None] = lambda url: None
 ) -> list[Job]:
@@ -75,11 +86,20 @@ def eightfold(
         if not first:
             pace(url)
         first = False
-        payload = fetch._get_json(url)
+        # Only the first request can say the board does not exist: a later page
+        # that is missing or malformed is a partial read, evidence of nothing.
+        try:
+            payload = fetch._get_json(url)
+        except BoardNotFound as error:
+            if total is None:
+                raise
+            raise Incomplete(f"no page at offset {offset:,}") from error
         assert isinstance(payload, dict)
         data = payload.get("data")
         if not isinstance(data, dict):
-            raise BoardNotFound(url)
+            if total is None:
+                raise BoardNotFound(url)
+            raise Incomplete(f"no data at offset {offset:,}")
 
         positions = data.get("positions")
         if total is None:
@@ -100,14 +120,14 @@ def eightfold(
             locs = row.get("locations") or []
             std_locs = row.get("standardizedLocations") or []
             location = "; ".join(locs) if locs else (std_locs[0] if std_locs else None)
-            pos_url = row.get("positionUrl") or ""
+            pos_url = _with_domain(row.get("positionUrl") or "", domain)
             seen[rid] = Job(
                 ats="eightfold",
                 token=token,
                 company=company,
                 external_id=rid,
                 title=(row.get("name") or "").strip(),
-                apply_url=f"https://{tenant}.eightfold.ai{pos_url}?domain={domain}",
+                apply_url=f"https://{tenant}.eightfold.ai{pos_url}",
                 location=location or None,
                 department=row.get("department"),
                 posted_at=_ts(row.get("postedTs")),

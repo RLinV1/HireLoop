@@ -108,7 +108,11 @@ _HEADING_RE = {
 _VIEW_SECTIONS = {"experience": "experience", "education": "education", "projects": "projects"}
 
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
+_URL_RE = re.compile(r"(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:/[\w./%-]*)?", re.IGNORECASE)
+# (?<!\d) and the email/URL strip in from_upload keep a long digit run, such
+# as the one in jordan.rivera.1797067080756@example.com, from reading as a
+# phone, as in resume_contact.py (2026-12-12).
+_PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
 _BULLET_RE = re.compile(r"^\s*(?:[•·▪◦‣∙●○■□➢➤►▶✓✔*-]|\d+[.)])\s+")
 _NUMBER_RE = re.compile(r"\d")
 _MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
@@ -151,7 +155,7 @@ def from_upload(raw_text: str | None) -> ResumeText:
         text=text,
         sections=sections,
         has_email=bool(_EMAIL_RE.search(text)),
-        has_phone=bool(_PHONE_RE.search(text)),
+        has_phone=bool(_PHONE_RE.search(_URL_RE.sub(" ", _EMAIL_RE.sub(" ", text)))),
         bullets=bullets,
         kind="uploaded",
     )
