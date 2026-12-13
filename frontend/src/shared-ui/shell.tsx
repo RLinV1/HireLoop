@@ -1,19 +1,19 @@
-import {
-  BriefcaseIcon,
-  CalendarDotsIcon,
-  FileTextIcon,
-  HouseIcon,
-  KeyIcon,
-  ListChecksIcon,
-  StackIcon,
-  TrayIcon,
-  UserCircleIcon,
-} from "@phosphor-icons/react/ssr";
+import { TrayIcon } from "@phosphor-icons/react/ssr";
 import type { CSSProperties, ReactNode } from "react";
 
 import type { SidebarNavGroup } from "./app-sidebar.tsx";
 import { Avatar } from "./avatar.tsx";
-import { LightningRoundedIcon } from "./custom-icons.tsx";
+import {
+  AutoApplyGlyph,
+  CalendarGlyph,
+  DocumentsGlyph,
+  ExperiencesGlyph,
+  HomeGlyph,
+  JobsGlyph,
+  PasswordsGlyph,
+  ProfileGlyph,
+  TrackerGlyph,
+} from "./glyphs.tsx";
 import { UserIcon } from "./icons.tsx";
 
 /**
@@ -121,6 +121,8 @@ export function AccountChip({
  * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Auto Apply, Tracker,
  * Experiences, Documents, Passwords (the Password Manager), then Inbox and Calendar while they are live, and
  * Profile. One list, so the website's rail and the window's never differ.
+ * Each row draws HireLoop's own glyph (./glyphs.tsx, the Orbit revamp);
+ * Inbox keeps Phosphor's tray until it has one.
  */
 export function seekerRail({
   inbox,
@@ -132,16 +134,16 @@ export function seekerRail({
   return [
     {
       items: [
-        { href: "/home", label: "Home", Icon: HouseIcon },
-        { href: "/jobs", also: ["/search"], label: "Jobs", Icon: BriefcaseIcon },
-        { href: "/auto-apply", label: "Auto Apply", Icon: LightningRoundedIcon },
-        { href: "/applications", label: "Tracker", Icon: ListChecksIcon },
-        { href: "/experiences", label: "Experiences", Icon: StackIcon },
-        { href: "/resumes", also: ["/cover-letters"], label: "Documents", Icon: FileTextIcon },
-        { href: "/passwords", label: "Passwords", Icon: KeyIcon },
+        { href: "/home", label: "Home", Icon: HomeGlyph },
+        { href: "/jobs", also: ["/search"], label: "Jobs", Icon: JobsGlyph },
+        { href: "/auto-apply", label: "Auto Apply", Icon: AutoApplyGlyph },
+        { href: "/applications", label: "Tracker", Icon: TrackerGlyph },
+        { href: "/experiences", label: "Experiences", Icon: ExperiencesGlyph },
+        { href: "/resumes", also: ["/cover-letters"], label: "Documents", Icon: DocumentsGlyph },
+        { href: "/passwords", label: "Passwords", Icon: PasswordsGlyph },
         ...(inbox ? [{ href: "/inbox", label: "Inbox", Icon: TrayIcon }] : []),
-        ...(calendar ? [{ href: "/calendar", label: "Calendar", Icon: CalendarDotsIcon }] : []),
-        { href: "/profile", label: "Profile", Icon: UserCircleIcon },
+        ...(calendar ? [{ href: "/calendar", label: "Calendar", Icon: CalendarGlyph }] : []),
+        { href: "/profile", label: "Profile", Icon: ProfileGlyph },
       ],
     },
   ];
