@@ -8,6 +8,7 @@ import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 
 import { PrimaryButton, SecondaryButton } from "./buttons";
 import { ClosingCta } from "./closing-cta";
+import { ClosingOrbit } from "./closing-orbit";
 import { getStarted, hero, homeDescription, site, testimonial } from "./data";
 import { DraftLines } from "./draft-lines";
 import { GrowIn } from "./grow-in";
@@ -164,6 +165,7 @@ export default function LandingPage() {
           title={getStarted.title}
           subtitle={getStarted.subtitle}
           background={studioGround({ glow: "var(--color-brand)", strength: 22 })}
+          backdrop={<ClosingOrbit />}
         />
       </div>
 

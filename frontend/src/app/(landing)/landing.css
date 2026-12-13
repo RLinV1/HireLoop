@@ -2939,3 +2939,358 @@ html[data-tab-flight="flying"] .tour-tabs {
     transform: translateY(-100%);
   }
 }
+
+/*
+ * Scenes (scene.tsx, 2026-12-13): each home page section's small loop, from
+ * the problem panels to the closing orbit. A piece is `.sc` plus one motion
+ * class; its start in the loop is `--at` (scene.tsx's `at`), the loop's
+ * length `--loop` on the scene. The loops play only while their scene is
+ * marked "play" (on screen, tab visible) and only without reduced motion;
+ * otherwise every piece rests in its own finished state, so the page reads
+ * the same still. Only transform, opacity, clip-path and a few small
+ * colour changes move; `translate` and `scale` are their own properties, so
+ * a piece keeps its own `transform` (a chip's tilt) under them.
+ */
+.scene {
+  --play: paused;
+}
+.scene[data-scene="play"] {
+  --play: running;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-scene] .sc {
+    animation-duration: var(--loop, 8s);
+    animation-delay: var(--at, 0s);
+    animation-iteration-count: infinite;
+    animation-fill-mode: both;
+    animation-play-state: var(--play);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .scene[data-scene] .sc-pile {
+    animation-name: sc-pile;
+  }
+  .scene[data-scene] .sc-in {
+    animation-name: sc-in;
+  }
+  .scene[data-scene] .sc-light {
+    animation-name: sc-light;
+  }
+  .scene[data-scene] .sc-grow {
+    transform-origin: left center;
+    animation-name: sc-grow;
+  }
+  .scene[data-scene] .sc-type {
+    animation-name: sc-type;
+    animation-timing-function: steps(16, end);
+  }
+  .scene[data-scene] .sc-pop {
+    animation-name: sc-pop;
+  }
+  .scene[data-scene] .sc-fill {
+    animation-name: sc-fill;
+  }
+  .scene[data-scene] .sc-swap-out {
+    animation-name: sc-swap-out;
+  }
+  .scene[data-scene] .sc-swap-in {
+    animation-name: sc-swap-in;
+  }
+  .scene[data-scene] .sc-flash {
+    animation-name: sc-flash;
+  }
+  .scene[data-scene] .sc-count {
+    animation-name: sc-count;
+    animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .scene[data-scene] .sc-scan {
+    animation-name: sc-scan;
+    animation-timing-function: linear;
+  }
+  .scene[data-scene] .sc-glow {
+    animation-name: sc-glow;
+  }
+  .scene[data-scene] .sc-press {
+    animation-name: sc-press;
+  }
+  /* Steady pieces: their own length, from the scene's start. */
+  .scene[data-scene] .sc-blink {
+    animation-name: sc-blink;
+    animation-duration: 1.1s;
+    animation-delay: 0s;
+    animation-timing-function: steps(1, end);
+  }
+  .scene[data-scene] .sc-march {
+    animation-name: sc-march;
+    animation-duration: 1.4s;
+    animation-delay: 0s;
+    animation-timing-function: linear;
+  }
+  .scene[data-scene] .sc-orbit {
+    animation-name: sc-orbit;
+    animation-timing-function: linear;
+  }
+  /* A card answers the pointer: a lift. */
+  .scene-lift {
+    transition:
+      translate 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.3s;
+  }
+  .scene-lift:hover {
+    translate: 0 -4px;
+  }
+}
+
+/* The usual way's clutter piles up, a tab at a time, and never clears. */
+@keyframes sc-pile {
+  0% {
+    opacity: 0;
+    translate: 0 -16px;
+    scale: 0.94;
+  }
+  6%,
+  82% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes sc-in {
+  0% {
+    opacity: 0;
+    translate: -6px 0;
+  }
+  7%,
+  84% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+/* A step on the loop lights up in its turn. */
+@keyframes sc-light {
+  0%,
+  3% {
+    opacity: 0.3;
+    translate: 0 0;
+  }
+  7% {
+    opacity: 1;
+    translate: 0 -4px;
+  }
+  12%,
+  80% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  92%,
+  100% {
+    opacity: 0.3;
+  }
+}
+@keyframes sc-grow {
+  0% {
+    scale: 0 1;
+  }
+  12%,
+  84% {
+    scale: 1 1;
+  }
+  94%,
+  100% {
+    scale: 0 1;
+  }
+}
+/* Typed in, left to right (steps), and wiped before the next lap. */
+@keyframes sc-type {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  9%,
+  86% {
+    clip-path: inset(0 0 0 0);
+  }
+  94%,
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes sc-pop {
+  0%,
+  2% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  7% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  10%,
+  86% {
+    opacity: 1;
+    scale: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+/* An empty field turns filled. */
+@keyframes sc-fill {
+  0% {
+    background-color: #fff;
+    border-color: var(--color-border);
+  }
+  9%,
+  86% {
+    background-color: #effcf6;
+    border-color: #9be8cb;
+  }
+  94%,
+  100% {
+    background-color: #fff;
+    border-color: var(--color-border);
+  }
+}
+/* A tracker row moves on a stage: the old one out, the new one in. */
+@keyframes sc-swap-out {
+  0%,
+  38% {
+    opacity: 1;
+  }
+  44%,
+  90% {
+    opacity: 0;
+  }
+  96%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes sc-swap-in {
+  0%,
+  38% {
+    opacity: 0;
+    translate: 0 5px;
+  }
+  44%,
+  90% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes sc-flash {
+  0%,
+  38% {
+    background-color: transparent;
+  }
+  44% {
+    background-color: var(--color-brand-tint);
+  }
+  62%,
+  100% {
+    background-color: transparent;
+  }
+}
+/* The side panel's count, 11 to 14, a field at a time (BrowserMock). */
+@keyframes sc-count {
+  0%,
+  14% {
+    translate: 0 0;
+  }
+  17%,
+  22% {
+    translate: 0 -1em;
+  }
+  25%,
+  30% {
+    translate: 0 -2em;
+  }
+  33%,
+  86% {
+    translate: 0 -3em;
+  }
+  92%,
+  100% {
+    translate: 0 0;
+  }
+}
+/* The resume being read: a band down the card. */
+@keyframes sc-scan {
+  0% {
+    opacity: 0;
+    translate: 0 -100%;
+  }
+  4% {
+    opacity: 1;
+  }
+  36% {
+    opacity: 1;
+    translate: 0 600%;
+  }
+  40%,
+  100% {
+    opacity: 0;
+    translate: 0 600%;
+  }
+}
+@keyframes sc-glow {
+  0%,
+  3% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  9% {
+    box-shadow: 0 0 0 7px var(--glow, rgb(255 196 0 / 0.35));
+  }
+  18%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+/* The shortcut, pressed. */
+@keyframes sc-press {
+  0%,
+  2% {
+    scale: 1;
+  }
+  4% {
+    scale: 0.88;
+    background-color: var(--color-brand);
+    color: #fff;
+  }
+  9%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes sc-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes sc-march {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@keyframes sc-orbit {
+  from {
+    offset-distance: var(--from, 0%);
+  }
+  to {
+    offset-distance: calc(var(--from, 0%) + 100%);
+  }
+}
