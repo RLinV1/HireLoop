@@ -35,7 +35,7 @@ jobs:
           npx playwright-core install --with-deps chromium
           echo "CHROME_PATH=$(node -e 'console.log(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
       - name: Record Auto Apply on live postings
-        run: OUT=live-videos BOARDS=greenhouse,ashby TRACE=greenhouse,ashby node test/browser/live-queue.mjs 2>&1 | tee live-videos.log
+        run: OUT=live-videos TRACE=greenhouse,lever,ashby node test/browser/live-queue.mjs 2>&1 | tee live-videos.log
       - name: Keep the videos on the demo/live-video-files branch
         if: always()
         working-directory: extension/live-videos
