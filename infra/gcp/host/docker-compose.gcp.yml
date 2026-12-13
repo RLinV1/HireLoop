@@ -14,6 +14,9 @@
 #     web app's own ports).
 #   - The API refuses Claude Code's loopback sign-in redirects, since it is
 #     reachable from the internet (docs/claude-mcp.md).
+#   - HIRELOOP_HOSTED: this is the live site, so Local AI is off and answers
+#     come from each user's own Claude or ChatGPT (MCP) or their own API key
+#     (docs/ai-models.md). The jobs service gets it too.
 #
 # Paths: with several -f files, Compose resolves every relative path against
 # the FIRST file's folder (selfhost/), not this file's. Docker's docs say so
@@ -34,11 +37,14 @@ services:
     pull_policy: missing
     environment:
       CONNECTOR_LOOPBACK_REDIRECTS: "false"
+      HIRELOOP_HOSTED: "true"
 
   jobs:
     image: ${HIRELOOP_API_IMAGE:?set by infra/gcp/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/gcp/host/deploy.sh}
     build: !reset null
     pull_policy: missing
+    environment:
+      HIRELOOP_HOSTED: "true"
 
   web:
     image: ${HIRELOOP_WEB_IMAGE:?set by infra/gcp/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/gcp/host/deploy.sh}

@@ -264,6 +264,17 @@ else the other one. The extension SHALL never submit the application.
 - **WHEN** the user unticked "Draft written answers with my AI model" in the side panel
 - **THEN** written questions are drafted only when the user presses Draft answer or Ask Claude
 
+### Requirement: The user's own API key drafts written answers
+When the user has saved their own API key, auto-draft SHALL draft written questions with it ahead of any other writer, SHALL count no use against the daily draft limit, and SHALL still never submit the application. On the live site with no key, the server SHALL draft nothing on its own.
+
+#### Scenario: A key is saved
+- **WHEN** the user fills a form with an empty written question and has saved an API key
+- **THEN** the answer is drafted with that key, typed into its empty box for review, and the daily limit is unchanged
+
+#### Scenario: Live site without a key
+- **WHEN** the user fills a form on the live site with no API key and no Claude connected
+- **THEN** nothing is drafted and the panel says to connect Claude or ChatGPT or add an API key
+
 ### Requirement: Auto Apply opens and fills the queue in tabs
 
 When the applicant presses Start on the web app's Auto Apply page, the extension SHALL open the queued applications in background tabs, at most five at once, fill each one, and tell the server each tab's state: ready when everything it needs is filled, needs_you when a required field, a written question or an account form is left for the applicant. It SHALL never press Submit.
@@ -295,3 +306,39 @@ The extension SHALL answer Auto Apply's messages (`ping`, `run/open`, `run/statu
 
 - **WHEN** a job site's page posts an Auto Apply request
 - **THEN** nothing answers and no tab opens
+
+### Requirement: The resume is picked before the fill
+The side panel SHALL offer, before a fill, the applicant's resumes for the
+active tab with the one its form gets selected, and SHALL keep a pick for
+that tab only, so the fill attaches the picked resume.
+
+#### Scenario: Picking another resume before pressing Fill
+- **WHEN** the applicant picks "backend.pdf" under "Resume for this job" and presses Fill
+- **THEN** the form's resume field gets backend.pdf and its text fields are filled from that resume
+
+#### Scenario: Another tab
+- **WHEN** the applicant picked a resume on one tab
+- **THEN** a form in another tab still gets its own resume (tailored, else starred)
+
+### Requirement: The AI writes a form's answers from the resume it gets
+Drafted answers and questions sent to the applicant's own Claude SHALL be
+written from the entries and skills of the resume the form gets: the one
+picked for the tab, else the form's own pick. A resume that is not the
+applicant's SHALL never be used.
+
+#### Scenario: A drafted answer
+- **WHEN** the tab's resume is an upload that lists only Globex, and the bank also holds Acme
+- **THEN** the drafted answer's facts hold Globex and not Acme
+
+#### Scenario: Ask Claude
+- **WHEN** the applicant presses Ask Claude on a form whose tab uses "backend.pdf"
+- **THEN** get_pending_questions gives that form a resume named backend.pdf with that resume's experience
+
+### Requirement: Auto Apply uses the resume picked on Up Next
+When the queue opens a job whose application names a resume picked on Up
+Next, the extension SHALL set that tab's resume to it before the tab is
+filled.
+
+#### Scenario: A job with a picked resume
+- **WHEN** the queue opens a job whose application was sent with "Data resume"
+- **THEN** that tab's fill attaches Data resume and its AI answers read it

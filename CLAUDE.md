@@ -24,9 +24,8 @@ Actions workflow refreshes the repo's job postings snapshot every 6 hours,
 which fills a fresh stack's Jobs page (`scraper/CLAUDE.md`).
 
 HireLoop is built on the MIT-licensed code of WorkIt. Keep WorkIt's
-copyright line in `LICENSE`: that is the one place the MIT license needs it.
-Don't add a WorkIt credit to `README.md`, a notices file or the web app (the
-user's call, 2026-12-13).
+copyright line in `LICENSE` and the short thank-you in `README.md` (no link to
+WorkIt's repo, the user's call, 2026-12-13).
 
 ## Before you start
 

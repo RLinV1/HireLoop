@@ -79,8 +79,28 @@ class LastReading(BaseModel):
     at: datetime.datetime
 
 
+class APIKeyStatus(BaseModel):
+    """The applicant's own API key (services/ai_keys.py): never the key itself."""
+
+    provider: Literal["anthropic", "openai"]
+    # The key's last four characters.
+    hint: str
+    # The model it drafts written answers with.
+    model: str
+
+
+class APIKeySave(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    provider: Literal["anthropic", "openai"]
+    key: str = Field(min_length=20, max_length=400, repr=False)
+
+
 class AISettings(BaseModel):
     writer: Writer
+    # The live, shared site (HIRELOOP_HOSTED): no Local AI; answers come from
+    # the applicant's Claude or ChatGPT over MCP, or their own API key.
+    hosted: bool = False
+    api_key: APIKeyStatus | None = None
     local: LocalStatus
     claude: ClaudeStatus
     recommended: list[RecommendedModel]

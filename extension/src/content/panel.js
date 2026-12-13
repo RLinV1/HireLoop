@@ -142,7 +142,7 @@
    * onCancelClaude(id) -> Promise}. The three Claude hooks are optional:
    * without them the panel offers no Ask Claude box.
    * Auto-draft hooks, also optional: onAiStatus() -> Promise<{writer, local,
-   * claude, drafts_left} | {off: true}> (GET /autofill/ai, or the setting
+   * claude, drafts_left, api_key, hosted} | {off: true}> (GET /autofill/ai, or the setting
    * turned off), onFillAnswer(r, text) -> boolean (types it into the
    * question's box only if that box is still empty). With both, the panel
    * drafts every written question on its own once it draws (autoAnswer).
@@ -525,13 +525,17 @@
   }
 
   /**
-   * Which model auto-draft uses (GET /autofill/ai): the writer chosen in
-   * Settings > AI Models when it can answer, else the other one. The local
-   * model needs drafts left today; Claude needs a connection and the Ask
-   * Claude box. None: null, and nothing is drafted.
+   * Which model auto-draft uses (GET /autofill/ai). The applicant's own API
+   * key first ("key"): they added it for this, and it drafts with no daily
+   * cap. Else the writer chosen in Settings > AI Models when it can answer,
+   * else the other one. The local model needs drafts left today (and never
+   * answers on the live site); Claude, meaning Claude or ChatGPT over the
+   * MCP server, needs a connection and the Ask Claude box. None: null, and
+   * nothing is drafted.
    */
   function pickWriter(ai, claudeBox = true) {
     if (!ai || ai.off) return null;
+    if (ai.api_key) return "key";
     const can = { local: Boolean(ai.local) && Number(ai.drafts_left) > 0, claude: Boolean(ai.claude) && claudeBox };
     const order = ai.writer === "claude" ? ["claude", "local"] : ["local", "claude"];
     return order.find((w) => can[w]) || null;
@@ -540,8 +544,9 @@
   /**
    * Auto-draft: once the panel draws, every written question the helper can
    * type into gets an answer from the applicant's AI model, put into its
-   * empty box to read and edit. The local model drafts them one at a time
-   * (POST /autofill/draft, one daily use each) and stops at the first error.
+   * empty box to read and edit. The local model, or the applicant's own API
+   * key, drafts them one at a time (POST /autofill/draft; the local model
+   * spends one daily use each) and stops at the first error.
    * With Claude the questions go to the applicant's Claude (Ask Claude), and
    * each answer goes in as it arrives. With no model, or with the setting
    * off, nothing is drafted and the note says why. Never submits.
@@ -557,7 +562,7 @@
     }
     if (!host.isConnected) return;
     if (ai && ai.off) {
-      note.textContent = "Auto-drafting is off in Settings. Press Draft answer on a question, or Ask Claude.";
+      note.textContent = "AI answers are off in the extension's settings. Press Draft answer on a question, or Ask Claude.";
       return;
     }
     const writer = pickWriter(ai, Boolean(claude.start));
@@ -566,12 +571,13 @@
       await claude.start();
       return;
     }
-    if (writer === "local") {
+    if (writer === "local" || writer === "key") {
+      const by = writer === "key" ? `your ${KEY_NAMES[ai.api_key] || "own"} API key` : "your AI model";
       let drafted = 0;
       let inserted = 0;
       for (const row of drafters) {
         if (!host.isConnected) return;
-        note.textContent = `Drafting answer ${drafted + 1} of ${drafters.length} with your AI model...`;
+        note.textContent = `Drafting answer ${drafted + 1} of ${drafters.length} with ${by}...`;
         const res = await row.draft();
         if (!host.isConnected) return;
         if (!res.ok) {
@@ -581,12 +587,24 @@
         drafted += 1;
         if (res.inserted) inserted += 1;
       }
-      note.textContent = `Your AI model drafted ${drafted} answer${drafted === 1 ? "" : "s"} and put ${inserted} in the form. Read each one before you submit.`;
+      const who = by.charAt(0).toUpperCase() + by.slice(1);
+      note.textContent = `${who} drafted ${drafted} answer${drafted === 1 ? "" : "s"} and put ${inserted} in the form. Read each one before you submit.`;
       return;
     }
-    note.textContent = ai && ai.local && !(Number(ai.drafts_left) > 0)
-      ? "No drafts left today, so these questions are yours to answer."
-      : "No AI model is running, so these questions are yours to answer. Turn on Local AI or connect Claude in AI settings, then press Fill again.";
+    note.textContent = noWriterNote(ai);
+  }
+
+  const KEY_NAMES = { anthropic: "Anthropic", openai: "OpenAI" };
+
+  /** Why nothing was drafted, and what would let it draft next time. */
+  function noWriterNote(ai) {
+    if (ai && ai.hosted) {
+      return "No AI is connected, so these questions are yours to answer. Connect Claude or ChatGPT to HireLoop, or add your own API key in AI settings, then press Fill again.";
+    }
+    if (ai && ai.local && !(Number(ai.drafts_left) > 0)) {
+      return "No drafts left today, so these questions are yours to answer. Your own API key in AI settings drafts with no daily limit.";
+    }
+    return "No AI model is running, so these questions are yours to answer. Turn on Local AI, connect Claude, or add your own API key in AI settings, then press Fill again.";
   }
 
   function questionRow(doc, view, r, onSlot, onDrafter) {

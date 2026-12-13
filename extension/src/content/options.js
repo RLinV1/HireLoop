@@ -338,7 +338,7 @@
     if (value == null) return null;
     if (profile.YES_NO.has(key)) return value === "yes" ? "Yes" : value === "no" ? "No" : null;
     if (profile.CHOICE_KEYS.has(key)) return null;
-    if (key === "graduation" || key === "earliest_start") return formatDate(value, d);
+    if (key === "graduation" || key === "earliest_start" || key === "today") return formatDate(value, d);
     if (Array.isArray(value)) return value.join(", ");
     return String(value);
   }

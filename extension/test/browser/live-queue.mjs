@@ -234,6 +234,16 @@ const STORAGE = /\.(amazonaws\.com|storage\.googleapis\.com|blob\.core\.windows\
 await context.route("**/*", (route) => {
   const req = route.request();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
+  // The test upload address given to Ashby has no real bucket behind it:
+  // its preflight is answered here too.
+  if (req.method() === "OPTIONS" && /^https:\/\/hireloop-test-uploads\./.test(req.url())) {
+    return route.fulfill({ status: 200, headers: {
+      "access-control-allow-origin": req.headers().origin || "*",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-methods": "POST, PUT",
+      "access-control-allow-headers": req.headers()["access-control-request-headers"] || "*",
+    }, body: "" });
+  }
   if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method()) && !isGraphqlRead(req)) {
     const host = new URL(req.url()).host;
     if (STORAGE.test(host) && ["POST", "PUT"].includes(req.method())) {

@@ -293,6 +293,6 @@ test("Lever's Palantir form: pronunciation, high school year and the disability 
   assert.notEqual(key("hs"), "graduation");
   assert.notEqual(key("hs"), "graduation_year");
   assert.notEqual(key("sig"), "full_name");
-  assert.notEqual(key("sigdate"), "today");
+  assert.equal(key("sigdate"), "today");
   assert.equal(key("full"), "full_name");
 });

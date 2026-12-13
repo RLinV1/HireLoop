@@ -184,14 +184,20 @@ async def test_ai_status_says_which_model_can_write_answers(student, monkeypatch
 
     monkeypatch.setattr(router, "large_ready", down)
     body = (await student.get("/autofill/ai")).json()
-    assert body == {"writer": "local", "local": False, "claude": False, "drafts_left": get_settings().ai_autofill_cap}
+    assert body == {
+        "writer": "local", "local": False, "claude": False, "drafts_left": get_settings().ai_autofill_cap,
+        "api_key": None, "hosted": False,
+    }
 
     monkeypatch.setattr(router, "large_ready", ready)
     assert (await student.post("/autofill/claude/token")).status_code == 200
     res = await student.patch(f"/applicants/{student.applicant_id}/ai", json={"writer": "claude"})
     assert res.status_code == 204, res.text
     body = (await student.get("/autofill/ai")).json()
-    assert body == {"writer": "claude", "local": True, "claude": True, "drafts_left": get_settings().ai_autofill_cap}
+    assert body == {
+        "writer": "claude", "local": True, "claude": True, "drafts_left": get_settings().ai_autofill_cap,
+        "api_key": None, "hosted": False,
+    }
 
 
 async def test_ai_status_counts_no_use_and_shows_none_left_past_the_cap(student, monkeypatch):
@@ -199,3 +205,61 @@ async def test_ai_status_counts_no_use_and_shows_none_left_past_the_cap(student,
     assert (await student.get("/autofill/ai")).json()["drafts_left"] == 0
     app.dependency_overrides[get_current_account] = lambda: _account(student.applicant_id, AccountType.COMPANY)
     assert (await student.get("/autofill/ai")).status_code == 403
+
+
+ANTHROPIC_KEY = "sk-ant-api03-" + "a" * 40 + "WXYZ"
+
+
+async def _save_key(student, monkeypatch) -> None:
+    import base64
+    import os
+
+    from app.services import ai_keys
+
+    async def check(provider, key):
+        return None
+
+    monkeypatch.setattr(get_settings(), "site_accounts_key", base64.b64encode(os.urandom(32)).decode())
+    monkeypatch.setattr(ai_keys, "check", check)
+    res = await student.put(f"/applicants/{student.applicant_id}/ai/key", json={"provider": "anthropic", "key": ANTHROPIC_KEY})
+    assert res.status_code == 200, res.text
+
+
+async def test_a_saved_api_key_drafts_without_using_the_daily_cap(student, use_model, monkeypatch):
+    from app.services import ai_keys
+
+    await _save_key(student, monkeypatch)
+    monkeypatch.setattr(get_settings(), "ai_autofill_cap", 0)
+    stack = use_model([json.dumps({"answer": "never asked", "missing": []})])
+    asked: list[tuple[str, str]] = []
+    fake = ScriptedLLM([json.dumps({"answer": "I built a billing service.", "missing": []})])
+
+    def drafter(provider, key):
+        asked.append((provider, key))
+        return fake
+
+    monkeypatch.setattr(ai_keys, "drafter", drafter)
+    res = await student.post("/autofill/draft", json={"question": "Why us? Sam Seeker"})
+    assert res.status_code == 200, res.text
+    assert res.json()["answer"] == "I built a billing service."
+    assert asked == [("anthropic", ANTHROPIC_KEY)]
+    assert stack.prompts == []
+    assert "Sam" not in "\n".join(m["content"] for m in fake.prompts[0])
+    status = (await student.get("/autofill/ai")).json()
+    assert status["api_key"] == "anthropic" and status["drafts_left"] == 0
+
+
+async def test_the_live_site_drafts_only_on_the_applicants_own_key(student, use_model, monkeypatch):
+    import app.routers.autofill as router
+
+    async def ready() -> bool:
+        return True
+
+    monkeypatch.setattr(router, "large_ready", ready)
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    stack = use_model([json.dumps({"answer": "never asked", "missing": []})])
+    res = await student.post("/autofill/draft", json={"question": "Why us?"})
+    assert res.status_code == 409
+    assert stack.prompts == []
+    status = (await student.get("/autofill/ai")).json()
+    assert status["hosted"] is True and status["local"] is False

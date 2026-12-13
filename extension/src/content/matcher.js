@@ -27,6 +27,8 @@
   const BOT_TRAP =
     /\b(for (robots|bots)( only)?|(robots|bots) only|if you'?re (a )?human|if you are (a )?human|humans? (should|must) (not|leave)|leave (this )?(field |box )?(blank|empty)|do not (fill|enter|type)( (this|anything|in))?|honey ?pot|bee ?catcher|bot ?trap)\b/;
 
+  // The date a form is filled in: the date beside a signature, "Today's date".
+  const TODAY = /^(today'?s )?date( signed| of signature)?( mm.*)?$|\btoday'?s date\b|\bdate signed\b|\bsignature date\b|\bdate of signature\b/;
   const SIGNED_FORM = /\bself ?identification of disability\b|\bcc ?305\b|\bsignature\b/;
   const DATE_PART = /^(month|day|year|mm|dd|yy|yyyy)$/;
 
@@ -229,6 +231,8 @@
     // The name and date at the foot of a disability self-identification form
     // (CC-305; Lever and Workday) sign it: the applicant's to give
     // (live Lever, Palantir 2026-12-13). Its yes or no question is still asked.
+    // Today's date goes in the box for it, the one beside a signature too.
+    if (["text", "date"].includes(d.kind) && TODAY.test(h.primary)) return { key: "today", via: "label" };
     if (!EEO.includes(d.kind) && (SIGNED_FORM.test(norm(d.section || "")) || /\bsignature\b/.test(h.all))) return { key: null, via: "signature" };
 
     const tokens = String(d.autocomplete || "").toLowerCase().split(/\s+/).filter(Boolean);

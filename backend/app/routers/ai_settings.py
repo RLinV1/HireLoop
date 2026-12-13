@@ -22,9 +22,17 @@ server. The model choice and downloads live in services/local_models.py.
     POST  /applicants/{id}/ai/pulls         {model}: starts a download in
                                             Ollama (202); 503 if Ollama is down
     GET   /applicants/{id}/ai/pulls         [PullStatus]: download progress
+    PUT   /applicants/{id}/ai/key           {provider, key}: the applicant's
+                                            own Anthropic or OpenAI key, for
+                                            drafting written answers. Checked
+                                            with the provider (422 if it is
+                                            turned down), sealed, never sent
+                                            back. 503 without SITE_ACCOUNTS_KEY.
+    DELETE /applicants/{id}/ai/key          forgets it
 
 Any applicant may change the stack's model: HireLoop is self-hosted, and the
-Ollama is the owner's own machine.
+Ollama is the owner's own machine. On the live, shared site
+(HIRELOOP_HOSTED) there is no Local AI: the routes that change it answer 409.
 """
 
 import os
@@ -40,10 +48,12 @@ from app.config import get_settings
 from app.connector import personal
 from app.db import get_session
 from app.deps import owned_applicant
-from app.models.ai_settings import AI_Preference, AI_Settings
+from app.models.ai_settings import AI_Key, AI_Preference, AI_Settings
 from app.models.resume_readings import Resume_Reading
 from app.schemas.ai_settings import (
     AISettings,
+    APIKeySave,
+    APIKeyStatus,
     ClaudeStatus,
     InstalledModel,
     LastReading,
@@ -55,12 +65,22 @@ from app.schemas.ai_settings import (
     RecommendedModel,
     WriterUpdate,
 )
-from app.services import local_models
+from app.services import ai_keys, local_models, site_secrets
 from app.services.models import get_scout_settings
 
 router = APIRouter(tags=["ai"])
 
 _PATH = "/applicants/{applicant_id}/ai"
+
+
+def self_hosted() -> None:
+    """409 on the live, shared site: its Local AI stays off, and no
+    applicant changes or downloads a model there."""
+    if get_settings().hireloop_hosted:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Local AI isn't available on this site. Connect Claude or ChatGPT, or add your own API key.",
+        )
 
 
 def _memory_gb() -> float | None:
@@ -118,8 +138,13 @@ async def read_ai_settings(
     local, installed = await _local()
     names = [m.name for m in installed]
     expires = await personal.current(session, applicant_id)
+    key = await session.get(AI_Key, applicant_id)
     return AISettings(
         writer=pref.writer if pref else "local",
+        hosted=get_settings().hireloop_hosted,
+        api_key=APIKeyStatus(provider=key.provider, hint=key.hint, model=ai_keys.model_for(key.provider))
+        if key
+        else None,
         local=local,
         claude=ClaudeStatus(
             has_token=expires is not None,
@@ -195,7 +220,7 @@ async def _row(session: AsyncSession) -> AI_Settings:
     return row
 
 
-@router.put(f"{_PATH}/local", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(f"{_PATH}/local", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(self_hosted)])
 async def switch_local(
     body: LocalSwitch,
     applicant_id: uuid.UUID = Depends(owned_applicant),
@@ -207,7 +232,7 @@ async def switch_local(
     local_models.set_enabled(body.enabled)
 
 
-@router.put(f"{_PATH}/local-model", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(f"{_PATH}/local-model", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(self_hosted)])
 async def choose_local_model(
     body: ModelChoice,
     applicant_id: uuid.UUID = Depends(owned_applicant),
@@ -220,7 +245,7 @@ async def choose_local_model(
     local_models.set_chosen(model)
 
 
-@router.put(f"{_PATH}/reading-model", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(f"{_PATH}/reading-model", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(self_hosted)])
 async def choose_reading_model(
     body: ModelChoice,
     applicant_id: uuid.UUID = Depends(owned_applicant),
@@ -233,7 +258,10 @@ async def choose_reading_model(
     local_models.set_reading(model)
 
 
-@router.post(f"{_PATH}/pulls", response_model=PullStatus, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    f"{_PATH}/pulls", response_model=PullStatus, status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(self_hosted)],
+)
 async def start_pull(
     body: PullRequest,
     applicant_id: uuid.UUID = Depends(owned_applicant),
@@ -249,3 +277,53 @@ async def start_pull(
 @router.get(f"{_PATH}/pulls", response_model=list[PullStatus])
 async def read_pulls(applicant_id: uuid.UUID = Depends(owned_applicant)) -> list[PullStatus]:
     return _pulls()
+
+
+@router.put(f"{_PATH}/key", response_model=APIKeyStatus)
+async def save_api_key(
+    body: APIKeySave,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> APIKeyStatus:
+    """Saves the applicant's own key, after the provider takes it. Replaces
+    any key saved before. The key is never logged or sent back."""
+    name = ai_keys.NAMES[body.provider]
+    if not ai_keys.looks_right(body.provider, body.key):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"That doesn't look like an {name} API key. It starts with {ai_keys.PREFIXES[body.provider]}.",
+        )
+    try:
+        sealed = ai_keys.seal(body.key, applicant_id, body.provider)
+    except site_secrets.KeyMissing:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Saving API keys isn't set up on this server: set SITE_ACCOUNTS_KEY "
+            "(selfhost/supabase/generate-keys.sh writes one).",
+        ) from None
+    try:
+        await ai_keys.check(body.provider, body.key)
+    except ai_keys.KeyRefused:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{name} turned down that key.") from None
+    except ai_keys.ProviderDown:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, f"Couldn't reach {name} to check the key. Try again."
+        ) from None
+    row = await session.get(AI_Key, applicant_id)
+    if row is None:
+        row = AI_Key(applicant_id=applicant_id)
+        session.add(row)
+    row.provider, row.sealed, row.hint = body.provider, sealed, ai_keys.hint(body.key)
+    await session.commit()
+    return APIKeyStatus(provider=row.provider, hint=row.hint, model=ai_keys.model_for(row.provider))
+
+
+@router.delete(f"{_PATH}/key", status_code=status.HTTP_204_NO_CONTENT)
+async def forget_api_key(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    row = await session.get(AI_Key, applicant_id)
+    if row is not None:
+        await session.delete(row)
+        await session.commit()

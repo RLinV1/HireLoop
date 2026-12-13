@@ -11,8 +11,9 @@ You stay in charge of every application.
   does not answer stays blank and is listed under **Needs you**. It never
   guesses.
 - Written questions ("Why do you want to work here?") get a **drafted answer**
-  from your saved experience. When your AI model is running (Local AI on
-  your server, or your own Claude through the MCP server), each answer is
+  from your saved experience. When your AI model is running (your own API
+  key, Local AI on your server, or your own Claude through the MCP server),
+  each answer is
   drafted on its own and typed into its box, if the box is still empty, for
   you to read and edit. With no model running, or with **Draft written
   answers with my AI model** turned off, press **Draft answer** and insert it
@@ -80,6 +81,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    SmartRecruiters or a company's own page.
 2. Click the toolbar icon. HireLoop opens in Chrome's own side panel,
    docked beside the page (the page makes room; nothing covers the form).
+   Under **Resume for this job**, pick the resume this job gets (the one
+   tailored for it, else your starred one, is picked to start). The form
+   attaches it and your AI writes the form's answers from it. The pick
+   holds for this tab only.
    Press **Fill this page** there, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
@@ -92,7 +97,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      re-attaches the file and fills your name, contact details, jobs and
      schools again from it. The fill always takes those from the resume the
      form gets (an uploaded resume's own header and entries), and your
-     Application answers from your profile. Below it, the resume's ATS score for this job, the
+     Application answers from your profile. Drafted answers and Ask Claude
+     read that resume too. Below it, the resume's ATS score for this job, the
      keywords it misses and what to fix; **Get AI suggestions** asks your
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
@@ -105,8 +111,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      insert. Set it up once under **Connect Claude** in the side panel
      (`docs/claude-mcp.md`).
      **Auto-draft**: once the panel opens, it asks your server which model
-     can write (`GET /autofill/ai`). It uses the writer you chose in
-     Settings > AI Models when that one can answer, else the other one.
+     can write (`GET /autofill/ai`). With your own API key saved in
+     Settings > AI Models, every question is drafted with it, with no daily
+     limit (billed to your Anthropic or OpenAI account). Otherwise it uses
+     the writer you chose there when that one can answer, else the other one.
      With the local model, each question is drafted in turn (one daily
      draft each) and typed into its empty box, marked "check". With Claude,
      the questions go to your Claude as if you pressed Ask Claude, and each
@@ -161,7 +169,8 @@ you, blue is a written question.
 The web app's **Auto Apply** page keeps a queue of jobs you picked. Press
 **Start** there and the extension opens the queued applications in
 background tabs in that window, at most five at once, fills each one and
-marks it for you (`src/queue.js`):
+marks it for you (`src/queue.js`). A job you picked a resume for on **Up
+Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
   press Submit yourself.
@@ -275,7 +284,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   question is drafted (you press **Draft answer**, or auto-draft does it
   when your model is running): the question and the page text go to your server, which
   passes them to the model it is set up with, after the server removes
-  identity details. **Track this application**, and auto-track after you
+  identity details. With your own API key, that model is Anthropic's or
+  OpenAI's, under your account. **Track this application**, and auto-track after you
   submit, send the form's address, company and title to your server.
   Auto-track reads the page's text in your browser only, to see if it says
   the application went in.

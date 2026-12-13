@@ -5,8 +5,9 @@ applicant's own Claude and reads the answers back. Signed in with the
 extension's Supabase session, as the other /autofill routes.
 
 POST   /autofill/claude/requests
-       A form's job and written questions; answers {"id"}. Claude finds it
-       with get_pending_questions.
+       A form's job, written questions and the resume it gets
+       (`resume_kind`, `resume_id`); answers {"id"}. Claude finds it with
+       get_pending_questions and answers from that resume.
 GET    /autofill/claude/requests/{id}
        What Claude saved so far: {"answers": {question id: text},
        "cover_letter", "done"}. The extension polls it.
@@ -26,7 +27,7 @@ deleted when the applicant makes a new one; at most MAX_OPEN wait at once.
 
 import datetime
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -39,6 +40,7 @@ from app.connector.hireloop import WAIT
 from app.db import get_session
 from app.deps import get_current_account
 from app.models.claude_requests import Claude_Request
+from app.queries.autofill import resume_rows
 from app.schemas.auth import AccountType, AuthenticatedAccount
 
 router = APIRouter(prefix="/autofill/claude", tags=["autofill"])
@@ -66,6 +68,11 @@ class RequestIn(BaseModel):
     posting: str = Field(default="", max_length=60_000)
     questions: list[QuestionIn] = Field(default=[], max_length=MAX_QUESTIONS)
     cover_letter: bool = False
+    # The resume the form gets, picked in the extension: Claude answers from
+    # it (get_pending_questions' `resume`). One that isn't the applicant's is
+    # dropped.
+    resume_kind: Literal["uploaded", "built"] | None = None
+    resume_id: uuid.UUID | None = None
 
 
 class Created(BaseModel):
@@ -108,6 +115,13 @@ async def _mine(session: AsyncSession, applicant_id: uuid.UUID, request_id: uuid
     return row
 
 
+async def _own_resume(session: AsyncSession, applicant_id: uuid.UUID, kind: str | None, resume_id: uuid.UUID | None):
+    """The named resume when it is this applicant's, else None."""
+    if kind is None or resume_id is None:
+        return None
+    return next((r for r in await resume_rows(session, applicant_id) if r.kind == kind and r.id == resume_id), None)
+
+
 @router.post("/requests", response_model=Created, status_code=status.HTTP_201_CREATED)
 async def create_request(
     body: RequestIn,
@@ -130,11 +144,13 @@ async def create_request(
     if waiting >= MAX_OPEN:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             f"{MAX_OPEN} forms already wait for Claude. Ask Claude to answer them, or wait a day.")
+    resume = await _own_resume(session, applicant_id, body.resume_kind, body.resume_id)
     row = Claude_Request(
         id=uuid.uuid4(), applicant_id=applicant_id, page_url=body.page_url, company=body.company or None,
         title=body.title or None, posting=body.posting,
         questions=[q.model_dump(exclude_none=True) for q in body.questions],
         answers={}, wants_cover_letter=body.cover_letter,
+        resume_kind=resume.kind if resume else None, resume_id=resume.id if resume else None,
     )
     session.add(row)
     await session.commit()
