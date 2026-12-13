@@ -301,6 +301,9 @@ await context.route("**/*", (route) => {
 // TRACE: from the first byte of every page on a traced board, note each
 // change to the contact boxes, each input event on them, and whether the
 // box is still the same element, so the log shows what empties them.
+context.on("requestfailed", (r) => {
+  if (/amazonaws|hireloop-test|geocode/.test(r.url())) console.log(`# ${new Date().toISOString().slice(11, 23)} request failed: ${r.method()} ${r.url().slice(0, 90)} (${r.failure() && r.failure().errorText}) headers ${JSON.stringify(r.headers()).slice(0, 300)}`);
+});
 const TRACE_HOSTS = { greenhouse: "greenhouse.io", lever: "lever.co", ashby: "ashbyhq.com" };
 const traceHosts = (process.env.TRACE || "").split(",").map((b) => TRACE_HOSTS[b]).filter(Boolean);
 if (traceHosts.length) {
@@ -343,7 +346,11 @@ if (traceHosts.length) {
       const p = origFetch.apply(this, arguments);
       // What the page was answered, for uploads and the fields they need.
       if (shown && /presigned|upload|amazonaws|graphql|geocode/i.test(u)) {
-        p.then((r) => r.clone().text().then((t) => log(`  answer ${r.status} ${u.slice(0, 60)}: ${t.slice(0, 300)}`)), (e) => log(`  failed ${u.slice(0, 60)}: ${e}`));
+        p.then((r) => r.clone().text().then((t) => {
+          let extra = "";
+          try { const j = JSON.parse(t); if (j.features) extra = ` [${j.features.length} places: ${j.features.slice(0, 3).map((f) => f.properties && f.properties.label).join(" | ")}]`; } catch { /* not JSON */ }
+          log(`  answer ${r.status} ${u.slice(0, 60)}:${extra} ${t.slice(0, 200)}`);
+        }), (e) => log(`  failed ${u.slice(0, 60)}: ${e}`));
       }
       return p;
     };
@@ -364,7 +371,7 @@ if (traceHosts.length) {
         const all = [...document.querySelectorAll("[role=option], .dropdown-location")];
         const seen = all.filter((o) => o.getClientRects().length && getComputedStyle(o).visibility !== "hidden");
         const near = seen.filter((o) => t.closest(".select__container, .field-wrapper, li, div") && t.closest(".select__container, .field-wrapper, li, div").contains(o));
-        log(`  1.5 s later #${t.id}=${JSON.stringify(t.value)} focused=${document.activeElement === t} expanded=${t.getAttribute("aria-expanded")}, options ${all.length}, shown ${seen.length}: ${JSON.stringify(seen.map((o) => o.textContent.trim()).slice(0, 6))}, beside it ${near.length}; open menus: ${JSON.stringify([...document.querySelectorAll("[class*=menu]")].filter((m) => m.getClientRects().length).map((m) => m.className.slice(0, 40)).slice(0, 4))}`);
+        log(`  1.5 s later #${t.id}=${JSON.stringify(t.value)} focused=${document.activeElement === t} expanded=${t.getAttribute("aria-expanded")}, options ${all.length}, shown ${seen.length}: ${JSON.stringify(seen.map((o) => o.textContent.trim()).slice(0, 6))}, beside it ${near.length}; open menus: ${JSON.stringify([...document.querySelectorAll("[class*=menu-list]")].filter((m) => m.getClientRects().length).map((m) => m.outerHTML.slice(0, 700)).slice(0, 2))}`);
       }, 1500);
     }, true);
     for (const type of ["input", "change"]) {
