@@ -54,7 +54,6 @@ export const site = {
       links: [
         { label: "Privacy Policy", href: "/privacy" },
         { label: "Terms of Service", href: "/terms" },
-        { label: "Open Source Licenses", href: "/licenses" },
       ],
     },
   ],

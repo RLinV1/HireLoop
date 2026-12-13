@@ -2,20 +2,20 @@
 
 ## What changed
 
-- Raymond asked to take WorkIt out of the README and keep the credit in a
-  separate file and somewhere in the app.
+- Raymond asked to take WorkIt out of the README and keep the credit only in
+  the most minimal place it has to be.
 - `README.md`: the Credits section and the WorkIt line under License are gone.
-- `THIRD_PARTY_NOTICES.md` (new, repo root): WorkIt's copyright line and the
-  full MIT text.
-- `/licenses` (new page, `frontend/src/app/(landing)/licenses/page.tsx`): the
-  same notice in the web app, linked as "Open Source Licenses" in the footer's
-  Legal column. Added to the proxy's list of static marketing pages.
-- `LICENSE` is unchanged and still carries WorkIt's copyright line.
-- Root `CLAUDE.md`: the rule now says to keep the notice in `LICENSE`,
-  `THIRD_PARTY_NOTICES.md` and `/licenses`, and not to name or link WorkIt in
-  the README.
-- `LEGAL_UPDATED` bumped to 2026-12-13, since `/licenses` shares the legal
-  page shell.
+- `LICENSE` is unchanged. Its second copyright line is WorkIt's, followed by
+  the MIT permission text, which is all the MIT license asks for.
+- Root `CLAUDE.md`: the rule now says to keep WorkIt's copyright line in
+  `LICENSE` and not to add a WorkIt credit to the README, a notices file or
+  the web app.
+
+## Decisions
+
+- A `THIRD_PARTY_NOTICES.md` file and a `/licenses` page in the web app were
+  tried in this PR and removed at Raymond's ask: `LICENSE` alone meets the
+  license.
 
 ## Left
 

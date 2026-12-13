@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-/** The date /privacy, /terms and /licenses show. Change it with every edit to any of them. */
-export const LEGAL_UPDATED = "2026-12-13";
+/** The date both pages show. Change it with every edit to either page. */
+export const LEGAL_UPDATED = "2026-12-12";
 
 /**
- * The shell of /privacy, /terms and /licenses: one readable column of text. The
+ * The shell of /privacy and /terms: one readable column of text. The
  * group's layout draws the header and the footer around it, as on every
  * marketing page, so the shell draws neither. Google's OAuth brand
  * verification needs both pages public on the site's own domain, so they

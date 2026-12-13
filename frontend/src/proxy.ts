@@ -99,6 +99,6 @@ export const config = {
   // new marketing page needs its name added below; one left out still works,
   // with one proxy call more.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|(?:pricing|terms|privacy|licenses|features|blog|help-center|docs|coming-soon)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).+)",
+    "/((?!_next/static|_next/image|favicon.ico|(?:pricing|terms|privacy|features|blog|help-center|docs|coming-soon)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).+)",
   ],
 };
