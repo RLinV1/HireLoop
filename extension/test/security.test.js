@@ -72,7 +72,7 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {} } = {}) {
   const fetches = [];
   const injected = [];
   const chrome = {
-    runtime: { id: ID, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message") },
+    runtime: { id: ID, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
     storage: {
       local: area({ apiUrl, email: "sam@example.com" }),
       session: area({ accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),

@@ -495,9 +495,9 @@ try {
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/applicants/:id/gmail/notify", "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
       "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
-      "/applicants/:id/gmail/notify", "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
+      "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {
       assert.equal(s.auth, "Bearer access-1", s.url);
