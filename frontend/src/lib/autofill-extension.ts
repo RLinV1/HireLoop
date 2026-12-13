@@ -2,15 +2,6 @@
 
 import { useSyncExternalStore } from "react";
 
-/**
- * The HireLoop Chrome extension's id, which autofiller_extension/manifest.json's
- * `key` (a public key, safe to check in) decides for the dev build and the
- * Store item alike. Not edited by hand: after changing that key, run
- * `node autofiller_extension/store/extension-id.mjs --write`
- * (autofiller_extension/test/extension-id.spec.ts fails until this matches).
- */
-const EXTENSION_ID = "nejadaaigpkenldhafhhogbmhlfhabda";
-
 /** Where a student adds the extension: `NEXT_PUBLIC_EXTENSION_INSTALL_URL`
  *  where it is set, else this site's own setup page. Self-host: the Chrome
  *  Web Store's listing (`https://chromewebstore.google.com/detail/<id>`,
@@ -19,54 +10,69 @@ const EXTENSION_ID = "nejadaaigpkenldhafhhogbmhlfhabda";
 export const EXTENSION_INSTALL_URL =
   process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL || "/extension-setup";
 
+/** How long a message waits for the extension before it counts as "no extension". */
+const ANSWER_MS = 1500;
+/** A message that starts work (opening tabs, reading the queue) gets longer. */
+const SLOW_ANSWER_MS = 30000;
+let lastId = 0;
+
 /**
- * Sends one message to the extension and resolves to its answer, or to
- * undefined when there is no extension: `chrome.runtime` not existing, or
- * no extension at this id, are both just "no extension here", not errors a
- * caller needs to handle specially. Never throws.
+ * Sends one message to HireLoop's extension and resolves to its answer, or
+ * to undefined when there is no extension. The extension's bridge
+ * (extension/src/web/bridge.js) runs on this site once the extension is
+ * connected to this server, and answers on this window; no answer in time
+ * is just "no extension here", not an error a caller handles. Never throws.
  */
 function sendToExtension(message: {
   type: string;
   jobId?: string;
+  jobIds?: string[];
   urls?: string[];
 }): Promise<unknown> {
-  const runtime = (window as typeof window & { chrome?: { runtime?: { sendMessage?: unknown } } })
-    .chrome?.runtime;
-
-  if (!runtime?.sendMessage) return Promise.resolve(undefined);
-
+  if (typeof window === "undefined") return Promise.resolve(undefined);
+  const id = `hl-${Date.now()}-${++lastId}`;
+  const wait = message.type === "run/open" ? SLOW_ANSWER_MS : ANSWER_MS;
   return new Promise((resolve) => {
-    try {
-      (
-        runtime.sendMessage as (
-          id: string,
-          message: unknown,
-          cb: (response: unknown) => void,
-        ) => void
-      )(EXTENSION_ID, message, (response) => {
-        // No extension at this id (by far the common case, since almost
-        // no visitor has it installed) sets lastError rather than
-        // throwing — reading it here is what keeps that silent instead
-        // of an "Unchecked runtime.lastError" console warning on every
-        // job listing for everyone who doesn't have the extension.
-        void (runtime as { lastError?: unknown }).lastError;
-        resolve(response);
-      });
-    } catch {
-      resolve(undefined);
+    let done = false;
+    // A bridge that is there answers ping-like messages at once; one that
+    // isn't never answers. Opening tabs can take longer, but only once the
+    // bridge has said anything at all.
+    let timer = setTimeout(finish, Math.min(wait, ANSWER_MS));
+    function finish(answer?: unknown) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve(answer);
     }
+    function onMessage(event: MessageEvent) {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const data = event.data as { hireloop?: string; id?: string; answer?: unknown } | null;
+      if (!data || data.hireloop !== "reply" || data.id !== id) return;
+      finish(data.answer);
+    }
+    window.addEventListener("message", onMessage);
+    // Bridges answer through the worker, which may need waking: a slow
+    // message gets its full time once the bridge is known to be here.
+    if (wait > ANSWER_MS) {
+      void sendToExtension({ type: "ping" }).then((pong) => {
+        if (pong !== undefined && !done) {
+          clearTimeout(timer);
+          timer = setTimeout(finish, wait);
+        }
+      });
+    }
+    window.postMessage({ hireloop: "request", id, message }, window.location.origin);
   });
 }
 
-/* The extension talks to this page through manifest.json's
- * `externally_connectable`, the one, deliberately narrow channel a web page
- * gets: batch apply's three messages below (start or top up the batch,
- * which jobs its tabs show, switch to one of them;
- * autofiller_extension/src/background/batch.js), onboarding's two for the
- * practice batch, Settings' `workday/signup-open` (opens the extension's
- * Workday Sign-Up page; its password never crosses), and `ping`. Never the profile itself;
- * see autofiller_extension/src/background/background.js's own comment on
- * why that line is drawn where it is. */
+/* The extension talks to this page through its bridge on this site, the
+ * one, deliberately narrow channel a web page gets: Auto Apply's four
+ * messages below (start or top up the queue's tabs, which jobs its tabs
+ * show, switch to one, close one; extension/src/queue.js) and `ping`.
+ * Never the profile itself. Onboarding's practice batch and Settings'
+ * Workday sign-up are not in HireLoop's extension yet: it answers them with
+ * an error, which their callers show. */
 
 /** Whether `run/open` opened new tabs (started) or found the batch's
  *  window already full (kept: nothing reloaded or filled again). */
@@ -82,16 +88,16 @@ export type OpenApplicationResult =
 /**
  * Starts batch apply (KAN-370), or tops up the batch running: the extension
  * opens the queued applications in background tabs in this window, at most
- * five filling at once, and sorts each into its "Ready" or "Needs you" tab
- * group (autofiller_extension/src/background/batch.js). The message carries
- * no URL: the extension reads the queue from the API itself. Tabs already
+ * five at once, fills each and marks it Ready or Needs you
+ * (extension/src/queue.js). The message carries no URL: the extension
+ * reads the queue from the API itself. Tabs already
  * open are left as they are. Resolves once the tabs have opened, or with
  * why nothing opened; never throws. No answer means no extension, or one
  * turned off. Updates `useBrowserJobs`.
  *
  * `picked`: the jobs the student picked in Up Next. They open first, and a
- * batch started from them opens nothing else (batch.js, "PICKED JOBS GO
- * FIRST"). Without them the whole queue opens.
+ * batch started from them opens nothing else. Without them the whole queue
+ * opens.
  */
 export async function openNextApplication(picked?: string[]): Promise<OpenApplicationResult> {
   const r = (await sendToExtension({
@@ -131,8 +137,7 @@ export async function showRunTab(jobId: string): Promise<boolean> {
   return r.shown;
 }
 
-/** Where one batch tab's form is (autofiller_extension/src/background/
- *  batch-store.js, `TabState`): still filling, every field answered, fields
+/** Where one batch tab's form is (extension/src/queue.js): still filling, every field answered, fields
  *  waiting on the student, a fill that went wrong, or sent. */
 export type BatchTabState = "filling" | "ready" | "needs_you" | "failed" | "applied";
 
@@ -274,8 +279,7 @@ export async function extensionState(): Promise<ExtensionState> {
   return { installed: true, signedIn: r.signedIn, pinned: r.pinned ?? null };
 }
 
-/** Where one practice job is (autofiller_extension/src/background/batch.js,
- *  `practiceStatus`). */
+/** Where one practice job is (not in HireLoop's extension yet). */
 export type PracticeState = "waiting" | "filling" | "ready" | "needs_you" | "submitted" | "closed";
 
 export type PracticeStart =

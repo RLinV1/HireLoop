@@ -67,6 +67,14 @@
         <label class="check" for="auto-draft"><input type="checkbox" id="auto-draft" checked> Draft written answers with my AI model</label>
         <p class="hint">When your local model or your Claude is connected, each written question gets a drafted answer in its empty box. Read and edit each one. Only you submit.</p>
       </div>
+      <div class="auto-apply" id="auto-apply">
+        <h2>Auto Apply</h2>
+        <p class="hint" id="auto-apply-state">Fill your Auto Apply queue in tabs, from the Auto Apply page in HireLoop.</p>
+        <p class="row">
+          <button type="button" id="auto-apply-allow" hidden>Allow Auto Apply</button>
+          <a id="auto-apply-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Auto Apply</a>
+        </p>
+      </div>
       <details id="claude">
         <summary>Connect Claude</summary>
         <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer the questions you send with Ask Claude. No API key needed. To pick a local model instead, open AI settings.</p>

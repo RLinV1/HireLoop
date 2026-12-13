@@ -129,7 +129,7 @@ export function checker() {
     } catch (err) {
       failures++;
       results.push({ name, ok: false });
-      console.log(`not ok - ${name}\n  ${String((err && err.stack) || err).split("\n").slice(0, 8).join("\n  ")}`);
+      console.log(`not ok - ${name}\n  ${String((err && err.stack) || err).split("\n").slice(0, 20).join("\n  ")}`);
     }
   }
   return { check, results, failures: () => failures };

@@ -45,16 +45,42 @@ test("the manifest asks for no host up front and no always-on content script", (
   assert.equal(m.externally_connectable, undefined);
 });
 
-test("no page can talk to the extension: no window message listeners, no external messaging", () => {
+// One page may talk to the extension: HireLoop's own web app, for Auto
+// Apply's queue, through src/web/bridge.js. Every other file keeps away from
+// page messaging, and the bridge only relays to the service worker, which
+// answers only the web app's exact origin and only Auto Apply's messages.
+const BRIDGE = path.join("src", "web", "bridge.js");
+
+test("no page can talk to the extension but the web app's bridge: no external messaging", () => {
   const m = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   assert.equal(m.externally_connectable, undefined);
   for (const file of sources.filter((f) => f.endsWith(".js"))) {
     const code = fs.readFileSync(file, "utf8");
     const rel = path.relative(root, file);
     assert.doesNotMatch(code, /onMessageExternal|onConnectExternal|\.onmessage\b/, rel);
+    if (rel === BRIDGE) continue;
     assert.doesNotMatch(code, /addEventListener\(\s*["'`]message["'`]/, rel);
     assert.doesNotMatch(code, /\bpostMessage\s*\(/, rel);
   }
+});
+
+test("the bridge hears only its own window and origin, and relays only to the service worker", () => {
+  const code = fs.readFileSync(path.join(root, BRIDGE), "utf8");
+  assert.match(code, /if \(event\.source !== window \|\| event\.origin !== location\.origin\) return;/);
+  assert.equal((code.match(/postMessage\(/g) || []).length, 2);
+  for (const [, target] of code.matchAll(/postMessage\([^;]*?,\s*([\w.]+)\)/g)) assert.equal(target, "location.origin");
+  assert.match(code, /chrome\.runtime\.sendMessage\(\{ type: "webApp", message: data\.message \}/);
+  assert.doesNotMatch(code, /chrome\.storage|fetch|innerHTML|document\.cookie/);
+});
+
+test("the service worker answers the web app's exact origin only, and only Auto Apply's messages", () => {
+  const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
+  const body = bg.slice(bg.indexOf("async function fromWebApp"), bg.indexOf("function countsOf"));
+  assert.match(body, /if \(!web \|\| !sender\.tab \|\| from !== web\.origin\) throw/);
+  const types = [...body.matchAll(/case "([^"]+)":/g)].map((x) => x[1]).sort();
+  assert.deepEqual(types, ["ping", "run/close", "run/open", "run/show", "run/status"]);
+  assert.match(bg, /js: \["src\/web\/bridge\.js"\]/);
+  assert.match(bg, /matches: \[web\.pattern\]/);
 });
 
 // The ATS score and the resume list are shown in the panel too (the
@@ -63,7 +89,7 @@ test("no page can talk to the extension: no window message listeners, no externa
 test("the service worker's privileged requests stay popup-only", () => {
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
   const set = /const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(bg)[1];
-  for (const type of ["connect", "signIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken"]) {
+  for (const type of ["connect", "signIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApply", "autoApplyAllowed"]) {
     assert.match(set, new RegExp(`"${type}"`), type);
   }
 });

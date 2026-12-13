@@ -2,10 +2,10 @@
 // and only to the self-hosted server the applicant configured. It keeps the
 // sign-in tokens, answers the side panel and the on-demand content script, and
 // injects the filler into the active tab when asked (toolbar or shortcut).
-/* global importScripts, jfhServer, __jfh */
+/* global importScripts, jfhServer, jfhQueue, __jfh */
 "use strict";
 
-importScripts("shared/server.js", "content/submitted.js");
+importScripts("shared/server.js", "content/submitted.js", "queue.js");
 
 const CONTENT_FILES = [
   "src/content/text.js",
@@ -331,7 +331,7 @@ async function status() {
 }
 
 const POPUP_ONLY = new Set([
-  "status", "connect", "signIn", "signOut", "disconnect", "fillTab",
+  "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
 ]);
@@ -407,6 +407,12 @@ function badge(tabId, text, title) {
 
 /** One submit, tracked once: the first sign that it went in wins. */
 async function confirmSubmit(tabId, fallback) {
+  // A queue tab: the server's own application finishes as submitted, which
+  // also sends the applicant's Gmail notice (POST .../finish).
+  if (tabId != null && (await queue.isQueueTab(tabId))) {
+    await setPending(tabId, null);
+    return queue.submitted(tabId);
+  }
   const pending = (await pendingSubmits())[tabId];
   const job = (pending && pending.job) || fallback;
   if (!job) return false;
@@ -422,12 +428,36 @@ async function confirmSubmit(tabId, fallback) {
   try {
     await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
+    await notifySubmitted(job);
     return true;
   } catch (err) {
     delete trackedLinks[job.url];
     await session.set({ trackedLinks });
     badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
     return false;
+  }
+}
+
+/**
+ * The applicant's Gmail notice for a form the queue doesn't track
+ * (POST .../gmail/notify; docs/gmail-notifications.md). The server sends
+ * nothing when Gmail isn't connected or that notice is off. Best effort.
+ */
+async function notifySubmitted(job) {
+  try {
+    const { applicant_id: applicant } = await bundle();
+    if (!REQUEST_ID.test(String(applicant || ""))) return;
+    await api(`/applicants/${applicant}/gmail/notify`, {
+      method: "POST",
+      body: {
+        kind: "submitted",
+        title: String(job.title || "").slice(0, 200) || null,
+        company: String(job.company || "").slice(0, 200) || null,
+        link: /^https?:\/\//.test(job.url) ? job.url.slice(0, 2048) : null,
+      },
+    });
+  } catch {
+    /* A notice never gets in the way of tracking. */
   }
 }
 
@@ -448,10 +478,140 @@ async function checkTab(tabId) {
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
-  if (info.status === "complete") checkTab(tabId).catch(() => {});
+  if (info.status !== "complete") return;
+  checkTab(tabId).catch(() => {});
+  queue.loaded(tabId).catch(() => {});
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   setPending(tabId, null).catch(() => {});
+  queue.removed(tabId).catch(() => {});
+});
+
+// --- Auto Apply's queue (src/queue.js) and the web app's bridge to it ---
+const queue = jfhQueue.create({
+  api,
+  inject,
+  applicantId: async () => {
+    const data = await bundle();
+    const id = data && (data.applicant_id || (data.profile && data.profile.id));
+    if (!REQUEST_ID.test(String(id || ""))) throw new ApiError("Your server didn't name your HireLoop profile.", 0);
+    return id;
+  },
+  signedIn: async () => {
+    const { apiUrl, refreshToken } = await settings();
+    return Boolean(apiUrl && refreshToken && (await hasPermission(apiUrl)));
+  },
+  permitted: async (url) => {
+    const u = new URL(url);
+    return chrome.permissions.contains({ origins: [`${u.protocol}//${u.hostname}/*`] });
+  },
+  tabs: chrome.tabs,
+  windows: chrome.windows,
+  store: {
+    get: async (key) => (await session.get(key))[key],
+    set: (value) => session.set(value),
+  },
+  badge,
+});
+
+/** Every job site the queue opens: Auto Apply's one broad permission. */
+const JOB_SITES = ["https://*/*"];
+const BRIDGE_ID = "hireloop-web-bridge";
+
+/** The web app's address, as the server named it, and its host permission. */
+async function webApp() {
+  const { webUrl } = await settings();
+  const s = jfhServer.normalizeServer(webUrl || "");
+  return webUrl && s.ok ? s : null;
+}
+
+/**
+ * Lets the web app's own pages reach the extension: src/web/bridge.js runs
+ * on the web app's host, and the worker answers only its exact origin
+ * (`fromWebApp`). Registered again after Connect and Auto Apply's Allow.
+ */
+async function ensureBridge() {
+  if (!chrome.scripting.registerContentScripts) return false;
+  try {
+    await chrome.scripting.unregisterContentScripts({ ids: [BRIDGE_ID] });
+  } catch {
+    /* none yet */
+  }
+  const web = await webApp();
+  if (!web || !(await chrome.permissions.contains({ origins: [web.pattern] }))) return false;
+  await chrome.scripting.registerContentScripts([
+    { id: BRIDGE_ID, matches: [web.pattern], js: ["src/web/bridge.js"], runAt: "document_start" },
+  ]);
+  // The web app's tabs already open get it now, not on their next load.
+  const open = await chrome.tabs.query({ url: web.pattern }).catch(() => []);
+  for (const tab of open) chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["src/web/bridge.js"] }).catch(() => {});
+  return true;
+}
+
+async function autoApplyStatus() {
+  const web = await webApp();
+  return {
+    jobSites: await chrome.permissions.contains({ origins: JOB_SITES }),
+    webApp: Boolean(web) && (await chrome.permissions.contains({ origins: [web.pattern] })),
+    webPattern: web ? web.pattern : null,
+    autoApplyUrl: web ? new URL("/auto-apply", web.base).href : null,
+  };
+}
+
+async function pinned() {
+  try {
+    return Boolean((await chrome.action.getUserSettings()).isOnToolbar);
+  } catch {
+    return null;
+  }
+}
+
+/** A message from the web app's own page (src/web/bridge.js), answered in its own words. */
+async function fromWebApp(message, sender) {
+  const web = await webApp();
+  let from = null;
+  try {
+    from = new URL(sender.origin || sender.url || "").origin;
+  } catch {
+    from = null;
+  }
+  if (!web || !sender.tab || from !== web.origin) throw new ApiError("Not allowed from this page.", 0);
+  const m = message && typeof message === "object" ? message : {};
+  const jobId = String(m.jobId || "");
+  try {
+    switch (m.type) {
+      case "ping": {
+        const { refreshToken } = await settings();
+        return { ok: true, installed: true, signedIn: Boolean(refreshToken), pinned: await pinned(), version: chrome.runtime.getManifest().version };
+      }
+      case "run/open":
+        return { ok: true, ...(await queue.open({ jobIds: m.jobIds, windowId: sender.tab.windowId })) };
+      case "run/status":
+        return { ok: true, ...(await queue.status()) };
+      case "run/show":
+        return { ok: true, shown: await queue.show(jobId) };
+      case "run/close":
+        return { ok: true, closed: await queue.close(jobId) };
+      default:
+        return { ok: false, error: "This version of the HireLoop extension can't do that." };
+    }
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+}
+
+/** What a content script reports about one fill: four small numbers, nothing from the page. */
+function countsOf(message) {
+  const c = (message && message.counts) || {};
+  const n = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(10000, Math.floor(Number(v)))) : 0);
+  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account) };
+}
+
+chrome.runtime.onStartup.addListener(() => {
+  ensureBridge().catch(() => {});
+});
+chrome.runtime.onInstalled.addListener(() => {
+  ensureBridge().catch(() => {});
 });
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -509,6 +669,7 @@ async function handle(message, sender) {
       }
       if (previous && previous !== s.base) await clearSession();
       await local.set({ webUrl: config.web_url || "" });
+      await ensureBridge().catch(() => false);
       return status();
     }
     case "signIn": {
@@ -524,10 +685,21 @@ async function handle(message, sender) {
     case "disconnect":
       await signOut();
       await local.remove(["apiUrl", "webUrl"]);
+      await ensureBridge().catch(() => false);
       return status();
     case "fillTab":
       await inject(message.tabId);
       return true;
+    case "autoApply":
+      return autoApplyStatus();
+    case "autoApplyAllowed":
+      await ensureBridge();
+      return autoApplyStatus();
+    case "webApp":
+      return fromWebApp(message.message, sender);
+    case "queueFill":
+      if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+      return queue.filled(sender.tab.id, countsOf(message));
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":

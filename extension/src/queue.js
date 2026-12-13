@@ -1,0 +1,306 @@
+// Auto Apply's queue in the browser: the web app's Auto Apply page asks the
+// extension (through src/web/bridge.js) to open the applicant's queued jobs.
+// Each opens in a background tab, is filled the same way as a fill the
+// applicant asks for, and is marked Ready (every field it needs is filled) or
+// Needs you, here and on the server (PUT .../fill). The applicant reviews each
+// tab and presses Submit; the helper never does. When the page then says the
+// application went in, the server hears it (POST .../finish submitted), which
+// also sends their Gmail notice. A tab the helper can't fill finishes as
+// failed. A tab the applicant closes keeps its place in the queue.
+//
+// Pure apart from `deps`, so the unit tests drive it with a fake Chrome.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.jfhQueue = api;
+})(globalThis, function () {
+  "use strict";
+
+  /** The most queue tabs filling or waiting at once. */
+  const MAX_TABS = 5;
+  /** The most closed jobs remembered for the web app's Tab Closed row. */
+  const MAX_CLOSED = 50;
+  const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const OPEN_STATES = new Set(["filling", "ready", "needs_you"]);
+
+  /**
+   * How a fill left a form: needs_you while a field it needs is empty
+   * (a required field the applicant's data doesn't answer, a required
+   * written question, an account form only they can send), else ready.
+   * `counts` is what the content script reports; null for a page with no
+   * form at all.
+   */
+  function fillState(counts) {
+    if (!counts || !counts.total) return null;
+    if (counts.account || counts.needs > 0 || counts.questions > 0) return "needs_you";
+    return "ready";
+  }
+
+  /** The address a queued application opens: the employer's form when the posting names one. */
+  function formUrl(application) {
+    const job = (application && application.job) || {};
+    const raw = job.form_url || job.apply_url || "";
+    let url;
+    try {
+      url = new URL(raw);
+    } catch {
+      return null;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.username || url.password) return null;
+    return url.href;
+  }
+
+  /**
+   * deps: {
+   *   api(path, options), applicantId(), signedIn(), inject(tabId),
+   *   permitted(url), tabs: {create, update, remove, get}, windows: {update},
+   *   store: {get(key), set(obj)}, badge(tabId, text, title)
+   * }
+   */
+  function create(deps) {
+    let chain = Promise.resolve();
+    /** One change at a time: two quick run/open calls never open a job twice. */
+    function serial(work) {
+      const next = chain.then(work, work);
+      chain = next.catch(() => {});
+      return next;
+    }
+
+    async function tabs() {
+      return (await deps.store.get("queueTabs")) || {};
+    }
+    async function saveTabs(all) {
+      await deps.store.set({ queueTabs: all });
+    }
+    async function closed() {
+      return (await deps.store.get("queueClosed")) || [];
+    }
+    async function saveClosed(list) {
+      await deps.store.set({ queueClosed: list.slice(-MAX_CLOSED) });
+    }
+
+    function base(applicant) {
+      return `/applicants/${applicant}/applications`;
+    }
+
+    async function next(applicant, skip, only) {
+      const q = new URLSearchParams();
+      for (const id of skip) q.append("skip", id);
+      for (const id of only) q.append("only", id);
+      const query = q.toString();
+      return deps.api(`${base(applicant)}/next${query ? `?${query}` : ""}`);
+    }
+
+    function openJobs(all) {
+      return Object.values(all).filter((t) => OPEN_STATES.has(t.state));
+    }
+
+    function answer(all, fill) {
+      const open = openJobs(all);
+      if (!open.length) return null;
+      return { opened: true, jobId: open[0].jobId, jobIds: open.map((t) => t.jobId), url: open[0].url, fill };
+    }
+
+    /** run/open: fills the free tabs from the queue (the picked jobs first, and only them when given). */
+    function open({ jobIds = [], windowId } = {}) {
+      return serial(async () => {
+        if (!(await deps.signedIn())) return { opened: false, reason: "signed_out" };
+        const picked = (Array.isArray(jobIds) ? jobIds : []).filter((id) => JOB_ID.test(String(id))).slice(0, 50);
+        const applicant = await deps.applicantId();
+        const all = await tabs();
+        const started = [];
+        let free = MAX_TABS - openJobs(all).length;
+        const skip = openJobs(all).map((t) => t.jobId);
+        while (free > 0) {
+          const application = await next(applicant, skip, picked);
+          if (!application || !application.job || !JOB_ID.test(String(application.job.id))) break;
+          const jobId = application.job.id;
+          skip.push(jobId);
+          const url = formUrl(application);
+          if (!url) {
+            await finish(applicant, jobId, "failed");
+            continue;
+          }
+          if (!(await deps.permitted(url))) {
+            if (!started.length) {
+              throw new Error("HireLoop isn't allowed to fill job sites yet. Open the HireLoop side panel and press Allow under Auto Apply.");
+            }
+            break;
+          }
+          const tab = await deps.tabs.create({ url, active: false, ...(Number.isInteger(windowId) ? { windowId } : {}) });
+          // Saved at once, over what is stored now: a fast page can finish
+          // loading (and a broken one fail) while the rest still open.
+          const now = await tabs();
+          now[tab.id] = { jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "" };
+          await saveTabs(now);
+          started.push(jobId);
+          free--;
+          // Chrome may have said "complete" before the tab was the queue's.
+          const loadedTab = await getTab(tab.id);
+          if (loadedTab && loadedTab.status === "complete") loaded(tab.id).catch(() => {});
+        }
+        if (started.length) await saveClosed((await closed()).filter((id) => !started.includes(id)));
+        const reply = answer(await tabs(), started.length ? "started" : "kept");
+        return reply || { opened: false, reason: "queue_empty" };
+      });
+    }
+
+    async function getTab(tabId) {
+      try {
+        return deps.tabs.get ? await deps.tabs.get(tabId) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** run/status: each queue tab's job and state, and the jobs whose tab was closed unsubmitted. */
+    async function status() {
+      const all = await tabs();
+      return {
+        jobIds: Object.values(all).map((t) => t.jobId),
+        jobs: Object.values(all).map((t) => ({ jobId: t.jobId, state: t.state })),
+        closed: await closed(),
+      };
+    }
+
+    async function tabOf(jobId) {
+      const all = await tabs();
+      const entry = Object.entries(all).find(([, t]) => t.jobId === jobId);
+      return entry ? Number(entry[0]) : null;
+    }
+
+    /** run/show: switches to the job's tab. */
+    async function show(jobId) {
+      const tabId = await tabOf(jobId);
+      if (tabId == null) return false;
+      try {
+        const tab = await deps.tabs.update(tabId, { active: true });
+        if (tab && tab.windowId != null) await deps.windows.update(tab.windowId, { focused: true });
+        return true;
+      } catch {
+        await forget(tabId, false);
+        return false;
+      }
+    }
+
+    /** run/close: closes the job's tab; the application keeps its stage. */
+    function close(jobId) {
+      return serial(async () => {
+        const tabId = await tabOf(jobId);
+        if (tabId == null) return false;
+        const all = await tabs();
+        all[tabId].closing = true;
+        await saveTabs(all);
+        try {
+          await deps.tabs.remove(tabId);
+        } catch {
+          /* already gone */
+        }
+        await forget(tabId, false);
+        return true;
+      });
+    }
+
+    async function forget(tabId, wasClosedByApplicant) {
+      const all = await tabs();
+      const entry = all[tabId];
+      if (!entry) return;
+      delete all[tabId];
+      await saveTabs(all);
+      if (wasClosedByApplicant && !entry.closing && OPEN_STATES.has(entry.state)) {
+        await saveClosed([...(await closed()).filter((id) => id !== entry.jobId), entry.jobId]);
+      }
+    }
+
+    async function finish(applicant, jobId, outcome) {
+      try {
+        await deps.api(`${base(applicant)}/${jobId}/finish`, { method: "POST", body: { outcome } });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function setState(tabId, state) {
+      const all = await tabs();
+      if (!all[tabId]) return null;
+      all[tabId].state = state;
+      await saveTabs(all);
+      const labels = { ready: ["✓", "Ready for you to review and submit"], needs_you: ["!", "Needs you: some fields are empty"], failed: ["×", "Couldn't fill this form"], applied: ["✓", "Submitted"] };
+      const [text, title] = labels[state] || ["", ""];
+      if (text) deps.badge(tabId, text, `HireLoop Auto Apply: ${title}`);
+      return all[tabId];
+    }
+
+    /** A queue tab finished loading a page: fill it, unless it is done with. */
+    async function loaded(tabId) {
+      const entry = (await tabs())[tabId];
+      if (!entry || !OPEN_STATES.has(entry.state)) return;
+      try {
+        await deps.inject(tabId);
+      } catch {
+        // Retried once: a page can still be swapping in its form.
+        try {
+          await deps.inject(tabId);
+        } catch {
+          await serial(async () => {
+            const now = (await tabs())[tabId];
+            if (!now || now.state !== "filling") return; // A later page of a form it already filled, or failed already.
+            await setState(tabId, "failed");
+            await finish(await deps.applicantId(), now.jobId, "failed");
+          });
+        }
+      }
+    }
+
+    /** The content script's count of what one fill left empty (top frame only). */
+    function filled(tabId, counts) {
+      return serial(async () => {
+        const entry = (await tabs())[tabId];
+        if (!entry || !OPEN_STATES.has(entry.state)) return null;
+        let state = fillState(counts);
+        // A page with no form (a posting whose Apply button leads to it): the applicant goes on.
+        if (!state) {
+          if (entry.state !== "filling") return entry.state;
+          state = "needs_you";
+        }
+        if (state === entry.state) return state;
+        const applicant = await deps.applicantId();
+        try {
+          await deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state } });
+        } catch {
+          /* The tab still shows it; the server's stage catches up on the next fill. */
+        }
+        await setState(tabId, state);
+        return state;
+      });
+    }
+
+    /** The applicant's own submit went in: answers true when this was a queue tab. */
+    function submitted(tabId) {
+      return serial(async () => {
+        const entry = (await tabs())[tabId];
+        if (!entry) return false;
+        if (entry.state === "applied") return true;
+        const ok = await finish(await deps.applicantId(), entry.jobId, "submitted");
+        await setState(tabId, ok ? "applied" : entry.state);
+        if (!ok) deps.badge(tabId, "!", "HireLoop couldn't tell your server this was submitted. Mark it on the Auto Apply page.");
+        return true;
+      });
+    }
+
+    /** Chrome closed the tab: a queue tab not yet submitted shows as Tab Closed. */
+    function removed(tabId) {
+      return serial(() => forget(tabId, true));
+    }
+
+    async function isQueueTab(tabId) {
+      return Boolean((await tabs())[tabId]);
+    }
+
+    return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab };
+  }
+
+  return { create, fillState, formUrl, MAX_TABS };
+});
