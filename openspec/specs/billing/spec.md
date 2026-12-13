@@ -2,7 +2,9 @@
 
 ## Purpose
 
-TBD - created by archiving change add-credits-and-stripe-billing. Update Purpose after archive.
+AI credits and Stripe Billing, an option the owner of a HireLoop install turns
+on to charge the people who use it for AI. Off by default. Design notes:
+`docs/billing.md`.
 
 ## Requirements
 
