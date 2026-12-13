@@ -329,6 +329,12 @@ class Settings(BaseSettings):
     # <CONNECTOR_API_URL>/gmail/oauth/callback.
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
+    # Tests only: "host:port" of a local mail catcher such as Mailpit. Set,
+    # app-password notices go there over plain SMTP instead of to
+    # smtp.gmail.com, so CI can read the emails the routes send. Only a
+    # loopback host (localhost, 127.0.0.1, ::1) is taken; anything else is
+    # refused, so no app password ever leaves the machine unencrypted.
+    gmail_smtp_test_server: str = ""
 
     @property
     def app_url(self) -> str:

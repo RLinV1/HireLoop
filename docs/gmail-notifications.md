@@ -112,3 +112,21 @@ After a sign-in, Google sends the browser back to
 - `frontend/src/app/(seeker)/settings/notifications/gmail-card.tsx` and
   `frontend/src/lib/gmail-actions.ts`: the Settings card.
 - Tests: `backend/tests/test_gmail.py` (no network: SMTP and HTTP are faked).
+
+## Testing with Mailpit
+
+`backend/tests/test_gmail_mailpit.py` sends the Auto Apply emails for real:
+it connects an app password, then calls the routes the extension calls
+(`PUT .../fill` with `needs_you`, `POST .../finish` with `failed` and
+`submitted`, and `POST .../gmail/notify`), and reads each email back from
+Mailpit's API. `.github/workflows/gmail-mailpit.yml` runs it with Mailpit and
+Postgres as services. Locally:
+
+    docker run -d -p 1025:1025 -p 8025:8025 -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 axllent/mailpit
+    MAILPIT_SMTP=localhost:1025 MAILPIT_API=http://localhost:8025 uv run pytest tests/test_gmail_mailpit.py
+
+The test sets `GMAIL_SMTP_TEST_SERVER` (config.py), which sends app-password
+mail over plain SMTP to that server instead of smtp.gmail.com. It takes only
+a loopback host (`localhost`, `127.0.0.1`, `::1`) and refuses anything else,
+so an app password never leaves the machine unencrypted. Leave it unset
+outside tests.
