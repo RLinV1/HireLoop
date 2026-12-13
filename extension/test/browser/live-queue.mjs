@@ -75,7 +75,10 @@ const picked = [
   await first(lever, ["palantir", "spotify", "plaid", "mistral", "zoox"]),
   await first(ashby, ["ramp", "notion", "linear", "openai", "vercel"]),
   await first(greenhouse, ["cloudflare", "datadog", "duolingo", "reddit", "coinbase"]),
-].filter(Boolean);
+].filter(Boolean).filter((j) => !process.env.BOARDS || process.env.BOARDS.split(",").includes(j.board));
+// NO_RESUME=1: the applicant has no resume, so no file is attached (to see
+// whether a job site's own resume handling changes the other fields).
+const NO_RESUME = process.env.NO_RESUME === "1";
 if (!picked.length) throw new Error("no live postings found");
 const JOBS = picked.map((j, i) => ({ ...j, n: i + 1, id: `00000000-0000-4000-8000-0000000020${String(i + 1).padStart(2, "0")}`, apply_url: j.form_url, stage: "queued" }));
 const byId = new Map(JOBS.map((j) => [j.id, j]));
@@ -92,6 +95,7 @@ const api = http.createServer((req, res) => {
     const auth = req.headers.authorization || "";
     seen.push({ method: req.method, url: req.url, body });
     const data = sampleData();
+    if (NO_RESUME) data.resume = null;
     const url = new URL(req.url, "http://x");
     if (url.pathname === "/autofill/config") return json(res, 200, { service: "workit-autofill", version: 1, web_url: WEB, sign_in: ["password"] });
     if (url.pathname === "/autofill/session" && req.method === "POST") {
@@ -101,6 +105,7 @@ const api = http.createServer((req, res) => {
     }
     if (auth !== "Bearer access-1") return json(res, 401, { detail: "Not authenticated." });
     if (url.pathname === "/autofill/me") return json(res, 200, data);
+    if (NO_RESUME && url.pathname.startsWith("/autofill/resumes")) return json(res, 200, { resumes: [], picked: null, job_posting_id: null });
     if (url.pathname === `/autofill/resumes/uploaded/${data.resume.id}/file`) { res.writeHead(200, { "Content-Type": "application/pdf" }); return res.end(PDF); }
     if (url.pathname === "/autofill/resumes") {
       const starred = { kind: "uploaded", id: data.resume.id, name: data.resume.filename, starred: true, tailored_here: false, view_url: `${WEB}/resumes/uploaded/${data.resume.id}` };
