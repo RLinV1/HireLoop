@@ -27,9 +27,12 @@ import { UserIcon } from "./icons.tsx";
  */
 
 /** The rail's provider (RailSidebarProvider): white, the window's height, so
- *  only the page scrolls, with the rail's 88px as --sidebar-width. */
-export const SHELL_FRAME = "bg-panel h-svh";
-export const SHELL_FRAME_STYLE = { "--sidebar-width": "5.5rem" } as CSSProperties;
+ *  only the page scrolls, with the rail's width as --sidebar-width. */
+export const SHELL_FRAME = "bg-panel h-svh [--rail-w:5.5rem] xl:[--rail-w:15rem]";
+/** shadcn's provider sets --sidebar-width inline, so a class cannot change it;
+ *  it reads --rail-w instead, the 88px rail below xl and the 240px labelled
+ *  sidebar from xl (the Orbit layout, 2026-12-13). */
+export const SHELL_FRAME_STYLE = { "--sidebar-width": "var(--rail-w)" } as CSSProperties;
 /** The bar and the page, beside the rail. */
 export const SHELL_COLUMN = "flex min-w-0 flex-1 flex-col";
 /** The page under the bar, the one scrolling element (SidebarInset's <main>). */

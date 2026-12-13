@@ -143,6 +143,7 @@ export function MatchRail({
   highlights,
   standalone = false,
   className,
+  heading,
 }: {
   /** Null draws the placeholder rail; see "WITH NO SCORE" above. */
   score: number | null;
@@ -154,10 +155,13 @@ export function MatchRail({
   standalone?: boolean;
   /** Placement, or a different fill where a page needs one. */
   className?: string;
+  /** A heading over the tile: the open job's "Why it fits" (the Orbit
+   *  layout, 2026-12-13). The feed's cards draw none. */
+  heading?: string;
 }) {
   return (
     <aside
-      aria-label="Why This Matches"
+      aria-label={heading ?? "Why This Matches"}
       className={cn(
         "bg-panel border-border-subtle flex shrink-0 flex-col @xl:w-60",
         standalone
@@ -169,6 +173,7 @@ export function MatchRail({
         className,
       )}
     >
+      {heading && <h2 className="text-label text-ink mb-2 self-start font-semibold">{heading}</h2>}
       <div
         className={cn(
           "flex flex-1 flex-col items-center gap-2",
@@ -262,38 +267,14 @@ export function MatchRail({
   );
 }
 
-/**
- * The compact card's score (2026-11-09): the large card's tile in small, a
- * 48px ring over its tier on `--color-well`, with no reasons, since the open
- * job beside the list shows them. It replaced a pill in the card's footer, so
- * the score reads the same way on both cards.
- */
-/** The compact card's score where the card is narrow (KAN-917): the tile's
- *  ring alone, 48px, with its tier for a screen reader only. Beside the
- *  88px tile the title had about 64px of a 296px card, and broke inside a
- *  word ("Business Develop…"). */
+/** The compact card's score (the Orbit layout, 2026-12-13): the ring alone,
+ *  48px, with its tier for a screen reader only. It replaced an 88px tile
+ *  with the tier under the ring, beside which a narrow card's title had
+ *  about 64px and broke inside a word ("Business Develop…", KAN-917). */
 export function MatchScoreRing({ score, className }: { score: number; className?: string }) {
   return (
     <div role="img" aria-label={`${score}% match, ${matchTier(score)}`} className={className}>
       <MatchRing score={score} small />
-    </div>
-  );
-}
-
-export function MatchScoreTile({ score, className }: { score: number; className?: string }) {
-  return (
-    <div
-      aria-label={`${score}% match, ${matchTier(score)}`}
-      role="img"
-      className={cn(
-        "bg-well rounded-card flex flex-col items-center justify-center gap-1 px-2 py-2.5",
-        className,
-      )}
-    >
-      <MatchRing score={score} small />
-      <p aria-hidden="true" className="text-note text-ink font-semibold whitespace-nowrap">
-        {matchTier(score)}
-      </p>
     </div>
   );
 }

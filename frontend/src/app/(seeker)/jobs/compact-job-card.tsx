@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import type { ApplicationStage } from "../auto-apply/actions";
 import { formatPostedShort, placesOf } from "./format";
 import { listingFacts } from "./listing-card";
-import { MatchScoreRing, MatchScoreTile } from "./match-rail";
+import { MatchScoreRing } from "./match-rail";
 import type { JobListing } from "./listings";
 import { NotInterestedButton } from "./not-interested-button";
 import { SaveJobButton } from "./save-job-button";
@@ -26,9 +26,10 @@ function stated(...facts: unknown[]): string[] {
  *           Place · work style · job type          [     ]
  *           pay                            posted  [     ]
  *
- * The score is a small tile down the card's right side (MatchScoreTile), the
- * large card's tile in small: the ring, the percentage and the tier, no
- * reasons (2026-11-09; a pill in the footer until then).
+ * The score is its 48px ring at the card's right end, centred down the card
+ * (the Orbit layout, 2026-12-13): the open job beside the list gives the
+ * tier and the reasons. It was a tile with the tier under the ring from
+ * 2026-11-09, and a pill in the footer before that.
  *
  * BELOW 26rem OF CARD THE SCORE IS ITS RING ALONE, under Save (KAN-917), the
  * company and place stop beside it, and the title may take a third line:
@@ -150,14 +151,13 @@ export function CompactJobCard({
             </span>
           )}
         </div>
-        {/* The score in its own column, a small tile as on the large card,
-          down the card's whole height; on a narrow card its ring alone,
-          under Save. */}
+        {/* The score's ring in its own column, centred down the card; on a
+          narrow card it moves under Save. */}
         {job.match != null && (
           <>
-            <MatchScoreTile
+            <MatchScoreRing
               score={job.match}
-              className="col-start-4 row-span-4 row-start-1 ml-1 w-[5.5rem] self-stretch @max-[26rem]/card:hidden"
+              className="col-start-4 row-span-4 row-start-1 ml-1 self-center @max-[26rem]/card:hidden"
             />
             <MatchScoreRing
               score={job.match}
