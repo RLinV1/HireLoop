@@ -184,7 +184,12 @@
    */
   function followWorkday() {
     if (ns.stopFollowing) return;
-    const stop = ns.workday.followSteps(document, () => run(), { busy: () => Boolean(ns.running) });
+    // A step the applicant already filled (they pressed Fill on it) is not
+    // filled again: a second, late run could still be going when they press
+    // Save and Continue, and would then mark the next step's fields.
+    const stop = ns.workday.followSteps(document, (step) => {
+      if (step !== ns.filledStep) run();
+    }, { busy: () => Boolean(ns.running) });
     ns.stopFollowing = () => {
       stop();
       ns.stopFollowing = null;
@@ -224,6 +229,7 @@
 
   async function runOnce() {
     const isTop = window.top === window;
+    if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
     const fields = ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;

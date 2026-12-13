@@ -144,7 +144,7 @@ export async function seedApplicant(api, person = PERSON) {
   // take, 2026-12-12: the phone came out as the email's digits, the score 10).
   const pdf = resumePdf([
     `${person.first} ${person.middle} ${person.last}`,
-    `${person.location} | ${person.phone} | ${person.email} | ${person.linkedin.replace("https://www.", "")}`,
+    `${person.location} | ${person.phone} | ${person.email} | ${person.linkedin.replace("https://", "")}`,
     "EXPERIENCE",
     "Software Engineering Intern, Globex Corporation, May 2026 to present",
     "Built REST APIs in Python and FastAPI over PostgreSQL, serving 2 million requests a day.",

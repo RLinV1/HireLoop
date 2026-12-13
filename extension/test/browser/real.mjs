@@ -625,19 +625,21 @@ await check("web app: the Password Manager lists the site, shows the password on
     await web.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
   }
   await web.goto(`${WEB}/passwords`);
-  const card = web.locator("#section-site-accounts");
-  await card.getByText("127.0.0.1").first().waitFor({ timeout: 30000 });
-  assert.ok(!(await card.textContent()).includes(siteAccount.password), "hidden until Show");
-  await card.getByRole("button", { name: "Show" }).click();
-  await card.getByText(siteAccount.password).waitFor({ timeout: 15000 });
-  await card.getByRole("button", { name: "Add Account" }).click();
-  await card.getByLabel("Site address").fill("careers-globex.icims.com");
-  await card.getByLabel("Name (optional)").fill("Globex");
-  await card.getByLabel("Email or user name").fill(PERSON.email);
-  await card.getByRole("button", { name: "Save" }).click();
-  await card.getByText("Globex", { exact: true }).waitFor({ timeout: 15000 });
-  const { data: list } = await api.call("/site-accounts");
-  const globex = list.find((a) => a.site === "careers-globex.icims.com");
+  const list = web.getByRole("list", { name: "Saved passwords" });
+  const row = list.getByRole("listitem").filter({ hasText: "127.0.0.1" }).first();
+  await row.waitFor({ timeout: 30000 });
+  assert.ok(!(await row.textContent()).includes(siteAccount.password), "hidden until Show");
+  await row.getByRole("button", { name: /^Show password for / }).click();
+  await row.getByText(siteAccount.password).waitFor({ timeout: 15000 });
+  await web.getByRole("button", { name: "Add Password" }).first().click();
+  const dialog = web.getByRole("dialog");
+  await dialog.locator("#password-site").fill("careers-globex.icims.com");
+  await dialog.locator("#password-label").fill("Globex");
+  await dialog.locator("#password-login").fill(PERSON.email);
+  await dialog.getByRole("button", { name: "Save Password" }).click();
+  await list.getByText("Globex", { exact: true }).waitFor({ timeout: 15000 });
+  const { data: saved } = await api.call("/site-accounts");
+  const globex = saved.find((a) => a.site === "careers-globex.icims.com");
   assert.ok(globex, "saved on the server");
   const { data: made } = await api.call(`/site-accounts/${globex.id}/password`);
   assert.equal(made.password.length, 20, "a blank password got a strong one");
@@ -751,7 +753,7 @@ await check("sign out: tokens gone here and the refresh token is spent at the se
   // Filling now asks to sign in, and fills nothing.
   const page = await open("greenhouse-like.html");
   await fill(page);
-  assert.match(await panelText(page), /Sign in from the extension's side panel first/);
+  assert.match(await panelText(page), /Sign in from the HireLoop side panel first/);
   assert.equal(await val(page, "#first_name"), "");
 });
 

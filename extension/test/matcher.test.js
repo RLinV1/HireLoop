@@ -257,3 +257,14 @@ test("an education end date split in month and year is the graduation; a job's i
   assert.equal(key("ey"), null);
   assert.equal(key("t"), null, "a typed month box would get a whole date: left alone");
 });
+
+test("a graduation year list outside an Education heading is still the graduation year", () => {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body><form>
+    <div class="row"><label for="gy">Graduation year</label><select id="gy"><option value="">Year</option><option>2027</option></select></div>
+    <div class="row"><label for="gm">Graduation month</label><select id="gm"><option>May</option></select></div>
+  </form></body>`).window.document;
+  const key = (id) => match(scan(doc).find((d) => d.el.id === id)).key;
+  assert.equal(key("gy"), "graduation_year");
+  assert.equal(key("gm"), "graduation_month");
+});
