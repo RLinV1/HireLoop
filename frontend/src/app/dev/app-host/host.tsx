@@ -223,8 +223,8 @@ export function FakeAppHost() {
                 The App&apos;s Queue
               </h2>
               <p className="text-body text-ink-meta max-w-prose">
-                HireLoop Auto Apply draws this screen itself, from HireLoop&apos;s queue, over the web
-                view: the website said it shows <code>/auto-apply</code>.
+                HireLoop Auto Apply draws this screen itself, from HireLoop&apos;s queue, over the
+                web view: the website said it shows <code>/auto-apply</code>.
               </p>
               <p className="text-body text-ink">
                 The website told the app its queue changed {changes}{" "}

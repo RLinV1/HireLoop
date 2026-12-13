@@ -115,8 +115,8 @@ export default async function WrittenAnswersPage() {
           application's page (What You Sent), and a student with both read the two as one list. */}
       <p className="text-note text-ink-meta mt-3 flex items-center gap-1.5">
         <PuzzlePieceIcon aria-hidden className="size-4 shrink-0" />
-        For the forms the HireLoop Chrome extension fills. HireLoop Auto Apply keeps its answers on each
-        application&apos;s page.
+        For the forms the HireLoop Chrome extension fills. HireLoop Auto Apply keeps its answers on
+        each application&apos;s page.
       </p>
 
       {error != null ? (

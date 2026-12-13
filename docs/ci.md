@@ -1,0 +1,68 @@
+# CI: what each check covers
+
+`.github/workflows/ci.yml` runs on every pull request and every push to
+`main`. The Deploy workflows start only when it is green on `main`. Each job
+runs the commands its folder's `CLAUDE.md` documents, so a red job means the
+same command fails on a laptop too. This page lists the jobs and how to run
+each one yourself.
+
+| Job | What it checks | Run it yourself |
+| --- | --- | --- |
+| Backend | ruff, one Alembic head, every API test on a real Postgres with pgvector, resume PDFs through Tectonic | `backend/CLAUDE.md`, Tests |
+| Scout | ruff, Scout's tests | `cd backend && uv run pytest ../scout/tests` |
+| Scraper | ruff, tests, and that `python3 -m workit_scraper` starts with nothing installed | `cd scraper && uvx ruff check . && uvx pytest` |
+| Extension | the syntax check, unit tests, the store zip, and the browser tests in a real headless Chrome against a stand-in API | `cd extension && npm test && CHROME_PATH=... npm run test:browser` |
+| Frontend | ESLint, Prettier, TypeScript, unit tests | `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test` |
+| Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
+| Terraform | `fmt` and `validate` for `infra/` | `infra/aws/host/README.md` |
+| Secrets, audits, Trivy | gitleaks (blocks); dependency audits and the Terraform config scan (report only) | the comments in `ci.yml` |
+
+## The Compose stack job
+
+It starts HireLoop the way a new user does (`README.md`):
+
+1. `selfhost/supabase/generate-keys.sh` writes `selfhost/.env` from
+   `.env.example`.
+2. `docker compose config` checks the Compose file, and `docker compose build`
+   builds the api and web images.
+3. `docker compose up -d --wait --scale ollama=0` starts every service but
+   Ollama and waits for each health check. Ollama is left out because nothing
+   asks it until a user turns Local AI on, and its image is several GB.
+4. `selfhost/smoke_test.py --jobs-wait 600 --logos` checks the running stack
+   through its public addresses: the API, web and Supabase health, the
+   sign-in and sign-up pages, the Jobs page filled from the postings
+   snapshot, a real company's logo read through the web app and kept by the
+   stack, a refused logo for a domain no posting names, then sign-up, the
+   emailed confirmation link (Mailpit), sign-in, the signed-in API routes, the
+   MCP server and deleting the account.
+5. `extension/test/browser/real.mjs` loads the extension in Chrome for
+   Testing, makes an account through the API, fills every fixture form from
+   it and checks that nothing is submitted. The API restarts with
+   `AUTH_AUTOCONFIRM=true` first, because the script signs the new account in
+   at once.
+
+The same run on your own machine. The extension step leaves a test account
+in the stack and turns on `AUTH_AUTOCONFIRM`, so run it on a stack you use
+for testing, not the one that holds your own applications:
+
+```bash
+sh selfhost/supabase/generate-keys.sh
+docker compose -f selfhost/docker-compose.yml up -d --build --wait --scale ollama=0
+python3 selfhost/smoke_test.py --jobs-wait 600 --logos
+AUTH_AUTOCONFIRM=true docker compose -f selfhost/docker-compose.yml up -d --wait --no-deps api
+CHROME_PATH=/path/to/chrome-for-testing npm --prefix extension run test:e2e
+```
+
+`--jobs-wait` and `--logos` need the internet: the Jobs page fills from the
+snapshot on GitHub, and a logo is read from the company's own website. Leave
+them off on a machine that has none.
+
+## Not in CI yet
+
+- `alembic check` (models against migrations) reports differences on `main`
+  today: columns the migrations made that no model has, two nullability
+  differences on `apply_reports`, and one index. Each needs a decision
+  (migration or model change) before the check can be a gate.
+- The extension's live runs (`test:workday-live`, `test:personas`,
+  `test:ollama`) read real hiring-system pages or need a local model, so they
+  stay manual.

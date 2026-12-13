@@ -212,7 +212,9 @@
     if (DATE_PART.test(h.primary)) return { key: null, via: "date-part" };
     const part = END_PART.exec(h.primary);
     if (part) {
-      if (!EDUCATION.test(norm(d.section || ""))) return { key: null, via: "date-part" };
+      // Only "End date" needs the Education heading: "Graduation year" and
+      // "Completion year" name the school's date wherever they stand.
+      if (part[1] === "end" && !EDUCATION.test(norm(d.section || ""))) return { key: null, via: "date-part" };
       // A year goes in a list or a box (live Greenhouse asks it in a number
       // box); a month only in a list, since a box's format is unknown.
       if (part[3] === "year" && (LIST_KINDS.includes(d.kind) || d.kind === "number" || d.kind === "text")) return { key: "graduation_year", via: "section" };

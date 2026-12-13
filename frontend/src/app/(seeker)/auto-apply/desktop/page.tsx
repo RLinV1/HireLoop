@@ -20,7 +20,8 @@ import { AppWindowScene, EssayScene, FillingScene, QuestionScene, SubmitScene } 
 
 export const metadata: Metadata = {
   title: "Desktop App",
-  description: "Download HireLoop Auto Apply, the desktop app that fills out your Auto Apply queue.",
+  description:
+    "Download HireLoop Auto Apply, the desktop app that fills out your Auto Apply queue.",
 };
 
 /**

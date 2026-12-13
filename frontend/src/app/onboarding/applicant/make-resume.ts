@@ -39,5 +39,9 @@ export async function makeResume(): Promise<{
     }
     if (event.type === "error") return { name: null, id: null, error: event.message };
   }
-  return { name: null, id: null, error: "HireLoop stopped before your resume was ready. Try again." };
+  return {
+    name: null,
+    id: null,
+    error: "HireLoop stopped before your resume was ready. Try again.",
+  };
 }

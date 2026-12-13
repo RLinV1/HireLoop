@@ -187,7 +187,8 @@ const STYLES = `
   @media (max-width: 640px) { .application-label { width: 100%; padding-top: 0; } }
 `;
 
-const NOTICE = "Practice application hosted by HireLoop. Nothing you send here reaches an employer.";
+const NOTICE =
+  "Practice application hosted by HireLoop. Nothing you send here reaches an employer.";
 
 function frame(job: PracticeJob, title: string, body: string, script = ""): string {
   return `<!doctype html>

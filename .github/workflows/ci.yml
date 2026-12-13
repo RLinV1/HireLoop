@@ -5,6 +5,14 @@ name: CI
 # same command fails on a laptop. The Deploy workflow starts when this
 # workflow succeeds on main (infra/aws/host/README.md).
 #
+# The "Compose stack" job builds the api and web images and starts the whole
+# self-hosted stack from selfhost/docker-compose.yml as a new user would, then
+# checks it end to end: selfhost/smoke_test.py (health, the Jobs page, a real
+# company's logo, sign-up to account deletion, the MCP server) and the
+# extension filling forms against it (Raymond, 2026-12-12: "lint, tests,
+# images and everything to make sure our docker compose works"). docs/ci.md
+# lists every job and how to run the same check locally.
+#
 # Security jobs: gitleaks fails the run (a leaked secret must never merge).
 # The dependency audits and the Trivy scan only report (continue-on-error),
 # because one advisory published against an existing dependency would
@@ -118,7 +126,7 @@ jobs:
         run: uv run pytest ../scout/tests
 
   scraper:
-    name: Scraper (pytest)
+    name: Scraper (ruff, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -135,14 +143,21 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: scraper/pyproject.toml
+      - name: Lint
+        # scraper/CLAUDE.md: ruff and pytest run as one-off tools.
+        run: uvx ruff check .
       - name: Tests
         # scraper/CLAUDE.md: standard library only, tests as a one-off tool.
         run: uvx pytest
+      - name: The CLI starts with the standard library alone
+        # `python3 -m workit_scraper` must work on a fresh clone with nothing
+        # installed (scraper/CLAUDE.md).
+        run: python3 -m workit_scraper --help
 
   extension:
-    name: Extension (lint, test)
+    name: Extension (lint, test, browser)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: extension
@@ -158,9 +173,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm test
+      - name: The store zip builds
+        # What the Release workflow attaches to each GitHub Release.
+        run: node scripts/package.mjs --out "$RUNNER_TEMP/zip"
+      - name: Chrome for Testing
+        # Branded Chrome no longer loads an unpacked extension from the
+        # command line (extension/README.md), so the browser tests use the
+        # Chrome for Testing build Playwright downloads.
+        run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROME_PATH=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Browser tests
+        # test/browser/run.mjs: the extension in a real headless Chrome
+        # against a stand-in API. Signs in, fills the fixture forms, attaches
+        # the resume, and never presses Submit.
+        run: npm run test:browser
 
   frontend:
-    name: Frontend (lint, typecheck, test)
+    name: Frontend (lint, format, typecheck, test)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -177,11 +207,65 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
       # No `npm run build` here: NEXT_PUBLIC_* values (the stack's anon key,
-      # SITE_URL) are inlined at build time. Deploy builds the web image with
-      # them, so a build break shows there.
+      # SITE_URL) are inlined at build time. The Compose stack job builds the
+      # web image with them, so a build break shows there.
+
+  stack:
+    name: Compose stack (images, smoke test, extension end to end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      COMPOSE: docker compose -f selfhost/docker-compose.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Write selfhost/.env
+        # As README.md starts it: .env.example plus generated keys.
+        run: sh selfhost/supabase/generate-keys.sh
+      - name: The Compose file is valid
+        run: $COMPOSE config --quiet
+      - name: Build the api and web images
+        run: $COMPOSE build
+      - name: Start the stack
+        # Everything but Ollama: nothing asks it until a user turns Local AI
+        # on, and its image is several GB.
+        run: $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0
+      - name: Smoke test
+        # selfhost/smoke_test.py over the running stack, plus the Jobs page
+        # filled from the postings snapshot and a real company's logo read
+        # through the web app (both need the internet, which runners have).
+        run: python3 selfhost/smoke_test.py --jobs-wait 600 --logos
+      - name: Chrome for Testing and the extension
+        working-directory: extension
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+          echo "CHROME_PATH=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Extension end to end against the stack
+        # test/browser/real.mjs makes an account through the API and signs in
+        # at once, so the API restarts with AUTH_AUTOCONFIRM on, after the
+        # smoke test has checked the emailed confirmation link.
+        run: |
+          AUTH_AUTOCONFIRM=true $COMPOSE up -d --wait --no-deps api
+          npm --prefix extension run test:e2e
+      - name: Stack logs
+        if: failure()
+        run: |
+          $COMPOSE ps -a
+          $COMPOSE logs --no-color --tail 300
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v
 
   terraform:
     name: Terraform (fmt, validate)

@@ -48,7 +48,8 @@ export function ExtensionNotice({ className }: { className?: string }) {
         </a>
       }
     >
-      Auto Apply fills out your applications with the HireLoop extension for Chrome. Add it to start.
+      Auto Apply fills out your applications with the HireLoop extension for Chrome. Add it to
+      start.
     </Notice>
   );
 }

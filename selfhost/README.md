@@ -41,7 +41,10 @@ signs up a throwaway user, confirms it (through Mailpit), signs in, calls a
 few signed-in routes and the Claude connection (`/mcp`), then deletes the
 user. It prints PASS or FAIL for each check and exits 1 if any fail. Flags:
 `--api`, `--web`, `--supabase`, `--mailpit` (URLs), `--env-file`, and
-`--keep-user`.
+`--keep-user`. Two more need the internet: `--jobs-wait 600` waits for the
+Jobs page to fill and checks its postings, and `--logos` reads a real
+company's logo through the web app. CI runs it with both on every pull
+request (`docs/ci.md`).
 
 ### Load some jobs
 

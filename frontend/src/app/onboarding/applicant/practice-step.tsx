@@ -74,9 +74,9 @@ export function PracticeStep({ states }: { states: Record<string, PracticeState>
         </span>
         <h2 className="text-title text-ink">You&apos;re Ready</h2>
         <p className="text-body text-ink-muted max-w-prose">
-          Real batches work the same way. Queue jobs from the Jobs page and start Auto Apply: HireLoop
-          fills the facts on each form, and you answer the written questions, review each tab and
-          press Submit yourself.
+          Real batches work the same way. Queue jobs from the Jobs page and start Auto Apply:
+          HireLoop fills the facts on each form, and you answer the written questions, review each
+          tab and press Submit yourself.
         </p>
       </div>
     );
