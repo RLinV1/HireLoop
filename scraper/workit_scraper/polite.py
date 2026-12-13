@@ -15,7 +15,7 @@ import math
 import threading
 import time
 import urllib.error
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
@@ -24,6 +24,13 @@ from workit_scraper.providers import PROVIDERS
 
 #: Minimum gap between requests to one origin when its robots.txt names no Crawl-delay.
 DEFAULT_DELAY_S = 0.1
+
+#: The longest Crawl-delay we wait between two requests to one origin. An origin
+#: whose robots.txt asks for more is not read this run (`Robots.allows` says no),
+#: never read faster than it asked: a pace is a sleep that holds a worker and the
+#: origin's lock, and no run deadline can cut a sleep short, so an unbounded
+#: "Crawl-delay: 86400" would hold a lane for a day.
+MAX_CRAWL_DELAY_S = 60.0
 
 #: Providers that give each company its own subdomain (`acme.bamboohr.com`,
 #: `Provider.subdomains`): one origin, and one robots.txt, per board, but one
@@ -111,17 +118,25 @@ def _seconds(value: str) -> float | None:
     return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
-def _read_robots(origin: str) -> RobotFileParser | None:
+#: How robots.txt is fetched: `web.get`'s shape. It returns the body, raises
+#: `HTTPError` for an HTTP status and `OSError` or `ValueError` when the file
+#: could not be read at all.
+Get = Callable[..., bytes]
+
+
+def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser | None:
     """The origin's rules, or None when it must be treated as disallowing us.
 
     RFC 9309 section 2.3.1: a 4xx means there are no rules. A 5xx, or a robots.txt we
     could not reach at all, means assume complete disallow -- an outage is not
     permission. Fetched through `web.get` rather than RobotFileParser.read(), because
     some hosts 403 the default urllib agent and a 403 here would read as "no rules".
+    A caller that must reach a host only by a checked address (the API's logo
+    reader) passes its own `get`.
     """
     parser = _Rules()
     try:
-        body = web.get(f"{origin}/robots.txt", timeout=15)
+        body = (get or web.get)(f"{origin}/robots.txt", timeout=15)
     except urllib.error.HTTPError as error:
         if 400 <= error.code < 500:
             parser.parse([])
@@ -134,13 +149,21 @@ def _read_robots(origin: str) -> RobotFileParser | None:
     return parser
 
 
+def _too_slow(parser: RobotFileParser) -> bool:
+    """Whether the Crawl-delay that names us is longer than `MAX_CRAWL_DELAY_S`."""
+    stated = parser.crawl_delay(web.USER_AGENT)
+    return stated is not None and float(stated) > MAX_CRAWL_DELAY_S
+
+
 class Robots:
     """robots.txt per origin, fetched once per run: the URLs given up front, and any
-    other origin the first time it is asked about."""
+    other origin the first time it is asked about. `get` replaces `web.get` for
+    reading the files (see `_read_robots`)."""
 
-    def __init__(self, urls: Iterable[str] = ()) -> None:
+    def __init__(self, urls: Iterable[str] = (), get: Get | None = None) -> None:
+        self._get = get
         origins = {web.origin(url) for url in urls}
-        self._parsers = {origin: _read_robots(origin) for origin in origins}
+        self._parsers = {origin: _read_robots(origin, get) for origin in origins}
         self._locks = {_pace_key(origin): threading.Lock() for origin in origins}
         # One per origin read late, so two workers asking at once read it once.
         # `dict.setdefault` is atomic, which is all the guarding these need.
@@ -151,21 +174,20 @@ class Robots:
             with self._reading.setdefault(origin, threading.Lock()):
                 if origin not in self._parsers:
                     self._wait(origin, None)
-                    self._parsers[origin] = _read_robots(origin)
+                    self._parsers[origin] = _read_robots(origin, self._get)
         return self._parsers[origin]
 
     def allows(self, url: str) -> bool:
+        """Whether robots.txt lets us read `url` this run. No when the file says
+        so, could not be read, or asks for a Crawl-delay over `MAX_CRAWL_DELAY_S`
+        (the board is skipped with reason "robots.txt" and tried next run)."""
         origin = web.origin(url)
         parser = self._rules(origin)
-        return parser is not None and parser.can_fetch(
-            web.USER_AGENT, url.lower() if _folds(origin) else url
+        return (
+            parser is not None
+            and not _too_slow(parser)
+            and parser.can_fetch(web.USER_AGENT, url.lower() if _folds(origin) else url)
         )
-
-    def unreadable(self, url: str) -> bool:
-        """Whether the origin's robots.txt could not be read (a 5xx, or not
-        reached at all), which `allows` treats as a disallow. Such a refusal may
-        pass, unlike one the file states."""
-        return self._rules(web.origin(url)) is None
 
     def pace(self, url: str) -> None:
         """Hold the origin's lock for its Crawl-delay, or for our own default.
@@ -181,5 +203,8 @@ class Robots:
 
     def _wait(self, origin: str, parser: RobotFileParser | None) -> None:
         stated = parser.crawl_delay(web.USER_AGENT) if parser else None
+        # Capped as a backstop: `allows` already refuses an origin that asks for
+        # more, but a caller that paces without asking must not sleep for a day.
+        delay = min(float(stated), MAX_CRAWL_DELAY_S) if stated else DEFAULT_DELAY_S
         with self._locks.setdefault(_pace_key(origin), threading.Lock()):
-            time.sleep(float(stated) if stated else DEFAULT_DELAY_S)
+            time.sleep(delay)

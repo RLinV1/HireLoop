@@ -100,6 +100,15 @@ class Settings(BaseSettings):
     # None = skip verification (local dev without Turnstile).
     turnstile_secret_key: str | None = None
 
+    # The proxy hops in front of the API whose X-Forwarded-For is believed:
+    # comma-separated addresses or networks. uvicorn reads the same variable
+    # to rewrite the client address (selfhost/api.Dockerfile); the API reads
+    # it to decide whether a hop may name the browser in a header of its own
+    # (app/client_address.py). Read from the environment only, as uvicorn
+    # reads it. "*" trusts every peer, so any client could pick the address
+    # the per-address brakes see; the default trusts only this machine.
+    forwarded_allow_ips: str = "127.0.0.1"
+
     gemini_api_key: str | None = None
     # Only the team computer makes vectors (KAN-726,
     # docs/scraper_gh_action/plan.md, Decision 3): its bank job and its

@@ -22,8 +22,11 @@ def fresh_caps():
     uninstall_answers.reset_sender_counts()
 
 
-async def _send(body: dict, ip: str = "203.0.113.7") -> httpx.Response:
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost:8000") as api:
+async def _send(body: dict, ip: str = "203.0.113.7", peer: str = "127.0.0.1") -> httpx.Response:
+    """As the web server sends it: from `peer` (by default this machine, the
+    one hop FORWARDED_ALLOW_IPS trusts by default), naming the browser `ip`."""
+    transport = httpx.ASGITransport(app=app, client=(peer, 123))
+    async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as api:
         return await api.post("/uninstall-answers", json=body, headers={"x-workit-client-ip": ip})
 
 
@@ -71,3 +74,23 @@ async def test_the_day_is_capped_for_everyone(database, monkeypatch):
     assert (await _send({"reason": "other"}, ip="198.51.100.2")).status_code == 201
     assert (await _send({"reason": "other"}, ip="198.51.100.3")).status_code == 429
     assert len(await _rows(database)) == 2
+
+
+async def test_a_caller_that_is_no_trusted_hop_cannot_pick_its_sender(database):
+    """Straight from a browser (or past a proxy, as uvicorn resolved it), the
+    header is the caller's own word: its own address counts instead, so a new
+    header value each time does not get round the cap."""
+    for n in range(uninstall_answers.PER_SENDER_PER_DAY):
+        assert (await _send({"reason": "other"}, ip=f"198.51.100.{n}", peer="203.0.113.50")).status_code == 201
+    assert (await _send({"reason": "other"}, ip="198.51.100.99", peer="203.0.113.50")).status_code == 429
+
+
+async def test_cloudflares_header_from_the_caller_is_not_believed(database):
+    """A proxy passes cf-connecting-ip on from the browser unchanged."""
+    transport = httpx.ASGITransport(app=app, client=("203.0.113.51", 123))
+    async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as api:
+        for n in range(uninstall_answers.PER_SENDER_PER_DAY):
+            answer = await api.post("/uninstall-answers", json={"reason": "other"}, headers={"cf-connecting-ip": f"198.51.100.{n}"})
+            assert answer.status_code == 201
+        answer = await api.post("/uninstall-answers", json={"reason": "other"}, headers={"cf-connecting-ip": "198.51.100.99"})
+        assert answer.status_code == 429

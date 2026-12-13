@@ -22,12 +22,19 @@ from openai import (
     APIStatusError,
     AsyncOpenAI,
     RateLimitError,
+    Timeout,
 )
 from pydantic import BaseModel, ValidationError
 from referencing import Registry
 
 from workit_scout.identity import Identity, Masked
-from workit_scout.settings import Endpoint, ScoutSettings, Size
+from workit_scout.settings import (
+    CONNECT_TIMEOUT_S,
+    READ_TIMEOUT_S,
+    Endpoint,
+    ScoutSettings,
+    Size,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -206,13 +213,22 @@ class LLM:
     #: entry a try: two more tries, a second and then two seconds later.
     BUSY_PAUSES: tuple[float, ...] = (1.0, 2.0)
 
-    def __init__(self, endpoints: Sequence[Endpoint]):
+    def __init__(
+        self,
+        endpoints: Sequence[Endpoint],
+        *,
+        connect_timeout: float = CONNECT_TIMEOUT_S,
+        read_timeout: float = READ_TIMEOUT_S,
+    ):
         if not endpoints:
             raise ValueError("The endpoint chain is empty.")
         # Building a client opens no connection, so all are made up front.
         # max_retries=0: a daily cap does not lift after a backoff, and a
         # laptop without Ollama will not start one. Fail over at once; only
         # a 5xx is asked again, by `_again` (the SDK would retry a 429 too).
+        # A timeout is an unreachable endpoint (`APITimeoutError` is an
+        # `APIConnectionError`): the chain moves on, unless text was sent.
+        timeout = Timeout(read_timeout, connect=connect_timeout)
         self._endpoints = [
             (
                 endpoint,
@@ -220,6 +236,7 @@ class LLM:
                     base_url=endpoint.base_url,
                     api_key=endpoint.api_key or "unused",
                     max_retries=0,
+                    timeout=timeout,
                 ),
             )
             for endpoint in endpoints
@@ -241,7 +258,9 @@ class LLM:
 
     @classmethod
     def from_settings(cls, s: ScoutSettings, size: Size | None = None) -> "LLM":
-        return cls(s.chain(size))
+        return cls(
+            s.chain(size), connect_timeout=s.connect_timeout, read_timeout=s.read_timeout
+        )
 
     async def _paused(self, endpoint: Endpoint, exc: Exception, tries: int) -> bool:
         """Whether to ask `endpoint` again after its `tries`th failure,

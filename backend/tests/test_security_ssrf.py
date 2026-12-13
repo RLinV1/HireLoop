@@ -51,6 +51,9 @@ def _dns(monkeypatch):
 
 
 class _AllowAll:
+    def __init__(self, *args, **kwargs) -> None:
+        pass
+
     def allows(self, url: str) -> bool:
         return True
 
@@ -167,3 +170,55 @@ def test_the_request_goes_to_the_address_that_was_checked():
 
     assert _reader(handler).get("https://acme.example/favicon.ico", company_logos.MAX_BYTES) is not None
     assert hosts == [PUBLIC]
+
+
+def test_robots_txt_is_read_from_the_address_that_was_checked(monkeypatch):
+    """robots.txt goes through the same checked, pinned connection as the
+    icon: the scraper's urllib fetch resolved the name again, so a domain
+    that answered a public address for the check and a private one a moment
+    later had its robots.txt read from inside the network."""
+    from workit_scraper import web
+
+    monkeypatch.setattr(web, "get", lambda *a, **kw: pytest.fail("robots.txt read without pinning"))
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.host, request.headers["host"], request.url.path))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /\n")
+        return httpx.Response(200, content=PNG)
+
+    reader = company_logos._Reader(httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False))
+    assert reader.get("https://acme.example/favicon.ico", company_logos.MAX_BYTES) is not None
+    assert seen == [(PUBLIC, "acme.example", "/robots.txt"), (PUBLIC, "acme.example", "/favicon.ico")]
+
+
+@pytest.mark.parametrize(
+    "to",
+    ["https://internal.example/robots.txt", "http://metadata.example/latest/meta-data/", "https://www.acme.example/robots.txt"],
+)
+def test_a_robots_txt_redirect_leaves_neither_the_origin_nor_the_checks(to, monkeypatch):
+    """Like the scraper's own fetch, a robots.txt redirect to another origin
+    is refused (read as an unreachable robots.txt), so it never reaches a
+    host inside the network either."""
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers["host"])
+        if request.headers["host"] == "acme.example" and request.url.path == "/robots.txt":
+            return httpx.Response(302, headers={"location": to})
+        return httpx.Response(200, content=PNG)
+
+    reader = company_logos._Reader(httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False))
+    assert reader.get("https://acme.example/favicon.ico", company_logos.MAX_BYTES) is None
+    assert seen == ["acme.example"]
+    assert reader.trouble == "robots.txt unreachable for acme.example"
+
+
+def test_a_robots_txt_on_a_name_inside_the_network_is_never_read():
+    def handler(request):
+        raise AssertionError(f"the reader reached {request.url}")
+
+    reader = company_logos._Reader(httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False))
+    with pytest.raises(OSError):
+        reader.robots_txt("https://internal.example/robots.txt")

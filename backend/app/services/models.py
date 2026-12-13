@@ -53,9 +53,12 @@ def _llm(size: Size | None, chosen: str | None) -> LLM:
 # the next request.
 @lru_cache(maxsize=16)
 def _built(size: Size | None, chosen: str | None, enabled: bool) -> LLM:
-    chain = local_models.apply(get_scout_settings().chain(size), chosen)
+    settings = get_scout_settings()
+    chain = local_models.apply(settings.chain(size), chosen)
     # Local AI off and no hosted endpoint: every ask answers "offline".
-    return LLM(chain) if chain else LLM.offline()
+    if not chain:
+        return LLM.offline()
+    return LLM(chain, connect_timeout=settings.connect_timeout, read_timeout=settings.read_timeout)
 
 
 def get_llm() -> LLM:

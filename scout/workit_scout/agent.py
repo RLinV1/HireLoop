@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Sequence
 
 from workit_scout.identity import Identity
 from workit_scout.llm import LLM, ScoutUnavailable
-from workit_scout.prompt import SYSTEM_PROMPT, facts
+from workit_scout.prompt import SYSTEM_PROMPT, facts, job_message
 from workit_scout.schemas import (
     ChatMessage,
     ErrorEvent,
@@ -34,9 +34,14 @@ async def run(
     job: JobFacts | None = None,
 ) -> AsyncIterator[ScoutEvent]:
     prompt = [
-        # Facts after the frozen prompt, in the same message: the prefix providers
-        # cache stays identical across users, and the facts carry its authority.
-        {"role": "system", "content": f"{SYSTEM_PROMPT}\n{facts(resume, job)}"},
+        # The bank after the frozen prompt, in the same message: the prefix
+        # providers cache stays identical across users, and HireLoop's own
+        # facts carry its authority.
+        {"role": "system", "content": f"{SYSTEM_PROMPT}\n{facts(resume)}"},
+        # The job is an employer's text from the web, so never in the system
+        # message: a user-role message of its own, marked as data, before the
+        # conversation.
+        *([{"role": "user", "content": job_message(job)}] if job is not None else []),
         *({"role": m.role, "content": m.content} for m in messages),
     ]
     sent = 0
