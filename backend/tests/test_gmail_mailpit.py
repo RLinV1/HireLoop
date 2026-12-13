@@ -115,7 +115,7 @@ async def test_auto_apply_emails_arrive_in_mailpit(database, monkeypatch):
         assert r.json()["stage"] == "needs_you"
         # A page that couldn't be filled, and the applicant's own submit.
         r = await c.post(f"{base}/applications/{jobs['failed']}/finish", json={"outcome": "failed"})
-        assert r.json()["stage"] == "failed", r.text
+        assert r.json()["stage"] == "needs_you", r.text  # a failed fill waits on the applicant (pipeline.OUTCOME_STAGE)
         r = await c.post(f"{base}/applications/{jobs['submitted']}/finish", json={"outcome": "submitted"})
         assert r.json()["stage"] == "applied", r.text
         # Outside the queue: the extension's own Submitted notice.
