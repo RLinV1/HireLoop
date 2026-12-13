@@ -495,7 +495,7 @@ try {
     assert.deepEqual([...paths].sort(), [
       "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
       "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
-      "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
+      "/applicants/:id/gmail/notify", "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
     for (const s of seen.filter((x) => !x.url.startsWith("/autofill/session") && x.url !== "/autofill/config")) {
       assert.equal(s.auth, "Bearer access-1", s.url);
