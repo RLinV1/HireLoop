@@ -342,7 +342,7 @@ if (traceHosts.length) {
       if (shown) log(`fetch ${(init && init.method) || "GET"} ${u.slice(0, 140)}`);
       const p = origFetch.apply(this, arguments);
       // What the page was answered, for uploads and the fields they need.
-      if (shown && /presigned|upload|amazonaws|graphql/i.test(u)) {
+      if (shown && /presigned|upload|amazonaws|graphql|geocode/i.test(u)) {
         p.then((r) => r.clone().text().then((t) => log(`  answer ${r.status} ${u.slice(0, 60)}: ${t.slice(0, 300)}`)), (e) => log(`  failed ${u.slice(0, 60)}: ${e}`));
       }
       return p;
@@ -361,8 +361,10 @@ if (traceHosts.length) {
       if (!/location|country/i.test(`${t.id} ${t.className}`)) return;
       log(`typed in #${t.id}: ${JSON.stringify(t.value)}`);
       setTimeout(() => {
-        const opts = [...document.querySelectorAll("[role=option], .dropdown-location")].map((o) => o.textContent.trim()).slice(0, 6);
-        log(`  1.5 s later #${t.id}=${JSON.stringify(t.value)}, options: ${JSON.stringify(opts)}`);
+        const all = [...document.querySelectorAll("[role=option], .dropdown-location")];
+        const seen = all.filter((o) => o.getClientRects().length && getComputedStyle(o).visibility !== "hidden");
+        const near = seen.filter((o) => t.closest(".select__container, .field-wrapper, li, div") && t.closest(".select__container, .field-wrapper, li, div").contains(o));
+        log(`  1.5 s later #${t.id}=${JSON.stringify(t.value)} focused=${document.activeElement === t} expanded=${t.getAttribute("aria-expanded")}, options ${all.length}, shown ${seen.length}: ${JSON.stringify(seen.map((o) => o.textContent.trim()).slice(0, 6))}, beside it ${near.length}; open menus: ${JSON.stringify([...document.querySelectorAll("[class*=menu]")].filter((m) => m.getClientRects().length).map((m) => m.className.slice(0, 40)).slice(0, 4))}`);
       }, 1500);
     }, true);
     for (const type of ["input", "change"]) {
