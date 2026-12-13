@@ -359,8 +359,7 @@ async def _drafter(session: AsyncSession, applicant_id: uuid.UUID, llm: LLM) -> 
     daily cap. Their own API key comes first: they chose it, and it is theirs
     to spend. Then the stack's model, counted, where the site runs one (a
     self-hosted stack). The live site (HIRELOOP_HOSTED) runs none: 409, and
-    the applicant asks Claude or ChatGPT over MCP. A paid plan's HireLoop
-    credits would be the next source here, counted against the plan."""
+    the applicant asks Claude or ChatGPT over MCP."""
     row = await session.get(AI_Key, applicant_id)
     if row is not None:
         try:

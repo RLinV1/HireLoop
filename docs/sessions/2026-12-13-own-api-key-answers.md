@@ -26,8 +26,8 @@
   user's own API key as the opt-in that fills answers on its own.
 - MCP can't make the user's Claude or ChatGPT answer by itself, so on the
   live site without a key the questions still wait for Ask Claude.
-- He plans a paid plan with HireLoop credits later. Billing is not built
-  here; `_drafter()` is the one place a credits source would go.
+- Raymond (2026-12-13): "keep it free with only the api key no paid plan".
+  HireLoop never pays for a user's model; there are no credits or billing.
 - Anthropic drafts with `claude-opus-5-5` and the server-side refusal
   fallback; OpenAI with `gpt-5-mini`. Both are settings.
 

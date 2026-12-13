@@ -69,9 +69,8 @@ provider. The models are `AI_KEY_ANTHROPIC_MODEL` (default `claude-opus-5-5`,
 with the provider's server-side fallback when it declines) and
 `AI_KEY_OPENAI_MODEL` (default `gpt-5-mini`). Identity details are removed
 before the question goes out, as for any model. The code is
-`services/ai_keys.py`; `routers/autofill.py`'s `_drafter()` is the one place
-that picks where a draft comes from, so a third source (HireLoop credits on a
-paid plan) can slot in next to MCP and the user's key there.
+`services/ai_keys.py`; `routers/autofill.py`'s `_drafter()` picks where a
+draft comes from. HireLoop stays free: it never pays for a user's model.
 
 Back up `SITE_ACCOUNTS_KEY` with the database: a lost or changed key leaves
 saved API keys unreadable (the draft says so and asks for the key again).

@@ -1,6 +1,6 @@
 ## Why
 
-Raymond wants the live site to offer only the MCP connection, so a user's own Claude or ChatGPT writes answers there, while self-hosted stacks keep Ollama. He chose MCP only as the default, with the user's own Anthropic or OpenAI API key as an opt-in so answers fill in on their own. A paid plan with HireLoop credits may come later, so the choice of where a draft comes from has to leave room for a third source.
+Raymond wants the live site to offer only the MCP connection, so a user's own Claude or ChatGPT writes answers there, while self-hosted stacks keep Ollama. He chose MCP only as the default, with the user's own Anthropic or OpenAI API key as an opt-in so answers fill in on their own. HireLoop stays free, with no paid plan: it never pays for a user's model.
 
 ## What Changes
 
@@ -16,4 +16,4 @@ Raymond wants the live site to offer only the MCP connection, so a user's own Cl
 - Extension: `src/content/panel.js`, `test/auto-draft.test.js`.
 - Frontend: `lib/ai-actions.ts`, Settings > AI Models card.
 - Docs: `docs/ai-models.md`, `docs/claude-mcp.md`, `extension/README.md`, `extension/PRIVACY.md`, `selfhost/.env.example`.
-- Billing for HireLoop credits is out of scope; `routers/autofill.py`'s `_drafter()` is where that source would go.
+- No billing: HireLoop stays free.
