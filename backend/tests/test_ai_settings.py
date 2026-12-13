@@ -362,3 +362,105 @@ async def test_last_reading_says_who_read(database, ollama):
         assert last["model"] is None
     finally:
         app.dependency_overrides.pop(get_current_account, None)
+
+
+# ---------------------------------------------------------------- own API key, live site
+
+ANTHROPIC_KEY = "sk-ant-api03-" + "a" * 40 + "WXYZ"
+
+
+@pytest.fixture
+def site_key(monkeypatch):
+    import base64
+    import os
+
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "site_accounts_key", base64.b64encode(os.urandom(32)).decode())
+
+
+@pytest.fixture
+def provider(monkeypatch):
+    """Anthropic's key check, faked: `ok` False turns the key down."""
+    from app.services import ai_keys
+
+    state = {"ok": True, "checked": 0}
+
+    async def check(provider, key):
+        state["checked"] += 1
+        if not state["ok"]:
+            raise ai_keys.KeyRefused()
+
+    monkeypatch.setattr(ai_keys, "check", check)
+    return state
+
+
+async def test_an_api_key_is_saved_sealed_and_never_sent_back(database, ollama, site_key, provider):
+    from app.models.ai_settings import AI_Key
+
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.put(f"/applicants/{applicant_id}/ai/key", json={"provider": "anthropic", "key": ANTHROPIC_KEY})
+            assert res.status_code == 200, res.text
+            assert res.json() == {"provider": "anthropic", "hint": "WXYZ", "model": "claude-opus-5-5"}
+            read = await c.get(f"/applicants/{applicant_id}/ai")
+            assert read.json()["api_key"] == {"provider": "anthropic", "hint": "WXYZ", "model": "claude-opus-5-5"}
+            assert ANTHROPIC_KEY not in read.text and ANTHROPIC_KEY not in res.text
+            async with database() as s:
+                row = await s.get(AI_Key, applicant_id)
+                assert ANTHROPIC_KEY.encode() not in row.sealed
+            assert (await c.delete(f"/applicants/{applicant_id}/ai/key")).status_code == 204
+            assert (await c.get(f"/applicants/{applicant_id}/ai")).json()["api_key"] is None
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_a_key_the_provider_or_the_shape_turns_down_is_not_saved(database, ollama, site_key, provider):
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            wrong = await c.put(f"/applicants/{applicant_id}/ai/key", json={"provider": "openai", "key": ANTHROPIC_KEY})
+            assert wrong.status_code == 422 and provider["checked"] == 0
+            provider["ok"] = False
+            refused = await c.put(f"/applicants/{applicant_id}/ai/key", json={"provider": "anthropic", "key": ANTHROPIC_KEY})
+            assert refused.status_code == 422 and "turned down" in refused.json()["detail"]
+            assert ANTHROPIC_KEY not in refused.text
+            assert (await c.get(f"/applicants/{applicant_id}/ai")).json()["api_key"] is None
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_no_site_key_means_no_saved_api_key(database, ollama, provider, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "site_accounts_key", None)
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            res = await c.put(f"/applicants/{applicant_id}/ai/key", json={"provider": "anthropic", "key": ANTHROPIC_KEY})
+        assert res.status_code == 503
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+
+async def test_the_live_site_has_no_local_ai(database, ollama, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    assert local_models.enabled() is False
+    applicant_id = await _applicant(database)
+    try:
+        async with _client() as c:
+            body = (await c.get(f"/applicants/{applicant_id}/ai")).json()
+            assert body["hosted"] is True and body["local"]["active_model"] is None
+            for method, path, payload in [
+                ("put", "local", {"enabled": True}),
+                ("put", "local-model", {"model": "qwen3.5:4b"}),
+                ("put", "reading-model", {"model": "qwen3.5:4b"}),
+                ("post", "pulls", {"model": "qwen3.5:9b"}),
+            ]:
+                res = await getattr(c, method)(f"/applicants/{applicant_id}/ai/{path}", json=payload)
+                assert res.status_code == 409, path
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)

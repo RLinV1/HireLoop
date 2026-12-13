@@ -21,10 +21,16 @@ h2 { font-size: 18px; margin: 0 0 6px; letter-spacing: -.02em; }
 #start p { margin: 5px 0; color: var(--muted); }
 #start .hint { margin: 10px 0 0; text-align: center; }
 #start + * { margin-top: 10px; }
+.resume-choice { margin-top: 12px; }
+.resume-choice label { margin: 0 0 4px; }
+.resume-choice select { width: 100%; padding: 7px 8px; font: inherit; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+#start .resume-choice .hint { margin: 6px 0 0; text-align: left; }
 #fill { display: flex; align-items: center; justify-content: center; gap: 12px; }
 #shortcut { font: 12px system-ui; border-color: #ffffff55; background: #ffffff1a; }
 .tracking { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .tracking .hint { margin: 4px 0 0 25px; }
+.auto-apply { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.auto-apply h2 { margin: 0 0 4px; }
 footer { padding: 14px; margin-top: auto; border-radius: 12px; background: #f7f7fa; }
 footer p:last-child { margin-bottom: 0; }
 label { display: block; margin: 10px 0 4px; font-weight: 600; }

@@ -46,6 +46,9 @@ COPY backend/alembic ./alembic
 COPY backend/data ./data
 COPY backend/scripts ./scripts
 COPY backend/app ./app
+# The repo's license, with WorkIt's copyright line: MIT asks that it go with
+# every copy, and the image is one
+COPY LICENSE /app/LICENSE
 # Pinned Tectonic and its warm cache into vendor/tectonic/. Owned by the
 # runtime user: Tectonic writes into its cache even offline, so a writable
 # cache is used in place (no copy to /tmp)

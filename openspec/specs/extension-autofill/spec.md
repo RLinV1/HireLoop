@@ -246,3 +246,117 @@ Once the applicant has pressed Fill on a Workday step, the extension SHALL NOT f
 
 - **WHEN** the applicant presses Fill on Self Identify and then presses Save and Continue
 - **THEN** the extension filled Self Identify once, marked its signature date to check, and touches no field of the next step until that step is drawn
+
+### Requirement: Written questions are drafted on their own when an AI model is running
+After a fill, when the user's AI model can answer, the side panel SHALL
+draft every written question the extension can type into, and SHALL type
+each answer into its box only while that box is empty, marked for review. It
+SHALL use the writer chosen in Settings > AI Models when that one can answer,
+else the other one. The extension SHALL never submit the application.
+
+#### Scenario: Local model running
+- **WHEN** the user fills a form with an empty written question and the stack's local model is running
+- **THEN** the side panel drafts the answer, types it into the question's box, marks it for review, and the form is not submitted
+
+#### Scenario: Claude as the writer
+- **WHEN** the user's writer is My Claude and Claude is connected to the MCP server
+- **THEN** the written questions go to Claude, and each answer goes into its empty box when Claude saves it
+
+#### Scenario: The box already has text
+- **WHEN** a written question's box already holds text
+- **THEN** the drafted answer is shown in the side panel and the box keeps its text
+
+#### Scenario: A draft with a placeholder
+- **WHEN** a drafted answer holds a placeholder such as [name]
+- **THEN** it stays in the side panel for the user to fix and insert, and the box stays empty
+
+#### Scenario: No model running
+- **WHEN** neither the local model nor Claude can answer
+- **THEN** nothing is drafted and the side panel says no AI model is running
+
+#### Scenario: No drafts left today
+- **WHEN** the local model is the only writer and the daily draft limit is used up
+- **THEN** nothing is drafted and the side panel says no drafts are left today
+
+#### Scenario: Turned off
+- **WHEN** the user unticked "Draft written answers with my AI model" in the side panel
+- **THEN** written questions are drafted only when the user presses Draft answer or Ask Claude
+
+### Requirement: The user's own API key drafts written answers
+When the user has saved their own API key, auto-draft SHALL draft written questions with it ahead of any other writer, SHALL count no use against the daily draft limit, and SHALL still never submit the application. On the live site with no key, the server SHALL draft nothing on its own.
+
+#### Scenario: A key is saved
+- **WHEN** the user fills a form with an empty written question and has saved an API key
+- **THEN** the answer is drafted with that key, typed into its empty box for review, and the daily limit is unchanged
+
+#### Scenario: Live site without a key
+- **WHEN** the user fills a form on the live site with no API key and no Claude connected
+- **THEN** nothing is drafted and the panel says to connect Claude or ChatGPT or add an API key
+
+### Requirement: Auto Apply opens and fills the queue in tabs
+
+When the applicant presses Start on the web app's Auto Apply page, the extension SHALL open the queued applications in background tabs, at most five at once, fill each one, and tell the server each tab's state: ready when everything it needs is filled, needs_you when a required field, a written question or an account form is left for the applicant. It SHALL never press Submit.
+
+#### Scenario: Start with a full queue
+
+- **WHEN** the applicant presses Start with eight jobs queued
+- **THEN** five tabs open in the background, each is filled, and the server gets one fill state for each
+
+#### Scenario: A job that cannot open
+
+- **WHEN** a queued job has no http or https address, or its page does not load
+- **THEN** the extension tells the server the job failed and fills the next one
+
+### Requirement: The applicant's own submit finishes a queue job
+
+When the applicant submits a queue tab's form themselves and the page confirms it, the extension SHALL tell the server the job was submitted, once, and the server sends the Submitted email. A queue tab the applicant closes unsubmitted SHALL show as Tab Closed; one closed from the web app SHALL not.
+
+#### Scenario: Submit in a queue tab
+
+- **WHEN** the applicant presses Submit in a queue tab and the page thanks them
+- **THEN** the server records the job as submitted once, and the extension sends no second notice
+
+### Requirement: Only the web app's own address can start Auto Apply
+
+The extension SHALL answer Auto Apply's messages (`ping`, `run/open`, `run/status`, `run/show`, `run/close`) only from a page whose origin is exactly the web app address the connected server names, and SHALL send that page job ids and tab states only, never profile data.
+
+#### Scenario: Another site asks
+
+- **WHEN** a job site's page posts an Auto Apply request
+- **THEN** nothing answers and no tab opens
+
+### Requirement: The resume is picked before the fill
+The side panel SHALL offer, before a fill, the applicant's resumes for the
+active tab with the one its form gets selected, and SHALL keep a pick for
+that tab only, so the fill attaches the picked resume.
+
+#### Scenario: Picking another resume before pressing Fill
+- **WHEN** the applicant picks "backend.pdf" under "Resume for this job" and presses Fill
+- **THEN** the form's resume field gets backend.pdf and its text fields are filled from that resume
+
+#### Scenario: Another tab
+- **WHEN** the applicant picked a resume on one tab
+- **THEN** a form in another tab still gets its own resume (tailored, else starred)
+
+### Requirement: The AI writes a form's answers from the resume it gets
+Drafted answers and questions sent to the applicant's own Claude SHALL be
+written from the entries and skills of the resume the form gets: the one
+picked for the tab, else the form's own pick. A resume that is not the
+applicant's SHALL never be used.
+
+#### Scenario: A drafted answer
+- **WHEN** the tab's resume is an upload that lists only Globex, and the bank also holds Acme
+- **THEN** the drafted answer's facts hold Globex and not Acme
+
+#### Scenario: Ask Claude
+- **WHEN** the applicant presses Ask Claude on a form whose tab uses "backend.pdf"
+- **THEN** get_pending_questions gives that form a resume named backend.pdf with that resume's experience
+
+### Requirement: Auto Apply uses the resume picked on Up Next
+When the queue opens a job whose application names a resume picked on Up
+Next, the extension SHALL set that tab's resume to it before the tab is
+filled.
+
+#### Scenario: A job with a picked resume
+- **WHEN** the queue opens a job whose application was sent with "Data resume"
+- **THEN** that tab's fill attaches Data resume and its AI answers read it

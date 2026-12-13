@@ -45,8 +45,9 @@ GET  /autofill/me              ?page_url=&resume_kind=&resume_id=
                                routers/autofill_resumes.py).
                                Applicant accounts only (403 otherwise).
 POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
-                               one written question, from the bank's facts
-                               and the job page's text, for the student to
+                               one written question, from the facts of the
+                               resume the form gets (named, else the page's
+                               pick, as /me) and the job page's text, for the student to
                                review and edit. Nothing is saved but the
                                count: one `autofill` AI use, counted only when
                                the model answers in shape (429 at the cap,
@@ -54,6 +55,21 @@ POST /autofill/draft           DraftRequest -> DraftReply: a draft answer to
                                through the model seam's removal like every
                                other model call, so a draft may hold
                                placeholders, listed in `placeholders`.
+                               With the applicant's own API key saved
+                               (services/ai_keys.py), the draft is written on
+                               their key and counts no use. On the live site
+                               (HIRELOOP_HOSTED) there is no stack model:
+                               without a key it answers 409.
+
+GET  /autofill/ai               HelperAI: which model can write this
+                               applicant's answers now (the Settings > AI
+                               Models writer, the stack's model answering,
+                               their Claude connected, drafts left today),
+                               so the extension drafts written questions on
+                               its own only when one can. Asks no model and
+                               counts no use (services/models.large_ready).
+                               `api_key` names the provider of their own
+                               saved key; `hosted` is the live site.
 
 GET  /autofill/cover-letter    ?page_url=&company=&title=&job_id= -> {"letter",
                                "match"}: the newest ready letter for this job
@@ -95,11 +111,13 @@ from workit_scout.identity import placeholders_in
 from workit_scout.llm import LLM, ScoutUnavailable
 
 from app.config import get_settings
+from app.connector import oauth, personal
 from app.db import get_session
 from app.deps import get_current_account
+from app.models.ai_settings import AI_Key
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
-from app.queries.autofill import posting_for_page, resume_rows, upload_text
+from app.queries.autofill import upload_text
 from app.queries.autofill_answers import fetch_bank
 from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
@@ -107,6 +125,7 @@ from app.schemas.autofill import (
     DraftReading,
     DraftReply,
     DraftRequest,
+    HelperAI,
     HelperConfig,
     HelperData,
     HelperResume,
@@ -117,16 +136,21 @@ from app.schemas.autofill import (
 from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
+from app.services import (
+    ai_keys,
+    letter_writer,
+    local_models,
+    picked_resume,
+    site_secrets,
+    tailor_run,
+)
 from app.services import autofill as helper
-from app.services import letter_writer
 from app.services.ai_messages import AIMessages
-from app.services.bank import bank_response, load_bank
+from app.services.bank import bank_response
 from app.services.built_resumes import file_name as built_file_name
-from app.services.built_resumes import load_choices
 from app.services.identity import load_identity
-from app.services.models import get_large_llm
+from app.services.models import get_large_llm, large_ready
 from app.services.resume_contact import Contact, read_contact
-from app.services.resume_contact import bank_for_resume as helper_bank
 from app.services.usage import Feature, count_use, uses_left
 
 logger = logging.getLogger(__name__)
@@ -280,13 +304,9 @@ async def get_me(
     profile = await session.get(Applicant_Profile, applicant_id)
     if profile is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
-    rows = await resume_rows(session, applicant_id)
-    picked = next((r for r in rows if r.kind == resume_kind and r.id == resume_id), None)
-    if picked is None:
-        job = await posting_for_page(session, applicant_id, page_url) if page_url else None
-        picked = helper.pick_resume(rows, job.id if job is not None else None)
+    picked = await picked_resume.pick(session, applicant_id, resume_kind, resume_id, page_url)
     view = ApplicantProfileResponse.model_validate(profile)
-    bank = await load_bank(session, applicant_id, local_to=[picked.id] if picked and picked.kind == "built" else ())
+    bank, shown = await picked_resume.bank_for(session, applicant_id, picked)
     resume, taken, from_resume = None, [], False
     if picked is not None:
         filename = picked.name if picked.kind == "uploaded" else built_file_name(picked.name, "pdf")
@@ -295,14 +315,6 @@ async def get_me(
             # A built resume's header prints the profile's own details, so only
             # an upload's header can differ from the profile.
             view, taken = _with_contact(view, read_contact(await upload_text(session, applicant_id, picked.id)))
-            shown = helper_bank(bank, "uploaded", picked.id)
-        else:
-            choices = await load_choices(session, picked.id)
-            shown = helper_bank(
-                bank, "built", picked.id,
-                {i: c.position for i, c in choices.entries.items() if c.shown},
-                {i: c.position for i, c in choices.skills.items() if c.shown},
-            )
         from_resume = shown is not bank
         bank = shown
     return HelperData(
@@ -336,6 +348,29 @@ def _with_contact(view: ApplicantProfileResponse, contact: Contact) -> tuple[App
     return view.model_copy(update=update), taken
 
 
+async def _drafter(session: AsyncSession, applicant_id: uuid.UUID, llm: LLM) -> tuple[Any, bool]:
+    """Who drafts this applicant's answer, and whether it counts against the
+    daily cap. Their own API key comes first: they chose it, and it is theirs
+    to spend. Then the stack's model, counted, where the site runs one (a
+    self-hosted stack). The live site (HIRELOOP_HOSTED) runs none: 409, and
+    the applicant asks Claude or ChatGPT over MCP."""
+    row = await session.get(AI_Key, applicant_id)
+    if row is not None:
+        try:
+            return ai_keys.drafter(row.provider, ai_keys.open_sealed(row.sealed, applicant_id, row.provider)), False
+        except (ai_keys.KeyBroken, site_secrets.KeyMissing):
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Your saved API key can't be read anymore. Add it again in AI settings.",
+            ) from None
+    if get_settings().hireloop_hosted:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This site has no AI model of its own. Ask Claude or ChatGPT, or add your own API key in AI settings.",
+        )
+    return llm, True
+
+
 @router.post("/draft", response_model=DraftReply)
 async def draft(
     body: DraftRequest,
@@ -345,26 +380,56 @@ async def draft(
 ) -> DraftReply:
     applicant_id = _applicant(account)
     left = await uses_left(session, applicant_id, Feature.AUTOFILL)
-    if left <= 0:
+    drafter, counted = await _drafter(session, applicant_id, llm)
+    if counted and left <= 0:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, AI.spent)
     profile = await session.get(Applicant_Profile, applicant_id)
-    facts = helper.facts_text(bank_response(await load_bank(session, applicant_id)), profile.headline if profile else None)
+    # The resume the form gets (the one picked in the extension, else the
+    # page's pick), so the answer uses what the attached resume says.
+    picked = await picked_resume.pick(session, applicant_id, body.resume_kind, body.resume_id, body.page_url)
+    _, shown = await picked_resume.bank_for(session, applicant_id, picked)
+    facts = helper.facts_text(bank_response(shown), profile.headline if profile else None)
     messages = helper.draft_prompt(
         body.question, facts, body.page_text, company=body.company, title=body.title, max_words=body.max_words
     )
     identity = await load_identity(session, account)
     try:
-        reading = await llm.complete_json(messages, DraftReading, identity=identity, max_tokens=4000)
+        reading = await drafter.complete_json(messages, DraftReading, identity=identity, max_tokens=4000)
     except ScoutUnavailable as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, AI.failure(exc)) from exc
-    await count_use(session, applicant_id, Feature.AUTOFILL)
-    await session.commit()
+        detail = str(exc) if isinstance(exc, ai_keys.DraftFailed) else AI.failure(exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from exc
+    if counted:
+        await count_use(session, applicant_id, Feature.AUTOFILL)
+        await session.commit()
+        left -= 1
     answer = helper.trimmed(reading.answer, body.max_words)
     return DraftReply(
         answer=answer,
         missing=[m.strip() for m in reading.missing if m.strip()],
         placeholders=placeholders_in(answer),
-        uses_left=left - 1,
+        uses_left=max(0, left),
+    )
+
+
+@router.get("/ai", response_model=HelperAI)
+async def ai_status(
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> HelperAI:
+    """Which model can write this applicant's answers now (HelperAI). Reads
+    only; asks no model, so it spends no AI use."""
+    applicant_id = _applicant(account)
+    await local_models.load_chosen(session)
+    claude = await oauth.added(session, applicant_id) or await personal.current(session, applicant_id) is not None
+    key = await session.get(AI_Key, applicant_id)
+    hosted = get_settings().hireloop_hosted
+    return HelperAI(
+        writer=await tailor_run.writer(session, applicant_id),
+        local=not hosted and await large_ready(),
+        claude=claude,
+        drafts_left=max(0, await uses_left(session, applicant_id, Feature.AUTOFILL)),
+        api_key=key.provider if key else None,
+        hosted=hosted,
     )
 
 

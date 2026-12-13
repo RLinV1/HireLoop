@@ -368,7 +368,9 @@
         // A stand-in a widget keeps for the browser's required check (react-select's
         // requiredInput on Greenhouse): hidden from people and from Tab, never a field.
         if (el.getAttribute("aria-hidden") === "true" && el.getAttribute("tabindex") === "-1") continue;
-        const combo = el.getAttribute("role") === "combobox" || /list|both/.test(el.getAttribute("aria-autocomplete") || "");
+        // Lever's location box (input.location-input) searches as you type and
+        // empties itself unless a suggestion is picked: a search list, too.
+        const combo = el.getAttribute("role") === "combobox" || /list|both/.test(el.getAttribute("aria-autocomplete") || "") || el.classList.contains("location-input");
         const kind = type === "password" ? "password" : combo ? "combobox" : ["email", "tel", "url", "number", "date", "month"].includes(type) ? type : "text";
         const d = base(el, kind, labelFor(el));
         d.filled = kind === "combobox" ? comboFilled(el) : Boolean(el.value && el.value.trim());

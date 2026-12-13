@@ -1,6 +1,6 @@
 // The side panel: connect to the self-hosted server (asking Chrome for that one
 // host permission), sign in, and fill the current tab.
-/* global jfhServer, jfhAts */
+/* global jfhServer, jfhAts, jfhResumePick */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -71,8 +71,44 @@ function draw(status) {
       ai.hidden = true;
     }
     show("ready");
+    drawAutoApply();
+    resumePick.draw().catch(() => {});
   }
 }
+
+// Auto Apply: the queue's tabs open job sites the applicant never clicked
+// on, so it needs Chrome's permission for every https site, asked here in a
+// click, together with the web app's address (src/queue.js).
+async function drawAutoApply() {
+  const reply = await send({ type: "autoApply" });
+  if (!reply.ok) return;
+  const s = reply.data;
+  const on = s.jobSites && s.webApp;
+  $("auto-apply-allow").hidden = on || !s.webPattern;
+  $("auto-apply-state").textContent = !s.webPattern
+    ? "Your server didn't say where its web app is, so Auto Apply can't start from it."
+    : on
+      ? "On. Start it from the Auto Apply page: queued jobs open in tabs here, filled for you to check and submit."
+      : "Allow HireLoop to fill the job sites your queue opens. You still check and submit each application yourself.";
+  const link = $("auto-apply-link");
+  link.hidden = !on || !s.autoApplyUrl;
+  if (s.autoApplyUrl) link.href = s.autoApplyUrl;
+  $("auto-apply-allow").dataset.web = s.webPattern || "";
+}
+
+$("auto-apply-allow").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  busy(button, async () => {
+    // Asked here, in the click: Chrome only shows the prompt for a user gesture.
+    const origins = ["https://*/*", button.dataset.web].filter(Boolean);
+    const granted = await chrome.permissions.request({ origins });
+    if (!granted) return say("Auto Apply needs to fill the job sites in your queue.", true);
+    const reply = await send({ type: "autoApplyAllowed" });
+    if (!reply.ok) return say(reply.error, true);
+    say("Auto Apply is on. Reload the Auto Apply page if it is open.");
+    drawAutoApply();
+  });
+});
 
 async function refresh() {
   const reply = await send({ type: "status" });
@@ -225,9 +261,20 @@ function readJobPage() {
   };
 }
 
+// "Resume for this job" (src/popup/resume-pick.js): picked before a fill,
+// kept for the tab; the fill attaches it and the AI answers from it.
+const resumePick = jfhResumePick.mount(
+  { box: $("resume-choice"), select: $("resume-pick"), note: $("resume-note") },
+  {
+    send,
+    activeTab: async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0] || null,
+  },
+);
+
 let atsPage = null;
 let pageVersion = 0;
 const showReviews = sidebar({ say, resetPage() {
+  resumePick.draw().catch(() => {});
   pageVersion++;
   atsPage = null;
   $("ats-result").hidden = true;
@@ -282,6 +329,15 @@ chrome.storage.local.get("autoTrack").then(({ autoTrack }) => {
 });
 $("auto-track").addEventListener("change", (event) => {
   chrome.storage.local.set({ autoTrack: event.currentTarget.checked });
+});
+
+// Auto-draft (openspec/specs/extension-autofill): on unless turned off here.
+// Off, written questions are drafted only when Draft answer or Ask Claude is pressed.
+chrome.storage.local.get("autoDraft").then(({ autoDraft }) => {
+  $("auto-draft").checked = autoDraft !== false;
+});
+$("auto-draft").addEventListener("change", (event) => {
+  chrome.storage.local.set({ autoDraft: event.currentTarget.checked });
 });
 
 $("disconnect").addEventListener("click", forget);

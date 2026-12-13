@@ -38,7 +38,7 @@ HireLoop is a free, open-source, self-hosted job search app. Run it on your own 
 WHAT IT DOES
 • Fills your name, contact details, links, work authorization, sponsorship and self-identification answers on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and company application pages.
 • Attaches your default resume.
-• Drafts answers to written questions ("Why do you want to work here?") from your saved experience. You edit each draft and insert it yourself.
+• Drafts answers to written questions ("Why do you want to work here?") from your saved experience. With your AI model running, each draft goes into its empty box for you to read and edit; you can turn that off and insert each one yourself.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
 • Adds the job to your applications tracker as Applied when you submit the form yourself and the site confirms it (you can turn this off).
@@ -75,9 +75,9 @@ Fill job application forms with the user's own data from the user's self-hosted 
 | Permission | Justification to paste |
 | --- | --- |
 | `activeTab` | Gives the extension access to the job application tab only when the user clicks "Fill this page" or presses the shortcut, so it can read the form and fill it. It reads no page the user did not choose. |
-| `scripting` | Injects the extension's own packaged form-filling script into the active tab after the user clicks "Fill this page" or presses the shortcut. No remote code is injected. |
+| `scripting` | Injects the extension's own packaged form-filling script into the active tab after the user clicks "Fill this page" or presses the shortcut, or into the tabs Auto Apply opens once the user allows it. Registers one packaged script on the user's own web app address for Auto Apply. No remote code is injected. |
 | `storage` | Saves the user's server address and email on this computer, and keeps the short-lived sign-in token in session storage. |
-| Host permission (optional, `http://*/*` and `https://*/*`) | HireLoop is self-hosted, so each user's server has a different address. The extension asks at run time for permission to reach the single address the user types, and for nothing else. Users can remove it with "Forget server". |
+| Host permission (optional, `http://*/*` and `https://*/*`) | HireLoop is self-hosted, so each user's server has a different address. The extension asks at run time for permission to reach the single address the user types. Only if the user turns on Auto Apply in the side panel does it also ask for `https://*/*`, so it can fill the job applications their own queue opens in tabs, and for their web app's address, where one small script lets the Auto Apply page start and follow those tabs. Users can remove both in Chrome's settings, and "Forget server" removes the server's. |
 
 **Remote code:** No, I am not using remote code. (All JavaScript ships in the
 package; the CSP is `script-src 'self'`.)

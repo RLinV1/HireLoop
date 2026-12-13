@@ -95,6 +95,8 @@
     { key: "address_line2", any: /\baddress (line )?2\b|\b(apt|apartment|suite|unit)\b/ },
     { key: "address_line1", any: /\b(street|address (line )?1|mailing address|home address|street address)\b|^address$|\baddress line\b/, not: /\be ?mail\b|\bip\b|\bweb\b/, kinds: TEXTUAL },
     { key: "postal_code", any: /\b(zip|postal|post ?code|zip ?code|postcode)\b/ },
+    // "Are you currently located in the US?" (Greenhouse, Discord 2026-12-13): a yes or no, not a place.
+    { key: "located_in_us", any: /\b(located|living|based|resid(e|ing)|live)\b.*\bin the (us|u s|usa|u s a|united states)\b/, not: /\brelocat|\bwilling\b/, kinds: CHOICE },
     { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational/ },
     { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city)\b/ },
     {
@@ -124,6 +126,8 @@
 
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
     { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, kinds: TEXTUAL },
+    // A long question naming the school ("Which university are you currently attending or did you last attend?", Lever, Palantir 2026-12-13).
+    { key: "school", any: /\b(which|what) (university|college|school)\b.*\battend/, kinds: ["select", "combobox", "listbox", "text"] },
     { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\bhigh school diploma\b/, kinds: TEXTUAL },
     { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of )?education\b/, not: /\bdegree of\b|\bgraduat|\b(completion|grad) (date|year)\b/ },
     { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study|program of study|degree program)\b|^program$/ },
@@ -131,8 +135,9 @@
     { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b/, kinds: DATE },
     { key: "earliest_start", any: /\b(start date|available (to )?start|earliest (start|available)|when can you start|availability date)\b/, kinds: DATE },
     { key: "expected_pay", any: /\b(salary|compensation|pay|hourly rate|wage|rate) (expectation|requirement|range|desired)s?\b|\b(desired|expected) (salary|pay|compensation|hourly rate|rate)\b/ },
-    { key: "languages", any: /\blanguages?\b.*\b(speak|fluent|proficien)|\b(speak|fluent)\b.*\blanguages?\b/ },
-    { key: "how_heard", any: /\bhow did you (hear|find|learn)\b|\bhear about\b|\bsource\b|\breferred\b/ },
+    // "Language Skill(s) (Check all that apply)" (Lever, Palantir 2026-12-13); never programming languages.
+    { key: "languages", any: /\blanguages?\b.*\b(speak|fluent|proficien)|\b(speak|fluent)\b.*\blanguages?\b|\blanguage skills?\b|^languages?( spoken)?$/, not: /\b(programming|coding|computer|software|scripting|query)\b/ },
+    { key: "how_heard", any: /\bhow (did )?you (hear|heard|find|found|learn|learned)\b|\bhear(d)? about\b|\bsource\b|\breferred\b/ },
   ];
 
   // A field with one of these words in its label is a consent or

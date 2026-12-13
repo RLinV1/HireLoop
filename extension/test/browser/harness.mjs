@@ -91,7 +91,9 @@ export function testCopy(hosts, { openPanel = false } = {}) {
   return { work, copy };
 }
 
-export async function launch(copy, work, { args = [], video = null } = {}) {
+// `autoDraft`: off unless asked for, so a run against a real stack with a
+// model running still sees written questions left blank, as its checks expect.
+export async function launch(copy, work, { args = [], video = null, autoDraft = false } = {}) {
   const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
     executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
     headless: true,
@@ -101,6 +103,7 @@ export async function launch(copy, work, { args = [], video = null } = {}) {
   });
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
+  if (!autoDraft) await worker.evaluate(() => chrome.storage.local.set({ autoDraft: false }));
   return { context, worker, extensionId: new URL(worker.url()).host };
 }
 
@@ -126,7 +129,7 @@ export function checker() {
     } catch (err) {
       failures++;
       results.push({ name, ok: false });
-      console.log(`not ok - ${name}\n  ${String((err && err.stack) || err).split("\n").slice(0, 8).join("\n  ")}`);
+      console.log(`not ok - ${name}\n  ${String((err && err.stack) || err).split("\n").slice(0, 20).join("\n  ")}`);
     }
   }
   return { check, results, failures: () => failures };

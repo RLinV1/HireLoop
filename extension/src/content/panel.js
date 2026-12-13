@@ -141,6 +141,11 @@
    * onClaudeAnswers(id) -> Promise<{answers, cover_letter, done}>,
    * onCancelClaude(id) -> Promise}. The three Claude hooks are optional:
    * without them the panel offers no Ask Claude box.
+   * Auto-draft hooks, also optional: onAiStatus() -> Promise<{writer, local,
+   * claude, drafts_left, api_key, hosted} | {off: true}> (GET /autofill/ai, or the setting
+   * turned off), onFillAnswer(r, text) -> boolean (types it into the
+   * question's box only if that box is still empty). With both, the panel
+   * drafts every written question on its own once it draws (autoAnswer).
    * Cover letter hooks, also optional: onWriteLetter() -> Promise<Letter>
    * (a letter with status "ready", or "pending" while the applicant's Claude
    * writes it), onLetterLookup(id) -> Promise<Letter|null>, onUseLetter(letter)
@@ -220,12 +225,21 @@
       const claudeSlots = new Map();
       const asked = questions.map((r, i) => ({ id: `q${i + 1}`, r }));
       const slotOf = new Map(asked.map((q) => [q.r, q.id]));
+      // Each writable question's row hands back how to draft it on its own
+      // (auto-draft); the Ask Claude box hands back how to send them all.
+      const drafters = [];
+      const claude = {};
       const writtenSection = section(doc, view, "Written questions", questions, true,
-        (r) => questionRow(doc, view, r, (show) => claudeSlots.set(slotOf.get(r), show)));
+        (r) => questionRow(doc, view, r, (show) => claudeSlots.set(slotOf.get(r), show), (row) => drafters.push(row)));
       if (view.onAskClaude && writtenSection.nodeType === 1) {
-        writtenSection.appendChild(claudeBox(doc, view, host, asked.filter((q) => canWrite(q.r)), claudeSlots));
+        writtenSection.appendChild(claudeBox(doc, view, host, asked.filter((q) => canWrite(q.r)), claudeSlots, claude));
       }
       body.appendChild(writtenSection);
+      if (writtenSection.nodeType === 1 && drafters.length && view.onAiStatus && view.onFillAnswer) {
+        const autoNote = h(doc, "div", { class: "note", role: "status" });
+        writtenSection.insertBefore(autoNote, writtenSection.querySelector("ul"));
+        autoAnswer(view, host, autoNote, drafters, claude);
+      }
       if (view.onWriteLetter && results.some((r) => r.coverLetter && (r.status === "needs" || r.status === "question" || r.status === "unmatched"))) {
         body.appendChild(letterBox(doc, view, host));
       }
@@ -326,7 +340,7 @@
    * the applicant pressing Insert. Polling stops when the panel is redrawn
    * or closed, after POLL_FOR_MS, or when every answer is in.
    */
-  function claudeBox(doc, view, host, asked, slots) {
+  function claudeBox(doc, view, host, asked, slots, starter = {}) {
     const status = h(doc, "div", { class: "note" });
     const letterBox = h(doc, "input", { type: "checkbox", "aria-label": "Also write a cover letter" });
     const letterArea = h(doc, "textarea", { "aria-label": "Cover letter from Claude", hidden: true });
@@ -340,6 +354,8 @@
       }
     } }, "Copy cover letter");
     let current = null;
+    // Sent by auto-draft, not a click: each answer goes into its empty box.
+    let auto = false;
     const cancel = h(doc, "button", { hidden: true, onclick: async () => {
       const id = current;
       current = null;
@@ -348,24 +364,31 @@
       status.textContent = "Stopped waiting. Claude won't see this form.";
       if (id) await view.onCancelClaude(id).catch(() => {});
     } }, "Stop waiting");
-    const ask = h(doc, "button", { class: "primary", onclick: async () => {
+    async function send(byAuto) {
       if (!asked.length && !letterBox.checked) {
         status.textContent = "No written question here to send. Tick the cover letter box to ask for one.";
-        return;
+        return false;
       }
+      auto = byAuto;
       ask.disabled = true;
       status.textContent = "Sending to your HireLoop...";
       try {
         const { id } = await view.onAskClaude({ questions: asked, coverLetter: letterBox.checked });
         current = id;
         cancel.hidden = false;
-        status.textContent = 'Sent. In Claude, say "Answer my HireLoop questions". Answers show up here as Claude saves them.';
+        status.textContent = auto
+          ? 'Sent. In Claude, say "Answer my HireLoop questions". Each answer goes into its empty box in the form as Claude saves it.'
+          : 'Sent. In Claude, say "Answer my HireLoop questions". Answers show up here as Claude saves them.';
         poll(id, Date.now());
+        return true;
       } catch (err) {
         ask.disabled = false;
         status.textContent = String((err && err.message) || err);
+        return false;
       }
-    } }, "Ask Claude");
+    }
+    starter.start = () => send(true);
+    const ask = h(doc, "button", { class: "primary", onclick: () => send(false) }, "Ask Claude");
     const shown = new Set();
 
     async function poll(id, started) {
@@ -388,7 +411,7 @@
         for (const [qid, answer] of Object.entries(res.answers || {})) {
           if (shown.has(qid) || !slots.has(qid)) continue;
           shown.add(qid);
-          slots.get(qid)(String(answer));
+          slots.get(qid)(String(answer), auto);
         }
         if (res.cover_letter && letterArea.hidden) {
           letterArea.value = String(res.cover_letter);
@@ -400,7 +423,8 @@
           cancel.hidden = true;
           ask.disabled = false;
           ask.textContent = "Ask Claude again";
-          status.textContent = `Claude answered ${shown.size} of ${asked.length} question${asked.length === 1 ? "" : "s"}. Review each one, then insert it.`;
+          status.textContent = `Claude answered ${shown.size} of ${asked.length} question${asked.length === 1 ? "" : "s"}. `
+            + (auto ? "Read each one in the form before you submit." : "Review each one, then insert it.");
           return;
         }
         if (shown.size) status.textContent = `Claude answered ${shown.size} of ${asked.length} so far. Still waiting...`;
@@ -500,7 +524,90 @@
         h(doc, "div", { class: "actions" }, write, stop, use), status));
   }
 
-  function questionRow(doc, view, r, onSlot) {
+  /**
+   * Which model auto-draft uses (GET /autofill/ai). The applicant's own API
+   * key first ("key"): they added it for this, and it drafts with no daily
+   * cap. Else the writer chosen in Settings > AI Models when it can answer,
+   * else the other one. The local model needs drafts left today (and never
+   * answers on the live site); Claude, meaning Claude or ChatGPT over the
+   * MCP server, needs a connection and the Ask Claude box. None: null, and
+   * nothing is drafted.
+   */
+  function pickWriter(ai, claudeBox = true) {
+    if (!ai || ai.off) return null;
+    if (ai.api_key) return "key";
+    const can = { local: Boolean(ai.local) && Number(ai.drafts_left) > 0, claude: Boolean(ai.claude) && claudeBox };
+    const order = ai.writer === "claude" ? ["claude", "local"] : ["local", "claude"];
+    return order.find((w) => can[w]) || null;
+  }
+
+  /**
+   * Auto-draft: once the panel draws, every written question the helper can
+   * type into gets an answer from the applicant's AI model, put into its
+   * empty box to read and edit. The local model, or the applicant's own API
+   * key, drafts them one at a time (POST /autofill/draft; the local model
+   * spends one daily use each) and stops at the first error.
+   * With Claude the questions go to the applicant's Claude (Ask Claude), and
+   * each answer goes in as it arrives. With no model, or with the setting
+   * off, nothing is drafted and the note says why. Never submits.
+   */
+  async function autoAnswer(view, host, note, drafters, claude) {
+    note.textContent = "Looking for an AI model to draft these answers...";
+    let ai;
+    try {
+      ai = await view.onAiStatus();
+    } catch (err) {
+      if (host.isConnected) note.textContent = `Couldn't check your AI model, so nothing was drafted. ${String((err && err.message) || err)}`;
+      return;
+    }
+    if (!host.isConnected) return;
+    if (ai && ai.off) {
+      note.textContent = "Auto-drafting is off in Settings. Press Draft answer on a question, or Ask Claude.";
+      return;
+    }
+    const writer = pickWriter(ai, Boolean(claude.start));
+    if (writer === "claude") {
+      note.textContent = "Your Claude is writing these answers (see Ask Claude below). Each one goes into the form when it arrives.";
+      await claude.start();
+      return;
+    }
+    if (writer === "local" || writer === "key") {
+      const by = writer === "key" ? `your ${KEY_NAMES[ai.api_key] || "own"} API key` : "your AI model";
+      let drafted = 0;
+      let inserted = 0;
+      for (const row of drafters) {
+        if (!host.isConnected) return;
+        note.textContent = `Drafting answer ${drafted + 1} of ${drafters.length} with ${by}...`;
+        const res = await row.draft();
+        if (!host.isConnected) return;
+        if (!res.ok) {
+          note.textContent = `Stopped drafting after ${drafted} of ${drafters.length}: ${res.error}`;
+          return;
+        }
+        drafted += 1;
+        if (res.inserted) inserted += 1;
+      }
+      const who = by.charAt(0).toUpperCase() + by.slice(1);
+      note.textContent = `${who} drafted ${drafted} answer${drafted === 1 ? "" : "s"} and put ${inserted} in the form. Read each one before you submit.`;
+      return;
+    }
+    note.textContent = noWriterNote(ai);
+  }
+
+  const KEY_NAMES = { anthropic: "Anthropic", openai: "OpenAI" };
+
+  /** Why nothing was drafted, and what would let it draft next time. */
+  function noWriterNote(ai) {
+    if (ai && ai.hosted) {
+      return "No AI is connected, so these questions are yours to answer. Connect Claude or ChatGPT to HireLoop, or add your own API key in AI settings, then press Fill again.";
+    }
+    if (ai && ai.local && !(Number(ai.drafts_left) > 0)) {
+      return "No drafts left today, so these questions are yours to answer. Your own API key in AI settings drafts with no daily limit.";
+    }
+    return "No AI model is running, so these questions are yours to answer. Turn on Local AI, connect Claude, or add your own API key in AI settings, then press Fill again.";
+  }
+
+  function questionRow(doc, view, r, onSlot, onDrafter) {
     const box = h(doc, "div", {});
     const status = h(doc, "div", { class: "note" });
     const area = h(doc, "textarea", { "aria-label": `Draft for: ${fieldName(r)}`, hidden: true });
@@ -514,9 +621,33 @@
         status.textContent = err.message;
       }
     } }, "Insert into form");
-    const draft = h(doc, "button", { onclick: async () => {
+    // Auto-draft puts an answer into the form's box itself, only while that
+    // box is empty, and never one with a placeholder the applicant must
+    // replace first. Answers whether it went in.
+    async function put(answer, by, held) {
+      if (!answer.trim()) return false;
+      if (held) {
+        status.textContent = `${by}. Replace the placeholders, then insert it.`;
+        return false;
+      }
+      let went = false;
+      try {
+        went = await view.onFillAnswer(r, answer);
+      } catch (err) {
+        status.textContent = String((err && err.message) || err);
+        return false;
+      }
+      if (went) {
+        insert.textContent = "Replace in form";
+        status.textContent = `${by} and put in the form. Read it there and edit it before you submit.`;
+      } else {
+        status.textContent = `${by}. The form's box already had text, so it was left as it was. Insert this one if you'd rather use it.`;
+      }
+      return went;
+    }
+    async function runDraft(auto) {
       draft.disabled = true;
-      status.textContent = "Drafting from your saved experience...";
+      status.textContent = auto ? "Drafting with your AI model..." : "Drafting from your saved experience...";
       warn.textContent = "";
       try {
         const res = await view.onDraft(r);
@@ -526,24 +657,32 @@
         const notes = [];
         if (!res.answer) notes.push("Your saved experience doesn't answer this; write it yourself.");
         if (res.missing && res.missing.length) notes.push(`Not in your saved data: ${res.missing.join("; ")}.`);
-        if (res.placeholders && res.placeholders.length) notes.push(`Replace ${res.placeholders.join(", ")} with your own details.`);
+        const held = Boolean(res.placeholders && res.placeholders.length);
+        if (held) notes.push(`Replace ${res.placeholders.join(", ")} with your own details.`);
         warn.textContent = notes.join(" ");
         status.textContent = `Edit the draft, then insert it. Drafts left today: ${res.uses_left}.`;
         draft.textContent = "Draft again";
+        const inserted = auto ? await put(area.value, "Drafted by your AI model", held) : false;
+        return { ok: true, inserted };
       } catch (err) {
-        status.textContent = String((err && err.message) || err);
+        const error = String((err && err.message) || err);
+        status.textContent = error;
+        return { ok: false, error };
       } finally {
         draft.disabled = false;
       }
-    } }, "Draft answer");
+    }
+    const draft = h(doc, "button", { onclick: () => runDraft(false) }, "Draft answer");
     const canDraft = canWrite(r);
+    if (canDraft && onDrafter) onDrafter({ r, draft: () => runDraft(true) });
     if (canDraft && onSlot) {
-      onSlot((answer) => {
+      onSlot((answer, auto) => {
         area.hidden = false;
         insert.hidden = false;
         area.value = answer;
         warn.textContent = "";
         status.textContent = "Written by your Claude. Edit it, then insert it.";
+        if (auto) put(answer, "Written by your Claude", false);
       });
     }
     box.append(
@@ -693,5 +832,5 @@
       h(doc, "div", { class: "note" }, "When you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work."));
   }
 
-  return { render, remove, HOST_ID };
+  return { render, remove, pickWriter, HOST_ID };
 });

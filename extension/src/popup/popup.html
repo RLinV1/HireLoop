@@ -44,6 +44,11 @@
         <div id="start">
           <h2>Fill an application</h2>
           <p>Open a job application, then fill the empty fields from your resume and profile.</p>
+          <div id="resume-choice" class="resume-choice" hidden>
+            <label for="resume-pick">Resume for this job</label>
+            <select id="resume-pick"></select>
+            <p class="hint" id="resume-note">The form gets this resume, and your AI writes its answers from it.</p>
+          </div>
           <button type="button" class="primary big" id="fill">Fill this page <kbd id="shortcut">Alt+Shift+F</kbd></button>
           <p class="hint">Review the results here. Only you can submit.</p>
         </div>
@@ -64,6 +69,16 @@
       <div class="tracking">
         <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track applications when I submit</label>
         <p class="hint">After the site confirms your submission, HireLoop marks the job as Applied.</p>
+        <label class="check" for="auto-draft"><input type="checkbox" id="auto-draft" checked> Draft written answers with my AI model</label>
+        <p class="hint">When your local model or your Claude is connected, each written question gets a drafted answer in its empty box. Read and edit each one. Only you submit.</p>
+      </div>
+      <div class="auto-apply" id="auto-apply">
+        <h2>Auto Apply</h2>
+        <p class="hint" id="auto-apply-state">Fill your Auto Apply queue in tabs, from the Auto Apply page in HireLoop.</p>
+        <p class="row">
+          <button type="button" id="auto-apply-allow" hidden>Allow Auto Apply</button>
+          <a id="auto-apply-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Auto Apply</a>
+        </p>
       </div>
       <details id="claude">
         <summary>Connect Claude</summary>
@@ -105,6 +120,7 @@
   <script src="../content/text.js"></script>
   <script src="../content/profile.js"></script>
   <script src="../content/panel.js"></script>
+  <script src="resume-pick.js"></script>
   <script src="sidebar.js"></script>
   <script src="popup.js"></script>
 </body>

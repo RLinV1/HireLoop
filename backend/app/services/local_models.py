@@ -192,7 +192,12 @@ _enabled: bool = False
 
 
 def enabled() -> bool:
-    return _enabled
+    """The Local AI switch, always off on the live, shared site
+    (HIRELOOP_HOSTED): its AI runs on each applicant's own Claude, ChatGPT
+    or API key, never on a model the site runs."""
+    from app.config import get_settings
+
+    return _enabled and not get_settings().hireloop_hosted
 
 
 def set_enabled(on: bool) -> None:

@@ -121,9 +121,9 @@ class HelperData(BaseModel):
 
 
 class DraftRequest(BaseModel):
-    """POST /autofill/draft: a written question on a form, and the job page's
-    text for context. The page's text is data for the model, never
-    instructions."""
+    """POST /autofill/draft: a written question on a form, the job page's
+    text for context, and the resume to write from. The page's text is data
+    for the model, never instructions."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -132,6 +132,12 @@ class DraftRequest(BaseModel):
     company: Line | None = None
     title: Line | None = None
     max_words: int = Field(default=150, ge=20, le=500)
+    # The resume the answer is written from: the one the form gets, picked
+    # in the extension (docs/extension-resume.md). A resume that isn't this
+    # applicant's, or none named, means the page's pick (`page_url`).
+    page_url: str | None = Field(default=None, max_length=2000)
+    resume_kind: Literal["uploaded", "built"] | None = None
+    resume_id: uuid.UUID | None = None
 
 
 class DraftReading(BaseModel):
@@ -149,3 +155,22 @@ class DraftReply(BaseModel):
     # model never sees those values, so the student puts them in.
     placeholders: list[str]
     uses_left: int
+
+
+class HelperAI(BaseModel):
+    """GET /autofill/ai: which model can write a form's answers right now,
+    so the extension drafts written questions on its own only when one can.
+    `writer` is the Settings > AI Models choice; `local` says the stack's
+    model answers (Local AI on and its model on Ollama, or a hosted
+    endpoint); `claude` says the applicant has connected their own Claude
+    to the MCP server (a live personal or OAuth token); `drafts_left` is
+    today's `autofill` uses left (AI_AUTOFILL_CAP); `api_key` is the
+    provider of the applicant's own saved API key, which drafts with no cap;
+    `hosted` is the live, shared site, where `local` is always false."""
+
+    writer: Literal["local", "claude"]
+    local: bool
+    claude: bool
+    drafts_left: int
+    api_key: Literal["anthropic", "openai"] | None = None
+    hosted: bool = False

@@ -268,3 +268,16 @@ test("a graduation year list outside an Education heading is still the graduatio
   assert.equal(key("gy"), "graduation_year");
   assert.equal(key("gm"), "graduation_month");
 });
+
+test("common questions seen on live postings map to saved answers (Greenhouse, Lever, 2026-12-13)", () => {
+  const d = (label, kind = "select") => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("Language Skill(s) (Check all that apply)", "checkboxes")).key, "languages");
+  assert.equal(match(d("What languages do you speak?", "checkboxes")).key, "languages");
+  assert.equal(match(d("Which programming languages do you know?", "checkboxes")).key, null, "programming languages are not the languages spoken");
+  assert.equal(match(d("Please tell us how you heard about this opportunity.")).key, "how_heard");
+  assert.equal(match(d("How did you hear about this job?", "text")).key, "how_heard");
+  assert.equal(match(d("Are you currently located in the US?", "combobox")).key, "located_in_us");
+  assert.equal(match(d("Do you currently reside in the United States?", "radio")).key, "located_in_us");
+  assert.equal(match(d("Are you currently based in or willing to relocate to the Bay Area for this position?", "combobox")).key, "willing_to_relocate");
+  assert.equal(match(d("Which university are you currently attending or did you last attend? Please select \"Other\" if your university is not listed.")).key, "school");
+});

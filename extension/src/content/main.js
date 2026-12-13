@@ -227,10 +227,61 @@
     }
   }
 
+  /**
+   * The page's fields, waiting up to `ms` for a form that a page script is
+   * still drawing: Auto Apply fills a tab when it says "complete", and
+   * Ashby's form (Ramp, 2026-12-13) appears only after that.
+   */
+  async function fieldsSoon(ms = 10000) {
+    let fields = ns.scan.scan(document);
+    if (fields.length || !document.body) return fields;
+    await new Promise((resolve) => {
+      let timer = null;
+      const observer = new MutationObserver(() => {
+        if (!ns.scan.scan(document).length) return;
+        observer.disconnect();
+        clearTimeout(timer);
+        // A moment more for the rest of the form to follow its first field.
+        setTimeout(resolve, 800);
+      });
+      timer = setTimeout(() => {
+        observer.disconnect();
+        resolve();
+      }, ms);
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    fields = ns.scan.scan(document);
+    return fields;
+  }
+
+  /**
+   * Waits for a freshly loaded page's own script to take over its form.
+   * Auto Apply fills a tab as soon as it says "complete", and Greenhouse's
+   * React page (2026-12-13) then reset every box it had filled and ignored
+   * what was typed into its lists, about 450 ms after the page began.
+   */
+  async function pageSettled(sinceStart = 2000) {
+    if (document.readyState !== "complete") {
+      // A page whose last picture never arrives still gets filled.
+      await new Promise((resolve) => {
+        window.addEventListener("load", resolve, { once: true });
+        setTimeout(resolve, 8000);
+      });
+    }
+    const left = sinceStart - performance.now();
+    if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+  }
+
   async function runOnce() {
     const isTop = window.top === window;
+    if (isTop) {
+      // Watch the applicant's own Submit from the start, so a press while
+      // the page settles still counts.
+      watchSubmit();
+      await pageSettled();
+    }
     if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
-    const fields = ns.scan.scan(document);
+    const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
 
@@ -339,6 +390,12 @@
         const wrapped = found.letter ? found : { letter: found, match: "job" };
         return useLetter(wrapped, results);
       },
+      onAiStatus: async () => {
+        const reply = await ask({ type: "aiStatus" });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't check your AI models.");
+        return reply.data;
+      },
+      onFillAnswer: (r, value) => ns.fill.fillAnswer(r.d, value),
       onInsert: (r, value) => {
         ns.fill.setText(r.d.el, value);
         ns.fill.mark(r.d, "review");
@@ -371,6 +428,19 @@
         return "Tracked. You'll find it on your applications board.";
       },
     });
+    // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
+    // this count. Outside a queue tab the service worker ignores it.
+    ask({ type: "queueFill", counts: fillCounts(results, account) });
+  }
+
+  /** What one fill left for the applicant: required fields, written questions, an account form. */
+  function fillCounts(results, account) {
+    return {
+      total: results.length + (account ? account.results.length : 0),
+      needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
+      questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
+      account: Boolean(account),
+    };
   }
 
   run();
