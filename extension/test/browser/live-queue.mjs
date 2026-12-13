@@ -245,11 +245,33 @@ await context.route("**/*", (route) => {
       uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: pdfAt >= 0 && raw.includes(PDF), key, at: Date.now() });
       console.log(`# ${new Date().toISOString().slice(11, 23)} upload to ${host} caught`);
       blocked.push(`${req.method()} ${req.url().slice(0, 100)} (upload caught here, ${raw.length} bytes, resume PDF inside: ${raw.includes(PDF)})`);
+      // The page reads the answer across origins, so it needs the headers
+      // storage would send; without them the page's upload never finishes and
+      // its resume box shows an empty progress bar (live Greenhouse, 2026-12-13).
+      const cors = {
+        "access-control-allow-origin": req.headers().origin || "*",
+        "access-control-allow-credentials": "true",
+        "access-control-expose-headers": "ETag, Location",
+        etag: '"0"',
+      };
       if (status === "201") {
-        return route.fulfill({ status: 201, contentType: "application/xml",
+        return route.fulfill({ status: 201, contentType: "application/xml", headers: cors,
           body: `<?xml version="1.0" encoding="UTF-8"?><PostResponse><Location>https://${host}/${key}</Location><Bucket>test</Bucket><Key>${key}</Key><ETag>"0"</ETag></PostResponse>` });
       }
-      return route.fulfill({ status: req.method() === "PUT" ? 200 : 204, body: "" });
+      return route.fulfill({ status: req.method() === "PUT" ? 200 : 204, headers: cors, body: "" });
+    }
+    // Lever reads the resume it was given to fill its own boxes: the file is
+    // caught here and an empty reading answered, so Lever keeps the file on
+    // the form and HireLoop's own answers stand.
+    if (/(^|\.)lever\.co$/.test(host) && /\/parseResume\b/.test(req.url())) {
+      const raw = req.postDataBuffer() || Buffer.alloc(0);
+      uploads.push({ host, method: req.method(), bytes: raw.length, holdsResume: raw.includes(PDF), key: "parseResume", at: Date.now() });
+      blocked.push(`${req.method()} ${req.url().slice(0, 100)} (resume reading caught here, ${raw.length} bytes, resume PDF inside: ${raw.includes(PDF)})`);
+      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    }
+    // What Ashby asks for before it uploads a file, to answer it in a later run.
+    if (/ashbyhq\.com$/.test(host) && /ApiCreateFileUploadHandle/.test(req.url())) {
+      fs.appendFileSync(path.join(OUT, "ashby-upload-op.txt"), (req.postData() || "") + "\n");
     }
     // Cloudflare's own browser check posts what the browser is like, not the
     // application; refusing it leaves Lever's location search answering
