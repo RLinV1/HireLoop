@@ -320,11 +320,24 @@
       await (ctx.wait || wait)(100);
       return { status: "filled", value: label };
     };
+    const prior = el.ownerDocument.activeElement;
     el.focus && el.focus();
 
     if (typed) {
       // A search box: type, pick the option that says the saved answer.
       let sawOptions = false;
+      // A list the field before left open (Greenhouse's phone country beside
+      // Location (City), live 2026-12-13) keeps the focus, and this box's
+      // search never runs: close it and move on, as a person tabs away.
+      const doc = el.ownerDocument;
+      const before = prior;
+      if (before && before !== el && before !== doc.body && before.blur) {
+        fire(before, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+        before.blur();
+        fire(before, "focusout", "FocusEvent");
+        await (ctx.wait || wait)(100);
+      }
+      el.focus && el.focus();
       // Greenhouse's react-select searches its server only once the list is
       // open, so press it first, as a person would click into it.
       if (d.kind === "combobox") pointerClick(el);
@@ -508,7 +521,7 @@
       // press outside it closes it but makes Ashby drop the typed date (live
       // Quora posting, 2026-12-12), so only take the focus away: the date
       // stays, and the calendar may stay open until the person moves on.
-      if ((key === "graduation" || key === "earliest_start") && d.el.blur) d.el.blur();
+      if ((key === "graduation" || key === "earliest_start" || key === "today") && d.el.blur) d.el.blur();
       return { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };
