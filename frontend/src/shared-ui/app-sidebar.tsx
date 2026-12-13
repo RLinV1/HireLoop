@@ -278,9 +278,7 @@ export type SidebarNavGroup = { label?: string; items: SidebarNavItem[] };
  */
 // The rail's edge is the control edge, as the top bar's rule is (2026-11-03).
 const RAIL = "group-data-[side=left]:border-border-surface [&>[data-slot=sidebar-inner]]:bg-panel";
-// From xl the rail is a 240px sidebar of rows, each icon beside its name
-// (the Orbit layout, 2026-12-13). Below xl it stays the 88px rail of tiles.
-const RAIL_GROUP = "px-2 py-2 xl:px-3";
+const RAIL_GROUP = "px-2 py-2";
 const RAIL_BUTTON =
   "h-16 flex-col justify-center gap-1 px-1 py-1 text-center text-note leading-3.5 font-medium [&_svg]:size-6 " +
   // A name too long for one line wraps to a second under the icon: shadcn
@@ -294,10 +292,7 @@ const RAIL_BUTTON =
   // outline (KAN-365) drew a 2px line that read heavy beside the 12px
   // names (2026-10-27). About 1.7px for Phosphor's 256 grid (16 + 2) and
   // the custom glyphs' 24 grid alike.
-  "[&_svg[viewBox='0_0_256_256']]:[stroke-width:2] [&_svg[viewBox='0_0_24_24']]:[stroke-width:1.7] " +
-  // From xl a row: a 20px icon beside its 14px name, 40px tall, as the
-  // phone's sheet lists them.
-  "xl:h-10 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-left xl:text-label xl:leading-5 xl:[&_svg]:size-5";
+  "[&_svg[viewBox='0_0_256_256']]:[stroke-width:2] [&_svg[viewBox='0_0_24_24']]:[stroke-width:1.7]";
 const RAIL_SHEET_GROUP = "px-4 py-2";
 // 44px on a touch screen (KAN-557), 40px with a mouse. The rows touch, so
 // the row grows rather than its hit area; GlideMenu's --row follows.
@@ -475,9 +470,7 @@ export function RailMark({
         className,
       )}
     >
-      <Logo size="mark" className="xl:hidden" />
-      {/* The wide sidebar has room for the wordmark (xl, the Orbit layout). */}
-      <LogoLockup className="hidden xl:flex" />
+      <Logo size="mark" />
     </LinkAs>
   );
 }
@@ -505,7 +498,7 @@ export function RailFootTile({ className, ...props }: ComponentProps<typeof Side
 /** The rail's top cell: 64px, the top bar's height, with nothing ruled under it. */
 function RailBrandCell({ children }: { children: ReactNode }) {
   return (
-    <SidebarHeader className="h-16 shrink-0 flex-row items-center justify-center p-0 xl:justify-start xl:px-5">
+    <SidebarHeader className="h-16 shrink-0 flex-row items-center justify-center p-0">
       {children}
     </SidebarHeader>
   );
@@ -574,7 +567,7 @@ function GlideMenu({
         // on touch, RAIL_SHEET_BUTTON), and
         // MENU_BUTTON's 36px open and shadcn's 32px square collapsed.
         look === "tile"
-          ? "[--row:4rem] xl:[--row:2.5rem]"
+          ? "[--row:4rem]"
           : look === "sheet"
             ? "[--row:2.5rem] pointer-coarse:[--row:2.75rem]"
             : "[--row:2.25rem] group-data-[collapsible=icon]:[--row:2rem]",
