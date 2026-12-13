@@ -748,9 +748,13 @@ async function handle(message, sender) {
           ...(await resumeFields(message, sender)),
         },
       });
-    case "aiStatus":
-      // Which model can write this form's answers now (GET /autofill/ai).
+    case "aiStatus": {
+      // Which model can write this form's answers now (GET /autofill/ai),
+      // unless the applicant turned AI answers off in the extension (on by default).
+      const { autoDraft } = await chrome.storage.local.get("autoDraft");
+      if (autoDraft === false) return { off: true };
       return api("/autofill/ai");
+    }
     case "siteAccountForSignup": {
       const url = senderPage(sender);
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });

@@ -27,6 +27,9 @@
   const BOT_TRAP =
     /\b(for (robots|bots)( only)?|(robots|bots) only|if you'?re (a )?human|if you are (a )?human|humans? (should|must) (not|leave)|leave (this )?(field |box )?(blank|empty)|do not (fill|enter|type)( (this|anything|in))?|honey ?pot|bee ?catcher|bot ?trap)\b/;
 
+  // The date a form is filled in: the date beside a signature, "Today's date".
+  const TODAY = /^(today'?s )?date( signed| of signature)?( mm.*)?$|\btoday'?s date\b|\bdate signed\b|\bsignature date\b|\bdate of signature\b/;
+  const SIGNED_FORM = /\bself ?identification of disability\b|\bcc ?305\b|\bsignature\b/;
   const DATE_PART = /^(month|day|year|mm|dd|yy|yyyy)$/;
 
   // Greenhouse's education block asks "End date month" and "End date year"
@@ -82,7 +85,7 @@
     {
       key: "full_name",
       any: /^(your |full |legal |candidate |applicant |full legal )?name$|\bfull (legal )?name\b|\b(candidate|applicant) name\b|^name\b(?!.*\b(company|school|employer|university|college|organi[sz]ation|file|user)\b)/,
-      not: /\b(company|school|employer|university|college|organi[sz]ation|file|user ?name|business|account|project|team|job)\b/,
+      not: /\b(company|school|employer|university|college|organi[sz]ation|file|user ?name|business|account|project|team|job)\b|\bpronounc/,
       kinds: TEXTUAL,
     },
 
@@ -132,7 +135,8 @@
     { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of )?education\b/, not: /\bdegree of\b|\bgraduat|\b(completion|grad) (date|year)\b/ },
     { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study|program of study|degree program)\b|^program$/ },
     { key: "gpa", any: /\bgpa\b|\bgrade point\b/, kinds: TEXTUAL },
-    { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b/, kinds: DATE },
+    // "Year of High School Graduation" (Lever, Palantir 2026-12-13) isn't the degree's.
+    { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b/, not: /\bhigh ?school\b|\bsecondary school\b|\bged\b/, kinds: DATE },
     { key: "earliest_start", any: /\b(start date|available (to )?start|earliest (start|available)|when can you start|availability date)\b/, kinds: DATE },
     { key: "expected_pay", any: /\b(salary|compensation|pay|hourly rate|wage|rate) (expectation|requirement|range|desired)s?\b|\b(desired|expected) (salary|pay|compensation|hourly rate|rate)\b/ },
     // "Language Skill(s) (Check all that apply)" (Lever, Palantir 2026-12-13); never programming languages.
@@ -224,6 +228,16 @@
 
     if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
 
+    // The name and date at the foot of a disability self-identification form
+    // (CC-305; Lever and Workday) sign it: the applicant's to give
+    // (live Lever, Palantir 2026-12-13). Its yes or no question is still asked.
+    // Today's date goes in the box for it, the one beside a signature too.
+    if (["text", "date"].includes(d.kind) && TODAY.test(h.primary)) return { key: "today", via: "label" };
+    // How the applicant says their name: only they know it, so the AI
+    // doesn't draft it (live Lever, 2026-12-13).
+    if (/\bpronounc/.test(h.all)) return { key: null, via: "personal" };
+    if (!EEO.includes(d.kind) && (SIGNED_FORM.test(norm(d.section || "")) || /\bsignature\b/.test(h.all))) return { key: null, via: "signature" };
+
     const tokens = String(d.autocomplete || "").toLowerCase().split(/\s+/).filter(Boolean);
     for (const token of tokens) {
       if (token === "off" || token === "on") continue;
@@ -252,6 +266,9 @@
   function isQuestion(d, h) {
     if (d.kind === "textarea" || d.kind === "editable") return h.primary.length > 0 || h.secondary.length > 0;
     if (d.kind === "text") return h.primary.length >= 25 && QUESTION_WORDS.test(h.primary);
+    // "How many years of relevant work experience do you have?" in a number
+    // box: the AI answers it from the resume with a number.
+    if (d.kind === "number") return h.primary.length >= 15 && QUESTION_WORDS.test(h.primary);
     return false;
   }
 

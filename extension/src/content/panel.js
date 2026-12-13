@@ -562,7 +562,7 @@
     }
     if (!host.isConnected) return;
     if (ai && ai.off) {
-      note.textContent = "Auto-drafting is off in Settings. Press Draft answer on a question, or Ask Claude.";
+      note.textContent = "AI answers are off in the extension's settings. Press Draft answer on a question, or Ask Claude.";
       return;
     }
     const writer = pickWriter(ai, Boolean(claude.start));

@@ -29,6 +29,12 @@
     return bytes;
   }
 
+  /** How long a drafted answer may be (the server takes 20 to 500 words): a one-line box gets a short one. */
+  function draftWords(d) {
+    const cap = d.kind === "text" || d.kind === "number" ? 40 : 200;
+    return d.maxLength ? Math.max(20, Math.min(cap, Math.floor(d.maxLength / 7))) : cap;
+  }
+
   function meta(name) {
     const el = document.querySelector(`meta[property="${name}"], meta[name="${name}"]`);
     return el ? el.getAttribute("content") || "" : "";
@@ -57,7 +63,9 @@
   async function getResume() {
     if (resumeCache) return resumeCache;
     const reply = await ask({ type: "resume" });
-    if (!reply.ok || !reply.data) return null;
+    // A failed fetch says why, and is asked again next time; no resume is null.
+    if (!reply.ok) return { error: reply.error || "the server didn't answer" };
+    if (!reply.data) return null;
     resumeCache = { name: reply.data.name, type: reply.data.type, bytes: fromBase64(reply.data.base64) };
     return resumeCache;
   }
@@ -108,7 +116,7 @@
     const fields = results.filter((r) => r.key === "resume" && (r.status === "filled" || r.status === "needs"));
     if (!fields.length) return `This tab now uses ${name}. It is attached when a page asks for a resume.`;
     const file = await getResume();
-    if (!file) return "Couldn't get that resume's file; attach it yourself.";
+    if (!file || file.error) return `Couldn't get that resume's file${file && file.error ? ` (${file.error})` : ""}; attach it yourself.`;
     let done = 0;
     for (const r of fields) {
       if (ns.fill.setFile(r.d.el, file)) {
@@ -333,11 +341,11 @@
       onDraft: async (r) => {
         const reply = await ask({
           type: "draft",
-          question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || ""),
+          question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || "") + (r.d.kind === "number" ? " (Answer with a number only.)" : ""),
           pageText: pageText(),
           company: job.company || null,
           title: job.title || null,
-          maxWords: r.d.maxLength ? Math.max(20, Math.min(500, Math.floor(r.d.maxLength / 7))) : 200,
+          maxWords: draftWords(r.d),
         });
         if (!reply.ok) throw new Error(reply.error || "Couldn't draft an answer.");
         return reply.data;
