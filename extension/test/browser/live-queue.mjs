@@ -270,8 +270,13 @@ await context.route("**/*", (route) => {
       return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     }
     // What Ashby asks for before it uploads a file, to answer it in a later run.
+    // Ashby asks its server where to upload the file, then uploads it there.
+    // Answered here with a storage address this run catches, so the file
+    // never reaches Ashby and the page still shows it attached.
     if (/ashbyhq\.com$/.test(host) && /ApiCreateFileUploadHandle/.test(req.url())) {
-      fs.appendFileSync(path.join(OUT, "ashby-upload-op.txt"), (req.postData() || "") + "\n");
+      blocked.push(`${req.method()} ${req.url().slice(0, 100)} (answered here with a test upload address)`);
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": req.headers().origin || "*", "access-control-allow-credentials": "true" },
+        body: JSON.stringify({ data: { fileUploadHandle: { handle: "hireloop-test-handle", url: "https://hireloop-test-uploads.s3.amazonaws.com/", fields: { key: "hireloop-test/Sam_Seeker_Resume.pdf" }, __typename: "FileUploadHandle" } } }) });
     }
     // Cloudflare's own browser check posts what the browser is like, not the
     // application; refusing it leaves Lever's location search answering
@@ -323,12 +328,22 @@ if (traceHosts.length) {
     const origFetch = window.fetch;
     window.fetch = function (input, init) {
       const u = String((input && input.url) || input);
-      if (!/datadog|analytics|sentry|\.(js|css|png|svg|woff2?)(\?|$)/.test(u)) log(`fetch ${(init && init.method) || "GET"} ${u.slice(0, 140)}`);
-      return origFetch.apply(this, arguments);
+      const shown = !/datadog|analytics|sentry|\.(js|css|png|svg|woff2?)(\?|$)/.test(u);
+      if (shown) log(`fetch ${(init && init.method) || "GET"} ${u.slice(0, 140)}`);
+      const p = origFetch.apply(this, arguments);
+      // What the page was answered, for uploads and the fields they need.
+      if (shown && /presigned|upload|amazonaws|graphql/i.test(u)) {
+        p.then((r) => r.clone().text().then((t) => log(`  answer ${r.status} ${u.slice(0, 60)}: ${t.slice(0, 300)}`)), (e) => log(`  failed ${u.slice(0, 60)}: ${e}`));
+      }
+      return p;
     };
     const origOpen = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (method, url) {
-      if (!/datadog|analytics|sentry/.test(String(url))) log(`xhr ${method} ${String(url).slice(0, 140)}`);
+      if (!/datadog|analytics|sentry/.test(String(url))) {
+        log(`xhr ${method} ${String(url).slice(0, 140)}`);
+        this.addEventListener("loadend", () => log(`  xhr answer ${this.status} ${String(url).slice(0, 60)}: ${String(this.responseText || "").slice(0, 200)}`));
+        this.addEventListener("error", () => log(`  xhr error ${String(url).slice(0, 60)}`));
+      }
       return origOpen.apply(this, arguments);
     };
     document.addEventListener("input", (e) => {
