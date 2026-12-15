@@ -7,6 +7,7 @@
 ## 2. Token out of argv
 
 - [x] 2.1 Claude Desktop's config in Settings > AI Models passes the token by `env`
+- [x] 2.2 The Claude Code command (web app and popup) reads the token with `read -rs` and holds none itself
 
 ## 3. Jobs
 
