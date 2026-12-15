@@ -89,8 +89,15 @@ class HireLoopApi(
     suspend fun me(): Account = decode(send(get("/auth/me")))
 
     /** The best matches not yet queued, skipped or applied, best first (only jobs auto apply fills). */
-    suspend fun matches(applicantId: String, size: Int = 20): List<JobCard> =
-        decode(send(get("/applicants/$applicantId/auto-apply/matches", "size" to size.toString())))
+    /**
+     * The applicant's best matches. The server keeps to the Jobs page's
+     * two-week window; [postedWithin] (days, one of [DatePosted.OPTIONS])
+     * narrows it as the Jobs page's Date Posted does.
+     */
+    suspend fun matches(applicantId: String, size: Int = 20, postedWithin: Int? = null): List<JobCard> {
+        val query = listOfNotNull("size" to size.toString(), postedWithin?.let { "posted_within" to it.toString() })
+        return decode(send(get("/applicants/$applicantId/auto-apply/matches", *query.toTypedArray())))
+    }
 
     /** Right swipe: puts the job in the auto-apply queue the extension fills. */
     suspend fun queue(applicantId: String, jobId: String): ApplicationStage =

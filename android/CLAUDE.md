@@ -1,16 +1,18 @@
 # android/
 
-The Android companion app. It swipes on matches (right: queue for auto
-apply; left: skip) and shows statistics on the applications. It is a
-**client of the API only**: it never fills or submits an application, and
-it talks to one host, the HireLoop API its user typed. How to use it:
+The Android app. Its HireLoop tab shows the whole website in an in-app
+view; its own screens swipe on matches (right: queue for auto apply; left:
+skip) and show statistics on the applications. It never fills or submits an
+application. Its own code talks to one host, the HireLoop API its user
+typed; the in-app view shows one site, the HireLoop website. How to use it:
 `README.md`.
 
 ## Layout
 
 - `core/`: plain Kotlin on the JVM, no Android. The API client
-  (`HireLoopApi`), the address check (`ServerAddress`), the swipe deck's
-  state (`SwipeDeck`), the statistics (`Stats`) and the card's wording
+  (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
+  for the website), the swipe deck's state (`SwipeDeck`), the Date Posted
+  choices (`DatePosted`), the statistics (`Stats`) and the card's wording
   (`JobFormat`). Everything with logic lives here, so it is unit tested on
   any machine.
 - `app/`: the Android app (Jetpack Compose). Screens, the view model and the
@@ -53,6 +55,31 @@ the run's artifact.
   fill) drops it with the server's sentence. Undo only takes back a swipe
   that changed the job's stage (`SwipeDeck`), so it never removes a job that
   was already queued or applied.
+- **Every web app screen is the website's, not a copy.** The HireLoop tab
+  (`app/.../ui/WebScreen.kt`) loads the website in a WebView, so a page
+  added to `frontend/` reaches the phone with no change here. Native screens
+  are only for what a phone does better (swiping). The view:
+  - stays on the website's origin (`WebAddress.sameSite`); any other link
+    opens in the phone's browser, and the view opens no new windows;
+  - keeps the website's own Supabase sign-in in its cookies, apart from the
+    app's API session (the website's `/app-session` hand-over is only for
+    sessions HireLoop made for the desktop app, D36 and D28, so it isn't
+    used); Sign out clears those cookies;
+  - has no `addJavascriptInterface`. Saving a file the website builds as a
+    `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
+    message listener and a document-start script, both limited to the
+    website's origin and the main frame;
+  - allows no file or content access, no mixed content, no third-party
+    cookies, and cancels on any certificate error.
+- **The website comes from `GET /autofill/config`'s `web_url`**, the
+  server's `WEB_URL`. A loopback `web_url` (the self-host default) becomes
+  the API's host with the website's port (`WebAddress.guess`); the user can
+  type another.
+- **Date Posted is the Jobs page's** (`frontend/.../jobs/filter-query.ts`
+  `DATE_POSTED_OPTIONS`; `backend/app/queries/jobs/filters.py`
+  `POSTED_WITHIN_DAYS`). The server keeps every list to the last two weeks
+  (`RECENT_DAYS`); the chips pass `?posted_within=` to `matches`. Keep
+  `core/DatePosted.kt` in step when the Jobs page's choices change.
 - The app's colors are the web app's (`frontend/src/shared-ui/tokens.css`):
   `ui/Theme.kt`'s `Brand`.
 
@@ -60,7 +87,12 @@ the run's artifact.
 
 - Company logos aren't drawn (a letter stands in); drawing `logo_url` needs
   an image loader and a decision on fetching third-party images.
-- No filters on the deck yet (location, visa, role): `matches` takes the
-  Jobs page's filters as query parameters when they are wanted.
+- The deck has Date Posted only; the Jobs page's other filters (location,
+  visa, role) are query parameters `matches` already takes.
+- The HireLoop tab can't sign in with Google (Google refuses web views).
+  Handing the app's session to the website would need the API to accept the
+  app's sessions at `/apply-app/web-view-code`, a change to D28's rule.
+- Files the website saves are written by MediaStore on Android 10 and up,
+  and to the app's own Downloads folder on 8 and 9.
 - No release signing or store listing; CI builds a debug APK only.
 - `app/` has no instrumented or UI tests.

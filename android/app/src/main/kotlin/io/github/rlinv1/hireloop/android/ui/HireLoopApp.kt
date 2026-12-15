@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,20 +39,29 @@ fun HireLoopApp(model: AppViewModel) {
 
 @Composable
 private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
+    // HireLoop (the whole website), Swipe, Statistics.
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // One in-app view for as long as this screen lives, so a tab change keeps its page.
+    val web = remember { WebHolder() }
     Scaffold(
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                    label = { Text("HireLoop") },
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
                     icon = { Icon(Icons.Filled.Favorite, contentDescription = null) },
                     label = { Text("Swipe") },
                 )
                 NavigationBarItem(
-                    selected = tab == 1,
+                    selected = tab == 2,
                     onClick = {
-                        tab = 1
+                        tab = 2
                         model.refreshStats()
                     },
                     icon = { Icon(Icons.Filled.Info, contentDescription = null) },
@@ -61,10 +72,10 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     ) { padding ->
         Box(Modifier.padding(padding)) {
             val deck = model.deck
-            if (tab == 0 && deck != null) {
-                SwipeScreen(model, deck)
-            } else {
-                StatsScreen(model, screen.account)
+            when {
+                tab == 0 -> WebScreen(model, web)
+                tab == 1 && deck != null -> SwipeScreen(model, deck)
+                else -> StatsScreen(model, screen.account)
             }
         }
     }

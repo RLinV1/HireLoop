@@ -15,3 +15,10 @@
 
 - [x] 3.1 `android/CLAUDE.md`, `android/README.md`, root `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `docs/ci.md`
 - [x] 3.2 Session note in `docs/sessions/`
+
+## 4. The whole web app, and the job date window
+
+- [x] 4.1 HireLoop tab: the website in an in-app view, kept to its origin, with file picking and downloads
+- [x] 4.2 `WebAddress`: the website from `web_url`, a loopback default read as the API's host, and the same-site check, with tests
+- [x] 4.3 Merge `main`'s two-week job window; Date Posted chips on the deck (`DatePosted`, `?posted_within=`), with tests
+- [x] 4.4 `android/README.md`, `android/CLAUDE.md`, the session note

@@ -136,4 +136,26 @@ class SwipeDeckTest {
         deck.load()
         assertTrue(deck.state.value.message!!.startsWith("Add your experience"))
     }
+
+    @Test
+    fun restartDealsANewDeckFromTheTop() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d"))
+        val deck = SwipeDeck(source, refillBelow = 1)
+        deck.load()
+        deck.swipe(Swipe.LEFT)
+        assertEquals(listOf("b", "c"), deck.state.value.cards.map { it.id })
+        deck.restart()
+        // b and c were shown, not swiped: a new deck deals them again; a stays skipped.
+        assertEquals(listOf("b", "c", "d"), deck.state.value.cards.map { it.id })
+    }
+}
+
+class DatePostedTest {
+    @Test
+    fun onlyTheJobsPagesChoicesAreKept() {
+        assertEquals(listOf(1, 3, 7, 14), DatePosted.OPTIONS.map { it.first })
+        assertEquals(7, DatePosted.valid(7))
+        assertNull(DatePosted.valid(30))
+        assertNull(DatePosted.valid(null))
+    }
 }

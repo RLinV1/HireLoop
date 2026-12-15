@@ -19,8 +19,9 @@ interface DeckSource {
     suspend fun unpass(jobId: String)
 }
 
-fun HireLoopApi.deckSource(applicantId: String, size: Int = 20) = object : DeckSource {
-    override suspend fun matches() = this@deckSource.matches(applicantId, size)
+/** [postedWithin] is read at each refill, so a new Date Posted choice applies from the next [SwipeDeck.restart]. */
+fun HireLoopApi.deckSource(applicantId: String, size: Int = 20, postedWithin: () -> Int? = { null }) = object : DeckSource {
+    override suspend fun matches() = this@deckSource.matches(applicantId, size, postedWithin())
     override suspend fun queue(jobId: String) = this@deckSource.queue(applicantId, jobId)
     override suspend fun dequeue(jobId: String) = this@deckSource.dequeue(applicantId, jobId)
     override suspend fun pass(jobId: String) = this@deckSource.pass(applicantId, jobId)
@@ -57,6 +58,18 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
     private val lock = Mutex()
 
     suspend fun load() = refill(force = true)
+
+    /**
+     * Deals a new deck, as after a new Date Posted choice: the cards shown
+     * and not swiped go, and may come back if they still match.
+     */
+    suspend fun restart() {
+        lock.withLock {
+            seen.clear()
+            _state.update { it.copy(cards = emptyList(), exhausted = false) }
+        }
+        refill(force = true)
+    }
 
     suspend fun swipe(direction: Swipe) {
         val card = _state.value.cards.firstOrNull() ?: return

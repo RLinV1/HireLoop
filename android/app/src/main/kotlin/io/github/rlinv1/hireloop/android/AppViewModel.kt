@@ -1,15 +1,19 @@
 package io.github.rlinv1.hireloop.android
 
 import android.app.Application
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
+import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
 import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
+import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.deckSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +49,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var deck: SwipeDeck? = null
         private set
 
+    private val _webAddress = MutableStateFlow(settings.webAddress)
+    /** The website the HireLoop tab shows, or null until the API names one or the user types it. */
+    val webAddress: StateFlow<String?> = _webAddress.asStateFlow()
+
+    private val _postedWithin = MutableStateFlow(DatePosted.valid(settings.postedWithin))
+    /** The swipe deck's Date Posted choice, as the Jobs page's. */
+    val postedWithin: StateFlow<Int?> = _postedWithin.asStateFlow()
+
     val savedAddress: String get() = settings.serverAddress.orEmpty()
 
     init {
@@ -69,6 +81,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val client = HireLoopApi(parsed, sessions)
                 client.signIn(email, password)
+                if (settings.serverAddress != parsed) {
+                    settings.webAddress = null
+                    _webAddress.value = null
+                }
                 settings.serverAddress = parsed
                 api = client
                 openAccount()
@@ -89,8 +105,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _signIn.value = SignInState(error = "Sign in with an applicant account.")
                 return
             }
-            deck = SwipeDeck(client.deckSource(account.id))
+            deck = SwipeDeck(client.deckSource(account.id, postedWithin = { _postedWithin.value }))
             _screen.value = Screen.SignedIn(account)
+            if (_webAddress.value == null) findWebAddress(client)
             deck?.load()
             refreshStats()
         } catch (e: ApiException) {
@@ -103,6 +120,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: IOException) {
             offline("Couldn't reach your HireLoop server.")
         }
+    }
+
+    /** The website from the API's /autofill/config, unless the user typed one. */
+    private suspend fun findWebAddress(client: HireLoopApi) {
+        val server = settings.serverAddress ?: return
+        try {
+            val guess = WebAddress.guess(client.config().webUrl, server) ?: return
+            settings.webAddress = guess
+            _webAddress.value = guess
+        } catch (_: IOException) {
+            // The HireLoop tab asks for the address.
+        }
+    }
+
+    /** The address the user typed for the website; a sentence when it isn't one. */
+    fun setWebAddress(input: String): String? = try {
+        val parsed = WebAddress.parse(input)
+        settings.webAddress = parsed
+        _webAddress.value = parsed
+        null
+    } catch (e: ServerAddress.Invalid) {
+        e.message
+    }
+
+    /** A new Date Posted choice deals a new deck. */
+    fun setPostedWithin(days: Int?) {
+        val valid = DatePosted.valid(days)
+        if (valid == _postedWithin.value) return
+        settings.postedWithin = valid
+        _postedWithin.value = valid
+        val d = deck ?: return
+        viewModelScope.launch { d.restart() }
     }
 
     private fun offline(why: String?) {
@@ -151,6 +200,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val client = api
         viewModelScope.launch {
             client?.signOut()
+            // The HireLoop tab's website session goes too.
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            WebStorage.getInstance().deleteAllData()
             api = null
             deck = null
             _stats.value = StatsState()

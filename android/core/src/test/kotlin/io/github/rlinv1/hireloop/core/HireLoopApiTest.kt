@@ -77,6 +77,17 @@ class HireLoopApiTest {
     }
 
     @Test
+    fun datePostedNarrowsTheMatches() = runTest {
+        server.enqueue(json("[]"))
+        server.enqueue(json("[]"))
+        val api = api(signedIn())
+        api.matches(applicant, size = 5, postedWithin = 3)
+        assertEquals("/applicants/$applicant/auto-apply/matches?size=5&posted_within=3", server.takeRequest().path)
+        api.matches(applicant, size = 5)
+        assertEquals("/applicants/$applicant/auto-apply/matches?size=5", server.takeRequest().path)
+    }
+
+    @Test
     fun aRightSwipeQueuesAndALeftSwipePasses() = runTest {
         server.enqueue(json("""{"job_id":"$job","stage":"queued"}"""))
         server.enqueue(json("""{"job_id":"$job","stage":"skipped"}"""))

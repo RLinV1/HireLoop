@@ -75,10 +75,12 @@ Python tooling.
   never presses Submit or Create Account (a real person always does;
   `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.
-- `android/`: the Android companion app (Kotlin, Jetpack Compose). Swipe
-  right on a match to queue it for auto apply, left to skip it, and see
-  statistics on the applications. It never fills or submits an application:
-  the extension fills the queue and a real person submits. `android/CLAUDE.md`.
+- `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
+  is the website itself in an in-app view, so every web page is on the
+  phone. Its own screens: swipe right on a match to queue it for auto apply,
+  left to skip it, and statistics on the applications. It never fills or
+  submits an application: the extension fills the queue and a real person
+  submits. `android/CLAUDE.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that

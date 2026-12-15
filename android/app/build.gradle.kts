@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.rlinv1.hireloop"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -56,6 +56,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     // The session's tokens are kept encrypted with a key in the Android Keystore.
     implementation("androidx.security:security-crypto:1.0.0")
+    // The HireLoop tab's in-app view: saving files the website makes, on its own origin only.
+    implementation("androidx.webkit:webkit:1.13.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.compose.ui:ui-tooling-preview")
 }

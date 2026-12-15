@@ -62,3 +62,27 @@ The app SHALL accept an `https://` address anywhere and an `http://` address onl
 
 - **WHEN** the applicant enters `http://api.example.com`
 - **THEN** the app refuses it and asks for `https://`
+
+### Requirement: The HireLoop tab shows the whole website
+
+The app SHALL show the HireLoop website, every page of the web app, in an in-app view. The view SHALL only show pages of the website's own origin and SHALL open any other link in the phone's browser. The website's address SHALL come from the API's `web_url`, read as the API's host when `web_url` names the server's own machine, and the user SHALL be able to type another.
+
+#### Scenario: A link to an employer's form
+
+- **WHEN** the applicant taps a link to a page on another site
+- **THEN** the page opens in the phone's browser, not in the app
+
+#### Scenario: A self-hosted default website address
+
+- **WHEN** the API at `http://192.168.1.20:8000` names `http://localhost:3000` as its website
+- **THEN** the HireLoop tab opens `http://192.168.1.20:3000`
+
+### Requirement: The swipe deck keeps to the Jobs page's dates
+
+The deck SHALL deal only jobs the Jobs page lists (posted in the last two weeks) and SHALL offer the Jobs page's Date Posted choices: Past 24 Hours, Past 3 Days, Past Week and Past 2 Weeks. A new choice SHALL deal a new deck.
+
+#### Scenario: Past 3 Days
+
+- **WHEN** the applicant picks Past 3 Days
+- **THEN** the deck shows only matches posted in the last 3 days
+

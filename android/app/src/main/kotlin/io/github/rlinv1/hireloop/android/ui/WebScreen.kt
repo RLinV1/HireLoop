@@ -1,0 +1,371 @@
+package io.github.rlinv1.hireloop.android.ui
+
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.net.http.SslError
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Base64
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import io.github.rlinv1.hireloop.android.AppViewModel
+import io.github.rlinv1.hireloop.core.WebAddress
+import org.json.JSONObject
+import java.net.URI
+
+/**
+ * The HireLoop tab: the whole HireLoop website, the same pages as in a
+ * browser, in an in-app view. The view keeps to the website's own address;
+ * any other link (an employer's application form, a sign-in with Google,
+ * a Storage download) opens in the phone's browser. The website keeps its
+ * own sign-in, in this view's cookies, apart from the app's session.
+ *
+ * One view lives as long as the signed-in screen ([WebHolder]), so moving to
+ * Swipe and back keeps the page where it was.
+ */
+class WebHolder {
+    var view: WebView? = null
+    /** The website the view was last pointed at. */
+    var loadedFor: String? = null
+    var canGoBack by mutableStateOf(false)
+    var progress by mutableIntStateOf(100)
+    /** Why the page didn't open, for the user. */
+    var failed by mutableStateOf<String?>(null)
+    /** The website's file picker waiting on the phone's. */
+    var filePick: ValueCallback<Array<Uri>>? = null
+    /** The file-saving script, for the website's origin of the moment. */
+    var saveScript: ScriptHandler? = null
+}
+
+@Composable
+fun WebScreen(model: AppViewModel, holder: WebHolder) {
+    val address by model.webAddress.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        holder.filePick?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        holder.filePick = null
+    }
+
+    val web = address
+    if (web == null) {
+        AddressForm(model, null, "Enter your HireLoop website's address to open it here.")
+        return
+    }
+    holder.failed?.let { why ->
+        AddressForm(model, web, why) {
+            holder.failed = null
+            holder.loadedFor = null
+        }
+        return
+    }
+
+    BackHandler(enabled = holder.canGoBack) { holder.view?.goBack() }
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                val view = holder.view ?: newWebView(ctx).also { holder.view = it }
+                (view.parent as? ViewGroup)?.removeView(view)
+                view
+            },
+            update = { view ->
+                view.webViewClient = SiteClient(web, holder, context)
+                view.webChromeClient = Chrome(holder) { intent ->
+                    try {
+                        picker.launch(intent)
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    }
+                }
+                view.setDownloadListener { url, userAgent, disposition, mime, _ ->
+                    download(context, web, url, userAgent, disposition, mime)
+                }
+                if (holder.loadedFor != web) {
+                    holder.loadedFor = web
+                    allowFiles(view, holder, web, context)
+                    view.loadUrl("$web/home")
+                }
+            },
+        )
+        if (holder.progress < 100) {
+            LinearProgressIndicator(
+                progress = { holder.progress / 100f },
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddressForm(model: AppViewModel, current: String?, why: String, onRetry: (() -> Unit)? = null) {
+    var typed by remember(current) { mutableStateOf(current.orEmpty()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text("HireLoop website", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(why)
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it; error = null },
+            label = { Text("Website address") },
+            placeholder = { Text("http://192.168.1.20:3000") },
+            singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = {
+                error = model.setWebAddress(typed)
+                if (error == null) onRetry?.invoke()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (onRetry != null) "Try again" else "Open") }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun newWebView(context: Context): WebView = WebView(context).apply {
+    settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
+        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        // A link that opens a new tab loads here, and leaves for the browser if it isn't the website.
+        setSupportMultipleWindows(false)
+        javaScriptCanOpenWindowsAutomatically = false
+    }
+    CookieManager.getInstance().setAcceptCookie(true)
+    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+}
+
+private class SiteClient(val web: String, val holder: WebHolder, val context: Context) : WebViewClient() {
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        val url = request.url
+        if (WebAddress.sameSite(url.toString(), web)) return false
+        if (url.scheme in setOf("http", "https", "mailto", "tel")) openOutside(context, url)
+        return true
+    }
+
+    override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+        holder.failed = null
+    }
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+        holder.canGoBack = view.canGoBack()
+    }
+
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+        if (request.isForMainFrame) {
+            holder.failed = "Couldn't open $web (${error.description}). Check that the website is running and that your phone is on the same network, or fix the address."
+        }
+    }
+
+    @SuppressLint("WebViewClientOnReceivedSslError")
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.cancel()
+        holder.failed = "$web has a certificate this phone doesn't trust, so it wasn't opened."
+    }
+}
+
+private class Chrome(val holder: WebHolder, val pick: (Intent) -> Boolean) : WebChromeClient() {
+    override fun onProgressChanged(view: WebView, newProgress: Int) {
+        holder.progress = newProgress
+    }
+
+    override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+        holder.filePick?.onReceiveValue(null)
+        holder.filePick = callback
+        if (!pick(params.createIntent())) {
+            holder.filePick = null
+            callback.onReceiveValue(null)
+        }
+        return true
+    }
+}
+
+private fun openOutside(context: Context, uri: Uri) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No app on this phone opens that link.", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** scheme://host[:port], the form an origin rule takes. */
+private fun origin(web: String): String {
+    val u = URI(web)
+    val port = if (u.port == -1) "" else ":${u.port}"
+    return "${u.scheme}://${u.host}$port"
+}
+
+/**
+ * The website saves a file it made (a resume PDF, a cover letter) through a
+ * `blob:` link with a file name, which a phone's downloads can't fetch.
+ * On the website's own origin only, a script hands such a file to the app,
+ * which saves it in Downloads.
+ */
+private const val SAVE_BLOBS = """
+(() => {
+  if (!window.HireLoopFiles || window.__hireloopFiles) return;
+  window.__hireloopFiles = true;
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download && this.href && this.href.startsWith('blob:')) {
+      const name = this.download;
+      fetch(this.href)
+        .then((r) => r.blob())
+        .then((b) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }))
+        .then((d) => HireLoopFiles.postMessage(JSON.stringify({ name, type: d.slice(5, d.indexOf(';')), data: d.slice(d.indexOf(',') + 1) })))
+        .catch(() => HireLoopFiles.postMessage(JSON.stringify({ error: true })));
+      return;
+    }
+    return click.call(this);
+  };
+})();
+"""
+
+private const val MAX_FILE_BYTES = 25 * 1024 * 1024
+
+private fun allowFiles(view: WebView, holder: WebHolder, web: String, context: Context) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+        !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+    ) {
+        return
+    }
+    val rules = setOf(origin(web))
+    WebViewCompat.removeWebMessageListener(view, "HireLoopFiles")
+    WebViewCompat.addWebMessageListener(view, "HireLoopFiles", rules) { _, message, _, isMainFrame, _ ->
+        if (!isMainFrame) return@addWebMessageListener
+        val text = message.data ?: return@addWebMessageListener
+        if (text.length > MAX_FILE_BYTES * 4 / 3 + 1024) {
+            toast(context, "That file is too big to save here.")
+            return@addWebMessageListener
+        }
+        Thread { saveFile(context.applicationContext, text) }.start()
+    }
+    holder.saveScript?.remove()
+    holder.saveScript = WebViewCompat.addDocumentStartJavaScript(view, SAVE_BLOBS, rules)
+}
+
+private fun saveFile(context: Context, text: String) {
+    try {
+        val msg = JSONObject(text)
+        if (msg.optBoolean("error")) {
+            toast(context, "Couldn't save that file. Try again.")
+            return
+        }
+        val bytes = Base64.decode(msg.getString("data"), Base64.DEFAULT)
+        val type = msg.optString("type").ifBlank { "application/octet-stream" }
+        val name = safeName(msg.optString("name"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, type)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("no Downloads")
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            toast(context, "Saved $name to Downloads.")
+        } else {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw IllegalStateException("no storage")
+            java.io.File(dir, name).writeBytes(bytes)
+            toast(context, "Saved $name in HireLoop's own Downloads folder.")
+        }
+    } catch (_: Exception) {
+        toast(context, "Couldn't save that file. Try again.")
+    }
+}
+
+private fun safeName(name: String): String =
+    name.replace(Regex("[^A-Za-z0-9._ ()-]"), "_").trim('.', ' ').take(120).ifBlank { "HireLoop file" }
+
+/** A plain link to a file on the website: the phone's downloads fetch it with the website's cookies. */
+private fun download(context: Context, web: String, url: String, userAgent: String?, disposition: String?, mime: String?) {
+    if (url.startsWith("blob:")) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            toast(context, "This phone's web view can't save that file. Update Android System WebView, or download it from a computer.")
+        }
+        return
+    }
+    if (!WebAddress.sameSite(url, web)) {
+        openOutside(context, Uri.parse(url))
+        return
+    }
+    val name = safeName(URLUtil.guessFileName(url, disposition, mime))
+    try {
+        val request = DownloadManager.Request(Uri.parse(url)).apply {
+            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+            userAgent?.let { addRequestHeader("User-Agent", it) }
+            mime?.let { setMimeType(it) }
+            setTitle(name)
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            } else {
+                setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
+            }
+        }
+        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        toast(context, "Downloading $name.")
+    } catch (_: Exception) {
+        toast(context, "Couldn't download that file.")
+    }
+}
+
+private fun toast(context: Context, text: String) {
+    Handler(Looper.getMainLooper()).post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+}

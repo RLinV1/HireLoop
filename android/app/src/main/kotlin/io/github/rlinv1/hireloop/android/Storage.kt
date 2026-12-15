@@ -46,4 +46,14 @@ class Settings(context: Context) {
     var serverAddress: String?
         get() = prefs.getString("server", null)
         set(value) = prefs.edit().putString("server", value).apply()
+
+    /** The website the HireLoop tab shows: the API's guess, or what the user typed. */
+    var webAddress: String?
+        get() = prefs.getString("web", null)
+        set(value) = prefs.edit().apply { if (value == null) remove("web") else putString("web", value) }.apply()
+
+    /** The swipe deck's Date Posted choice in days, or null for the whole two weeks. */
+    var postedWithin: Int?
+        get() = prefs.getInt("posted_within", 0).takeIf { it > 0 }
+        set(value) = prefs.edit().putInt("posted_within", value ?: 0).apply()
 }

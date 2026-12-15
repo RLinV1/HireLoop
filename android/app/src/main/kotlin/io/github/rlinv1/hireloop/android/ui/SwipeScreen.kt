@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
+import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.JobCard
 import io.github.rlinv1.hireloop.core.JobFormat
 import io.github.rlinv1.hireloop.core.Swipe
@@ -71,6 +74,7 @@ import kotlin.math.abs
 @Composable
 fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     val state by deck.state.collectAsStateWithLifecycle()
+    val postedWithin by model.postedWithin.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // A button press flings the top card the same way a drag does.
     var fling by remember { mutableStateOf<Swipe?>(null) }
@@ -90,6 +94,19 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                         "${state.queuedCount} queued",
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            // The Jobs page's Date Posted: none picked is the whole two weeks the server lists.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DatePosted.OPTIONS.forEach { (days, label) ->
+                    FilterChip(
+                        selected = postedWithin == days,
+                        onClick = { model.setPostedWithin(if (postedWithin == days) null else days) },
+                        label = { Text(label) },
                     )
                 }
             }

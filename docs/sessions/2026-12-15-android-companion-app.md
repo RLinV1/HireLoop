@@ -14,6 +14,12 @@
   the matches (which leave out every job with an application) drop it. No
   migration.
 - `.github/workflows/android.yml`: core tests and a debug APK artifact.
+- Then Raymond asked that the app "should have the same thing as the
+  regular app": its first tab, HireLoop, is the website itself in an in-app
+  view (`ui/WebScreen.kt`), so every web app page is there and new ones
+  arrive with no app change. And, after PR #138, "Match them in Android":
+  `main` is merged in, so the deck keeps to the two-week window, and it has
+  the Jobs page's Date Posted chips (`core/DatePosted.kt`).
 
 ## Decisions
 
@@ -34,10 +40,21 @@
   `dl.google.com` (no Android SDK, no Google Maven). `core`'s tests ran
   here; `app/` is only compiled in CI.
 
+- The whole web app is the website in a WebView, not a native copy of
+  each screen: about 25 seeker pages (the resume editor among them) would
+  each need rebuilding and keeping in step, and the website already has a
+  phone layout. The website keeps its own sign-in; the `/app-session`
+  hand-over isn't used because the API gives web-view codes only to the
+  desktop app's sessions (D28).
+- A file the website builds as a `blob:` download reaches the phone's
+  Downloads through an androidx.webkit message listener limited to the
+  website's origin, never `addJavascriptInterface`.
+
 ## Left
 
 - Not tried on a real phone or against a running stack yet.
-- No filters on the deck, no company logos, no release signing.
+- The HireLoop tab can't sign in with Google; a password works.
+- No deck filters beyond Date Posted, no company logos, no release signing.
 
 ## Pick up
 

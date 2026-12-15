@@ -1,7 +1,13 @@
 # HireLoop for Android
 
-A companion to HireLoop's web app and Chrome extension, for your phone.
+HireLoop on your phone: the whole web app, plus swiping on matches and
+statistics. The Chrome extension still does the applying.
 
+- **HireLoop**: the HireLoop website itself, every page the web app has
+  (Home, Jobs, Applications, Auto Apply, Resumes, Cover Letters, Profile,
+  Settings and the rest), in its phone layout. Links that leave HireLoop (an
+  employer's application form, for instance) open in your phone's browser.
+  Files the website makes, like a resume PDF, are saved to Downloads.
 - **Swipe**: your best matches from the Jobs page, one card at a time, best
   first. Swipe right (or press the check) to add the job to your auto-apply
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
@@ -15,7 +21,10 @@ HireLoop extension on your computer (Auto Apply in the web app, or the side
 panel), and you review and submit each one there.
 
 Only jobs that auto apply can fill are dealt (the same matches the web app's
-Auto Apply batch uses), and only ones with no application yet.
+Auto Apply batch uses), only ones with no application yet, and, as on the
+Jobs page, only ones posted in the last two weeks. The **Date Posted** chips
+over the deck (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow
+it the way the Jobs page's filter does.
 
 ## Install it
 
@@ -47,6 +56,14 @@ Android 8.0 (API 26) or newer.
 The phone must reach the API: on the same Wi-Fi as a home server, or over
 `https://` for a server on the internet.
 
+The **HireLoop** tab opens the website your server names (its `WEB_URL`). A
+self-hosted stack's default is `http://localhost:3000`, which a phone can't
+reach, so the app uses your API's host with the website's port instead
+(`http://192.168.1.20:3000` for the example above). If the page doesn't
+open, the tab asks for the website's address. The website has its own
+sign-in: sign in there once with your email and password. Signing in with
+Google doesn't work inside an app, so use a password.
+
 Your session's tokens are kept encrypted on the phone (Android Keystore),
 and left out of backups. **Sign out** on the Statistics tab ends the session
-on the server too.
+on the server too, and signs the HireLoop tab out of the website.
