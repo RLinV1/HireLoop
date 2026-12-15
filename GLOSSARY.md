@@ -189,8 +189,9 @@ _Avoid_: origin, provenance
 **Possible connections**:
 People the user could reach out to about one job: those its posting names,
 and people searches (recruiters, the hiring team, people in the role, alumni
-of the user's schools) that the user opens in their own browser. HireLoop
-never reads those pages and never sends a message (`docs/connections.md`).
+of the user's schools) that the user opens in their own browser. They show
+in the web app once the user has applied. HireLoop never reads those pages
+and never sends a message (`docs/connections.md`).
 _Avoid_: contacts (for the searches), referrals, network scraping
 
 ## Tracking

@@ -77,7 +77,7 @@ Sign-in lands here. It is a bento of tiles under the top bar.
 ### Application page (`/applications/[jobId]`)
 
 - Its job half is the job page itself. Tabs sit beside Back, for every stage. Back names the page that opened it.
-- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. Apply By saves on a pick and says so in a toast with Undo.
+- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **Possible Connections** show here once the user has applied. Apply By saves on a pick and says so in a toast with Undo.
 - Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and feed the Calendar.
 - Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume.
 

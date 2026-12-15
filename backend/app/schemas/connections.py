@@ -44,19 +44,6 @@ class Connections(BaseModel):
     web_search: bool = False
 
 
-class PageConnectionsRequest(BaseModel):
-    """POST /autofill/connections: the job page the applicant has open. Its
-    saved posting is used when the address matches one; else the page's own
-    company, title and text. The page's text is data, never instructions."""
-
-    model_config = ConfigDict(str_strip_whitespace=True)
-
-    page_url: str = Field(default="", max_length=2000)
-    company: Line | None = None
-    title: Line | None = None
-    posting: str = Field(default="", max_length=60_000)
-
-
 class NoteRequest(BaseModel):
     """POST /connections/note: a short first message to one possible
     connection, which the applicant edits and sends themselves. The job is a

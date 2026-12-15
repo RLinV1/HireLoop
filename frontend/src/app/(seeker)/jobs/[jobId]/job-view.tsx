@@ -121,21 +121,24 @@ export async function loadJobView(
     fromList?: FromList;
   } = {},
 ) {
+  const appliedRead = application
+    ? application.then((known) => known && { appliedAt: known.appliedAt })
+    : fromList
+      ? isApplicant().then((applicant) => (applicant ? { appliedAt: null } : null))
+      : getApplied(jobId);
   const [{ job, error }, resumes, sent, applied, stage, requirements, company, match, connections] =
     await Promise.all([
       getJobListing(jobId),
       fromList ? NO_RESUMES : listBuiltResumes(),
       listSentResumes(),
-      application
-        ? application.then((known) => known && { appliedAt: known.appliedAt })
-        : fromList
-          ? isApplicant().then((applicant) => (applicant ? { appliedAt: null } : null))
-          : getApplied(jobId),
+      appliedRead,
       application ? application.then((known) => known?.stage ?? null) : getApplicationStage(jobId),
       descriptionOnly ? NO_REQUIREMENTS : getRequirements(jobId),
       descriptionOnly ? NO_COMPANY : getCompany(jobId),
       fromList ? fromList.match : getJobMatch(jobId),
-      descriptionOnly ? NO_CONNECTIONS : getConnections(jobId),
+      descriptionOnly
+        ? NO_CONNECTIONS
+        : appliedRead.then((read) => (read?.appliedAt != null ? getConnections(jobId) : null)),
     ]);
   // The sent resumes linked to this posting, newest first, so the first is
   // the last one sent.
