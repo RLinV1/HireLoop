@@ -10,11 +10,22 @@ export const metadata: Metadata = {
 
 /**
  * Shown after signup. The user must click the confirm link in their email
- * before they can sign in. No resend button for now — Supabase sends the
- * email on signup automatically, and a resend needs the email address
- * carried from the previous step, which this static page does not have.
+ * before they can sign in, unless the stack sends none (?sent=0). No resend
+ * button for now — Supabase sends the email on signup automatically, and a
+ * resend needs the email address carried from the previous step, which this
+ * page does not have.
  */
-export default function CheckEmailPage() {
+export default async function CheckEmailPage({ searchParams }: PageProps<"/signup/check-email">) {
+  const { sent } = await searchParams;
+  if (sent === "0") {
+    return (
+      <AuthCard
+        title="You Can Sign In Now"
+        subtitle="This HireLoop doesn't send confirmation emails, so there is nothing to click. Sign in with your email and password."
+        footer={<TextLink href="/login">Sign In</TextLink>}
+      />
+    );
+  }
   return (
     <AuthCard
       title="Check Your Inbox"

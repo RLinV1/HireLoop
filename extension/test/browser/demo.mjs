@@ -197,6 +197,7 @@ await step("sign up and sign in", () => offCamera(async () => {
   await page.fill("#last-name", USER.last);
   await page.fill("#email", USER.email);
   await page.fill("#password", USER.password);
+  await page.fill("#confirm-password", USER.password);
   await page.click("button:has-text('Create Account')");
   await page.waitForTimeout(1500);
   let msg;
