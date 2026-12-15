@@ -2,7 +2,6 @@ import {
   ArchiveIcon as Archive,
   ArrowBendUpLeftIcon,
   CalendarPlusIcon as CalendarPlus,
-  KanbanIcon,
   RadioButtonIcon,
 } from "@phosphor-icons/react/ssr";
 
@@ -18,12 +17,6 @@ type IconProps = { className?: string };
  * Its glyphs are the app's shared ones (components/views.tsx) since
  * 2026-11-11: this file drew a table for Table View and rows for Card View.
  * ---------------------------------------------------------------------- */
-
-/** The archived board (./board.tsx). It joins components/views.tsx as
- *  Board View if the board returns. */
-export function BoardIcon({ className }: IconProps) {
-  return <KanbanIcon aria-hidden className={className} />;
-}
 
 /* List controls (KAN-282) ------------------------------------------------ */
 

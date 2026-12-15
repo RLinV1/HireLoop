@@ -56,7 +56,7 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 - **Every write asks first or offers Undo.** A one-click write acts at once and offers Undo in a toast. A write that Undo cannot reverse asks first, with `ConfirmButtons` or a dialog.
 - **No inert or orphan UI.** A control that does nothing reads as broken. Show it disabled with a Coming Soon badge or remove it.
 - **Every page table picks the same way:** `PickBox` in the first cell, Select All in the heading, `SelectionBar` over the filter row. Rows fill with `rowFill`, frozen cells with `frozenFill` (`components/fill-page.ts`). A frozen column's edge is a 1px `after:` line inside the sticky cell, never an outside `box-shadow`.
-- **One name and one glyph per view** (`components/views.tsx`): List, Grid, Cards, Split mean the same thing everywhere.
+- **One name and one glyph per view** (`components/views.tsx`): List, Grid, Cards, Split, Board mean the same thing everywhere.
 - **A tour points; it never blocks.** The coach mark dims all but the lit control and every control still works (`editor-walkthrough.md`).
 
 ### Tokens

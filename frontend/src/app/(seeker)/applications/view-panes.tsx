@@ -6,7 +6,7 @@ import type { View } from "./query";
 import { useApplicationsQuery } from "./view-switcher";
 
 /**
- * The results, in whichever layout the URL names. The page renders both
+ * The results, in whichever layout the URL names. The page renders all three
  * on the server (they are server components, and each builds its links for
  * its own layout, so none goes stale), and this picks one in the browser:
  * the layout switch moves the URL in place, and the new layout draws in the
