@@ -1,0 +1,158 @@
+package io.github.rlinv1.hireloop.core
+
+import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Before
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class HireLoopApiTest {
+    private lateinit var server: MockWebServer
+    private val applicant = "0b8e8f3c-6a0e-4f43-9d55-6c1d7b0d9a11"
+    private val job = "5a1d2c3e-0000-4000-8000-000000000001"
+
+    @Before
+    fun start() {
+        server = MockWebServer()
+        server.start()
+    }
+
+    @After
+    fun stop() = server.shutdown()
+
+    private fun json(body: String, code: Int = 200) =
+        MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
+
+    private fun api(store: SessionStore, now: Long = 1_000) =
+        HireLoopApi(server.url("/").toString(), store, now = { now })
+
+    private fun signedIn(expiresAt: Long = 10_000) =
+        MemorySessionStore(Session("old-access", "old-refresh", expiresAt, "sam@example.com"))
+
+    @Test
+    fun signInChecksTheAddressThenKeepsTheTokens() = runTest {
+        server.enqueue(json("""{"service":"workit-autofill","version":1,"web_url":"http://localhost:3000"}"""))
+        server.enqueue(json("""{"access_token":"a","refresh_token":"r","expires_at":5000,"email":"sam@example.com"}"""))
+        val store = MemorySessionStore()
+        api(store).signIn(" sam@example.com ", "pw")
+        assertEquals("/autofill/config", server.takeRequest().path)
+        val signIn = server.takeRequest()
+        assertEquals("/autofill/session", signIn.path)
+        assertEquals("""{"email":"sam@example.com","password":"pw"}""", signIn.body.readUtf8())
+        assertEquals("a", store.load()?.accessToken)
+    }
+
+    @Test
+    fun signInRefusesAnAddressThatIsNotHireLoop() = runTest {
+        server.enqueue(json("""{"hello":"world"}"""))
+        val store = MemorySessionStore()
+        assertFailsWith<ApiException> { api(store).signIn("sam@example.com", "pw") }
+        assertNull(store.load())
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun aWrongPasswordSaysTheServersSentence() = runTest {
+        server.enqueue(json("""{"service":"workit-autofill"}"""))
+        server.enqueue(json("""{"detail":"Wrong email or password."}""", 401))
+        val e = assertFailsWith<ApiException> { api(MemorySessionStore()).signIn("sam@example.com", "nope") }
+        assertEquals(401, e.status)
+        assertEquals("Wrong email or password.", e.message)
+    }
+
+    @Test
+    fun requestsCarryTheBearerToken() = runTest {
+        server.enqueue(json("""[{"id":"$job","title":"SWE Intern","company":"Acme","apply_url":"https://boards.greenhouse.io/acme/jobs/1","match":87,"highlights":[{"text":"Kotlin","met":true}],"extra":"ignored"}]"""))
+        val cards = api(signedIn()).matches(applicant, size = 5)
+        val req = server.takeRequest()
+        assertEquals("/applicants/$applicant/auto-apply/matches?size=5", req.path)
+        assertEquals("Bearer old-access", req.getHeader("Authorization"))
+        assertEquals(87, cards.single().match)
+        assertEquals("Kotlin", cards.single().highlights.single().text)
+    }
+
+    @Test
+    fun aRightSwipeQueuesAndALeftSwipePasses() = runTest {
+        server.enqueue(json("""{"job_id":"$job","stage":"queued"}"""))
+        server.enqueue(json("""{"job_id":"$job","stage":"skipped"}"""))
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse().setResponseCode(204))
+        val api = api(signedIn())
+        assertEquals("queued", api.queue(applicant, job).stage)
+        assertEquals("skipped", api.pass(applicant, job).stage)
+        api.dequeue(applicant, job)
+        api.unpass(applicant, job)
+        server.takeRequest().let {
+            assertEquals("POST /applicants/$applicant/applications", "${it.method} ${it.path}")
+            assertEquals("""{"job_id":"$job"}""", it.body.readUtf8())
+        }
+        assertEquals("POST /applicants/$applicant/applications/$job/pass", server.takeRequest().let { "${it.method} ${it.path}" })
+        assertEquals("DELETE /applicants/$applicant/applications/$job", server.takeRequest().let { "${it.method} ${it.path}" })
+        assertEquals("DELETE /applicants/$applicant/applications/$job/pass", server.takeRequest().let { "${it.method} ${it.path}" })
+    }
+
+    @Test
+    fun aRefusedTokenIsRefreshedOnceAndTheRequestRetried() = runTest {
+        server.enqueue(json("""{"detail":"expired"}""", 401))
+        server.enqueue(json("""{"access_token":"new-access","refresh_token":"new-refresh","expires_at":10000}"""))
+        server.enqueue(json("""{"id":"$applicant","email":"sam@example.com","full_name":"Sam","account_type":"applicant"}"""))
+        val store = signedIn()
+        val me = api(store).me()
+        assertEquals(applicant, me.id)
+        server.takeRequest()
+        val refresh = server.takeRequest()
+        assertEquals("/autofill/session/refresh", refresh.path)
+        assertEquals("""{"refresh_token":"old-refresh"}""", refresh.body.readUtf8())
+        assertEquals("Bearer new-access", server.takeRequest().getHeader("Authorization"))
+        assertEquals("new-refresh", store.load()?.refreshToken)
+        // The email the refresh didn't name is kept.
+        assertEquals("sam@example.com", store.load()?.email)
+    }
+
+    @Test
+    fun aTokenAboutToExpireIsRefreshedFirst() = runTest {
+        server.enqueue(json("""{"access_token":"new-access","refresh_token":"new-refresh","expires_at":99999}"""))
+        server.enqueue(json("[]"))
+        api(signedIn(expiresAt = 1_030), now = 1_000).applications(applicant)
+        assertEquals("/autofill/session/refresh", server.takeRequest().path)
+        assertEquals("Bearer new-access", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun aRefusedRefreshSignsOut() = runTest {
+        server.enqueue(json("""{"detail":"expired"}""", 401))
+        server.enqueue(json("""{"detail":"Signed out. Sign in again."}""", 401))
+        val store = signedIn()
+        val e = assertFailsWith<ApiException> { api(store).me() }
+        assertEquals(401, e.status)
+        assertNull(store.load())
+    }
+
+    @Test
+    fun aRedirectIsNeverFollowed() = runTest {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "https://evil.example.com/"))
+        val e = assertFailsWith<ApiException> { api(signedIn()).applications(applicant) }
+        assertEquals(302, e.status)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun validationErrorsSayTheFirstMessage() {
+        assertEquals("field required", HireLoopApi.detail("""{"detail":[{"msg":"field required","loc":["body"]}]}"""))
+        assertNull(HireLoopApi.detail("<html>"))
+    }
+
+    @Test
+    fun signOutForgetsTheSessionEvenWhenTheServerIsDown() = runTest {
+        server.enqueue(json("", 502))
+        val store = signedIn()
+        api(store).signOut()
+        assertNull(store.load())
+        assertTrue(server.takeRequest().path!!.endsWith("/autofill/session/logout"))
+    }
+}

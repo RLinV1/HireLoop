@@ -270,6 +270,49 @@ async def remove_queued(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.
     return removed is not None
 
 
+async def pass_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    """
+    The Android app's left swipe: saves this job posting as skipped while it
+    is listed (open) and the applicant has no application for it, or only a
+    saved one; answers whether it did. Any other stage keeps its row: a pass
+    never takes a job out of the queue or undoes an applied one. Skipped
+    keeps it out of the matches (no_application_by), so the next card is new.
+    """
+    stage_type = Job_Application.__table__.c.stage.type
+    listed = select(
+        literal(applicant_id, Uuid()),
+        Job_Post.id,
+        cast(literal(application_stage.skipped, stage_type), stage_type),
+        cast(null(), DateTime(timezone=True)),
+    ).where(Job_Post.id == job_id, LISTED)
+    passed = await db.scalar(
+        insert(Job_Application)
+        .from_select(["applicant_id", "job_id", "stage", "applied_at"], listed)
+        .on_conflict_do_update(
+            index_elements=["applicant_id", "job_id"],
+            set_={"stage": application_stage.skipped},
+            where=Job_Application.stage == application_stage.saved,
+        )
+        .returning(Job_Application.job_id)
+    )
+    return passed is not None
+
+
+async def remove_skipped(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    """Deletes this application if it is skipped (the Android app's Undo on a
+    left swipe); answers whether it did. The job can then be matched again."""
+    removed = await db.scalar(
+        delete(Job_Application)
+        .where(
+            Job_Application.applicant_id == applicant_id,
+            Job_Application.job_id == job_id,
+            Job_Application.stage == application_stage.skipped,
+        )
+        .returning(Job_Application.job_id)
+    )
+    return removed is not None
+
+
 async def set_stage(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, stage: application_stage
 ) -> None:

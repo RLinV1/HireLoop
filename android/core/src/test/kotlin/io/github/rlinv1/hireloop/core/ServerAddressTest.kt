@@ -1,0 +1,47 @@
+package io.github.rlinv1.hireloop.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ServerAddressTest {
+    @Test
+    fun httpsAnywhereAndNoTrailingSlash() {
+        assertEquals("https://api.example.com", ServerAddress.parse(" https://api.example.com/ "))
+        assertEquals("https://api.example.com/hireloop", ServerAddress.parse("https://api.example.com/hireloop/"))
+    }
+
+    @Test
+    fun aBareNameIsHttps() {
+        assertEquals("https://api.example.com", ServerAddress.parse("api.example.com"))
+    }
+
+    @Test
+    fun plainHttpOnlyOnThisDeviceOrAPrivateNetwork() {
+        assertEquals("http://192.168.1.20:8000", ServerAddress.parse("http://192.168.1.20:8000"))
+        assertEquals("http://10.0.2.2:8000", ServerAddress.parse("http://10.0.2.2:8000"))
+        assertEquals("http://localhost:8000", ServerAddress.parse("http://localhost:8000"))
+        assertEquals("http://nas.local:8000", ServerAddress.parse("http://nas.local:8000"))
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("http://api.example.com") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("http://8.8.8.8") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("http://172.32.0.1") }
+    }
+
+    @Test
+    fun noUserInfoQueryOrOtherScheme() {
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://me:pw@api.example.com") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://api.example.com/?next=x") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("ftp://api.example.com") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("") }
+    }
+
+    @Test
+    fun privateHosts() {
+        assertTrue(ServerAddress.isPrivate("172.16.0.5"))
+        assertTrue(ServerAddress.isPrivate("::1"))
+        assertFalse(ServerAddress.isPrivate("fd.example.com"))
+        assertFalse(ServerAddress.isPrivate("192.169.0.1"))
+    }
+}

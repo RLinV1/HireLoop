@@ -1,0 +1,51 @@
+name: Android app
+
+# The Android companion app (android/): core's unit tests on any JDK, then a
+# debug APK built with the runner's Android SDK, kept as this run's artifact
+# so it can be installed on a phone (android/README.md). The app talks only
+# to a HireLoop server its user types; nothing here reaches one.
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android (core tests, debug APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The runner image ships JDK 17 and the Android SDK; AGP 8.10 runs on 17.
+      - name: Use JDK 17
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Core tests and the debug APK
+        run: ./gradlew --no-daemon --console=plain :core:test :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hireloop-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error

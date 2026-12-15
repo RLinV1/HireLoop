@@ -46,6 +46,7 @@ What the app can still contact on the network:
 | `scout/` | Job assistant and LLM layer (Python package used by the API) |
 | `scraper/` | Job board scraper (Python package used by the API) |
 | `extension/` | Chrome extension (MV3) that fills applications for review |
+| `android/` | Android companion app: swipe on matches to fill the auto-apply queue, and statistics |
 | `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
 | `docs/` | Design notes; `docs/sessions/` has a log of each working session |
 

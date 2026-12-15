@@ -1,0 +1,139 @@
+package io.github.rlinv1.hireloop.core
+
+import kotlinx.coroutines.test.runTest
+import java.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private fun card(id: String) = JobCard(id = id, title = "Role $id", company = "Co $id")
+
+/** A server: the matches are every job with no application yet, best first. */
+private class FakeSource(jobs: List<String>) : DeckSource {
+    val stages = linkedMapOf<String, String?>().apply { jobs.forEach { put(it, null) } }
+    var fail: Exception? = null
+    var queueAnswer: String? = null
+    val calls = mutableListOf<String>()
+
+    private fun check() = fail?.let { throw it }
+
+    override suspend fun matches(): List<JobCard> {
+        check(); calls += "matches"
+        return stages.filterValues { it == null }.keys.take(3).map(::card)
+    }
+
+    override suspend fun queue(jobId: String): ApplicationStage {
+        check(); calls += "queue $jobId"
+        val stage = queueAnswer ?: Stages.QUEUED.also { stages[jobId] = it }
+        return ApplicationStage(jobId, stage)
+    }
+
+    override suspend fun dequeue(jobId: String) {
+        check(); calls += "dequeue $jobId"; stages[jobId] = null
+    }
+
+    override suspend fun pass(jobId: String): ApplicationStage {
+        check(); calls += "pass $jobId"; stages[jobId] = Stages.SKIPPED
+        return ApplicationStage(jobId, Stages.SKIPPED)
+    }
+
+    override suspend fun unpass(jobId: String) {
+        check(); calls += "unpass $jobId"; stages[jobId] = null
+    }
+}
+
+class SwipeDeckTest {
+    @Test
+    fun rightQueuesLeftSkipsAndTheDeckRefills() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d", "e"))
+        val deck = SwipeDeck(source, refillBelow = 3)
+        deck.load()
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+
+        deck.swipe(Swipe.RIGHT)
+        // Two left: below three, so the next match came in.
+        assertEquals(listOf("b", "c", "d"), deck.state.value.cards.map { it.id })
+        deck.swipe(Swipe.LEFT)
+        assertEquals(listOf("c", "d", "e"), deck.state.value.cards.map { it.id })
+        assertEquals(Stages.QUEUED, source.stages["a"])
+        assertEquals(Stages.SKIPPED, source.stages["b"])
+        assertEquals(1, deck.state.value.queuedCount)
+    }
+
+    @Test
+    fun undoTakesBackTheLastSwipe() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        deck.undo()
+        assertEquals("a", deck.state.value.cards.first().id)
+        assertNull(source.stages["a"])
+        assertEquals(0, deck.state.value.queuedCount)
+        assertNull(deck.state.value.undo)
+
+        deck.swipe(Swipe.LEFT)
+        deck.undo()
+        assertEquals("a", deck.state.value.cards.first().id)
+        assertTrue("unpass a" in source.calls)
+    }
+
+    @Test
+    fun anUnreachableServerPutsTheCardBack() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        source.fail = IOException("down")
+        deck.swipe(Swipe.RIGHT)
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+        assertTrue(deck.state.value.message!!.startsWith("Couldn't reach"))
+        assertNull(deck.state.value.undo)
+    }
+
+    @Test
+    fun aJobAutoApplyCantTakeLeavesWithTheServersReason() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        source.fail = ApiException(404, "That job isn't open any more.")
+        deck.swipe(Swipe.RIGHT)
+        assertEquals(listOf("b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals("That job isn't open any more.", deck.state.value.message)
+    }
+
+    @Test
+    fun aJobAlreadyAppliedToCantBeUndone() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        source.queueAnswer = Stages.APPLIED
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        assertNull(deck.state.value.undo)
+        assertEquals(0, deck.state.value.queuedCount)
+        assertEquals("You already applied to Role a at Co a.", deck.state.value.message)
+    }
+
+    @Test
+    fun noMoreMatchesMeansExhaustedAndARefillNeverDealsACardTwice() = runTest {
+        val source = FakeSource(listOf("a"))
+        val deck = SwipeDeck(source, refillBelow = 3)
+        deck.load()
+        deck.swipe(Swipe.LEFT)
+        assertTrue(deck.state.value.cards.isEmpty())
+        assertTrue(deck.state.value.exhausted)
+        source.unpass("a")
+        deck.load()
+        // Seen this session already.
+        assertTrue(deck.state.value.cards.isEmpty())
+    }
+
+    @Test
+    fun anEmptyExperienceBankSaysWhatToDo() = runTest {
+        val source = FakeSource(emptyList())
+        source.fail = ApiException(404, "Your experience bank is empty.")
+        val deck = SwipeDeck(source)
+        deck.load()
+        assertTrue(deck.state.value.message!!.startsWith("Add your experience"))
+    }
+}

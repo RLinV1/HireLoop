@@ -71,6 +71,8 @@ def step(monkeypatch, name, result=None, raises=None):
         ("put", f"/applications/{JOB}/fill", {"state": "ready"}),
         ("post", f"/applications/{JOB}/resume", None),
         ("delete", f"/applications/{JOB}", None),
+        ("post", f"/applications/{JOB}/pass", None),
+        ("delete", f"/applications/{JOB}/pass", None),
     ],
 )
 def test_every_route_is_the_owners_only(client, method, path, body):
@@ -216,3 +218,31 @@ def test_dequeue_answers_204(client, monkeypatch):
 def test_dequeue_errors(client, monkeypatch, raises, status):
     step(monkeypatch, "dequeue_job", raises=raises)
     assert client.delete(BASE + f"/applications/{JOB}").status_code == status
+
+
+def test_pass_answers_the_stage(client, monkeypatch):
+    calls = step(monkeypatch, "pass_job", application_stage.skipped)
+    res = client.post(BASE + f"/applications/{JOB}/pass")
+    assert res.status_code == 200
+    assert res.json() == {"job_id": str(JOB), "stage": "skipped"}
+    assert calls[0][0][1:] == (APPLICANT, JOB)
+
+
+def test_pass_on_a_closed_job_is_404(client, monkeypatch):
+    step(monkeypatch, "pass_job", raises=pipeline.NotFound("closed"))
+    assert client.post(BASE + f"/applications/{JOB}/pass").status_code == 404
+
+
+def test_unpass_answers_204(client, monkeypatch):
+    calls = step(monkeypatch, "unpass_job", None)
+    res = client.delete(BASE + f"/applications/{JOB}/pass")
+    assert (res.status_code, res.content) == (204, b"")
+    assert calls[0][0][1:] == (APPLICANT, JOB)
+
+
+@pytest.mark.parametrize(
+    ("raises", "status"), [(pipeline.NotFound("none"), 404), (pipeline.WrongStage("queued"), 409)]
+)
+def test_unpass_errors(client, monkeypatch, raises, status):
+    step(monkeypatch, "unpass_job", raises=raises)
+    assert client.delete(BASE + f"/applications/{JOB}/pass").status_code == status
