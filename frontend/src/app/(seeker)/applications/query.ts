@@ -21,11 +21,9 @@ import { sortKey, type Application } from "../tracker";
  * The cost is that reading searchParams renders the route per request, which
  * the seeker shell already does.
  */
-/** The board (./board.tsx) is archived (KAN-256): its code stays, but no
- *  URL shows it, and an old ?view=board link opens the list. To bring it
- *  back, add "board" here, its option in ./view-switcher.tsx and its pane in
- *  ./page.tsx. */
-export const VIEWS = ["list", "grid"] as const;
+/** The three layouts: the table, the cards (its URL value is still `grid`)
+ *  and the board (./board.tsx), which came back as a third view. */
+export const VIEWS = ["list", "grid", "board"] as const;
 export type View = (typeof VIEWS)[number];
 
 /** The list is the primary view (KAN-256), so a bare URL shows it. */
