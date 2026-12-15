@@ -2,7 +2,8 @@
 The job board's filters as WHERE clauses: JobFilters is what a request asked
 for (routers/jobs.py read_filters builds it), and matching() turns it into
 clauses over job_postings. Every query that lists, counts or scores the feed
-narrows by LISTED and matching(), so a count always describes its list.
+narrows by LISTED, in_window() and matching(), so a count always describes
+its list.
 
 ?location= matches a job by its job_locations rows: a country code ("US")
 every job in that country, a state code ("US-CA") its state. A job the
@@ -20,6 +21,18 @@ and only US dollars compare: 88% of stated pay is USD, and the rest can't be
 weighed against a dollar threshold without exchange rates. A job that states
 no pay, or no value for a filtered column, is left out by that filter, as one
 with no location is by ?location=.
+
+The Jobs page reaches back RECENT_DAYS (two weeks, Raymond 2026-12-15:
+"only the last 2 weeks jobs"): every query that lists, counts or scores
+the feed adds in_window() to LISTED and matching(), which leaves out a job
+posted before then unless the filters name their jobs by id, and Date
+Posted (?posted_within=, 1 to 14 days) only narrows it. A job is dated by
+its own posted_at, else, when its board states none (TikTok, some Rippling
+and iCIMS postings), by when this stack first imported it (created_at).
+The scraper keeps the same window (scraper/workit_scraper/shortlist.py
+RECENT_DAYS; app/scraper/constants.py here), so the two must match. An older job stays in the table,
+open: a saved or applied job, a lookup by link and auto apply's queue
+still find it (LISTED alone).
 
 A signed-in applicant's tracked jobs (job_applications, KAN-232) are left
 out by tracked_by: applied and after, and saved (KAN-261) too, since a saved
@@ -47,6 +60,7 @@ from app.models import dto
 from app.models.applications import Job_Application
 from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
+from app.scraper.constants import RECENT_DAYS
 from app.services.location_resolver import Place
 from app.services.postings import LISTED, OPEN  # noqa: F401 (re-export)
 from app.services.role_resolver import title_pattern
@@ -120,6 +134,42 @@ YEARLY = {
     dto.salary_period.month: 12,
     dto.salary_period.year: 1,
 }
+
+
+
+
+def window_start(now: datetime.datetime | None = None) -> datetime.datetime:
+    '''the oldest a job on the Jobs page may be: RECENT_DAYS before now'''
+    return (now or datetime.datetime.now(datetime.UTC)) - datetime.timedelta(days=RECENT_DAYS)
+
+
+def dated_since(cutoff: datetime.datetime) -> ColumnElement[bool]:
+    '''
+    posted at or after cutoff: by the job's own posted_at, else, for a job
+    whose board states no date, by when it was first imported (created_at)
+    '''
+    return or_(
+        Job_Post.posted_at >= cutoff,
+        and_(Job_Post.posted_at.is_(None), Job_Post.created_at >= cutoff),
+    )
+
+
+def in_window(filters: "JobFilters") -> list[ColumnElement[bool]]:
+    '''
+    the Jobs page's window as WHERE clauses, beside LISTED and matching():
+    none when the filters name their jobs by id (the feed page's scores, one
+    job's, auto apply's queue), which are scored whatever their age
+    '''
+    return [] if filters.job_ids is not None else [dated_since(window_start())]
+
+
+def on_jobs_page(now: datetime.datetime | None = None) -> ColumnElement[bool]:
+    '''a listed job inside the Jobs page's window: what its counts count'''
+    return and_(LISTED, dated_since(window_start(now)))
+
+
+# Date Posted's choices, in days; the frontend's DATE_POSTED_OPTIONS match.
+POSTED_WITHIN_DAYS = (1, 3, 7, RECENT_DAYS)
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ feed import neither closes nor claims it unless the feed lists its link.
 Against real Postgres (backend/CLAUDE.md, "Tests against real Postgres").
 """
 
+import datetime
 import uuid
 
 import httpx
@@ -189,7 +190,8 @@ def _listing(url: str):
     return JobListing(
         id=url, title="Software Engineer Intern", company="Twitch", apply_url=url,
         experience_level="student", job_type="internship", work_style="onsite", location="San Francisco, CA",
-        posted_at="2026-10-06T02:42:06+00:00", logo_url=None, description="Build Twitch.",
+        # Today, so the Jobs page's two week window shows it.
+        posted_at=datetime.datetime.now(datetime.UTC).isoformat(), logo_url=None, description="Build Twitch.",
     )
 
 

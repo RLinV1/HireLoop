@@ -142,6 +142,27 @@ def test_a_board_read_goes_through_read_board_and_the_shortlist(monkeypatch):
     assert [job.title for job in kept] == ["Software Engineering Intern"]
 
 
+def test_a_board_read_keeps_only_the_last_two_weeks(monkeypatch):
+    # The list's own date decides; a posting it gives no date is kept, and
+    # the Jobs page dates it by its first import.
+    import dataclasses
+
+    from workit_scraper.board_read import BoardRead, ReadStatus
+    from workit_scraper.providers import Board
+
+    def posted(number: int, days_ago: int | None):
+        job = _job("Software Engineering Intern", number)
+        if days_ago is None:
+            return job
+        at = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days_ago)
+        return dataclasses.replace(job, posted_at=at.isoformat())
+
+    jobs = [posted(1, 3), posted(2, 40), posted(3, None)]
+    monkeypatch.setattr(worker, "read_board", lambda board, robots: BoardRead(ReadStatus.OK, jobs=jobs))
+    _, kept, *_ = worker.read_board_listing(Board("ashby", "acme", "Acme"))
+    assert [job.external_id for job in kept] == ["1", "3"]
+
+
 def test_a_board_robots_txt_forbids_yields_nothing(monkeypatch):
     from workit_scraper.board_read import BoardRead, ReadStatus
     from workit_scraper.providers import Board

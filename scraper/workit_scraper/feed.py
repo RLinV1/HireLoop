@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 from workit_scraper.logos import company_domain
-from workit_scraper.shortlist import Role, Tag, classify_with_description
+from workit_scraper.shortlist import Role, Tag, classify_with_description, recent, when
 from workit_scraper.store import Store
 
 # `providers.text._work_style` yields exactly these three labels, or None. Indexed, not
@@ -138,13 +138,14 @@ def closings(run: Store, roles: list[Role]) -> dict[str, str]:
 
     - Not listed, its board said "no such board": `board_gone`.
     - Not listed (two complete reads lacked it): `gone_from_board`.
-    - Listed, its title no longer kept (`pick` reads every title again):
-      `filtered_out`.
+    - Listed, its title no longer kept (`pick` reads every title again), or
+      posted before the Jobs page's window (`shortlist.recent`): `filtered_out`.
     - Listed and kept, but another copy of its requisition leads the card:
       `replaced`. Copies of one requisition share a title, so a copy's own title
       stands for its card's.
     """
     shown = {role.apply_url for role in roles}
+    scraped = when(run.scraped_at)
     found: dict[str, str] = {}
     for job in run.jobs:
         if job.apply_url in shown:
@@ -152,7 +153,7 @@ def closings(run: Store, roles: list[Role]) -> dict[str, str]:
         if run.is_listed(job):
             why = (
                 "replaced"
-                if classify_with_description(job.title, job.description)
+                if recent(job, scraped) and classify_with_description(job.title, job.description)
                 else "filtered_out"
             )
         else:

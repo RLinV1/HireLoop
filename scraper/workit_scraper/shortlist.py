@@ -27,7 +27,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 
 from workit_scraper.details import Facts, min_years
@@ -1189,6 +1189,37 @@ def pick(jobs: list[Job], *, is_new: Callable[[Job], bool]) -> list[Role]:
 
 
 _REPOST_DAYS = 7
+
+#: How far back the Jobs page reaches: a posting older than this is not shown,
+#: and its own page is never read (Raymond, 2026-12-15: "only the last 2 weeks").
+#: The backend's copy (`backend/app/scraper/constants.py` RECENT_DAYS, which the
+#: Jobs page and the board worker read) must match.
+RECENT_DAYS = 14
+
+
+def recent(job: Job, now: datetime | None = None) -> bool:
+    """Whether a posting falls inside the last `RECENT_DAYS`, by the employer's
+    `posted_at`, else by our own `first_seen_at`. A posting with neither (just
+    listed, on a system whose list gives no date) is recent: its first sighting
+    is now. A date that does not parse is no date."""
+    now = now or datetime.now(UTC)
+    cutoff = now - timedelta(days=RECENT_DAYS)
+    for stamp in (job.posted_at, job.first_seen_at):
+        at = when(stamp)
+        if at is not None:
+            return at >= cutoff
+    return True
+
+
+def when(stamp: str | None) -> datetime | None:
+    """An ISO date or time as an aware datetime; a time with no zone is UTC."""
+    if not stamp:
+        return None
+    try:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 def _is_repost(job: Job) -> bool:

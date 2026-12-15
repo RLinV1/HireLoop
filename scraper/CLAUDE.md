@@ -264,6 +264,13 @@ cases the same way, including ones that must be rejected.
   never new. Keep that over "new since the last run".
 - **Repost**: `shortlist._is_repost` flags a posting whose `posted_at` is more
   than 7 days after `first_seen_at`. It rides into `feed.json` only.
+- **Only the last two weeks** (`shortlist.recent`, `RECENT_DAYS` 14, which
+  `backend/app/scraper/constants.py` matches): a posting is dated by its
+  `posted_at`, else its `first_seen_at`, and one with neither counts as just
+  found. Anything older stays in `jobs.json` but leaves `feed.json`, gets no
+  page read, and is closed as `filtered_out`. The window counts back from the
+  run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" gives no
+  date, so such a posting is dated by when it was first seen.
 - **A posting closes only after two complete reads of its board in a row
   without it** (`Store.is_listed`, `BoardReads.last_read_at`,
   `prior_read_at`). A timeout, a partial read, or a board seen twice in one run
@@ -350,7 +357,8 @@ Actions and publishes its `feed.json`, gzipped, as `feed.json.gz` on the
   run count nothing as new.
 - **The feed is checked before it lands** (`backend/app/scripts/check_feed.py`):
   it must parse as `schemas/jobs.py` rows and keep at least half the last
-  published postings. A broken scrape (a network outage, a robots.txt that would not
+  published postings that are still inside the two week window (or undated):
+  postings that aged out are left out on purpose and are no loss. A broken scrape (a network outage, a robots.txt that would not
   load) otherwise replaces the snapshot with nothing. Run it by hand with
   `allow_drop` when the drop is real.
 - **Every 6 hours, not 3.** A 6-hour run lands on 3-hour slots 0, 2, 1, so
@@ -425,7 +433,9 @@ apply URL; the import writes it as `job_postings.closed_reason`: `board_gone`,
 never from the last run's feed. A new reason needs the import's list and the
 database CHECK widened by a migration first, or the import files it as
 `unknown`. The import refuses to close more than half the published scraped jobs
-at once (`backend/app/scraper/constants.py`).
+at once (`backend/app/scraper/constants.py`). The first import after the two
+week window came in closes most of a store's postings as `filtered_out`, so run
+that one with `--allow-mass-close`.
 
 ## Logos
 
