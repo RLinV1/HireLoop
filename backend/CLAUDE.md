@@ -565,6 +565,20 @@ applications for them. The consent page is in the web app
   applicant (a listed job, or one they track that the feed doesn't list or has
   closed) and `postings.listed` otherwise. `POST /autofill/connections` is
   gone. `/connections/note` and `/connections/search` read a job the same way.
+- **In progress.** `POST /jobs/added-by-link` with `track_only` and `started`
+  (422 without `track_only`) tracks a job at `in_progress`; the extension
+  sends it when the applicant presses Fill on an application form. A new
+  application starts there and a saved one moves there; queued, needs_you,
+  skipped and applied or later stay.
+- **Saved answers** (`routers/sent_applications.py`). While the application
+  is in progress, queued or needs_you, the extension saves the form's answers
+  as a draft (`draft: true`), each replacing the last. Once the site confirms
+  the applicant's own submit, the final copy replaces the draft, and may name
+  the resume and cover letter the form took. A final copy is never
+  overwritten. `extension/src/content/answers.js` decides what is never
+  collected.
+- Migrations `c8e4a7d2f915` (the enum value) and `e7b3c9a1d4f2` (the draft
+  flag and cover letter columns) must run before the code that writes them.
 - **Personal tokens** (`connector/personal.py`) are rows in
   `connector_tokens` under one fixed client whose secret nobody knows, so
   `Provider.load_access_token` takes them unchanged and `/token` can never

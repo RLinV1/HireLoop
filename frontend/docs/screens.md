@@ -2,7 +2,7 @@
 
 How each screen in `frontend/src/app` behaves and the rules that matter when you change it. One short section per screen. Read the section before you edit a screen. Look and tokens are in `design.md`. Motion is in `motion.md`.
 
-Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boards**, which list **job postings**. HireLoop's `/jobs` is "the Jobs page". A **stage** is one of Saved, Applied, Interviewing, Offer, Rejected. The **experience bank** is where a user's resume facts live, once.
+Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boards**, which list **job postings**. HireLoop's `/jobs` is "the Jobs page". A **stage** is one of Saved, In Progress, Applied, Interviewing, Offer, Rejected. The **experience bank** is where a user's resume facts live, once.
 
 ## Route map
 
@@ -70,14 +70,14 @@ Sign-in lands here. It is a bento of tiles under the top bar.
 - The page is a **list** (default, a table that scrolls sideways) and a **grid** of wide cards, switched through the shared views control. There is no board and no progress bar. Every choice (view, filters, sort, group, search) is in the URL.
 - The list is a table with a frozen Job column (logo, role and company), Status, dates, match ring, resume and more. Other cells are plain text. A saved job whose posting closed is the only row that says so. The table can be arranged as a Notion table: Table Settings, Group By.
 - The filter row matches the Jobs page's: search, Status, Company and other dropdowns, All Filters, Sort, Clear.
-- **The stage changes from the Tracker itself** through each row's stage menu. A saved job cannot go back to Saved.
-- Rows are picked with a select box. While any row is picked, a selection bar covers the filter row: "N selected", **Status** (a saved job among the picks asks first; Undo moves each back to its own stage) and **Remove** (a trash glyph, only while every pick is a saved job; it unsaves them, and the API keeps the application). Escape or Select All clears the pick. The grid has no boxes.
+- **The stage changes from the Tracker itself** through each row's stage menu. A saved or in progress job cannot go back to it. **In Progress** is a form the user started in the extension: the application's page shows a **Continue Application** button that opens the form, "Not Submitted Yet", and **Answers So Far**, what the extension has saved from the form.
+- Rows are picked with a select box. While any row is picked, a selection bar covers the filter row: "N selected", **Status** (a saved or in progress job among the picks asks first; Undo moves each back to its own stage) and **Remove** (a trash glyph, only while every pick is a saved or in progress job; it unsaves them, and the API keeps the application). Escape or Select All clears the pick. The grid has no boxes.
 - Application dates are real dates (`tracker.ts`), printed in the viewer's zone and linked to the Calendar.
 
 ### Application page (`/applications/[jobId]`)
 
 - Its job half is the job page itself. Tabs sit beside Back, for every stage. Back names the page that opened it.
-- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **Possible Connections** show here once the user has applied. Apply By saves on a pick and says so in a toast with Undo.
+- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **What You Sent** holds Key Information (short facts such as name, email and salary), Files (the resume and cover letter the form took) and the rest of the answers, marking the ones HireLoop AI wrote. **Possible Connections** show here once the user has applied. Apply By saves on a pick and says so in a toast with Undo.
 - Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and feed the Calendar.
 - Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume.
 

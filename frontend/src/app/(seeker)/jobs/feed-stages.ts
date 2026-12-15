@@ -1,7 +1,7 @@
 /**
  * Which jobs the Jobs page shows, by their application's stage (KAN-217).
- * A saved job and an applied one (or any stage after applied) live on the
- * Tracker, so the feed, /search and the rail beside a job leave
+ * A saved job, an in progress one and an applied one (or any stage after
+ * applied) live on the Tracker, so the feed, /search and the rail beside a job leave
  * them out, as `GET /jobs` does (`JobFilters.tracked_by`). A job auto apply
  * holds (queued, needs you, skipped) stays.
  *
@@ -22,10 +22,10 @@ import { hasApplied } from "../applied.ts";
 /** One stage the seeker set in this tab, and when (ms since the epoch). */
 export type StageChange = { stage: ApplicationStage | null; at: number };
 
-/** Whether a job with this stage is off the Jobs page: saved, or applied
- *  and after. */
+/** Whether a job with this stage is off the Jobs page: saved, in progress,
+ *  or applied and after. */
 export function leavesFeed(stage: ApplicationStage | null | undefined): boolean {
-  return stage === "saved" || hasApplied(stage);
+  return stage === "saved" || stage === "in_progress" || hasApplied(stage);
 }
 
 /** The stages a list drawn at `drawnAt` should show: what it was drawn with,

@@ -142,7 +142,7 @@ export async function loadJobView(
     ]);
   // The sent resumes linked to this posting, newest first, so the first is
   // the last one sent.
-  const sentHere = (sent.data ?? []).filter((s) => s.job_posting_id === job?.id);
+  const sentHere = (sent.data ?? []).filter((s) => s.job_posting_id === jobId);
   return {
     job,
     error,

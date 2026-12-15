@@ -26,6 +26,8 @@ import {
 } from "../../tracker";
 import { Timeline } from "../timeline";
 import { SentResumeRow } from "../view-resume";
+import { splitAnswers } from "./key-answers";
+import { SentLetterRow } from "./sent-letter";
 import { ApplyBy } from "./apply-by";
 import { EmptySlot } from "./empty-slot";
 import { StageMenu, TrackerEvents } from "./tracker-controls";
@@ -36,13 +38,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  *  Auto Apply filled it (W11, routers/sent_applications.py); `ai` on an
  *  answer AI wrote. A multi-select's answer is the options picked. */
 export type SentAnswer = { question: string; answer: string | string[]; ai: boolean };
-/** What the application page read: the answers, null when none was kept,
- *  "failed" when the read failed. */
-export type SentAnswers = SentAnswer[] | null | "failed";
+/** What the application page read: the answers kept (a draft while the
+ *  application was not sent) and the frozen cover letter, null when none
+ *  was kept, "failed" when the read failed. */
+export type SentAnswers =
+  | { answers: SentAnswer[]; draft: boolean; coverLetter: { name: string; text: string } | null }
+  | null
+  | "failed";
 
 /** The card's headline: where the application stands, in a few words. */
 const HEADLINE: Record<StageKey, string> = {
   saved: "Not Applied Yet",
+  in_progress: "Not Submitted Yet",
   applied: "Waiting to Hear Back",
   interviewing: "In Interviews",
   offer: "You Have an Offer",
@@ -149,6 +156,8 @@ export function YourApplication({
       ),
     });
   }
+  const { key, rest } = splitAnswers(answers && answers !== "failed" ? answers.answers : []);
+
   return (
     <>
       {/* ONE TINTED CARD for the seeker's record, holding rounded white
@@ -184,7 +193,8 @@ export function YourApplication({
             <p className="text-body text-ink-meta mt-1">
               {!app.appliedOn && (
                 <>
-                  You saved it on <LocalDate at={app.savedOn} />
+                  {app.stage === "in_progress" ? "You added it on " : "You saved it on "}
+                  <LocalDate at={app.savedOn} />
                   {" · "}
                 </>
               )}
@@ -244,55 +254,68 @@ export function YourApplication({
           ground until 2026-11-10, and read as places to drop a file.
           W11: HireLoop Auto Apply keeps each form's answers here at the
           student's Submit, so its Mac keeps none; an application sent
-          another way keeps the empty line. */}
-      <Section title="What You Sent">
+          another way keeps the empty line. One still in progress says the
+          answers are kept once it is submitted. */}
+      <Section title={sentTitle(app.stage, answers)}>
         <Card padding="lg" className="mt-3">
-          <h3 className="text-label text-ink font-semibold">Resume</h3>
-          {sent.length > 0 ? (
-            <ul>
-              {sent.map((resume) => (
-                <SentResumeRow
-                  key={resume.id}
-                  resume={resume}
-                  appliedWith={app.sentResume?.id === resume.id}
-                />
-              ))}
-            </ul>
-          ) : (
-            <EmptySlot icon={<FileIcon className="text-ink-meta size-5" />} className="mt-2">
-              No resume sent yet
-            </EmptySlot>
-          )}
-
-          <h3 className="text-label text-ink mt-5 font-semibold">Answers</h3>
           {answers === "failed" ? (
-            <LoadFailed title="Your Answers Aren't Loading Right Now" compact className="mt-2">
+            <LoadFailed title="Your Answers Aren't Loading Right Now" compact>
               We couldn&apos;t reach what this application sent. Try again in a few minutes.
             </LoadFailed>
-          ) : answers && answers.length > 0 ? (
-            <dl className="divide-border-subtle mt-2 flex flex-col divide-y">
-              {answers.map((a, n) => (
-                <div key={n} className="py-3 first:pt-0 last:pb-0">
-                  <dt className="text-body text-ink font-medium">{a.question}</dt>
-                  <dd className="text-body text-ink-muted break-words whitespace-pre-line">
-                    {Array.isArray(a.answer) ? a.answer.join("; ") : a.answer}
-                  </dd>
-                  {a.ai && (
-                    <dd className="mt-1">
-                      <Badge tone="neutral">Written by AI</Badge>
-                    </dd>
-                  )}
-                </div>
-              ))}
-            </dl>
           ) : (
-            <EmptySlot
-              icon={<ChatTextIcon aria-hidden className="text-ink-meta size-5" />}
-              className="mt-2"
-            >
-              HireLoop Auto Apply keeps the answers of each application it fills here once you
-              submit it.
-            </EmptySlot>
+            <>
+              {answers && answers.draft && (
+                <p className="text-body text-ink-meta mb-4">
+                  {app.stage === "in_progress"
+                    ? "HireLoop saves these as you fill in the form. Nothing has been sent to the employer."
+                    : "HireLoop saved these while you filled in the form, before you applied."}
+                </p>
+              )}
+              {key.length > 0 && (
+                <>
+                  <h3 className="text-label text-ink font-semibold">Key Information</h3>
+                  <AnswerList answers={key} labelled />
+                </>
+              )}
+              <h3 className={cn("text-label text-ink font-semibold", key.length > 0 && "mt-5")}>
+                Files
+              </h3>
+              {sent.length > 0 || answers?.coverLetter ? (
+                <ul>
+                  {sent.map((resume) => (
+                    <SentResumeRow
+                      key={resume.id}
+                      resume={resume}
+                      appliedWith={app.sentResume?.id === resume.id}
+                    />
+                  ))}
+                  {answers?.coverLetter && (
+                    <SentLetterRow
+                      name={answers.coverLetter.name}
+                      text={answers.coverLetter.text}
+                    />
+                  )}
+                </ul>
+              ) : (
+                <EmptySlot icon={<FileIcon className="text-ink-meta size-5" />} className="mt-2">
+                  {app.stage === "in_progress" ? "No file sent yet" : "No resume sent yet"}
+                </EmptySlot>
+              )}
+
+              <h3 className="text-label text-ink mt-5 font-semibold">Answers</h3>
+              {rest.length > 0 ? (
+                <AnswerList answers={rest} />
+              ) : (
+                <EmptySlot
+                  icon={<ChatTextIcon aria-hidden className="text-ink-meta size-5" />}
+                  className="mt-2"
+                >
+                  {app.stage === "in_progress"
+                    ? "The answers show here as you fill in the form."
+                    : "HireLoop keeps the answers of each application you fill with the extension here."}
+                </EmptySlot>
+              )}
+            </>
           )}
         </Card>
       </Section>
@@ -308,6 +331,33 @@ export function YourApplication({
   );
 }
 
+function sentTitle(stage: StageKey, answers: SentAnswers) {
+  if (stage === "in_progress") return "Answers So Far";
+  return answers && answers !== "failed" && answers.draft
+    ? "Answers Saved Before You Applied"
+    : "What You Sent";
+}
+
+function AnswerList({ answers, labelled = false }: { answers: SentAnswer[]; labelled?: boolean }) {
+  return (
+    <dl className="divide-border-subtle mt-2 flex flex-col divide-y">
+      {answers.map((a, n) => (
+        <div key={n} className="py-3 first:pt-0 last:pb-0">
+          <dt className="text-body text-ink font-medium">{a.question}</dt>
+          <dd className="text-body text-ink-muted break-words whitespace-pre-line">
+            {Array.isArray(a.answer) ? a.answer.join("; ") : a.answer}
+          </dd>
+          {a.ai && !labelled && (
+            <dd className="mt-1">
+              <Badge tone="neutral">Written by HireLoop AI</Badge>
+            </dd>
+          )}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** A resume sent closer than this to applying went with the application:
  *  "Did You Apply?"'s Yes sends the resume and applies within a second or
  *  two. */
@@ -319,7 +369,12 @@ const ONE_ACTION_MS = 2 * 60 * 1000;
 const SAME_CLICK_MS = 5 * 1000;
 
 /** The order of steps from one action, whatever their milliseconds say. */
-const RANK: Partial<Record<TimelineStep["kind"], number>> = { saved: 0, sent: 1, applied: 2 };
+const RANK: Partial<Record<TimelineStep["kind"], number>> = {
+  saved: 0,
+  in_progress: 0,
+  sent: 1,
+  applied: 2,
+};
 
 /**
  * Saved, each resume sent, applied, then the application's events
@@ -344,7 +399,17 @@ function timeline(app: Application, sent: SentResume[], now: Date): TimelineStep
 
   const steps: TimelineStep[] = [];
   if (!withApplying(app.savedOn, SAME_CLICK_MS)) {
-    steps.push({ id: "saved", kind: "saved", title: "Saved", at: app.savedOn, state: "done" });
+    steps.push(
+      app.stage === "in_progress"
+        ? {
+            id: "in_progress",
+            kind: "in_progress",
+            title: "In Progress",
+            at: app.savedOn,
+            state: "done",
+          }
+        : { id: "saved", kind: "saved", title: "Saved", at: app.savedOn, state: "done" },
+    );
   }
   const alone = sent.filter((resume) => !withApplying(resume.created_at));
   for (const resume of alone) {

@@ -31,10 +31,11 @@ _RANK = {
     application_stage.queued: 0,
     application_stage.needs_you: 0,
     application_stage.skipped: 0,
-    application_stage.applied: 1,
-    application_stage.interviewing: 2,
-    application_stage.offer: 3,
-    application_stage.rejected: 4,
+    application_stage.in_progress: 1,
+    application_stage.applied: 2,
+    application_stage.interviewing: 3,
+    application_stage.offer: 4,
+    application_stage.rejected: 5,
 }
 
 # The stage each kind of event means. An assessment, a confirmation or

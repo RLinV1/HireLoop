@@ -38,8 +38,9 @@ class Capped(StrEnum):
     RULES_FETCH = "rules_fetch"
     # HireLoop Auto Apply's Send report (KAN-837, routers/apply_reports.py).
     APPLY_REPORT = "apply_report"
-    # What an application HireLoop Auto Apply filled sent (W11, routers/sent_applications.py).
+    # What an application sent (W11, routers/sent_applications.py), and the answers kept while it is in progress.
     SENT_APPLICATION = "sent_application"
+    SENT_APPLICATION_DRAFT = "sent_application_draft"
     # A notice email the extension asks for (routers/gmail.py, POST .../gmail/notify).
     GMAIL_NOTICE = "gmail_notice"
 
@@ -58,6 +59,7 @@ REFUSALS = {
     Capped.APPLY_REPORT: "You've sent a lot of reports today. Try again tomorrow.",
     # Never shown: the app keeps the write and sends it after the reset (apply.workit.CapReached).
     Capped.SENT_APPLICATION: "HireLoop kept what your applications sent today. Try again tomorrow.",
+    Capped.SENT_APPLICATION_DRAFT: "HireLoop kept the answers of your applications in progress today. Try again tomorrow.",
     # Never shown: /gmail/notify answers sent false instead of a 429.
     Capped.GMAIL_NOTICE: "You've sent a lot of notice emails today. Try again tomorrow.",
 }

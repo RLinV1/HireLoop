@@ -64,12 +64,22 @@ class AddByLink(BaseModel):
     student's Applications Tracker and nothing more. Any web link is taken,
     not only a form auto apply fills; a scraped job the feed closed keeps
     its status and text and gets the application; and a new application is
-    saved, while one the student has keeps its stage."""
+    saved, while one the student has keeps its stage. With `started` (the
+    applicant pressed Fill on the form), a new application is in_progress
+    instead and a saved one moves there; any other stage stays. `started`
+    goes with `track_only` only (422 otherwise)."""
 
     url: str = Field(max_length=2048)
     company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     track_only: bool = False
+    started: bool = False
+
+    @model_validator(mode="after")
+    def _started_is_tracking(self) -> "AddByLink":
+        if self.started and not self.track_only:
+            raise ValueError("started goes with track_only")
+        return self
 
     @field_validator("url")
     @classmethod

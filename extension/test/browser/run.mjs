@@ -28,6 +28,7 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const seen = [];
 // The stand-in's saved job-site accounts, by host; one strong password.
 const siteAccounts = new Map();
+const sentStore = new Map();
 const STRONG = "Qv7!tR2-mK9@xL4zWp8e";
 
 function json(res, code, body) {
@@ -101,8 +102,24 @@ const api = http.createServer((req, res) => {
       const had = siteAccounts.get(new URL(JSON.parse(body).url).hostname);
       return json(res, 200, had ? [had] : []);
     }
-    if (req.url === "/jobs/added-by-link") return json(res, 200, { job_id: "00000000-0000-4000-8000-0000000000bb", stage: "saved" });
-    if (req.url === "/jobs/00000000-0000-4000-8000-0000000000bb/applied" && req.method === "POST") {
+    if (/^\/applicants\/[0-9a-f-]{36}\/applications\/[0-9a-f-]{36}\/sent$/.test(req.url)) {
+      if (req.method === "PUT") {
+        const kept = JSON.parse(body);
+        if (kept.draft && sentStore.get(req.url) && !sentStore.get(req.url).draft) return json(res, 409, { detail: "Kept already." });
+        sentStore.set(req.url, { ...kept, draft: kept.draft === true });
+        res.writeHead(204);
+        return res.end();
+      }
+      const kept = sentStore.get(req.url);
+      return kept ? json(res, 200, { answers: kept.answers, sent_at: "2026-12-15T00:00:00Z", draft: kept.draft }) : json(res, 404, { detail: "Nothing kept." });
+    }
+    if (req.url === "/jobs/added-by-link") {
+      const link = JSON.parse(body).url;
+      let n = 0;
+      for (const c of link) n = (n * 31 + c.charCodeAt(0)) % 0xffffffff;
+      return json(res, 200, { job_id: `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`, stage: "saved" });
+    }
+    if (/^\/jobs\/[0-9a-f-]{36}\/applied$/.test(req.url) && req.method === "POST") {
       return json(res, 200, { applied_at: "2026-12-12T00:00:00Z", sent_resume_id: null });
     }
     return json(res, 404, { detail: "Not Found" });
@@ -428,13 +445,15 @@ try {
   await check("drafts go to the configured API with the token", async () => {
     const draft = await worker.evaluate(() => self.handle({ type: "draft", question: "Why us?", pageText: "Initech", maxWords: 100 }, { id: chrome.runtime.id, url: chrome.runtime.getURL("") }));
     assert.equal(draft.answer, "At Acme I built a billing service in Python.");
-    assert.equal(seen.some((x) => x.url === "/jobs/added-by-link"), false, "the panel no longer adds jobs by link");
+    assert.equal(seen.some((x) => x.url === "/jobs/added-by-link" && !JSON.parse(x.body).started), false, "the panel no longer adds jobs by link");
   });
 
   // Auto-track: the test presses Submit as the applicant would (on a local
   // fixture); the extension only watches.
   const appliedCalls = () => seen.filter((s) => s.url.endsWith("/applied") && s.method === "POST");
-  const trackedLinks = () => seen.filter((s) => s.url === "/jobs/added-by-link").map((s) => JSON.parse(s.body));
+  const trackedLinks = () => seen.filter((s) => s.url === "/jobs/added-by-link").map((s) => JSON.parse(s.body)).filter((b) => !b.started);
+  const startedLinks = () => seen.filter((s) => s.url === "/jobs/added-by-link").map((s) => JSON.parse(s.body)).filter((b) => b.started);
+  const sentCalls = () => seen.filter((s) => s.method === "PUT" && s.url.endsWith("/sent"));
 
   await check("auto-track: a thank-you in the same page tracks the job as Applied once", async () => {
     const before = appliedCalls().length;
@@ -448,6 +467,125 @@ try {
     await page.waitForTimeout(1500);
     assert.equal(appliedCalls().length, before + 1, "tracked once");
     await page.close();
+  });
+
+  await check("started: a fill on a form puts the job In Progress once; a refill adds no second", async () => {
+    const link = `http://127.0.0.1:${PAGE_PORT}/submit-answers.html?started`;
+    const before = startedLinks().length;
+    const page = await fill("submit-answers.html?started");
+    for (let i = 0; i < 40 && startedLinks().length === before; i++) await page.waitForTimeout(250);
+    assert.equal(startedLinks().length, before + 1);
+    assert.deepEqual(startedLinks().at(-1), { url: link, company: startedLinks().at(-1).company, title: "Platform Intern", track_only: true, started: true });
+    const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, link);
+    await worker.evaluate((id) => self.inject(id), tabId);
+    await page.waitForTimeout(1500);
+    assert.equal(startedLinks().length, before + 1, "reported once");
+    await page.close();
+  });
+
+  await check("answers: leaving without submitting sends no final answers; the job stays In Progress", async () => {
+    const finalCalls = () => sentCalls().filter((s) => JSON.parse(s.body).draft !== true);
+    const before = finalCalls().length;
+    const applied = appliedCalls().length;
+    const page = await fill("submit-answers.html?leave");
+    await page.fill("#first_name", "Samuel");
+    await page.fill("#why", "I wrote this myself.");
+    await page.close();
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(finalCalls().length, before);
+    assert.equal(appliedCalls().length, applied);
+    assert.equal(startedLinks().some((b) => b.url.endsWith("?leave")), true);
+  });
+
+  await check("answers: the applicant's own press, then the site's confirmation, saves the final answers and not the sensitive ones", async () => {
+    const before = sentCalls().length;
+    const applied = appliedCalls().length;
+    const page = await fill("submit-answers.html?answers");
+    await page.fill("#first_name", "Samuel");
+    await page.fill("#why", "I wrote this myself.");
+    await page.fill("#dob", "01/02/2000");
+    await page.fill("#gender", "Female");
+    await page.fill("#sig", "Sam Seeker");
+    await page.click("button[type=submit]");
+    await page.waitForSelector("text=Thank you for applying");
+    for (let i = 0; i < 40 && sentCalls().length === before; i++) await page.waitForTimeout(250);
+    assert.equal(sentCalls().length, before + 1);
+    const order = seen.map((s) => (s.method === "PUT" && s.url.endsWith("/sent") ? "sent" : s.url.endsWith("/applied") ? "applied" : ""));
+    assert.ok(order.lastIndexOf("sent") > order.lastIndexOf("applied"), "answers go after the job is applied");
+    assert.equal(appliedCalls().length, applied + 1);
+    const { answers } = JSON.parse(sentCalls().at(-1).body);
+    const byQuestion = Object.fromEntries(answers.map((a) => [a.question, a]));
+    assert.equal(byQuestion["First name"].answer, "Samuel", "the applicant's edit, not the fill");
+    assert.equal(byQuestion["Why do you want this job?"].answer, "I wrote this myself.");
+    assert.equal(byQuestion["Why do you want this job?"].ai, false);
+    const sentText = sentCalls().at(-1).body;
+    for (const secret of ["01/02/2000", "Female", "csrf-secret", "Sam Seeker", "Date of birth", "Gender"]) assert.equal(sentText.includes(secret), false, secret);
+    await page.waitForTimeout(1000);
+    assert.equal(sentCalls().length, before + 1, "sent once");
+    await page.close();
+  });
+
+  const draftCalls = () => sentCalls().filter((s) => JSON.parse(s.body).draft === true);
+  const typeInto = async (page, sel, text) => {
+    await page.click(sel);
+    await page.keyboard.type(text);
+  };
+
+  await check("draft: typing is saved as a draft without the sensitive fields; reopening and Fill puts the text back; a submit sends the final and no draft after it", async () => {
+    const before = draftCalls().length;
+    const page = await fill("submit-answers.html?draft");
+    await typeInto(page, "#why", "My draft essay.");
+    await typeInto(page, "#dob", "01/02/2000");
+    await typeInto(page, "#gender", "Female");
+    await typeInto(page, "#sig", "Sam Seeker");
+    for (let i = 0; i < 40 && !draftCalls().slice(before).some((s) => s.body.includes("My draft essay.")); i++) await page.waitForTimeout(250);
+    const saved = draftCalls().at(-1);
+    assert.ok(saved.body.includes("My draft essay."), "saved a few seconds after typing");
+    for (const secret of ["01/02/2000", "Female", "csrf-secret", "Sam Seeker", "Date of birth"]) assert.equal(saved.body.includes(secret), false, secret);
+    await page.close();
+    const count = draftCalls().length;
+    const again = await fill("submit-answers.html?draft");
+    for (let i = 0; i < 40 && (await again.inputValue("#why")) === ""; i++) await again.waitForTimeout(250);
+    assert.equal(await again.inputValue("#why"), "My draft essay.", "the saved text is back");
+    assert.equal(await again.inputValue("#dob"), "", "a sensitive box is never restored");
+    await again.waitForTimeout(4500);
+    assert.equal(draftCalls().length, count, "the restored form changes nothing, so nothing is sent");
+    await typeInto(again, "#nick", "Sammy");
+    await again.click("button[type=submit]");
+    await again.waitForSelector("text=Thank you for applying");
+    const finals = () => sentCalls().filter((s) => JSON.parse(s.body).draft !== true);
+    const finalsBefore = finals().length;
+    for (let i = 0; i < 40 && finals().length === finalsBefore; i++) await again.waitForTimeout(250);
+    const final = JSON.parse(finals().at(-1).body);
+    assert.ok(final.answers.some((a) => a.question === "Why do you want this job?" && a.answer === "My draft essay."));
+    assert.ok(final.answers.some((a) => a.question === "Preferred name" && a.answer === "Sammy"));
+    assert.equal("draft" in final, false);
+    const drafts = draftCalls().length;
+    await again.waitForTimeout(4500);
+    assert.equal(draftCalls().length, drafts, "no draft follows the final");
+    await again.close();
+  });
+
+  await check("files: the final send names the resume HireLoop attached, and none once the applicant replaced it", async () => {
+    const finals = () => sentCalls().filter((s) => JSON.parse(s.body).draft !== true);
+    const resumeId = sampleData().resume.id;
+    let before = finals().length;
+    const page = await fill("submit-answers.html?file-kept");
+    await page.click("button[type=submit]");
+    await page.waitForSelector("text=Thank you for applying");
+    for (let i = 0; i < 40 && finals().length === before; i++) await page.waitForTimeout(250);
+    assert.deepEqual(JSON.parse(finals().at(-1).body).resume, { kind: "uploaded", id: resumeId });
+    await page.close();
+    before = finals().length;
+    const own = await fill("submit-answers.html?file-own");
+    await own.setInputFiles("#resume", { name: "Mine.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+    await own.click("button[type=submit]");
+    await own.waitForSelector("text=Thank you for applying");
+    for (let i = 0; i < 40 && finals().length === before; i++) await own.waitForTimeout(250);
+    const sent = JSON.parse(finals().at(-1).body);
+    assert.equal("resume" in sent, false);
+    assert.ok(sent.answers.some((a) => a.question === "Resume" && a.answer === "Mine.pdf"), "their own file's name is kept as an answer");
+    await own.close();
   });
 
   await check("auto-track: a submit that loads a confirmation page tracks the form's job", async () => {
@@ -470,6 +608,17 @@ try {
     await popup.uncheck("#auto-track");
     await popup.waitForTimeout(200);
     const before = appliedCalls().length;
+    const sentBefore = sentCalls().length;
+    const startedBefore = startedLinks().length;
+    const filled = await fill("submit-answers.html?off");
+    await filled.fill("#why", "Not kept.");
+    await filled.click("button[type=submit]");
+    await filled.waitForSelector("text=Thank you for applying");
+    await filled.waitForTimeout(1500);
+    assert.equal(startedLinks().length, startedBefore);
+    assert.equal(sentCalls().length, sentBefore);
+    await filled.close();
+    await popup.bringToFront();
     const page = await fill("submit-in-page.html");
     await page.click("button[type=submit]");
     await page.waitForSelector("text=Thank you for applying");
@@ -509,7 +658,7 @@ try {
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/applicants/:id/gmail/notify", "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/applicants/:id/applications/:id/sent", "/applicants/:id/gmail/notify", "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
       "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
       "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);

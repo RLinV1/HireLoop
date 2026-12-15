@@ -535,6 +535,81 @@ if (stub) {
   console.log("# skip drafted-answer checks: set STUB_LLM_HOST (and SCOUT_BASE_URL in selfhost/.env)");
 }
 
+// ---------- tracking ----------
+
+await check("track: answers are saved while In Progress, and come back when the form is opened and filled again", async () => {
+  const link = `${PAGES}/submit-answers.html?real-draft`;
+  const openIt = async () => {
+    const page = await context.newPage();
+    await page.goto(link);
+    await fill(page);
+    return page;
+  };
+  const keptNow = (id) => api.call(`/applicants/${seeded.id}/applications/${id}/sent`).then((r) => r.data, () => null);
+  const page = await openIt();
+  const probe = async () => (await api.call("/jobs/added-by-link", { method: "POST", body: { url: link, company: "Hooli", title: "Platform Intern", track_only: true } })).data;
+  let tracked = await probe();
+  for (let i = 0; i < 20 && tracked.stage !== "in_progress"; i++) {
+    await page.waitForTimeout(500);
+    tracked = await probe();
+  }
+  assert.equal(tracked.stage, "in_progress");
+  await page.click("#why");
+  await page.keyboard.type("An essay I did not finish.");
+  await page.click("#dob");
+  await page.keyboard.type("01/02/2000");
+  let kept = null;
+  for (let i = 0; i < 40 && !(kept && JSON.stringify(kept).includes("did not finish")); i++) {
+    await page.waitForTimeout(500);
+    kept = await keptNow(tracked.job_id);
+  }
+  assert.equal(kept.draft, true);
+  assert.equal(JSON.stringify(kept).includes("01/02/2000"), false, "a sensitive box is never saved");
+  await page.close();
+  const again = await openIt();
+  for (let i = 0; i < 40 && (await again.inputValue("#why")) === ""; i++) await again.waitForTimeout(500);
+  assert.equal(await again.inputValue("#why"), "An essay I did not finish.");
+  assert.equal(await again.inputValue("#dob"), "");
+  assert.equal((await probe()).stage, "in_progress");
+  await again.close();
+});
+
+await check("track: a fill puts the job at in_progress; the applicant's confirmed submit makes it applied with its answers saved", async () => {
+  const page = await open("submit-answers.html");
+  await fill(page);
+  const link = page.url();
+  const probe = async () => (await api.call("/jobs/added-by-link", { method: "POST", body: { url: link, company: "Hooli", title: "Platform Intern", track_only: true } })).data;
+  let tracked = await probe();
+  for (let i = 0; i < 20 && tracked.stage !== "in_progress"; i++) {
+    await page.waitForTimeout(500);
+    tracked = await probe();
+  }
+  assert.equal(tracked.stage, "in_progress");
+  await page.fill("#first_name", "Samuel");
+  await page.fill("#why", "I wrote this myself.");
+  await page.fill("#dob", "01/02/2000");
+  await page.fill("#gender", "Female");
+  await page.fill("#sig", "Jordan Signature");
+  await page.click("button[type=submit]");
+  await page.waitForSelector("text=Thank you for applying");
+  const path = `/applicants/${seeded.id}/applications/${tracked.job_id}/sent`;
+  let kept = null;
+  for (let i = 0; i < 30 && !kept; i++) {
+    await page.waitForTimeout(500);
+    kept = await api.call(path).then((r) => r.data, () => null);
+  }
+  assert.ok(kept, "the answers were saved");
+  assert.equal((await probe()).stage, "applied");
+  const byQuestion = Object.fromEntries(kept.answers.map((a) => [a.question, a]));
+  assert.equal(byQuestion["First name"].answer, "Samuel");
+  assert.equal(byQuestion["Why do you want this job?"].answer, "I wrote this myself.");
+  const text = JSON.stringify(kept);
+  for (const secret of ["01/02/2000", "Female", "csrf-secret", "Jordan Signature"]) assert.equal(text.includes(secret), false, secret);
+  assert.equal(kept.draft, false, "the final replaced any draft");
+  const applied = await api.call(`/jobs/${tracked.job_id}/applied`);
+  assert.ok(applied.data.sent_resume_id, "the application names the resume HireLoop attached");
+});
+
 // ---------- job site accounts ----------
 
 let siteAccount = null;
