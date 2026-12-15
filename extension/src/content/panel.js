@@ -1,7 +1,8 @@
 // The review inside Chrome's side panel. Each document gets a separate
-// shadow root for its controls, styles and unsaved edits. Shows
-// applicant, and the written questions with drafted answers to edit and
-// insert. Every value is shown as text (never as HTML).
+// shadow root for its controls and styles. Shows what was filled, what
+// needs the applicant and the written questions (each one has its own
+// button on the page, question-button.js). Every value is shown as text
+// (never as HTML).
 (function (root, factory) {
   const req = typeof require === "function";
   const deps = {
@@ -78,12 +79,11 @@
     .foot .actions { margin: 0 0 7px; gap: 8px; }
     .foot button { padding: 9px 12px; font-size: 13px; }
     .foot button.primary { flex: 1; }
-    .track { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .track input { font: inherit; padding: 6px 8px; border: 1px solid #d9d9d9; border-radius: 8px; min-width: 0; }
     a { color: var(--brand-dark); }
     .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f4f6ff; }
-    .claude label { display: block; margin-top: 4px; }
     .resume .pick { display: flex; align-items: center; gap: 8px; }
+    .resume .view { padding: 0; width: auto; background: none; border: none; font: inherit; color: var(--brand-dark); text-decoration: underline; cursor: pointer; }
+    .resume .view:disabled { opacity: .6; cursor: default; }
     .resume .name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tag { font-size: 12px; border-radius: 5px; padding: 1px 7px; background: var(--tint); color: var(--brand-dark); }
     .resume select { width: 100%; margin: 8px 0 2px; font: inherit; padding: 6px; border: 1px solid #d5d7e0; border-radius: 7px; background: #fff; }
@@ -95,12 +95,6 @@
     .ats .strong { color: #13733e; } .ats .fair { color: #92400e; } .ats .weak { color: #bc3030; }
     .tips { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
     .tips li { margin: 0; padding: 2px 0; font-size: 12px; }
-    .people li { padding: 0; }
-    .people .who { font-weight: 500; }
-    .people a.search { font-weight: 500; text-decoration: none; }
-    .people a.search:hover { text-decoration: underline; }
-    .people .actions { margin-top: 4px; }
-    .people textarea { min-height: 90px; }
     @media (max-height: 460px) {
       .panel { overflow: auto; }
       .body { flex: none; overflow: visible; }
@@ -140,18 +134,7 @@
 
   /**
    * Draws the panel. `view`: {results, job, webUrl, error, notice, embedded,
-   * onDraft(r) -> Promise<{answer, missing, placeholders, uses_left}>,
-   * onInsert(r, text), onTrack({company, title}) -> Promise<string>,
    * onRefill(), onShow(index),
-   * onAskClaude({questions: [{id, r}], coverLetter}) -> Promise<{id}>,
-   * onClaudeAnswers(id) -> Promise<{answers, cover_letter, done}>,
-   * onCancelClaude(id) -> Promise}. The three Claude hooks are optional:
-   * without them the panel offers no Ask Claude box.
-   * Auto-draft hooks, also optional: onAiStatus() -> Promise<{writer, local,
-   * claude, drafts_left, api_key, hosted} | {off: true}> (GET /autofill/ai, or the setting
-   * turned off), onFillAnswer(r, text) -> boolean (types it into the
-   * question's box only if that box is still empty). With both, the panel
-   * drafts every written question on its own once it draws (autoAnswer).
    * Cover letter hooks, also optional: onWriteLetter() -> Promise<Letter>
    * (a letter with status "ready", or "pending" while the applicant's Claude
    * writes it), onLetterLookup(id) -> Promise<Letter|null>, onUseLetter(letter)
@@ -226,26 +209,10 @@
         h(doc, "div", { class: "reason" }, r.reason || ""),
       ]);
       body.appendChild(needsSection);
-      // Each written question's row registers how to show an answer from
-      // Claude in it, by the id the Ask Claude box gives the question.
-      const claudeSlots = new Map();
-      const asked = questions.map((r, i) => ({ id: `q${i + 1}`, r }));
-      const slotOf = new Map(asked.map((q) => [q.r, q.id]));
-      // Each writable question's row hands back how to draft it on its own
-      // (auto-draft); the Ask Claude box hands back how to send them all.
-      const drafters = [];
-      const claude = {};
-      const writtenSection = section(doc, view, "Written questions", questions, true,
-        (r) => questionRow(doc, view, r, (show) => claudeSlots.set(slotOf.get(r), show), (row) => drafters.push(row)));
-      if (view.onAskClaude && writtenSection.nodeType === 1) {
-        writtenSection.appendChild(claudeBox(doc, view, host, asked.filter((q) => canWrite(q.r)), claudeSlots, claude));
-      }
+      const writtenSection = section(doc, view, "Written questions", questions, true, (r) => [
+        h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot question" }), label(doc, view, r)),
+      ]);
       body.appendChild(writtenSection);
-      if (writtenSection.nodeType === 1 && drafters.length && view.onAiStatus && view.onFillAnswer) {
-        const autoNote = h(doc, "div", { class: "note", role: "status" });
-        writtenSection.insertBefore(autoNote, writtenSection.querySelector("ul"));
-        autoAnswer(view, host, autoNote, drafters, claude);
-      }
       if (view.onWriteLetter && results.some((r) => r.coverLetter && (r.status === "needs" || r.status === "question" || r.status === "unmatched"))) {
         body.appendChild(letterBox(doc, view, host));
       }
@@ -270,8 +237,6 @@
           r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
         ]));
       }
-      if (view.onConnections) body.appendChild(connectionsBox(doc, view, host));
-      if (view.job && view.onTrack) body.appendChild(trackBox(doc, view));
       if (view.webUrl) {
         body.appendChild(h(doc, "p", { class: "note" }, "Missing answers? Save them on your profile: ",
           h(doc, "a", { href: view.webUrl, target: "_blank", rel: "noopener noreferrer" }, "open your profile")));
@@ -330,120 +295,6 @@
     return h(doc, "details", { open },
       h(doc, "summary", {}, `${title} (${items.length})`),
       h(doc, "ul", {}, items.map((r) => h(doc, "li", {}, row(r)))));
-  }
-
-  function canWrite(r) {
-    return ["textarea", "editable", "text"].includes(r.d.kind);
-  }
-
-  const POLL_MS = 4000;
-  const POLL_FOR_MS = 30 * 60 * 1000;
-
-  /**
-   * Ask Claude: hands this form's written questions (and, if ticked, a cover
-   * letter) to the applicant's own Claude through their HireLoop server's
-   * MCP server, then waits for the answers and shows each one in its
-   * question's box to edit and insert. Nothing goes into the page without
-   * the applicant pressing Insert. Polling stops when the panel is redrawn
-   * or closed, after POLL_FOR_MS, or when every answer is in.
-   */
-  function claudeBox(doc, view, host, asked, slots, starter = {}) {
-    const status = h(doc, "div", { class: "note" });
-    const letterBox = h(doc, "input", { type: "checkbox", "aria-label": "Also write a cover letter" });
-    const letterArea = h(doc, "textarea", { "aria-label": "Cover letter from Claude", hidden: true });
-    const copy = h(doc, "button", { hidden: true, onclick: async () => {
-      try {
-        await navigator.clipboard.writeText(letterArea.value);
-        status.textContent = "Cover letter copied.";
-      } catch {
-        letterArea.select();
-        status.textContent = "Select the letter and copy it yourself.";
-      }
-    } }, "Copy cover letter");
-    let current = null;
-    // Sent by auto-draft, not a click: each answer goes into its empty box.
-    let auto = false;
-    const cancel = h(doc, "button", { hidden: true, onclick: async () => {
-      const id = current;
-      current = null;
-      cancel.hidden = true;
-      ask.disabled = false;
-      status.textContent = "Stopped waiting. Claude won't see this form.";
-      if (id) await view.onCancelClaude(id).catch(() => {});
-    } }, "Stop waiting");
-    async function send(byAuto) {
-      if (!asked.length && !letterBox.checked) {
-        status.textContent = "No written question here to send. Tick the cover letter box to ask for one.";
-        return false;
-      }
-      auto = byAuto;
-      ask.disabled = true;
-      status.textContent = "Sending to your HireLoop...";
-      try {
-        const { id } = await view.onAskClaude({ questions: asked, coverLetter: letterBox.checked });
-        current = id;
-        cancel.hidden = false;
-        status.textContent = auto
-          ? 'Sent. In Claude, say "Answer my HireLoop questions". Each answer goes into its empty box in the form as Claude saves it.'
-          : 'Sent. In Claude, say "Answer my HireLoop questions". Answers show up here as Claude saves them.';
-        poll(id, Date.now());
-        return true;
-      } catch (err) {
-        ask.disabled = false;
-        status.textContent = String((err && err.message) || err);
-        return false;
-      }
-    }
-    starter.start = () => send(true);
-    const ask = h(doc, "button", { class: "primary", onclick: () => send(false) }, "Ask Claude");
-    const shown = new Set();
-
-    async function poll(id, started) {
-      if (current !== id || !host.isConnected) return;
-      if (Date.now() - started > POLL_FOR_MS) {
-        current = null;
-        cancel.hidden = true;
-        ask.disabled = false;
-        status.textContent = "Stopped waiting after 30 minutes. Press Ask Claude again when you're ready.";
-        return;
-      }
-      let res = null;
-      try {
-        res = await view.onClaudeAnswers(id);
-      } catch (err) {
-        status.textContent = `${String((err && err.message) || err)} Trying again...`;
-      }
-      if (current !== id || !host.isConnected) return;
-      if (res) {
-        for (const [qid, answer] of Object.entries(res.answers || {})) {
-          if (shown.has(qid) || !slots.has(qid)) continue;
-          shown.add(qid);
-          slots.get(qid)(String(answer), auto);
-        }
-        if (res.cover_letter && letterArea.hidden) {
-          letterArea.value = String(res.cover_letter);
-          letterArea.hidden = false;
-          copy.hidden = false;
-        }
-        if (res.done) {
-          current = null;
-          cancel.hidden = true;
-          ask.disabled = false;
-          ask.textContent = "Ask Claude again";
-          status.textContent = `Claude answered ${shown.size} of ${asked.length} question${asked.length === 1 ? "" : "s"}. `
-            + (auto ? "Read each one in the form before you submit." : "Review each one, then insert it.");
-          return;
-        }
-        if (shown.size) status.textContent = `Claude answered ${shown.size} of ${asked.length} so far. Still waiting...`;
-      }
-      setTimeout(() => poll(id, started), POLL_MS);
-    }
-
-    return h(doc, "div", { class: "claude" },
-      h(doc, "div", { class: "note" }, "Let your own Claude write these answers from your HireLoop profile (Connect Claude in the side panel)."),
-      h(doc, "label", { class: "note" }, letterBox, " Also write a cover letter for this job"),
-      h(doc, "div", { class: "actions" }, ask, cancel),
-      status, letterArea, h(doc, "div", { class: "actions" }, copy));
   }
 
   const LETTER_POLL_MS = 4000;
@@ -532,178 +383,10 @@
   }
 
   /**
-   * Which model auto-draft uses (GET /autofill/ai). The applicant's own API
-   * key first ("key"): they added it for this, and it drafts with no daily
-   * cap. Else the writer chosen in Settings > AI Models when it can answer,
-   * else the other one. The local model needs drafts left today (and never
-   * answers on the live site); Claude, meaning Claude or ChatGPT over the
-   * MCP server, needs a connection and the Ask Claude box. None: null, and
-   * nothing is drafted.
-   */
-  function pickWriter(ai, claudeBox = true) {
-    if (!ai || ai.off) return null;
-    if (ai.api_key) return "key";
-    const can = { local: Boolean(ai.local) && Number(ai.drafts_left) > 0, claude: Boolean(ai.claude) && claudeBox };
-    const order = ai.writer === "claude" ? ["claude", "local"] : ["local", "claude"];
-    return order.find((w) => can[w]) || null;
-  }
-
-  /**
-   * Auto-draft: once the panel draws, every written question the helper can
-   * type into gets an answer from the applicant's AI model, put into its
-   * empty box to read and edit. The local model, or the applicant's own API
-   * key, drafts them one at a time (POST /autofill/draft; the local model
-   * spends one daily use each) and stops at the first error.
-   * With Claude the questions go to the applicant's Claude (Ask Claude), and
-   * each answer goes in as it arrives. With no model, or with the setting
-   * off, nothing is drafted and the note says why. Never submits.
-   */
-  async function autoAnswer(view, host, note, drafters, claude) {
-    note.textContent = "Looking for an AI model to draft these answers...";
-    let ai;
-    try {
-      ai = await view.onAiStatus();
-    } catch (err) {
-      if (host.isConnected) note.textContent = `Couldn't check your AI model, so nothing was drafted. ${String((err && err.message) || err)}`;
-      return;
-    }
-    if (!host.isConnected) return;
-    if (ai && ai.off) {
-      note.textContent = "AI answers are off in the extension's settings. Press Draft answer on a question, or Ask Claude.";
-      return;
-    }
-    const writer = pickWriter(ai, Boolean(claude.start));
-    if (writer === "claude") {
-      note.textContent = "Your Claude is writing these answers (see Ask Claude below). Each one goes into the form when it arrives.";
-      await claude.start();
-      return;
-    }
-    if (writer === "local" || writer === "key") {
-      const by = writer === "key" ? `your ${KEY_NAMES[ai.api_key] || "own"} API key` : "your AI model";
-      let drafted = 0;
-      let inserted = 0;
-      for (const row of drafters) {
-        if (!host.isConnected) return;
-        note.textContent = `Drafting answer ${drafted + 1} of ${drafters.length} with ${by}...`;
-        const res = await row.draft();
-        if (!host.isConnected) return;
-        if (!res.ok) {
-          note.textContent = `Stopped drafting after ${drafted} of ${drafters.length}: ${res.error}`;
-          return;
-        }
-        drafted += 1;
-        if (res.inserted) inserted += 1;
-      }
-      const who = by.charAt(0).toUpperCase() + by.slice(1);
-      note.textContent = `${who} drafted ${drafted} answer${drafted === 1 ? "" : "s"} and put ${inserted} in the form. Read each one before you submit.`;
-      return;
-    }
-    note.textContent = noWriterNote(ai);
-  }
-
-  const KEY_NAMES = { anthropic: "Anthropic", openai: "OpenAI" };
-
-  /** Why nothing was drafted, and what would let it draft next time. */
-  function noWriterNote(ai) {
-    if (ai && ai.hosted) {
-      return "No AI is connected, so these questions are yours to answer. Connect Claude or ChatGPT to HireLoop, or add your own API key in AI settings, then press Fill again.";
-    }
-    if (ai && ai.local && !(Number(ai.drafts_left) > 0)) {
-      return "No drafts left today, so these questions are yours to answer. Your own API key in AI settings drafts with no daily limit.";
-    }
-    return "No AI model is running, so these questions are yours to answer. Turn on Local AI, connect Claude, or add your own API key in AI settings, then press Fill again.";
-  }
-
-  function questionRow(doc, view, r, onSlot, onDrafter) {
-    const box = h(doc, "div", {});
-    const status = h(doc, "div", { class: "note" });
-    const area = h(doc, "textarea", { "aria-label": `Draft for: ${fieldName(r)}`, hidden: true });
-    const warn = h(doc, "div", { class: "warn" });
-    const insert = h(doc, "button", { class: "primary", hidden: true, onclick: async () => {
-      if (!area.value.trim()) return;
-      try {
-        await view.onInsert(r, area.value);
-        status.textContent = "Inserted into the form. Read it once more there before you submit.";
-      } catch (err) {
-        status.textContent = err.message;
-      }
-    } }, "Insert into form");
-    // Auto-draft puts an answer into the form's box itself, only while that
-    // box is empty, and never one with a placeholder the applicant must
-    // replace first. Answers whether it went in.
-    async function put(answer, by, held) {
-      if (!answer.trim()) return false;
-      if (held) {
-        status.textContent = `${by}. Replace the placeholders, then insert it.`;
-        return false;
-      }
-      let went = false;
-      try {
-        went = await view.onFillAnswer(r, answer);
-      } catch (err) {
-        status.textContent = String((err && err.message) || err);
-        return false;
-      }
-      if (went) {
-        insert.textContent = "Replace in form";
-        status.textContent = `${by} and put in the form. Read it there and edit it before you submit.`;
-      } else {
-        status.textContent = `${by}. The form's box already had text, so it was left as it was. Insert this one if you'd rather use it.`;
-      }
-      return went;
-    }
-    async function runDraft(auto) {
-      draft.disabled = true;
-      status.textContent = auto ? "Drafting with your AI model..." : "Drafting from your saved experience...";
-      warn.textContent = "";
-      try {
-        const res = await view.onDraft(r);
-        area.hidden = false;
-        insert.hidden = false;
-        area.value = res.answer || "";
-        const notes = [];
-        if (!res.answer) notes.push("Your saved experience doesn't answer this; write it yourself.");
-        if (res.missing && res.missing.length) notes.push(`Not in your saved data: ${res.missing.join("; ")}.`);
-        const held = Boolean(res.placeholders && res.placeholders.length);
-        if (held) notes.push(`Replace ${res.placeholders.join(", ")} with your own details.`);
-        warn.textContent = notes.join(" ");
-        status.textContent = `Edit the draft, then insert it. Drafts left today: ${res.uses_left}.`;
-        draft.textContent = "Draft again";
-        const inserted = auto ? await put(area.value, "Drafted by your AI model", held) : false;
-        return { ok: true, inserted };
-      } catch (err) {
-        const error = String((err && err.message) || err);
-        status.textContent = error;
-        return { ok: false, error };
-      } finally {
-        draft.disabled = false;
-      }
-    }
-    const draft = h(doc, "button", { onclick: () => runDraft(false) }, "Draft answer");
-    const canDraft = canWrite(r);
-    if (canDraft && onDrafter) onDrafter({ r, draft: () => runDraft(true) });
-    if (canDraft && onSlot) {
-      onSlot((answer, auto) => {
-        area.hidden = false;
-        insert.hidden = false;
-        area.value = answer;
-        warn.textContent = "";
-        status.textContent = "Written by your Claude. Edit it, then insert it.";
-        if (auto) put(answer, "Written by your Claude", false);
-      });
-    }
-    box.append(
-      h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot question" }), label(doc, view, r)),
-      canDraft ? h(doc, "div", { class: "actions" }, draft, insert) : h(doc, "div", { class: "reason" }, "Answer this one yourself."),
-      area, warn, status,
-    );
-    return box;
-  }
-
-  /**
    * The resume this form gets and its ATS score for this job
    * (docs/extension-resume.md). Hooks: onResumes() -> Promise<{resumes,
-   * chosen, job_posting_id}>, onChooseResume(option) -> Promise<string> (uses
+   * chosen, job_posting_id}>, onViewResume({kind, id, name}) -> Promise (optional: opens the
+   * file), onChooseResume(option) -> Promise<string> (uses
    * it in this tab and re-attaches it; answers what happened),
    * onScore({resume, refine}) -> Promise<AtsScoreResponse>. Loads after the
    * panel draws, so a slow server never holds the fill's review.
@@ -725,13 +408,27 @@
       return null;
     }
 
+    function viewButton(option) {
+      const btn = h(doc, "button", { class: "view", type: "button", "aria-label": `View ${option.name}`, title: "Open this resume" }, "View");
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          await view.onViewResume({ kind: option.kind, id: option.id, name: option.name });
+        } catch (err) {
+          status.textContent = String((err && err.message) || err);
+        }
+        btn.disabled = false;
+      });
+      return btn;
+    }
+
     function drawPick() {
       if (!current) {
         pick.replaceChildren(h(doc, "span", { class: "name" }, "No resume saved"));
         return;
       }
       pick.replaceChildren(h(doc, "span", { class: "name", title: current.name }, current.name), tagOf(current),
-        h(doc, "a", { href: current.view_url, target: "_blank", rel: "noopener noreferrer", title: "Open this resume in HireLoop" }, "View"));
+        view.onViewResume ? viewButton(current) : "");
       if (list.length < 2) {
         switcher.replaceChildren();
         return;
@@ -759,7 +456,7 @@
 
     async function drawScore(refine) {
       if (!current || !view.onScore) return;
-      score.replaceChildren(h(doc, "div", { class: "note" }, refine ? "Asking your AI model..." : "Scoring against this job..."));
+      score.replaceChildren(h(doc, "div", { class: "note" }, refine ? "Asking HireLoop AI..." : "Scoring against this job..."));
       let result;
       try {
         result = await view.onScore({ resume: { kind: current.kind, id: current.id, name: current.name }, refine });
@@ -788,7 +485,7 @@
         const more = h(doc, "button", { onclick: async () => {
           more.disabled = true;
           await drawScore(true);
-        } }, "Get AI suggestions");
+        } }, "Get HireLoop AI suggestions");
         parts.push(h(doc, "div", { class: "actions" }, more));
       }
       const breakdown = h(doc, "details", { class: "breakdown", open: refine },
@@ -816,179 +513,5 @@
     return box;
   }
 
-  // The only hosts a people search may open. The server builds each link;
-  // this keeps a bad answer from drawing a link to anywhere else.
-  const SEARCH_HOSTS = new Set(["www.linkedin.com", "www.google.com"]);
-
-  function searchHref(url) {
-    try {
-      const u = new URL(String(url || ""));
-      return u.protocol === "https:" && SEARCH_HOSTS.has(u.hostname) ? u.href : null;
-    } catch {
-      return null;
-    }
-  }
-
-  // A page a web search cited for a person: any https address. Opened only
-  // by the applicant, in a new tab, never by HireLoop.
-  function sourceHref(url) {
-    try {
-      const u = new URL(String(url || ""));
-      return u.protocol === "https:" && u.hostname.includes(".") ? u.href : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function mailHref(email) {
-    return email && /^[^\s@<>"?&]+@[^\s@<>"?&]+\.[A-Za-z]{2,24}$/.test(email) ? `mailto:${email}` : null;
-  }
-
-  /**
-   * Possible connections for this job (docs/connections.md): the people the
-   * posting names, and people searches (recruiters, the hiring team, people
-   * in this role, alumni of the applicant's schools) that open in a new tab,
-   * signed in as the applicant. Hooks: onConnections() -> Promise<Connections>,
-   * onConnectionNote({kind, name, school, jobPostingId}) -> Promise<{note}>,
-   * onConnectionSearch({jobPostingId}) -> Promise<{people}>, offered only
-   * when the answer says a live web search model is set (web_search).
-   * Loads when the section is first opened. Nothing is ever sent to anyone.
-   */
-  function connectionsBox(doc, view, host) {
-    const box = h(doc, "details", { class: "people" }, h(doc, "summary", {}, "Possible connections"));
-    const list = h(doc, "div", {}, h(doc, "div", { class: "note" }, "Open this to find people you could reach out to."));
-    box.append(list);
-    let loaded = false;
-
-    function noteBox(target, jobPostingId) {
-      const out = h(doc, "div", {});
-      const button = h(doc, "button", { onclick: async () => {
-        button.disabled = true;
-        button.textContent = "Drafting...";
-        try {
-          const reply = await view.onConnectionNote({ ...target, jobPostingId });
-          if (!host.isConnected) return;
-          const text = h(doc, "textarea", { "aria-label": "Your note" });
-          text.value = reply.note || "";
-          const status = h(doc, "span", { class: "note" }, "Fill in anything in [brackets], then send it yourself.");
-          const copy = h(doc, "button", { onclick: async () => {
-            try {
-              await globalThis.navigator.clipboard.writeText(text.value);
-              status.textContent = "Copied.";
-            } catch {
-              text.select();
-              status.textContent = "Press Ctrl+C (or Cmd+C) to copy.";
-            }
-          } }, "Copy");
-          out.replaceChildren(text, h(doc, "div", { class: "actions" }, copy, status));
-        } catch (err) {
-          button.disabled = false;
-          button.textContent = "Draft a note";
-          out.replaceChildren(button, h(doc, "div", { class: "error" }, String((err && err.message) || err)));
-        }
-      } }, "Draft a note");
-      out.append(button);
-      return h(doc, "div", { class: "actions" }, out);
-    }
-
-    function draw(data) {
-      const rows = [];
-      for (const c of data.contacts || []) {
-        const mail = mailHref(c.email);
-        rows.push(h(doc, "li", {},
-          h(doc, "div", { class: "who" }, c.name || c.role),
-          h(doc, "div", { class: "note" }, [c.name ? c.role : null, "named in the posting"].filter(Boolean).join(", ")),
-          mail ? h(doc, "a", { href: mail }, c.email) : null,
-          view.onConnectionNote ? noteBox({ kind: "recruiter", name: c.name || null, school: null }, data.job_posting_id) : null));
-      }
-      for (const s of data.searches || []) {
-        const href = searchHref(s.url);
-        if (!href) continue;
-        const school = s.kind === "alumni" && s.label.includes(" alumni at ") ? s.label.slice(0, s.label.lastIndexOf(" alumni at ")) : null;
-        rows.push(h(doc, "li", {},
-          h(doc, "a", { class: "search", href, target: "_blank", rel: "noopener noreferrer" }, s.label),
-          h(doc, "div", { class: "note" }, s.why),
-          view.onConnectionNote && s.kind !== "company" ? noteBox({ kind: s.kind, name: null, school }, data.job_posting_id) : null));
-      }
-      const search = data.web_search && view.onConnectionSearch ? webSearchBox(data) : null;
-      if (!rows.length && !search) {
-        list.replaceChildren(h(doc, "div", { class: "note" }, "HireLoop couldn't tell the company from this page. Save the job in HireLoop to see connections for it."));
-        return;
-      }
-      list.replaceChildren(
-        h(doc, "div", { class: "note" }, "Searches open in a new tab, signed in as you. HireLoop never messages anyone."),
-        h(doc, "ul", {}, rows),
-        search);
-    }
-
-    function webSearchBox(data) {
-      const out = h(doc, "div", {});
-      const button = h(doc, "button", { onclick: async () => {
-        button.disabled = true;
-        button.textContent = "Searching the web...";
-        try {
-          const reply = await view.onConnectionSearch({ jobPostingId: data.job_posting_id });
-          if (!host.isConnected) return;
-          const rows = [];
-          for (const p of (reply && reply.people) || []) {
-            const href = sourceHref(p.source_url);
-            if (!href) continue;
-            rows.push(h(doc, "li", {},
-              h(doc, "div", { class: "who" }, p.name),
-              h(doc, "div", { class: "note" }, [p.title, p.why].filter(Boolean).join(". ")),
-              h(doc, "a", { class: "source", href, target: "_blank", rel: "noopener noreferrer nofollow" }, `Source: ${new URL(href).hostname}`),
-              view.onConnectionNote ? noteBox({ kind: p.kind, name: p.name, school: null }, data.job_posting_id) : null));
-          }
-          out.replaceChildren(rows.length
-            ? h(doc, "div", {}, h(doc, "div", { class: "note" }, "Found by an AI web search. Open each source to check before you reach out."), h(doc, "ul", {}, rows))
-            : h(doc, "div", { class: "note" }, "The web search found no one it could back with a source."));
-        } catch (err) {
-          button.disabled = false;
-          button.textContent = "Search the web for people";
-          out.replaceChildren(button, h(doc, "div", { class: "error" }, String((err && err.message) || err)));
-        }
-      } }, "Search the web for people");
-      out.append(button);
-      return h(doc, "div", { class: "actions" }, out);
-    }
-
-    box.addEventListener("toggle", async () => {
-      if (!box.open || loaded) return;
-      loaded = true;
-      list.replaceChildren(h(doc, "div", { class: "note" }, "Looking for connections..."));
-      try {
-        const data = await view.onConnections();
-        if (host.isConnected) draw(data || {});
-      } catch (err) {
-        loaded = false;
-        list.replaceChildren(h(doc, "div", { class: "error" }, String((err && err.message) || err)));
-      }
-    });
-    return box;
-  }
-
-  function trackBox(doc, view) {
-    const company = h(doc, "input", { value: view.job.company || "", "aria-label": "Company", placeholder: "Company" });
-    const title = h(doc, "input", { value: view.job.title || "", "aria-label": "Job title", placeholder: "Job title" });
-    const status = h(doc, "div", { class: "note" });
-    const button = h(doc, "button", { onclick: async () => {
-      if (!company.value.trim() || !title.value.trim()) {
-        status.textContent = "Enter the company and the job title first.";
-        return;
-      }
-      button.disabled = true;
-      try {
-        status.textContent = await view.onTrack({ company: company.value.trim(), title: title.value.trim() });
-      } catch (err) {
-        status.textContent = String((err && err.message) || err);
-      } finally {
-        button.disabled = false;
-      }
-    } }, "Track this application");
-    return h(doc, "details", {}, h(doc, "summary", {}, "Track this application"),
-      h(doc, "div", { class: "track" }, company, title), h(doc, "div", { class: "actions" }, button), status,
-      h(doc, "div", { class: "note" }, "When you press Submit and the site says your application went in, HireLoop adds this job to your tracker as Applied by itself (turn it off in the side panel). This button adds it now, as saved, if that didn't work."));
-  }
-
-  return { render, remove, pickWriter, HOST_ID };
+  return { render, remove, HOST_ID };
 });

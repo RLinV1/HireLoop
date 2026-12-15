@@ -1,0 +1,8 @@
+- [x] 1.1 The button and its note, drawn in a closed shadow root, real presses only
+- [x] 1.2 Own API key, local model and Claude as the writer
+- [x] 1.3 No button on cover letters, bot checks and boxes with text
+- [x] 2.1 Shorter side panel
+- [x] 2.2 View opens the resume file
+- [x] 2.3 "missing: ..." notes moved out of a drafted answer
+- [x] 3.1 Unit and browser tests, and the store screenshot script
+- [x] 3.2 README, privacy policy, store listing and design notes

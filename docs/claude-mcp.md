@@ -5,9 +5,9 @@ HireLoop runs an MCP server inside its API, at `<API>/mcp` (by default
 Claude plan. **No Anthropic API key is needed**, and HireLoop calls no model
 for this: your Claude does the writing, and HireLoop only hands it your data
 and keeps what it writes. Ollama stays the built-in option for the
-extension's one-click **Draft answer**. With **My Claude** as the writer in
-Settings > AI Models and Claude connected, the extension's auto-draft sends a
-form's written questions to your Claude when the panel opens, and types each
+extension's **Autofill with HireLoop AI** button. With **My Claude** as the
+writer in Settings > AI Models and Claude connected, pressing that button on
+a written question sends that one question to your Claude, and types the
 answer into its empty box as Claude saves it (`extension/README.md`).
 
 ## What Claude can do
@@ -15,7 +15,7 @@ answer into its empty box as Claude saves it (`extension/README.md`).
 | Tool | Kind | What it does |
 | --- | --- | --- |
 | `get_my_profile` | read | Your name, contact details, links, saved Application answers, experience bank (each entry with dates and bullets, then skills) and uploaded resumes. |
-| `get_pending_questions` | read | The forms you sent with **Ask Claude** that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
+| `get_pending_questions` | read | The forms you sent from the extension (one question per press of **Autofill with HireLoop AI**) that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
 | `save_question_answers` | write | Answers to one form's questions, by question id. |
 | `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
 | `get_pending_tailoring` | read | Tailor runs you started on the Jobs page with My Claude as your writer: the instructions, the posting and your resume's bullets by handle. Runs older than 24 hours drop off. |
@@ -32,17 +32,19 @@ Claude").
 
 ## How it works with the extension
 
-1. On an application form, press **Fill this page**. The panel lists the
-   written questions.
-2. Press **Ask Claude** under them (tick **Also write a cover letter** if you
-   want one). The questions go to your HireLoop.
+1. On an application form, press **Fill this page**. Each written
+   question's empty box gets an **Autofill with HireLoop AI** button in its
+   top right corner.
+2. Press it. With Claude as the writer, that question goes to your HireLoop.
+   The button turns into **Stop waiting**.
 3. In Claude, say "Answer my HireLoop questions" (or pick the prompt).
-4. The panel polls your HireLoop and shows each answer in its question's box
-   as Claude saves it. Edit it, then press **Insert into form**. The cover
-   letter shows with a **Copy** button.
+4. The extension polls your HireLoop and types the answer into the box as
+   Claude saves it, with a note under it that HireLoop AI wrote it. Edit it
+   yourself.
 
-Nothing goes into the page until you press Insert, and the extension never
-submits. **Stop waiting** takes the form back from Claude.
+Nothing is sent until you press the button, and the extension never submits.
+**Stop waiting** takes the question back from Claude. The extension asks for
+no cover letter; write one on the Cover Letters page.
 
 ## Make a token
 

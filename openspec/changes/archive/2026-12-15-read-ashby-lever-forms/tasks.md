@@ -1,0 +1,4 @@
+- [x] 1.1 Required classes on a question's own label, with tests for optional neighbours
+- [x] 1.2 Yes/No buttons with a hidden checkbox are one question
+- [x] 1.3 Job title on Lever without the company's fuller name
+- [x] 1.4 Checked on a live Ashby form and a live Lever form with a made-up applicant; nothing submitted

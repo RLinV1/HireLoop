@@ -23,6 +23,7 @@ const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
 
 test("src/ never submits a form, and makes its one .click() inside safeClick", () => {
   let clicks = 0;
+  let saves = 0;
   for (const file of sources) {
     let code = fs.readFileSync(file, "utf8");
     const rel = path.relative(root, file);
@@ -35,9 +36,12 @@ test("src/ never submits a form, and makes its one .click() inside safeClick", (
       code = code.slice(0, start) + code.slice(start + body.length);
     }
     assert.doesNotMatch(code, /\.submit\s*\(|requestSubmit|new\s+\w*Event\(\s*["']submit|KeyboardEvent[^\n]*Enter/, rel);
-    clicks += (code.match(/\.click\s*\(/g) || []).length;
+    const found = (code.match(/\.click\s*\(/g) || []).length;
+    if (rel === path.join("src", "popup", "sidebar.js")) saves += found;
+    else clicks += found;
   }
   assert.equal(clicks, 1);
+  assert.equal(saves, 1, "the side panel's resume download link is the one other click, and it never touches a page");
   const fill = fs.readFileSync(path.join(root, "src/content/fill.js"), "utf8");
   const body = fill.slice(fill.indexOf("function safeClick"), fill.indexOf("function pointerClick"));
   assert.match(body, /if \(isSubmitControl\(el\)\) return false;[\s\S]*el\.click\(\)/);
@@ -88,4 +92,15 @@ test("a dropdown opened by a typeless button inside a form is left for the perso
   assert.ok(deg, "the dropdown is found");
   assert.equal(deg.status, "needs");
   assert.equal(sent, 0);
+});
+
+test("the question buttons are scanned by the never-submit check and only ever press as buttons", () => {
+  const rel = path.join("src", "content", "question-button.js");
+  assert.ok(sources.some((f) => path.relative(root, f) === rel));
+  const code = fs.readFileSync(path.join(root, rel), "utf8");
+  assert.match(code, /q\.btn\.type = "button"/);
+  assert.match(code, /hooks\.trusted \|\| \(\(ev\) => ev\.isTrusted\)/);
+  assert.doesNotMatch(code, /\.click\s*\(|\.submit\s*\(|requestSubmit|innerHTML|insertAdjacent|\.before\(|\.after\(/);
+  const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
+  assert.match(bg, /"src\/content\/question-button\.js"/);
 });

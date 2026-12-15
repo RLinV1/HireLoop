@@ -41,7 +41,7 @@
   }
 
   function currentJob() {
-    const h1 = document.querySelector("h1, h2.posting-headline, [data-automation-id='jobPostingHeader']");
+    const h1 = document.querySelector(ns.job.HEADING);
     return ns.job.guessJob({
       url: location.href,
       pageTitle: document.title,
@@ -288,6 +288,7 @@
       watchSubmit();
       await pageSettled();
     }
+    ns.questionButton.remove();
     if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
     const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
@@ -301,6 +302,7 @@
       targetOf: ns.fill.targetOf,
       onRefill: () => run(),
       onClose: () => {
+        ns.questionButton.remove();
         ns.fill.clearMarks(document);
         if (ns.stopFollowing) ns.stopFollowing();
       },
@@ -335,16 +337,8 @@
     ];
     if (workday && isTop) followWorkday();
 
-    ns.review.show({
-      ...base,
-      results,
-      account,
-      notice: [
-        data.resume && (data.from_resume || []).length ? `Your name and contact details come from ${data.resume.filename}.` : null,
-        workday ? "Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit." : null,
-      ].filter(Boolean).join(" ") || undefined,
-      webUrl: profileUrl,
-      onDraft: async (r) => {
+    const writer = {
+      draft: async (r) => {
         const reply = await ask({
           type: "draft",
           question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || "") + (r.d.kind === "number" ? " (Answer with a number only.)" : ""),
@@ -356,14 +350,13 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't draft an answer.");
         return reply.data;
       },
-      onAskClaude: async ({ questions, coverLetter }) => {
+      askClaude: async ({ questions }) => {
         const reply = await ask({
           type: "claudeAsk",
           pageUrl: location.href,
           company: job.company || null,
           title: job.title || null,
           posting: pageText(),
-          coverLetter: Boolean(coverLetter),
           questions: questions.map(({ id, r }) => ({
             id,
             question: ns.text.display(r.d.label || r.d.aria || r.d.placeholder || "") || "Written question",
@@ -374,14 +367,31 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't send the questions to your HireLoop.");
         return reply.data;
       },
-      onClaudeAnswers: async (id) => {
+      answers: async (id) => {
         const reply = await ask({ type: "claudeAnswers", id });
         if (!reply.ok) throw new Error(reply.error || "Couldn't read Claude's answers.");
         return reply.data;
       },
-      onCancelClaude: async (id) => {
+      cancel: async (id) => {
         await ask({ type: "claudeCancel", id });
       },
+      aiStatus: async () => {
+        const reply = await ask({ type: "aiStatus" });
+        if (!reply.ok) throw new Error(reply.error || "Couldn't check HireLoop AI.");
+        return reply.data;
+      },
+      fillAnswer: ns.fill.fillAnswer,
+    };
+
+    ns.review.show({
+      ...base,
+      results,
+      account,
+      notice: [
+        data.resume && (data.from_resume || []).length ? `Your name and contact details come from ${data.resume.filename}.` : null,
+        workday ? "Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit." : null,
+      ].filter(Boolean).join(" ") || undefined,
+      webUrl: profileUrl,
       onWriteLetter: async () => {
         const reply = await ask({ type: "coverLetterWrite", pageUrl: location.href, company: job.company || null, title: job.title || null, posting: pageText() });
         if (!reply.ok) throw new Error(reply.error || "Couldn't write a cover letter.");
@@ -397,16 +407,6 @@
         // A written letter is always {id, ...}; the lookup hands {letter, match}.
         const wrapped = found.letter ? found : { letter: found, match: "job" };
         return useLetter(wrapped, results);
-      },
-      onAiStatus: async () => {
-        const reply = await ask({ type: "aiStatus" });
-        if (!reply.ok) throw new Error(reply.error || "Couldn't check your AI models.");
-        return reply.data;
-      },
-      onFillAnswer: (r, value) => ns.fill.fillAnswer(r.d, value),
-      onInsert: (r, value) => {
-        ns.fill.setText(r.d.el, value);
-        ns.fill.mark(r.d, "review");
       },
       onResumes: async () => {
         const reply = await ask({ type: "resumes" });
@@ -430,30 +430,8 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't score your resume.");
         return reply.data;
       },
-      onConnections: async () => {
-        const reply = await ask({ type: "connections", company: job.company || null, title: job.title || null, posting: pageText() });
-        if (!reply.ok) throw new Error(reply.error || "Couldn't look for connections.");
-        return reply.data;
-      },
-      onConnectionNote: async ({ kind, name, school, jobPostingId }) => {
-        const reply = await ask({
-          type: "connectionNote", kind, name, school, jobPostingId,
-          company: job.company || null, title: job.title || null, posting: pageText(),
-        });
-        if (!reply.ok) throw new Error(reply.error || "Couldn't draft a note.");
-        return reply.data;
-      },
-      onConnectionSearch: async ({ jobPostingId }) => {
-        const reply = await ask({ type: "connectionSearch", jobPostingId, company: job.company || null, title: job.title || null });
-        if (!reply.ok) throw new Error(reply.error || "Couldn't search the web.");
-        return reply.data;
-      },
-      onTrack: async ({ company, title }) => {
-        const reply = await ask({ type: "track", url: location.href, company, title });
-        if (!reply.ok) throw new Error(reply.error || "Couldn't track this application.");
-        return "Tracked. You'll find it on your applications board.";
-      },
     });
+    ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.
     ask({ type: "queueFill", counts: fillCounts(results, account) });

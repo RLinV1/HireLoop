@@ -38,6 +38,10 @@
 
   const NOISE = /\b(job application|apply( now)?|application form|careers?|jobs?)\b/i;
 
+  const LEGAL = /^(technologies|technology|tech|inc\.?|incorporated|llc|ltd\.?|corp\.?|corporation|co\.?|company|labs|group|holdings|systems|software|solutions|gmbh|plc)$/i;
+
+  const HEADING = "h1, h2.posting-headline, .posting-headline h2, .posting-header h2, [data-automation-id='jobPostingHeader']";
+
   function titleFrom(pageTitle, company) {
     if (!pageTitle) return "";
     // "Backend Intern - Initech", "Job Application for Backend Intern at Initech", "Initech | Backend Intern"
@@ -46,7 +50,11 @@
     if (at) t = at[1];
     const parts = t.split(/\s+[-–—|·]\s+/).map((p) => p.trim()).filter(Boolean);
     const lowerCompany = (company || "").toLowerCase();
-    const kept = parts.filter((p) => p.toLowerCase() !== lowerCompany && !NOISE.test(p) || parts.length === 1);
+    const isCompany = (p) => {
+      const l = p.toLowerCase();
+      return l === lowerCompany || (!!lowerCompany && l.startsWith(lowerCompany + " ") && l.slice(lowerCompany.length).trim().split(/\s+/).every((w) => LEGAL.test(w)));
+    };
+    const kept = parts.filter((p) => !isCompany(p) && !NOISE.test(p) || parts.length === 1);
     return (kept[0] || parts[0] || "").trim();
   }
 
@@ -90,5 +98,5 @@
     return { company: company.trim(), title: title.trim(), system: system ? system.name : null };
   }
 
-  return { guessJob, systemOf, pretty, titleFrom };
+  return { guessJob, systemOf, pretty, titleFrom, HEADING };
 });

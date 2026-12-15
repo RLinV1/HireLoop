@@ -20,6 +20,7 @@ const CONTENT_FILES = [
   "src/shared/ats.js",
   "src/content/submitted.js",
   "src/content/review.js",
+  "src/content/question-button.js",
   "src/content/main.js",
 ];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
@@ -276,7 +277,6 @@ function toBase64(buffer) {
 // Kept per tab in session storage, which pages cannot read, and dropped when
 // the tab closes or the browser does.
 const RESUME_KINDS = new Set(["uploaded", "built"]);
-const CONNECTION_KINDS = new Set(["recruiter", "hiring_team", "peers", "alumni", "company"]);
 
 async function tabChoices() {
   return (await session.get("resumeChoice")).resumeChoice || {};
@@ -346,11 +346,15 @@ async function resume(tabId, pageUrl) {
     if (!data.resume) return null;
     pick = { kind: data.resume.kind || "uploaded", id: data.resume.id, name: data.resume.filename };
   }
-  const res = await api(`/autofill/resumes/${pick.kind}/${pick.id}/file`, { accept: "bytes" });
-  const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
-  const buffer = await res.arrayBuffer();
   const name = pick.kind === "built" && !/\.pdf$/i.test(pick.name) ? `${pick.name}.pdf` : pick.name;
-  return { name, type, base64: toBase64(buffer) };
+  return { name, ...(await resumeFile(pick.kind, pick.id)) };
+}
+
+async function resumeFile(kind, id) {
+  if (!RESUME_KINDS.has(kind) || !REQUEST_ID.test(String(id || ""))) throw new ApiError("Not a resume.", 0);
+  const res = await api(`/autofill/resumes/${kind}/${id}/file`, { accept: "bytes" });
+  const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
+  return { type, base64: toBase64(await res.arrayBuffer()) };
 }
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
@@ -389,6 +393,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
+  "resumeFile",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -505,7 +510,7 @@ async function confirmSubmit(tabId, fallback) {
     return true;
   } catch (err) {
     await unmarkTracked(job.url);
-    badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
+    badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}`);
     return false;
   }
 }
@@ -810,6 +815,8 @@ async function handle(message, sender) {
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":
       return resume(tabOf(message, sender), pageOf(message, sender));
+    case "resumeFile":
+      return resumeFile(message.kind, message.id);
     case "resumes":
       return resumes(tabOf(message, sender), pageOf(message, sender));
     case "chooseResume":
@@ -854,7 +861,6 @@ async function handle(message, sender) {
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
-          cover_letter: Boolean(message.coverLetter),
           questions: (Array.isArray(message.questions) ? message.questions : []).slice(0, 40).map((q) => ({
             id: String(q.id).slice(0, 100),
             question: String(q.question || "").slice(0, 2000),
@@ -906,44 +912,6 @@ async function handle(message, sender) {
         },
       });
     }
-    case "connections":
-      // Possible connections for the open page (docs/connections.md): the
-      // people its posting names and people searches the applicant opens
-      // themselves. Read only; HireLoop messages no one.
-      return api("/autofill/connections", {
-        method: "POST",
-        body: {
-          page_url: pageOf(message, sender).slice(0, 2000),
-          company: message.company ? String(message.company).slice(0, 300) : null,
-          title: message.title ? String(message.title).slice(0, 300) : null,
-          posting: String(message.posting || "").slice(0, 60000),
-        },
-      });
-    case "connectionNote":
-      // A drafted first note the applicant edits and sends themselves.
-      return api("/connections/note", {
-        method: "POST",
-        body: {
-          kind: CONNECTION_KINDS.has(message.kind) ? message.kind : "company",
-          name: message.name ? String(message.name).slice(0, 300) : null,
-          school: message.school ? String(message.school).slice(0, 300) : null,
-          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
-          company: message.company ? String(message.company).slice(0, 300) : null,
-          title: message.title ? String(message.title).slice(0, 300) : null,
-          posting: String(message.posting || "").slice(0, 60000),
-        },
-      });
-    case "connectionSearch":
-      // People for this job found by a model that searches the web live,
-      // when one is set (docs/connections.md). Shown once, never stored.
-      return api("/connections/search", {
-        method: "POST",
-        body: {
-          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
-          company: message.company ? String(message.company).slice(0, 300) : null,
-          title: message.title ? String(message.title).slice(0, 300) : null,
-        },
-      });
     case "submitAttempt": {
       const job = submittedJob(message, sender);
       await setPending(sender.tab.id, { job, at: Date.now() });
@@ -953,11 +921,6 @@ async function handle(message, sender) {
     }
     case "submitConfirmed":
       return confirmSubmit(sender.tab && sender.tab.id, submittedJob(message, sender));
-    case "track":
-      return api("/jobs/added-by-link", {
-        method: "POST",
-        body: { url: String(message.url), company: String(message.company), title: String(message.title), track_only: true },
-      });
     default:
       throw new ApiError("Unknown request.", 0);
   }
