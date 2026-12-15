@@ -129,17 +129,18 @@ export function ProblemSection() {
               </div>
               <svg viewBox="0 0 320 40" className="h-10 w-[min(20rem,80%)]" fill="none">
                 <path
-                  d="M300 4 C300 34, 20 34, 20 6"
+                  d="M300 4 V18 A16 16 0 0 1 284 34 H36 A16 16 0 0 1 20 18 V5"
                   className="sc sc-march stroke-brand"
                   strokeWidth="1.75"
                   strokeDasharray="4 5"
                   strokeLinecap="round"
                 />
                 <path
-                  d="M14 12 L20 4 L26 12"
+                  d="M14 11 L20 4 L26 11"
                   className="stroke-brand"
                   strokeWidth="1.75"
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               </svg>
               <span
