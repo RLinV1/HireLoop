@@ -1,7 +1,9 @@
 # account-signup Specification
 
 ## Purpose
-TBD - created by archiving change confirm-signup-password. Update Purpose after archive.
+How a person makes a HireLoop account with an email address and a password, and
+what the page after sign-up tells them to do next. Design notes:
+`frontend/docs/auth.md`.
 
 ## Requirements
 
