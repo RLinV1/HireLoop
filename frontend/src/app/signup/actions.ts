@@ -31,8 +31,9 @@ export type SignupState = {
  * `supabase.auth.signUp()` because only the API can set the account type
  * where the user can't edit it.
  *
- * Email verification is required: the action redirects to /signup/check-email
- * after a successful signup. The user signs in after clicking the confirm link.
+ * The action redirects to /signup/check-email after a successful signup. The
+ * user signs in after clicking the confirm link, or at once on a stack that
+ * sends no confirmation email.
  */
 function fieldValue(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -71,6 +72,9 @@ export async function createAccount(
     .join(" ");
 
   const password = fieldValue(formData, "password");
+  if (password !== fieldValue(formData, "confirmPassword")) {
+    return { error: "Passwords do not match.", ...echo };
+  }
   const captchaToken = fieldValue(formData, "cf-turnstile-response") || null;
 
   // create the user in backend with supabase. An API that is down makes
@@ -112,8 +116,13 @@ export async function createAccount(
     return { error: await extractErrorMessage(response), ...echo };
   }
 
-  // Email verification is required before sign-in. Redirect to the
-  // check-email page regardless — a taken-email signup returns 201
-  // silently, so this path always runs.
-  redirect("/signup/check-email");
+  // A taken-email signup returns 201 silently, so this path always runs.
+  // `confirmation_sent` is false only on a stack that confirms accounts
+  // itself and sends no email (AUTH_AUTOCONFIRM).
+  const account = (await response.json().catch(() => null)) as {
+    confirmation_sent?: boolean;
+  } | null;
+  redirect(
+    account?.confirmation_sent === false ? "/signup/check-email?sent=0" : "/signup/check-email",
+  );
 }

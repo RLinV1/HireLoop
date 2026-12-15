@@ -195,9 +195,26 @@
     return nodes.some((n) => /[*✱]/.test(n.textContent || "") || Boolean(n.querySelector("abbr[title*='required' i]")));
   }
 
+  const REQUIRED_CLASS = /^(?:_|is[-_]?)?required(?:_[a-z0-9]{4,8}(?:_\d+)?)?$/i;
+
+  function requiredClass(n) {
+    return Array.from(n.classList || []).some((c) => REQUIRED_CLASS.test(c));
+  }
+
+  function markedRequired(el) {
+    let n = el.parentElement;
+    for (let i = 0; n && i < 4; i++, n = n.parentElement) {
+      const labels = Array.from(n.children).filter((c) => c.tagName === "LABEL");
+      const own = labels.find((c) => c.control && (c.control === el || el.contains(c.control)))
+        || labels.filter((c) => !c.control && c.compareDocumentPosition(el) & 4).pop();
+      if (own) return requiredClass(own) || (labels.length === 1 && n.tagName !== "FORM" && requiredClass(n));
+    }
+    return false;
+  }
+
   function isRequired(el, label) {
     if (el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || ""))) return true;
-    if (starredLabel(el)) return true;
+    if (starredLabel(el) || markedRequired(el)) return true;
     // One box of a group the form marks required as a whole ("From*" over
     // its month and year boxes).
     const group = el.closest && el.closest("[role='group'][aria-labelledby], [role='group'][aria-label]");
@@ -337,6 +354,7 @@
     const doc = root.ownerDocument || root;
     const out = [];
     const grouped = new Map();
+    const answerGroups = new Set();
     const elements = allElements(root.body || root);
 
     for (const el of elements) {
@@ -355,7 +373,7 @@
           continue;
         }
         if (type === "radio" || type === "checkbox") {
-          if (el.disabled) continue;
+          if (el.disabled || answerGroups.has(el.parentElement)) continue;
           const form = el.form || el.closest("form") || doc;
           const key = el.name ? `${type}:${el.name}` : `${type}:#${out.length}:${Math.random()}`;
           let bucket = grouped.get(form);
@@ -401,12 +419,14 @@
         const d = base(el, "editable", labelFor(el));
         d.filled = Boolean(textOf(el));
         out.push(d);
-      } else if (tag !== "BUTTON" && el.children.length >= 2 && el.children.length <= 3) {
-        const kids = Array.from(el.children);
+      } else if (tag !== "BUTTON" && el.children.length >= 2 && el.children.length <= 4) {
+        const kids = Array.from(el.children).filter((k) => !(k.tagName === "INPUT" && /^(checkbox|hidden)$/.test(k.type)));
+        if (kids.length < 2 || kids.length > 3) continue;
         if (kids.every((k) => k.tagName === "BUTTON" && BUTTON_ANSWERS.test(words(textOf(k))))) {
           if (!visible(el)) continue;
+          answerGroups.add(el);
           const d = base(el, "buttons", precedingText(el, 4));
-          d.required = /[*✱]/.test(d.label);
+          d.required = d.required || /[*✱]/.test(d.label);
           d.options = kids.map((k) => ({ label: textOf(k), value: textOf(k), el: k }));
           d.filled = kids.some((k) => k.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(k.className));
           out.push(d);
@@ -438,7 +458,7 @@
       d.aria = "";
       d.id = "";
       d.els = g.els;
-      d.required = g.els.some((e) => e.required) || /[*✱]/.test(label);
+      d.required = d.required || g.els.some((e) => e.required) || /[*✱]/.test(label);
       d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
       d.filled = g.els.some((e) => e.checked);
       result.push(d);
