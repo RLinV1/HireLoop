@@ -353,19 +353,11 @@ extension storage.
 
 ### Requirement: A written question's box has an Autofill with HireLoop AI button
 After a fill, the extension SHALL draw an "Autofill with HireLoop AI" button
-inside the top right corner of each written question's empty box, with a note
-area under it. Only a real press by the applicant SHALL count. One press
-SHALL draft that one answer into the box, for the applicant to edit, using
-the applicant's own API key first, else the writer chosen in Settings > AI
-Models when it can answer, else the other writer. When Claude writes, the
-extension SHALL send that one question through the Claude requests, poll for
-the answer, and show "Stop waiting" until it arrives or the applicant stops
-it. The extension SHALL NOT draft anything before a press, SHALL NOT replace
-text already in the box, and SHALL NOT submit the application. The note SHALL
-say that HireLoop AI wrote the answer, what would make it stronger, and which
-placeholders to replace. The extension SHALL call this model "HireLoop AI".
-The setting "Show Autofill with HireLoop AI on job questions" (on by default)
-SHALL hide every button when off.
+inside the top right corner of each written question's empty box. The setting
+"Show Autofill with HireLoop AI on job questions" (on by default) SHALL hide
+every button when off. Only a real press by the applicant SHALL draft an
+answer, and one press SHALL draft that one answer into the box. The extension
+SHALL NOT replace text already in the box.
 
 #### Scenario: A press drafts one answer
 - **WHEN** the applicant presses the button in the empty box of "Why do you want to work here?" and the local model is running
@@ -383,9 +375,15 @@ SHALL hide every button when off.
 - **WHEN** the page's own script clicks the button
 - **THEN** nothing is drafted
 
-#### Scenario: A draft with a placeholder
-- **WHEN** a drafted answer holds a placeholder such as [name]
-- **THEN** it is typed into the box and the note says which placeholders to replace before submitting
+#### Scenario: Buttons turned off
+- **WHEN** the user unticked "Show Autofill with HireLoop AI on job questions"
+- **THEN** no button is drawn on the page
+
+### Requirement: The button uses the writer that can answer
+A press SHALL use the applicant's own API key first, else the writer chosen in
+Settings > AI Models when it can answer, else the other writer. With Claude,
+the extension SHALL send that one question, poll for the answer and show "Stop
+waiting" until it arrives or the applicant stops it.
 
 #### Scenario: Claude as the writer
 - **WHEN** the writer is My Claude and Claude is connected
@@ -399,9 +397,14 @@ SHALL hide every button when off.
 - **WHEN** the local model is the only writer and the daily draft limit is used up
 - **THEN** nothing is drafted and the note says no drafts are left today
 
-#### Scenario: Buttons turned off
-- **WHEN** the user unticked "Show Autofill with HireLoop AI on job questions"
-- **THEN** no button is drawn on the page
+### Requirement: A note under the box explains the drafted answer
+The note SHALL say that HireLoop AI wrote the answer, what would make it
+stronger, and which placeholders to replace. The extension SHALL call the model
+"HireLoop AI".
+
+#### Scenario: A draft with a placeholder
+- **WHEN** a drafted answer holds a placeholder such as [name]
+- **THEN** it is typed into the box and the note says which placeholders to replace before submitting
 
 ### Requirement: Cover letters and bot checks get no button
 The extension SHALL NOT draw an Autofill with HireLoop AI button on a cover
