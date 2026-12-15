@@ -550,9 +550,16 @@ applications for them. The consent page is in the web app
   The local model writes only the body (300-400 words, `cover_letters.WORDS`,
   asked once more under `SHORT`, or a user's `max_words` limit); `framed` adds the header, date, "Dear Hiring
   Manager," and "Sincerely," with the name, so never ask the model for them.
-- **Ask Claude.** The extension hands a form's questions over through
+- **The extension's Claude path.** When Claude is the writer, a press of
+  **Autofill with HireLoop AI** hands that one question over through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
-  on that row, and the panel reads them back.
+  on that row, and the page reads them back by polling.
+- **Drafts are cleaned on the server.** `routers/autofill.py` `draft` runs the
+  model's answer through `services/autofill.split_missing`: a small model
+  often ends a draft with a "missing: ..." line, which moves out of the
+  answer into `missing`, so the applicant never gets it in the box. Messages
+  to the extension call the model "HireLoop AI" (`AI` in the router); real
+  names stay where the user must know the service.
 - **Personal tokens** (`connector/personal.py`) are rows in
   `connector_tokens` under one fixed client whose secret nobody knows, so
   `Provider.load_access_token` takes them unchanged and `/token` can never

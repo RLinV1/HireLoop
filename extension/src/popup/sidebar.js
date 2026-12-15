@@ -2,7 +2,7 @@
 // across tab switches so unfinished drafts stay with their own form.
 "use strict";
 
-function sidebar({ resetPage, say }) {
+function sidebar({ resetPage, say, send }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
   const picker = document.createElement("select");
@@ -75,30 +75,22 @@ function sidebar({ resetPage, say }) {
       onShow: (index) => call("show", index).catch(report),
       onRefill: () => call("refill").catch(report),
       onClose: () => { call("close").catch(report); drop(r); },
-      onDraft: (row) => call("draft", row.d.index),
-      onInsert: (row, value) => call("insert", { index: row.d.index, value }),
-      // Auto-draft (Settings: "Draft written answers with my AI model"): on
-      // unless turned off; off, the panel drafts only on a click.
-      onAiStatus: async () => {
-        const { autoDraft } = await chrome.storage.local.get("autoDraft");
-        return autoDraft === false ? { off: true } : call("ai");
-      },
-      onFillAnswer: (row, value) => call("fillAnswer", { index: row.d.index, value }),
-      onAskClaude: ({ questions, coverLetter }) => call("ask", {
-        questions: questions.map(({ id, r }) => ({ id, index: r.d.index })), coverLetter,
-      }),
-      onClaudeAnswers: (id) => call("answers", id),
-      onCancelClaude: (id) => call("cancel", id),
       onWriteLetter: () => call("write"),
       onLetterLookup: (id) => call("lookup", id),
       onUseLetter: (letter) => call("use", letter),
       onResumes: () => call("resumes"),
       onChooseResume: (choice) => call("choose", choice),
+      onViewResume: async (r) => {
+        const reply = await send({ type: "resumeFile", kind: r.kind, id: r.id });
+        if (!reply.ok) throw new Error(reply.error);
+        await globalThis.jfhResumeView.open(reply.data, r.name, {
+          atob: (b) => atob(b), Blob, URL,
+          openTab: (url) => chrome.tabs.create({ url }),
+          save: (url, name) => Object.assign(document.createElement("a"), { href: url, download: name }).click(),
+          later: (fn, ms) => setTimeout(fn, ms),
+        });
+      },
       onScore: (request) => call("score", request),
-      onTrack: (job) => call("track", job),
-      onConnections: () => call("connections"),
-      onConnectionNote: (request) => call("note", request),
-      onConnectionSearch: (request) => call("search", request),
     }, container);
     if (tabId === active) {
       settings = false;

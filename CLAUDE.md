@@ -69,9 +69,14 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review in
-  Chrome's own side panel (never a card drawn over the page). When the
-  user's AI model is running it drafts written questions into their empty
-  boxes for review (auto-draft, `GET /autofill/ai`). It
+  Chrome's own side panel. The review is never a card drawn over the page,
+  with one narrow exception the user approved: after a fill, each written
+  question's empty box gets a small **Autofill with HireLoop AI** button in
+  its top right corner, and a note under it. One real press drafts that one
+  answer into the box for the user to edit (`GET /autofill/ai` picks the
+  writer). A box with text never gets one, nor do cover letter fields or
+  questions that check for a bot. Nothing is drafted until the press. The
+  user can hide the buttons in Settings. It
   never presses Submit or Create Account (a real person always does;
   `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.
