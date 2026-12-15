@@ -12,6 +12,7 @@
 
   const { cleanLabel, words } = text;
   const PANEL_HOST_ID = "jfh-panel-host";
+  const QUESTION_HOST_ID = "jfh-question-buttons";
   const SKIP_INPUT_TYPES = new Set(["hidden", "submit", "button", "image", "reset", "search", "range", "color"]);
   const CONTROL_SELECTOR = "input, select, textarea, button, [contenteditable=''], [contenteditable='true'], [role='combobox'], [role='textbox']";
   const NO_TEXT_PARENTS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "OPTION", "SELECT", "TEXTAREA"]);
@@ -20,7 +21,7 @@
   function allElements(root, out = []) {
     const list = root.querySelectorAll("*");
     for (const el of list) {
-      if (el.id === PANEL_HOST_ID) continue;
+      if (el.id === PANEL_HOST_ID || el.id === QUESTION_HOST_ID) continue;
       out.push(el);
       if (el.shadowRoot) allElements(el.shadowRoot, out);
     }
@@ -29,7 +30,7 @@
 
   function insidePanel(el) {
     for (let n = el; n; n = n.parentNode || n.host) {
-      if (n.id === PANEL_HOST_ID) return true;
+      if (n.id === PANEL_HOST_ID || n.id === QUESTION_HOST_ID) return true;
     }
     return false;
   }
@@ -463,5 +464,5 @@
       });
   }
 
-  return { scan, labelFor, precedingText, embeddedForms, visible, PANEL_HOST_ID };
+  return { scan, labelFor, precedingText, embeddedForms, visible, PANEL_HOST_ID, QUESTION_HOST_ID };
 });

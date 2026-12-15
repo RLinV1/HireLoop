@@ -85,8 +85,7 @@ const api = http.createServer((req, res) => {
         suggestions: [{ priority: "high", text: "The posting asks for Go. If you have used it, name it in your skills.", by: "rules" }],
       });
     }
-    // No model running: auto-draft leaves the written questions to the applicant (test/auto-draft.test.js covers drafting).
-    if (req.url === "/autofill/ai") return json(res, 200, { writer: "local", local: false, claude: false, drafts_left: 9 });
+    if (req.url === "/autofill/ai") return json(res, 200, { writer: "local", local: true, claude: false, drafts_left: 9 });
     if (req.url === "/autofill/draft") return json(res, 200, { answer: "At Acme I built a billing service in Python.", missing: [], placeholders: [], uses_left: 9 });
     if (req.url === "/site-accounts/for-page" && req.method === "POST") {
       const { url, label, login, max_length: max } = JSON.parse(body);
@@ -150,7 +149,6 @@ try {
   popup.on("pageerror", (e) => console.log(`# popup error: ${e.message}`));
   await popup.setViewportSize({ width: 360, height: 720 });
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
-  await popup.waitForTimeout(1500);
   console.log("# popup:", await popup.evaluate(() => ["connect", "sign-in", "ready"].map((id) => id + "=" + !document.getElementById(id).hidden).join(" ") + " msg=" + document.getElementById("message").textContent));
 
   await check("popup connects to the API address", async () => {
@@ -186,7 +184,7 @@ try {
     return page;
   }
 
-  await check("the sidebar keeps a draft with its tab and sends actions to the original form", async () => {
+  await check("the sidebar lists the questions and a real press of the page button answers one", async () => {
     await popup.screenshot({ path: path.join(work, "ready.png") });
     assert.equal((await popup.locator("#auto-track").boundingBox()).width, 16);
     const page = await context.newPage();
@@ -198,17 +196,20 @@ try {
     await popup.screenshot({ path: path.join(work, "sidebar.png") });
     assert.equal(await page.locator("#jfh-panel-host").count(), 0);
     await review.locator(".chip.ask").click();
-    await review.getByText("Draft answer", { exact: true }).click();
-    const area = review.locator("textarea:visible").first();
-    await area.fill("Edited in the sidebar.");
+    assert.equal(await review.locator("textarea").count(), 0);
+    assert.equal(await review.getByText("Draft answer", { exact: true }).count(), 0);
+    assert.equal(await page.evaluate(() => document.getElementById("jfh-question-buttons").shadowRoot), null);
+    await page.locator("#q_why").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const box = await page.locator("#q_why").boundingBox();
+    await page.screenshot({ path: path.join(work, "question-button.png") });
+    await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2);
+    await page.waitForFunction(() => document.getElementById("q_why").value.includes("billing service"));
+    assert.equal(await page.locator("#first_name").evaluate((el) => el.value), "Sam");
     const other = await context.newPage();
     await other.bringToFront();
     await popup.waitForSelector("#fill");
     await page.bringToFront();
-    await area.waitFor();
-    assert.equal(await area.inputValue(), "Edited in the sidebar.");
-    await review.getByText("Insert into form", { exact: true }).click();
-    await page.waitForFunction(() => document.getElementById("q_why").value === "Edited in the sidebar.");
     await popup.setViewportSize({ width: 320, height: 550 });
     assert.equal(await popup.evaluate(() => document.documentElement.scrollWidth), 320);
     await review.getByText("End review").click();
@@ -257,6 +258,23 @@ try {
     const me = seen.filter((x) => x.url.startsWith("/autofill/me?")).at(-1);
     assert.match(me.url, new RegExp(`resume_kind=built&resume_id=${OTHER_RESUME}`));
     assert.match(me.url, /page_url=http%3A%2F%2F127\.0\.0\.1/);
+  });
+
+  await check("View opens the selected resume's PDF in a new tab, not the web app", async () => {
+    const before = seen.filter((x) => x.url === `/autofill/resumes/built/${OTHER_RESUME}/file`).length;
+    await context.pages().find((p) => p.url().endsWith("?resume-switch")).bringToFront();
+    const opened = context.waitForEvent("page", { timeout: 10000 });
+    await popup.locator(".review:not([hidden]) button.view").click();
+    const tab = await opened;
+    await tab.waitForURL(/^blob:chrome-extension:\/\//, { timeout: 10000 });
+    assert.ok(tab.url().startsWith(`blob:chrome-extension://${extensionId}/`));
+    const sent = seen.filter((x) => x.url === `/autofill/resumes/built/${OTHER_RESUME}/file`);
+    assert.equal(sent.length, before + 1, "the worker read the switched-to resume's file");
+    assert.equal(sent.at(-1).auth, "Bearer access-1", "with the extension's own sign-in");
+    const bytes = await tab.evaluate(async () => Array.from(new Uint8Array(await (await fetch(location.href)).arrayBuffer()).slice(0, 5)));
+    assert.deepEqual(bytes, Array.from(PDF.subarray(0, 5)));
+    assert.ok(context.pages().every((p) => !p.url().includes("localhost:3000")), "no web app page");
+    await tab.close();
   });
 
   await check("workday-like step: listbox picked, next step left to the applicant", async () => {
@@ -407,14 +425,10 @@ try {
     assert.equal(Array.isArray(ignored), true);
   });
 
-  await check("drafts and tracking go to the configured API with the token", async () => {
+  await check("drafts go to the configured API with the token", async () => {
     const draft = await worker.evaluate(() => self.handle({ type: "draft", question: "Why us?", pageText: "Initech", maxWords: 100 }, { id: chrome.runtime.id, url: chrome.runtime.getURL("") }));
     assert.equal(draft.answer, "At Acme I built a billing service in Python.");
-    const tracked = await worker.evaluate(() => self.handle({ type: "track", url: "https://boards.greenhouse.io/initech/jobs/1", company: "Initech", title: "Backend Intern" }, { id: chrome.runtime.id, url: chrome.runtime.getURL("") }));
-    assert.equal(tracked.stage, "saved");
-    const call = seen.find((s) => s.url === "/jobs/added-by-link");
-    assert.equal(call.auth, "Bearer access-1");
-    assert.equal(JSON.parse(call.body).track_only, true);
+    assert.equal(seen.some((x) => x.url === "/jobs/added-by-link"), false, "the panel no longer adds jobs by link");
   });
 
   // Auto-track: the test presses Submit as the applicant would (on a local

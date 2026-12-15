@@ -146,8 +146,8 @@ HireLoop's MCP server, served by the API at `/mcp`. The user adds it to their
 own Claude app. Claude then works on HireLoop data through it, such as
 writing application answers, so HireLoop calls no model for that work. The
 connector has its own sign-in (OAuth, or a personal token) and a consent
-page in the web app. **Ask Claude** in the extension's panel sends a form's
-questions to it (`docs/claude-mcp.md`).
+page in the web app. The extension's **Autofill with HireLoop AI** button
+sends a question to it when Claude is the writer (`docs/claude-mcp.md`).
 _Avoid_: integration, plugin
 
 **Company brief**:

@@ -12,7 +12,7 @@ stack is still possible through `SCOUT_*`, see `../scout/CLAUDE.md`.
 | | Local Model (Ollama) | My Claude (MCP) |
 |---|---|---|
 | What runs it | The stack's Ollama | The user's Claude Desktop or Claude Code, on their own plan |
-| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers and cover letters the user sends with **Ask Claude** in the extension |
+| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers the user asks for with **Autofill with HireLoop AI** in the extension, and cover letters |
 | Needs | Enough memory for the model | Claude open, a personal token (`claude-mcp.md`) |
 | Privacy | Nothing leaves the machine | The profile, questions and the resume being tailored go to the user's own Claude |
 
@@ -29,11 +29,16 @@ Claude. Tailor with My Claude leaves the run for Claude to pick up and waits
 the local model.
 
 The choice is per user (`ai_preferences.writer`, `local` or `claude`). The
-extension's auto-draft reads it from `GET /autofill/ai`, with whether each
-option can answer now (`services/models.large_ready` for the local model, a
-live MCP token for Claude): it drafts a form's written questions with the
-chosen writer when that one can answer, else with the other one, else not at
-all (`extension/README.md`). Draft answer and Ask Claude work either way.
+extension reads it from `GET /autofill/ai` when the user presses **Autofill
+with HireLoop AI** on a written question, with whether each option can
+answer now (`services/models.large_ready` for the local model, a live MCP
+token for Claude): it drafts that one answer with the chosen writer when
+that one can answer, else with the other one, else not at all
+(`extension/README.md`). Nothing is drafted before the press. In the
+extension the model is called "HireLoop AI"; this page and Settings name the
+real service. A small model sometimes ends a draft with a "missing: ..."
+line. The server moves it out of the answer into `missing`
+(`services/autofill.split_missing`), so the box holds only the answer.
 
 ## The live site and your own API key
 
@@ -47,7 +52,7 @@ a self-hosted stack can set it in `selfhost/.env`. With it on:
   `.../local-model`, `.../reading-model` and `POST .../pulls` return 409, and
   `services/local_models.enabled()` is false.
 - The default is MCP only: the user connects their own Claude or ChatGPT
-  (`claude-mcp.md`) and asks it to answer, as with **Ask Claude**. The server
+  (`claude-mcp.md`) and asks it to answer, as with the extension's Claude path. The server
   can't make that model answer by itself, so nothing is drafted on its own.
 - `POST /autofill/draft` answers only with the user's own API key, and
   returns 409 without one. Settings > AI Models hides the Local AI parts and
@@ -62,8 +67,8 @@ The key is sealed with AES-256-GCM under a subkey of `SITE_ACCOUNTS_KEY`
 (`models/ai_settings.py`). It is never logged or sent back: the API shows the
 provider, the last four characters and the model it drafts with.
 
-With a key, auto-draft drafts every written question on its own when the user
-presses Fill, ahead of Local AI or Claude, and counts nothing against
+With a key, a press of **Autofill with HireLoop AI** drafts that question
+with it, ahead of Local AI or Claude, and counts nothing against
 `AI_AUTOFILL_CAP`: each answer is billed to the user's account with the
 provider. The models are `AI_KEY_ANTHROPIC_MODEL` (default `claude-opus-5-5`,
 with the provider's server-side fallback when it declines) and
@@ -254,7 +259,7 @@ Ollama; nothing reaches the network).
 - ChatGPT through MCP is not yet tested end to end; ChatGPT may need OAuth
   where Claude takes a bearer token.
 
-- The extension does not yet default to Ask Claude when the writer is
-  `claude`; it only links to this page.
+- A small local model on CPU is slow: qwen3.5:4b takes about a minute per
+  answer. The button shows "HireLoop AI is writing..." until it is done.
 - No delete for an installed model (use `ollama rm`).
 - No GPU detection; the page reads system memory only.
