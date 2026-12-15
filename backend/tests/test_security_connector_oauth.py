@@ -61,6 +61,44 @@ def test_claudes_own_callbacks_are_allowed(monkeypatch):
 @pytest.mark.parametrize(
     "uri",
     [
+        "https://chatgpt.com/connector_platform_oauth_redirect",
+        "https://chatgpt.com/connector/oauth/abc123",
+        "https://chatgpt.com/connector/oauth/A-b_9",
+    ],
+)
+def test_chatgpts_own_callbacks_are_allowed(uri, monkeypatch):
+    monkeypatch.setattr(oauth, "get_settings", _loopback(False))
+    assert oauth._allowed_redirect(uri)
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "https://chatgpt.com/connector_platform_oauth_redirect/",
+        "https://chatgpt.com/connector_platform_oauth_redirect?next=https://evil.example",
+        "https://chatgpt.com/connector/oauth/",
+        "https://chatgpt.com/connector/oauth/abc/../../evil",
+        "https://chatgpt.com/connector/oauth/abc/def",
+        "https://chatgpt.com/connector/oauth/abc?next=https://evil.example",
+        "https://chatgpt.com/connector/oauth/abc#x",
+        "https://chatgpt.com/connector/oauth/a%2F..%2Fevil",
+        "https://chatgpt.com.evil.example/connector/oauth/abc",
+        "https://chatgpt.com@evil.example/connector/oauth/abc",
+        "https://chatgpt.com:8443/connector/oauth/abc",
+        "http://chatgpt.com/connector/oauth/abc",
+        "https://evil.chatgpt.com/connector/oauth/abc",
+        "https://chat.openai.com/connector/oauth/abc",
+        "https://chatgpt.com/connector/oauth/" + "a" * 129,
+    ],
+)
+def test_a_look_alike_of_chatgpts_callback_is_refused(uri, monkeypatch):
+    monkeypatch.setattr(oauth, "get_settings", _loopback(True))
+    assert not oauth._allowed_redirect(uri)
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
         "http://localhost:3118/callback",
         "http://127.0.0.1:50000/callback",
     ],

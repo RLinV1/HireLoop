@@ -28,6 +28,7 @@ import {
 
 import { readingNote } from "@/lib/import-summary";
 
+import { claudeDesktopConfig, CONTAINER } from "./mcp-setup";
 import { formatBytes, needsLine, pickerState, suggestModel } from "./suggest";
 
 const TIERS = [
@@ -51,10 +52,6 @@ const USES: Record<string, string> = {
   cover_letters: "cover letters",
   scout: "Scout",
 };
-
-// The API container's name in the Compose stack (project `hireloop`); the
-// extension popup uses the same one (extension/src/popup/popup.js).
-const CONTAINER = "hireloop-api-1";
 
 /**
  * Settings > AI Models, the part that changes: the writer choice, the local
@@ -574,12 +571,17 @@ export function AICard({ initial }: { initial: AISettings }) {
           </p>
         </div>
         <ol className="text-note text-ink list-decimal pl-5">
-          <li>Make a token below. It is shown once.</li>
+          <li>
+            {hosted
+              ? "For Claude Code, make a token below. It is shown once."
+              : "Make a token below. It is shown once."}
+          </li>
           <li>
             {hosted ? (
               <>
-                Claude Code: run the command in a terminal. Another app (Claude Desktop, ChatGPT):
-                add the server URL as a custom connector, with the token as its bearer token.
+                Claude Code: run the command in a terminal. Claude (web or Desktop) or ChatGPT: add{" "}
+                {claude.mcp_url} as a custom connector, then sign in to HireLoop and press Allow
+                when it asks. These need no token.
               </>
             ) : (
               <>
@@ -627,27 +629,7 @@ export function AICard({ initial }: { initial: AISettings }) {
               <>
                 <CopyBlock
                   label="Claude Desktop: add to claude_desktop_config.json"
-                  text={JSON.stringify(
-                    {
-                      mcpServers: {
-                        hireloop: {
-                          command: "docker",
-                          args: [
-                            "exec",
-                            "-i",
-                            "-e",
-                            `HIRELOOP_TOKEN=${token.token}`,
-                            CONTAINER,
-                            ".venv/bin/python",
-                            "-m",
-                            "app.connector.stdio",
-                          ],
-                        },
-                      },
-                    },
-                    null,
-                    2,
-                  )}
+                  text={claudeDesktopConfig(token.token)}
                 />
                 <p className="text-note text-ink-meta">
                   Claude Desktop runs a bridge in your API container. Check its name with docker ps

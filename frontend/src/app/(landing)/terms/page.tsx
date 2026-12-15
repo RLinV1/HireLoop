@@ -9,19 +9,19 @@ export const metadata: Metadata = {
 };
 
 /**
- * The terms of a self-hosted HireLoop. HireLoop has no company and no hosted
- * service behind it: whoever runs the server is the operator, and may add
- * their own rules here. Change `LEGAL_UPDATED` in `../legal-page.tsx` with
+ * The terms of a HireLoop server. Most copies are self-hosted, and the same
+ * code runs one shared live site; HireLoop has no company behind it. Whoever
+ * runs the server is the operator, and may add their own rules here. Change `LEGAL_UPDATED` in `../legal-page.tsx` with
  * every edit.
  */
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of Service">
       <p>
-        HireLoop is free, open-source software for your own job search. You run it on your own
-        computer or server. There is no HireLoop company, no hosted HireLoop and no paid plan. The
-        person who installed this copy, the <strong>operator</strong>, runs it and may add their own
-        rules. If you installed it yourself, that is you.
+        HireLoop is free, open-source software for your own job search. Most people run it on their
+        own computer or server, and one shared copy runs as a live website. There is no HireLoop
+        company and no paid plan. The person who installed this copy, the <strong>operator</strong>,
+        runs it and may add their own rules. If you installed it yourself, that is you.
       </p>
 
       <h2>The License</h2>

@@ -368,7 +368,10 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     if filters.job_types:
         clauses.append(job_type_matches(filters.job_types))
     if filters.posted_since is not None:
-        clauses.append(Job_Post.posted_at >= filters.posted_since)
+        # Dated as the window and the Date Posted counts date it (facets.py),
+        # so a job its board gives no date to is kept by when it was first
+        # imported, and each choice lists what its count says.
+        clauses.append(dated_since(filters.posted_since))
     if filters.min_yearly_pay is not None or filters.max_yearly_pay is not None:
         clauses.append(Job_Post.salary_currency == "USD")
     # Ranges overlap: the posting can pay at least the minimum (its top reaches

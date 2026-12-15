@@ -8,7 +8,6 @@ it here with what it should give before touching
 app/services/role_resolver.py.
 """
 import importlib.util
-import json
 import re
 from pathlib import Path
 
@@ -30,7 +29,10 @@ _seed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_seed)
 ROLES = {slug: name for slug, name, _ in _seed.JOB_ROLES}
 
-FEED = Path(__file__).parents[1] / "data" / "feed.json"
+# The job titles of the bundled feed as it stood on 2026-10-11 (1,096 jobs):
+# a fixed sample, so the coverage floor below measures the aliases and not
+# whichever postings data/feed.json holds after a refresh.
+TITLES = Path(__file__).parent / "data" / "feed_titles_2026-10-11.txt"
 
 
 @pytest.fixture(scope="module")
@@ -191,10 +193,10 @@ def test_outright_roles_are_seeded():
 
 def test_feed_coverage(resolver):
     # A floor, not a target: 95.7% of the 1,096-job snapshot on 2026-10-11.
-    # Falling under it after a feed refresh means titles the aliases miss;
+    # Falling under it after an alias change means titles the aliases miss;
     # the untagged ones are the place to start.
-    jobs = json.loads(FEED.read_text(encoding="utf-8"))
-    titles = [job["title"] for job in (jobs if isinstance(jobs, list) else jobs["jobs"])]
+    titles = TITLES.read_text(encoding="utf-8").splitlines()
+    assert len(titles) == 1096
     tagged = sum(1 for title in titles if resolver.resolve(title))
     assert tagged / len(titles) >= 0.9
 

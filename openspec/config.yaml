@@ -3,9 +3,9 @@ schema: spec-driven
 # Project context: constraints an agent cannot infer by reading the code.
 # The full rules are in the root CLAUDE.md and each folder's CLAUDE.md.
 context: |
-  HireLoop is a self-hosted, open-source (MIT) job search app. It runs only on
-  the user's own machine or with Docker Compose (selfhost/). There is no hosted
-  HireLoop; never plan or describe one.
+  HireLoop is an open-source (MIT) job search app. Most people run it on their
+  own machine or with Docker Compose (selfhost/); the same code also runs one
+  shared live site (HIRELOOP_HOSTED=true, infra/*/host/), which has no Local AI.
   Parts: backend/ (FastAPI, SQLAlchemy, Alembic; owns the database), frontend/
   (Next.js, no ORM), scout/ (LLM layer, no DB, no HTTP), scraper/ (standard
   library only), extension/ (Manifest V3 Chrome extension), selfhost/.

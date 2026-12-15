@@ -561,7 +561,17 @@ applications for them. The consent page is in the web app
   OAuth sign-in.
 - **`/register` is open, so it is capped** at `oauth.MAX_CLIENTS` (200)
   clients. The consent page marks a client name as "chosen by the app"
-  unless the redirect goes to claude.ai or claude.com.
+  unless the redirect goes to claude.ai, claude.com or chatgpt.com.
+- **Only Claude's and ChatGPT's callbacks register** (`oauth._allowed_redirect`):
+  Claude's two `/api/mcp/auth_callback` URLs, ChatGPT's
+  `https://chatgpt.com/connector_platform_oauth_redirect` and its
+  per-connection `https://chatgpt.com/connector/oauth/<id>` (OpenAI's Apps
+  SDK auth docs; ChatGPT uses the per-connection one because this server
+  sends no `iss` with its codes), and loopback only behind
+  `CONNECTOR_LOOPBACK_REDIRECTS`. Each is matched as a whole string, so a
+  query, fragment, port or extra path is refused. A new client's callback
+  needs its own entry and look-alike tests in
+  `tests/test_security_connector_oauth.py`.
 - **Claude Desktop uses `connector/stdio.py`**, a standard-library stdio
   bridge it starts with `docker exec`. Its remote connectors come from
   Anthropic's cloud and cannot open a self-hosted `localhost`. Tests:
