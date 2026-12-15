@@ -26,6 +26,7 @@ import {
   loadJobView,
   type KnownApplication,
 } from "../../jobs/[jobId]/job-view";
+import { getConnections } from "../../jobs/[jobId]/company-tab";
 import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
 import { getEmailsOnce, getNow, getTracker } from "../data";
@@ -142,13 +143,14 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
       appliedAt: row.appliedOn,
     };
   });
-  const [{ applications, error }, view, { emails }, answers] = await Promise.all([
+  const [{ applications, error }, view, { emails }, answers, connections] = await Promise.all([
     tracker,
     // About the Role alone on its tab, so no Key Requirements read.
     loadJobView(jobId, { descriptionOnly: true, application: known }),
     // No emails are read while the Inbox is archived (KAN-428).
     INBOX_LIVE ? getEmailsOnce() : { emails: null },
     getSentAnswers(jobId),
+    known.then((row) => (row?.stage === "applied" ? getConnections(jobId) : null)),
   ]);
   const { job } = view;
 
@@ -213,6 +215,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
             job={job}
             sent={view.sent}
             answers={answers}
+            connections={connections}
             now={getNow()}
             matchAbove={job != null && view.match != null}
           />

@@ -8,8 +8,10 @@ import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { Section } from "@/components/ui/section";
 import { cn } from "@/lib/cn";
+import type { Connections } from "@/lib/connections";
 import type { SentResume } from "@/lib/sent-resume-actions";
 
+import { ConnectionsSection } from "../../jobs/[jobId]/connections";
 import type { JobListing } from "../../jobs/listings";
 import { MatchRail } from "../../jobs/match-rail";
 import { LocalDate } from "../../local-time";
@@ -89,6 +91,7 @@ export function YourApplication({
   job,
   sent,
   answers = null,
+  connections = null,
   now,
   matchAbove = false,
 }: {
@@ -98,6 +101,7 @@ export function YourApplication({
   sent: SentResume[];
   /** What the application sent (null: none kept, as for one sent another way). */
   answers?: SentAnswers;
+  connections?: Connections | null;
   now: Date;
   /** The job's panel above already shows the match (a live posting with a
    *  score), so this card leaves it out: the same ring twice on one page
@@ -292,6 +296,14 @@ export function YourApplication({
           )}
         </Card>
       </Section>
+
+      <ConnectionsSection
+        jobId={app.id}
+        connections={connections}
+        canDraft
+        heading="h2"
+        className="mt-5"
+      />
     </>
   );
 }

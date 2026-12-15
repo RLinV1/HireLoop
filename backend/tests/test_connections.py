@@ -1,7 +1,7 @@
 """Possible connections for a job (services/connections.py,
 routers/connections.py, docs/connections.md): the posting's own contacts,
 the people-search links and the drafted note. No database: the routes'
-reads are stood in."""
+reads are stood in (the tracked-job reads are tests/test_connections_tracked.py)."""
 
 import json
 from types import SimpleNamespace
@@ -195,8 +195,8 @@ def _account(account_type=AccountType.APPLICANT):
 @pytest.fixture
 def http(monkeypatch):
     monkeypatch.setattr(route.postings, "listed", AsyncMock(return_value=JOB))
+    monkeypatch.setattr(route.postings, "reachable", AsyncMock(return_value=JOB))
     monkeypatch.setattr(route, "schools_of", AsyncMock(return_value=["Stony Brook University"]))
-    monkeypatch.setattr(route, "posting_for_page", AsyncMock(return_value=None))
     app.dependency_overrides[get_session] = lambda: None
     try:
         with TestClient(app) as client:
@@ -226,32 +226,25 @@ def test_job_connections_for_a_closed_job_is_404(http, monkeypatch):
     assert http.get(f"/jobs/{uuid4()}/connections").status_code == 404
 
 
-def test_page_connections_uses_the_page_when_no_posting_matches(http):
+def test_signed_in_job_connections_reach_a_tracked_job_that_is_not_listed(http, monkeypatch):
+    monkeypatch.setattr(route.postings, "listed", AsyncMock(return_value=None))
+    me = uuid4()
+    app.dependency_overrides[get_signed_in_applicant_id] = lambda: me
+    assert http.get(f"/jobs/{JOB.id}/connections").json()["company"] == "Acme"
+    assert route.postings.reachable.await_args.args[1:] == (JOB.id, me)
+    app.dependency_overrides[get_signed_in_applicant_id] = lambda: None
+    assert http.get(f"/jobs/{JOB.id}/connections").status_code == 404
+
+
+def test_signed_in_job_connections_is_404_for_a_job_that_is_not_theirs(http, monkeypatch):
+    monkeypatch.setattr(route.postings, "reachable", AsyncMock(return_value=None))
+    app.dependency_overrides[get_signed_in_applicant_id] = lambda: uuid4()
+    assert http.get(f"/jobs/{JOB.id}/connections").status_code == 404
+
+
+def test_the_extensions_page_route_is_gone(http):
     app.dependency_overrides[get_current_account] = _account
-    res = http.post("/autofill/connections", json={
-        "page_url": "https://boards.greenhouse.io/initech/jobs/1", "company": "Initech",
-        "title": "Data Scientist", "posting": "Questions? Email talent@initech.com",
-    })
-    assert res.status_code == 200, res.text
-    body = res.json()
-    assert body["company"] == "Initech"
-    assert body["job_posting_id"] is None
-    assert body["contacts"] == [{"role": "Recruiting inbox", "name": None, "email": "talent@initech.com"}]
-    assert _keywords(body["searches"][1]["url"]) == "Initech data science manager"
-
-
-def test_page_connections_prefers_the_saved_posting(http, monkeypatch):
-    monkeypatch.setattr(route, "posting_for_page", AsyncMock(return_value=JOB))
-    app.dependency_overrides[get_current_account] = _account
-    body = http.post("/autofill/connections", json={"page_url": "https://acme.com/apply", "company": "Wrong"}).json()
-    assert body["company"] == "Acme"
-    assert body["job_posting_id"] == str(JOB.id)
-    assert body["contacts"][0]["name"] == "Jane Doe"
-
-
-def test_page_connections_is_for_applicants_only(http):
-    app.dependency_overrides[get_current_account] = lambda: _account(AccountType.COMPANY)
-    assert http.post("/autofill/connections", json={"company": "Acme"}).status_code == 403
+    assert http.post("/autofill/connections", json={"company": "Acme"}).status_code in (404, 405)
 
 
 class FakeLLM:
@@ -308,9 +301,19 @@ def test_note_with_no_model_is_503_and_not_counted(note_http):
     route.count_use.assert_not_awaited()
 
 
-def test_note_needs_a_company(note_http, monkeypatch):
+def test_note_for_a_tracked_job_that_is_not_listed(note_http, monkeypatch):
     http, _ = note_http
     monkeypatch.setattr(route.postings, "listed", AsyncMock(return_value=None))
+    llm = FakeLLM()
+    fake_models.use(llm)
+    res = http.post("/connections/note", json={"kind": "recruiter", "job_posting_id": str(JOB.id)})
+    assert res.status_code == 200, res.text
+    assert "COMPANY: Acme" in llm.messages[1]["content"]
+
+
+def test_note_needs_a_company(note_http, monkeypatch):
+    http, _ = note_http
+    monkeypatch.setattr(route.postings, "reachable", AsyncMock(return_value=None))
     fake_models.use(FakeLLM())
     res = http.post("/connections/note", json={"kind": "recruiter"})
     assert res.status_code == 422
@@ -385,6 +388,16 @@ def test_web_search_finds_people_and_counts_a_use(note_http):
     route.count_use.assert_awaited_once()
     session.commit.assert_awaited_once()
     assert "SEEKER'S SCHOOLS: Stony Brook University" in llm.messages[1]["content"]
+
+
+def test_web_search_reaches_a_tracked_job_that_is_not_listed(note_http, monkeypatch):
+    http, _ = note_http
+    monkeypatch.setattr(route.postings, "listed", AsyncMock(return_value=None))
+    llm = SearchLLM()
+    app.dependency_overrides[route.get_search_llm] = lambda: llm
+    res = http.post("/connections/search", json={"job_posting_id": str(JOB.id)})
+    assert res.status_code == 200, res.text
+    assert "COMPANY: Acme" in llm.messages[1]["content"]
 
 
 def test_web_search_off_is_503_and_not_counted(note_http):

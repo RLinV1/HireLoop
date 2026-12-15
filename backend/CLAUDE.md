@@ -553,6 +553,11 @@ applications for them. The consent page is in the web app
 - **Ask Claude.** The extension hands a form's questions over through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
   on that row, and the panel reads them back.
+- **Possible connections are for applied jobs, in the web app.**
+  `GET /jobs/{id}/connections` uses `postings.reachable` for a signed-in
+  applicant (a listed job, or one they track that the feed doesn't list or has
+  closed) and `postings.listed` otherwise. `POST /autofill/connections` is
+  gone. `/connections/note` and `/connections/search` read a job the same way.
 - **Personal tokens** (`connector/personal.py`) are rows in
   `connector_tokens` under one fixed client whose secret nobody knows, so
   `Provider.load_access_token` takes them unchanged and `/token` can never
