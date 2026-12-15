@@ -16,6 +16,10 @@ one PR (`fix/docs-check-findings`).
 - **Token out of argv.** Claude Desktop's config in Settings > AI Models
   (`settings/ai/mcp-setup.ts`) passes `HIRELOOP_TOKEN` in `env` and only names
   the variable in `docker exec -e`. The extension popup already did this.
+  The Claude Code command (web app and extension popup) holds no token: it
+  reads one with `read -rs`, passes it from a shell variable and unsets it,
+  so the token stays out of shell history. Both screens show the token in its
+  own copy box. Tried in bash against a stub `claude`; zsh not run here.
 - **Date Posted.** The filter now uses `dated_since`, the same rule as the
   window and the facet counts (`posted_at`, else first import).
 - **Bundled feed.** `backend/data/feed.json` is the newest 1,500 dated postings
@@ -43,8 +47,6 @@ one PR (`fix/docs-check-findings`).
   `docs/ai-models.md` and `docs/claude-mcp.md` (Other MCP clients), update the
   Claude-only callback lines in `docs/security-audit.md`, and note in
   `docs/job-pipeline.md` that Date Posted dates undated jobs by first import.
-- The Claude Code command (Settings > AI Models and the extension popup) still
-  puts the token in `--header`, so it lands in shell history.
 - Not run here: a real ChatGPT sign-in, the Postgres tests (CI runs them),
   frontend typecheck and lint (no `node_modules` here).
 - The OpenSpec change was written and archived by hand (no CLI installed).

@@ -90,7 +90,10 @@
         </p>
         <div id="claude-setup" hidden>
           <p class="hint">Copy these settings now. A new token replaces this one.</p>
-          <label for="claude-code">Claude Code: run in a terminal</label>
+          <label for="claude-token">Your token</label>
+          <textarea id="claude-token" readonly rows="2"></textarea>
+          <button type="button" data-copy="claude-token">Copy</button>
+          <label for="claude-code">Claude Code: run in a terminal, then paste your token when it asks</label>
           <textarea id="claude-code" readonly rows="4"></textarea>
           <button type="button" data-copy="claude-code">Copy</button>
           <label for="claude-desktop">Claude Desktop: add to claude_desktop_config.json</label>

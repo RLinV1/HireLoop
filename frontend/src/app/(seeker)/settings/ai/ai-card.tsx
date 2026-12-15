@@ -28,7 +28,7 @@ import {
 
 import { readingNote } from "@/lib/import-summary";
 
-import { claudeDesktopConfig, CONTAINER } from "./mcp-setup";
+import { claudeCodeCommand, claudeDesktopConfig, CONTAINER } from "./mcp-setup";
 import { formatBytes, needsLine, pickerState, suggestModel } from "./suggest";
 
 const TIERS = [
@@ -619,9 +619,10 @@ export function AICard({ initial }: { initial: AISettings }) {
             <p className="text-note text-warning">
               Copy what you need now. Making a new token stops this one.
             </p>
+            <CopyBlock label="Your token" text={token.token} />
             <CopyBlock
-              label="Claude Code: run in a terminal"
-              text={`claude mcp add --transport http hireloop ${token.mcp_url} --header "Authorization: Bearer ${token.token}"`}
+              label="Claude Code: run in a terminal, then paste your token when it asks"
+              text={claudeCodeCommand(token.mcp_url)}
             />
             {hosted ? (
               <CopyBlock label="Any other MCP app: server URL" text={token.mcp_url} />

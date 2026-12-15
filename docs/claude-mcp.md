@@ -56,11 +56,16 @@ hash of it.
 
 ## Claude Code
 
-Paste the command from the side panel into a terminal:
+Paste the command from the side panel into a terminal (bash or zsh). It
+holds no token: it waits at `HireLoop token:`, where you paste the token
+(nothing shows), then adds the server and clears the variable, so the token
+never lands in your shell history:
 
 ```
-claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer hl_..."
+printf 'HireLoop token: '; read -rs HIRELOOP_TOKEN; echo; claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer $HIRELOOP_TOKEN"; unset HIRELOOP_TOKEN
 ```
+
+Claude Code keeps the token in its own config (`~/.claude.json`).
 
 `claude mcp list` should show `hireloop ... Connected`.
 

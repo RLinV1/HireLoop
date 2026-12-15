@@ -1,7 +1,7 @@
 /**
  * The setups Settings > AI Models shows after it makes a personal MCP token
- * (docs/claude-mcp.md). The extension popup builds the same Claude Desktop
- * entry (extension/src/popup/popup.js, claudeDesktopSetup).
+ * (docs/claude-mcp.md). The extension popup builds the same two setups
+ * (extension/src/popup/popup.js, claudeCodeSetup and claudeDesktopSetup).
  */
 
 // The API container's name in the Compose stack (project `hireloop`); the
@@ -39,4 +39,21 @@ export function claudeDesktopConfig(token: string, container: string = CONTAINER
     null,
     2,
   );
+}
+
+/**
+ * The Claude Code command. It holds no token: it waits for the student to
+ * paste one (`read -s`, so nothing shows on screen), passes it to `claude mcp
+ * add` from a shell variable and then clears the variable. A token typed into
+ * the command itself is saved in the shell's history file. Works in bash and
+ * zsh (macOS, Linux, WSL).
+ */
+export function claudeCodeCommand(mcpUrl: string): string {
+  return [
+    "printf 'HireLoop token: '",
+    "read -rs HIRELOOP_TOKEN",
+    "echo",
+    `claude mcp add --transport http hireloop ${mcpUrl} --header "Authorization: Bearer $HIRELOOP_TOKEN"`,
+    "unset HIRELOOP_TOKEN",
+  ].join("; ");
 }

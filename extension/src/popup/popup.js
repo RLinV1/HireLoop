@@ -173,8 +173,17 @@ async function forget() {
 // only; the service worker refuses these requests from a page.
 const CONTAINER = "hireloop-api-1";
 
-function claudeCodeSetup(mcpUrl, token) {
-  return `claude mcp add --transport http hireloop ${mcpUrl} --header "Authorization: Bearer ${token}"`;
+// The Claude Code command holds no token: it waits for the token to be pasted
+// (read -s, nothing shows on screen), passes it from a shell variable and
+// clears it, so the token never lands in shell history. Bash and zsh.
+function claudeCodeSetup(mcpUrl) {
+  return [
+    "printf 'HireLoop token: '",
+    "read -rs HIRELOOP_TOKEN",
+    "echo",
+    `claude mcp add --transport http hireloop ${mcpUrl} --header "Authorization: Bearer $HIRELOOP_TOKEN"`,
+    "unset HIRELOOP_TOKEN",
+  ].join("; ");
 }
 
 function claudeDesktopSetup(token) {
@@ -212,7 +221,8 @@ $("claude-new").addEventListener("click", (event) => {
     const reply = await send({ type: "claudeNewToken" });
     if (!reply.ok) return say(reply.error, true);
     const { token, mcp_url: mcpUrl, expires_at: expiresAt } = reply.data;
-    $("claude-code").value = claudeCodeSetup(mcpUrl, token);
+    $("claude-token").value = token;
+    $("claude-code").value = claudeCodeSetup(mcpUrl);
     $("claude-desktop").value = claudeDesktopSetup(token);
     $("claude-setup").hidden = false;
     drawClaude({ has_token: true, expires_at: expiresAt });
@@ -225,6 +235,7 @@ $("claude-revoke").addEventListener("click", (event) => {
     const reply = await send({ type: "claudeRevokeToken" });
     if (!reply.ok) return say(reply.error, true);
     $("claude-setup").hidden = true;
+    $("claude-token").value = "";
     $("claude-code").value = "";
     $("claude-desktop").value = "";
     drawClaude({ has_token: false });
