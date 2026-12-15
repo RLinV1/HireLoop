@@ -20,7 +20,16 @@ from app.main import app
 from app.models import dto
 from app.queries.jobs import kept_options
 from app.queries.jobs.facets import location_options
-from app.queries.jobs.filters import YEARLY, JobFilters, matching, offered_in
+from app.queries.jobs.filters import (
+    POSTED_WITHIN_DAYS,
+    RECENT_DAYS,
+    YEARLY,
+    JobFilters,
+    in_window,
+    matching,
+    offered_in,
+    window_start,
+)
 from app.queries.jobs.listings import listing_page, to_listing
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.auth import AccountType, AuthenticatedAccount
@@ -611,12 +620,48 @@ def test_a_yearly_minimum_is_taken_as_given(no_database, monkeypatch):
         "experience=internship",  # a job type since KAN-233, not a level
         "job_type=freelance",
         "posted_within=0",
+        "posted_within=15",  # past the two week window (RECENT_DAYS)
+        "posted_within=30",
         "min_pay=-5",
         "min_pay=45&pay_per=month",
     ],
 )
 def test_route_rejects_a_bad_filter(no_database, query):
     assert TestClient(app).get(f"/jobs?{query}").status_code == 422
+
+
+@pytest.mark.parametrize("days", POSTED_WITHIN_DAYS)
+def test_route_takes_each_date_posted_choice(no_database, monkeypatch, days):
+    monkeypatch.setattr("app.routers.jobs.fetch_listings", AsyncMock(return_value=[]))
+    assert TestClient(app).get(f"/jobs?posted_within={days}").status_code == 200
+
+
+def test_the_date_posted_choices_end_at_the_window():
+    assert RECENT_DAYS == 14
+    assert POSTED_WITHIN_DAYS == (1, 3, 7, 14)
+
+
+def test_the_jobs_page_shows_only_the_last_two_weeks():
+    # A job is dated by its employer's date, or by when the import first
+    # stored it when the employer gives none.
+    (clause,) = in_window(JobFilters())
+    sql = _sql(clause)
+    assert "job_postings.posted_at >= " in sql
+    assert "job_postings.posted_at IS NULL AND job_postings.created_at >= " in sql
+    before = datetime.datetime.now(datetime.UTC)
+    start = window_start()
+    ago = before - start
+    assert datetime.timedelta(days=14) - datetime.timedelta(minutes=1) < ago <= datetime.timedelta(days=14)
+
+
+def test_jobs_asked_for_by_id_are_not_held_to_the_window():
+    # The Tracker and auto apply read jobs by id, whatever their age.
+    assert in_window(JobFilters(job_ids=[ROW.id])) == []
+
+
+def test_the_window_starts_two_weeks_before_now():
+    now = datetime.datetime(2026, 12, 15, tzinfo=datetime.UTC)
+    assert window_start(now) == datetime.datetime(2026, 12, 1, tzinfo=datetime.UTC)
 
 
 def test_pay_compares_as_a_yearly_figure_in_dollars():

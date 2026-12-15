@@ -274,6 +274,15 @@ internship), `job_type`, `role`, `posted_within`, `min_pay`/`max_pay`/`pay_per`
 (compared as yearly US dollars), `start_term`, `visa`, `auto_apply`, `q` (search,
 `docs/search.md`), `limit`, `offset`.
 
+**The Jobs page shows only the last two weeks** (`in_window`, `RECENT_DAYS` 14 in
+`app/queries/jobs/filters.py`): a posting counts by its `posted_at`, or by
+`created_at` (its first import) when the employer gives no date. The list, the
+count, Best match and the filter counts all keep to it; a job read by id (the
+Tracker, auto apply, one job's page) does not. `posted_within` takes 1 to 14
+days and only narrows it (the page offers 24 hours, 3 days, a week, 2 weeks).
+The board worker drops a posting its list dates before the window
+(`worker.read_board_listing`), so it is never described or imported.
+
 **A filter hides postings that do not state that fact.** A salary range hides the
 roughly 40% that give no pay. That is deliberate: a posting cannot be shown as
 matching a fact it never stated.

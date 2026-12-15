@@ -61,20 +61,21 @@ export const getMatches = cache(() =>
   getHomeMatches(Math.max(30, rangeDays("season", getNow())), EXCELLENT_MATCH, TOP_MATCHES_SHOWN),
 );
 
-/** Where the Jobs page shows what Excellent Matches counts, best first. Its Date
- *  Posted filter offers a week and a month but no season, so Season opens
- *  the whole Best Match list. */
+/** Where the Jobs page shows what Excellent Matches counts, best first. The
+ *  Jobs page reaches back two weeks (backend/app/queries/jobs/filters.py
+ *  RECENT_DAYS), so Month and Season count and open those two weeks: Month
+ *  by its Date Posted filter, Season as the whole Best Match list. */
 const EXCELLENT_MATCHES_HREF: Record<RangeKey, string> = {
   week: "/jobs?sort=match&posted_within=7",
-  month: "/jobs?sort=match&posted_within=30",
+  month: "/jobs?sort=match&posted_within=14",
   season: "/jobs?sort=match",
 };
 
 /** Under Excellent Matches in place of a change. */
 const EXCELLENT_MATCHES_NOTE: Record<RangeKey, string> = {
   week: "Posted this week",
-  month: "Posted in 30 days",
-  season: "Posted since Aug 4",
+  month: "Posted in the last 2 weeks",
+  season: "Posted in the last 2 weeks",
 };
 
 /**
