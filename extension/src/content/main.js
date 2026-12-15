@@ -204,23 +204,46 @@
     };
   }
 
+  function trackJob() {
+    const j = currentJob();
+    return { company: j.company || "", title: j.title || "", url: location.href };
+  }
+
+  function answersNow() {
+    try {
+      return ns.answers ? ns.answers.collect(document, ns.questionButton && ns.questionButton.written) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function attachedNow() {
+    try {
+      return ns.answers ? ns.answers.attachedNow(ns.results) : {};
+    } catch {
+      return {};
+    }
+  }
+
   /**
    * Auto-track: once the applicant has asked for a fill, their own press
-   * of Submit is watched for (never made). When the page then says the
-   * application went in, the service worker adds the job to their tracker
-   * as Applied, unless they turned it off in the side panel. A full-page submit
-   * is read by the service worker instead, from what submitAttempt left.
+   * of Submit is watched for (never made). At that press the form's answers
+   * are read, before the page moves on, and handed to the service worker,
+   * which keeps them for that tab. When the page then says the application
+   * went in, the service worker adds the job to their tracker as Applied and
+   * saves the answers, unless they turned it off in the side panel. A
+   * full-page submit is read by the service worker instead, from what
+   * submitAttempt left.
    */
   function watchSubmit() {
     if (ns.stopWatchingSubmit || !ns.submitted) return;
-    const job = () => {
-      const j = currentJob();
-      return { company: j.company || "", title: j.title || "", url: location.href };
-    };
     ns.stopWatchingSubmit = ns.submitted.watch(document, {
       isSubmitControl: ns.fill.isSubmitControl,
-      onAttempt: () => ask({ type: "submitAttempt", job: job() }),
-      onConfirmed: () => ask({ type: "submitConfirmed", job: job() }),
+      onAttempt: () => ask({ type: "submitAttempt", job: trackJob(), answers: answersNow(), attached: attachedNow() }),
+      onConfirmed: () => {
+        if (ns.stopDrafts) ns.stopDrafts();
+        return ask({ type: "submitConfirmed", job: trackJob() });
+      },
     });
   }
 
@@ -383,7 +406,7 @@
       fillAnswer: ns.fill.fillAnswer,
     };
 
-    ns.review.show({
+    const view = {
       ...base,
       results,
       account,
@@ -430,11 +453,36 @@
         if (!reply.ok) throw new Error(reply.error || "Couldn't score your resume.");
         return reply.data;
       },
-    });
+    };
+    ns.review.show(view);
+    ns.results = results;
     ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.
     ask({ type: "queueFill", counts: fillCounts(results, account) });
+    keepAnswers(results, account, view);
+  }
+
+  async function keepAnswers(results, account, view) {
+    if (!ns.answers || !ns.answers.starts(results, account)) return;
+    try {
+      await ask({ type: "formStarted", job: trackJob() });
+      const saved = await ask({ type: "draftGet", job: trackJob() });
+      const back = saved.ok && Array.isArray(saved.data) && saved.data.length
+        ? ns.answers.restore(document, saved.data, { fillAnswer: ns.fill.fillAnswer, written: ns.questionButton.written, isBot: ns.questionButton.botCheck })
+        : 0;
+      if (back) {
+        const line = "Your saved answers from last time are back. Read them before you submit.";
+        ns.review.show({ ...view, notice: [view.notice, line].filter(Boolean).join(" ") });
+      }
+      if (ns.stopDrafts) ns.stopDrafts();
+      ns.stopDrafts = ns.answers.autosave(document, {
+        written: ns.questionButton.written,
+        send: async (draft) => (await ask({ type: "draftSave", job: trackJob(), ...draft })).data === true,
+      });
+    } catch {
+      return;
+    }
   }
 
   /** What one fill left for the applicant: required fields, written questions, an account form. */

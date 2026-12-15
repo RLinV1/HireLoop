@@ -155,6 +155,7 @@ export type LetterJob = { id: string; title: string; company: string; open: bool
 export async function listLetterJobs(): Promise<Result<LetterJob[]>> {
   const { applications, error } = await getApplications([
     "saved",
+    "in_progress",
     "applied",
     "interviewing",
     "offer",

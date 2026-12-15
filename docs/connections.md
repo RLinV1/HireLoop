@@ -63,7 +63,8 @@ fourth that is off until a web search model is set:
   `www.google.com` (`frontend/src/lib/connections.ts`).
 - The web app asks for connections only once the applicant has applied
   (`appliedAt` set, or the application at an applied stage), so the
-  Company tab and the application page show nothing for a job not applied to yet. `POST /autofill/connections` was removed with the extension's
+  Company tab and the application page show nothing for a job still saved or
+  in progress. `POST /autofill/connections` was removed with the extension's
   section; a job's id is the only way in.
 - Nothing about the people found is written to the database or the logs.
 - The search chain never falls back to the default chain or the stack's

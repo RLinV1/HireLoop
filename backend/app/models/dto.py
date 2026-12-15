@@ -205,6 +205,7 @@ class application_stage(enum.StrEnum):
     interviewing= "interviewing"
     offer= "offer"
     rejected= "rejected"
+    in_progress= "in_progress"
 
 
 # The stages that mean the student applied: the Jobs page hides these jobs,
@@ -219,11 +220,12 @@ APPLIED_STAGES = (
 # Every other stage: no application sent yet. SQL asks "did they apply?" as
 # NOT IN these, never IN APPLIED_STAGES: Postgres refuses a query naming an
 # enum value its type lacks, so before a7d3e5f1c2b4 every GET /jobs for a
-# signed-in student answered 500. These four exist on every database, so
-# the query runs before and after the migration. A new stage before applied
-# joins this list.
+# signed-in student answered 500. A new stage before applied joins this list
+# (in_progress, added by c8e4a7d2f915, is the newest), so a query naming it
+# needs that migration applied.
 BEFORE_APPLIED = (
     application_stage.saved,
+    application_stage.in_progress,
     application_stage.queued,
     application_stage.needs_you,
     application_stage.skipped,
@@ -232,9 +234,9 @@ BEFORE_APPLIED = (
 # The stages that keep a job on the Jobs page (JobFilters.tracked_by): a job
 # auto apply holds is still the student's to see there. Every other stage
 # is on the Tracker instead: saved (the Save button and every
-# Tailor run, KAN-217) and applied and after. Asked as NOT IN these, as
-# BEFORE_APPLIED is, and for the same reason. A new stage before applied
-# joins this list too unless it belongs on the tracker.
+# Tailor run, KAN-217), in_progress and applied and after. Asked as NOT IN
+# these, as BEFORE_APPLIED is, and for the same reason. A new stage before
+# applied joins this list too unless it belongs on the tracker.
 ON_THE_JOBS_PAGE = (
     application_stage.queued,
     application_stage.needs_you,

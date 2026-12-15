@@ -60,18 +60,18 @@ const PICKABLE: PickableStage[] = ["applied", "interviewing", "offer", "rejected
 /**
  * The stage menu: Applied, Interviewing, Offer or Rejected, any way, each
  * in its glyph and colour as the Tracker's Status filter draws it. A saved
- * job has no pick yet ("Move to…"), since saved is a bookmark the menu never
- * goes back to. An interview, offer or rejection added below moves the stage
+ * or in progress job has no pick yet, since saved is a bookmark and in
+ * progress a form started, which the menu never goes back to. An interview, offer or rejection added below moves the stage
  * forward by itself; this is for everything else.
  *
  * A pick writes at once and says so in a toast ("Moved to Offer.") whose
- * Undo puts the stage before it back. A saved job's pick asks first: the
- * API never moves a job back to Saved, so it has no Undo. The menu is off
+ * Undo puts the stage before it back. A saved or in progress job's pick
+ * asks first: the API never moves a job back to either, so it has no Undo. The menu is off
  * while a write runs.
  *
  * The Tracker's list rows and cards carry it too, so a stage changes where
  * the application is seen. Every caller passes "Saved" (`placeholder`), so
- * a saved job's menu names its stage: the application page's did too once
+ * a saved job's menu names its stage (an in progress job's names its own): the application page's did too once
  * it became the card's only mark of the stage (KAN-824). Its id is
  * its own (`useId`): the list and the cards are both on the page at once.
  */
@@ -97,6 +97,8 @@ export function StageMenu({
   const toast = useToast();
   const [pending, start] = useTransition();
   const [asking, setAsking] = useState<PickableStage | null>(null);
+  const unpicked = stage === "saved" || stage === "in_progress";
+  const named = stage === "in_progress" ? STAGE_LABEL.in_progress : placeholder;
 
   function move(next: PickableStage) {
     const back = undoStage(stage);
@@ -132,13 +134,14 @@ export function StageMenu({
         id={id}
         label="Stage"
         hideLabel
-        value={stage === "saved" ? "" : stage}
-        placeholder={placeholder}
-        // Saved is not a pick, so a saved job's menu draws Saved's own glyph
-        // beside its placeholder, as every picked stage wears its own.
+        value={unpicked ? "" : stage}
+        placeholder={named}
+        // Saved and In Progress are not picks, so their menu draws the
+        // stage's own glyph beside its placeholder, as every picked stage
+        // wears its own.
         placeholderIcon={
-          stage === "saved" && placeholder === STAGE_LABEL.saved
-            ? { Icon: STAGE_ICON.saved, iconClassName: STAGE_COLOR.saved.onTint }
+          unpicked && named === STAGE_LABEL[stage]
+            ? { Icon: STAGE_ICON[stage], iconClassName: STAGE_COLOR[stage].onTint }
             : undefined
         }
         options={PICKABLE.map((value) => ({
@@ -168,8 +171,8 @@ export function StageMenu({
           <DialogHeader>
             <DialogTitle>Move to {asking && STAGE_LABEL[asking]}?</DialogTitle>
             <DialogDescription>
-              Once it moves, it can&apos;t go back to Saved. It takes today as its applied date if
-              it has none.
+              Once it moves, it can&apos;t go back to {STAGE_LABEL[stage]}. It takes today as its
+              applied date if it has none.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

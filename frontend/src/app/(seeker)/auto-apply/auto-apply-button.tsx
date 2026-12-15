@@ -98,7 +98,11 @@ export function useAutoApply({
   // A stage after applied (interviewing, offer, rejected; KAN-413) reads
   // as Applied here: the button only says whether auto apply has it.
   const [stage, setStage] = useState<RunStage | null>(
-    hasApplied(initial) ? "applied" : initial === "saved" ? null : initial,
+    hasApplied(initial)
+      ? "applied"
+      : initial === "saved" || initial === "in_progress"
+        ? null
+        : initial,
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

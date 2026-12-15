@@ -68,9 +68,12 @@ There is no build step. The extension is plain JavaScript.
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 
-When you submit, it adds the job to your tracker
-(`POST /jobs/added-by-link` with `track_only`) and marks it applied
-(`POST /jobs/{id}/applied`). Which resume and why:
+It also puts a job on your tracker as **In Progress** when you press Fill on
+its form (`POST /jobs/added-by-link` with `track_only` and `started`), and
+saves your answers as you type (`PUT
+/applicants/{id}/applications/{job_id}/sent` with `draft`). When the site
+confirms your own submit, it marks the job applied (`POST
+/jobs/{id}/applied`) and saves the final answers the same way. Which resume and why:
 `docs/extension-resume.md`.
 
 Server settings in `selfhost/.env`: `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE`
@@ -132,16 +135,43 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    read your resume into those panels, it leaves them as they are. On other
    multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
-6. **Auto-track.** After a fill, the helper watches for your own press of
-   Submit (it never presses it). When the page then says the application
-   went in (a thank-you message, or a hiring system's confirmation address
-   such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job goes
-   on your applications tracker as **Applied**, dated today, with its
-   company, title and posting link. The toolbar icon shows a check, or `!`
-   with the reason if your server refused. One submit is tracked once, and
-   the server keeps one application per posting link, so a job you already
-   track moves to Applied instead of being added again. Turn it off with
-   **Track applications when I submit** in the side panel.
+6. **Auto-track.** Turned on by **Track my applications and save my answers**
+   in the side panel's Settings (on by default). Off means none of what
+   follows happens.
+   - **In Progress.** When you press Fill on an application form (two or
+     more real fields, not an account page), the job goes on your tracker as
+     **In Progress** with its company, title and posting link, once per
+     link. A saved job moves to In Progress. A job in Auto Apply's queue, or
+     applied or later, never moves. In the web app the job's page has
+     **Continue Application**, which reopens the form.
+   - **Answers saved as you go.** While the job is In Progress, the form's
+     answers are saved to your own server about three seconds after you stop
+     typing, and when you leave the page, so they are kept if you never press
+     Submit. Press Fill on that form again and your typed answers go back
+     into the boxes that are still empty and ask the same question. A choice,
+     a file or a bot-check question is never put back.
+   - **Applied.** The helper watches for your own press of Submit (it never
+     presses it) and reads the form's questions and your answers at that
+     press, before the page moves on, and keeps them for that tab, merged
+     across a multi-step form. When the page then says the application went
+     in (a thank-you message, or a hiring system's confirmation address
+     such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job
+     becomes **Applied**, dated today, and those answers replace the draft,
+     with which resume and cover letter the form took. They show under
+     **What You Sent** on its page. The save is
+     tried twice. If it fails, the toolbar icon shows `!` and the reason.
+   - **Never collected:** passwords, codes (one-time, verification,
+     security), government ids and tax numbers, birth dates, bank and card
+     numbers and other payment fields, CAPTCHA and hidden fields, search
+     boxes, file contents (a file field gives only its file name), blank
+     answers, and the voluntary self-identification questions (gender, race,
+     ethnicity, veteran and disability status, pronouns and the like). A
+     doubtful question is left out. `src/content/answers.js` is the one place
+     that decides.
+   - The toolbar icon shows a check, or `!` with the reason if your server
+     refused. One submit is tracked once, and the server keeps one
+     application per posting link, so a job you already track moves to
+     Applied instead of being added again.
 
 **Autofill with HireLoop AI**, on the page. After a fill, each written
 question's empty box (a textarea, a rich text box or a long text line) has
@@ -187,7 +217,9 @@ Next** gets that resume, for its file and its AI answers:
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). A tab you close without
+extension doesn't add its own for a queue job). A queue tab is never set to
+In Progress, but its answers are saved as you type and at your own submit, as above, unless
+auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Start** again fills the free tabs from the
 queue. On Workday, each next step fills itself once you press Save and
@@ -302,8 +334,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   page text go to your server, which passes them to the model it is set up
   with, after the server removes identity details. With your own API key,
   that model is Anthropic's or OpenAI's, under your account. Auto-track
-  sends the form's address, company and title to your server after you
-  submit. Auto-track reads the page's text in your
+  sends the form's address, company and title to your server when you press
+  Fill, then the answers the form holds as you fill it in and at your own
+  submit (never the kinds listed under Auto-track above). Those go to your own
+  server and to no one else. Auto-track reads the page's text in your
   browser only, to see if it says the application went in.
 - No job page can message the extension: it has no `externally_connectable`,
   the only `window` message listener and `postMessage` are the bridge's, which
@@ -370,8 +404,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   The same words under a job are left alone.
 - Auto-track sees only a tab you filled (there is no always-on content
   script). A submit that loads a page on another site (another origin) can't
-  be read, since Chrome takes back `activeTab` there, so add that
-  job to your tracker in the web app. Its confirmation words and addresses
+  be read, since Chrome takes back `activeTab` there, so that job stays In
+  Progress until you mark it Applied in the web app. Its confirmation words and addresses
   (`src/content/submitted.js`) are checked on local fixtures only, not yet on
   live hiring systems; a site whose thank-you says something else needs a
   phrase added there.

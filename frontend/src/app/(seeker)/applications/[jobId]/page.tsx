@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { CompanyLogo } from "@/components/company-logo";
 import type { JobPosting } from "@/components/job-detail/data";
 import { JobDetailHeader } from "@/components/job-detail/job-detail-header";
+import { ExternalLinkIcon } from "@/components/icons";
+import { buttonClasses } from "@/components/ui/button";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { Section } from "@/components/ui/section";
 import { apiGet } from "@/lib/api";
@@ -54,7 +56,7 @@ export async function generateMetadata({
   return { title: closed ? `${closed.job.title} at ${closed.job.company}` : "Application" };
 }
 
-/** The seeker's saved or applied application for a job posting that has
+/** The seeker's saved, in progress or applied application for a job posting that has
  *  closed, for its title (GET .../applications/{job_id}, unscored); null
  *  when there is none or it can't be read. */
 async function getClosedApplication(jobId: string): Promise<Stored | null> {
@@ -63,16 +65,18 @@ async function getClosedApplication(jobId: string): Promise<Stored | null> {
     const res = await apiGet(`/applicants/${id}/applications/${encodeURIComponent(jobId)}`, token);
     if (!res.ok) return null;
     const app = (await res.json()) as Stored;
-    return app.stage === "saved" || hasApplied(app.stage) ? app : null;
+    return app.stage === "saved" || app.stage === "in_progress" || hasApplied(app.stage)
+      ? app
+      : null;
   } catch {
     return null;
   }
 }
 
-/** What the application sent, as HireLoop Auto Apply kept it at the student's
- *  Submit (W11, GET .../applications/{job_id}/sent); null when none was
- *  kept (404: an application sent another way), "failed" when it can't be
- *  read, which the card says: shown as none, a slow API read as lost answers. */
+/** What the application sent, or the draft kept while it is in progress
+ *  (W11, GET .../applications/{job_id}/sent); null when none was kept (404:
+ *  an application sent another way), "failed" when it can't be read, which
+ *  the card says: shown as none, a slow API read as lost answers. */
 async function getSentAnswers(jobId: string): Promise<SentAnswers> {
   try {
     const { id, token } = await getApplicantSession();
@@ -81,7 +85,13 @@ async function getSentAnswers(jobId: string): Promise<SentAnswers> {
       token,
     );
     if (res.status === 404) return null;
-    return res.ok ? ((await res.json()) as { answers: SentAnswer[] }).answers : "failed";
+    if (!res.ok) return "failed";
+    const kept = (await res.json()) as {
+      answers: SentAnswer[];
+      draft: boolean;
+      cover_letter: { name: string; text: string } | null;
+    };
+    return { answers: kept.answers, draft: kept.draft, coverLetter: kept.cover_letter };
   } catch {
     return "failed";
   }
@@ -137,9 +147,10 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
     const row = applications?.find((a) => a.id === jobId);
     if (!row) return null;
     return {
-      // The job page's buttons know saved and applied only: a stage after
-      // applied (KAN-413) is applied to them.
-      stage: row.stage === "saved" ? "saved" : "applied",
+      // A stage after applied (KAN-413) is applied to the job page's
+      // buttons; saved and in progress are not, so the page offers no
+      // connections for them.
+      stage: hasApplied(row.stage) ? "applied" : row.stage,
       appliedAt: row.appliedOn,
     };
   });
@@ -174,6 +185,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
   // Only a saved job with an open posting still has something to do: Apply,
   // Tailor, Save. The tabs sit beside Back either way, as the job page's do.
   const actionable = job != null && app.stage === "saved";
+  const continueHref = app.stage === "in_progress" ? (app.continueHref ?? null) : null;
 
   return (
     <div className={cn(JOB_PAGE_WIDTH, SEEKER_GUTTER)}>
@@ -182,6 +194,18 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
         tabs={<ApplicationTabs base={base} />}
       >
         {actionable && <JobViewActions view={view} job={job} />}
+        {continueHref && (
+          <a
+            href={continueHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses({ size: "sm", className: "shrink-0" })}
+          >
+            Continue Application
+            <ExternalLinkIcon className="size-4" />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
       </JobActionBar>
 
       {job ? (

@@ -19,11 +19,13 @@ import {
 import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "../jobs/listings";
 import type { Application, ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
+import { continueLinkOf } from "../continue-link";
 
-/** The stages the tracker lists: saved, applied and every stage after it
- *  (KAN-413). Queued, needs-you and skipped are auto apply's, on its page. */
-const TRACKED = ["saved", "applied", "interviewing", "offer", "rejected"] as const;
-type Tracked = "saved" | "applied" | AfterApplied;
+/** The stages the tracker lists: saved, in progress, applied and every stage
+ *  after it (KAN-413). Queued, needs-you and skipped are auto apply's, on
+ *  its page. */
+const TRACKED = ["saved", "in_progress", "applied", "interviewing", "offer", "rejected"] as const;
+type Tracked = "saved" | "in_progress" | "applied" | AfterApplied;
 
 /**
  * The seeker's saved and applied jobs, live (KAN-261): a job's Save button
@@ -301,6 +303,7 @@ function toApplication(
     workModel: job.work_style ? formatWorkStyle(job.work_style) : null,
     track: job.job_type ? formatJobType(job.job_type) : null,
     source: sourceOf(job.apply_url),
+    continueHref: continueLinkOf(job.apply_url, open),
     pay: payOf(job),
     payPerYear: payPerYearOf(job),
     resume: sent?.name ?? null,

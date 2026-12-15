@@ -41,7 +41,7 @@ WHAT IT DOES
 • Adds an "Autofill with HireLoop AI" button to each empty written question ("Why do you want to work here?"). One press drafts that answer from your saved experience into the box for you to read and edit. Nothing is drafted until you press, and you can hide the buttons.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
-• Adds the job to your applications tracker as Applied when you submit the form yourself and the site confirms it (you can turn this off).
+• Tracks the job as In Progress when you fill its form, and as Applied when you submit the form yourself and the site confirms it. Your answers are saved to your own server only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers (you can turn this off).
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
