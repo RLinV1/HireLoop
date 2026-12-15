@@ -261,10 +261,10 @@ test("with an API key saved, the draft uses it even with no drafts left", async 
 });
 
 test("with Claude as the writer, the one question goes to Claude and its answer goes in the box", async () => {
-  let answers = 0;
+  let ready = false;
   const { box, button, note, calls } = await draw({
     aiStatus: async () => ({ writer: "claude", local: true, claude: true, drafts_left: 20 }),
-    answers: async () => { answers += 1; return answers < 3 ? { answers: {}, done: false } : { answers: { q1: "I want to build payments at Initech." }, done: true }; },
+    answers: async () => (ready ? { answers: { q1: "I want to build payments at Initech." }, done: true } : { answers: {}, done: false }),
   });
   button.click();
   await tick(20);
@@ -273,7 +273,9 @@ test("with Claude as the writer, the one question goes to Claude and its answer 
   assert.equal(calls.draft, 0, "the local model is not asked as well");
   assert.match(button.getAttribute("aria-label"), /^Stop waiting for HireLoop AI/);
   assert.equal(button.disabled, false);
-  await tick(60);
+  ready = true;
+  for (let i = 0; i < 100 && box.value === ""; i++) await tick();
+  await tick();
   assert.equal(box.value, "I want to build payments at Initech.");
   assert.match(note.textContent, /Written by HireLoop AI/);
   assert.equal(button.getAttribute("aria-label"), "Autofill with HireLoop AI: Why do you want to work at Initech?");
