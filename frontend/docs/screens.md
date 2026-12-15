@@ -8,13 +8,13 @@ Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boa
 
 | Group | Routes |
 | --- | --- |
-| Seeker shell `(seeker)` | `/home`, `/jobs`, `/search`, `/jobs/[jobId]`, `/jobs/[jobId]/tailor`, `/applications`, `/applications/[jobId]`, `/calendar`, `/auto-apply` (queue, `info`, `answers`), `/experiences`, `/resumes`, `/resumes/[resumeId]`, `/resumes/uploaded/[id]`, `/cover-letters`, `/profile`, `/settings/*`, `/help`, `/inbox` |
+| Seeker shell `(seeker)` | `/home`, `/jobs`, `/search`, `/jobs/[jobId]`, `/jobs/[jobId]/tailor`, `/applications`, `/applications/[jobId]`, `/calendar` (hidden, see Calendar), `/auto-apply` (the queue), `/auto-apply/info/[section]`, `/auto-apply/answers`, `/experiences`, `/resumes`, `/resumes/[resumeId]`, `/resumes/uploaded/[id]`, `/cover-letters`, `/profile`, `/passwords`, `/settings/*`, `/help`, `/inbox` |
 | Auth, outside both shells | `/login`, `/login/reset-password`, `/login/new-password`, `/signup`, `/signup/choose-account-type`, `/signup/check-email`, `/onboarding/applicant`, `/connect/claude`, `/extension-setup` |
-| Company shell | `/company/*` (see "Company screens") |
+| Company shell | `/company/*` (see "Company screens"), `/coming-soon` while it is hidden |
 | Admin | `/admin/scrape-health`, `/admin/resume-reading` |
 | Dev only | `/design-kit/*` (the design kit, see `design.md`) |
 
-Inherited and inert: the landing pages (`(landing)`: home, features, pricing, blog, privacy, terms, download), the `/auto-apply/desktop` tab, `/app-sign-in`, `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
+Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), the `/auto-apply/desktop` tab, `/app-sign-in`, `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
 
 `src/proxy.ts` sends `/company` and `/onboarding/company` to `/coming-soon` while the business side is hidden. Delete the page and the redirect together if the business side ships.
 
@@ -26,20 +26,21 @@ Inherited and inert: the landing pages (`(landing)`: home, features, pricing, bl
 - Every write asks first or offers Undo in a toast. An error shows where the user acted.
 - Every route group has `loading.tsx` (a skeleton in the page's own shape), `error.tsx` and `not-found.tsx`.
 - Dates print in the viewer's own time zone in the browser (`local-time.tsx`), never the server's.
-- Archived features stay in the code behind a flag. Flags that are off today: `INBOX_LIVE` (`inbox/live.ts`), `SCOUT_LAUNCHER_LIVE` (`(seeker)/layout.tsx`), `ASK_SCOUT_LIVE` (`components/scout/scout-buttons.tsx`), `FILL_WITH_SCOUT_LIVE` (`components/scout/live.ts`). Flip the flag instead of rebuilding.
+- Archived features stay in the code behind a flag. Flags that are off today: `INBOX_LIVE` (`inbox/live.ts`), `CALENDAR_LIVE` (`calendar/live.ts`), `NOT_INTERESTED_LIVE` (`jobs/not-interested-button.tsx`), `PRICING_LIVE` (`(landing)/pricing/live.ts`), `HELP_LIVE` (`account-status.tsx`), `SCOUT_LAUNCHER_LIVE` (`(seeker)/layout.tsx`), `ASK_SCOUT_LIVE` (`components/scout/scout-buttons.tsx`), `FILL_WITH_SCOUT_LIVE` (`components/scout/live.ts`). Flip the flag instead of rebuilding.
 
 ## Jobs page (`/jobs`) and `/search`
 
 - `/jobs` is one list with a **Sort** dropdown in its filter row. **Best Match** (`?sort=match`, the default) scores the jobs the filters keep against the user's experience bank, best first (`GET /jobs/recommended/{id}`, same filters as `GET /jobs`). With an empty bank, and for a company account (the API answers 403), it shows newest first under the same filters, below a prompt to fill the bank. **Newest** (`?sort=newest`) is the plain feed. Old `?view=all` opens Newest and `?view=recommended` opens Best Match (`readSort`).
 - **Saved preferences apply on a fresh visit only.** A bare `/jobs` draws Best Match with the saved filters in the same response, then writes that exact address into the address bar in place (`jobs/canonical-url.tsx`, a shallow replace). After that the URL is the truth, so Clear All clears instead of bringing the saved filters back. Do not turn this into a `redirect()`: it cost the sidebar link two round trips and a blank panel.
 - A filtered list with no jobs offers **Clear Filters**, which lands where the row's Clear lands (`sortHref(sort, NO_FILTERS)`).
+- **The Jobs page reaches back two weeks.** An older job stays in the database but is not listed (`../../docs/job-pipeline.md`). Date Posted, in All Filters, narrows it to Past 24 Hours, 3 Days, Week or 2 Weeks (`?posted_within=`, `jobs/filter-query.ts`).
 - **A saved or applied job is not on the Jobs page.** It is on the Tracker. The API leaves out every tracked stage, and the browser drops a job the moment the user saves it, marks it applied or tailors for it (`jobs/feed-stages.ts`). Save's toast says "Saved to your Tracker." with View and Undo. A card for a job the user tailored for shows a Tailored chip.
 - **Job Type and Experience Level never overlap.** Job Type is the kind of job (Internship, Full-Time, Part-Time, Contract). Experience Level is how much experience it asks for (Entry Level / New Grad, Experienced). Every internship counts as entry level in the API (`filter_levels`). An old `?experience=student` reads as Internship (`withLegacyStudent` in `jobs/filter-query.ts`).
 - The filter row is built from the shared table parts (`components/filter-controls.tsx`, `field-facet.tsx`, `all-filters-dialog.tsx`): dropdown filters, an All Filters panel, Clear, Sort. A search's own filters show as chips.
-- **Two views, Cards and Split.** A switch changes the view at once, in the browser. Cards is the wide feed card. Split is a rail of compact cards on the left and the open job on the right, at most 86rem wide and centred. The compact card is one list item with one text edge: a 44px logo, a title of up to three lines, company, place and work style, pay, type and age, Not Interested and Save at the top right, the match under them. A fact the posting does not state closes up. Under 26rem of card the score is its ring alone. The job list has no scrollbar.
+- **Two views, Cards and Split.** A switch changes the view at once, in the browser. Cards is the wide feed card. Split is a rail of compact cards on the left and the open job on the right, at most 86rem wide and centred. The compact card is one list item with one text edge: a 40px logo, a title of up to two lines, company, place and work style, pay, type and age, Save at the top right and the match as a 48px ring at the right end (`jobs/compact-job-card.tsx`). A fact the posting does not state closes up. Under 26rem of card the title takes up to three lines and the ring sits under Save. The job list has no scrollbar.
 - `/search` has the same Cards or Split choice under the same names. It shows `?q` in the bar's field (`search/query-field.tsx`, a client component, since the layout never gets searchParams). How a query is read is in `../../docs/search.md`.
 - Load More continues whichever order drew the list. The list the user last saw is kept in sessionStorage (`jobs/shown-list.ts`) so the Split rail and Back find it. A list older than 60 minutes is fetched again.
-- Not Interested is shown as Coming Soon until something stores the choice.
+- Not Interested is not drawn until something stores the choice (`NOT_INTERESTED_LIVE`).
 
 ## Job posting page (`/jobs/[jobId]`)
 
@@ -72,16 +73,18 @@ Sign-in lands here. It is a bento of tiles under the top bar.
 - The filter row matches the Jobs page's: search, Status, Company and other dropdowns, All Filters, Sort, Clear.
 - **The stage changes from the Tracker itself** through each row's stage menu. A saved job cannot go back to Saved.
 - Rows are picked with a select box. While any row is picked, a selection bar covers the filter row: "N selected", **Status** (a saved job among the picks asks first; Undo moves each back to its own stage) and **Remove** (a trash glyph, only while every pick is a saved job; it unsaves them, and the API keeps the application). Escape or Select All clears the pick. The grid has no boxes.
-- Application dates are real dates (`tracker.ts`), printed in the viewer's zone and linked to the Calendar.
+- Application dates are real dates (`tracker.ts`), printed in the viewer's zone. They link to the Calendar only once it comes back.
 
 ### Application page (`/applications/[jobId]`)
 
 - Its job half is the job page itself. Tabs sit beside Back, for every stage. Back names the page that opened it.
 - **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. Apply By saves on a pick and says so in a toast with Undo.
-- Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and feed the Calendar.
+- Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and show on the application's timeline (and the Calendar, once it comes back).
 - Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume.
 
 ## Calendar (`/calendar`)
+
+Hidden while it does not work (`CALENDAR_LIVE`, `calendar/live.ts`): no sidebar row and no line that points to it. The page stays at `/calendar`, unlinked. What it shows when it comes back:
 
 - Shows every application's dates: the user's **Apply By** (until applied), the posting's **Closes** date where it has one (until applied), **Applied**, and the events Assessment, Interview, Offer, Rejection, Follow-Up. Saved dates are left out on purpose: forty saves would make forty entries.
 - Each kind wears its stage's colour and its own glyph (`KIND_STAGE`, `KIND_ICON`).
@@ -94,16 +97,15 @@ Gmail reading is a planned feature (`../../docs/email_tracker.md`). Every screen
 
 ## Auto Apply (`/auto-apply`)
 
-Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page is a tab pair, **Queue** and **Application Info**, under one top-bar title, "Auto Apply".
+Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page has three tabs, **Queue**, **Application Info** and **Desktop App** (inherited and inert), under one top-bar title, "Auto Apply" (`auto-apply-tabs.tsx`).
 
-- **Queue** is two tables in the Tracker's frame (one white card, grey headings, rules between rows). **Up Next** holds the user's jobs waiting or needing them. **Live Activity** shows the runs with a Status filter and sorting kept in the URL. Filtered to Applied alone it opens on Date Applied, latest first.
+- **Queue** is one table in the Tracker's frame (one white card, grey headings, rules between rows): **Up Next**, the user's jobs waiting or needing them. Live Activity (the run history) is archived, its code kept (`live-activity.tsx`; the note in `(queue)/page.tsx` says how to bring it back).
 - Jobs join the queue from a job's Auto Apply button or Up Next's Add Jobs. The header holds no primary button: page headers keep their top right for a view switcher.
 - A user picks Up Next rows and presses Auto Apply, which opens the batch in the extension (up to five tabs). The toast says so, or says why not (`auto-apply/opened-note.ts`). Tabs already open stay as they are, and the user is never taken to a tab.
 - Each row's actions are one ⋯ menu, the same three items on every row, and an item does only its own action. Remove works on every row. The Resume cell says View, and Change Resume is in the ⋯ menu. A tab closed without submitting reads "Tab Closed, Not Submitted". A posting that closed reads in ink, never red: red is for Rejected and failed fills.
 - HireLoop never submits an application. The user reviews each tab and submits it.
 - An extension-missing notice (`extension-notice.tsx`) points to `/extension-setup`.
-- **Add to Claude** (`write-with-claude.tsx`) shows while the user's Claude is not connected. It opens Claude's Add Custom Connector dialog with HireLoop's MCP address filled in (`src/lib/claude-connector.ts`). Claude then signs in through `/connect/claude`, and the user's own Claude writes the batch's essay answers.
-- History is archived.
+- **Written Answers** (`/auto-apply/answers`) lists the written questions the queued jobs ask, to answer before a batch. **Add to Claude** (`write-with-claude.tsx`) shows there while the user's Claude is not connected. It opens Claude's Add Custom Connector dialog with HireLoop's MCP address filled in (`src/lib/claude-connector.ts`). Claude then signs in through `/connect/claude`, and the user's own Claude writes the batch's essay answers.
 
 ### Application Info (`/auto-apply/info/<part>`)
 
@@ -114,7 +116,7 @@ What only auto apply uses. It works as Settings does: a side menu (`components/s
 - Each card is an open form with Settings' **Save row** under it. Save is off until something changes. Discard puts the saved answers back. Nothing saves on a pick, since these answers go into real applications.
 - Self-Identification stays closed until Show.
 - Unsaved changes are guarded as in Settings (`unsaved.tsx`): leaving the page asks "Discard Your Changes?" in a bar under the cards, and opens the part the changes are on first.
-- The **Answer Bank** (`/auto-apply/answers`) holds reusable answers to written questions. The server decides what enters it. The extension reads it whole.
+- The **Answer Bank** (`/auto-apply/info/answer-bank`) holds reusable answers to written questions. The server decides what enters it. The extension reads it whole.
 
 ## My Profile (`/profile`)
 

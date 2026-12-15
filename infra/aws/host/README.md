@@ -73,6 +73,10 @@ Secret:
 The web image is built with the anon key and `HIRELOOP_SITE_URL` baked in. They
 must match the `.env` in SSM. If you change either one, run Deploy again so the
 web image is rebuilt.
+The Turnstile site key, the Brandfetch client ID, the extension's install
+link and the desktop download link are built in empty, so the bot check,
+Brandfetch logos and those two links stay off on this host whatever `.env`
+says.
 
 Environment: create an environment named `production` (**Settings >
 Environments**). The deploy role trusts only jobs that run in it. Limit its

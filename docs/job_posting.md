@@ -28,7 +28,7 @@ Fact columns, filled when the posting states them:
   period and never turns a 12-week stipend into a yearly figure. With no pay
   stated, currency and period keep their defaults beside empty amounts, and
   `GET /jobs` reports neither (`queries/jobs/listings.py`, `to_listing`).
-- `status` (`draft`, `published`, `closed`), `posted_at`, `closes_at`, and
+- `status` (`draft`, `published`, `paused`, `closed`), `posted_at`, `closes_at`, and
   `closed_reason` (why the feed import closed a scraped job; null while open).
 
 Derived columns that nothing writes by hand:

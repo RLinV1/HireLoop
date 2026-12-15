@@ -38,10 +38,12 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   named paths like `/jobs/facets` match first.
 - **A route that calls a model** takes it from `app/services/models.py`,
   checks the daily cap with `app/services/usage.py` and is listed in
-  `tests/test_model_sizes.py` (`../../CLAUDE.md`, "The model layer").
+  `tests/test_model_sizes.py` (`../../CLAUDE.md`, "The model layer"). A
+  draft written with the user's own API key is not counted (`_drafter` in
+  `autofill.py`).
 - **The extension's writes have daily caps** (`app/services/daily_caps.py`);
   a write past one answers 429. A route that sends something outside the stack
-  for the extension takes one too: `POST /gmail/notify` stops at
+  for the extension takes one too: `POST /applicants/{id}/gmail/notify` stops at
   `GMAIL_NOTICE_DAILY_CAP` (100) and answers `{"sent": false}`, like its other
   quiet refusals.
 

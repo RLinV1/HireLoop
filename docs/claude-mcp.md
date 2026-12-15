@@ -4,11 +4,14 @@ HireLoop runs an MCP server inside its API, at `<API>/mcp` (by default
 `http://localhost:8000/mcp`). Your own Claude app connects to it on your own
 Claude plan. **No Anthropic API key is needed**, and HireLoop calls no model
 for this: your Claude does the writing, and HireLoop only hands it your data
-and keeps what it writes. Ollama stays the built-in option for the
-extension's one-click **Draft answer**. With **My Claude** as the writer in
+and keeps what it writes. The extension's one-click **Draft answer**
+uses your own API key if you saved one in Settings > AI Models, else the
+stack's model (Ollama or `SCOUT_*`); the live site (`HIRELOOP_HOSTED`) has no
+stack model. With **My Claude** as the writer in
 Settings > AI Models and Claude connected, the extension's auto-draft sends a
 form's written questions to your Claude when the panel opens, and types each
-answer into its empty box as Claude saves it (`extension/README.md`).
+answer into its empty box as Claude saves it (`extension/README.md`). If you
+saved your own API key, auto-draft uses it first.
 
 ## What Claude can do
 
@@ -48,8 +51,11 @@ submits. **Stop waiting** takes the form back from Claude.
 
 Open the HireLoop side panel, sign in, open **Connect Claude** and press
 **Make a Claude token** (or press **Make a Token** in the web app's
-Settings > AI Models, which shows the same setups; both make the same
-token, and a new one stops the old). The side panel shows the token once, inside ready-to-copy
+Settings > AI Models; both make the same token, and a new one stops the old).
+The side panel's Claude Desktop setup keeps the token in `env`. The web app's
+Claude Desktop setup still puts it in `args` (open item in
+`security-audit.md`), and on the live site the web app shows only the Claude
+Code command and the server URL. The side panel shows the token once, inside ready-to-copy
 setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
 one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
 hash of it.
@@ -68,7 +74,12 @@ claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Aut
 http://localhost:8000/mcp`, then run `/mcp` in Claude Code and pick
 `hireloop`. Your browser opens HireLoop's consent page (`/connect/claude`
 on the web app); press Allow. This needs `CONNECTOR_LOOPBACK_REDIRECTS=true`
-on the API, which the compose stack sets by default.
+on the API, which the compose stack sets by default. The AWS and Google Cloud
+hosts set it to false, so Claude Code there needs a personal token.
+
+On an API reachable over HTTPS (the live site, or a published
+`API_PUBLIC_URL`), Claude's **Settings → Connectors → Add custom connector**
+signs in through OAuth instead.
 
 ## Claude Desktop
 
@@ -120,9 +131,11 @@ outside Docker: from `backend/`, set `HIRELOOP_TOKEN` (export it from a
 ## Other MCP clients
 
 Any client that speaks Streamable HTTP can use `<API>/mcp` with the header
-`Authorization: Bearer <token>`. On the live site this is how ChatGPT would
-connect (a custom connector with the server URL and the token); that path is
-not yet tested, and ChatGPT may ask for OAuth instead. A client that only starts local commands
+`Authorization: Bearer <token>`. ChatGPT can't sign in through OAuth yet: the
+connector registers only Claude's callbacks (claude.ai, claude.com) and,
+where allowed, a loopback one (`connector/oauth.py`), so ChatGPT's own
+sign-in is refused (`invalid_redirect_uri`). It could connect only by
+sending a personal token as a Bearer header, which is untested. A client that only starts local commands
 can use the stdio bridge above.
 
 ## Settings (API)

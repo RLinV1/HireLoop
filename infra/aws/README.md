@@ -2,8 +2,9 @@
 
 This folder is Terraform that runs your own HireLoop instance on your own AWS
 account. It makes one EC2 host that runs the Compose stack from `selfhost/`,
-with its data on a separate disk that is snapshotted every day. Nothing here
-is a hosted HireLoop: you own the account, the host and the data.
+with its data on a separate disk that is snapshotted every day. You own the
+account, the host and the data. The Deploy workflow only runs in `RLinV1/HireLoop`, so a fork deploys only
+after you change that check in `.github/workflows/deploy.yml`.
 
 How images are built and deployed to the host is in
 [`host/README.md`](host/README.md). This file covers the AWS side.
@@ -153,8 +154,15 @@ CONNECTOR_LOOPBACK_REDIRECTS=false
 
 Also pick how sign-up email is sent. Mailpit is not reachable from the
 internet, so new accounts cannot open their confirmation link there. Set up
-real SMTP as `selfhost/README.md` ("Email") describes. Pick your AI model the
-same way as on any other install.
+real SMTP as `selfhost/README.md` ("Email") describes.
+
+The host's Compose file sets `HIRELOOP_HOSTED=true` for the API and the jobs
+service (`host/docker-compose.aws.yml`), because this is how the live
+site runs. That turns Local AI off: each user's answers come from their own
+Claude over MCP or their own Anthropic or OpenAI key
+([`docs/ai-models.md`](../../docs/ai-models.md)), and the Ollama settings in
+`.env` go unused. Remove that line from the Compose file for a private
+instance that should use your own model.
 
 Then store it and delete the copy:
 
@@ -216,8 +224,10 @@ your `terraform.tfvars`, which holds no secrets
 (`gh variable set HIRELOOP_TFVARS < terraform.tfvars`). It must include
 `github_repository`, which has no default, or the plan fails.
 
-None of these are secrets. The first deploy is described in
-[`host/README.md`](host/README.md).
+None of these are secrets. Also set the secret `HIRELOOP_ANON_KEY` to
+`ANON_KEY` from your `.env`, and create a second environment named `plan`
+for the read-only plan role ([`host/README.md`](host/README.md)). The first
+deploy is described there too.
 
 ## Reaching the host
 
@@ -338,5 +348,7 @@ must stay on, because turning it off also blocks the first Google sign-in
 renew certificates; it only redirects. If your address changes, update the
 list and apply again.
 
-For an instance open to others, turn on the bot check (the two `TURNSTILE_` keys
-in `selfhost/.env`) and real SMTP, so each account has to confirm its email.
+For an instance open to others, use real SMTP, so each account has to
+confirm its email. Leave both `TURNSTILE_` keys empty for now: the Deploy
+workflow builds the web image with no Turnstile site key, so a secret key on
+the API alone would refuse every sign-up.

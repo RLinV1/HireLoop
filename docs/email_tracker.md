@@ -24,12 +24,16 @@ in the user's own database.
   and `rejected`, beside `saved`, `queued`, `needs_you`, `skipped` and
   `applied`. Each of the three counts as applied (`dto.APPLIED_STAGES`): the
   Jobs page hides the job, and the Applied button never moves one back.
-- **The stage menu** on the Applications Tracker sets any stage in any
-  direction (`PUT /applicants/{id}/applications/{job_id}/stage`).
+- **The stage menu** on the Applications Tracker sets Applied, Interviewing,
+  Offer or Rejected in any direction
+  (`PUT /applicants/{id}/applications/{job_id}/stage`). It never moves a job
+  back to Saved: `saved`, `skipped` and `queued` answer 422. A saved job's
+  own Apply By date is `PUT .../{job_id}/apply-by`.
 - **Events typed by hand.** `application_events` holds one dated thing on one
   application: an interview, an assessment's due date, an offer, a rejection, a
   follow-up. Create Event and Delete are on an application's page. Events feed
-  the timeline, the Calendar and Home's Interviewing number.
+  the timeline and Home's Interviewing number, and the Calendar once it comes
+  back (it is hidden behind `CALENDAR_LIVE`, `../frontend/docs/screens.md`).
 - **A timed event's end is after its start, or there is none.** The API
   refuses `ends_at <= at`. Create Event's times are quarter hours
   (`(seeker)/applications/event-times.ts`): a start at 23:45 has no later

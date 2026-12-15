@@ -33,9 +33,10 @@ A feature newer than that needs a fallback or a reason it may stay broken.
 The HireLoop website: a job seeker signs in, fills a profile and an
 experience bank, builds and tailors resumes and cover letters, browses the
 Jobs page, tracks applications and queues jobs for the Chrome extension to
-fill. HireLoop is self-hosted. This app is one container in the Docker
-Compose stack, or `npm run dev` on your own machine
-(`../selfhost/README.md`).
+fill. Most people run HireLoop themselves: this app is one container in the
+Docker Compose stack, or `npm run dev` on your own machine
+(`../selfhost/README.md`). The shared live site runs the same container
+(`../infra/*/host/`).
 
 The app holds no data and no business rules. It draws what the Python API
 returns and sends what the user does back to it.
@@ -145,11 +146,11 @@ src/proxy.ts             Next 16's middleware (session refresh)
   by one page stays in that page's folder.
 - **The business (company) side is hidden.** `proxy.ts` sends `/company*` and
   `/onboarding/company` to `/coming-soon`. Delete that block to bring it back.
-- **Hidden features keep their code.** `INBOX_LIVE`
-  (`(seeker)/inbox/live.ts`) and `PRICING_LIVE`
-  (`(landing)/pricing/live.ts`) are plain constants in modules with no
-  imports, because `next.config.ts` reads them. Flip one to bring the feature
-  back, and keep its module import-free.
+- **Hidden features keep their code.** Each is a plain constant in a
+  `live.ts` module, such as `INBOX_LIVE` (`(seeker)/inbox/live.ts`) and
+  `PRICING_LIVE` (`(landing)/pricing/live.ts`). `next.config.ts` reads
+  `PRICING_LIVE`, so that module must stay import-free; keep the others that
+  way too. Flip one to bring the feature back.
 - **Inherited and inert.** Some pages come from the upstream project and do
   nothing in a self-hosted stack: `app-session`, `dev/app-host`, the Desktop
   App tab under Auto Apply, `uninstalled`, the fill-health and fill-report
@@ -285,7 +286,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   so a slow API fails the read instead of holding the page.
 - **`apiGet` takes no `revalidate`.** Next keeps no answer between requests
   here. A slow public read is kept by the API
-  (`backend/CLAUDE.md`, "The filter row's options are kept per process") or
+  (`backend/app/queries/jobs/kept_options.py`) or
   read once per visit in a layout.
 - **The feed's reads send the viewer's token when there is one**
   (`viewerToken` in `(seeker)/jobs/listings.ts`), so the API can leave out a
@@ -429,15 +430,7 @@ only hides links. A new admin page registers in `admin/pages.ts` and shows
 
 ## Still open
 
-- **Inherited deploy scripts.** `package.json` still carries `cf:build`,
-  `cf:preview` and `cf:deploy`, plus `open-next.config.ts`, `wrangler.jsonc`,
-  `wrangler.preview.jsonc` and the `@opennextjs/cloudflare` and `wrangler`
-  dev dependencies. HireLoop is self-hosted, so remove them. So are
-  `npm run worktree` (`scripts/new-worktree.mjs`) and `npm run env`
-  (`scripts/env.mjs`, an Infisical pull): remove those too. The package name
-  `workit` in `package.json` should become `hireloop`.
-- **`next.config.ts` still reads `VERCEL`** to decide `images.unoptimized`.
-  Self-hosted builds always skip the optimizer. Simplify it.
+- **The package name** `workit` in `package.json` should become `hireloop`.
 - **Inert upstream pages** (listed under "App Router layout") should be
   deleted once nothing links to them.
 - **`isApplicant()` is true for an applicant while the API is down,** because

@@ -24,8 +24,10 @@ points share the same readers and rules:
   (`--dry-run`, `--full`, `--workers N`).
 - **The CLI** (`python3 -m workit_scraper`) writes `jobs.json` (its memory),
   `feed.json` and `metrics.json`. `backend/app/scripts/import_jobs.py` loads the
-  feed. Use it for development and offline work, and to seed a fresh install:
-  the image bundles a feed snapshot that `import_jobs` loads.
+  feed. Use it for development and offline work. A fresh install is seeded by
+  `backend/app/scraper/snapshot.py`, which loads the snapshot workflow's
+  `feed.json.gz` (below), or the image's older `data/feed.json` when that
+  cannot be fetched.
 
 The scraper package starts nothing itself. The stack's `jobs` service
 (`selfhost/docker-compose.yml`, `backend/app/scripts/job_refresh.py`) runs the
@@ -333,8 +335,8 @@ Every request goes through `web.get`, behind `polite.Robots`.
   read ends it. **Never rest a board for good**: a site that blocked us or a
   board that came back must be found again by itself. Even `--full` skips a
   resting board.
-- **A lane can have a time budget** (`Provider.budget_s`; Workday, Oracle and
-  Jibe, 12 minutes). A budget does not cut a board short, so a lane whose boards
+- **A lane can have a time budget** (`Provider.budget_s`; Workday, Oracle,
+  Jibe and Eightfold, 12 minutes). A budget does not cut a board short, so a lane whose boards
   can be huge also needs a size cap (`WORKDAY_MAX`, `JIBE_MAX`, Oracle's),
   raising `TooLarge` after the first page.
 - **Three deadlines make a run end and save** (`PAGES_UNTIL_S` 20 min,

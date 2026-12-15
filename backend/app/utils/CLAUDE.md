@@ -383,11 +383,13 @@ Every upload is read by the model first, with this parser behind it
 `services/bank_import.py`'s `read_resume` sends the stored `raw_text` and the
 `ModelReading` schema through `LLM.complete_json`, the seam that removes identity
 data from every message. `services/resume_reading.py` decides whether a use is
-left and counts it. The model is whatever `SCOUT_*` names (any OpenAI-compatible
-endpoint, `../scout/CLAUDE.md`).
+left and counts it. The model comes from `get_reading_llm`
+(`services/models.py`): the `SCOUT_*` chain with resume reading's own model
+from Settings > AI Models first (any OpenAI-compatible endpoint,
+`../../../scout/CLAUDE.md`).
 
 - **This parser's reading is saved** when the user has no AI reading left today
-  (cap 1, 10% of the pool), the model fails, runs past its wait, answers in the
+  (`AI_PARSING_CAP`, 25 a day by default), the model fails, runs past its wait, answers in the
   wrong shape, or keeps no entry the text backs. **Each model in the chain gets
   `MODEL_TRY_SECONDS` (10) and the whole reading `MODEL_WAIT_SECONDS` (20)**, so a
   stalled model gives way to the next, not to the parser. **A long resume gets more

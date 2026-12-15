@@ -44,14 +44,17 @@ the upsert, location resolution and role tagging.
 **The snapshot.** Every 6 hours the Scrape jobs workflow
 (`.github/workflows/scrape-jobs.yml`) runs `python3 -m workit_scraper` on
 GitHub Actions, checks the feed (`app.scripts.check_feed`: it must parse, and
-it must keep at least half the postings), and publishes it gzipped as
+it must keep at least half of the last feed's postings that are still inside
+the two-week window, or undated), and publishes it gzipped as
 `feed.json.gz` on the repo's `job-postings` branch, one commit replaced each
 run (the full feed is about 90 MB of JSON, too big for `main`). A file over
 40 MB gzipped is cut first (`app.scripts.trim_feed`): the oldest postings go. The scraper's
 memory (`jobs.json`) lives in the Actions cache. Before its first round, an
 empty stack's `jobs` service imports the newest snapshot (downloaded from that
 branch, else the older `backend/data/feed.json` bundled in the image), so a fresh install's Jobs page is full within a minute
-(`backend/app/scraper/snapshot.py`). Seeded postings are ordinary board
+when the download works (`backend/app/scraper/snapshot.py`). The bundled copy
+is older than the Jobs page's two weeks, so a stack that falls back to it
+shows nothing until its own first round. Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
 board read lists within two days closes (reason `unknown`). The Simplify and
 Jobright postings are not in the snapshot; each stack reads those lists itself.
@@ -68,7 +71,8 @@ run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 **Simplify and Jobright.** After the boards, each round also reads the
 software postings in Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
 `SimplifyJobs/Summer2027-Internships`, the Software category, active, posted in
-the last 120 days) and Jobright's (`jobright-ai/2026-Software-Engineer-New-Grad`,
+the last 120 days, though the Jobs page shows only those from the last two
+weeks) and Jobright's (`jobright-ai/2026-Software-Engineer-New-Grad`,
 `jobright-ai/2026-Software-Engineer-Internship`, the last 7 days). They name
 postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does not
 read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
@@ -98,7 +102,7 @@ How each hiring system is read:
 
 | Hiring system | How a board is read |
 |---|---|
-| Greenhouse, Ashby, Lever, Recruitee | One request. Greenhouse then reads each kept posting's page; Lever asks for a one-second delay |
+| Greenhouse, Ashby, Lever, Recruitee, Pinpoint | One request. Greenhouse then reads each kept posting's page; Lever asks for a one-second delay |
 | Workable, BambooHR, Rippling, JazzHR, Jobvite | A list, then each kept posting's page or record |
 | iCIMS | Its sitemap in one request, then each kept posting's page |
 | Workday, Oracle | Paged (20 or 200 a request), so a run reads as many whole boards as fit in a 12-minute budget, least recently read first |
@@ -117,8 +121,8 @@ Quirks per system: `scraper/docs/providers.md`.
 |---|---|
 | 1. Pick boards | A board that ever had a kept posting is read every run, unless its kept postings have not changed (it then rests 4 hours, doubling to 24). Other boards are read one run in three. A board that fails repeatedly rests |
 | 2. Read politely | Checks each site's `robots.txt`, waits between requests and names itself honestly. Each hiring system has its own lane, so a slow one holds up no other |
-| 3. Keep postings | A title must be **early career** (intern, co-op, new grad, junior, trainee, campus...). Senior, staff, principal and managers are out. A title with no stage word is kept when its description asks for 0 or 1 years |
-| 4. Fetch pages | Systems whose lists lack the description, pay or exact date have each *kept* posting's page read once |
+| 3. Keep postings | A title must be **early career** (intern, co-op, new grad, junior, trainee, campus...). Senior, staff, principal and managers are out. A title with no stage word is kept when its description asks for 0 or 1 years. A posting must also be from the last 14 days (`shortlist.recent`): the employer's date, else when the scraper first saw it, and one with neither counts as new. An older one stays in `jobs.json`, leaves the feed and gets no page read |
+| 4. Fetch pages | Systems whose lists lack the description, pay or exact date have each *kept* posting from the last two weeks read once |
 | 5. Read facts | Pay, job type, work style, start term, years and visa sponsorship from the posting (`scraper/docs/card-facts.md`) |
 | 6. Merge duplicates | Postings sharing one apply link become one with all their places. A Workday job on several careers sites is one role |
 | 7. Write | The worker writes in batches of 50 boards. The CLI writes `jobs.json` and `feed.json` |
@@ -189,7 +193,7 @@ changes.
 | 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A job a user added by link whose job is in the feed under another form of its link is taken over first |
 | 4. Places | Each posting's `job_locations` rows are brought in line |
 | 5. Role tags | Each title is matched against `job_roles`; `job_role_tags` rows are brought in line. The report lists titles that matched no role |
-| 6. Close | Postings no longer in the feed are closed, with the reason from `closings.json` (`board_gone`, `gone_from_board`, `filtered_out`, `replaced`), else `unknown` |
+| 6. Close | Postings no longer in the feed are closed, with the reason from `closings.json` (`board_gone`, `gone_from_board`, `filtered_out`, `replaced`), else `unknown`. `filtered_out` also covers a posting that aged out of the two-week window |
 
 After a committed import, it embeds and extracts keywords for this run's new or
 changed jobs only (`--keywords-limit`, `--embed-limit`); backlogs are filled by hand
@@ -197,8 +201,10 @@ with `--embeddings-only` and `--keywords-only`. Embedding runs only where an emb
 provider is configured. `--dry-run` does everything, then rolls back.
 
 **Safety net:** the import refuses to close more than half the published scraped
-postings at once and rolls back. A broken scrape fails loudly instead of emptying
-the Jobs page.
+postings at once and rolls back, unless run with `--allow-mass-close`. A broken
+scrape fails loudly instead of emptying the Jobs page. The first import after the
+two-week window came in closes most of a store's postings as `filtered_out`, so
+run that one with `--allow-mass-close`.
 
 ## 5. Storage
 
@@ -216,7 +222,7 @@ Scraped postings and ones a user added by link share this table.
 | `job_type` | `full_time`, `part_time`, `contract`, `internship`, or empty |
 | `salary_min`, `salary_max`, `salary_currency`, `salary_period` | A range with its period (hour, week, month, year) |
 | `start_term`, `min_years_experience`, `sponsorship` | "Summer 2027"; a number; the visa value |
-| `status`, `posted_at`, `closed_reason` | Published or closed; the board's posting date; why it closed |
+| `status`, `posted_at`, `closed_reason` | Draft, published, paused or closed; the board's posting date; why it closed |
 | `added_by_student` | A job a user added by link (`POST /jobs/added-by-link`, ADR 0008): company, title and link only. The Jobs page, search and Scout never show it |
 | `embedding`, `fts`, `keywords`, `keywords_hash` | Matching, search, and Tailor's keywords (`backend/app/services/matching/`) |
 
@@ -252,11 +258,12 @@ stage back. A join table keeps the import's upsert from rewriting it.
 ## 6. The API
 
 Public, no sign-in needed. A signed-in applicant's token, when sent, leaves out
-postings they marked applied.
+postings on their Tracker (saved, applied and after); a job only queued for auto
+apply stays in.
 
 | Endpoint | Returns |
 |---|---|
-| `GET /jobs` | A page of published postings, newest first, no descriptions |
+| `GET /jobs` | A page of published postings from the last two weeks, newest first, no descriptions |
 | `GET /jobs/count` | How many match |
 | `GET /jobs/facets`, `GET /jobs/locations`, `GET /jobs/roles` | Filter options with counts |
 | `GET /jobs/{id}` | One posting with its description, or 404 once closed |
@@ -264,18 +271,20 @@ postings they marked applied.
 | `POST /jobs/{id}/applied`, `POST` / `DELETE /jobs/{id}/saved` | Applicants only: mark applied, save, unsave |
 
 Every posting carries `auto_apply`, true when its `apply_url` is on a hiring system
-the extension can fill (worked out from the URL, never stored; Greenhouse for now,
-`backend/app/auto_apply/hosts.py`).
+the extension can fill (worked out from the URL, never stored: every hiring system the fill engine fills,
+`SYSTEM_HOSTS` in `backend/app/auto_apply/hosts.py`).
 
 **Filters** (`GET /jobs`, `/jobs/count`): several values in one filter mean any of
 them; different filters combine with and. `location` (a place row, or a remote
 posting naming none), `work_style`, `experience` (`new_grad` also matches every
-internship), `job_type`, `role`, `posted_within`, `min_pay`/`max_pay`/`pay_per`
+internship), `job_type`, `role`, `custom_role` (a typed role matched in titles),
+`posted_within`, `min_pay`/`max_pay`/`pay_per`
 (compared as yearly US dollars), `start_term`, `visa`, `auto_apply`, `q` (search,
 `docs/search.md`), `limit`, `offset`.
 
-**The Jobs page shows only the last two weeks** (`in_window`, `RECENT_DAYS` 14 in
-`app/queries/jobs/filters.py`): a posting counts by its `posted_at`, or by
+**The Jobs page shows only the last two weeks** (`in_window` in
+`app/queries/jobs/filters.py`; `RECENT_DAYS` 14 in `app/scraper/constants.py`,
+matching the scraper's `shortlist.RECENT_DAYS`): a posting counts by its `posted_at`, or by
 `created_at` (its first import) when the employer gives no date. The list, the
 count, Best match and the filter counts all keep to it; a job read by id (the
 Tracker, auto apply, one job's page) does not. `posted_within` takes 1 to 14

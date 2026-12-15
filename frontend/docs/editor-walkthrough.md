@@ -10,15 +10,15 @@ A guided path down the editor for a new user. Code: `src/app/(seeker)/resumes/[r
 
 ## The path
 
-One path, top of the page first, never a list of places to start. Each card opens with a badge, "Step 3 of 9". End Tour leaves at any step.
+One path, top of the page first, never a list of places to start. Nine chapters (`walkthrough-model.ts`, `CHAPTERS`); each card opens with a badge, "Step 3 of 9". A chapter can hold more than one card (`walkthrough.tsx`). End Tour leaves at any step.
 
 1. Check your details: Sections, Header open. Moves on at Looks Right.
-2. Add schools, experience and projects: that section open. It stays open while the user adds as many as they have, counting them. Moves on at Next or Skip.
-3. Add skills: Technical Skills open.
-4. Reuse what you have saved: Add Experiences, groups open. Tick one, then Next.
-5. Edit on the page: click a line, Enter saves, arrows move it, Undo.
-6. Format the page: try Body Text, Reset, and a picture of Fit to One Page.
-7. Download: PDF or Word. Finish.
+2. Education, 3. Experience, 4. Projects: one chapter each, that section open. It stays open while the user adds as many as they have, counting them. Moves on at Next or Skip.
+5. Skills: Technical Skills open.
+6. Reuse what you have saved: Add Experiences, groups open. Tick one, then pick its bullets.
+7. Edit on the page: click a line, Enter saves, arrows move it.
+8. Format and one page: try Body Text, Reset, Undo it all, and Keep It to One Page.
+9. Download: PDF or Word. Finish.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 # HireLoop glossary
 
-HireLoop is a self-hosted job search app. Use these words in the UI, the
+HireLoop is an open-source job search app. Use these words in the UI, the
 docs and the code comments. The "Avoid" line lists words that mean something
 else here or confuse readers.
 
@@ -138,12 +138,24 @@ _Avoid_: PII, personal info
 ## The assistant
 
 **Scout**:
-The job assistant's brain (`scout/`). It calls one OpenAI-compatible model
-endpoint: your API key's provider, or the local Ollama model.
+The job assistant's brain (`scout/`). It calls an OpenAI-compatible endpoint,
+or a chain of them, set by `SCOUT_*`: the stack's Ollama by default. A user's
+own API key drafts the extension's written answers outside it (**Your Own API
+Key**, below).
+
+**Local AI**:
+The stack's own Ollama model, turned on in Settings > AI Models (Turn On Local
+AI). It is never on for the live site (`docs/ai-models.md`).
+
+**Your Own API Key**:
+An Anthropic or OpenAI key a user saves in Settings > AI Models. It drafts
+the extension's written answers on that user's own account
+(`docs/ai-models.md`).
 
 **Connector**:
 HireLoop's MCP server, served by the API at `/mcp`. The user adds it to their
-own Claude app. Claude then works on HireLoop data through it, such as
+own Claude app (any MCP client that sends a personal token also works). Claude
+then works on HireLoop data through it, such as
 writing application answers, so HireLoop calls no model for that work. The
 connector has its own sign-in (OAuth, or a personal token) and a consent
 page in the web app. **Ask Claude** in the extension's panel sends a form's
@@ -254,7 +266,13 @@ _Avoid_: job board (for a hiring system)
 One company's page of open jobs on a hiring system. It lists job postings.
 
 **Job posting**:
-One open job. HireLoop's own list of postings is on the Jobs page (`/jobs`).
+One open job. HireLoop's own list of postings is on the Jobs page (`/jobs`),
+which shows the postings from the last two weeks, dated by the employer's
+date or, with none, by when HireLoop first found them.
+
+**Date Posted**:
+How recently a posting went up: Past 24 Hours, Past 3 Days, Past Week or Past
+2 Weeks. The Jobs page shows two weeks at most.
 
 **Job board**:
 A site that lists other employers' postings, such as LinkedIn or Indeed. It
@@ -271,5 +289,7 @@ A posting with enough evidence to meet the current eligibility rules
 
 **Scrape**:
 Reading company job boards for postings. The stack's `jobs` service scrapes
-when the stack starts and every `JOBS_REFRESH_HOURS` after. `import_jobs`
-loads a scraper feed into the database (`selfhost/README.md`).
+when the stack starts and every `JOBS_REFRESH_HOURS` after. It also reads
+Simplify's and Jobright's public lists, and fills an empty stack from the job
+postings snapshot first. `import_jobs` loads a scraper feed into the
+database by hand (`selfhost/README.md`).

@@ -106,7 +106,8 @@ Tests: `tests/test_more_providers.py`.
 
 - **TikTok** is one board, `tiktok/lifeattiktok`: the POST its own search makes,
   which answers "invalid request" without a `website-path: tiktok` header. About
-  4,300 postings, 200 a request, with descriptions and no date.
+  4,300 postings, 200 a request, with descriptions and no date, so each is dated
+  by when the scraper first saw it (`shortlist.recent`).
 - **Jibe** is a company's own careers site that fronts iCIMS
   (`careers.amd.com/jobs/{id}?icims=1`). `/api/jobs` lists every posting with its
   description, 100 a request. The board is the site's host, and only rows marked
@@ -129,7 +130,8 @@ Tests: `tests/test_more_providers.py`.
 
 ## Others
 
-- **SmartRecruiters**: robots.txt disallows bots, so every SmartRecruiters board
+- **SmartRecruiters**: a reader exists (`test_smartrecruiters.py`), but
+  robots.txt disallows bots, so every SmartRecruiters board
   is skipped with reason "robots.txt". No provider may skip the robots check.
 - **Eightfold, JazzHR, Jobvite, Pinpoint**: readers exist in `providers/systems/`;
   see their modules and tests (`test_eightfold.py`, `test_jazzhr.py`,

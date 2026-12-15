@@ -15,7 +15,8 @@ measures in `metrics.json` (`widening`, `newest_first`, `boards_missed_once`,
 
 By cause, as `build_boards.py` prints them:
 
-- **An employer's own site** (TikTok and ByteDance, Tesla, Amazon, Apple, Meta):
+- **An employer's own site** (ByteDance, Tesla, Amazon, Apple, Meta; TikTok has
+  its own reader):
   needs a reader per employer, where robots.txt allows.
 - **Short links** (one curated list wraps every link in a shortener): `--resolve`.
 - **iCIMS or Greenhouse behind a company's own address** (`?icims=1`, `?gh_jid=`):

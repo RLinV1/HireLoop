@@ -57,7 +57,9 @@ It holds:
 
 Two values come from the app: `--font-inter` and `--font-geist-mono` (set by
 `next/font`). A token only the landing pages use stays in `globals.css`.
-`globals.css` imports `tokens.css` first, before any other rule. Add a design
+`globals.css` imports `tokens.css` right after the three package imports
+(`tailwindcss`, `tw-animate-css`, `shadcn/tailwind.css`), before any rule of
+its own. Add a design
 token here, and add it to `cn.ts`'s merge lists as well.
 
 **A brand retone moves every tint with it.** The brand went violet to indigo

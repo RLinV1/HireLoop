@@ -3,7 +3,7 @@
 Every change to HireLoop is written down here before and after it ships.
 
 - `specs/<capability>/spec.md`: how HireLoop behaves today, one folder per
-  user-facing feature (`resume-parser`, `extension-autofill`, `releases`).
+  user-facing feature (`job-sources`, `extension-autofill`, `releases`).
 - `changes/<name>/`: one change in flight: `proposal.md` (why and what),
   `specs/` (the requirements it adds, changes or removes), `design.md`
   (how, when it is not obvious) and `tasks.md`.
@@ -33,6 +33,7 @@ openspec list --specs    # capabilities
 ```
 
 Coding agents use the skills in `.claude/skills/openspec*`
-(`openspec-propose`, `openspec-apply-change`, `openspec-archive-change`).
+(`openspec-propose`, `openspec-apply-change`, `openspec-archive-change`, and
+others).
 
 The rule for when and how is in the root `CLAUDE.md` ("OpenSpec").

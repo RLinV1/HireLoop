@@ -8,7 +8,10 @@ fills job applications from your own data for you to review and submit.
 
 Everything runs on your own machine or server with Docker Compose, including
 the database, auth and file storage (self-hosted Supabase). Nothing is sent to
-any hosted service unless you configure one, such as an LLM API key.
+any hosted service unless you configure one, such as an LLM API key. The same
+code also runs a shared live site, where AI comes from your own Claude over
+MCP or your own Anthropic or OpenAI API key, never a model the site runs
+([docs/ai-models.md](docs/ai-models.md)).
 
 ## See it work
 
@@ -30,7 +33,8 @@ docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
 
 Then open http://localhost:3000. Full guide, production setup with HTTPS,
-LLM options (bring your own key or local Ollama), email, backups and
+LLM options (bring your own key, your own Claude over MCP, or local Ollama),
+email, backups and
 upgrades: [selfhost/README.md](selfhost/README.md).
 
 The Chrome extension: [extension/README.md](extension/README.md).
@@ -44,9 +48,11 @@ What the app can still contact on the network:
 | `backend/` | FastAPI API, Alembic migrations |
 | `frontend/` | Next.js web app |
 | `scout/` | Job assistant and LLM layer (Python package used by the API) |
-| `scraper/` | Job board scraper (Python package used by the API) |
+| `scraper/` | Scraper for company job boards (Python package used by the API) |
 | `extension/` | Chrome extension (MV3) that fills applications for review |
 | `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
+| `infra/` | Terraform and deploy files for AWS and Google Cloud |
+| `openspec/` | How each feature behaves today, and the change each pull request makes |
 | `docs/` | Design notes; `docs/sessions/` has a log of each working session |
 
 ## Development

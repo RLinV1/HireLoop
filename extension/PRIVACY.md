@@ -1,6 +1,6 @@
 # HireLoop extension privacy policy
 
-Last updated: 2026-12-13
+Last updated: 2026-12-15
 
 The HireLoop Chrome extension ("the extension") fills job application forms
 with data from **your own HireLoop server**. HireLoop is self-hosted and open
@@ -26,7 +26,8 @@ never see yours.
 - It sends nothing to the extension's authors or to any third party. The only
   host it contacts is the server address you set.
 - It has no analytics, tracking, ads or crash reporting.
-- It does not read a page until you ask it to fill that page.
+- It reads a page only when you ask it to fill or score that page, or, once
+  you turn on Auto Apply, in the tabs it opens from your own queue.
 - It does not run code downloaded from the internet. All its code ships in
   the package.
 - It does not sell or transfer your data, and does not use it for anything
@@ -34,15 +35,14 @@ never see yours.
 - It never presses Submit for you.
 
 If your server is set to use an AI model (a local Ollama model, your own
-Claude or ChatGPT through HireLoop's MCP server, or your own Anthropic or
+Claude through HireLoop's MCP server, or your own Anthropic or
 OpenAI API key), drafting an answer sends the question and the relevant parts
 of your profile to that model. With your own API key, the server sends them to
 that provider under your account; the key itself stays encrypted on the
 server and never reaches the extension. That happens on your
 server under your settings, not in the extension. With a model running, the
 extension drafts written questions on its own after you fill a page; turn
-this off in the side panel's Settings ("Draft written answers with my AI
-model").
+this off with the side panel's "Answer job questions with AI" switch.
 
 ## Your control
 

@@ -171,7 +171,7 @@ The test suite already runs the whole chain on an empty Postgres for each run
 (`../CLAUDE.md`, Tests). To try one by hand, use a disposable container:
 
 ```sh
-docker run -d --name hireloop-local-db -e POSTGRES_PASSWORD=local -p 54329:5432 pgvector/pgvector:pg15
+docker run -d --name hireloop-local-db -e POSTGRES_PASSWORD=local -p 54329:5432 pgvector/pgvector:pg17
 docker exec hireloop-local-db psql -U postgres -c \
   "CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY);"
 ```

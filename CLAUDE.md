@@ -8,20 +8,24 @@ it, never a copy.
 
 ## What HireLoop is
 
-HireLoop is a self-hosted, open-source job search app. It runs only on the
-user's own machine or server: locally, or with Docker Compose
+HireLoop is an open-source job search app. Most people run it on their own
+machine or server: locally, or with Docker Compose
 (`selfhost/docker-compose.yml`), which includes a self-hosted Supabase
-(Postgres, auth, storage). There is no hosted HireLoop, and docs never
-describe one.
+(Postgres, auth, storage). The same code also runs one shared live site
+(`HIRELOOP_HOSTED=true`, set by the deploy files in `infra/*/host/`). The
+live site has no Local AI: AI there comes from each user's own Claude over
+MCP or their own Anthropic or OpenAI API key (`docs/ai-models.md`).
 
-Its parts: the Jobs page (postings scraped from company job boards), a resume
+Its parts: the Jobs page (postings from the last two weeks, scraped from
+company job boards, plus Simplify's and Jobright's public lists), a resume
 builder with AI tailoring, stored resumes and cover letters, an applications
 tracker, auto-apply through HireLoop's own Chrome extension, Gmail
 notifications from each user's own Gmail, and a Claude connection through
-HireLoop's MCP server, with Ollama as the built-in local model option. The
-stack's `jobs` service scrapes postings at start-up and on a timer; a GitHub
-Actions workflow refreshes the repo's job postings snapshot every 6 hours,
-which fills a fresh stack's Jobs page (`scraper/CLAUDE.md`).
+HireLoop's MCP server, the user's own Anthropic or OpenAI key for drafted
+answers, and Ollama as the built-in local model option (not on the live
+site). The stack's `jobs` service scrapes postings at start-up and on a
+timer; a GitHub Actions workflow refreshes the repo's job postings snapshot
+every 6 hours, which fills a fresh stack's Jobs page (`scraper/CLAUDE.md`).
 
 HireLoop is built on the MIT-licensed code of WorkIt. Keep WorkIt's
 copyright line in `LICENSE` and the short thank-you in `README.md` (no link to
@@ -81,7 +85,9 @@ Python tooling.
   stack on one VM in your own AWS account or Google Cloud project, and the host files a deploy uses
   (`infra/aws/README.md`, `infra/gcp/README.md`). Deploy workflows run on a
   green CI run for `main` only once that cloud's variables are set; no
-  workflow applies Terraform.
+  workflow applies Terraform. The deploys run only in `RLinV1/HireLoop` and
+  set `HIRELOOP_HOSTED=true` (the live site); a fork that deploys its own
+  instance changes both.
 - `docs/`: design notes that span the repo (below).
 
 ## The database
@@ -199,9 +205,11 @@ of its files. When you learn something the hard way, write it into the nearest
   reads LinkedIn.
 - `docs/claude-mcp.md`: the MCP server the user's own Claude connects to.
 - `docs/security-audit.md`: what the security tests cover, open findings
-  and the CI scanning to add.
-- `docs/ai-models.md`: Settings > AI Models, the local model picker and the
-  shared model setting every AI feature reads.
+  and what CI scans. `docs/audit-2026-12-13.md`: the 2026-12-13 codebase
+  audit and what was fixed.
+- `docs/ai-models.md`: Settings > AI Models: the local model picker, the
+  shared model setting every AI feature reads, the user's own API key and the
+  live site (`HIRELOOP_HOSTED`).
 - `docs/gmail-notifications.md`: notification emails from each user's own
   Gmail.
 - `docs/email_tracker.md`: application stages, events and the planned Gmail

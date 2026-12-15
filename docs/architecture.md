@@ -6,8 +6,9 @@ and the design docs in this folder hold schema and feature rationale. Update
 this file when the shape changes, not when a screen gets a new field.
 
 HireLoop is self-hosted, open source (MIT) and non-commercial. It runs on the
-user's own machine or server, either from source or with Docker Compose. It was
-built from the MIT-licensed code of WorkIt.
+user's own machine or server, either from source or with Docker Compose. One
+shared live site runs the same code with `HIRELOOP_HOSTED=true`
+(`ai-models.md`). It was built from the MIT-licensed code of WorkIt.
 
 ## The parts
 
@@ -55,7 +56,9 @@ code and talk over HTTP. The package names keep their old `workit` prefix
 6. `mailpit`: catches confirmation and reset emails at `:8025` until SMTP is
    configured.
 7. `api`, then `web`.
-8. `ollama`, idle until a user turns Local AI on in Settings > AI Models.
+8. `jobs`, after `migrate`: scrapes and imports postings
+   (`app.scripts.job_refresh`).
+9. `ollama`, idle until a user turns Local AI on in Settings > AI Models.
 
 `selfhost/supabase/generate-keys.sh` writes `selfhost/.env` with fresh secrets.
 Ports bind to 127.0.0.1 only. `selfhost/NO-PHONE-HOME.md` lists what the app
@@ -119,9 +122,15 @@ catalog of boards is `scraper/boards.csv`. A scrape cycle reads each board,
 skips boards whose content fingerprint has not changed, and publishes through
 `import_feed` into `job_postings` and `job_locations`. A second phase fetches
 description pages. A posting gone from every board for two complete reads is
-closed. The Compose `jobs` service (`backend/app/scripts/job_refresh.py`)
-runs one cycle when the stack starts and one every `JOBS_REFRESH_HOURS`
-after, with keywords from the local Ollama only. No outside scheduler exists.
+closed, and one older than two weeks is closed as `filtered_out`. The Jobs
+page shows only the last two weeks (`RECENT_DAYS` 14): a posting counts by
+its `posted_at`, or by its first import when the employer gives no date; Date
+Posted narrows it to 24 hours, 3 days, a week or 2 weeks. The Compose `jobs`
+service (`backend/app/scripts/job_refresh.py`) first fills an empty stack
+from the job postings snapshot, which the Scrape jobs workflow publishes
+every 6 hours. It then runs one cycle when the stack starts and one every
+`JOBS_REFRESH_HOURS` after, reads Simplify's and Jobright's public lists, and
+takes keywords from the local Ollama only.
 
 Search is Postgres full text plus role and location filters, and Best Match
 uses a vector of the user's bank against each posting's vector. See
@@ -138,13 +147,13 @@ read into the bank by a model first and the parser behind it (`adr/0006`). A
 to One Page cuts it to a page (`cut_to_one_page.md`), and the editor shows edits
 as the user types (`live_page.md`). Cover letters are stored and listed
 (`cover_letters.md`). Applications and their stages are tracked from the Jobs
-page and the Applications Tracker. Each user can connect their own Gmail to
+page and the Tracker. Each user can connect their own Gmail to
 get notification emails (`gmail-notifications.md`); reading Gmail to track
 applications is planned (`email_tracker.md`).
 
 ## Models: Scout and Ollama
 
-`scout/` is the one seam to a language model. Scout's chat, Tailor, keyword
+`scout/` is the main seam to a language model. Scout's chat, Tailor, keyword
 extraction, resume reading, intake, the editor assistant and the extension's
 drafted answers all call `workit_scout.llm.LLM`. It speaks the OpenAI protocol,
 so the user picks the model:
@@ -156,6 +165,11 @@ so the user picks the model:
   through `SCOUT_BASE_URL`, `SCOUT_MODEL` and `SCOUT_API_KEY`, or a chain of
   endpoints in `SCOUT_ENDPOINTS`.
 - **The user's own Claude app**, through the connector (below).
+- **The user's own Anthropic or OpenAI key** (Settings > AI Models), for the
+  extension's drafted answers only, through `backend/app/services/ai_keys.py`
+  rather than Scout. It still removes the identity fields.
+- On the live site (`HIRELOOP_HOSTED`), Local AI is off; answers come from
+  the user's own Claude over MCP or their own key.
 
 `scout/` never imports `app.*`. The API checks the user's daily AI limits
 (`services/usage.py`) and hands Scout the model, the identity fields and the
@@ -169,10 +183,12 @@ embedded and Best Match is off.
 `extension/` is HireLoop's own Manifest V3 Chrome extension. It fills job
 applications on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and generic
 forms from the user's saved data, and attaches their resume. It talks only to
-the user's own API (`/autofill/config`, `/autofill/session`, `/autofill/me`,
-`/autofill/draft`, and the application routes). It never submits, never touches
-CAPTCHAs, and shows a review panel. A drafted answer comes from the configured
-model with the identity removed and no invented facts. See `extension/README.md`.
+the user's own HireLoop (`/autofill/config`, `/autofill/session`,
+`/autofill/me`, `/autofill/ai`, `/autofill/draft`, the application routes,
+and, for Auto Apply, a small script on the web app). It never submits, never
+touches CAPTCHAs, and shows its review in Chrome's side panel. A drafted
+answer comes from the user's own API key, the local model or Claude, with the
+identity removed and no invented facts. See `extension/README.md`.
 
 ## The connector
 
