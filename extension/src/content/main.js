@@ -41,7 +41,7 @@
   }
 
   function currentJob() {
-    const h1 = document.querySelector("h1, h2.posting-headline, [data-automation-id='jobPostingHeader']");
+    const h1 = document.querySelector(ns.job.HEADING);
     return ns.job.guessJob({
       url: location.href,
       pageTitle: document.title,
