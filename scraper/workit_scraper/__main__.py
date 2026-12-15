@@ -32,6 +32,8 @@ from workit_scraper.shortlist import (
     classify,
     classify_with_description,
     pick,
+    recent,
+    when,
     widening_step,
 )
 from workit_scraper.store import RunStats
@@ -315,10 +317,13 @@ def scrape(
 def needs_page(job: Job) -> bool:
     """Whether `with_page` reads this posting's page: a kept posting of a provider
     whose list leaves the page out (`Provider.job_url`), with no `Page` under the
-    current PAGE_VERSION."""
+    current PAGE_VERSION, that is not already older than the Jobs page reaches
+    (`shortlist.recent`): its page would only describe a posting no one is shown."""
     current = job.page is not None and job.page.version == providers.PAGE_VERSION
     provider = providers.PROVIDERS.get(job.ats)
-    return bool(provider and provider.job_url and not current and classify(job.title))
+    return bool(
+        provider and provider.job_url and not current and classify(job.title) and recent(job)
+    )
 
 
 def with_page(job: Job, robots: Robots) -> Job:
@@ -456,7 +461,13 @@ def main(argv: list[str] | None = None) -> int:
         save_s = time.monotonic() - save_start
         total_s = time.monotonic() - run_start
 
-    roles = pick([job for job in run.jobs if run.is_listed(job)], is_new=run.is_new)
+    # Only the last `RECENT_DAYS` reach the page and the feed; the store keeps the
+    # rest, so a posting that ages out is `filtered_out` (`feed.closings`).
+    scraped = when(run.scraped_at)
+    roles = pick(
+        [job for job in run.jobs if run.is_listed(job) and recent(job, scraped)],
+        is_new=run.is_new,
+    )
     report.write_html(roles, run.stats, PAGE_HTML, run.scraped_at, counts_new=run.counts_new)
     feed.write(roles, run.logos, FEED_JSON, run.websites, run.addresses)
     no_domain = feed.without_domain(roles, run.logos, run.websites, run.addresses)

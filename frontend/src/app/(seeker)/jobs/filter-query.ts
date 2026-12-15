@@ -156,10 +156,15 @@ export const JOB_TYPE_OPTIONS: { value: JobTypeKey; label: string }[] = [
   { value: "contract", label: "Contract" },
 ];
 
+/** Date Posted, in days. The Jobs page itself reaches back two weeks
+ *  (backend/app/queries/jobs/filters.py RECENT_DAYS), so the longest choice
+ *  is that whole window, and an older link's ?posted_within=30 reads as none.
+ *  The API's facet counts (POSTED_WITHIN_DAYS) match these values. */
 export const DATE_POSTED_OPTIONS: { value: number; label: string }[] = [
   { value: 1, label: "Past 24 Hours" },
+  { value: 3, label: "Past 3 Days" },
   { value: 7, label: "Past Week" },
-  { value: 30, label: "Past Month" },
+  { value: 14, label: "Past 2 Weeks" },
 ];
 
 /** "Sponsors Visas" keeps postings that say they sponsor, a few percent of
