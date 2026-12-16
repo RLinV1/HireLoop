@@ -21,7 +21,8 @@ characters, with no user name or password in it, no space or control character
 and a plain ASCII host (`schemas/gmail.py` `check_link`; else 422). The email
 prints "Link goes to: <host>" above the link, so the user sees where it leads.
 
-Each user picks which of the three kinds they get, and can send a test email.
+Each user picks which of the three kinds they get, and can send a test email
+(`POST .../gmail/test`, up to 10 a day by `GMAIL_TEST_DAILY_CAP`; past it, 429).
 
 ## Privacy and security
 

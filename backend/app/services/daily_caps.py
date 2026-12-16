@@ -43,6 +43,8 @@ class Capped(StrEnum):
     SENT_APPLICATION_DRAFT = "sent_application_draft"
     # A notice email the extension asks for (routers/gmail.py, POST .../gmail/notify).
     GMAIL_NOTICE = "gmail_notice"
+    # A test email from Settings (routers/gmail.py, POST .../gmail/test).
+    GMAIL_TEST = "gmail_test"
 
 
 _OPENED = "You've opened a lot of applications today. Try again tomorrow."
@@ -62,6 +64,7 @@ REFUSALS = {
     Capped.SENT_APPLICATION_DRAFT: "HireLoop kept the answers of your applications in progress today. Try again tomorrow.",
     # Never shown: /gmail/notify answers sent false instead of a 429.
     Capped.GMAIL_NOTICE: "You've sent a lot of notice emails today. Try again tomorrow.",
+    Capped.GMAIL_TEST: "You've sent a lot of test emails today. Try again tomorrow.",
 }
 
 
