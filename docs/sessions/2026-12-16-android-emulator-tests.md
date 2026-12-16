@@ -30,4 +30,5 @@ a server on another machine.
   company-account sign-in test was dropped.
 - The tests found no app bugs. `AppViewModel.signIn` resets the sign-in
   state after `openAccount()`, which would hide its "Sign in with an
-  applicant account." message, but no account can reach that today.
+  applicant account." message. Only a non-applicant account would reach it,
+  and the API can't make a company account yet, so it was left as is.
