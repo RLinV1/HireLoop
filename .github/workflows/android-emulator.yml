@@ -81,7 +81,10 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
-          target: google_apis
+          # The plain AOSP image: its launcher is lighter than the Pixel
+          # launcher, which on a google_apis image sometimes stops responding
+          # and puts an "isn't responding" dialog over the app.
+          target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: true
@@ -89,9 +92,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           working-directory: android
           # 10.0.2.2 is the runner itself, where the stack publishes the API
-          # (8000) and the website (3000) on 127.0.0.1.
+          # (8000) and the website (3000) on 127.0.0.1. hide_error_dialogs keeps
+          # any other app's "isn't responding" dialog from taking the focus
+          # Espresso Web needs.
           script: |
-            adb shell settings get secure autofill_service
+            adb shell settings put global hide_error_dialogs 1
             ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://10.0.2.2:8000 -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:3000 -Pandroid.testInstrumentationRunnerArguments.email="$HIRELOOP_E2E_EMAIL" -Pandroid.testInstrumentationRunnerArguments.password="$HIRELOOP_E2E_PASSWORD" || (adb logcat -d > logcat.txt; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mFocusedWindow"; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity"; adb logcat -d | grep -iE "focus|autofill|not responding|ANR" | tail -80; exit 1)
             for i in 1 2 3 4; do ./gradlew --no-daemon --console=plain -q :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.rlinv1.hireloop.android.WebTabTest -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://10.0.2.2:8000 -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:3000 -Pandroid.testInstrumentationRunnerArguments.email="$HIRELOOP_E2E_EMAIL" -Pandroid.testInstrumentationRunnerArguments.password="$HIRELOOP_E2E_PASSWORD" || { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mFocusedWindow"; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity"; adb logcat -d | grep -iE "focus|autofill|not responding|ANR" | tail -80; exit 1; }; done
 
