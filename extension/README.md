@@ -158,7 +158,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      across a multi-step form. When the page then says the application went
      in (a thank-you message, or a hiring system's confirmation address
      such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job
-     becomes **Applied**, dated today, and those answers replace the draft,
+     becomes **Applied**. Words the page already had when you pressed Submit
+     (help text such as "once you've successfully submitted") and words in
+     another site's frame (an ad) don't count, so a Submit that failed
+     validation is never tracked. It is dated today, and those answers replace the draft,
      with which resume and cover letter the form took. They show under
      **What You Sent** on its page. The save is
      tried twice. If it fails, the toolbar icon shows `!` and the reason.

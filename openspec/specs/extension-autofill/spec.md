@@ -166,6 +166,18 @@ answers".
 - **WHEN** the user unticked "Track my applications and save my answers" in the side panel
 - **THEN** pressing Fill puts nothing on the tracker, a confirmed submit sends nothing to the server, and no answers are saved
 
+#### Scenario: Submit fails on a page whose help text mentions submitting
+- **WHEN** the form page says "once you've successfully submitted your application" in its help text, the user presses Submit, and the page stays on the form with an error
+- **THEN** nothing is tracked, no answers are saved and no notice is sent, however many times the tab is read again
+
+#### Scenario: Another site's frame on the page
+- **WHEN** an ad or widget from another site on the form page says "You've successfully applied" after the user pressed Submit
+- **THEN** those words track nothing
+
+#### Scenario: A thank-you after help text
+- **WHEN** the form page already had such help text and, after the user's submit, it also says "Thank you for applying"
+- **THEN** the job is tracked as Applied
+
 ### Requirement: The extension lives in Chrome's side panel
 The extension SHALL open in Chrome's own side panel, docked beside the page,
 from the toolbar icon and from its keyboard shortcut. It SHALL draw nothing

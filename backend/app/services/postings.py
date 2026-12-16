@@ -38,6 +38,29 @@ def typed_text(posting_column, typed_column):
     return case((ADDED, func.coalesce(typed_column, posting_column)), else_=posting_column).label(posting_column.key)
 
 
+def own_application(applicant_id: uuid.UUID):
+    """The ON clause that joins this applicant's own application to a
+    posting (outer join it), so typed_text can read their typed text."""
+    return and_(Job_Application.job_id == Job_Post.id, Job_Application.applicant_id == applicant_id)
+
+
+async def seen_text(session: AsyncSession, applicant_id: uuid.UUID, job: Job_Post) -> tuple[str | None, str | None]:
+    """The company and title of `job` as this applicant sees them
+    (typed_text): on a job they added, what they typed, never the text of
+    the student who added the same link first. Every reader of a job that a
+    student may have added (postings.reachable) shows and prompts with
+    these, not job.company_name and job.title."""
+    if getattr(job, "company_id", None) is not None or not getattr(job, "added_by_student", False):
+        return job.company_name, job.title
+    row = (await session.execute(
+        select(Job_Application.company_name, Job_Application.title)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job.id)
+    )).first()
+    if row is None:
+        return job.company_name, job.title
+    return row.company_name or job.company_name, row.title or job.title
+
+
 async def listed(session: AsyncSession, posting_id: uuid.UUID, *, keywords: bool = False) -> Job_Post | None:
     """The listed posting with this id, or None (unknown, draft, paused,
     closed, or a company's own). `keywords` loads the cached keywords too."""

@@ -457,3 +457,18 @@ async def test_finish_and_fill_schedule_the_right_notices(database, monkeypatch)
         await c.put(f"{base}/fill", json={"state": "needs_you"})  # queued -> needs_you: email
         await c.put(f"{base}/fill", json={"state": "needs_you"})  # already needs_you: none
     assert sent == [(applicant_id, "submitted", job_id), (applicant_id, "error", job_id), (applicant_id, "needs_input", job_id)]
+
+
+async def test_test_email_stops_at_its_daily_cap(database, key, smtp, monkeypatch):
+    """Fault (2026-12-16 audit): POST .../gmail/test had no cap, so a loop could make the applicant's own Gmail send
+    without end and step around the notice cap. Past GMAIL_TEST_DAILY_CAP it answers 429 and sends nothing."""
+    monkeypatch.setattr(get_settings(), "gmail_test_daily_cap", 2)
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        await c.put(f"/applicants/{applicant_id}/gmail/app-password", json={"address": "sam@gmail.com", "app_password": PASSWORD})
+        before = len(smtp)
+        codes = [(await c.post(f"/applicants/{applicant_id}/gmail/test")).status_code for _ in range(3)]
+        refused = await c.post(f"/applicants/{applicant_id}/gmail/test")
+    assert codes == [200, 200, 429]
+    assert refused.json()["detail"] == "You've sent a lot of test emails today. Try again tomorrow."
+    assert len([x for x in smtp[before:] if x["msg"] is not None]) == 2
