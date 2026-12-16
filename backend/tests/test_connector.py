@@ -602,3 +602,26 @@ async def _connect_a_client(applicant: uuid.UUID) -> str:
         })
     assert token.status_code == 200, token.text
     return meta["client_id"]
+
+
+async def test_one_address_can_register_and_start_sign_ins_only_so_often(running, applicant, monkeypatch):
+    """/register and /authorize take no sign-in, so anyone could call them
+    without end, each call a row in the database. One address gets a few
+    an hour, far more than setting up Claude takes, then a 429."""
+    from app.connector import server
+
+    monkeypatch.setattr(server, "registrations", server.Brake(limit=2, window_seconds=3600))
+    monkeypatch.setattr(server, "sign_in_starts", server.Brake(limit=2, window_seconds=600))
+
+    async with _api() as api:
+        made = [await api.post("/register", json={"client_name": "Claude", "redirect_uris": [REDIRECT]})
+                for _ in range(3)]
+        client_id = made[0].json()["client_id"]
+        started = [await api.get("/authorize", params={
+            "client_id": client_id, "redirect_uri": REDIRECT, "response_type": "code",
+            "code_challenge": "x" * 43, "code_challenge_method": "S256",
+        }) for _ in range(3)]
+
+    assert [r.status_code for r in made] == [201, 201, 429]
+    assert int(made[2].headers["retry-after"]) > 0
+    assert [r.status_code for r in started] == [302, 302, 429]

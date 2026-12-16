@@ -24,14 +24,27 @@ from mcp.server.auth.settings import (
 )
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
+from app.client_address import client_address
 from app.config import get_settings
 from app.connector import briefs, hireloop, style, tools
 from app.connector.oauth import SCOPE, Provider
+from app.services.rate_limit import FailedAttempts as Brake
 
 NAME = "HireLoop"
+
+# /register and /authorize need no sign-in, and each call keeps a row
+# (a client, a sign-in), so one address gets only so many. Setting up Claude
+# or ChatGPT takes one of each. /authorize comes from the student's browser;
+# /register comes from Claude's or ChatGPT's own servers, which many students
+# share, so its limit is the higher one (the client cap, oauth.MAX_CLIENTS,
+# bounds the rows anyway). Per process, like the other brakes.
+registrations = Brake(limit=60, window_seconds=3600)
+sign_in_starts = Brake(limit=30, window_seconds=600)
 
 
 def build_server() -> MCPServer:
@@ -88,6 +101,9 @@ class _Connector:
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
         self.app = _app()
+        # A restart forgets, as every in-process brake does.
+        registrations.reset()
+        sign_in_starts.reset()
         async with server.session_manager.run():
             yield
         self.app = None
@@ -95,7 +111,26 @@ class _Connector:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if self.app is None:
             raise RuntimeError("The connector runs only inside the API's lifespan (app/main.py).")
+        brake = _brake_for(scope)
+        if brake is not None:
+            address = client_address(Request(scope))
+            # Checked and counted with no await between, so calls sent at
+            # once can't all pass the check before any is counted.
+            wait = brake.retry_after(address)
+            if wait:
+                await JSONResponse(
+                    {"error": "slow_down", "error_description": "Too many tries from this address. Wait and try again."},
+                    status_code=429, headers={"Retry-After": str(wait)},
+                )(scope, receive, send)
+                return
+            brake.failed(address)
         await self.app(scope, receive, send)
+
+
+def _brake_for(scope: Scope) -> Brake | None:
+    if scope["type"] != "http" or scope["method"] == "OPTIONS":
+        return None
+    return {"/register": registrations, "/authorize": sign_in_starts}.get(scope["path"])
 
 
 connector = _Connector()
