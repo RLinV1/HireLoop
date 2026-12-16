@@ -58,11 +58,11 @@ def test_queue_inserts_only_listed_jobs_and_moves_only_saved_rows():
     assert "job_postings.company_id IS NULL" in sql
     assert "job_postings.status = %(status_1)s" in sql
     assert "job_postings.apply_url ~* %(apply_url_1)s" in sql  # the hiring systems the extension fills (hosts.py)
-    # Only a saved job moves to queued; any other stage keeps its row.
+    # Only a saved or in progress job moves to queued; any other stage keeps its row.
     assert "ON CONFLICT (applicant_id, job_id) DO UPDATE SET stage = " in sql
     assert "created_at = now()" in sql
-    assert "WHERE job_applications.stage = %(stage_1)s" in sql
-    assert db.sent[-1].compile().params["stage_1"] == application_stage.saved
+    assert "WHERE job_applications.stage IN (" in sql
+    assert db.sent[-1].compile().params["stage_1"] == [application_stage.saved, application_stage.in_progress]
     assert "RETURNING job_applications.job_id" in sql
 
 

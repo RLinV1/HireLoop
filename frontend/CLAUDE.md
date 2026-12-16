@@ -295,7 +295,10 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   drawn again from the router's cache (no `staleTimes`). Most saves clear no
   page cache, so a stale copy drew the page from before the save, and the next
   save sent the old fields back over the edit.
-- **A saved or applied job is off the Jobs page.** The tracker holds it.
+- **A saved, in progress or applied job is off the Jobs page.** The tracker
+  holds it.
+  Possible Connections are drawn only once the user has applied (Company tab
+  and application page).
 - **My Profile's cache lives in the seeker layout** (`profile-cache.tsx`),
   never in a module variable. A module variable would show one account's
   profile to the next person in that browser tab after sign-out.

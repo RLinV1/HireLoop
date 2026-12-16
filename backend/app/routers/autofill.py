@@ -160,8 +160,8 @@ router = APIRouter(prefix="/autofill", tags=["autofill"])
 
 AI = AIMessages(
     spent="You've used today's drafted answers. They reset at midnight UTC.",
-    offline="The AI can't be reached right now. Try again in a minute.",
-    lost="The AI's answer came back in the wrong shape. Try again.",
+    offline="HireLoop AI can't be reached right now. Try again in a minute.",
+    lost="HireLoop AI's answer came back in the wrong shape. Try again.",
 )
 
 WRONG_PASSWORD = "Wrong email or password."
@@ -369,7 +369,7 @@ async def _drafter(session: AsyncSession, applicant_id: uuid.UUID, llm: LLM) -> 
     if get_settings().hireloop_hosted:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "This site has no AI model of its own. Ask Claude or ChatGPT, or add your own API key in AI settings.",
+            "HireLoop AI has no model on this site. Ask Claude or ChatGPT, or add your own API key in AI settings.",
         )
     return llm, True
 
@@ -405,10 +405,11 @@ async def draft(
         await count_use(session, applicant_id, Feature.AUTOFILL)
         await session.commit()
         left -= 1
-    answer = helper.trimmed(reading.answer, body.max_words)
+    written, noted = helper.split_missing(reading.answer)
+    answer = helper.trimmed(written, body.max_words)
     return DraftReply(
         answer=answer,
-        missing=[m.strip() for m in reading.missing if m.strip()],
+        missing=list(dict.fromkeys(m.strip() for m in [*reading.missing, *noted] if m.strip())),
         placeholders=placeholders_in(answer),
         uses_left=max(0, left),
     )

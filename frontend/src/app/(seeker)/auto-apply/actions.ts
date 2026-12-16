@@ -15,29 +15,33 @@ import { getQueueCount } from "./applications";
 
 /** Where one application stands: backend `dto.application_stage`. Saved
  *  (KAN-261) is a job's Save button, not a run: it counts as no application
- *  yet, so queueing a saved job queues it. Interviewing, offer and rejected
+ *  yet, so queueing a saved job queues it. In progress is a form started
+ *  and not submitted yet, which the extension reports: it is no run
+ *  either, and queueing it queues it. Interviewing, offer and rejected
  *  (KAN-413) come after applied, set on the Applications Tracker. */
 export type ApplicationStage =
-  "saved" | "queued" | "needs_you" | "skipped" | "applied" | AfterApplied;
+  "saved" | "in_progress" | "queued" | "needs_you" | "skipped" | "applied" | AfterApplied;
 
 /** The stages after applied (KAN-413): the student sets them on the
  *  Applications Tracker. Each still counts as applied. */
 export type AfterApplied = "interviewing" | "offer" | "rejected";
 
 /** The stages auto apply itself writes: Live Activity's rows. */
-export type RunStage = Exclude<ApplicationStage, "saved" | AfterApplied>;
+export type RunStage = Exclude<ApplicationStage, "saved" | "in_progress" | AfterApplied>;
 
 const SIGNED_OUT = "You're signed out. Sign in again to continue.";
 const UNREACHABLE = "Could not reach the server.";
 
 /** A job's Auto Apply button: queues it (POST .../applications) and answers
- *  its stage. A saved job is queued; one that already has an application
- *  keeps that stage, so the answer is never saved, and may be a stage past
+ *  its stage. A saved or in progress job is queued; one that already has an
+ *  application keeps that stage, so the answer is never saved or in
+ *  progress, and may be a stage past
  *  applied that the student set on the tracker. */
 export async function queueJob(
   jobId: string,
 ): Promise<
-  { stage: Exclude<ApplicationStage, "saved">; error: null } | { stage: null; error: string }
+  | { stage: Exclude<ApplicationStage, "saved" | "in_progress">; error: null }
+  | { stage: null; error: string }
 > {
   let session;
   try {
@@ -53,7 +57,8 @@ export async function queueJob(
     );
     if (!res.ok) return { stage: null, error: await extractErrorMessage(res) };
     return {
-      stage: ((await res.json()) as { stage: Exclude<ApplicationStage, "saved"> }).stage,
+      stage: ((await res.json()) as { stage: Exclude<ApplicationStage, "saved" | "in_progress"> })
+        .stage,
       error: null,
     };
   } catch {

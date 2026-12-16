@@ -1,98 +1,117 @@
-import Link from "@/components/intent-link";
+"use client";
 
-import { EllipsisIcon } from "@/components/icons";
+import { useRouter } from "next/navigation";
+import { useState, type DragEvent } from "react";
+
+import Link from "@/components/intent-link";
+import { MatchBadge } from "@/components/match-badge";
+import { Reflow } from "@/components/reflow";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/shadcn/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IconButton } from "@/components/ui/icon-button";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 
-import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, type StageKey } from "../stage-colors";
 import { LocalDate } from "../local-time";
-import { sinceOf, type Application } from "../tracker";
+import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, STAGE_ORDER, type StageKey } from "../stage-colors";
+import { isClosedSaved, sinceOf, type Application } from "../tracker";
+import { StageMenu } from "./[jobId]/tracker-controls";
+import { asksFirst, undoStage } from "./[jobId]/undo";
+import { setApplicationStage, type PickableStage } from "./actions";
 import { ApplicationTile } from "./application-tile";
-import { MatchBadge } from "@/components/match-badge";
-import { applicationHref, type ApplicationsQuery } from "./query";
-import { Reflow } from "@/components/reflow";
+import { dropRefusal, moveOf } from "./board-moves";
+import { ClosedSavedControl } from "./closed-saved";
+import { applicationHref, sortApplications } from "./query";
+import { useApplicationsQuery } from "./view-switcher";
+
+const saveStage = (id: string, stage: PickableStage) =>
+  setApplicationStage(id, stage).catch(() => ({
+    error: "Check your connection and try again.",
+  }));
 
 /**
- * The applications grouped into pipeline columns, in the shadcn kanban layout.
- *
- * WHAT CHANGED AND WHY: the earlier board drew bare columns of cards on the page
- * and marked each card's stage with a 3px accent along its top edge. This design
- * puts every column inside its own recessed panel, which is a stronger grouping
- * than a coloured edge — so the edge is gone from the card, and the PANEL
- * carries the stage: each column is tinted in its stage's colour
- * (../stage-colors.ts) with a faint border in the same hue, the colours the
- * Home's Up Next uses, and its header leads with the stage's icon, the
- * same glyph as that stage's rows there. The cards inside stay plain white,
- * so the colour groups them without decorating each one.
- *
- * Adapted rather than copied, for the same reason as the grid: the source is
- * monochrome with a black primary button and red/amber/blue priority dots, and
- * HireLoop has a palette of its own. Structure is what carries over — a panelled
- * column, a card of company + title, and a ruled footer of small facts,
- * which is where the match sits. The design's footer counts (attachments,
- * comments) were dropped as noise the card did not need.
- *
- * FOUR FACTS, NOTHING ELSE (KAN-256): the role, the company, the day it was
- * saved or sent, and the Jobs page's match score. The card also carried a
- * summary and the next step ("Nothing scheduled" on every live card, since
- * the API stores no dated events), which made the columns read as clutter.
- * The application's own page keeps the timeline.
- *
- * Its "priority" pill has no equivalent here, and inventing one would have meant
- * inventing both the field and two palette colours. The slot held a stage pill
- * for a while, but the column heading already names the stage, so a card no
- * longer repeats it; that also drops an application's `status` ("Round 2") from
- * the board.
+ * The applications grouped into pipeline columns, in the shadcn kanban layout:
+ * every column is its own panel tinted in its stage's colour
+ * (../stage-colors.ts), its header leads with the stage's glyph and count,
+ * and the cards inside stay plain white. The columns follow STAGE_ORDER, so
+ * In Progress sits between Saved and Applied. The stage filter picks which
+ * columns show, the search and the other filters narrow the cards, and the
+ * Sort moves them within a column; an empty column says so rather than
+ * collapsing, so the board keeps its shape. A saved job whose posting closed
+ * stays in Saved with Posting Closed and Remove in place of the stage menu,
+ * as in the list and the cards, and cannot be dragged.
  *
  * A CARD OPENS ITS APPLICATION: the role is a link to its own page
- * (./[jobId]), stretched over the whole card, so the card is one
- * target and a keyboard reaches it in one stop. The column's menu button is
- * still inert. The design's per-column add button has been removed. Its drag
- * handle is deliberately not here either — a handle that cannot be dragged
- * invites a gesture that does nothing, which is worse than a menu button that
- * does nothing.
+ * (./[jobId]), stretched over the whole card. The stage menu sits above it
+ * (relative, z-10), the one every other view carries, so a keyboard or a
+ * finger moves a card without dragging.
  *
- * The stage filter picks which columns show, and the search narrows the
- * cards inside them; a column the search empties says so rather than
- * collapsing, so the board keeps its shape.
+ * DRAG AND DROP IS NATIVE (no library), and a mouse's alone: touch has the
+ * menu. The rules are the stage menu's, from ./[jobId]/undo.ts through
+ * ./board-moves.ts: Applied, Interviewing, Offer and Rejected take a drop; Saved
+ * and In Progress never do (the extension alone sets In Progress, and a
+ * record never goes back to a bookmark), so while a card is dragged those
+ * columns dim and say why. A drop shows the move at once, writes it with
+ * `setApplicationStage`, and on a failure puts the card back and toasts the
+ * API's message, as the menu does. Dragging a saved or in progress card asks
+ * first, since the move has no Undo; every other move toasts "Moved to ..."
+ * with Undo.
+ *
+ * `moved` holds the cards shown in their new column until the server's read
+ * arrives (a new `applications` prop), so a card never flashes back to its
+ * old column between the write and the refresh.
+ *
+ * `relative` on the scroller keeps the sideways scrolling off the page: the
+ * match badges carry sr-only labels, which an overflow ancestor clips only
+ * when it is also their containing block.
  */
 function ApplicationCard({
   item,
   href,
   delay,
+  dragging,
+  onDragStart,
+  onDragEnd,
 }: {
   item: Application;
   href: string;
-  /** Its place in the entrance cascade, in ms. */
   delay: number;
+  dragging: boolean;
+  onDragStart: ((event: DragEvent) => void) | null;
+  onDragEnd: () => void;
 }) {
   const since = sinceOf(item);
+  const closed = isClosedSaved(item);
 
   return (
     <Card
       as="li"
       padding="sm"
-      // Rises in on arrival, after the cards before it, and lifts 2px under
-      // the pointer, since the whole card is one target; it settles back
-      // down on press. See frontend/docs/motion.md.
-      className="hover:border-ink-meta hover:shadow-lift ease-glide animate-rise relative flex flex-col gap-2.5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]"
+      draggable={onDragStart != null}
+      onDragStart={onDragStart ?? undefined}
+      onDragEnd={onDragEnd}
+      className={cn(
+        "hover:border-ink-meta hover:shadow-lift ease-glide animate-rise relative flex flex-col gap-2.5 transition-[transform,box-shadow,border-color,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
+        onDragStart && "cursor-grab",
+        dragging && "opacity-40",
+      )}
       style={{ animationDelay: `${delay}ms` }}
     >
-      {/* Who and what together: the company tile leads the title, the way a
-          job card does. The tile is the neutral outline: a tinted one used
-          the Applied violet (or the Offer green) and so carried a stage of
-          its own, which the column heading already names. The match lives in
-          the footer, so the role and company get the card's whole width. The
-          title clamps at two lines and the block holds two lines' height, so
-          every card's footer starts at the same depth. */}
       <div className="flex items-start gap-2.5">
-        <ApplicationTile application={item} size="sm" />
+        <ApplicationTile application={item} size="sm" muted={closed} />
         <div className="min-h-15 min-w-0 flex-1">
           <h3 className="text-subtitle text-ink line-clamp-2 leading-5">
             <Link
               href={href}
+              draggable={false}
               className="after:rounded-card focus-visible:after:ring-brand-ring after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2"
             >
               {item.role}
@@ -109,56 +128,89 @@ function ApplicationCard({
         {item.match != null && <MatchBadge score={item.match} />}
       </div>
 
-      {/* Also not in the design. An offer has a date it expires on, so the one
-          card carrying a deadline keeps its action; the saved cards' "Apply"
-          link and bookmark are dropped, because opening the card can do both
-          and neither is time-critical. */}
-      {item.cta && (
-        <Button variant="positive" className="relative w-full">
-          {item.cta}
-        </Button>
-      )}
+      <div className="relative z-10">
+        {closed ? (
+          <ClosedSavedControl app={item} />
+        ) : (
+          <StageMenu jobId={item.id} stage={item.stage} placeholder="Saved" compact />
+        )}
+      </div>
     </Card>
   );
 }
 
-export function ApplicationsBoard({
-  applications,
-  stages,
-  query,
-}: {
-  applications: Application[];
-  /** The columns to draw, in order: every stage unless the filter picks some. */
-  stages: StageKey[];
-  query: ApplicationsQuery;
-}) {
-  return (
-    /* The four columns share the content column as equal grid tracks, so
-       every stage, Offer included, is on screen at a desktop width. They used
-       to be fixed 288px columns in a 1200px strip, which left Offer a 16px
-       sliver at the right edge of the 928px column. Each track keeps a 216px
-       floor: below about 900px of page the strip scrolls sideways instead of
-       squeezing a card past legibility, and the scrollport is still exactly
-       the content column, cut off at the same right edge as the buttons
-       above. It is a named region with a tab stop so a keyboard can scroll
-       it too.
+export function ApplicationsBoard({ applications }: { applications: Application[] }) {
+  const { stages: picked, q, sort } = useApplicationsQuery();
+  const router = useRouter();
+  const toast = useToast();
+  const [moved, setMoved] = useState<{ source: Application[]; to: Record<string, StageKey> }>({
+    source: applications,
+    to: {},
+  });
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<StageKey | null>(null);
+  const [asking, setAsking] = useState<{ app: Application; to: PickableStage } | null>(null);
 
-       `relative` is what keeps the scrolling here and off the page. The match
-       badges carry sr-only labels, which are absolutely positioned, and an
-       absolute box is clipped only by an overflow ancestor that is also its
-       containing block. Without it their containing block is the shell's
-       scroller, so the labels on the off-screen columns escape this div and
-       make the whole page scroll sideways — by about 100px, when the card
-       counts that used to sit in the footer did exactly that. */
+  if (moved.source !== applications) setMoved({ source: applications, to: {} });
+
+  const stages = picked.length > 0 ? picked : STAGE_ORDER;
+  const shown = sortApplications(
+    applications.map((app) => (moved.to[app.id] ? { ...app, stage: moved.to[app.id] } : app)),
+    sort,
+  );
+  const dragged = shown.find((app) => app.id === dragId) ?? null;
+
+  function release(id: string) {
+    setMoved((now) => ({
+      ...now,
+      to: Object.fromEntries(Object.entries(now.to).filter(([key]) => key !== id)),
+    }));
+  }
+
+  async function move(app: Application, to: PickableStage) {
+    const back = undoStage(app.stage);
+    setMoved((now) => ({ ...now, to: { ...now.to, [app.id]: to } }));
+    const { error } = await saveStage(app.id, to);
+    if (error) {
+      release(app.id);
+      toast.show({ message: `Couldn't change the stage. ${error}` });
+      return;
+    }
+    router.refresh();
+    toast.show({
+      message: `Moved to ${STAGE_LABEL[to]}.`,
+      action: back
+        ? {
+            label: "Undo",
+            onClick: async () => {
+              const undone = await saveStage(app.id, back);
+              if (undone.error) {
+                toast.show({ message: `Couldn't move it back. ${undone.error}` });
+                return;
+              }
+              router.refresh();
+            },
+          }
+        : undefined,
+    });
+  }
+
+  function drop(stage: StageKey) {
+    const app = dragged;
+    setDragId(null);
+    setOver(null);
+    if (!app || moveOf(app.stage, stage) !== "move") return;
+    if (asksFirst(app.stage)) setAsking({ app, to: stage as PickableStage });
+    else void move(app, stage as PickableStage);
+  }
+
+  return (
     <div
       role="region"
       aria-label="Applications Board"
       tabIndex={0}
       className="focus-visible:ring-brand-ring rounded-card relative mt-4 overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
     >
-      {/* As many tracks as columns, so two filtered stages share the width
-          the four did. An inline style because the count is data: a class
-          Tailwind has not seen in the source is never generated. */}
       <div
         className="grid items-start gap-3"
         style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(13.5rem, 1fr))` }}
@@ -166,18 +218,40 @@ export function ApplicationsBoard({
         {stages.map((stage, column) => {
           const StageIcon = STAGE_ICON[stage];
           const title = STAGE_LABEL[stage];
-          const items = applications.filter((item) => item.stage === stage);
+          const items = shown.filter((item) => item.stage === stage);
+          const verdict = dragged ? moveOf(dragged.stage, stage) : null;
+          const refused = verdict === "refused";
 
           return (
             <section
               key={stage}
               aria-labelledby={`col-${stage}`}
-              className={cn("rounded-card border p-2", STAGE_COLOR[stage].panel)}
+              onDragOver={(event) => {
+                if (verdict == null || refused) {
+                  if (refused) event.dataTransfer.dropEffect = "none";
+                  return;
+                }
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (verdict === "move") setOver(stage);
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setOver((now) => (now === stage ? null : now));
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                drop(stage);
+              }}
+              className={cn(
+                "rounded-card border p-2 transition-[opacity,box-shadow] duration-150",
+                STAGE_COLOR[stage].panel,
+                refused && "border-dashed opacity-60",
+                over === stage && "ring-brand-ring ring-2",
+              )}
             >
               <header className="flex items-center gap-2 px-1 pb-2">
-                {/* The stage's glyph in its solid colour, as Home's
-                  Up Next rows draw it, so a column and its rows there read
-                  as the same stage. */}
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -187,9 +261,6 @@ export function ApplicationsBoard({
                 >
                   <StageIcon className="size-3.5" />
                 </span>
-                {/* text-subtitle rather than SectionHeading's text-title: the
-                  column is a panel inside the page now, not a section of it,
-                  and a 20px heading would outweigh the cards it labels. */}
                 <h2 id={`col-${stage}`} className="text-subtitle text-ink">
                   {title}
                 </h2>
@@ -201,43 +272,75 @@ export function ApplicationsBoard({
                 >
                   {items.length}
                 </span>
-
-                <span className="ml-auto flex items-center">
-                  <IconButton
-                    place="row"
-                    label={`${title} column options`}
-                    tooltip="Column options"
-                  >
-                    <EllipsisIcon />
-                  </IconButton>
-                </span>
               </header>
+
+              {refused && (
+                <p className="text-note text-ink-muted px-1 pb-2 font-medium">
+                  Can&apos;t drop here. {dropRefusal(stage)}
+                </p>
+              )}
 
               {items.length > 0 ? (
                 <ul className="flex flex-col gap-2">
-                  {items.map((item, row) => (
-                    <Reflow key={item.id}>
-                      <ApplicationCard
-                        item={item}
-                        href={applicationHref(item.id)}
-                        // Left to right, then down: 30ms a column, 40ms a row,
-                        // so the board fills in like a sweep, not all at once.
-                        delay={column * 30 + Math.min(row, 5) * 40}
-                      />
-                    </Reflow>
-                  ))}
+                  {items.map((item, row) => {
+                    const movable = !isClosedSaved(item) && moved.to[item.id] == null;
+                    return (
+                      <Reflow key={item.id}>
+                        <ApplicationCard
+                          item={item}
+                          href={applicationHref(item.id)}
+                          delay={column * 30 + Math.min(row, 5) * 40}
+                          dragging={dragId === item.id}
+                          onDragStart={
+                            movable
+                              ? (event) => {
+                                  event.dataTransfer.effectAllowed = "move";
+                                  event.dataTransfer.setData("text/plain", item.id);
+                                  setDragId(item.id);
+                                }
+                              : null
+                          }
+                          onDragEnd={() => {
+                            setDragId(null);
+                            setOver(null);
+                          }}
+                        />
+                      </Reflow>
+                    );
+                  })}
                 </ul>
               ) : (
-                // "No matches" only while a search narrows the board; an
-                // empty stage with no search just has nothing in it yet.
                 <p className="text-note text-ink-meta px-1 pb-2">
-                  {query.q ? `No matches in ${title}.` : `Nothing in ${title} yet.`}
+                  {q ? `No matches in ${title}.` : `Nothing in ${title} yet.`}
                 </p>
               )}
             </section>
           );
         })}
       </div>
+
+      <Dialog open={asking != null} onOpenChange={(open) => !open && setAsking(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Move to {asking && STAGE_LABEL[asking.to]}?</DialogTitle>
+            <DialogDescription>
+              Once it moves, it can&apos;t go back to {asking && STAGE_LABEL[asking.app.stage]}. It
+              takes today as its applied date if it has none.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="secondary">Cancel</Button>} />
+            <Button
+              onClick={() => {
+                if (asking) void move(asking.app, asking.to);
+                setAsking(null);
+              }}
+            >
+              Move to {asking && STAGE_LABEL[asking.to]}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -73,7 +73,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
   const area = (o) => ({
     get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in o).map((k) => [k, o[k]])),
     set: async (v) => Object.assign(o, v),
-    remove: async () => {},
+    remove: async (keys) => { for (const k of [].concat(keys)) delete o[k]; },
   });
   let handler = null;
   const sandbox = {
@@ -89,7 +89,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
       scripting: {},
       tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} }, ...(chromeExtra.tabs || {}) },
       action: {
-        onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {},
+        onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {}, ...(chromeExtra.action || {}),
         getUserSettings: async () => ({ isOnToolbar: true }),
       },
     },
@@ -100,7 +100,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
         const tx = {};
         const get = { result: undefined };
         setTimeout(() => tx.oncomplete && tx.oncomplete(), 0);
-        tx.objectStore = () => ({ get: () => get });
+        tx.objectStore = () => ({ get: () => get, put: () => ({}), delete: () => ({}) });
         return tx;
       } };
       return req;

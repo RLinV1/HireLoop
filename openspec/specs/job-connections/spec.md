@@ -30,12 +30,12 @@ search, read LinkedIn or any other site for it, or store the people found.
 - **THEN** a "Stony Brook University alumni at Acme" search is listed, and a signed-out visitor sees no alumni search
 
 #### Scenario: No company
-- **WHEN** the extension cannot tell the company and the page matches no saved posting
-- **THEN** no search is listed and the section says to save the job in HireLoop
+- **WHEN** the job has no company name
+- **THEN** no search is listed
 
 ### Requirement: Search links open only known search pages
-The web app and the extension SHALL draw a search link only when it is an
-https address on www.linkedin.com or www.google.com, opened in a new tab.
+The web app SHALL draw a search link only when it is an https address on
+www.linkedin.com or www.google.com, opened in a new tab.
 
 #### Scenario: A link to another host
 - **WHEN** an answer holds a search whose address is on another host or uses another scheme
@@ -70,3 +70,31 @@ SHALL NOT store the people found or fall back to a model that can't search.
 #### Scenario: A person with no source
 - **WHEN** the search model lists someone without an https source page
 - **THEN** that person is not shown
+
+### Requirement: Possible connections show in the web app once the applicant has applied
+The web app SHALL show a job's possible connections only once the applicant
+has applied, on the job's Company tab and on the application's own page. The
+extension SHALL NOT show them. A signed-in applicant SHALL also get them for a
+job they track that the Jobs page doesn't list, or one that closed after they
+applied, and SHALL NOT get another applicant's tracked job. The route
+`POST /autofill/connections` SHALL NOT exist.
+
+#### Scenario: A job not applied to yet
+- **WHEN** the applicant has saved a job and not applied
+- **THEN** the Company tab and the application page show no Possible Connections
+
+#### Scenario: An applied job
+- **WHEN** the applicant has applied to a job
+- **THEN** its Company tab and its application page show Possible Connections
+
+#### Scenario: A job the Jobs page doesn't list
+- **WHEN** a signed-in applicant tracks a job added by link, or a posting that closed after they applied
+- **THEN** its connections are listed
+
+#### Scenario: Another applicant's tracked job
+- **WHEN** a signed-in applicant asks for the connections of a job only another applicant tracks
+- **THEN** the answer is 404
+
+#### Scenario: The extension
+- **WHEN** the applicant fills a form in the extension
+- **THEN** the side panel shows no Possible connections

@@ -11,6 +11,7 @@ import {
   AwardIcon,
   BookmarkIcon,
   InterviewIcon,
+  PencilIcon,
   RejectedIcon,
 } from "@/components/icons";
 import type { BadgeTone } from "@/components/ui/badge";
@@ -24,6 +25,7 @@ import type { EventKind } from "./tracker";
  * matched --color-kpi-* shades, globals.css) so a colour means the same stage wherever it appears:
  *
  *   saved         grey    not applied yet
+ *   in progress   sky     the form is started and not submitted
  *   applied       indigo  the brand: in, and waiting
  *   interviewing  amber   the expensive, nerve-racking step
  *   offer         green   finished well
@@ -46,16 +48,24 @@ import type { EventKind } from "./tracker";
  * why Interviewing once had a black icon among white ones); green is
  * --color-positive-ink, not --color-positive (2.8:1).
  */
-export type StageKey = "saved" | "applied" | "interviewing" | "offer" | "rejected";
+export type StageKey = "saved" | "in_progress" | "applied" | "interviewing" | "offer" | "rejected";
 
 /** The stages in the order a search moves through them: the board's columns
  *  left to right, and the Applications Status filter. */
-export const STAGE_ORDER: StageKey[] = ["saved", "applied", "interviewing", "offer", "rejected"];
+export const STAGE_ORDER: StageKey[] = [
+  "saved",
+  "in_progress",
+  "applied",
+  "interviewing",
+  "offer",
+  "rejected",
+];
 
 /** Each stage's name, wherever one is printed: a column heading, a badge, a
  *  filter option. */
 export const STAGE_LABEL: Record<StageKey, string> = {
   saved: "Saved",
+  in_progress: "In Progress",
   applied: "Applied",
   interviewing: "Interviewing",
   offer: "Offer",
@@ -66,6 +76,7 @@ export const STAGE_LABEL: Record<StageKey, string> = {
  *  Status filter option, a board column's header and an Up Next row. */
 export const STAGE_ICON: Record<StageKey, ComponentType<{ className?: string }>> = {
   saved: BookmarkIcon,
+  in_progress: PencilIcon,
   applied: AppliedIcon,
   interviewing: InterviewIcon,
   offer: AwardIcon,
@@ -88,6 +99,13 @@ export const STAGE_COLOR: Record<
     onTint: "text-ink-meta",
     panel: "bg-well border-border-subtle",
     tone: "inert",
+  },
+  in_progress: {
+    fill: "bg-advanced",
+    tint: "bg-advanced-tint",
+    onTint: "text-advanced",
+    panel: "bg-advanced-tint border-advanced/30",
+    tone: "advanced",
   },
   applied: {
     fill: "bg-brand",

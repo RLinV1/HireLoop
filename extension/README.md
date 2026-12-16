@@ -10,14 +10,15 @@ You stay in charge of every application.
 - It fills only empty fields, and only with facts you saved. A field your data
   does not answer stays blank and is listed under **Needs you**. It never
   guesses.
-- Written questions ("Why do you want to work here?") get a **drafted answer**
-  from your saved experience. When your AI model is running (your own API
-  key, Local AI on your server, or your own Claude through the MCP server),
-  each answer is
-  drafted on its own and typed into its box, if the box is still empty, for
-  you to read and edit. With no model running, or with **Draft written
-  answers with my AI model** turned off, press **Draft answer** and insert it
-  yourself.
+- Written questions ("Why do you want to work here?") get an **Autofill with
+  HireLoop AI** button inside the top right corner of their empty box, after
+  a fill. One press drafts that one answer from your saved experience into
+  the box, for you to edit. Nothing is drafted until you press. A box with
+  text never gets one, and neither do cover letter fields or questions that
+  check for a bot (CAPTCHA-like puzzles, "prove you are not a bot"): those
+  are yours. "HireLoop AI" is the model your server uses: your own API key,
+  Local AI, or your own Claude. Hide the buttons with **Show Autofill with
+  HireLoop AI on job questions** in Settings.
 - It **never presses Submit**, Next, Create Account or Sign In. It never
   touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
   details into someone else's fields (references, emergency contacts,
@@ -59,18 +60,21 @@ There is no build step. The extension is plain JavaScript.
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
 | `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit. |
-| `GET /autofill/ai` | Which model can write answers now (your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for auto-draft. Asks no model. |
-| `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | Ask Claude: hand the form's written questions to your own Claude through the MCP server, poll for its answers, stop waiting. |
+| `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
+| `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | The Claude path: hand one written question to your own Claude through the MCP server, poll for its answer, stop waiting. |
 | `GET`/`POST /autofill/cover-letter`, `GET /autofill/cover-letter/{id}/file?format=pdf\|docx\|txt` | Cover letters: look up the saved letter for this job (else your default letter), ask your server to write one, and read a letter's file to attach it. |
 | `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
 
-| `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file. A built resume comes as a PDF. |
+| `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
-| `POST /autofill/connections`, `POST /connections/note`, `POST /connections/search` | Possible connections for this job (people the posting names, people searches you open yourself, and people an AI web search finds when the server has a search model set) and a drafted first note you copy and send yourself (`docs/connections.md`). |
 
-It also adds a job to your tracker (`POST /jobs/added-by-link` with
-`track_only`), then, when you submit, marks it applied
-(`POST /jobs/{id}/applied`). Which resume and why: `docs/extension-resume.md`.
+It also puts a job on your tracker as **In Progress** when you press Fill on
+its form (`POST /jobs/added-by-link` with `track_only` and `started`), and
+saves your answers as you type (`PUT
+/applicants/{id}/applications/{job_id}/sent` with `draft`). When the site
+confirms your own submit, it marks the job applied (`POST
+/jobs/{id}/applied`) and saves the final answers the same way. Which resume and why:
+`docs/extension-resume.md`.
 
 Server settings in `selfhost/.env`: `AI_AUTOFILL_CAP` and `AI_AUTOFILL_SHARE`
 set the daily limit on drafted answers. Compose passes `ANON_KEY` to the API
@@ -93,38 +97,21 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    switching tabs switches it, and an unfinished draft stays with its form.
    The top counts (Filled, Needs you, Questions) jump to their section:
    - **Resume and ATS score**: the resume this form gets (the one tailored
-     for this job, else your starred one), with **View** to open it in
-     HireLoop and a list to switch to another for this tab. A switch
+     for this job, else your starred one), with **View** to open the file
+     itself (a PDF opens in a tab, anything else downloads; no web sign-in)
+     and a list to switch to another for this tab. A switch
      re-attaches the file and fills your name, contact details, jobs and
      schools again from it. The fill always takes those from the resume the
      form gets (an uploaded resume's own header and entries), and your
-     Application answers from your profile. Drafted answers and Ask Claude
-     read that resume too. Below it, the resume's ATS score for this job, the
-     keywords it misses and what to fix; **Get AI suggestions** asks your
+     Application answers from your profile. HireLoop AI's answers read that
+     resume too. Below it, the resume's ATS score for this job, the
+     keywords it misses and what to fix; **Get HireLoop AI suggestions** asks your
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
-   - **Written questions**: press **Draft answer**, edit it, then **Insert
-     into form**. A placeholder such as `[name]` means the AI never saw that
-     detail. Replace it. Or press **Ask Claude** to have your own Claude
-     write them (and a cover letter, if ticked): say "Answer my HireLoop
-     questions" in Claude, and each answer appears in its box to edit and
-     insert. Set it up once under **Connect Claude** in the side panel
-     (`docs/claude-mcp.md`).
-     **Auto-draft**: once the panel opens, it asks your server which model
-     can write (`GET /autofill/ai`). With your own API key saved in
-     Settings > AI Models, every question is drafted with it, with no daily
-     limit (billed to your Anthropic or OpenAI account). Otherwise it uses
-     the writer you chose there when that one can answer, else the other one.
-     With the local model, each question is drafted in turn (one daily
-     draft each) and typed into its empty box, marked "check". With Claude,
-     the questions go to your Claude as if you pressed Ask Claude, and each
-     answer goes into its empty box when Claude saves it. A box you already
-     typed in is never replaced, and a draft with a placeholder such as
-     `[name]` stays in the panel until you fix it. With no model running,
-     or no drafts left today, nothing is drafted and the panel says why.
-     Turn it off in Settings: **Draft written answers with my AI model**.
-     It never submits.
+   - **Written questions**: a plain list of the form's written questions.
+     Click one to scroll to its field. The panel drafts nothing and inserts
+     nothing. The answer comes from the button on the page (below).
    - **Cover letter**: a cover letter box or file field is filled from your
      saved letters (`docs/cover_letters.md`): the letter for this job if you
      have one, else your default letter. A text box gets the letter's text
@@ -138,19 +125,6 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      saved. The helper never submits.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
-   - **Possible connections**: open it to see the people the posting
-     names and people searches for this job (recruiters, the hiring team,
-     people in this role, alumni of your schools). Each search opens in a new
-     tab on LinkedIn, signed in as you; the extension never reads LinkedIn.
-     **Draft a note** writes a short first message from your experience bank
-     (it counts against your daily drafted answers). Copy it and send it
-     yourself. Nothing is ever sent for you. When your server has a web
-     search model set, **Search the web for people** asks it to find
-     recruiters, the hiring team and alumni by name, each with a **Source**
-     link to the page that names them. Check each source before you reach
-     out.
-   - **Track this application**: adds the job to your applications tracker
-     now, as saved. You rarely need it: see step 6.
 4. On Workday, fill once on the first step. After you press **Save and
    Continue**, the next step fills by itself (closing the panel stops this).
    On My Experience it adds one Work Experience panel per job and one
@@ -161,17 +135,66 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    read your resume into those panels, it leaves them as they are. On other
    multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
-6. **Auto-track.** After a fill, the helper watches for your own press of
-   Submit (it never presses it). When the page then says the application
-   went in (a thank-you message, or a hiring system's confirmation address
-   such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job goes
-   on your applications tracker as **Applied**, dated today, with its
-   company, title and posting link. The toolbar icon shows a check, or `!`
-   with the reason if your server refused (then use **Track this
-   application**). One submit is tracked once, and the server keeps one
-   application per posting link, so a job you already track moves to
-   Applied instead of being added again. Turn it off with **Track
-   applications when I submit** in the side panel.
+6. **Auto-track.** Turned on by **Track my applications and save my answers**
+   in the side panel's Settings (on by default). Off means none of what
+   follows happens.
+   - **In Progress.** When you press Fill on an application form (two or
+     more real fields, not an account page), the job goes on your tracker as
+     **In Progress** with its company, title and posting link, once per
+     link. A saved job moves to In Progress. A job in Auto Apply's queue, or
+     applied or later, never moves. In the web app the job's page has
+     **Continue Application**, which reopens the form.
+   - **Answers saved as you go.** While the job is In Progress, the form's
+     answers are saved to your own server about three seconds after you stop
+     typing, and when you leave the page, so they are kept if you never press
+     Submit. Press Fill on that form again and your typed answers go back
+     into the boxes that are still empty and ask the same question. A choice,
+     a file or a bot-check question is never put back.
+   - **Applied.** The helper watches for your own press of Submit (it never
+     presses it) and reads the form's questions and your answers at that
+     press, before the page moves on, and keeps them for that tab, merged
+     across a multi-step form. When the page then says the application went
+     in (a thank-you message, or a hiring system's confirmation address
+     such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job
+     becomes **Applied**, dated today, and those answers replace the draft,
+     with which resume and cover letter the form took. They show under
+     **What You Sent** on its page. The save is
+     tried twice. If it fails, the toolbar icon shows `!` and the reason.
+   - **Never collected:** passwords, codes (one-time, verification,
+     security), government ids and tax numbers, birth dates, bank and card
+     numbers and other payment fields, CAPTCHA and hidden fields, search
+     boxes, file contents (a file field gives only its file name), blank
+     answers, and the voluntary self-identification questions (gender, race,
+     ethnicity, veteran and disability status, pronouns and the like). A
+     doubtful question is left out. `src/content/answers.js` is the one place
+     that decides.
+   - The toolbar icon shows a check, or `!` with the reason if your server
+     refused. One submit is tracked once, and the server keeps one
+     application per posting link, so a job you already track moves to
+     Applied instead of being added again.
+
+**Autofill with HireLoop AI**, on the page. After a fill, each written
+question's empty box (a textarea, a rich text box or a long text line) has
+a small button in its top right corner (`src/content/question-button.js`).
+This is one narrow exception to "never a card drawn over the page", which
+the user approved: the review itself stays in Chrome's side panel, and the
+button and its note are the only things drawn on the page.
+
+- A real press only counts. A script's click does nothing.
+- It uses your own API key first. Otherwise the writer you chose in Settings
+  > AI Models, local or Claude, when that one can answer, else the other.
+  With the local model each press is one daily draft. With Claude, that one
+  question goes through the Claude path, the extension polls for the answer,
+  and the button reads **Stop waiting** until it arrives or you press it.
+- The answer lands in the box only if it is still empty. A box with text
+  never shows the button, and your own typing while HireLoop AI writes is
+  kept.
+- A note under the box says HireLoop AI wrote it, what would make it
+  stronger (facts your saved experience lacks), and which placeholders such
+  as `[name]` to replace.
+- No button on a cover letter field, or on a question that checks for a bot.
+  A local model on CPU is slow (qwen3.5:4b takes about a minute).
+- With no model running, or no drafts left today, the note says why.
 
 Outline colors: green is filled, amber is typed and worth a check, red needs
 you, blue is a written question.
@@ -194,7 +217,9 @@ Next** gets that resume, for its file and its AI answers:
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). A tab you close without
+extension doesn't add its own for a queue job). A queue tab is never set to
+In Progress, but its answers are saved as you type and at your own submit, as above, unless
+auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Start** again fills the free tabs from the
 queue. On Workday, each next step fills itself once you press Save and
@@ -287,7 +312,7 @@ Routes (`backend/app/routers/site_accounts.py`):
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local` holds only
   the server address, the web app's address, your email and the auto-track
-  and auto-draft settings. Chrome lets content scripts read and write it by
+  and Autofill button settings. Chrome lets content scripts read and write it by
   default, so the service worker locks it to the extension's own pages
   (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
   even one on a job site Auto Apply opened, can't read the address or point
@@ -304,20 +329,23 @@ Routes (`backend/app/routers/site_accounts.py`):
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
 - Your data is fetched when you fill a page and cached in session storage for
-  two minutes. Nothing from the page goes anywhere, except when a written
-  question is drafted (you press **Draft answer**, or auto-draft does it
-  when your model is running): the question and the page text go to your server, which
-  passes them to the model it is set up with, after the server removes
-  identity details. With your own API key, that model is Anthropic's or
-  OpenAI's, under your account. **Track this application**, and auto-track after you
-  submit, send the form's address, company and title to your server.
-  Auto-track reads the page's text in your browser only, to see if it says
-  the application went in.
+  two minutes. Nothing from the page goes anywhere, except when you press
+  **Autofill with HireLoop AI** on a written question: the question and the
+  page text go to your server, which passes them to the model it is set up
+  with, after the server removes identity details. With your own API key,
+  that model is Anthropic's or OpenAI's, under your account. Auto-track
+  sends the form's address, company and title to your server when you press
+  Fill, then the answers the form holds as you fill it in and at your own
+  submit (never the kinds listed under Auto-track above). Those go to your own
+  server and to no one else. Auto-track reads the page's text in your
+  browser only, to see if it says the application went in.
 - No job page can message the extension: it has no `externally_connectable`,
   the only `window` message listener and `postMessage` are the bridge's, which
   runs on your web app's address only and answers the queue messages above
   for that exact origin, and the review is drawn in the extension's own side
-  panel, never in the page. The page's content
+  panel, never in the page. The one thing drawn on the page is the small
+  **Autofill with HireLoop AI** button and note in a written question's empty
+  box, in a closed shadow root that only a real press moves. The page's content
   script keeps the fields and sends the side panel only what it shows
   (`src/content/review.js`); the side panel's actions go back by row number,
   and the content script answers only the side panel page (and the worker's
@@ -376,8 +404,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   The same words under a job are left alone.
 - Auto-track sees only a tab you filled (there is no always-on content
   script). A submit that loads a page on another site (another origin) can't
-  be read, since Chrome takes back `activeTab` there; use **Track this
-  application**. Its confirmation words and addresses
+  be read, since Chrome takes back `activeTab` there, so that job stays In
+  Progress until you mark it Applied in the web app. Its confirmation words and addresses
   (`src/content/submitted.js`) are checked on local fixtures only, not yet on
   live hiring systems; a site whose thank-you says something else needs a
   phrase added there.

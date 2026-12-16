@@ -18,7 +18,10 @@ file says what is built and what is planned. Code: `backend/app/routers/cover_le
   - a letter the user pastes on the Written Answers page.
 - **The extension drafts too, but does not save.** `POST /autofill/draft` writes
   a draft for a written question from the configured model (Ollama or an API
-  endpoint). The user edits and inserts it, and it is not stored as a letter.
+  endpoint) when the user presses **Autofill with HireLoop AI** in the
+  question's box. The user edits it there, and it is not stored as a letter.
+  The extension asks for no cover letter and never draws a button on a
+  cover letter field (it fills one from a saved letter instead).
 - **The truth rule applies.** A letter must not state a fact the experience bank
   or the posting does not hold.
 - **The Cover Letters tab lists them** (Documents page). `GET
@@ -76,8 +79,8 @@ The frontend and extension parts are built against the contract below.
     `get_pending_questions`; `save_cover_letter` fills the letter. A pending
     letter whose request was taken back or passed a day shows `failed`.
 - **`save_cover_letter` also saves to the library.** One letter per request: it
-  fills the pending row, or makes a new `claude` letter for a form sent with Ask
-  Claude (linked to the listed posting at that page address when there is one).
+  fills the pending row, or makes a new `claude` letter for a form sent from
+  the extension (linked to the listed posting at that page address when there is one).
 - **Edit.** `PATCH .../letters/{id}` renames, edits the text (sets `edited`),
   links or unlinks a job, and sets the default (clearing the user's others).
   A letter not `ready` takes no text edit and cannot be the default.

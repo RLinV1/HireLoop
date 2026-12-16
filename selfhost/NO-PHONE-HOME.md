@@ -49,7 +49,8 @@ script.
 
 `extension/` talks only to the server address you configure. It has no
 analytics and loads no remote code. A test (`extension/test/no-remote.test.js`)
-guards that.
+guards that. The answers it saves while you fill in a form go to that
+same server and nowhere else (`extension/PRIVACY.md`).
 
 ## Not neutralized
 

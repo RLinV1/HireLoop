@@ -318,7 +318,17 @@
       return Boolean((await tabs())[tabId]);
     }
 
-    return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab };
+    async function openJob(tabId) {
+      const entry = (await tabs())[tabId];
+      return entry ? entry.jobId : null;
+    }
+
+    async function appliedJob(tabId) {
+      const entry = (await tabs())[tabId];
+      return entry && entry.state === "applied" ? entry.jobId : null;
+    }
+
+    return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab, appliedJob, openJob };
   }
 
   return { create, fillState, formUrl, resumeOf, MAX_TABS };

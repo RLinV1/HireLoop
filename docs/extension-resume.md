@@ -50,7 +50,16 @@ request:
   `get_my_profile` still gives the whole profile.
 
 A resume with no entries of its own gives the whole bank, as for the fill.
-Answers already drafted are not drafted again after a switch.
+An answer already in a box stays after a switch; the button drafts from the
+resume the tab has when it is pressed.
+
+## View
+
+**View** in the panel opens the resume file itself, with no web sign-in. The
+side panel asks the service worker (`resumeFile`, side panel only), which
+reads `GET /autofill/resumes/{kind}/{id}/file` with the extension's own token.
+A PDF opens in a new tab; any other file (a Word upload) downloads. The blob
+address is dropped after a minute (`src/popup/resume-view.js`).
 
 ## Which posting a page belongs to
 

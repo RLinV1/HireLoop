@@ -47,7 +47,7 @@
           <div id="resume-choice" class="resume-choice" hidden>
             <label for="resume-pick">Resume for this job</label>
             <select id="resume-pick"></select>
-            <p class="hint" id="resume-note">The form gets this resume, and your AI writes its answers from it.</p>
+            <p class="hint" id="resume-note">The form gets this resume, and HireLoop AI writes its answers from it.</p>
           </div>
           <button type="button" class="primary big" id="fill">Fill this page <kbd id="shortcut">Alt+Shift+F</kbd></button>
           <p class="hint">Review the results here. Only you can submit.</p>
@@ -57,7 +57,7 @@
         <p class="hint">Check how well your chosen resume matches this job. Your HireLoop server calculates the score.</p>
         <p class="row">
           <button type="button" id="ats-check">Check this page</button>
-          <button type="button" id="ats-refine" hidden>Get AI suggestions</button>
+          <button type="button" id="ats-refine" hidden>Get HireLoop AI suggestions</button>
         </p>
         <div id="ats-result" hidden>
           <p class="ats-score"><strong id="ats-number"></strong>/100 <span id="ats-band"></span></p>
@@ -67,10 +67,10 @@
         </div>
       </details>
       <div class="tracking">
-        <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track applications when I submit</label>
-        <p class="hint">After the site confirms your submission, HireLoop marks the job as Applied.</p>
-        <label class="check" for="auto-draft"><input type="checkbox" id="auto-draft" checked> Answer job questions with AI</label>
-        <p class="hint">On by default. When your local model or your Claude is connected, each question with no saved answer ("Why this role?", "Why us?", years of experience) gets an answer written for that job from its posting and your resume, in its empty box. Read and edit each one. Only you submit.</p>
+        <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track my applications and save my answers</label>
+        <p class="hint">A job you start filling shows as In Progress in HireLoop, and your answers are saved to your own HireLoop as you fill in the form, so nothing is lost if you leave. When the site confirms your submission, it becomes Applied and the answers and files you sent are kept with it. Turn this off here and none of it happens.</p>
+        <label class="check" for="auto-draft"><input type="checkbox" id="auto-draft" checked> Show Autofill with HireLoop AI on job questions</label>
+        <p class="hint">On by default. After a fill, each written question gets a button in its box. Press it and HireLoop AI writes an answer for that job from its posting and your resume. Read and edit each one. Only you submit.</p>
       </div>
       <div class="auto-apply" id="auto-apply">
         <h2>Auto Apply</h2>
@@ -82,7 +82,7 @@
       </div>
       <details id="claude">
         <summary>Connect Claude</summary>
-        <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer the questions you send with Ask Claude. No API key needed. To pick a local model instead, open AI settings.</p>
+        <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer a form's written questions when you press Autofill with HireLoop AI. No API key needed. To pick a local model instead, open AI settings.</p>
         <p class="hint" id="claude-state"></p>
         <p class="row">
           <button type="button" id="claude-new">Make a Claude token</button>
@@ -121,6 +121,7 @@
   <script src="../content/profile.js"></script>
   <script src="../content/panel.js"></script>
   <script src="resume-pick.js"></script>
+  <script src="resume-view.js"></script>
   <script src="sidebar.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -12,9 +12,11 @@ test("a stage pick's Undo goes back to the stage before it", () => {
   assert.equal(undoStage("rejected"), "rejected");
 });
 
-test("a saved job has no Undo, so its pick asks first", () => {
+test("a saved or in progress job has no Undo, so its pick asks first", () => {
   assert.equal(undoStage("saved"), null);
+  assert.equal(undoStage("in_progress"), null);
   assert.equal(asksFirst("saved"), true);
+  assert.equal(asksFirst("in_progress"), true);
   assert.equal(asksFirst("applied"), false);
   assert.equal(asksFirst("rejected"), false);
 });
