@@ -1,4 +1,5 @@
 import { withReadTimeout } from "@/lib/api-timeout";
+import { pathSegment } from "@/lib/path-segment";
 
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 
@@ -18,7 +19,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/company-logos/[
   let answer: Response;
   try {
     answer = await fetch(
-      `${API_URL}/company-logos/${encodeURIComponent(domain)}`,
+      `${API_URL}/company-logos/${pathSegment(domain)}`,
       withReadTimeout({}, FIRST_READ_MS),
     );
   } catch {
