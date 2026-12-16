@@ -311,10 +311,6 @@
     return out;
   }
 
-  function pad(n) {
-    return String(n).padStart(2, "0");
-  }
-
   /** A YYYY-MM or YYYY-MM-DD fact in the format a date-ish field asks for. */
   function formatDate(value, d) {
     const [y, m, day] = String(value).split("-");
