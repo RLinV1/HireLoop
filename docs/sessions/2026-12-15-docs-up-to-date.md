@@ -14,15 +14,13 @@ Raymond: "another task is make sure documentation is up to date".
 
 - The README's WorkIt thanks was already there and matches `LICENSE`.
 - ChatGPT over MCP: pull request 146 let it sign in, so the docs say it can, and that a real ChatGPT sign-in has not been run yet.
-- The Android app (draft PR 137) is not on `main`, so nothing here documents it.
+- The Android app (pull request 137) has its own docs; nothing here documents it.
 
 ## Left for later (code, not docs)
 
 - The Terms page and `openspec/config.yaml` still say there is no hosted HireLoop.
-- Pull request 146 moved the web app's Claude Desktop token from `args` to `env`, as in the extension popup.
-- ChatGPT is named in the UI but its OAuth redirect is refused.
 - Date Posted facet counts date undated jobs by first import; the filter itself uses `posted_at` only.
-- The bundled `backend/data/feed.json` is older than the two-week window.
+- The bundled `backend/data/feed.json` is refreshed by hand, so it can pass the two-week window (pull request 146 refreshed it).
 - `--measure-prose` and `--measure-form` are used but not defined in `tokens.css`.
 - Compose does not pass `AI_KEY_*` or `AI_*_CAP` to the API; `.env.example` lacks `CONNECTOR_LOOPBACK_REDIRECTS`, `FORWARDED_ALLOW_IPS`, `OLLAMA_VERSION`.
 - The root `package.json` has no `test` script; the deploy builds leave the Turnstile site key empty.
