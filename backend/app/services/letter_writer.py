@@ -55,22 +55,28 @@ class LetterError(Exception):
         self.detail = detail
 
 
-def _job_view(job: Job_Post | None) -> LetterJob | None:
+def _job_view(job: Job_Post | None, seen: tuple[str | None, str | None]) -> LetterJob | None:
     if job is None:
         return None
-    return LetterJob(id=job.id, company=job.company_name, title=job.title, url=job.apply_url,
-                     logo_url=job.company_logo_url)
+    company, title = seen
+    return LetterJob(id=job.id, company=company, title=title, url=job.apply_url, logo_url=job.company_logo_url)
 
 
 async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
     """The `Letter` shape of each row, with its job's company, title, link and logo."""
     jobs = await queries.jobs_by_id(db, {r.job_id for r in rows if r.job_id})
+    # A job a student added shows the company and title its letter's owner typed (postings.seen_text).
+    seen = {
+        (r.applicant_id, r.job_id): await postings.seen_text(db, r.applicant_id, jobs[r.job_id])
+        for r in rows if r.job_id in jobs
+    }
     return [
         Letter(
             id=r.id, name=r.name, source=r.source, status=r.status, error=r.error, text=r.text, job_id=r.job_id,
             company=r.company, title=r.title, page_url=r.page_url, filename=r.filename,
             has_file=bool(r.storage_path), is_default=r.is_default, edited=r.edited,
-            created_at=r.created_at, updated_at=r.updated_at, job=_job_view(jobs.get(r.job_id)),
+            created_at=r.created_at, updated_at=r.updated_at,
+            job=_job_view(jobs.get(r.job_id), seen.get((r.applicant_id, r.job_id), (None, None))),
         )
         for r in rows
     ]
@@ -113,8 +119,9 @@ async def generate(
         base = await queries.get_letter(db, applicant_id, body.base_letter_id)
         if base is None or base.status != "ready":
             raise LetterError(404, "No such letter to start from.")
-    company = body.company or (job.company_name if job else None)
-    title = body.title or (job.title if job else None)
+    seen_company, seen_title = await postings.seen_text(db, applicant_id, job) if job else (None, None)
+    company = body.company or seen_company
+    title = body.title or seen_title
     page_url = body.page_url or (job.apply_url if job else None)
 
     writer = body.writer
