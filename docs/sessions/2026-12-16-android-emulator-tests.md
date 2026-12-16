@@ -25,9 +25,14 @@ a server on another machine.
 
 ## Checked
 
-- All 8 tests passed on the emulator in CI on the second run. The first
-  run stopped at the seed: the API has no company signup yet (403), so the
-  company-account sign-in test was dropped.
+- The first run stopped at the seed: the API has no company signup yet
+  (403), so the company-account sign-in test was dropped.
+- The website tab test then failed in some runs. The emulator's own Pixel
+  launcher had stopped responding and its "isn't responding" dialog held
+  the focus Espresso Web waits for. The job now uses the plain AOSP image
+  and hides error dialogs, and the test reads the page address from the
+  WebView itself. With that, the website tab test passed 5 times in one
+  run, and all 8 tests pass.
 - The tests found no app bugs. `AppViewModel.signIn` resets the sign-in
   state after `openAccount()`, which would hide its "Sign in with an
   applicant account." message. Only a non-applicant account would reach it,
