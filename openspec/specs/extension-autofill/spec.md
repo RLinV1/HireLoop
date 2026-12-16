@@ -166,6 +166,18 @@ answers".
 - **WHEN** the user unticked "Track my applications and save my answers" in the side panel
 - **THEN** pressing Fill puts nothing on the tracker, a confirmed submit sends nothing to the server, and no answers are saved
 
+#### Scenario: Submit fails on a page whose help text mentions submitting
+- **WHEN** the form page says "once you've successfully submitted your application" in its help text, the user presses Submit, and the page stays on the form with an error
+- **THEN** nothing is tracked, no answers are saved and no notice is sent, however many times the tab is read again
+
+#### Scenario: Another site's frame on the page
+- **WHEN** an ad or widget from another site on the form page says "You've successfully applied" after the user pressed Submit
+- **THEN** those words track nothing
+
+#### Scenario: A thank-you after help text
+- **WHEN** the form page already had such help text and, after the user's submit, it also says "Thank you for applying"
+- **THEN** the job is tracked as Applied
+
 ### Requirement: The extension lives in Chrome's side panel
 The extension SHALL open in Chrome's own side panel, docked beside the page,
 from the toolbar icon and from its keyboard shortcut. It SHALL draw nothing
@@ -575,6 +587,25 @@ job, and a Lever posting and its `/apply` page as the same job.
 #### Scenario: Another site's apply page
 - **WHEN** a company's own site has a page ending in `/apply`
 - **THEN** its link is compared whole, as before
+
+### Requirement: A queue tab's state and fills stay with its job's form
+
+A queue tab's state SHALL come from every frame that reported a form, and needs_you when any of them leaves something for the applicant. The extension SHALL fill a queue tab only on its form's own site, a hiring system's site, or the page the posting's address first lands on. Signing out SHALL forget the queue's tabs and its Tab Closed list.
+
+#### Scenario: A form inside a careers page
+
+- **WHEN** the hiring system's form in a frame leaves a required field empty and the careers page around it reports its own small form as filled
+- **THEN** the tab and the server show needs_you, until a fill of that frame leaves nothing for the applicant
+
+#### Scenario: The applicant follows a link to another site
+
+- **WHEN** a queue tab loads a page on a site that is not the form's own, not a hiring system's, and not the page the posting's address first landed on
+- **THEN** the extension does not fill that page
+
+#### Scenario: Sign out with queue tabs open
+
+- **WHEN** the applicant signs out while queue tabs are open
+- **THEN** the extension forgets those tabs and the Tab Closed list, takes their badges off, and fills none of them for the next person who signs in
 
 ### Requirement: Sign-in guesses sent at once count against the brake
 

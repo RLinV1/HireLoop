@@ -206,9 +206,13 @@ async def send_test(
     applicant_id: uuid.UUID = Depends(owned_applicant),
     session: AsyncSession = Depends(get_session),
 ) -> TestResult:
+    """Counts against GMAIL_TEST_DAILY_CAP (429 past it), so a loop can't make
+    the applicant's own Gmail send without end."""
     row = await session.get(GmailConnection, applicant_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected.")
+    # Counted in this session; send_and_record's commit keeps it with the send.
+    await take_daily(session, applicant_id, Capped.GMAIL_TEST)
     error = await gmail.send_and_record(session, row, gmail.build_notice("test"))
     return TestResult(sent=error is None, error=error)
 

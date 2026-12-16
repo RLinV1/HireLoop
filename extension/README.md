@@ -158,7 +158,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      across a multi-step form. When the page then says the application went
      in (a thank-you message, or a hiring system's confirmation address
      such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job
-     becomes **Applied**, dated today, and those answers replace the draft,
+     becomes **Applied**. Words the page already had when you pressed Submit
+     (help text such as "once you've successfully submitted") and words in
+     another site's frame (an ad) don't count, so a Submit that failed
+     validation is never tracked. It is dated today, and those answers replace the draft,
      with which resume and cover letter the form took. They show under
      **What You Sent** on its page. The save is
      tried twice. If it fails, the toolbar icon shows `!` and the reason.
@@ -227,6 +230,13 @@ closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
 Continue, and the tab's mark follows. The extension never presses Submit,
 Next or Create Account for you.
+
+A tab's mark counts every frame with a form, so a careers page that embeds
+the hiring system's form shows **Needs you** while that form has gaps, even
+if the page's own small form filled. A queue tab fills only its form's
+site, a hiring system's site, and the page the job's link first lands on;
+follow a link from it to anywhere else and nothing of yours is typed there.
+Signing out forgets the queue's tabs and the Tab Closed list.
 
 Auto Apply needs two things the rest of the extension doesn't:
 

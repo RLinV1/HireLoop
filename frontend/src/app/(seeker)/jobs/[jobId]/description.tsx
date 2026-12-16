@@ -75,6 +75,7 @@ import {
   ResponsibilitiesIcon,
 } from "@/components/icons";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { externalHref } from "@/lib/path-segment";
 
 /** Each fixed section heading's icon (KAN-229). */
 const SECTION_ICONS: Record<string, ComponentType<{ className?: string }>> = {
@@ -319,7 +320,7 @@ export function JobDescription({
   );
   const fullPosting = (label: string) => (
     <a
-      href={applyUrl}
+      href={externalHref(applyUrl) ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
       className="text-brand hover:text-brand-hover underline decoration-current underline-offset-2 transition-colors duration-150"

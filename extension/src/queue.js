@@ -22,6 +22,40 @@
   const MAX_CLOSED = 50;
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const OPEN_STATES = new Set(["filling", "ready", "needs_you"]);
+  /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
+  const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
+
+  /**
+   * The part of a host name one company owns: careers.example.com and
+   * jobs.example.com are both example.com. A rough rule without the public
+   * suffix list; an IP address is its own site.
+   */
+  function siteOf(host) {
+    const name = String(host || "").toLowerCase().replace(/\.$/, "");
+    if (!name || /^[\d.]+$/.test(name) || name.includes(":")) return name;
+    const labels = name.split(".");
+    if (labels.length <= 2) return name;
+    const [second, top] = labels.slice(-2);
+    return labels.slice(top.length === 2 && SECOND_LEVEL.has(second) ? -3 : -2).join(".");
+  }
+
+  function hostOf(url) {
+    try {
+      return new URL(url).hostname.toLowerCase();
+    } catch {
+      return "";
+    }
+  }
+
+  /**
+   * One report per frame with a form: a careers page and the hiring
+   * system's form inside it each say what they left empty, and the tab
+   * needs you when any of them does.
+   */
+  function combine(reports) {
+    const sum = (k) => reports.reduce((n, c) => n + ((c && c[k]) || 0), 0);
+    return { total: sum("total"), needs: sum("needs"), questions: sum("questions"), account: reports.some((c) => c && c.account) };
+  }
 
   /**
    * How a fill left a form: needs_you while a field it needs is empty
@@ -153,7 +187,11 @@
           // Saved at once, over what is stored now: a fast page can finish
           // loading (and a broken one fail) while the rest still open.
           const now = await tabs();
-          now[tab.id] = { jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "" };
+          now[tab.id] = {
+            jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "",
+            // The sites this tab may fill: the form's own, and the page it first lands on.
+            sites: [siteOf(hostOf(url))],
+          };
           await saveTabs(now);
           started.push(jobId);
           free--;
@@ -257,10 +295,38 @@
       return all[tabId];
     }
 
-    /** A queue tab finished loading a page: fill it, unless it is done with. */
+    /**
+     * Whether a page the tab loaded is still the job's form: the form's own
+     * site, a hiring system's, or the page the posting's address first lands
+     * on. Anywhere else the applicant went is left alone, so their details
+     * never fill another site's form. A page it fills starts its reports afresh.
+     */
+    function pageAllowed(tabId, url) {
+      return serial(async () => {
+        const all = await tabs();
+        const entry = all[tabId];
+        if (!entry || !OPEN_STATES.has(entry.state)) return false;
+        const host = hostOf(url);
+        const sites = Array.isArray(entry.sites) ? entry.sites : [siteOf(hostOf(entry.url))];
+        let ok = !url; // No address to read: Chrome itself keeps the fill to sites the extension may enter.
+        if (host) {
+          const site = siteOf(host);
+          ok = sites.includes(site) || Boolean(deps.hiringHost && deps.hiringHost(host)) || !entry.landed;
+          if (ok && !sites.includes(site)) sites.push(site);
+        }
+        if (!ok) return false;
+        all[tabId] = { ...entry, sites, landed: true, frames: {} };
+        await saveTabs(all);
+        return true;
+      });
+    }
+
+    /** A queue tab finished loading a page: fill it, unless it is done with or somewhere else. */
     async function loaded(tabId) {
       const entry = (await tabs())[tabId];
       if (!entry || !OPEN_STATES.has(entry.state)) return;
+      const tab = await getTab(tabId);
+      if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) return;
       try {
         await deps.inject(tabId);
       } catch {
@@ -278,12 +344,16 @@
       }
     }
 
-    /** The content script's count of what one fill left empty (top frame only). */
-    function filled(tabId, counts) {
+    /** One frame's count of what its fill left empty; the tab's state comes from every frame's. */
+    function filled(tabId, counts, frameId = 0) {
       return serial(async () => {
-        const entry = (await tabs())[tabId];
+        const all = await tabs();
+        const entry = all[tabId];
         if (!entry || !OPEN_STATES.has(entry.state)) return null;
-        let state = fillState(counts);
+        const frames = { ...(entry.frames || {}), [Number.isInteger(frameId) ? frameId : 0]: counts };
+        all[tabId] = { ...entry, frames };
+        await saveTabs(all);
+        let state = fillState(combine(Object.values(frames)));
         // A page with no form (a posting whose Apply button leads to it): the applicant goes on.
         if (!state) {
           if (entry.state !== "filling") return entry.state;

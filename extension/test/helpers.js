@@ -86,7 +86,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
       windows: { update: async () => ({}) },
       commands: { onCommand: { addListener() {} } },
       permissions: { contains: async () => true },
-      scripting: {},
+      scripting: { ...(chromeExtra.scripting || {}) },
       tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} }, ...(chromeExtra.tabs || {}) },
       action: {
         onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {}, ...(chromeExtra.action || {}),
@@ -112,8 +112,11 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
   const ctx = vm.createContext(sandbox);
   ctx.globalThis = ctx;
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
-  return (message, tab = 1, url = "https://jobs.example.test/apply", extra = {}) =>
+  const send = (message, tab = 1, url = "https://jobs.example.test/apply", extra = {}) =>
     new Promise((resolve) => handler(message, { id: "me", url, tab: { id: tab, windowId: 7 }, ...extra }, resolve).valueOf());
+  // The worker's storage, for tests that check what it keeps.
+  send.store = store;
+  return send;
 }
 
 module.exports = { load, sampleData, worker };

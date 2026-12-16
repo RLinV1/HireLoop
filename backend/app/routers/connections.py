@@ -123,7 +123,8 @@ async def job_connections(
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That job isn't open any more.")
     schools = await schools_of(session, applicant_id) if applicant_id else []
-    return _answer(job.company_name or "", job.title or "", job.description, schools, job.company_domain, job.id)
+    company, title = await postings.seen_text(session, applicant_id, job) if applicant_id else (job.company_name, job.title)
+    return _answer(company or "", title or "", job.description, schools, job.company_domain, job.id)
 
 
 async def _job_for_note(
@@ -133,7 +134,8 @@ async def _job_for_note(
     if body.job_posting_id is not None:
         job = await postings.reachable(session, body.job_posting_id, applicant_id)
     if job is not None:
-        return job.company_name or body.company or "", job.title or body.title, job.description or body.posting
+        company, title = await postings.seen_text(session, applicant_id, job)
+        return company or body.company or "", title or body.title, job.description or body.posting
     return body.company or "", body.title, body.posting
 
 
@@ -179,8 +181,9 @@ async def search_people(
     job: Job_Post | None = None
     if body.job_posting_id is not None:
         job = await postings.reachable(session, body.job_posting_id, applicant_id)
-    company = (job.company_name if job else None) or body.company or ""
-    title = (job.title if job else None) or body.title
+    seen_company, seen_title = await postings.seen_text(session, applicant_id, job) if job else (None, None)
+    company = seen_company or body.company or ""
+    title = seen_title or body.title
     if not company:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Name the company first.")
     left = await uses_left(session, applicant_id, Feature.AUTOFILL)

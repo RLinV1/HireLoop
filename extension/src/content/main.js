@@ -239,7 +239,8 @@
     if (ns.stopWatchingSubmit || !ns.submitted) return;
     ns.stopWatchingSubmit = ns.submitted.watch(document, {
       isSubmitControl: ns.fill.isSubmitControl,
-      onAttempt: () => ask({ type: "submitAttempt", job: trackJob(), answers: answersNow(), attached: attachedNow() }),
+      onAttempt: (seen = {}) =>
+        ask({ type: "submitAttempt", job: trackJob(), answers: answersNow(), attached: attachedNow(), said: seen.count }),
       onConfirmed: () => {
         if (ns.stopDrafts) ns.stopDrafts();
         return ask({ type: "submitConfirmed", job: trackJob() });

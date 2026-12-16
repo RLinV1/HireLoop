@@ -54,6 +54,7 @@ from app.models.profiles import Company_Profile
 from app.models.written_answers import Written_Answer
 from app.queries.jobs.filters import OPEN
 from app.services.page_fetch import fetch_text
+from app.services.postings import typed_text
 
 CATEGORIES = ("products", "launches", "engineering", "team")
 MIN_FACTS = 3
@@ -280,7 +281,10 @@ async def _applying(db: AsyncSession, applicant_id: uuid.UUID) -> list[Applying]
         .exists()
     )
     rows = (await db.execute(
-        select(Job_Post.company_name, Job_Post.id, Job_Post.title, Job_Post.description, Company_Profile.website_url)
+        select(
+            typed_text(Job_Post.company_name, Job_Application.company_name), Job_Post.id,
+            typed_text(Job_Post.title, Job_Application.title), Job_Post.description, Company_Profile.website_url,
+        )
         .join(Job_Application, Job_Application.job_id == Job_Post.id)
         .outerjoin(Company_Profile, Company_Profile.id == Job_Post.company_id)
         .where(

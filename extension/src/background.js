@@ -179,9 +179,14 @@ async function storeSession(s) {
 }
 
 async function clearSession() {
+  // Auto Apply's queue tabs were the signed-out person's: their marks come
+  // off, and the next person's queue starts empty.
+  const { queueTabs = {} } = await session.get("queueTabs");
+  for (const id of Object.keys(queueTabs)) badge(Number(id), "", "HireLoop");
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
+    "queueTabs", "queueClosed",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
@@ -589,7 +594,7 @@ async function lettersOf(tabId) {
   return lettersGiven[tabId] || [];
 }
 
-async function notePending(tabId, job, reported, attached) {
+async function notePending(tabId, job, reported, attached, attempt = null) {
   const on = await autoTrackOn();
   const kept = on ? __jfh.answers.clean(reported) : [];
   const files = on && attached && typeof attached === "object" ? attached : {};
@@ -604,7 +609,7 @@ async function notePending(tabId, job, reported, attached) {
     const all = await pendingSubmits();
     const before = all[tabId];
     const same = before && before.job && before.job.url === job.url;
-    const next = { job, at: Date.now(), answers: __jfh.answers.merge(same ? before.answers : [], kept) };
+    const next = { job, at: Date.now(), answers: __jfh.answers.merge(same ? before.answers : [], kept), attempt };
     next.resume = files.resume === true ? resume : files.resume === false ? null : same ? before.resume || null : null;
     next.letter = letter !== undefined ? letter : files.letter === false ? null : same ? before.letter || null : null;
     all[tabId] = next;
@@ -734,7 +739,12 @@ async function checkTab(tabId) {
   } catch {
     return; // The tab left the site, or Chrome no longer lets the extension in.
   }
-  if (frames.some((f) => f.result && __jfh.submitted.isConfirmation(f.result))) await confirmSubmit(tabId, null);
+  // Words the pressed page already had (help text, an FAQ), and other
+  // sites' frames, never count: a Submit that failed validation is not an
+  // application (submitted.js frameConfirms).
+  const { attempt } = (await pendingSubmits())[tabId] || {};
+  const seen = (frames || []).map((f) => f && f.result && { ...f.result, frameId: f.frameId });
+  if (seen.some((f) => __jfh.submitted.frameConfirms(f, attempt))) await confirmSubmit(tabId, null);
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
@@ -764,6 +774,8 @@ const queue = jfhQueue.create({
   // Up Next's pick for a job (sent_resume): the resume its tab's fill
   // attaches and its AI answers read.
   chooseResume,
+  // A hiring system's form (Workday, Greenhouse and the like) a queue tab may reach and fill.
+  hiringHost: (host) => isHiringHost(host),
   tabs: chrome.tabs,
   windows: chrome.windows,
   store: {
@@ -924,6 +936,11 @@ const HIRING_HOSTS = [
   "successfactors.eu", "bamboohr.com", "recruitee.com", "breezy.hr", "jazzhr.com", "applytojob.com",
 ];
 
+function isHiringHost(host) {
+  const name = String(host || "").toLowerCase();
+  return HIRING_HOSTS.some((h) => name === h || name.endsWith(`.${h}`));
+}
+
 /**
  * Whether a content script's frame may ask for the user's data. The top page
  * may; a frame inside it only when it is the same site as the tab or a known
@@ -943,8 +960,7 @@ function frameAllowed(sender) {
   } catch {
     // no readable top address: fall through to the hiring systems
   }
-  const host = frame.hostname.toLowerCase();
-  return frame.protocol === "https:" && HIRING_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  return frame.protocol === "https:" && isHiringHost(frame.hostname);
 }
 
 async function handle(message, sender) {
@@ -1021,7 +1037,7 @@ async function handle(message, sender) {
       return fromWebApp(message.message, sender);
     case "queueFill":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
-      return queue.filled(sender.tab.id, countsOf(message));
+      return queue.filled(sender.tab.id, countsOf(message), Number.isInteger(sender.frameId) ? sender.frameId : 0);
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":
@@ -1125,7 +1141,12 @@ async function handle(message, sender) {
     }
     case "submitAttempt": {
       const job = submittedJob(message, sender);
-      await notePending(sender.tab.id, job, message.answers, message.attached);
+      const attempt = {
+        url: String(sender.url || ""),
+        count: Number.isInteger(message.said) && message.said >= 0 ? message.said : 0,
+        top: String(sender.tab.url || ""),
+      };
+      await notePending(sender.tab.id, job, message.answers, message.attached, attempt);
       // A form in a frame can move on without the tab loading again.
       for (const ms of [5000, 15000]) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
       return true;

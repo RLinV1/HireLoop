@@ -334,3 +334,83 @@ test("a tab that fails while run/open is still opening others stays failed", asy
   assert.deepEqual(status.jobs.map((t) => t.state), ["failed", "failed", "failed"]);
   assert.equal(w.calls.filter((c) => c.path.endsWith("/finish")).length, 3, "each failed once");
 });
+
+// --- A tab's state from every frame, the sites a queue tab fills, and sign-out ---
+
+test("a tab's state comes from every frame's fill: the careers page's ready doesn't hide its form frame's gaps", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  // The hiring system's form in a frame left two fields empty, then the top page reported its own small form.
+  assert.equal(await w.q.filled(tab, { total: 8, needs: 2, questions: 0 }, 5), "needs_you");
+  assert.equal(await w.q.filled(tab, { total: 2, needs: 0, questions: 0 }, 0), "needs_you");
+  // The frame's form filled again with nothing left: now the tab is ready.
+  assert.equal(await w.q.filled(tab, { total: 8, needs: 0, questions: 0 }, 5), "ready");
+  // An account form in any frame is the applicant's to send.
+  assert.equal(await w.q.filled(tab, { total: 3, needs: 0, questions: 0, account: true }, 9), "needs_you");
+});
+
+test("a new page in the tab starts the frames' reports afresh", async () => {
+  const w = world({ queued: 1, status: "complete" });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 8, needs: 2, questions: 0 }, 5), "needs_you");
+  // The next step of the form, on the same site: the old frame's gaps are gone with its page.
+  w.tabs.get(tab).url = "https://boards.example.test/jobs/1/step-2";
+  await w.q.loaded(tab);
+  assert.equal(await w.q.filled(tab, { total: 6, needs: 0, questions: 0 }, 0), "ready");
+});
+
+test("a queue tab fills the form's site, a hiring system and the page it lands on, and nowhere else", async () => {
+  const injected = [];
+  const w = world({ queued: 1, inject: async (id) => injected.push(w.tabs.get(id).url) });
+  w.deps.hiringHost = (host) => host === "myworkdayjobs.com" || host.endsWith(".myworkdayjobs.com");
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const visit = async (url) => {
+    w.tabs.get(tab).url = url;
+    await w.q.loaded(tab);
+  };
+  // The posting's address sent the tab to the company's careers page first.
+  await visit("https://careers.acme.test/jobs/1");
+  await visit("https://jobs.acme.test/apply/1"); // Another page of the same company.
+  await visit("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/1/apply"); // Its hiring system.
+  await visit("https://boards.example.test/jobs/1"); // The form's own site.
+  // The applicant followed a link elsewhere: nothing of theirs fills it.
+  await visit("https://news.other.test/article");
+  await visit("https://mail.example.org/inbox");
+  assert.deepEqual(injected, [
+    "https://careers.acme.test/jobs/1",
+    "https://jobs.acme.test/apply/1",
+    "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/1/apply",
+    "https://boards.example.test/jobs/1",
+  ]);
+  // Back on the form, it fills again.
+  await visit("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/1/apply/step-2");
+  assert.equal(injected.length, 5);
+});
+
+test("signing out takes the queue's tabs and closed jobs away with the session", async () => {
+  const seen = [];
+  const cleared = [];
+  const send = worker(serverFake(seen), { chromeExtra: { action: { setBadgeText: async ({ tabId, text }) => cleared.push({ tabId, text }) } } });
+  send.store.session.queueTabs = { 41: { jobId: job(1), url: "https://boards.example.test/jobs/1", state: "needs_you" } };
+  send.store.session.queueClosed = [job(2)];
+  const r = await send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html", { tab: undefined });
+  assert.equal(r.ok, true);
+  assert.equal("queueTabs" in send.store.session, false);
+  assert.equal("queueClosed" in send.store.session, false);
+  assert.deepEqual(cleared, [{ tabId: 41, text: "" }], "the tab's Ready or Needs you mark comes off");
+});
+
+test("the worker passes each frame's id with its fill report", async () => {
+  const seen = [];
+  const send = worker(serverFake(seen));
+  send.store.session.queueTabs = { 7: { jobId: job(1), url: "https://jobs.example.test/apply", state: "filling" } };
+  const frameUrl = "https://boards.greenhouse.io/acme/jobs/1";
+  const top = "https://jobs.example.test/apply";
+  await send({ type: "queueFill", counts: { total: 8, needs: 2, questions: 0 } }, 7, frameUrl, { frameId: 3, tab: { id: 7, url: top } });
+  await send({ type: "queueFill", counts: { total: 2, needs: 0, questions: 0 } }, 7, top, { frameId: 0, tab: { id: 7, url: top } });
+  assert.equal(send.store.session.queueTabs[7].state, "needs_you", "the top page's small form doesn't hide the frame's gaps");
+  assert.deepEqual(Object.keys(send.store.session.queueTabs[7].frames).sort(), ["0", "3"]);
+});

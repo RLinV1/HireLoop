@@ -32,8 +32,36 @@
   ];
 
   function said(text) {
+    return saidCount(text) > 0;
+  }
+
+  /** How many times the page's words say the application went in. */
+  function saidCount(text) {
     const t = String(text || "").replace(/\s+/g, " ");
-    return PHRASES.some((re) => re.test(t));
+    let n = 0;
+    for (const re of PHRASES) n += (t.match(new RegExp(re.source, "gi")) || []).length;
+    return n;
+  }
+
+  function hostOf(url) {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return "";
+    }
+  }
+
+  /** Two addresses name the same page: the fragment doesn't count. */
+  function samePage(a, b) {
+    try {
+      const x = new URL(a);
+      const y = new URL(b);
+      x.hash = "";
+      y.hash = "";
+      return x.href === y.href;
+    } catch {
+      return false;
+    }
   }
 
   function confirmedUrl(url) {
@@ -48,13 +76,37 @@
   /**
    * Whether a page reached after the applicant's submit says the
    * application went in: its address, or its words. `before` is the page's
-   * text when they pressed Submit (in the same page); words it already had
-   * then count for nothing.
+   * text when they pressed Submit (in the same page); only words it didn't
+   * already have then count, so help text such as "once you've
+   * successfully submitted" never reads as a confirmation.
    */
   function isConfirmation({ url, text, before }) {
     if (url && confirmedUrl(url)) return true;
-    if (!said(text)) return false;
-    return before == null || !said(before);
+    const now = saidCount(text);
+    if (!now) return false;
+    return before == null || now > saidCount(before);
+  }
+
+  /**
+   * The service worker's check of one frame of the tab after the
+   * applicant's submit, when the content script that saw the press may be
+   * gone (a full-page submit). `frame` is {url, text, frameId}; `attempt` is
+   * what the press noted: {url, count, top} (the pressing frame's address,
+   * how often its words already said "submitted" then, and the tab's
+   * address). Words count only on the page that was pressed when it now
+   * says it more often than before, or on a page of the same site (or the
+   * tab itself) that the tab moved to since. Another site's frame (an ad, a
+   * widget) never counts by its words.
+   */
+  function frameConfirms(frame, attempt) {
+    if (!frame) return false;
+    if (frame.url && confirmedUrl(frame.url)) return true;
+    const now = saidCount(frame.text);
+    if (!now) return false;
+    if (!attempt || !attempt.url) return false;
+    if (samePage(frame.url, attempt.url)) return now > (Number(attempt.count) || 0);
+    if (frame.frameId === 0 && attempt.top && !samePage(frame.url, attempt.top)) return true;
+    return hostOf(frame.url) !== "" && hostOf(frame.url) === hostOf(attempt.url);
   }
 
   /**
@@ -98,7 +150,8 @@
    * Watches `doc` for the applicant's own submit: a trusted click on a
    * control `isSubmitControl` names, or a trusted form submit. Each one
    * calls `onAttempt()` and then watches the page (its words and address)
-   * for WATCH_MS; `onConfirmed()` is called once when it says the
+   * for WATCH_MS; `onAttempt` gets {count}: how often the page's words
+   * already said the application went in. `onConfirmed()` is called once when it says the
    * application went in. Answers a function that stops watching. `trusted`
  * is for tests: only a person's own click or submit counts.
    */
@@ -132,7 +185,7 @@
       if (done) return;
       if (!until || now() > until) before = textOf();
       until = now() + WATCH_MS;
-      onAttempt();
+      onAttempt({ count: saidCount(before) });
       if (!observer && win.MutationObserver) {
         observer = new win.MutationObserver(check);
         observer.observe(doc.documentElement, { childList: true, subtree: true, characterData: true });
@@ -158,5 +211,5 @@
     };
   }
 
-  return { isConfirmation, confirmedUrl, said, postingUrl, trackedJob, watch, WATCH_MS };
+  return { isConfirmation, frameConfirms, confirmedUrl, said, saidCount, postingUrl, trackedJob, watch, WATCH_MS };
 });
