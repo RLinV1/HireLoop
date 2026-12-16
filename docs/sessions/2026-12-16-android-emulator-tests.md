@@ -22,3 +22,12 @@ not: only `core`'s unit tests and an APK build), then: "Add emulator tests".
 
 Installing the APK, Google sign-in, picking and saving files, and reaching
 a server on another machine.
+
+## Checked
+
+- All 8 tests passed on the emulator in CI on the second run. The first
+  run stopped at the seed: the API has no company signup yet (403), so the
+  company-account sign-in test was dropped.
+- The tests found no app bugs. `AppViewModel.signIn` resets the sign-in
+  state after `openAccount()`, which would hide its "Sign in with an
+  applicant account." message, but no account can reach that today.

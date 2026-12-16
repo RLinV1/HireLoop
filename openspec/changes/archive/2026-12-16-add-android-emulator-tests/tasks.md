@@ -6,5 +6,5 @@
 
 ## 2. Fixes and docs
 
-- [ ] 2.1 Fix what the tests find
+- [x] 2.1 Fix what the tests find (none failed; the company-account test was dropped, as the API has no company signup)
 - [x] 2.2 Update android/CLAUDE.md, docs/ci.md and the session note

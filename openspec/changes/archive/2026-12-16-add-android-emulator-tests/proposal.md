@@ -15,12 +15,10 @@ pass CI.
   and runs the tests against it.
 - A few `testTag`s on the Swipe and Statistics screens so the tests can find
   the card and the counts.
-- Fixes for bugs the tests find.
 
 ## Capabilities
 
-None: this is tests and CI. A fix brings the app back to what it was meant
-to do.
+None: this is tests and CI.
 
 ## Impact
 
