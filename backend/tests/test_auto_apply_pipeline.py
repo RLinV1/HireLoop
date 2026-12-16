@@ -512,3 +512,47 @@ def test_prepare_resume_sends_the_students_own_pick_before_the_rules(monkeypatch
     ((args, kwargs),) = calls
     assert args[1:] == (APPLICANT, own) and kwargs == {"job_posting_id": JOB}
     assert resume.uploaded_resume_id == own
+
+
+# --- pass_job / unpass_job (the Android app's left swipe) ---
+
+def test_pass_job_skips_and_commits(monkeypatch):
+    monkeypatch.setattr(pipeline, "pass_application", AsyncMock(return_value=True))
+    db = FakeDB()
+    assert asyncio.run(pipeline.pass_job(db, APPLICANT, JOB)) == application_stage.skipped
+    db.commit.assert_awaited_once()
+
+
+def test_pass_job_keeps_a_later_stage(monkeypatch):
+    monkeypatch.setattr(pipeline, "pass_application", AsyncMock(return_value=False))
+    fake_stage(monkeypatch, application_stage.queued)
+    db = FakeDB()
+    assert asyncio.run(pipeline.pass_job(db, APPLICANT, JOB)) == application_stage.queued
+    db.commit.assert_not_awaited()
+
+
+def test_pass_job_on_a_closed_posting_is_not_found(monkeypatch):
+    monkeypatch.setattr(pipeline, "pass_application", AsyncMock(return_value=False))
+    fake_stage(monkeypatch, None)
+    with pytest.raises(pipeline.NotFound):
+        asyncio.run(pipeline.pass_job(FakeDB(), APPLICANT, JOB))
+
+
+def test_unpass_job_removes_a_skipped_one_and_commits(monkeypatch):
+    monkeypatch.setattr(pipeline, "remove_skipped", AsyncMock(return_value=True))
+    db = FakeDB()
+    asyncio.run(pipeline.unpass_job(db, APPLICANT, JOB))
+    db.commit.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("stage", "error"),
+    [(None, pipeline.NotFound), (application_stage.queued, pipeline.WrongStage), (application_stage.applied, pipeline.WrongStage)],
+)
+def test_unpass_job_leaves_anything_not_skipped(monkeypatch, stage, error):
+    monkeypatch.setattr(pipeline, "remove_skipped", AsyncMock(return_value=False))
+    fake_stage(monkeypatch, stage)
+    db = FakeDB()
+    with pytest.raises(error):
+        asyncio.run(pipeline.unpass_job(db, APPLICANT, JOB))
+    db.commit.assert_not_awaited()
