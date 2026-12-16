@@ -394,8 +394,9 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **Cross-platform scripts.** The team works on macOS, Linux and Windows.
   Every npm script is a single binary call (use `--prefix` to reach other
   folders). A script that needs more steps becomes a Node script under
-  `scripts/`. No `rm -rf`, `&&`, `$(...)` or `cd` in `package.json`. Build
-  paths with `node:path`. Line endings are LF (`.gitattributes`).
+  `scripts/`. No `rm -rf`, `&&`, `$(...)` or `cd` in `package.json`. Quote
+  a pattern with `\"`, never `'`: Windows keeps single quotes, so `npm test`
+  matched no files there and still passed. Build paths with `node:path`. Line endings are LF (`.gitattributes`).
 - **`src/react-canary.d.ts`** types the React canary APIs the app uses
   (`ViewTransition`). Keep it when upgrading React.
 - **Prettier** runs from `frontend/` and skips the markdown docs.
