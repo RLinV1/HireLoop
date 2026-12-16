@@ -2,6 +2,7 @@ import "server-only";
 
 import { apiDelete, apiGet } from "@/lib/api";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
+import { pathSegment } from "@/lib/path-segment";
 import { getApplicantSession } from "@/lib/session";
 
 /**
@@ -19,7 +20,7 @@ export type Result<T> = { data: T | null; error: string | null; status: number |
 export const OFFLINE = "Could not reach the server.";
 
 /** Ids are encoded: any browser script can call an action with any argument. */
-export const encodeId = (value: string) => encodeURIComponent(value);
+export const encodeId = pathSegment;
 
 /** `path` is under `/applicants/{id}` ("/bank/entries"). No `init` is a GET;
  *  a 204 is `data: null`. `read` turns a body into data (JSON by default). */

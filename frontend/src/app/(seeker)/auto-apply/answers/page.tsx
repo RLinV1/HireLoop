@@ -19,6 +19,7 @@ import { isNew, newestSaved, SEEN_COOKIE, seenAt } from "./new-answers";
 import { getAnsweredQuestions, getWrittenQuestions } from "./questions";
 import { RemovableAnswer } from "./remove-answer";
 import { SeenNow } from "./seen-now";
+import { externalHref } from "@/lib/path-segment";
 
 export const metadata: Metadata = {
   title: "Written Answers",
@@ -186,13 +187,17 @@ export default async function WrittenAnswersPage() {
                       {question.named_fact && (
                         <dd className="text-note text-ink-meta">
                           Named fact:{" "}
-                          <TextLink
-                            href={question.named_fact.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {question.named_fact.fact}
-                          </TextLink>
+                          {externalHref(question.named_fact.url) ? (
+                            <TextLink
+                              href={externalHref(question.named_fact.url) ?? ""}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {question.named_fact.fact}
+                            </TextLink>
+                          ) : (
+                            question.named_fact.fact
+                          )}
                         </dd>
                       )}
                     </RemovableAnswer>

@@ -18,6 +18,7 @@ import { cn } from "@/lib/cn";
 import { REMOVE_FROM_QUEUE, useAutoApply } from "../auto-apply/auto-apply-button";
 import type { ApplicationStage } from "../auto-apply/actions";
 import { ApplyDialog } from "./apply-button";
+import { externalHref } from "@/lib/path-segment";
 
 /**
  * One Apply for a job Auto Apply can fill (2026-11-09, after Simplify's):
@@ -164,7 +165,13 @@ export function ApplySplitButton({
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
-              render={<a href={applyUrl} target="_blank" rel="noopener noreferrer" />}
+              render={
+                <a
+                  href={externalHref(applyUrl) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
               onClick={() => {
                 if (canMarkApplied && !applied) setAsking(true);
               }}

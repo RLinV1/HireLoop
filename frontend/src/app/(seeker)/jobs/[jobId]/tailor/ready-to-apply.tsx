@@ -22,6 +22,7 @@ import type { ApplicationStage } from "../../../auto-apply/actions";
 import { AutoApplyButton } from "../../../auto-apply/auto-apply-button";
 import { DidYouApply } from "../../apply-button";
 import type { JobListing } from "../../listings";
+import { externalHref } from "@/lib/path-segment";
 
 /** What the review knows about applying to its job, read with the page. */
 export type ApplyState = {
@@ -177,7 +178,7 @@ export function TailorFinish({
                   <Step number={2}>
                     <a
                       ref={openRef}
-                      href={job.apply_url}
+                      href={externalHref(job.apply_url) ?? undefined}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={buttonClasses({
