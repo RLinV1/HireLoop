@@ -7,12 +7,12 @@ not: only `core`'s unit tests and an APK build), then: "Add emulator tests".
 
 - `android/app/src/androidTest/`: Compose UI tests that drive the real app
   on an Android 14 emulator against a real HireLoop stack. Sign-in (wrong
-  password, a company account, the session across a relaunch, Sign out),
+  password, the session across a relaunch, Sign out),
   swiping right and left and Undo, the queue and skip buttons, Past 3
   Days, the Statistics tab's counts before and after a swipe, and the
   HireLoop tab signing in to the website.
 - `android/e2e/seed.py`: imports a small feed of Greenhouse postings and
-  signs up throwaway accounts made in the job; the password never leaves
+  signs up a throwaway applicant made in the job; the password never leaves
   the run.
 - `.github/workflows/android-emulator.yml`: the stack (no `jobs` service),
   the seed, and the tests on `reactivecircus/android-emulator-runner`.

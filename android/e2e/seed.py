@@ -11,7 +11,8 @@ postings are the ones written here.
    importer (app.scripts.import_jobs), through `docker compose run`.
 2. Signs up a throwaway applicant (random email and password, made here)
    with an experience bank the seeded postings match well above Auto
-   Apply's cut-off (pipeline.MIN_MATCH), and a throwaway company account.
+   Apply's cut-off (pipeline.MIN_MATCH). The API has no company signup
+   yet, so there is no company account to sign in with.
 3. Gives the applicant a history for the Statistics tab: one application
    applied, one interviewing, one rejected.
 4. Checks the matches are exactly the postings the tests expect, then
@@ -170,21 +171,13 @@ def main() -> int:
         api.call("POST", f"/applicants/{applicant}/applications", {"job_id": job})
         api.call("PUT", f"/applicants/{applicant}/applications/{job}/stage", {"stage": stage})
 
-    company_email = f"android-e2e-company-{run}@example.com"
-    api.token = None
-    api.call("POST", "/auth/signup", {
-        "name": "Casey Recruiter", "email": company_email, "password": password, "accountType": "company",
-        "company": {"name": f"E2E Hiring {run}", "contactEmail": company_email, "sizeRange": "1_50"},
-    }, expect=201)
-
     print(f"Seeded {len(by_company)} matches for {email}; history: {', '.join(HISTORY)}.")
     if args.env_file:
-        with open(args.env_file, "a", encoding="utf-8") as f:
-            f.write(f"HIRELOOP_E2E_EMAIL={email}\n")
-            f.write(f"HIRELOOP_E2E_COMPANY_EMAIL={company_email}\n")
-            f.write(f"HIRELOOP_E2E_PASSWORD={password}\n")
         if os.environ.get("GITHUB_ACTIONS") == "true":
             print(f"::add-mask::{password}")
+        with open(args.env_file, "a", encoding="utf-8") as f:
+            f.write(f"HIRELOOP_E2E_EMAIL={email}\n")
+            f.write(f"HIRELOOP_E2E_PASSWORD={password}\n")
     return 0
 
 

@@ -31,7 +31,6 @@ object E2e {
     /** The API as the emulator reaches it: http://10.0.2.2:8000 in CI. */
     val apiUrl: String get() = args.getString("apiUrl").orEmpty()
     val email: String get() = args.getString("email").orEmpty()
-    val companyEmail: String get() = args.getString("companyEmail").orEmpty()
     val password: String get() = args.getString("password").orEmpty()
 
     /** The website the HireLoop tab should open: the API's host with the website's port. */

@@ -90,7 +90,7 @@ jobs:
           working-directory: android
           # 10.0.2.2 is the runner itself, where the stack publishes the API
           # (8000) and the website (3000) on 127.0.0.1.
-          script: ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://10.0.2.2:8000 -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:3000 -Pandroid.testInstrumentationRunnerArguments.email="$HIRELOOP_E2E_EMAIL" -Pandroid.testInstrumentationRunnerArguments.companyEmail="$HIRELOOP_E2E_COMPANY_EMAIL" -Pandroid.testInstrumentationRunnerArguments.password="$HIRELOOP_E2E_PASSWORD" || (adb logcat -d > logcat.txt; exit 1)
+          script: ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://10.0.2.2:8000 -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:3000 -Pandroid.testInstrumentationRunnerArguments.email="$HIRELOOP_E2E_EMAIL" -Pandroid.testInstrumentationRunnerArguments.password="$HIRELOOP_E2E_PASSWORD" || (adb logcat -d > logcat.txt; exit 1)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

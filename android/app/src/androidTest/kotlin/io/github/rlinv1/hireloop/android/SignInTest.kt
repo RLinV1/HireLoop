@@ -18,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Sign-in against the test server: a wrong password, a company account, a session kept across launches, Sign out. */
+/** Sign-in against the test server: a wrong password, a session kept across launches, Sign out. */
 @RunWith(AndroidJUnit4::class)
 class SignInTest {
     @get:Rule
@@ -42,17 +42,6 @@ class SignInTest {
         E2e.launch().use {
             compose.submitSignIn(password = "Wrong-password-1")
             compose.waitFor("the server's reason: $reason") { compose.exists(hasText(reason)) }
-            assertFalse(compose.exists(tab("Swipe")))
-        }
-    }
-
-    @Test
-    fun companyAccountIsToldToUseAnApplicantAccount() {
-        E2e.launch().use {
-            compose.submitSignIn(email = E2e.companyEmail)
-            compose.waitFor("the applicant-account message") {
-                compose.exists(hasText("Sign in with an applicant account."))
-            }
             assertFalse(compose.exists(tab("Swipe")))
         }
     }
