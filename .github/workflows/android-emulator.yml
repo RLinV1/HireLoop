@@ -1,0 +1,112 @@
+name: Android app on an emulator
+
+# The Android app's instrumented tests (android/app/src/androidTest) on an
+# Android emulator, against a real HireLoop stack started in the same job:
+# sign-in, swiping right and left with Undo, Date Posted, the Statistics tab
+# and the HireLoop tab's website. android/e2e/seed.py fills the stack with a
+# few job postings and throwaway accounts made in the job; nothing here
+# reaches a real server or uses a secret. android/CLAUDE.md, "Emulator tests".
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-emulator.yml"
+      # The routes and pages the app uses, and the stack it runs against.
+      - "backend/app/routers/auth.py"
+      - "backend/app/routers/autofill.py"
+      - "backend/app/routers/auto_apply.py"
+      - "backend/app/auto_apply/**"
+      - "selfhost/docker-compose.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-emulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: Android emulator tests (against the Compose stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSE: docker compose -f selfhost/docker-compose.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The runner image ships JDK 17 and the Android SDK; AGP 8.10 runs on 17.
+      - name: Use JDK 17
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Write selfhost/.env
+        run: sh selfhost/supabase/generate-keys.sh
+      - name: Build the api and web images
+        run: $COMPOSE build api web
+      - name: Start the stack
+        # AUTH_AUTOCONFIRM: the test accounts sign in at once. No `jobs`
+        # service, so the only job postings are the seeded ones, and no
+        # Ollama (nothing asks it). No logo reads: the seeded companies
+        # are made up.
+        env:
+          AUTH_AUTOCONFIRM: "true"
+          COMPANY_LOGOS: "0"
+        run: $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0 --scale jobs=0
+      - name: Seed job postings and throwaway accounts
+        run: python3 android/e2e/seed.py --api http://127.0.0.1:8000 --env-file "$GITHUB_ENV"
+
+      - name: Build the app and its tests
+        working-directory: android
+        run: ./gradlew --no-daemon --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Emulator tests
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          working-directory: android
+          # 10.0.2.2 is the runner itself, where the stack publishes the API
+          # (8000) and the website (3000) on 127.0.0.1.
+          script: ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://10.0.2.2:8000 -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:3000 -Pandroid.testInstrumentationRunnerArguments.email="$HIRELOOP_E2E_EMAIL" -Pandroid.testInstrumentationRunnerArguments.companyEmail="$HIRELOOP_E2E_COMPANY_EMAIL" -Pandroid.testInstrumentationRunnerArguments.password="$HIRELOOP_E2E_PASSWORD" || (adb logcat -d > logcat.txt; exit 1)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: android-emulator-test-report
+          path: |
+            android/app/build/reports/androidTests/connected/
+            android/app/build/outputs/androidTest-results/connected/
+            android/logcat.txt
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Stack logs
+        if: failure()
+        run: |
+          $COMPOSE ps -a
+          $COMPOSE logs --no-color --tail 200 api web
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v

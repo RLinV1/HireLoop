@@ -31,6 +31,35 @@ Google's Maven repository (`dl.google.com`), which some sandboxes block.
 CI (`.github/workflows/android.yml`) runs both and keeps the debug APK as
 the run's artifact.
 
+## Emulator tests
+
+`app/src/androidTest/` drives the real app on an Android emulator against a
+real HireLoop stack: sign-in (wrong password, a company account, a session
+that survives a relaunch, Sign out), swiping right and left and Undo, the
+buttons, Date Posted, the Statistics tab, and the HireLoop tab signing in to
+the website. `.github/workflows/android-emulator.yml` runs them:
+
+1. starts the Compose stack with no `jobs` service, so the only postings are
+   the seeded ones, and `AUTH_AUTOCONFIRM=true`;
+2. `e2e/seed.py` imports a small feed (Greenhouse postings 1, 9, 20 days
+   old), signs up a throwaway applicant whose bank matches them, gives it
+   three applications (applied, interviewing, rejected), signs up a
+   throwaway company account, and writes the emails and password to
+   `$GITHUB_ENV` (masked);
+3. runs `:app:connectedDebugAndroidTest` with those as instrumentation
+   arguments: `apiUrl` (`http://10.0.2.2:8000`, the runner from inside the
+   emulator), `webUrl`, `email`, `companyEmail`, `password`.
+
+To run them yourself: start the stack the same way, run
+`python3 android/e2e/seed.py` (it prints the accounts), start an emulator,
+and pass the same `-Pandroid.testInstrumentationRunnerArguments.*`. Without
+`apiUrl` every test is skipped.
+
+The tests read the server's answers with `core`'s `HireLoopApi` to check
+what a swipe did, and put the deck back after each test. A node they need
+to find by something other than its text has a `testTag` (`swipe-card`,
+`tile:<label>`, `stage:<label>`); keep those when the screens change.
+
 ## Rules
 
 - **The API is the source of truth.** The app reads
@@ -95,4 +124,6 @@ the run's artifact.
 - Files the website saves are written by MediaStore on Android 10 and up,
   and to the app's own Downloads folder on 8 and 9.
 - No release signing or store listing; CI builds a debug APK only.
-- `app/` has no instrumented or UI tests.
+- The emulator tests can't cover Google sign-in, picking or saving files,
+  installing the APK on a phone, or a server on another machine; those
+  still need a real phone.

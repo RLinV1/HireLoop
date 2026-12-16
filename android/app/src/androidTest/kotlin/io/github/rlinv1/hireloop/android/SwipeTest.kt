@@ -1,0 +1,138 @@
+package io.github.rlinv1.hireloop.android
+
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.rlinv1.hireloop.core.Stages
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The Swipe tab against the test server: the best match first, a right and
+ * a left swipe (dragged and pressed) reaching the server, Undo taking each
+ * back, and Date Posted narrowing the deck.
+ */
+@RunWith(AndroidJUnit4::class)
+class SwipeTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val server get() = E2e.server
+
+    @Before
+    fun setUp() {
+        E2e.assumeServer()
+        E2e.clearApp()
+        server.resetSwipes()
+    }
+
+    @After
+    fun tearDown() {
+        if (E2e.apiUrl.isNotBlank()) server.resetSwipes()
+    }
+
+    private fun openSwipeTab() {
+        compose.signIn()
+        compose.onNode(tab("Swipe")).performClick()
+        compose.waitFor("the first card") { compose.exists(topCardIs(server.topMatch())) }
+    }
+
+    private fun waitForStage(company: String, stage: String?) =
+        compose.waitFor("$company's application to be ${stage ?: "gone"}") { server.stageOf(company) == stage }
+
+    @Test
+    fun dragRightQueuesTheJobAndUndoTakesItBack() {
+        E2e.launch().use {
+            openSwipeTab()
+            val first = server.topMatch()
+            val second = server.matchCompanies()[1]
+            compose.onNodeWithTag("swipe-card").performTouchInput { swipeRight() }
+            waitForStage(first, Stages.QUEUED)
+            compose.waitFor("the next card") { compose.exists(topCardIs(second)) }
+            compose.waitFor("the queued count") { compose.exists(hasText("1 queued")) }
+
+            compose.waitFor("Undo to be ready") { compose.exists(hasText("Undo") and isEnabled()) }
+            compose.onNodeWithText("Undo").performClick()
+            waitForStage(first, null)
+            compose.waitFor("$first back on top") { compose.exists(topCardIs(first)) }
+        }
+    }
+
+    @Test
+    fun dragLeftSkipsTheJobAndUndoTakesItBack() {
+        E2e.launch().use {
+            openSwipeTab()
+            val first = server.topMatch()
+            compose.onNodeWithTag("swipe-card").performTouchInput { swipeLeft() }
+            waitForStage(first, Stages.SKIPPED)
+            compose.waitFor("$first off the deck") { !compose.exists(topCardIs(first)) }
+            assertTrue("A skipped job left the matches", first !in server.matchCompanies())
+
+            compose.waitFor("Undo to be ready") { compose.exists(hasText("Undo") and isEnabled()) }
+            compose.onNodeWithText("Undo").performClick()
+            waitForStage(first, null)
+            compose.waitFor("$first back on top") { compose.exists(topCardIs(first)) }
+        }
+    }
+
+    @Test
+    fun buttonsQueueAndSkip() {
+        E2e.launch().use {
+            openSwipeTab()
+            val (first, second) = server.matchCompanies().take(2)
+            compose.onNode(hasContentDescription("Add to the auto-apply queue") and isEnabled()).performClick()
+            waitForStage(first, Stages.QUEUED)
+            compose.waitFor("$second on top") { compose.exists(topCardIs(second)) }
+
+            compose.waitFor("the buttons to come back") { compose.exists(hasContentDescription("Skip this job") and isEnabled()) }
+            compose.onNode(hasContentDescription("Skip this job")).performClick()
+            waitForStage(second, Stages.SKIPPED)
+            compose.waitFor("$second off the deck") { !compose.exists(topCardIs(second)) }
+        }
+    }
+
+    @Test
+    fun pastThreeDaysDealsOnlyTheNewestPostingsThenSaysTheDeckIsDone() {
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithText("Past 3 Days").performClick()
+            val recent = server.matchCompanies(postedWithin = 3)
+            assertEquals("The seeded postings from the last 3 days", Seed.FRESH.toSet(), recent.toSet())
+            compose.waitFor("the Past 3 Days deck") { compose.exists(topCardIs(recent.first())) }
+
+            val seen = mutableListOf<String>()
+            while (!compose.exists(hasText("You've seen every match for now."))) {
+                val top = recent.firstOrNull { compose.exists(topCardIs(it)) }
+                    ?: throw AssertionError("The top card is none of $recent (seen so far: $seen)")
+                seen += top
+                compose.waitFor("the skip button") { compose.exists(hasContentDescription("Skip this job") and isEnabled()) }
+                compose.onNode(hasContentDescription("Skip this job")).performClick()
+                waitForStage(top, Stages.SKIPPED)
+                compose.waitFor("$top to leave, or the end of the deck") {
+                    !compose.exists(topCardIs(top)) || compose.exists(hasText("You've seen every match for now."))
+                }
+                assertTrue("Dealt more cards than Past 3 Days has: $seen", seen.size <= recent.size)
+            }
+            assertEquals("Every Past 3 Days posting, best first", recent, seen)
+        }
+    }
+}
+
+/** The companies android/e2e/seed.py posts. Keep both in step. */
+object Seed {
+    val FRESH = listOf("Acmeworks", "Brightwave", "Cobaltix", "Driftline", "Emberly", "Fernbrook")
+    val OLDER = listOf("Glacierio", "Harborlight")
+}
