@@ -1,15 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  animate,
-  cancelFrame,
-  frame,
-  useMotionValue,
-  useMotionValueEvent,
-  type FrameData,
-  type MotionValue,
-} from "motion/react";
+import { animate, useMotionValue, useMotionValueEvent, type MotionValue } from "motion/react";
 
 /**
  * The home page's scenes move on their own; the scroll only cues them. A
@@ -19,9 +11,7 @@ import {
  * itself, a scene stopped half way through a move whenever the reader
  * stopped scrolling (a paper ball hung in the air, the card sat between two
  * stops), which the team disliked. Scrolling back plays it back to the end
- * of the phase before. A phase that should keep moving while it rests (the
- * hiring systems' ring of coins, the postings in the pipe) runs its own
- * loop on `useLoopClock`.
+ * of the phase before.
  */
 
 /** Once the scroll reaches `at`, the scene plays to `to` on its timeline. */
@@ -63,24 +53,6 @@ export function useSceneTime(
   return time;
 }
 
-/**
- * The last cue the scroll has reached, as an index (-1 before the first):
- * for a scene that plays each phase with motion's own transitions instead
- * of a timeline (the phone bridge, bridge.tsx). Same rules as
- * `useSceneTime`: a cue holds until the scroll is `BACK` short of it.
- */
-export function useScrollCue(progress: MotionValue<number>, cues: readonly Cue[]): number {
-  const [cue, setCue] = React.useState(() => cueAt(progress.get(), cues, -1));
-  const current = React.useRef(cue);
-  useMotionValueEvent(progress, "change", (p) => {
-    const next = cueAt(p, cues, current.current);
-    if (next === current.current) return;
-    current.current = next;
-    setCue(next);
-  });
-  return cue;
-}
-
 /** The last cue the scroll has reached, holding the current one until the
  * scroll is `BACK` short of it. */
 function cueAt(p: number, cues: readonly Cue[], current: number) {
@@ -94,18 +66,4 @@ function cueAt(p: number, cues: readonly Cue[], current: number) {
 
 function timeOf(cue: number, cues: readonly Cue[]) {
   return cue < 0 ? 0 : cues[cue].to;
-}
-
-/** Seconds that pass only while `running`: a resting phase's loop, which
- * its caller stops off screen and in a hidden tab (`useLoopsHeld`). */
-export function useLoopClock(running: boolean): MotionValue<number> {
-  const clock = useMotionValue(0);
-  React.useEffect(() => {
-    if (!running) return;
-    // A long frame (a tab coming back) counts as one ordinary one.
-    const tick = ({ delta }: FrameData) => clock.set(clock.get() + Math.min(delta, 50) / 1000);
-    frame.update(tick, true);
-    return () => cancelFrame(tick);
-  }, [running, clock]);
-  return clock;
 }

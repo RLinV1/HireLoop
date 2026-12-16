@@ -20,8 +20,7 @@ import { useLoopsHeld, useMediaQuery } from "./hooks";
  * drafting grid, stopping at the four products in the pipeline's order:
  * the resume is tailored to the job, the job is scored, the extension fills
  * the form (and stops for you to press Submit), and the tracker logs it.
- * Then the next job starts a new lap. It replaced the city (hero-city.tsx,
- * unmounted, its file kept).
+ * Then the next job starts a new lap. It replaced the city hero.
  *
  * Light on purpose: one requestAnimationFrame loop that runs only while the
  * figure is on screen and the tab is visible, about 40 frames a second, no

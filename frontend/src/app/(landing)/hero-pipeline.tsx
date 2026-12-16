@@ -16,7 +16,7 @@ import { StudioBox, studioGround } from "./layout-parts";
 
 /**
  * The whole pipeline (KAN-923's hero, redrawn 2026-11-21; under That's why
- * HireLoop exists since 2026-11-23, why-exists.tsx): one application start
+ * HireLoop exists from 2026-11-23 until the Orbit revamp): one application start
  * to finish, as four cells of the page's own drafting grid. Each cell is a product, in the
  * order a search meets them, with its mark and name over one framed box
  * (`StudioBox`, on the product's own sky, as its section further down the
@@ -26,8 +26,7 @@ import { StudioBox, studioGround } from "./layout-parts";
  * the four read as one story.
  *
  * It plays as a wave (2026-12-08): a line in the product's colour fills
- * along each cell's top rule (the product rows' own fill line,
- * `.row-fill`) while its 1.2s scene plays, each cell starting 0.25s
+ * along each cell's top rule while its 1.2s scene plays, each cell starting 0.25s
  * after the one before, so all four payoffs are on screen within about
  * 2.5s; they hold, then clear and play again in the same wave. One cell
  * at a time, the last payoff came 14.5s in, after most readers had
@@ -112,7 +111,7 @@ export function HeroPipeline({ className }: { className?: string }) {
       </ul>
       {/* The grid's own lines, from lg up: a rule across the window at the
           cells' top, one down between each pair of cells to the frame's
-          foot (1.5rem below, `DraftLines`' gap in why-exists.tsx), and an ink
+          foot (1.5rem below), and an ink
           square at every crossing, as the frame's corners have. */}
       <span aria-hidden="true" className="pipe-lines">
         <span className="draft-h top-0" />

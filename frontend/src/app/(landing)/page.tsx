@@ -158,8 +158,7 @@ export default function LandingPage() {
           (closing-cta.tsx), on HireLoop's violet blend at half a box's
           strength, since its words sit straight on it (the user's catch,
           2026-11-23: at full strength the ink text was hard to look at). "You stay in control"
-          (control.tsx) stood here until the user archived it (2026-11-23):
-          its file and copy stay, unmounted. */}
+          stood here until the user archived it (2026-11-23). */}
       <div className="mt-8 sm:mt-12">
         <ClosingCta
           title={getStarted.title}

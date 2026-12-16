@@ -130,6 +130,9 @@ src/proxy.ts             Next 16's middleware (session refresh)
 
 - **Route groups.** `(landing)` and `(seeker)` share no layout. The seeker
   layout has a `@modal` slot.
+- **A landing section the page stops drawing is deleted**, with its copy
+  in `(landing)/data.ts` and its styles in `landing.css`, not kept
+  unmounted. Git history keeps the old sections (removed 2026-12-16).
 - **Pages render a `<div>`**, not `<main>`. The layout provides the landmark.
 - **A screen's fixture data lives in a sibling `data.ts`**, so a clone with
   no API still draws something.
