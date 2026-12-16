@@ -179,9 +179,14 @@ async function storeSession(s) {
 }
 
 async function clearSession() {
+  // Auto Apply's queue tabs were the signed-out person's: their marks come
+  // off, and the next person's queue starts empty.
+  const { queueTabs = {} } = await session.get("queueTabs");
+  for (const id of Object.keys(queueTabs)) badge(Number(id), "", "HireLoop");
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
+    "queueTabs", "queueClosed",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
@@ -764,6 +769,8 @@ const queue = jfhQueue.create({
   // Up Next's pick for a job (sent_resume): the resume its tab's fill
   // attaches and its AI answers read.
   chooseResume,
+  // A hiring system's form (Workday, Greenhouse and the like) a queue tab may reach and fill.
+  hiringHost: (host) => isHiringHost(host),
   tabs: chrome.tabs,
   windows: chrome.windows,
   store: {
@@ -924,6 +931,11 @@ const HIRING_HOSTS = [
   "successfactors.eu", "bamboohr.com", "recruitee.com", "breezy.hr", "jazzhr.com", "applytojob.com",
 ];
 
+function isHiringHost(host) {
+  const name = String(host || "").toLowerCase();
+  return HIRING_HOSTS.some((h) => name === h || name.endsWith(`.${h}`));
+}
+
 /**
  * Whether a content script's frame may ask for the user's data. The top page
  * may; a frame inside it only when it is the same site as the tab or a known
@@ -943,8 +955,7 @@ function frameAllowed(sender) {
   } catch {
     // no readable top address: fall through to the hiring systems
   }
-  const host = frame.hostname.toLowerCase();
-  return frame.protocol === "https:" && HIRING_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  return frame.protocol === "https:" && isHiringHost(frame.hostname);
 }
 
 async function handle(message, sender) {
@@ -1021,7 +1032,7 @@ async function handle(message, sender) {
       return fromWebApp(message.message, sender);
     case "queueFill":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
-      return queue.filled(sender.tab.id, countsOf(message));
+      return queue.filled(sender.tab.id, countsOf(message), Number.isInteger(sender.frameId) ? sender.frameId : 0);
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":
