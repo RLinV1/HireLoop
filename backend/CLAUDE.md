@@ -5,9 +5,10 @@ the repo root's `../CLAUDE.md`. Read the nearest `CLAUDE.md` before you edit
 a folder: `alembic/`, `app/routers/`, `app/models/`, `app/utils/`,
 `app/services/matching/` and `app/services/resume_render/` each have one.
 
-HireLoop is self-hosted only. The API runs on the user's own machine or in the
-Compose stack (`../selfhost/README.md`). Nothing in this folder talks to a
-server run by the project.
+Most people run HireLoop themselves: the API runs on their own machine or in
+the Compose stack (`../selfhost/README.md`). One shared live site runs the
+same stack with `HIRELOOP_HOSTED=true` (`../infra/*/host/`), which turns Local
+AI off. Nothing in this folder talks to a server run by the project.
 
 ## Where this folder sits
 
@@ -45,7 +46,7 @@ uv run ruff check .                             lint
 uv run alembic revision --autogenerate -m msg   write a migration
 uv run alembic heads                            must print exactly one head
 uv run alembic check                            fail if models lack a migration
-uv run python -m app.scripts.import_jobs        feed.json into job_postings (--dry-run rolls back)
+uv run python -m app.scripts.import_jobs        feed.json into job_postings (--dry-run rolls back; --allow-mass-close when it refuses to close many)
 uv run python -m app.scripts.scrape_worker      one scraper cycle (--dry-run, --full, --workers N)
 uv run python -m app.scripts.job_refresh       the stack's `jobs` service: a cycle plus local-Ollama keywords now, then every JOBS_REFRESH_HOURS (--once for one round)
 uv run python -m app.scripts.embed_banks        embed stale banks (--once); needs EMBEDDING_PROVIDER=ollama
@@ -65,8 +66,11 @@ filters.
 
 ## Settings
 
-`app/config.py` holds every setting as a field on `Settings`. The module
-docstring of each field says what breaks without it. Rules:
+`app/config.py` holds almost every setting as a field on `Settings`. The
+module docstring of each field says what breaks without it. A few switches
+are read from the environment where they are used (`OLLAMA_URL` in
+`services/local_models.py`, `COMPANY_LOGOS`, `JOBS_SNAPSHOT` and
+`JOBS_SNAPSHOT_URL`, the `jobs` service's `JOBS_*`). Rules:
 
 - **`.env` lives at the repo root.** `ENV_FILE` resolves it from `__file__`,
   not from the working directory, because uvicorn and alembic run from
@@ -86,6 +90,12 @@ docstring of each field says what breaks without it. Rules:
 - **The model:** `SCOUT_*` settings, read by `workit_scout` (below), and
   `OLLAMA_URL` (Ollama's own address for Settings > AI Models).
 - **AI limits:** `AI_*` settings (below).
+- **The live site:** `HIRELOOP_HOSTED` (off by default). On, the stack runs
+  no model of its own: Local AI is refused and a draft with no saved key
+  answers 409. Each user's own Anthropic or OpenAI key
+  (`services/ai_keys.py`, sealed under `SITE_ACCOUNTS_KEY`) works either way,
+  with `AI_KEY_ANTHROPIC_MODEL` and `AI_KEY_OPENAI_MODEL` picking the model
+  (`../docs/ai-models.md`).
 - **Admins:** `HIRELOOP_ADMINS` (the old name `WORKIT_ADMINS` still works), a comma-separated list of emails or account
   ids. Unset means nobody is an admin. There is no admin role in the
   database.
@@ -170,7 +180,10 @@ Layers, from the outside in. Keep them apart.
 - **A user reaches only the postings the Jobs page lists**
   (`services/postings.py`: `LISTED`, `listed`, `reachable`). A route that
   loads a posting by id alone skips this check; do not write one.
-  A job the user added by hand is never listed.
+  A job the user added by hand is never listed. The Jobs page also shows only
+  the last two weeks (`in_window()` in `app/queries/jobs/filters.py`,
+  `RECENT_DAYS` in `app/scraper/constants.py`); `LISTED` itself has no date
+  limit, so an older open job stays reachable by id.
 - **Identity fields load through `services/identity.py`.** A resume header
   prints them as display; they never become model input there.
 - **No identity data reaches a model.** Prompts get placeholders. Tests
@@ -313,7 +326,9 @@ what the account may do. It never hashes a password or signs a token. Read
   builds its own. A feature asks for a size: `get_llm` (default chain: Scout,
   intake), `get_reading_llm` (the default chain with resume reading's own
   model from Settings > AI Models: every upload's reading), `get_large_llm` (Tailor, the editor assistant),
-  `get_small_llm` (keyword extraction). Each is a FastAPI dependency, so a
+  `get_small_llm` (keyword extraction), and `get_search_llm`
+  (`SCOUT_ENDPOINTS_SEARCH` alone, a model that can search the web; `None`
+  when unset). Each is a FastAPI dependency, so a
   test swaps it. Each is built on first use, so the API starts with no model
   set up; a changed `.env` needs a restart.
 - **The model is any OpenAI-compatible endpoint:** `SCOUT_BASE_URL`,
@@ -356,7 +371,8 @@ what the account may do. It never hashes a password or signs a token. Read
 - **Never test what a prompt says.** Test behaviour: what a reply saves,
   counts or refuses. Tests that no identity data reaches the model stay.
 - **The browser extension drafts through `POST /autofill/draft`**, one use per
-  written question, with a prompt that forbids invented facts. Fence tags in
+  written question (a draft from the user's own API key is not counted), with
+  a prompt that forbids invented facts. Fence tags in
   untrusted page text are made inert; keep that. Prompts for the inherited
   `/apply-app` routes are in `app/apply_prompts/` (below).
 
@@ -366,7 +382,9 @@ The Jobs page feeds on job postings read from company job boards. The
 catalog of boards is `../scraper/boards.csv`.
 
 - **`app/scripts/scrape_worker.py` runs one cycle** over `app/scraper/`. Phase
-  1 reads each board's listing and publishes through `import_feed`. Phase 2
+  1 reads each board's listing, keeps the titles that `classify` accepts and
+  that `shortlist.recent` dates inside the two-week window, and publishes
+  through `import_feed`. Phase 2
   fetches description pages for postings that lack the current
   `description_version` (capped per cycle, retried up to 3 times). A
   description is enrichment; it never filters a posting out.
@@ -431,7 +449,8 @@ cleared each job's embedding.
 
 **The stack runs the cycle itself.** The Compose `jobs` service runs
 `app/scripts/job_refresh.py`: one round when the stack starts, then one every
-`JOBS_REFRESH_HOURS` (3 by default; `0` runs one round and stops). A round is
+`JOBS_REFRESH_HOURS` (3 by default; `0` runs one round, then idles until
+stopped). A round is
 one worker cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND`
 new postings from the local Ollama only (`JOBS_OLLAMA_URL`,
 `JOBS_OLLAMA_MODEL`). It never uses `SCOUT_*` and has no hosted fallback:
@@ -514,8 +533,9 @@ applications for them. The consent page is in the web app
 
 - **Claude is the user's, not ours.** The connector calls no model. A
   question that needs writing is answered by the user's Claude through the
-  connector, or by the user's paste on the Written Answers page, or by
-  Ollama or the configured endpoint through `/autofill/draft`.
+  connector, or by the user's paste on the Written Answers page, or through
+  `/autofill/draft` by the user's own API key first, then the stack's model
+  (Ollama or the configured endpoint) where the site runs one.
 - **`CONNECTOR_API_URL` and `CONNECTOR_WEB_URL`** must be addresses the user's
   Claude app can reach. `tests/conftest.py` pins both to the defaults so a
   `.env` on other ports does not break the tests.
@@ -628,7 +648,7 @@ without a decision, and do not delete them in passing:
   database:
 
   ```
-  docker run -d --name hireloop-test-db -e POSTGRES_PASSWORD=postgres -p 54330:5432 pgvector/pgvector:pg15
+  docker run -d --name hireloop-test-db -e POSTGRES_PASSWORD=postgres -p 54330:5432 pgvector/pgvector:pg17
   uv run pytest
   ```
 

@@ -18,7 +18,8 @@ Each part has its own toolchain. Nothing is installed at the repo root.
 
 | Part | Set up | Test |
 | --- | --- | --- |
-| `backend/` (and `scout/`) | `cd backend && uv sync` | `uv run pytest` (see below for the test database), `uv run ruff check .` |
+| `backend/` | `cd backend && uv sync` | `uv run pytest` (see below for the test database), `uv run ruff check .` |
+| `scout/` | installed by `backend/`'s `uv sync` | from `backend/`: `uv run pytest ../scout/tests`, `uv run ruff check ../scout` |
 | `frontend/` | `cd frontend && npm install` | `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check` |
 | `extension/` | `cd extension && npm install` | `npm test`, `npm run lint` |
 | `scraper/` | nothing: standard library only | `cd scraper && uvx pytest`, `uvx ruff check .` |
@@ -28,7 +29,7 @@ The backend's database tests skip without a local Postgres with pgvector. To
 run them, start one first:
 
 ```bash
-docker run -d --name hireloop-test-db -e POSTGRES_PASSWORD=postgres -p 54330:5432 pgvector/pgvector:pg15
+docker run -d --name hireloop-test-db -e POSTGRES_PASSWORD=postgres -p 54330:5432 pgvector/pgvector:pg17
 ```
 
 Resume PDF tests also need Tectonic: `cd backend && uv run python scripts/fetch_tectonic.py`.
@@ -56,8 +57,9 @@ To run the whole app, use the Docker Compose stack in the
 
 ## Ground rules
 
-- HireLoop is self-hosted only. A new outbound network call needs an off
-  switch and a line in `selfhost/NO-PHONE-HOME.md`.
+- HireLoop runs on each user's own server, and one shared live site runs
+  the same code (`HIRELOOP_HOSTED`). A new outbound network call needs an
+  off switch and a line in `selfhost/NO-PHONE-HOME.md`.
 - The extension never presses Submit or Create Account, and never touches a
   CAPTCHA (`extension/README.md`).
 - Only WorkIt's MIT-licensed code is in this repo. Don't copy in code from

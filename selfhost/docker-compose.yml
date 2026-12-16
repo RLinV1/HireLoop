@@ -346,7 +346,7 @@ services:
   # raw.githubusercontent.com for Simplify's and Jobright's public lists
   # (JOBS_LISTS=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only, never
   # from SCOUT_*: while Local AI is off (the default) or Ollama is down, the
-  # step is skipped. JOBS_REFRESH_HOURS=0 runs one round and stops;
+  # step is skipped. JOBS_REFRESH_HOURS=0 runs one round, then idles;
   # `docker compose ... stop jobs` stops refreshing.
   jobs:
     image: hireloop-api:${HIRELOOP_VERSION:-local}

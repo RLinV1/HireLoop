@@ -37,12 +37,12 @@ HireLoop is a free, open-source, self-hosted job search app. Run it on your own 
 
 WHAT IT DOES
 • Fills your name, contact details, links, work authorization, sponsorship and self-identification answers on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and company application pages.
-• Attaches your default resume.
+• Attaches the resume you pick for the job (a resume tailored for it, else your starred one).
 • Adds an "Autofill with HireLoop AI" button to each empty written question ("Why do you want to work here?"). One press drafts that answer from your saved experience into the box for you to read and edit. Nothing is drafted until you press, and you can hide the buttons.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
 • Tracks the job as In Progress when you fill its form, and as Applied when you submit the form yourself and the site confirms it. Your answers are saved to your own server only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers (you can turn this off).
-• Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, or use a local Ollama model.
+• Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
 • It never presses Submit, Next, Create Account or Sign In.
@@ -76,7 +76,8 @@ Fill job application forms with the user's own data from the user's self-hosted 
 | --- | --- |
 | `activeTab` | Gives the extension access to the job application tab only when the user clicks "Fill this page" or presses the shortcut, so it can read the form and fill it. It reads no page the user did not choose. |
 | `scripting` | Injects the extension's own packaged form-filling script into the active tab after the user clicks "Fill this page" or presses the shortcut, or into the tabs Auto Apply opens once the user allows it. Registers one packaged script on the user's own web app address for Auto Apply. No remote code is injected. |
-| `storage` | Saves the user's server address and email on this computer, and keeps the short-lived sign-in token in session storage. |
+| `sidePanel` | Shows the extension's interface (connect, fill, review, resume pick, ATS score) in Chrome's side panel beside the job application. |
+| `storage` | Saves the user's server address, email and settings (such as the AI answers switch) on this computer, and keeps the short-lived sign-in token, each tab's resume pick and Auto Apply's tab states in session storage. |
 | Host permission (optional, `http://*/*` and `https://*/*`) | HireLoop is self-hosted, so each user's server has a different address. The extension asks at run time for permission to reach the single address the user types. Only if the user turns on Auto Apply in the side panel does it also ask for `https://*/*`, so it can fill the job applications their own queue opens in tabs, and for their web app's address, where one small script lets the Auto Apply page start and follow those tabs. Users can remove both in Chrome's settings, and "Forget server" removes all of them. |
 
 **Remote code:** No, I am not using remote code. (All JavaScript ships in the

@@ -26,7 +26,9 @@ never signs a token.
   `<SUPABASE_PUBLIC_URL>/auth/v1/callback`, and each web origin's
   `/auth/callback` must be allowed in GoTrue's redirect list.
 - Browsers reach GoTrue and Storage through `SUPABASE_PUBLIC_URL`. The API
-  rewrites signed Storage links and OAuth redirects to that address.
+  rewrites signed Storage links to that address
+  (`backend/app/services/public_urls.py`), and the web app rewrites the
+  start of an OAuth sign-in (`frontend/src/lib/supabase/public-url.ts`).
 
 ## The public edge
 
@@ -213,7 +215,8 @@ The user approves on the web app's `/connect/claude` with their normal
 session. Signed out, the page sends them to `/login?next=...`. `next` is
 honoured for that page only.
 
-My Profile's Disconnect calls `DELETE /applicants/{id}/connector`. It deletes
+Disconnect, on the Claude row in Settings > Integrations, calls
+`DELETE /applicants/{id}/connector`. It deletes
 every access and refresh token given for the user, and any sign-in allowed but
 not traded, so the next `/mcp` call is a 401. Removing the connector in Claude
 alone leaves the tokens alive until they expire.

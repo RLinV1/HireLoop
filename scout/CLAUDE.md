@@ -8,7 +8,11 @@ and the panel is `frontend/src/components/scout/`.
 
 The same model seam serves every model feature in the API: Scout's chat,
 Tailor, the keyword step, resume reading, Intake and the editor assistant.
-They all call `workit_scout.llm.LLM`.
+They all call `workit_scout.llm.LLM`. One draft path goes around it: a
+written answer drafted with a user's own Anthropic key uses
+`backend/app/services/ai_keys.py`'s `ClaudeDrafter`, which calls Anthropic's
+SDK directly and runs `Identity.remove` on every message itself. A user's own
+OpenAI key goes through `LLM` as usual.
 
 ## Why it is a package of its own
 
@@ -17,8 +21,8 @@ So the brain can be read and reused apart from the API. The price is one rule:
 settings loader of its own beyond `SCOUT_*`, and no HTTP server. The API's
 router authenticates, checks the user's daily uses
 (`backend/app/services/usage.py`), then hands Scout a model, the user's
-identity fields and a conversation. `backend/CLAUDE.md` records this as the one
-exception to "nothing outside `backend/` is imported".
+identity fields and a conversation. `backend/CLAUDE.md` ("Where this folder
+sits") lists it as one of the two sibling packages the API installs.
 
 There is no venv here. The backend installs the package, so run everything
 from `backend/`:
@@ -48,7 +52,12 @@ machines. The import then fails with no error at install time.
 ## Which model, where
 
 The model is configuration, never code. `llm.py` talks to any
-**OpenAI-compatible** endpoint. A self-hoster picks one of two setups.
+**OpenAI-compatible** endpoint. A self-hoster picks one of two setups for
+the stack's own model (A or B below). Separately, each user can save their
+own Anthropic or OpenAI key in Settings > AI Models, which drafts their written answers
+first (C). The live site (`HIRELOOP_HOSTED=true`) runs no model of its own,
+so only C and the user's own Claude over MCP work there
+(`../docs/ai-models.md`).
 
 **A. A hosted model with an API key.** Set these in `selfhost/.env` (or the
 root `.env` when running locally):
@@ -84,6 +93,11 @@ downloads them into Ollama and switches the stack to one with no restart. The
 API swaps the model on the chain's Ollama endpoints only
 (`backend/app/services/local_models.py`); this package never sees the
 setting.
+
+**C. Each user's own API key.** Settings > AI Models holds an Anthropic or OpenAI
+key per user, sealed under `SITE_ACCOUNTS_KEY` (`backend/app/services/ai_keys.py`).
+It drafts that user's written answers ahead of A or B and is not counted
+against the daily cap. It needs no `SCOUT_*` setting.
 
 Running the backend directly (no Docker) with no `SCOUT_*` set uses the
 defaults in `settings.py`: Ollama at `http://localhost:11434/v1`, `qwen3.5:4b`.

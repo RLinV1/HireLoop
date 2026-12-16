@@ -19,7 +19,8 @@ The role list navigates and filters the board; it is not the whole search. "Stri
 or "React" names no role and must still find jobs. Embeddings are **not** part of
 search: they would cost a model call per query. Meaning-based ranking belongs to
 matching and recommendations (`backend/app/services/matching/CLAUDE.md`). A search
-filters; results are newest first.
+filters; results are newest first, within the Jobs page's last two weeks
+(`docs/job-pipeline.md`).
 
 ## Roles: a short, flat, hand-curated list
 
@@ -62,8 +63,9 @@ managers"). It matches **whole words in a row, never substrings** ("sales" is no
    instead.
 3. **Look up phrases, longest first.** At each word, try the longest alias that could
    start there, then shorter ones. A match records its slug and uses its words.
-4. **Outright roles win** (`OUTRIGHT`): product manager, product designer, marketing,
-   sales, recruiter, teacher, store manager, real estate agent. If one matched, the
+4. **Outright roles win** (`OUTRIGHT`): product manager, product designer, graphic
+   designer, industrial designer, project manager, marketing, sales, recruiter,
+   HR specialist, teacher, store manager, real estate agent. If one matched, the
    other roles drop ("Technical Recruiter, Software Engineering" is a recruiter job).
    Their aliases name the job, never only its field.
 5. **Tag every role left; no match means no tag.** A bare "Engineer", "Analyst" or

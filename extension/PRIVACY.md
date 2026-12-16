@@ -27,7 +27,8 @@ never see yours.
 - It sends nothing to the extension's authors or to any third party. The only
   host it contacts is the server address you set.
 - It has no analytics, tracking, ads or crash reporting.
-- It does not read a page until you ask it to fill that page.
+- It reads a page only when you ask it to fill or score that page, or, once
+  you turn on Auto Apply, in the tabs it opens from your own queue.
 - It does not run code downloaded from the internet. All its code ships in
   the package.
 - It does not sell or transfer your data, and does not use it for anything
@@ -48,7 +49,8 @@ OpenAI API key), drafting an answer sends the question and the relevant parts
 of your profile to that model. With your own API key, the server sends them to
 that provider under your account; the key itself stays encrypted on the
 server and never reaches the extension. That happens on your
-server under your settings, not in the extension. The extension calls this model "HireLoop AI". It drafts only
+server under your settings, not in the extension. The
+extension calls this model "HireLoop AI". It drafts only
 when you press **Autofill with HireLoop AI** in a written question's box,
 which it shows after you fill a page; hide the button in the side panel's
 Settings ("Show Autofill with HireLoop AI on job questions").

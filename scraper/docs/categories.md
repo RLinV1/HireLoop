@@ -7,7 +7,8 @@ title". The code is `workit_scraper/shortlist.py`; every case in
 
 ## The stage decides; the field only files
 
-HireLoop keeps every early-career posting, whatever the field. The stage words
+HireLoop keeps every early-career posting from the last two weeks
+(`shortlist.recent`), whatever the field. The stage words
 are the filter, and the field files the posting.
 
 - Fields once held off are categories: `law`, `consulting`, `support`, `arts`,
@@ -25,7 +26,7 @@ are the filter, and the field files the posting.
   stage word is kept when its description states 0 or 1 years
   (`classify_with_description`, with `details.min_years` as the authority and
   `EARLY_EXPERIENCE` as fallback). That works only where the list sends
-  descriptions (Ashby, Lever, Recruitee, TikTok, Jibe); widening it to the other
+  descriptions (Ashby, Lever, Recruitee, Pinpoint, TikTok, Jibe); widening it to the other
   systems needs a page read per posting (`coverage.md`).
 - "Fellow" and "resident" matched only coaching jobs.
 - **Cost:** a board with any kept posting is read every run, and each newly kept

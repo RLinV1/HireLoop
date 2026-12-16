@@ -9,14 +9,27 @@ each one yourself.
 | Job | What it checks | Run it yourself |
 | --- | --- | --- |
 | Backend | ruff, one Alembic head, every API test on a real Postgres with pgvector, resume PDFs through Tectonic | `backend/CLAUDE.md`, Tests |
-| Scout | ruff, Scout's tests | `cd backend && uv run pytest ../scout/tests` |
-| Scraper | ruff, tests, and that `python3 -m workit_scraper` starts with nothing installed | `cd scraper && uvx ruff check . && uvx pytest` |
-| Extension | the syntax check, unit tests, the store zip, and the browser tests in a real headless Chrome against a stand-in API | `cd extension && npm test && CHROME_PATH=... npm run test:browser` |
+| Scout | ruff, Scout's tests | `cd backend && uv run ruff check ../scout && uv run pytest ../scout/tests` |
+| Scraper | ruff, tests, and that `python3 -m workit_scraper` starts with nothing installed | `cd scraper && uvx ruff check . && uvx pytest && python3 -m workit_scraper --help` |
+| Extension | the syntax check, unit tests, the store zip, and the browser tests in a real headless Chrome against a stand-in API | `cd extension && npm run lint && npm test && npm run package && CHROME_PATH=... npm run test:browser` |
 | Frontend | ESLint, Prettier, TypeScript, unit tests | `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test` |
 | Android | the app's `core` unit tests and a debug APK, kept as the run's artifact (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
 | Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
-| Terraform | `fmt` and `validate` for `infra/` | `infra/aws/host/README.md` |
+| Terraform | `fmt` and `validate` for `infra/` | `terraform fmt -check -recursive infra`, then in each of `infra/aws`, `infra/aws/bootstrap`, `infra/gcp` and `infra/gcp/bootstrap`: `terraform init -backend=false && terraform validate` |
 | Secrets, audits, Trivy | gitleaks (blocks); dependency audits and the Terraform config scan (report only) | the comments in `ci.yml` |
+
+## Other workflows
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| OpenSpec (`openspec.yml`) | every pull request and push to `main` | `openspec validate --all --strict` |
+| Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release-notes tidy-up's tests (`docs/releases.md`) |
+| Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
+| Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
+| Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
+| Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
+| Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release (`docs/releases.md`) |
+| Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
 
 ## The Compose stack job
 

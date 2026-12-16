@@ -8,7 +8,9 @@ and keeps what it writes. Ollama stays the built-in option for the
 extension's **Autofill with HireLoop AI** button. With **My Claude** as the
 writer in Settings > AI Models and Claude connected, pressing that button on
 a written question sends that one question to your Claude, and types the
-answer into its empty box as Claude saves it (`extension/README.md`).
+answer into its empty box as Claude saves it (`extension/README.md`). An own
+API key saved in Settings > AI Models is used first. The live site
+(`HIRELOOP_HOSTED`) has no stack model.
 
 ## What Claude can do
 
@@ -50,8 +52,9 @@ no cover letter; write one on the Cover Letters page.
 
 Open the HireLoop side panel, sign in, open **Connect Claude** and press
 **Make a Claude token** (or press **Make a Token** in the web app's
-Settings > AI Models, which shows the same setups; both make the same
-token, and a new one stops the old). The side panel shows the token once, inside ready-to-copy
+Settings > AI Models; both make the same token, and a new one stops the old).
+Both Claude Desktop setups keep the token in `env`, never in `args`. On the live site the web app shows only the Claude
+Code command and the server URL. The side panel shows the token once, inside ready-to-copy
 setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
 one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
 hash of it.
@@ -75,7 +78,12 @@ Claude Code keeps the token in its own config (`~/.claude.json`).
 http://localhost:8000/mcp`, then run `/mcp` in Claude Code and pick
 `hireloop`. Your browser opens HireLoop's consent page (`/connect/claude`
 on the web app); press Allow. This needs `CONNECTOR_LOOPBACK_REDIRECTS=true`
-on the API, which the compose stack sets by default.
+on the API, which the compose stack sets by default. The AWS and Google Cloud
+hosts set it to false, so Claude Code there needs a personal token.
+
+On an API reachable over HTTPS (the live site, or a published
+`API_PUBLIC_URL`), Claude's **Settings → Connectors → Add custom connector**
+signs in through OAuth instead.
 
 ## Claude Desktop
 
@@ -127,9 +135,7 @@ outside Docker: from `backend/`, set `HIRELOOP_TOKEN` (export it from a
 ## Other MCP clients
 
 Any client that speaks Streamable HTTP can use `<API>/mcp` with the header
-`Authorization: Bearer <token>`. On the live site this is how ChatGPT would
-connect (a custom connector with the server URL and the token); that path is
-not yet tested, and ChatGPT may ask for OAuth instead. A client that only starts local commands
+`Authorization: Bearer <token>`. ChatGPT signs in over OAuth instead (below). A client that only starts local commands
 can use the stdio bridge above.
 
 ## Settings (API)

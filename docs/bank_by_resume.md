@@ -14,8 +14,9 @@ the result of `adr/0004-each-upload-owns-its-entries.md`, as amended by ADR
   matching entries and skills of the other uploads (ADR 0005).
 - **Two uploads that list the same job hold two entries.** Each is edited on
   its own.
-- **An entry or skill with `resume_id` null** was made by intake, by Tailor's
-  "Have you used X?", or by Add under a built resume. Nobody owns it. The
+- **An entry or skill with `resume_id` null** was made by intake or by Add under a built resume. Nobody owns it. A skill
+  Tailor adds is owned by the tailored resume instead (`bank_skills.built_resume_id`)
+  and never shows in the bank. The
   Experiences view shows it under All Experiences and under any built resume
   that shows it.
 - **A custom section is owned as an entry is** (`custom_sections.md`). Its
@@ -38,9 +39,9 @@ That is accepted.
 
 - `bank_entries.resume_id` and `bank_skills.resume_id`: nullable foreign keys
   to `resumes.id`, `ON DELETE CASCADE`, indexed with `applicant_id`.
-- The skill uniqueness key is `(applicant_id, resume_id, lower(name))`
-  `NULLS NOT DISTINCT`: one "Python" per upload, and one among the unowned
-  skills.
+- The skill uniqueness key is `(applicant_id, resume_id, built_resume_id,
+  lower(name))` `NULLS NOT DISTINCT`: one "Python" per upload, one per tailored
+  resume, and one among the unowned skills.
 - One column, not a link table. With no merge, an entry has at most one
   upload.
 - Deleting an upload deletes its entries, bullets and skills, which drops them
@@ -56,7 +57,8 @@ That is accepted.
 | Import Again | `POST /applicants/{id}/bank/import` | Reads the stored file again and replaces what the upload owns. |
 | Delete an upload | `DELETE /applicants/{id}/resumes/{resume_id}` | Deletes its entries and skills. |
 | Add an entry or skill | the bank's create routes | Under an upload pick: owned by that upload. Under a built resume pick: unowned, with a shown choice row at the end of its section so it stays in view. |
-| Intake, Tailor's "Have you used X?" | their own routes | Unowned. |
+| Intake | its own route | Unowned. |
+| Tailor's picked skill | `POST .../tailor` | Owned by the tailored resume (`built_resume_id`), not the bank. |
 
 - A replace deletes the user's edits to that upload's entries and drops them
   from built resumes. This is accepted: the user asked for a new reading.

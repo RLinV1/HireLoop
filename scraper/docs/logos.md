@@ -33,8 +33,9 @@ board can redirect to a vendor. **Never a website guessed from a company name.**
 
 **`Provider.logo_pattern` accepts only each hiring system's own image host, and
 those hosts must match `frontend/next.config.ts`'s `images.remotePatterns`
-exactly.** `next/image` throws on any other host, which fails the whole Jobs page,
-not one card.
+exactly.** The optimizer is off today (`images.unoptimized: true`), but once it
+is back on, `next/image` throws on any other host, which fails the whole Jobs
+page, not one card.
 
 Per system:
 

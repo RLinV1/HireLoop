@@ -76,16 +76,22 @@ Both are optional and need provider credentials on your own Supabase
 - `lib/oauth-actions.ts` calls Supabase's `signInWithOAuth()` with
   `skipBrowserRedirect: true` and redirects to the URL it returns, because a
   Server Action cannot navigate the browser.
-- The provider sends the browser to `src/app/auth/callback/route.ts`, which
-  exchanges the code for a session and calls `GET /auth/oauth/status`.
-  Supabase creates the user itself, bypassing `POST /auth/signup`, so a
-  first sign-in has no account type or profile row yet. It goes to
-  `/signup/choose-account-type`, whose action calls
-  `POST /auth/oauth/account-type` and then `supabase.auth.refreshSession()`.
-  The refresh is needed because the token in hand was issued before the type
-  was set. An API that gives no answer there shows an error and keeps the
-  session: the page exists for a session with no account, and the API's call
-  is safe to send again.
+- Google goes through HireLoop's own callback,
+  `src/app/auth/google/callback/route.ts` (`lib/google-oauth.ts`), when
+  `GOOGLE_CLIENT_SECRET` is set; LinkedIn, and Google without it, come back
+  to Supabase's `src/app/auth/callback/route.ts`. Both exchange the code for
+  a session and hand it to `finishOAuthSignIn` (`lib/oauth-finish.ts`),
+  which calls `GET /auth/oauth/status`.
+- Supabase creates the user itself, bypassing `POST /auth/signup`, so a
+  first sign-in has no account type or profile row yet. While the business
+  side is hidden, `finishOAuthSignIn` posts `POST /auth/oauth/account-type`
+  with `applicant` itself, calls `supabase.auth.refreshSession()` (the token
+  in hand was issued before the type was set) and sends the student to
+  `/onboarding/applicant`. Any failure there signs the session out and goes
+  to `/login?error=oauth&reason=...`. `/signup/choose-account-type` is kept
+  for when the business side comes back.
+- `/auth/finish` runs the same last step for a session whose account never
+  got made (`lib/account-setup.ts`).
 - An identity that already has a type goes straight to its normal
   destination.
 - **The Google button sends `prompt: "select_account"`.** Without it, an

@@ -61,10 +61,10 @@ another host.
 
 ## A real posting
 
-`test/browser/live.mjs <posting URL>` with `RECORD=<file.webm>` records the
+`test/browser/live.mjs <posting URL>` with `RECORD=<file.mp4>` (needs ffmpeg) records the
 extension filling a real public posting with a made-up test applicant, then
 scrolling through the filled form. It blocks every request to the job site
-that is not a GET (`ALLOW_UPLOAD=1` lets the resume file through, so the
+that is not a GET or HEAD, or a GraphQL query that only reads (`ALLOW_UPLOAD=1` lets the resume file through, so the
 page shows no upload error), so no application is sent, and never presses
 Submit. Run it on your own computer (hiring-system hosts are usually blocked
 in a cloud sandbox) and only on a posting the owner of the demo chose. On

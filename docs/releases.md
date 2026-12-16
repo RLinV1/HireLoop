@@ -82,7 +82,8 @@ writes the same number into `package.json`, `frontend/package.json`,
 `extension/package-lock.json` and `extension/manifest.json` (the list is
 `extra-files` in `release-please-config.json`). Never edit these by hand.
 `.github/workflows/versions.yml` runs `.github/scripts/check-version.mjs` on
-every pull request and fails if any of them disagree. A new file that carries
+every pull request and push to `main`, and fails if any of them disagree; it
+also runs the release-notes tidy-up's tests. A new file that carries
 the version goes into `extra-files` and that script.
 
 The Python packages (`backend/`, `scout/`, `scraper/`) keep `0.1.0`: they are

@@ -81,6 +81,13 @@ $C exec api .venv/bin/python -m app.scripts.scrape_worker
 $C exec api .venv/bin/python -m app.scripts.import_jobs
 ```
 
+The Jobs page shows only postings from the last two weeks. The snapshot
+bundled in the image is older than that, so it fills the database but not the
+page; the `jobs` service's download and its first round do. The first
+`import_jobs` run after the two-week window came in closes most older
+postings; when it refuses because it would close more than half, run it again
+with `--allow-mass-close`.
+
 `scrape_worker` takes `--dry-run`, `--full` and `--workers N`. How jobs flow from boards to the Jobs page: `docs/job-pipeline.md`.
 
 ## What each service does
@@ -123,7 +130,8 @@ values to the containers. The repository's root `.env` is not used.
 
 - After a change, run `docker compose -f selfhost/docker-compose.yml up -d`.
 - Values the web app is built with (`SITE_URL`, the keys, `TURNSTILE_SITE_KEY`,
-  `BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`) need `up -d --build`.
+  `BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`, `DESKTOP_DOWNLOAD_URL`) need
+  `up -d --build`.
 - `generate-keys.sh` fills only the secrets and never overwrites one that is
   set. `--rotate-jwt` makes a new signing key and signs everyone out.
 - Keep `selfhost/.env` private and back it up. Without it you cannot open the
@@ -155,7 +163,7 @@ thinking first, which is faster; set `SCOUT_REASONING_EFFORT` (for example
 `low`) to turn thinking on. Hosted models get no effort unless you set one,
 because some, such as Gemini and GPT-5, reject `none`. The `ollama` service starts with the stack but stays
 unused, with no model, until you open **Settings > AI Models** and press
-**Turn On Local AI**. Then download a model there with one click (about 3.5
+**Turn On Local AI**. Then download a model there with one click (about 3.4
 GB for `qwen3.5:4b`), or from a terminal:
 
 ```sh
@@ -196,6 +204,13 @@ Code connects over HTTP with OAuth or a personal token; Claude Desktop
 connects through a small stdio bridge started with `docker exec`. Setup:
 `docs/claude-mcp.md`. Ollama or an API key stays the built-in option for
 everything else.
+
+**C. Each user's own API key.** In **Settings > AI Models > Your Own API
+Key** a user can save an Anthropic or OpenAI key. It drafts only the
+extension's written answers, on that user's own account, with no daily cap;
+every other feature still uses the stack's model. Keys are sealed with
+`SITE_ACCOUNTS_KEY`. Leave `HIRELOOP_HOSTED=false`: true is only for the
+public live site and turns Local AI off for everyone (`docs/ai-models.md`).
 
 ## Email
 
@@ -320,8 +335,9 @@ untar the files into the `storage-data` volume, then run `$C up -d --wait`.
 Backups hold your resumes and the whole database. Keep them private.
 
 **Keep `SITE_ACCOUNTS_KEY` with the database backup.** The passwords the
-extension makes for job sites (Workday, iCIMS...) are stored encrypted with
-it; a database restored without the same key can't open them. The
+extension makes for job sites (Workday, iCIMS...) and the Anthropic or OpenAI
+API keys users save in Settings > AI Models are stored encrypted with it; a
+database restored without the same key can't open them. The
 `cp selfhost/.env` line above keeps it. `generate-keys.sh` never replaces
 it, `--rotate-jwt` included.
 

@@ -72,12 +72,12 @@ check because every call carries a token (`backend/app/connector/server.py:77`).
 | Signed links | `test_public_urls.py`, `test_avatar_links.py` | Only the internal Storage prefix is rewritten. |
 | SSRF | `test_page_fetch.py`, `test_company_logos.py` | page_fetch: redirects, private addresses, size, type. Logos: a few private hosts, unknown domains. |
 | LaTeX | `test_latex_escape.py` | Each special character, `\input`. |
-| MCP connector OAuth | `test_connector.py`, `test_hireloop_mcp.py`, `test_connector_added.py` | Only Claude's callbacks register, loopback behind a setting, refresh rotation, revoke, personal client refused, registration cap. |
+| MCP connector OAuth | `test_connector.py`, `test_hireloop_mcp.py`, `test_connector_added.py` | Only Claude's and ChatGPT's callbacks register, loopback behind a setting, refresh rotation, revoke, personal client refused, registration cap. |
 | Model privacy | `scout/` tests, `test_model_sizes.py` | No identity data reaches a model. |
 | Extension network and messaging | `extension/test/no-remote.test.js` | Only the worker fetches, no remote code, permission snapshot, no external messaging, popup-only list (source read). |
 | Extension never submits | `extension/test/never-submit.test.js` | No Submit, Next or Create Account press. |
 | Extension server address | `extension/test/job-server.test.js` | https off this computer, no user:password. |
-| Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv. |
+| Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv, in the extension popup. The web app's setup is checked the same way (`frontend/src/app/(seeker)/settings/ai/mcp-setup.test.ts`). |
 | Frontend redirects | `frontend/src/lib/sign-in-next.test.ts`, `google-oauth.test.ts`, `app-session/hand-over.test.ts` | No open redirect after sign-in, Google state and nonce, the app hand-over's frame and referrer policy. |
 | Scraper | `scraper/tests/test_web.py` | Body size cap. |
 | Running stack | `selfhost/smoke_test.py` | Happy path only: signup, sign-in, signed-in routes, MCP. No negative checks. |
@@ -100,8 +100,8 @@ route uses `owned_applicant`, `token_applicant` or `assert_applicant_owns`,
 that `/admin/*` and `/company/*` use their guards, that an optional token
 never guards a write, that nothing else is served outside FastAPI's routes
 but the connector and the docs, and that no CORS policy allows every origin.
-It calls every protected route with no token and expects 401. Status: should
-pass (needs the backend venv; not run here).
+It calls every protected route with no token and expects 401. Status: runs
+in CI (`.github/workflows/ci.yml`, Backend job).
 
 ### Token verification (Medium)
 
@@ -113,7 +113,7 @@ account type in `user_metadata`. Where: `backend/app/security.py`,
 New test: `backend/tests/test_security_tokens.py`. Real ES256 tokens, the
 JWKS lookup stood in. Covers `decode_access_token`, `get_current_account`,
 `token_applicant`, `get_signed_in_applicant_id` and `get_verified_identity`.
-No database. Status: should pass (needs the backend venv; not run here).
+No database. Status: runs in CI (`.github/workflows/ci.yml`, Backend job).
 
 ### MCP connector OAuth (Medium)
 
@@ -125,8 +125,8 @@ New test: `backend/tests/test_security_connector_oauth.py`. A wrong
 `code_verifier`, a code used twice, a code with another redirect URI or
 client, the `plain` PKCE method and an unregistered redirect are refused.
 `_allowed_redirect` refuses look-alikes of Claude's callback and any loopback
-URI but `http://localhost|127.0.0.1:<port>/callback`. Status: should pass
-(redirect cases need the venv; `/token` cases need Postgres; not run here).
+URI but `http://localhost|127.0.0.1:<port>/callback`. Status: runs in CI
+(`.github/workflows/ci.yml`, Backend job, which has Postgres).
 
 ### SSRF in company logos (Medium, finding)
 
@@ -203,24 +203,27 @@ four of them fail.
   limits; the in-process brakes reset on restart (documented in
   `backend/CLAUDE.md`).
 
-## Recommended CI scanning
+## What CI runs
 
-A separate change adds the CI workflow; this is what it should run.
+`.github/workflows/ci.yml` runs on every pull request and every push to
+`main` (job list and local commands in [ci.md](ci.md)).
 
-- **Tests:** `uv run pytest` in `backend/` with a pgvector service and `CI=1`
-  (so database tests fail instead of skipping); `uvx pytest` in `scraper/`;
-  `npm test` in `extension/` and `frontend/`.
-- **Python dependencies:** `uvx pip-audit` against each lockfile
-  (`uv export --frozen --format requirements-txt | uvx pip-audit -r /dev/stdin`)
-  in `backend/` and `scout/`. `scraper/` has no dependencies.
+- **Tests:** `uv run pytest -n auto` in `backend/` with a pgvector Postgres
+  service; Scout's tests through the backend's venv; `uvx pytest` in
+  `scraper/`; `npm test` and the browser tests in `extension/`; lint,
+  format, typecheck and tests in `frontend/`; the whole self-hosted stack
+  with `selfhost/smoke_test.py`.
+- **Secrets:** gitleaks on the commits each pull request or push adds. It
+  fails the run.
+- **Python dependencies:** `pip-audit` against the backend's lockfile (the
+  API image's packages). Reports only.
 - **Node dependencies:** `npm audit --omit=dev --audit-level=high` in
-  `frontend/`, and `npm audit --audit-level=high` in `extension/` (its
-  packages are dev only; nothing ships in the zip).
-- **Secrets:** `gitleaks detect` on every push, with full history on a
-  schedule.
-- **Code:** GitHub CodeQL for Python and JavaScript/TypeScript.
-- **Images and config:** Trivy on the built `api` and `web` images
-  (`selfhost/*.Dockerfile`) and `trivy config` on `selfhost/` and any
-  Terraform. Pin base images by digest.
-- **Extension:** `npm run package` already refuses remote code; run it in CI
-  so a manifest change fails early.
+  `frontend/` and `extension/`. Reports only.
+- **Infra config:** `trivy config` on `infra/aws` and `infra/gcp`, plus
+  `terraform fmt` and `validate`. Trivy reports only.
+- **Extension:** the store zip builds in CI (`scripts/package.mjs`), which
+  refuses remote code.
+
+Not yet: GitHub CodeQL, Trivy on the built `api` and `web` images and on
+`selfhost/`, a full-history gitleaks scan on a schedule, and base images
+pinned by digest.

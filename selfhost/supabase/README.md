@@ -32,6 +32,9 @@ no network). It copies `selfhost/.env.example` to `selfhost/.env` and fills:
   `service_role` roles.
 - `JWT_SECRET`: required by Auth's config, and used by Storage for signed
   URLs. Auth accepts no HS256 token.
+- `GMAIL_ENCRYPTION_KEY`: the Fernet key for users' stored Gmail secrets.
+- `SITE_ACCOUNTS_KEY`: seals saved job-site passwords and users' own AI API
+  keys. It is written once and never replaced, even by `--rotate-jwt`.
 
 Run it again and it keeps every value already set. `--rotate-jwt` makes a new
 signing key and new anon and service keys, which signs everyone out. Restart
@@ -87,7 +90,7 @@ unconfirmed email, so Auth must be able to send mail somewhere.
 - **Default: Mailpit.** Every email lands at http://localhost:8025. Nothing
   leaves the machine.
 - **Your own SMTP server:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-  `SMTP_PASS` and `SMTP_ADMIN_EMAIL` in `selfhost/.env`, then run
+  `SMTP_PASS`, `SMTP_ADMIN_EMAIL` and `SMTP_SENDER_NAME` in `selfhost/.env`, then run
   `docker compose -f selfhost/docker-compose.yml up -d auth`.
 - **No email:** set `SMTP_HOST=` and `AUTH_AUTOCONFIRM=true`. The API creates
   each account already confirmed. Password reset still needs email. To
@@ -99,7 +102,7 @@ unconfirmed email, so Auth must be able to send mail somewhere.
 HireLoop signs people up. `AUTH_AUTOCONFIRM` is the API's own setting.
 
 The templates in `gateway/email-templates/` link to
-`SITE_URL/auth/confirm?token_hash=...` (`docs/auth.md`, "Email templates").
+`SITE_URL/auth/confirm?token_hash=...` (`docs/auth.md`, "The public edge").
 Auth fetches them from the gateway over HTTP, because GoTrue only takes
 template URLs. This is separate from the API's job-alert email, which uses
 AWS SES and is off while `SES_FROM_EMAIL` is empty.
@@ -118,8 +121,9 @@ Off by default. It is the one setting here that talks to a third party. Set
   (`backend/app/services/public_urls.py`), and the web app does the same for
   OAuth starts (`frontend/src/lib/supabase/public-url.ts`). So
   `SUPABASE_PUBLIC_URL` must be an address your browser can reach.
-- Auth's rate limits are its defaults, counted per client IP. Every sign-in
-  reaches Auth from the web container's IP.
+- Auth's rate limits are set in `docker-compose.yml` (`GOTRUE_RATE_LIMIT_*`)
+  and counted per client address. Every caller reaches Auth through the
+  stack's gateway, so they all share one address.
 
 ## Stop and reset
 

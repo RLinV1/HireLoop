@@ -46,7 +46,9 @@ applicant_profiles
   case. It warns and never blocks, since two real roles may share a title. It
   checks only the same owner's entries (`bank_by_resume.md`).
 - **A skill is one list per user, never tied to an entry.** Links from skills to
-  the entries that showed them were removed: nothing used them.
+  the entries that showed them were removed: nothing used them. The one
+  exception is a skill Tailor adds, which belongs to that tailored resume only
+  (`bank_skills.built_resume_id`, `tailor_resume.md`).
 - **A bullet variant is another wording kept beside the original**
   (`bank_bullet_variants`), never in its place. It belongs to a job posting (made
   by Tailor) or to one built resume (typed in the editor), never both. The same
@@ -138,11 +140,14 @@ applicant_profiles
   check that at most one is set. A single id column cannot hold a foreign key to
   two tables. Setting one clears the other.
 - **Page settings are stored, not a template copy.**
-  `built_resumes.page_settings` holds type, spacing, margins and style
-  (`resume_render.PageSettings`), each from a fixed list. `{}` is Jake's own
+  `built_resumes.page_settings` holds type, spacing, margins, the section order,
+  hidden header fields and the style (`resume_render.PageSettings`), each from a
+  fixed list. `{}` is Jake's own
   page. A tailored resume takes its source's. The Word file ignores them.
-- **The template id is stored, not the template.** `jakes` is the only one. The
-  Word file is one plain layout with no id.
+- **The template id is stored, not the template.** `jakes` is the only template;
+  the builder's Template picker sets `page_settings.style` (`jakes`, `modern`,
+  `classic`, `compact`, all over Jake's template). The Word file is one plain
+  layout with no id.
 
 ## Sent resumes
 

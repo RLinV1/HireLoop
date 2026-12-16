@@ -55,8 +55,8 @@ waits for the compile.
   item deleted in another tab. A render that fails for any reason but a refusal
   is sent once more.
 - **Moves and hides show at once.** Two neighbours' strips trade places. A
-  hidden entry's or bullet's band closes up and the lines below rise (`gapsOn`,
-  `Gap` in `pdf-pages.tsx`). A hidden skill leaves its line (`skillCut`). A new
+  hidden entry's or bullet's band closes up and the lines below rise (`gapsOn` in
+  `editor.tsx`, `Gap` in `pdf-pages.tsx`). A hidden skill leaves its line (`skillCut`). A new
   bullet opens in place. Show and wording switches show nothing until the PDF
   lands. Motion takes 200 ms and is skipped with reduced motion.
 - **Fit to One Page is an edit like the others.** The editor sends its copy and

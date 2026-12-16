@@ -59,14 +59,16 @@ There is no build step. The extension is plain JavaScript.
 | `POST /autofill/session`, `POST /autofill/session/refresh` | Email and password sign-in, and token refresh, through the API to Supabase Auth. |
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
 | `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
-| `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit. |
+| `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit, unless your own API key wrote it. |
 | `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | The Claude path: hand one written question to your own Claude through the MCP server, poll for its answer, stop waiting. |
 | `GET`/`POST /autofill/cover-letter`, `GET /autofill/cover-letter/{id}/file?format=pdf\|docx\|txt` | Cover letters: look up the saved letter for this job (else your default letter), ask your server to write one, and read a letter's file to attach it. |
 | `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
-
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
+| `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
+| `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
+| `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
 It also puts a job on your tracker as **In Progress** when you press Fill on
 its form (`POST /jobs/added-by-link` with `track_only` and `started`), and
@@ -201,8 +203,8 @@ you, blue is a written question.
 
 ## Auto Apply: your queue, opened and filled in tabs
 
-The web app's **Auto Apply** page keeps a queue of jobs you picked. Press
-**Start** there and the extension opens the queued applications in
+The web app's **Auto Apply** page keeps a queue of jobs you picked. Pick
+rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
@@ -221,8 +223,8 @@ extension doesn't add its own for a queue job). A queue tab is never set to
 In Progress, but its answers are saved as you type and at your own submit, as above, unless
 auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
-closes the tab without that. **Start** again fills the free tabs from the
-queue. On Workday, each next step fills itself once you press Save and
+closes the tab without that. **Auto Apply** again fills the free tabs from
+the queue. On Workday, each next step fills itself once you press Save and
 Continue, and the tab's mark follows. The extension never presses Submit,
 Next or Create Account for you.
 
@@ -250,7 +252,8 @@ extension yet; the web app shows that.
 
 Open a job posting, click the toolbar icon and open **ATS score for this
 job**, then **Check this page**. The side panel reads the page's title and text
-and your HireLoop server scores your primary resume against it: a number out
+and your HireLoop server scores the resume this tab's form gets (the one you
+switched to in the panel, else your starred one) against it: a number out
 of 100, the missing keywords and the top things to fix. **Get AI
 suggestions** asks your server's model (Ollama by default) for more advice;
 it uses one Tailor run. Nothing goes anywhere but your own server
@@ -276,8 +279,8 @@ press **Fill this page** on such a page:
 You press Create Account or Sign In yourself, tick the terms box yourself,
 and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
-show, copy, change (after you change it on the site) or remove each one, or
-**Add Account** to save one you made yourself (leave the password blank and
+**Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
+each one, or **Add Password** to save one you made yourself (leave the password blank and
 the server makes a strong one). The extension fills those on the site's
 Sign In form too.
 
@@ -392,9 +395,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
   "Phone Device Type", "previously worked here" and the terms box are
-  left for you. A date the helper can't place is left too; a
-  self-identification form's signature date gets today's date, marked to
-  check. Skills are searched one by one (at most 15) and only an exact match
+  left for you. A date the helper can't place is left too. A box labelled
+  "Today's date", "Date signed" or "Signature date" gets today's date,
+  marked to check. Skills are searched one by one (at most 15) and only an exact match
   is picked. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
@@ -425,8 +428,9 @@ Routes (`backend/app/routers/site_accounts.py`):
 ```
 manifest.json
 src/background.js      service worker: sign-in, tokens, API calls, injection
+src/queue.js           Auto Apply's queue: opens, fills and tracks tabs
 src/shared/server.js   server address checks, shared by side panel and worker
-src/popup/             side panel: connect, sign in, fill, review
+src/popup/             side panel: connect, sign in, fill, review, resume pick
 src/content/           injected on demand: text, profile, matcher, options,
                        job, scan, fill, account, workday, submitted,
                        review, main (panel.js draws the review in the
@@ -460,8 +464,10 @@ it on GitHub. Never edit `version` by hand: Release Please raises it in `manifes
 GitHub Release attaches the zip (`docs/releases.md`). The package script stops
 if `manifest.json` and `package.json` disagree.
 
-Keep the permissions as they are: `activeTab`, `scripting` and `storage`,
-plus the optional host permission asked for one server address at run time.
+Keep the permissions as they are: `activeTab`, `scripting`, `sidePanel` and
+`storage`, plus optional `http`/`https` host permissions, asked at run time
+for your server's address and, when you allow Auto Apply, for the job sites
+it opens.
 A new permission, a content script declared in the manifest or a host
 permission that is not optional makes the Store review slower and needs a
 new line in `store/LISTING.md`.

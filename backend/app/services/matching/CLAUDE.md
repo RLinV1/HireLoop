@@ -7,7 +7,9 @@ folder, `queries/jobs/recommendations.py` or the columns they read.
 
 ## Design
 
-The pipeline: all open jobs, then the Jobs page's hard filters, then at most
+The pipeline: all listed jobs inside the Jobs page's two-week window
+(`in_window()`, `queries/jobs/filters.py`), then the Jobs page's hard
+filters, then at most
 `CANDIDATES` (500) candidates, then a score per candidate, then a ranked list.
 It must work for any field, not only software, so nothing here may assume what
 a software job is. There is no hand-written skill vocabulary. Skills come from
@@ -142,7 +144,7 @@ Pure functions over a loaded `services.bank.Bank`.
 
 ## Candidates (`queries/jobs/recommendations.py`)
 
-`GET /jobs/recommended` applies the Jobs page's filters, then `score_jobs`
+`GET /jobs/recommended/{applicant_id}` applies the Jobs page's window and filters, then `score_jobs`
 scores at most `CANDIDATES` of what is left: the nearest to the bank by
 embedding, or the newest when the bank has no vector. Python scoring never runs
 over the whole feed.

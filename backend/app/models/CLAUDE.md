@@ -219,8 +219,10 @@ after a day).
 
 One table holds company-posted jobs (`company_id` set) and scraped jobs
 (`company_id` NULL). A scraped job's employer is `company_name`, and its
-`apply_url` is unique: the key the import upserts on. There is no `source`
-column on purpose, since it would restate `company_id IS NULL`.
+`apply_url` is unique: the key the import upserts on. `source` is NULL for a
+job read from a company's own board and names the shared list a job came from
+otherwise (`simplify` or `jobright`, a CHECK; `../scraper/lists.py`). It does
+not say company or scraped: that is `company_id IS NULL`.
 
 - **The nullable columns are nullable for scraped rows only.** The CHECKs
   `company_job_complete` and `scraped_job_completed` say what each kind needs.
@@ -235,8 +237,10 @@ column on purpose, since it would restate `company_id IS NULL`.
 - **`status` defaults to `published`.** `unlisted` is in the enum but unused
   (a job a user adds by link is `added_by_student`; ADR 0008).
 - **`closed_reason`** is text with a CHECK (`gone_from_board`, `board_gone`,
-  `filtered_out`, `replaced`, `unknown`), written only by the import. A reason
-  added to the CHECK joins the import's `CLOSED_REASONS` too.
+  `filtered_out`, `replaced`, `unknown`), written by the import, the
+  scraper's closures, the lists (`../scraper/lists.py`) and the snapshot seed
+  (`../scraper/snapshot.py`). A reason added to the CHECK joins the import's
+  `CLOSED_REASONS` too.
 - **`company_domain`** is the employer's own registered domain, for its logo.
   The CHECK allows only a bare lower-case host name, since it goes into an image
   URL. Never a careers subdomain or a hiring system's host.
@@ -249,7 +253,9 @@ column on purpose, since it would restate `company_id IS NULL`.
 - **A trigram GIN index on `company_name`** serves `ILIKE` and fuzzy search; a
   query under 3 characters scans anyway.
 - **`posted_at`** is when the job board says the job went up; `created_at` is
-  when the row was stored.
+  when the row was stored. The Jobs page's two-week window reads `posted_at`,
+  or `created_at` for a job the board gives no date (`in_window()` in
+  `../queries/jobs/filters.py`).
 
 ### Locations (`locations.py`, `job_locations`)
 
@@ -425,9 +431,9 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
   press of **Autofill with HireLoop AI** with Claude as the writer): one row
   per question press, holding the job, the page text and the written questions;
   Claude's saved answers and cover letter land on the same row for the panel
-  to read back (`routers/claude_requests.py`, `../../docs/claude-mcp.md`).
+  to read back (`routers/claude_requests.py`, `../../../docs/claude-mcp.md`).
 - **`gmail_connections`** is one row per applicant for Gmail notifications
-  (`../../docs/gmail-notifications.md`). The app password or OAuth token is
+  (`../../../docs/gmail-notifications.md`). The app password or OAuth token is
   stored only as a Fernet token under `GMAIL_ENCRYPTION_KEY`; no schema
   returns it. `last_error` records a failed send instead of raising.
 - **`writing_samples` and `style_cards`** are a user's own writing: up to three
@@ -447,7 +453,7 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
 ## Scraper tables (`scraper.py`)
 
 `Scraper_Schedule`, `Scraper_Task` and `Job_Source` belong to the scraper worker
-(`../scraper/CLAUDE.md`). For `Job_Source`:
+(`../../../scraper/CLAUDE.md`). For `Job_Source`:
 
 - **One row per (schedule, `apply_url`).** `external_id` is the posting's id on
   its hiring system, written by `update_sources`.
