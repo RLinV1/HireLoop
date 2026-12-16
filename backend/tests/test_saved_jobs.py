@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.main import app
+from app.queries.applications import bare_link
 from app.schemas.auth import AccountType, AuthenticatedAccount
 
 pytestmark = pytest.mark.anyio
@@ -273,6 +274,36 @@ async def test_a_bare_link_two_listed_jobs_share_names_neither(student, database
     assert (await client.post("/jobs/saved-by-link", json={"url": f"{base}?gh_jid=3&utm_source=li"})).status_code == 404
     # Its own link still finds each.
     assert (await client.post("/jobs/listed-by-link", json={"url": f"{base}?gh_jid=2"})).status_code == 200
+
+
+@pytest.mark.parametrize(("listed", "page"), [
+    ("https://jobs.ashbyhq.com/acme/{id}/application", "https://jobs.ashbyhq.com/acme/{id}"),
+    ("https://jobs.ashbyhq.com/acme/{id}", "https://jobs.ashbyhq.com/acme/{id}/application?utm_source=x"),
+    ("https://jobs.lever.co/acme/{id}", "https://jobs.lever.co/acme/{id}/apply"),
+    ("https://jobs.eu.lever.co/acme/{id}/apply", "https://jobs.eu.lever.co/acme/{id}"),
+])
+async def test_an_ashby_or_lever_form_is_the_job_it_belongs_to(student, database, listed, page):
+    client, _ = student
+    job_id = uuid.uuid4().hex
+    async with database() as session:
+        job = await session.scalar(
+            text(
+                "INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level)"
+                " VALUES (gen_random_uuid(), 'Intern', 'published', 'Acme', :url, 'student') RETURNING id"
+            ),
+            {"url": listed.format(id=job_id)},
+        )
+        await session.commit()
+
+    res = await client.post("/jobs/listed-by-link", json={"url": page.format(id=job_id)})
+    assert res.status_code == 200
+    assert res.json()["job_id"] == str(job)
+
+
+def test_bare_link_drops_only_a_hiring_systems_own_form_page():
+    assert bare_link("https://jobs.ashbyhq.com/acme/1/application") == "jobs.ashbyhq.com/acme/1"
+    assert bare_link("https://jobs.lever.co/acme/1/apply/") == "jobs.lever.co/acme/1"
+    assert bare_link("https://careers.example.com/jobs/1/apply") == "careers.example.com/jobs/1/apply"
 
 
 @pytest.mark.parametrize("page", [

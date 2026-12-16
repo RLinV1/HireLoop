@@ -204,17 +204,22 @@ async def unsave_job(
     )
 
 
+_FORM_PAGE = r"^(jobs\.ashbyhq\.com/.+)/application$|^(jobs\.(?:eu\.)?lever\.co/.+)/apply$"
+
+
 def _bare_link(link):
-    """a link without its scheme, www., query, fragment or trailing slash, in lower case: the part that
-    names the posting (KAN-542). bare_link is the same rule in Python, for the feed import"""
+    """a link without its scheme, www., query, fragment or trailing slash, in lower case, and on Ashby and
+    Lever without the form page's own /application or /apply: the part that names the posting (KAN-542). bare_link is the same rule in Python, for the feed import"""
     no_scheme = func.regexp_replace(link, r"^[a-z][a-z0-9+.-]*://(www\.)?", "", "i")
-    return func.lower(func.rtrim(func.split_part(func.split_part(no_scheme, "#", 1), "?", 1), "/"))
+    page = func.lower(func.rtrim(func.split_part(func.split_part(no_scheme, "#", 1), "?", 1), "/"))
+    return func.regexp_replace(page, _FORM_PAGE, r"\1\2")
 
 
 def bare_link(url: str) -> str:
     """_bare_link's rule in Python: the feed import compares a few added jobs with the whole feed"""
     no_scheme = re.sub(r"^[a-z][a-z0-9+.-]*://(www\.)?", "", url, flags=re.IGNORECASE)
-    return no_scheme.split("#", 1)[0].split("?", 1)[0].rstrip("/").lower()
+    page = no_scheme.split("#", 1)[0].split("?", 1)[0].rstrip("/").lower()
+    return re.sub(_FORM_PAGE, r"\1\2", page)
 
 
 def greenhouse_job(url: str | None) -> str | None:
