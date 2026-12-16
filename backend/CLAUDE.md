@@ -606,7 +606,10 @@ applications for them. The consent page is in the web app
   hides that client and `/authorize` refuses it, so it is never part of an
   OAuth sign-in.
 - **`/register` is open, so it is capped** at `oauth.MAX_CLIENTS` (200)
-  clients. The consent page marks a client name as "chosen by the app"
+  clients. At the cap, clients that signed no one in (older than a
+  sign-in's ten minutes, no live token, no open sign-in) are dropped first,
+  so registrations nobody finished can't fill the list for good
+  (`oauth._drop_unused_clients`, 2026-12-16 audit). The consent page marks a client name as "chosen by the app"
   unless the redirect goes to claude.ai, claude.com or chatgpt.com.
 - **Only Claude's and ChatGPT's callbacks register** (`oauth._allowed_redirect`):
   Claude's two `/api/mcp/auth_callback` URLs, ChatGPT's
