@@ -86,7 +86,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
       windows: { update: async () => ({}) },
       commands: { onCommand: { addListener() {} } },
       permissions: { contains: async () => true },
-      scripting: {},
+      scripting: { ...(chromeExtra.scripting || {}) },
       tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} }, ...(chromeExtra.tabs || {}) },
       action: {
         onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {}, ...(chromeExtra.action || {}),

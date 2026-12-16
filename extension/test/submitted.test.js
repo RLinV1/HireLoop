@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { JSDOM } = require("jsdom");
-const { isConfirmation, postingUrl, trackedJob, watch, WATCH_MS } = require("../src/content/submitted.js");
+const { isConfirmation, frameConfirms, saidCount, postingUrl, trackedJob, watch, WATCH_MS } = require("../src/content/submitted.js");
 const { isSubmitControl } = require("../src/content/fill.js");
 
 test("hiring systems' confirmation pages count as submitted", () => {
@@ -27,6 +27,43 @@ test("a form page, or words the page already had before Submit, don't count", ()
   assert.equal(isConfirmation({ url: "https://jobs.lever.co/initech/0f1e2d/apply", text: "Please fix the errors below." }), false);
   const text = "FAQ: You'll see 'Application submitted' once you're done. Name* Email*";
   assert.equal(isConfirmation({ url: "https://example.com/apply", text, before: text }), false);
+});
+
+test("a page that already said it counts only when it says it again", () => {
+  const help = "Once you've successfully submitted your application, we'll email you. Name* Email*";
+  assert.equal(saidCount(help), 1);
+  assert.equal(isConfirmation({ url: "https://example.com/apply", text: help, before: help }), false);
+  // The same help text plus a new thank-you after the press.
+  assert.equal(isConfirmation({ url: "https://example.com/apply", text: help + " Thank you for applying!", before: help }), true);
+});
+
+// The service worker's re-check of every frame after a press (frameConfirms).
+const pressed = { url: "https://jobs.example.test/apply", count: 1, top: "https://jobs.example.test/apply" };
+const helpText = "Once you've successfully submitted your application, we'll email you. Please fill in this field.";
+
+test("frameConfirms: a Submit that failed validation is not an application", () => {
+  assert.equal(frameConfirms({ url: pressed.url, text: helpText, frameId: 0 }, pressed), false);
+  assert.equal(frameConfirms({ url: pressed.url + "#errors", text: helpText, frameId: 0 }, pressed), false);
+});
+
+test("frameConfirms: the pressed page saying it anew, or a new page of the site, counts", () => {
+  assert.equal(frameConfirms({ url: pressed.url, text: helpText + " Thanks for applying!", frameId: 0 }, pressed), true);
+  assert.equal(frameConfirms({ url: "https://jobs.example.test/apply/done", text: "Your application has been submitted.", frameId: 0 }, pressed), true);
+  assert.equal(frameConfirms({ url: "https://jobs.lever.co/initech/1/thanks", text: "", frameId: 3 }, pressed), true);
+});
+
+test("frameConfirms: another site's frame never counts by its words", () => {
+  const ad = { url: "https://ads.example.net/frame", text: "You've successfully applied! Claim your prize.", frameId: 4 };
+  assert.equal(frameConfirms(ad, pressed), false);
+  // An embedded form's own frame: the tab around it moved on to a thank-you page.
+  const embedded = { url: "https://boards.greenhouse.io/embed/job_app?token=1", count: 0, top: "https://careers.initech.test/jobs/1" };
+  assert.equal(frameConfirms({ url: "https://careers.initech.test/thanks", text: "Thank you for applying", frameId: 0 }, embedded), true);
+  // ...but the careers page's own FAQ, still at the address it had, doesn't.
+  assert.equal(frameConfirms({ url: embedded.top, text: "FAQ: after you've successfully applied we email you", frameId: 0 }, embedded), false);
+});
+
+test("frameConfirms: with no note of the press, words count for nothing", () => {
+  assert.equal(frameConfirms({ url: pressed.url, text: "Thanks for applying!", frameId: 0 }, null), false);
 });
 
 test("postingUrl names the posting, not the form step", () => {
@@ -168,4 +205,50 @@ test("service worker: a notice that fails never undoes the tracking", async () =
   await send({ type: "submitAttempt", job });
   assert.equal((await send({ type: "submitConfirmed", job })).data, true);
   assert.equal(seen.length, 3);
+});
+
+// The worker's own re-read of the tab (checkTab), as Chrome's tab events start it.
+function tabWorker(frames) {
+  const { seen, fetchImpl } = recording();
+  let updated = null;
+  const send = worker(fetchImpl, {
+    chromeExtra: {
+      tabs: { onUpdated: { addListener: (f) => { updated = f; } } },
+      scripting: { executeScript: async () => frames },
+    },
+  });
+  const press = (said) =>
+    send({ type: "submitAttempt", job: { company: "Initech", title: "Backend Intern" }, said }, 1, "https://jobs.example.test/apply", {
+      tab: { id: 1, windowId: 7, url: "https://jobs.example.test/apply" },
+    });
+  const loaded = async () => {
+    updated(1, { status: "complete" });
+    await new Promise((r) => setTimeout(r, 100));
+  };
+  const applied = () => seen.filter((c) => c.url.endsWith("/applied")).length;
+  return { press, loaded, applied };
+}
+
+test("service worker: a page that only kept its help text after Submit tracks nothing", async () => {
+  const t = tabWorker([{ frameId: 0, result: { url: "https://jobs.example.test/apply", text: helpText } }]);
+  await t.press(1);
+  await t.loaded();
+  assert.equal(t.applied(), 0);
+});
+
+test("service worker: an ad frame's words after Submit track nothing", async () => {
+  const t = tabWorker([
+    { frameId: 0, result: { url: "https://jobs.example.test/apply", text: "Name* Email*" } },
+    { frameId: 2, result: { url: "https://ads.example.net/x", text: "You've successfully applied!" } },
+  ]);
+  await t.press(0);
+  await t.loaded();
+  assert.equal(t.applied(), 0);
+});
+
+test("service worker: the page saying it went in after Submit is tracked once", async () => {
+  const t = tabWorker([{ frameId: 0, result: { url: "https://jobs.example.test/apply", text: helpText + " Thank you for applying!" } }]);
+  await t.press(1);
+  await t.loaded();
+  assert.equal(t.applied(), 1);
 });

@@ -589,7 +589,7 @@ async function lettersOf(tabId) {
   return lettersGiven[tabId] || [];
 }
 
-async function notePending(tabId, job, reported, attached) {
+async function notePending(tabId, job, reported, attached, attempt = null) {
   const on = await autoTrackOn();
   const kept = on ? __jfh.answers.clean(reported) : [];
   const files = on && attached && typeof attached === "object" ? attached : {};
@@ -604,7 +604,7 @@ async function notePending(tabId, job, reported, attached) {
     const all = await pendingSubmits();
     const before = all[tabId];
     const same = before && before.job && before.job.url === job.url;
-    const next = { job, at: Date.now(), answers: __jfh.answers.merge(same ? before.answers : [], kept) };
+    const next = { job, at: Date.now(), answers: __jfh.answers.merge(same ? before.answers : [], kept), attempt };
     next.resume = files.resume === true ? resume : files.resume === false ? null : same ? before.resume || null : null;
     next.letter = letter !== undefined ? letter : files.letter === false ? null : same ? before.letter || null : null;
     all[tabId] = next;
@@ -734,7 +734,12 @@ async function checkTab(tabId) {
   } catch {
     return; // The tab left the site, or Chrome no longer lets the extension in.
   }
-  if (frames.some((f) => f.result && __jfh.submitted.isConfirmation(f.result))) await confirmSubmit(tabId, null);
+  // Words the pressed page already had (help text, an FAQ), and other
+  // sites' frames, never count: a Submit that failed validation is not an
+  // application (submitted.js frameConfirms).
+  const { attempt } = (await pendingSubmits())[tabId] || {};
+  const seen = (frames || []).map((f) => f && f.result && { ...f.result, frameId: f.frameId });
+  if (seen.some((f) => __jfh.submitted.frameConfirms(f, attempt))) await confirmSubmit(tabId, null);
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
@@ -1125,7 +1130,12 @@ async function handle(message, sender) {
     }
     case "submitAttempt": {
       const job = submittedJob(message, sender);
-      await notePending(sender.tab.id, job, message.answers, message.attached);
+      const attempt = {
+        url: String(sender.url || ""),
+        count: Number.isInteger(message.said) && message.said >= 0 ? message.said : 0,
+        top: String(sender.tab.url || ""),
+      };
+      await notePending(sender.tab.id, job, message.answers, message.attached, attempt);
       // A form in a frame can move on without the tab loading again.
       for (const ms of [5000, 15000]) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
       return true;
