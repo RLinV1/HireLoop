@@ -6,7 +6,15 @@ import { getApplicantSession } from "@/lib/session";
 
 /** Where an application stands (`job_applications.stage`). */
 export type ApplicationStage =
-  "saved" | "queued" | "needs_you" | "skipped" | "applied" | "interviewing" | "offer" | "rejected";
+  | "saved"
+  | "in_progress"
+  | "queued"
+  | "needs_you"
+  | "skipped"
+  | "applied"
+  | "interviewing"
+  | "offer"
+  | "rejected";
 
 /**
  * A cover letter HireLoop wrote (KAN-766, `GET /applicants/{id}/cover-letters`):

@@ -550,9 +550,35 @@ applications for them. The consent page is in the web app
   The local model writes only the body (300-400 words, `cover_letters.WORDS`,
   asked once more under `SHORT`, or a user's `max_words` limit); `framed` adds the header, date, "Dear Hiring
   Manager," and "Sincerely," with the name, so never ask the model for them.
-- **Ask Claude.** The extension hands a form's questions over through
+- **The extension's Claude path.** When Claude is the writer, a press of
+  **Autofill with HireLoop AI** hands that one question over through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
-  on that row, and the panel reads them back.
+  on that row, and the page reads them back by polling.
+- **Drafts are cleaned on the server.** `routers/autofill.py` `draft` runs the
+  model's answer through `services/autofill.split_missing`: a small model
+  often ends a draft with a "missing: ..." line, which moves out of the
+  answer into `missing`, so the applicant never gets it in the box. Messages
+  to the extension call the model "HireLoop AI" (`AI` in the router); real
+  names stay where the user must know the service.
+- **Possible connections are for applied jobs, in the web app.**
+  `GET /jobs/{id}/connections` uses `postings.reachable` for a signed-in
+  applicant (a listed job, or one they track that the feed doesn't list or has
+  closed) and `postings.listed` otherwise. `POST /autofill/connections` is
+  gone. `/connections/note` and `/connections/search` read a job the same way.
+- **In progress.** `POST /jobs/added-by-link` with `track_only` and `started`
+  (422 without `track_only`) tracks a job at `in_progress`; the extension
+  sends it when the applicant presses Fill on an application form. A new
+  application starts there and a saved one moves there; queued, needs_you,
+  skipped and applied or later stay.
+- **Saved answers** (`routers/sent_applications.py`). While the application
+  is in progress, queued or needs_you, the extension saves the form's answers
+  as a draft (`draft: true`), each replacing the last. Once the site confirms
+  the applicant's own submit, the final copy replaces the draft, and may name
+  the resume and cover letter the form took. A final copy is never
+  overwritten. `extension/src/content/answers.js` decides what is never
+  collected.
+- Migrations `c8e4a7d2f915` (the enum value) and `e7b3c9a1d4f2` (the draft
+  flag and cover letter columns) must run before the code that writes them.
 - **Personal tokens** (`connector/personal.py`) are rows in
   `connector_tokens` under one fixed client whose secret nobody knows, so
   `Provider.load_access_token` takes them unchanged and `/token` can never

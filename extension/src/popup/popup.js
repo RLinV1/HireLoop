@@ -284,7 +284,7 @@ const resumePick = jfhResumePick.mount(
 
 let atsPage = null;
 let pageVersion = 0;
-const showReviews = sidebar({ say, resetPage() {
+const showReviews = sidebar({ say, send, resetPage() {
   resumePick.draw().catch(() => {});
   pageVersion++;
   atsPage = null;
@@ -323,7 +323,7 @@ async function scoreAts(refine) {
     const job = globalThis.__jfh.job.guessJob(page);
     atsPage = { ...jfhAts.pageRequest({ title: job.title, text: page.text }), pageUrl: page.url, tabId: tab.id };
   }
-  say(refine ? "Asking your AI model..." : "Scoring...");
+  say(refine ? "Asking HireLoop AI..." : "Scoring...");
   const reply = await send({ type: "atsScore", ...atsPage, refine });
   if (version !== pageVersion) return;
   if (!reply.ok) return say(reply.error, true);
@@ -342,8 +342,8 @@ $("auto-track").addEventListener("change", (event) => {
   chrome.storage.local.set({ autoTrack: event.currentTarget.checked });
 });
 
-// Auto-draft (openspec/specs/extension-autofill): on unless turned off here.
-// Off, written questions are drafted only when Draft answer or Ask Claude is pressed.
+// Autofill with HireLoop AI buttons on written questions: on unless turned off here.
+// Off, no button is drawn.
 chrome.storage.local.get("autoDraft").then(({ autoDraft }) => {
   $("auto-draft").checked = autoDraft !== false;
 });

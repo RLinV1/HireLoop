@@ -1,0 +1,4 @@
+- [x] 1.1 Connections for a tracked job the Jobs page doesn't list, for its own applicant only
+- [x] 1.2 Remove `POST /autofill/connections`
+- [x] 2.1 Company tab and application page show them only once applied
+- [x] 2.2 Tests, `docs/connections.md` and the CLAUDE.md files

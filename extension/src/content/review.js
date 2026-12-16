@@ -71,26 +71,12 @@
       }
       case "close": return clear();
       case "refill": return view.onRefill();
-      case "draft": return view.onDraft(rows[arg]);
-      case "insert": return view.onInsert(rows[arg.index], arg.value);
-      case "ai": return view.onAiStatus();
-      case "fillAnswer": return view.onFillAnswer(rows[arg.index], arg.value);
-      case "ask": return view.onAskClaude({
-        questions: arg.questions.map(({ id, index }) => ({ id, r: rows[index] })),
-        coverLetter: arg.coverLetter,
-      });
-      case "answers": return view.onClaudeAnswers(arg);
-      case "cancel": return view.onCancelClaude(arg);
       case "write": return view.onWriteLetter();
       case "lookup": return view.onLetterLookup(arg);
       case "use": return view.onUseLetter(arg);
       case "resumes": return view.onResumes();
       case "choose": return view.onChooseResume(arg);
       case "score": return view.onScore(arg);
-      case "track": return view.onTrack(arg);
-      case "connections": return view.onConnections();
-      case "note": return view.onConnectionNote(arg);
-      case "search": return view.onConnectionSearch(arg);
       default: throw new Error("Unknown review action.");
     }
   }

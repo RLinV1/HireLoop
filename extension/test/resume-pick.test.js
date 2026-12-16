@@ -45,7 +45,7 @@ test("the picker lists the active tab's resumes, shows its pick and keeps a new 
   assert.deepEqual(sent[0], { type: "resumes", tabId: 41, pageUrl: "https://boards.greenhouse.io/acme/jobs/1" });
   assert.deepEqual([...els.select.options].map((o) => o.textContent), ["backend.pdf (file)", "Base Resume (built, starred)"]);
   assert.equal(els.select.value, "1", "the tab's current resume is selected");
-  assert.match(els.note.textContent, /your AI writes its answers from it/);
+  assert.match(els.note.textContent, /HireLoop AI writes its answers from it/);
 
   els.select.value = "0";
   els.select.dispatchEvent(new els.select.ownerDocument.defaultView.Event("change"));

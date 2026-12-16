@@ -109,6 +109,7 @@ function App() {
         {state.resume ? <span className="filename">{state.resume}</span> : null}
       </Field>
       <Text id="cover_letter_text" label="Cover Letter" textarea {...common} />
+      <Text id="q_why" label="Why do you want to work at Initech?" textarea {...common} />
       <Text id="q_linkedin" label="LinkedIn Profile" {...common} />
       <Text id="q_website" label="Website" {...common} />
       <Choice id="q_auth" label="Are you legally authorized to work in the United States?" required options={YES_NO} {...common} />

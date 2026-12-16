@@ -5,6 +5,7 @@ import { useState } from "react";
 import { GrowTextarea } from "@/components/grow-textarea";
 import { ExternalLinkIcon, LinkedInIcon, MailIcon, UserIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { draftConnectionNote, searchConnectionPeople } from "@/lib/connection-actions";
 import {
   mailHref,
@@ -17,7 +18,8 @@ import {
 } from "@/lib/connections";
 
 /**
- * Possible Connections, on a job's Company tab (docs/connections.md): the
+ * Possible Connections (docs/connections.md), shown once the user has applied:
+ * on the job's Company tab and on the application's own page. It lists the
  * people the posting names, then people searches (recruiters, the hiring
  * team, people in this role, alumni of the user's schools) that open in the
  * user's own browser. HireLoop builds each search's address and never reads
@@ -28,9 +30,13 @@ export function ConnectionsSection({
   jobId,
   connections,
   canDraft,
+  heading = "h3",
+  className = "mt-8",
 }: {
   jobId: string;
   connections: Connections | null;
+  heading?: "h2" | "h3";
+  className?: string;
   /** A signed-in seeker: only they have an experience bank to write from. */
   canDraft: boolean;
 }) {
@@ -38,10 +44,14 @@ export function ConnectionsSection({
     return null;
   }
   return (
-    <section aria-labelledby="connections-title" className="mt-8">
-      <h3 id="connections-title" className="text-label text-ink">
-        Possible Connections
-      </h3>
+    <section aria-labelledby="connections-title" className={className}>
+      {heading === "h2" ? (
+        <SectionHeading id="connections-title">Possible Connections</SectionHeading>
+      ) : (
+        <h3 id="connections-title" className="text-label text-ink">
+          Possible Connections
+        </h3>
+      )}
       <p className="text-body text-ink-meta mt-1">
         People you could reach out to about this job. Searches open in your own browser; HireLoop
         never messages anyone.

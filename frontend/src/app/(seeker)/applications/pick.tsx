@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { useToast } from "@/components/ui/toast";
 
-import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
+import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, type StageKey } from "../stage-colors";
 import type { Application } from "../tracker";
 import { unsaveJob } from "../jobs/actions";
 import { setApplicationStage, type PickableStage } from "./actions";
@@ -74,11 +74,12 @@ export function useTrackerPick() {
 /**
  * The bar over the Tracker's filter row while any shown row is picked
  * (components/selection-bar.tsx): the count, **Status** (a menu of Applied,
- * Interviewing, Offer and Rejected, as each row's stage menu; a saved job
- * among the picks asks first, since it cannot go back to Saved; the toast's
- * Undo moves each back to its own stage), then **Remove** as a trash glyph
- * while every pick is a saved job, as a closed posting's Remove does (an
- * application stays: the API refuses to unsave one). Escape or Select All
+ * Interviewing, Offer and Rejected, as each row's stage menu; a saved or in
+ * progress job among the picks asks first, since it cannot go back; the
+ * toast's Undo moves each back to its own stage), then **Remove** as a trash
+ * glyph while every pick is a saved or in progress job, as a closed
+ * posting's Remove does (an application stays: the API refuses to unsave
+ * one). Escape or Select All
  * clears the pick.
  */
 export function TrackerSelectionBar() {
@@ -91,7 +92,8 @@ export function TrackerSelectionBar() {
   const rows = shown.filter((row) => picked.has(row.id));
   if (rows.length === 0) return null;
   const clear = () => setPicked([]);
-  const allSaved = rows.every((row) => row.stage === "saved");
+  const unstarted = (stage: StageKey) => stage === "saved" || stage === "in_progress";
+  const allRemovable = rows.every((row) => unstarted(row.stage));
   const jobs = rows.length === 1 ? "job" : "jobs";
 
   function move(next: PickableStage) {
@@ -134,7 +136,7 @@ export function TrackerSelectionBar() {
       toast.show({
         message:
           failed === 0
-            ? `Removed ${rows.length} saved ${jobs}.`
+            ? `Removed ${rows.length} ${jobs}.`
             : `Removed ${rows.length - failed}. ${failed} couldn't be removed.`,
       });
     });
@@ -154,7 +156,7 @@ export function TrackerSelectionBar() {
               <DropdownMenuItem
                 key={stage}
                 onClick={() => {
-                  if (rows.some((row) => row.stage === "saved")) setAsking(stage);
+                  if (rows.some((row) => unstarted(row.stage))) setAsking(stage);
                   else move(stage);
                 }}
               >
@@ -164,7 +166,7 @@ export function TrackerSelectionBar() {
             );
           })}
         </SelectionMenu>
-        {allSaved && (
+        {allRemovable && (
           <SelectionAction
             danger
             iconOnly
@@ -184,8 +186,8 @@ export function TrackerSelectionBar() {
               Move {rows.length} to {asking && STAGE_LABEL[asking]}?
             </DialogTitle>
             <DialogDescription>
-              A saved job that moves can&apos;t go back to Saved. It takes today as its applied date
-              if it has none.
+              A saved or in progress job that moves can&apos;t go back. It takes today as its
+              applied date if it has none.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -207,7 +209,7 @@ export function TrackerSelectionBar() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Remove {rows.length} saved {jobs}?
+              Remove {rows.length} {jobs}?
             </DialogTitle>
             <DialogDescription>
               {rows.length === 1 ? "It leaves" : "They leave"} the Tracker. You can save{" "}

@@ -106,6 +106,10 @@ const api = http.createServer((req, res) => {
         : j.stage === "queued"));
       return json(res, 200, next ? application(next) : null);
     }
+    if (req.method === "PUT" && new RegExp(`^${base}/applications/[0-9a-f-]{36}/sent$`).test(url.pathname)) {
+      res.writeHead(204);
+      return res.end();
+    }
     const one = new RegExp(`^${base}/applications/([0-9a-f-]{36})/(fill|finish)$`).exec(url.pathname);
     const j = one && byId.get(one[1]);
     if (j && one[2] === "fill" && req.method === "PUT") {
@@ -289,6 +293,10 @@ try {
     assert.equal(status.jobs.find((t) => t.jobId === job(6)).state, "applied");
     assert.equal(notices().length, before, "the server sends the Submitted email for a queue job; the extension doesn't add one");
     assert.equal(seen.filter((s) => s.url.endsWith("/applied")).length, 0, "a queue job isn't tracked a second time");
+    assert.equal(seen.some((s) => s.url === "/jobs/added-by-link"), false, "a queue tab is never reported as started");
+    const sent = seen.filter((s) => s.method === "PUT" && s.url === `/applicants/${APPLICANT}/applications/${job(6)}/sent` && !JSON.parse(s.body).draft);
+    assert.equal(sent.length, 1, "the answers are saved once, after the finish");
+    assert.ok(JSON.parse(sent[0].body).answers.some((a) => a.question === "Email"));
   });
 
   await check("Show switches to a job's tab", async () => {

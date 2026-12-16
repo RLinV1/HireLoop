@@ -129,12 +129,12 @@ const FILLED = [
 async function capturePanel(browser, scenario) {
   const page = await browser.newPage({ viewport: { width: 1160, height: 600 }, deviceScaleFactor: 2 });
   await page.setContent(MOCK_FORM);
-  for (const f of ["text.js", "profile.js"]) await page.addScriptTag({ path: path.join(extDir, "src/content", f) });
+  for (const f of ["text.js", "profile.js", "scan.js", "question-button.js"]) await page.addScriptTag({ path: path.join(extDir, "src/content", f) });
   // The shipped panel keeps its shadow root closed. Only here, in memory, it is
   // opened so this script can click inside it. The file on disk is not changed.
   const code = fs.readFileSync(path.join(extDir, "src/content/panel.js"), "utf8").replace('attachShadow({ mode: "closed" })', 'attachShadow({ mode: "open" })');
   await page.addScriptTag({ content: code });
-  await page.evaluate(({ filled }) => {
+  await page.evaluate(({ filled, asking }) => {
     const el = (id) => document.getElementById(id);
     const d = (id, label, kind = "text") => ({ el: el(id), label, kind });
     const results = [
@@ -147,17 +147,25 @@ async function capturePanel(browser, scenario) {
     window.__jfh.panel.render(document, {
       results, webUrl: "http://localhost:3000/profile", job: null,
       targetOf: (x) => x.el, onInsert() {}, onClose() {}, onRefill() {},
-      onDraft: async () => ({
-        answer: "I build robots that have to work outside the lab, and Northwind's warehouse fleet is exactly that problem. At my last job I led the move of our navigation stack to ROS 2, which cut failed pickups by a third. I want to keep working close to real hardware, with a team that ships.",
-        missing: [], placeholders: [], uses_left: 19,
-      }),
     });
-  }, { filled: FILLED });
-  const shadow = page.locator("#jfh-panel-host");
+    if (!asking) return;
+    const questions = [["q1", "Why do you want to work at Northwind Robotics?"], ["q2", "Describe a project you are proud of."]];
+    window.__jfh.questionButton.show(document, questions.map(([id, label]) => ({ d: d(id, label, "textarea"), key: "question", status: "question" })), {
+      trusted: () => true,
+      aiStatus: async () => ({ writer: "local", local: true, claude: false, drafts_left: 19 }),
+      draft: async () => ({
+        answer: "I build robots that have to work outside the lab, and Northwind's warehouse fleet is exactly that problem. At my last job I led the move of our navigation stack to ROS 2, which cut failed pickups by a third. I want to keep working close to real hardware, with a team that ships.",
+        missing: [], placeholders: [],
+      }),
+      fillAnswer: (field, text) => ((field.el.value = text), true),
+      cancel: async () => {},
+    });
+  }, { filled: FILLED, asking: scenario === "draft" });
   if (scenario === "draft") {
-    await shadow.locator("summary", { hasText: "Needs you" }).click();
-    await shadow.locator("button", { hasText: "Draft answer" }).first().click();
-    await shadow.locator("textarea").first().waitFor();
+    await page.waitForTimeout(300);
+    const box = await page.locator("#q1").boundingBox();
+    await page.mouse.click(box.x + box.width - 20, box.y + 19);
+    await page.waitForFunction(() => document.getElementById("q1").value.length > 0);
     await page.waitForTimeout(200);
   }
   const png = await page.screenshot({ type: "png" });
@@ -306,7 +314,7 @@ write(path.join(outDir, "screenshot-1-1280x800.png"), await render(shotPage({
   headline: "Fill the whole form. Review every field.", sub: "What your saved data answers is filled. What it does not answer is listed under Needs you.", inner: browserWin(panelA) }), 1280, 800));
 write(path.join(outDir, "screenshot-2-1280x800.png"), await render(popupSlide(popup), 1280, 800));
 write(path.join(outDir, "screenshot-3-1280x800.png"), await render(shotPage({
-  headline: "Written questions get a draft you can edit.", sub: "Written from your saved experience. Nothing goes into the form until you press Insert.", inner: browserWin(panelC) }), 1280, 800));
+  headline: "Written questions get a draft you can edit.", sub: "Press Autofill with HireLoop AI in a written question's box. It writes from your saved experience, and a box with text is never replaced.", inner: browserWin(panelC) }), 1280, 800));
 write(path.join(outDir, "screenshot-4-1280x800.png"), await render(featureSlide(), 1280, 800));
 write(ogPath, await render(ogCard(), 1200, 630, { scale: 2, type: "jpeg", quality: 92 }));
 await browser.close();

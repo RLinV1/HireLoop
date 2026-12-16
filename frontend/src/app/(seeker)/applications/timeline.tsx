@@ -107,12 +107,16 @@ function Step({
   last?: boolean;
 }) {
   const stage: StageKey =
-    step.kind === "saved" ? "saved" : step.kind === "sent" ? "applied" : KIND_STAGE[step.kind];
+    step.kind === "saved" || step.kind === "in_progress"
+      ? step.kind
+      : step.kind === "sent"
+        ? "applied"
+        : KIND_STAGE[step.kind];
   const Glyph =
     step.kind === "sent"
       ? FileIcon
-      : step.kind === "saved"
-        ? STAGE_ICON.saved
+      : step.kind === "saved" || step.kind === "in_progress"
+        ? STAGE_ICON[step.kind]
         : KIND_ICON[step.kind];
   const filled = step.state !== "later";
   const next = step.state === "next";
@@ -164,7 +168,11 @@ function Step({
               <Badge tone={STAGE_COLOR[stage].tone}>Next</Badge>
             </span>
           )}
-          {step.state === "done" && <span className="sr-only">, done</span>}
+          {step.state === "done" && (
+            <span className="sr-only">
+              {step.kind === "in_progress" ? ", not finished" : ", done"}
+            </span>
+          )}
         </p>
         <p className="text-note text-ink-meta">
           <When at={step.at} />
