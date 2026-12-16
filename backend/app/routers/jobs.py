@@ -101,7 +101,7 @@ from app.queries.jobs.facets import (
     fetch_location_options,
     fetch_role_options,
 )
-from app.queries.jobs.filters import YEARLY, JobFilters
+from app.queries.jobs.filters import RECENT_DAYS, YEARLY, JobFilters
 from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
 from app.queries.jobs.recommendations import score_jobs
@@ -148,8 +148,9 @@ async def read_filters(
     custom_role: list[CustomRole] = Query([], max_length=MAX_CUSTOM_ROLES),
     experience: list[Literal["student", "new_grad", "experienced"]] = Query([], max_length=3),
     job_type: list[JobTypeKey] = Query([], max_length=4),
-    # Days back from now: 1, 7 or 30 from the board, any whole number here.
-    posted_within: int | None = Query(None, ge=1, le=365),
+    # Days back from now: 1, 3, 7 or 14 from the board, any whole number up to
+    # the Jobs page's window here (filters.py RECENT_DAYS).
+    posted_within: int | None = Query(None, ge=1, le=RECENT_DAYS),
     # A pay range in US dollars, per `pay_per`; either end may be left open.
     # Capped at a figure no posting reaches.
     min_pay: float | None = Query(None, gt=0, le=10_000_000),

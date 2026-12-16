@@ -229,7 +229,7 @@ const siteNames = only("SITES", Object.keys(SITES));
 
 const pages = await servePages({ port: PAGE_PORT });
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work, { args: ["--no-proxy-server"] });
+const { context, worker, extensionId } = await launch(copy, work, { args: ["--no-proxy-server"], autoDraft: true });
 const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
 await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
@@ -343,8 +343,8 @@ function readBy(seeded) {
 }
 
 /**
- * Presses Draft answer on Greenhouse's "Why do you want to work at
- * Initech?" and waits for the model. A good draft is there, names something
+ * Presses the page's Autofill with HireLoop AI button in Greenhouse's "Why do
+ * you want to work at Initech?" box and waits for the model. A good draft is there, names something
  * the resume says (a company, a school or a title), and holds none of the
  * person's contact details: the model never saw them.
  */
@@ -352,16 +352,18 @@ async function draftOne(key, seeded) {
   const page = await context.newPage();
   await page.goto(`${PAGES}/greenhouse-like.html?tab=${++opened}`);
   await fill(page, page);
-  const row = popup.locator(".review:not([hidden]) #jfh-panel-host li", { hasText: "Why do you want to work at Initech?" });
   const started = Date.now();
-  await row.locator("button", { hasText: "Draft answer" }).click();
+  await page.locator("#q_why").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const box = await page.locator("#q_why").boundingBox();
+  await page.mouse.click(box.x + box.width - 20, box.y + (box.height < 40 ? box.height / 2 : 19));
   let text = "";
   let error = "";
   try {
-    await row.locator("textarea").waitFor({ state: "visible", timeout: Number(process.env.DRAFT_TIMEOUT_MS || 300000) });
-    text = await row.locator("textarea").inputValue();
+    await page.waitForFunction(() => document.getElementById("q_why").value.length > 0, null, { timeout: Number(process.env.DRAFT_TIMEOUT_MS || 300000) });
+    text = await page.locator("#q_why").inputValue();
   } catch (e) {
-    error = (await row.textContent()).slice(0, 300);
+    error = "no draft came into the box";
   }
   const seconds = (Date.now() - started) / 1000;
   await page.close();

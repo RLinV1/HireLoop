@@ -16,6 +16,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Text,
+    false,
     func,
     literal_column,
 )
@@ -112,9 +113,13 @@ class Form_Question(Base):
 class Sent_Application(Base):
     '''
     what one application sent (W11, routers/sent_applications.py): each
-    question the form asked and the answer HireLoop Auto Apply read from it at
-    the student's own Submit, so nothing of it stays on their Mac. One per
-    application, deleted with it. Its own table, not a column of
+    question the form asked and the answer the extension read from it, so
+    nothing of it stays on the student's machine. `draft` marks the answers
+    kept while the application was in progress (saved as the student types,
+    replaced by each save) until the final copy, read at the student's own
+    Submit, replaces them. `cover_letter_name` and `cover_letter_text` freeze
+    the cover letter the form took, since the letter can be edited or deleted
+    later. One per application, deleted with it. Its own table, not a column of
     job_applications: every Tracker list selects that table's columns, and a
     form's answers would ride along on each read. Kept small: each answer is
     [question id (form_questions), answer] with a third 1 when AI wrote it,
@@ -126,6 +131,9 @@ class Sent_Application(Base):
     # [[question id, the answer (text, or the options picked), 1 when AI wrote it]], in the form's order
     answers: Mapped[list] = mapped_column(JSONB)
     sent_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    draft: Mapped[bool] = mapped_column(server_default=false())
+    cover_letter_name: Mapped[str | None] = mapped_column(Text)
+    cover_letter_text: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         ForeignKeyConstraint(

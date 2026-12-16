@@ -73,7 +73,8 @@ async def queue_applications(
     Saves as queued each of `job_ids` that is listed (open, scraped), is on a
     hiring system auto apply fills (AUTO_APPLY_SUPPORTED) and not one of the
     `disabled` job systems (KAN-467), and has no
-    application of this applicant yet, or only a saved one (KAN-261);
+    application of this applicant yet, or only a saved or in progress one
+    (KAN-261);
     answers the ones it queued. One with an application at any other stage
     keeps it: queueing never moves an applied or skipped job back.
     """
@@ -92,14 +93,14 @@ async def queue_applications(
     queued = await db.scalars(
         insert(Job_Application)
         .from_select(["applicant_id", "job_id", "stage", "applied_at"], listed)
-        # A saved job is no application yet: it becomes queued. RETURNING
+        # A saved or in progress job is no application yet: it becomes queued. RETURNING
         # names it as queued too, so the button and the batch count it. Its
         # created_at moves to now, since that orders the queue: kept, a job
         # saved last month would jump ahead of everything queued since.
         .on_conflict_do_update(
             index_elements=["applicant_id", "job_id"],
             set_={"stage": application_stage.queued, "created_at": func.now()},
-            where=Job_Application.stage == application_stage.saved,
+            where=Job_Application.stage.in_((application_stage.saved, application_stage.in_progress)),
         )
         .returning(Job_Application.job_id)
     )

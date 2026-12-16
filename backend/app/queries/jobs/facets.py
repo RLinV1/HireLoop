@@ -1,7 +1,9 @@
 """
 The filter row's options and counts: each option's job count across the
 whole feed (fetch_facets), the roles (fetch_role_options) and the places
-that have jobs (fetch_location_options).
+that have jobs (fetch_location_options). Every count is over the Jobs
+page's window (filters.py on_jobs_page, the last two weeks), so it is what
+picking that option shows.
 """
 
 import datetime
@@ -14,7 +16,13 @@ from app.models import dto
 from app.models.job_roles import Job_Role, Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.models.locations import Country, State
-from app.queries.jobs.filters import AUTO_APPLY_SUPPORTED, LISTED, unplaced_remote
+from app.queries.jobs.filters import (
+    AUTO_APPLY_SUPPORTED,
+    POSTED_WITHIN_DAYS,
+    dated_since,
+    on_jobs_page,
+    unplaced_remote,
+)
 from app.schemas.jobs import FacetCount, JobFacets, JobLocationOption, JobRoleOption
 from app.services.start_terms import season_is_over, season_of, season_order
 
@@ -57,7 +65,7 @@ async def fetch_location_options(db: AsyncSession) -> list[JobLocationOption]:
     every country and state with a published scraped job, and how many
     '''
     jobs = func.count(distinct(Job_Location.job_id)).label("jobs")
-    listed = and_(Job_Post.id == Job_Location.job_id, LISTED)
+    listed = and_(Job_Post.id == Job_Location.job_id, on_jobs_page())
     countries = await db.execute(
         select(Country.code, Country.name, jobs)
         .join(Job_Location, Job_Location.country == Country.code)
@@ -73,7 +81,7 @@ async def fetch_location_options(db: AsyncSession) -> list[JobLocationOption]:
         .group_by(State.code, State.country_code, State.name)
     )
     anywhere = await db.scalar(
-        select(func.count()).select_from(Job_Post).where(LISTED, unplaced_remote())
+        select(func.count()).select_from(Job_Post).where(on_jobs_page(), unplaced_remote())
     )
     return location_options(countries.all(), states.all(), anywhere or 0)
 
@@ -87,7 +95,7 @@ async def fetch_role_options(db: AsyncSession, *, with_jobs_only: bool) -> list[
     jobs = (
         select(Job_Role_Tag.role_slug, func.count().label("jobs"))
         .join(Job_Post, Job_Post.id == Job_Role_Tag.job_id)
-        .where(LISTED)
+        .where(on_jobs_page())
         .group_by(Job_Role_Tag.role_slug)
         .subquery()
     )
@@ -113,7 +121,7 @@ async def fetch_facets(db: AsyncSession) -> JobFacets:
     async def by(column, *where: ColumnElement[bool]) -> list[FacetCount]:
         rows = await db.execute(
             select(column, func.count())
-            .where(LISTED, column.is_not(None), *where)
+            .where(on_jobs_page(), column.is_not(None), *where)
             .group_by(column)
         )
         return [FacetCount(value=str(value), jobs=n) for value, n in rows]
@@ -121,23 +129,26 @@ async def fetch_facets(db: AsyncSession) -> JobFacets:
     now = datetime.datetime.now(datetime.UTC)
     posted = (await db.execute(
         select(*(
-            func.count().filter(Job_Post.posted_at >= now - datetime.timedelta(days=d))
-            for d in (1, 7, 30)
-        )).where(LISTED)
+            func.count().filter(dated_since(now - datetime.timedelta(days=d)))
+            for d in POSTED_WITHIN_DAYS
+        )).where(on_jobs_page(now))
     )).one()
     sponsors, supported = (await db.execute(
         select(
             func.count().filter(Job_Post.sponsorship == dto.visa_sponsorship.sponsors),
             # All Filters' Auto Apply Supported (filters.py).
             func.count().filter(AUTO_APPLY_SUPPORTED),
-        ).where(LISTED)
+        ).where(on_jobs_page(now))
     )).one()
     return JobFacets(
         work_style=await by(Job_Post.work_style),
         role=await fetch_role_options(db, with_jobs_only=True),
         experience=_entry_level_counts(await by(Job_Post.experience_level)),
         job_type=await by(Job_Post.job_type),
-        posted_within=[FacetCount(value=str(d), jobs=n) for d, n in zip((1, 7, 30), posted)],
+        posted_within=[
+            FacetCount(value=str(d), jobs=n)
+            for d, n in zip(POSTED_WITHIN_DAYS, posted, strict=True)
+        ],
         visa=[FacetCount(value="sponsors", jobs=sponsors)],
         start_term=_season_counts(await by(Job_Post.start_term), now.date()),
         auto_apply=[FacetCount(value="true", jobs=supported)],

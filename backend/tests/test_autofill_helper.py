@@ -18,6 +18,7 @@ from app.config import get_settings
 from app.deps import get_current_account
 from app.main import app
 from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.services.autofill import split_missing
 from tests import fake_models
 
 pytestmark = pytest.mark.anyio
@@ -149,6 +150,19 @@ async def test_a_draft_comes_from_the_bank_without_identity_and_counts_one_use(s
     assert "Built a billing service in Python" in sent
     assert "Initech is hiring a backend intern." in sent
     assert "Sam" not in sent and "631-555-0100" not in sent
+
+
+@pytest.mark.parametrize("tail", ["\n\nmissing: Why this company", "\n**Missing:** Why this company", "\n\nMissing facts:\n- Why this company"])
+async def test_a_missing_line_a_model_writes_in_the_answer_never_reaches_the_form(student, use_model, tail):
+    use_model([json.dumps({"answer": "I built a billing service." + tail, "missing": []})])
+    body = (await student.post("/autofill/draft", json={"question": "Why us?"})).json()
+    assert body["answer"] == "I built a billing service."
+    assert body["missing"] == ["Why this company"]
+
+
+def test_a_sentence_that_says_missing_stays_in_the_answer():
+    answer = "I found what was missing: tests.\n\nMissing data was the hard part."
+    assert split_missing(answer) == (answer, [])
 
 
 async def test_missing_facts_and_placeholders_come_back_for_review(student, use_model):

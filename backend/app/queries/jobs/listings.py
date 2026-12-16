@@ -15,7 +15,7 @@ from sqlalchemy import Row, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import Job_Post
-from app.queries.jobs.filters import FORM_URL, LISTED, JobFilters, matching
+from app.queries.jobs.filters import FORM_URL, LISTED, JobFilters, in_window, matching
 from app.schemas.jobs import JobListing
 
 LISTING_COLUMNS = (
@@ -106,7 +106,7 @@ def listing_page(limit: int, filters: JobFilters = JobFilters(), offset: int = 0
     # page picks up exactly where the last one stopped.
     page = (
         select(Job_Post.id, Job_Post.posted_at)
-        .where(LISTED, *matching(filters))
+        .where(LISTED, *in_window(filters), *matching(filters))
         .order_by(Job_Post.posted_at.desc().nulls_last(), Job_Post.id)
         .offset(offset)
         .limit(limit)
@@ -122,7 +122,9 @@ def listing_page(limit: int, filters: JobFilters = JobFilters(), offset: int = 0
 async def fetch_count(db: AsyncSession, filters: JobFilters) -> int:
     '''how many published scraped jobs these filters keep, past any limit'''
     return (await db.execute(
-        select(func.count()).select_from(Job_Post).where(LISTED, *matching(filters))
+        select(func.count())
+        .select_from(Job_Post)
+        .where(LISTED, *in_window(filters), *matching(filters))
     )).scalar_one()
 
 

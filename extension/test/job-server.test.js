@@ -38,3 +38,32 @@ test("the company comes from the page title's 'at ...' before the address, and n
   assert.equal(guessJob({ url: "http://localhost:3000/form", pageTitle: "Apply" }).company, "");
   assert.equal(guessJob({ url: "https://jobs.initech.com/1", pageTitle: "Apply" }).company, "Initech");
 });
+
+const { JSDOM } = require("jsdom");
+const job = require("../src/content/job.js");
+
+const PALANTIR = "Palantir Technologies - Backend Software Engineer - Application Development";
+const PALANTIR_URL = "https://jobs.lever.co/palantir/ab7e3425-81d5-4705-a7b5-cd60c8a45cdb/apply";
+
+test("a company's fuller name in the page title is not the job title", () => {
+  const g = guessJob({ url: PALANTIR_URL, pageTitle: PALANTIR, ogTitle: PALANTIR });
+  assert.equal(g.company, "Palantir");
+  assert.notEqual(g.title, "Palantir Technologies");
+  assert.equal(titleFrom("Backend Intern - Initech Inc.", "Initech"), "Backend Intern");
+  assert.equal(titleFrom("Scale Engineer - Scale", "Scale"), "Scale Engineer");
+  assert.equal(titleFrom("Scale Engineer", "Scale"), "Scale Engineer");
+});
+
+test("Lever's own heading is found on the posting and the apply page", () => {
+  const pages = [
+    '<div class="posting-headline"><h2>Backend Software Engineer - Application Development</h2></div>',
+    '<div class="section page-centered posting-header"><h2>Backend Software Engineer - Application Development</h2></div>',
+  ];
+  for (const html of pages) {
+    const { document } = new JSDOM(`<body>${html}</body>`).window;
+    const h = document.querySelector(job.HEADING);
+    assert.equal(h.textContent, "Backend Software Engineer - Application Development");
+    assert.equal(guessJob({ url: PALANTIR_URL, pageTitle: PALANTIR, ogTitle: PALANTIR, heading: h.textContent }).title,
+      "Backend Software Engineer - Application Development");
+  }
+});

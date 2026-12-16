@@ -232,10 +232,12 @@ async def test_home_matches_are_the_three_recommended_lists(student, gemini, dat
         return client.get(f"/jobs/recommended/{me}?{query}")
 
     top, filled, recent = [(await listed(q)).json() for q in (
-        "limit=12", "limit=12&auto_apply=true", "posted_within=30&min_match=0&limit=500",
+        "limit=12", "limit=12&auto_apply=true", "posted_within=14&min_match=0&limit=500",
     )]
     assert [j["id"] for j in home["top"]] == [j["id"] for j in top]
     assert [j["match"] for j in home["top"]] == [j["match"] for j in top]
+    # The 200 day old posting is outside the two week window, so no list has it.
+    assert ids["old"] not in [j["id"] for j in home["top"]]
     assert [j["id"] for j in home["auto_apply"]] == [j["id"] for j in filled] == [ids["filled"]]
     assert home["strong_posted"] == [j["posted_at"] for j in recent]
     assert len(home["strong_posted"]) == 2
@@ -292,13 +294,13 @@ def _vector(near: int) -> str:
 
 async def _seed_vectors(database) -> dict[str, str]:
     """Listed postings at known distances from the bank's VECTOR, and one the
-    import has not embedded yet. "far" and "none" are the recent ones. Ids
-    by name."""
+    import has not embedded yet, all inside the two week window. "far" and
+    "none" went up today, the rest 10 days ago. Ids by name."""
     ids = {}
     async with database() as session:
         for name, near, days in [
-            ("nearest", 768, 200), ("near", 700, 200), ("far", 500, 0),
-            ("farthest", 300, 200), ("none", None, 0),
+            ("nearest", 768, 10), ("near", 700, 10), ("far", 500, 0),
+            ("farthest", 300, 10), ("none", None, 0),
         ]:
             ids[name] = str((await session.execute(
                 text(
@@ -330,7 +332,7 @@ async def test_the_candidates_are_the_nearest_jobs_from_the_index(student, gemin
 
     # Two recent jobs, one with a vector: the index finds one, so the set is
     # ranked exactly over its own jobs, the one with no vector after it.
-    res = await client.get(f"/jobs/recommended/{me}?posted_within=30")
+    res = await client.get(f"/jobs/recommended/{me}?posted_within=3")
     assert {j["id"] for j in res.json()} == {ids["far"], ids["none"]}
 
 
@@ -392,7 +394,7 @@ async def test_best_match_is_kept_for_load_more_and_back(student, gemini, databa
     assert all(j["match"] >= 50 for j in strong)
     assert len(passes) == 1
 
-    await page("&posted_within=30")
+    await page("&posted_within=3")
     assert len(passes) == 2  # other filters are another list
 
     async with database() as session:

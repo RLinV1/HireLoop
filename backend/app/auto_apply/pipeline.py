@@ -190,7 +190,7 @@ async def queue_job(
 ) -> application_stage:
     """
     A job's Auto Apply button: queues this one job posting, and answers its
-    stage. A saved job is queued: the click is the student's own. A job that
+    stage. A saved or in progress job is queued: the click is the student's own. A job that
     already has an application at
     any other stage keeps it, and answers that
     stage: a second click changes nothing. Raises NotFound for a job posting

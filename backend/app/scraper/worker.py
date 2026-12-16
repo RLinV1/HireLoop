@@ -27,7 +27,7 @@ from workit_scraper.board_read import BoardRead, ReadStatus, read_board
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Board, Job
 from workit_scraper.scheduling import fingerprint as compute_fingerprint
-from workit_scraper.shortlist import classify
+from workit_scraper.shortlist import classify, recent
 
 from app.models.job_roles import Job_Role
 from app.models.locations import Country, State
@@ -117,7 +117,11 @@ class _Read:
 
 
 def read_board_listing(board: Board, robots: Robots | None = None) -> tuple[BoardRead, list[Job], float]:
-    """Read one board's listing and filter by title only (phase 1).
+    """Read one board's listing and filter by title and date (phase 1): a
+    posting the list dates before the Jobs page's window (`shortlist.recent`,
+    two weeks) is not kept, so it is neither described nor imported. A posting
+    the list gives no date is kept; the Jobs page then dates it by when it was
+    first imported (`app/queries/jobs/filters.py` RECENT_DAYS).
 
     Descriptions are fetched separately in phase 2.  Blocking: run in a
     thread.  Returns ``(result, kept_jobs, boards_s)``."""
@@ -128,7 +132,7 @@ def read_board_listing(board: Board, robots: Robots | None = None) -> tuple[Boar
     boards_s = time.monotonic() - t0
     if result.status is not ReadStatus.OK:
         return result, [], boards_s
-    kept = [job for job in result.jobs if classify(job.title)]
+    kept = [job for job in result.jobs if classify(job.title) and recent(job)]
     return result, kept, boards_s
 
 

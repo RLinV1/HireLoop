@@ -56,7 +56,7 @@
       }));
       els.select.value = String(at >= 0 ? at : 0);
       els.select.disabled = list.length < 2;
-      els.note.textContent = "The form gets this resume, and your AI writes its answers from it.";
+      els.note.textContent = "The form gets this resume, and HireLoop AI writes its answers from it.";
       els.box.hidden = false;
     }
 
@@ -67,7 +67,7 @@
       const reply = await deps.send({ type: "chooseResume", tabId, choice: { kind: r.kind, id: r.id, name: r.name } });
       els.select.disabled = list.length < 2;
       els.note.textContent = reply.ok
-        ? `Using ${r.name} on this tab. The form gets it, and your AI writes its answers from it.`
+        ? `Using ${r.name} on this tab. The form gets it, and HireLoop AI writes its answers from it.`
         : reply.error || "Couldn't switch the resume.";
     });
 

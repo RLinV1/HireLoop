@@ -13,6 +13,7 @@ import { INBOX_LIVE } from "../inbox/live";
 import { isClosedSaved } from "../tracker";
 import { getTracker, getUpdatesOnce } from "./data";
 import { ClearFiltersLink, FilterBar } from "./filter-bar";
+import { ApplicationsBoard } from "./board";
 import { ApplicationsCards } from "./cards";
 import { ClosedNotice } from "./closed-saved";
 import { ApplicationsList } from "./list";
@@ -28,9 +29,8 @@ export const metadata: Metadata = {
 /**
  * /applications — every application the seeker is tracking, as a table (the
  * default) or a list of wide cards (./cards.tsx; its URL value is still
- * `grid`, so old links keep working): their saved and applied jobs, live
- * (KAN-261). Interviewing and Offer stay empty until the API stores those
- * stages. The board is archived (KAN-256).
+ * `grid`, so old links keep working) or a board of stage columns
+ * (./board.tsx, ?view=board): their saved and applied jobs, live (KAN-261).
  *
  * The URL carries all of it (./query.ts): the view, the search and the
  * Status and field dropdowns in the filter bar, and the list's sort. So the filtering
@@ -38,16 +38,17 @@ export const metadata: Metadata = {
  * list or one application. The list's column layout is the browser's own
  * (./column-layout.ts).
  *
- * BOTH LAYOUTS ARE RENDERED, each with its own links, and
+ * ALL THREE LAYOUTS ARE RENDERED, each with its own links, and
  * ./view-panes.tsx shows the one the URL names. The layout switch moves the
  * URL in place, so a new layout appears with the switch's thumb rather than
  * after this page is drawn again. Filters and the sort still come through
  * here, since the filtering is done on the server; the list sorts itself.
  *
  * Nothing here writes. A job's Save button and its Applied button (or auto
- * apply) put it in Saved and Applied; nothing moves a card past Applied yet.
- * A card or row opens the application's own page (./[jobId], KAN-256),
- * which replaced a side panel here.
+ * apply) put it in Saved and Applied; the stage menu on every row and card,
+ * and a drag on the board, move it on (./actions.ts). A card or row opens
+ * the application's own page (./[jobId], KAN-256), which replaced a side
+ * panel here.
  *
  * Three empty states, in order: the API failed (says so, never stand-in
  * cards: backend/CLAUDE.md), nothing is tracked yet (points to the Jobs
@@ -113,15 +114,12 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
           <ClosedNotice apps={closedSaved.map(({ id, role }) => ({ id, role }))} />
         )}
 
-        {/* The board (./board.tsx) is archived (KAN-256); ./query.ts says how to
-          bring it back. Its pane was <ApplicationsBoard applications={shown}
-          stages={query.stages.length > 0 ? query.stages : STAGE_ORDER}
-          query={{ ...query, view: "board" }} />, keyed on query.stages in ./view-panes.tsx. */}
         <ViewPanes
           panes={
             shown.length === 0
               ? null
               : {
+                  board: <ApplicationsBoard applications={shown} />,
                   grid: <ApplicationsCards applications={shown} />,
                   list: <ApplicationsList applications={shown} />,
                 }

@@ -103,3 +103,17 @@ test("each job type offers the pay units it is paid in, and a mix offers all of 
   assert.deepEqual(payUnits(["internship", "full_time"]), ["hour", "year"]);
   assert.deepEqual(payUnits(["full_time", "part_time"]), ["hour", "year"]);
 });
+
+test("Date Posted offers 24 hours to the Jobs page's two weeks", () => {
+  for (const days of [1, 3, 7, 14]) {
+    assert.equal(readFilters({ posted_within: String(days) }).postedWithin, days);
+  }
+});
+
+test("a Date Posted past the two-week window reads as none", () => {
+  assert.equal(readFilters({ posted_within: "30" }).postedWithin, null);
+});
+
+test("Date Posted goes into the query as days", () => {
+  assert.equal(filtersQuery({ ...NO_FILTERS, postedWithin: 3 }), "?posted_within=3");
+});

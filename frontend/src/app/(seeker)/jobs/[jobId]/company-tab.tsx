@@ -35,8 +35,10 @@ export async function getCompany(jobId: string): Promise<JobCompany | null> {
 }
 
 /** GET /jobs/{id}/connections (docs/connections.md), with the viewer's token
- *  when there is one, so a seeker's alumni searches use their schools. Null
- *  when it can't be read: the tab then draws no Possible Connections. */
+ *  when there is one, so a seeker's alumni searches use their schools and a
+ *  job they track but the Jobs page doesn't list still answers. Callers ask
+ *  only once the seeker has applied. Null when it can't be read: no Possible
+ *  Connections are then drawn. */
 export async function getConnections(jobId: string): Promise<Connections | null> {
   try {
     const token = await viewerToken();
@@ -68,7 +70,8 @@ export function CompanyTab({
   name: string;
   company: JobCompany | null;
   jobId: string;
-  /** Possible Connections (./connections.tsx), drawn under the brief. */
+  /** Possible Connections (./connections.tsx), drawn under the brief; null
+   *  until the viewer has applied. */
   connections?: Connections | null;
   /** A signed-in seeker, who can draft a note to a connection. */
   canDraft?: boolean;

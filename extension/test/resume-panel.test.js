@@ -30,10 +30,12 @@ test("the box shows the starred resume, its score, and switches to another", asy
   const doc = load("greenhouse-like.html").window.document;
   const scored = [];
   const chosen = [];
+  const viewed = [];
   const shadow = panel.render(doc, {
     results: [], job: { title: "Data Engineer", company: "Acme" },
     onResumes: async () => ({ resumes: RESUMES, chosen: RESUMES[1], picked: RESUMES[1], job_posting_id: ID(9) }),
     onChooseResume: async (r) => { chosen.push(r.id); return `Attached ${r.name}.`; },
+    onViewResume: async (r) => { viewed.push(r.id); },
     onScore: async ({ resume, refine }) => { scored.push([resume.id, refine]); return score(resume.name); },
   });
   await tick(); await tick(); await tick();
@@ -43,7 +45,13 @@ test("the box shows the starred resume, its score, and switches to another", asy
   assert.match(text, /72\/100/);
   assert.match(text, /Scored against your saved posting "Data Engineer"/);
   assert.match(text, /Keywords: 1 of 2\. Missing: Docker/);
-  assert.equal(shadow.querySelector("a[href='http://localhost:3000/resumes/2']").textContent, "View");
+  assert.equal(shadow.querySelector("a"), null, "no link to the web app's sign-in");
+  const view = shadow.querySelector("button.view");
+  assert.equal(view.textContent, "View");
+  assert.equal(view.getAttribute("aria-label"), "View Base Resume");
+  view.click();
+  await tick(); await tick();
+  assert.deepEqual(viewed, [ID(2)]);
   assert.deepEqual(scored, [[ID(2), false]]);
 
   const select = shadow.querySelector("select");
@@ -53,11 +61,51 @@ test("the box shows the starred resume, its score, and switches to another", asy
   assert.deepEqual(chosen, [ID(1)]);
   assert.deepEqual(scored[1], [ID(1), false]);
   assert.match(shadow.textContent, /Attached old\.pdf\./);
+  shadow.querySelector("button.view").click();
+  await tick(); await tick();
+  assert.deepEqual(viewed, [ID(2), ID(1)], "View opens the resume switched to");
 
-  const more = Array.from(shadow.querySelectorAll("button")).find((b) => b.textContent === "Get AI suggestions");
+  const more = Array.from(shadow.querySelectorAll("button")).find((b) => b.textContent === "Get HireLoop AI suggestions");
   more.click();
   await tick(); await tick();
   assert.deepEqual(scored[2], [ID(1), true]);
+  panel.remove(doc);
+});
+
+test("View is disabled while the file loads, and a failure shows in the box's status line", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  let fail = false;
+  let release;
+  const shadow = panel.render(doc, {
+    results: [], job: {},
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: null }),
+    onChooseResume: async () => "",
+    onViewResume: () => new Promise((resolve, reject) => { release = () => (fail ? reject(new Error("Your server is not reachable.")) : resolve()); }),
+    onScore: async () => score("Base Resume"),
+  });
+  await tick(); await tick(); await tick();
+  const view = shadow.querySelector("button.view");
+  view.click();
+  await tick();
+  assert.equal(view.disabled, true);
+  fail = true;
+  release();
+  await tick(); await tick();
+  assert.equal(view.disabled, false);
+  assert.match(shadow.querySelector(".resume > .note").textContent, /Your server is not reachable\./);
+  panel.remove(doc);
+});
+
+test("without a view hook the box shows no View button", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, {
+    results: [], job: {},
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: null }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume"),
+  });
+  await tick(); await tick(); await tick();
+  assert.equal(shadow.querySelector("button.view"), null);
   panel.remove(doc);
 });
 
@@ -91,7 +139,7 @@ test("with no resume saved the box says how to add one", async () => {
 // The service worker in a sandbox (test/helpers.js), on a Workday form by default.
 function worker(fetchImpl) {
   const send = sharedWorker(fetchImpl);
-  return (message, tab = 1, url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/X_R1/apply") => send(message, tab, url);
+  return (message, tab = 1, url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/X_R1/apply", extra) => send(message, tab, url, extra);
 }
 
 const json = (body) => ({ ok: true, status: 200, json: async () => body, headers: new Map([["content-type", "application/json"]]) });
@@ -119,6 +167,18 @@ test("service worker: the page address comes from Chrome, and a switch holds for
   assert.ok(file.ok, file.error);
   assert.equal(file.data.name, "old.pdf");
   assert.ok(calls.some((c) => c.url === `http://localhost:8000/autofill/resumes/uploaded/${ID(1)}/file`));
+
+  const panelPage = (message) => send(message, 1, "chrome-extension://me/src/popup/popup.html", { tab: undefined });
+  assert.equal((await send({ type: "resumeFile", kind: "built", id: ID(2) })).ok, false, "a web page's script cannot ask for the file");
+  const named = await panelPage({ type: "resumeFile", kind: "built", id: ID(2) });
+  assert.ok(named.ok, named.error);
+  assert.equal(named.data.type, "application/pdf");
+  assert.equal(named.data.base64, "JVA=");
+  assert.ok(calls.some((c) => c.url === `http://localhost:8000/autofill/resumes/built/${ID(2)}/file`));
+  const before = calls.length;
+  assert.equal((await panelPage({ type: "resumeFile", kind: "other", id: ID(2) })).ok, false);
+  assert.equal((await panelPage({ type: "resumeFile", kind: "built", id: "../../x" })).ok, false);
+  assert.equal(calls.length, before, "a bad name never reaches the server");
 
   await send({ type: "atsScore", title: "Engineer", description: "Python", refine: false, pageUrl: "https://evil.example/" });
   const scoreCall = calls.find((c) => c.url.endsWith("/autofill/ats-score"));

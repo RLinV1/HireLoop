@@ -1,6 +1,6 @@
 # HireLoop extension privacy policy
 
-Last updated: 2026-12-13
+Last updated: 2026-12-15
 
 The HireLoop Chrome extension ("the extension") fills job application forms
 with data from **your own HireLoop server**. HireLoop is self-hosted and open
@@ -15,10 +15,11 @@ never see yours.
 | Your HireLoop email and password | You type them in the side panel | Sent only to your server to sign in. The password is never saved. |
 | Sign-in tokens | Your server | The short-lived token is kept in memory (session storage) and is cleared when the browser closes. The refresh token is kept in the extension's own storage on your computer, which web pages cannot read. |
 | Your profile, application answers, experience and resume | Your server | Held in memory while you fill a form, then dropped |
-| The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. Written questions sent for a draft (by you, or by auto-draft when your AI model is running) go to your server. |
+| The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. A written question goes to your server only when you press **Autofill with HireLoop AI** in its box. Nothing is drafted on its own. |
 | Your saved cover letters | Your server | The letter for the job you are filling is read, put into the form or attached as a file, then dropped. When you press **Write a cover letter**, the page's job text, company and title go to your server to write it. |
-| The job you submitted (page address, company, title) and whether the page says the application went in | The page you filled, after you press its Submit yourself | The page's text is read in your browser only. The address, company and title go to your server, which adds the job to your tracker as Applied. Turn it off in the side panel. |
-| The job on the page (address, company, title, its text) for **Possible connections** | The page, only when you open that section | Sent to your server, which finds the people the posting names and builds people searches. Nothing is stored. A search opens only when you click it, in a new tab. A drafted note shows in the side panel for you to copy; the extension never sends it. **Search the web for people**, only when your server has a web search model set and you press it, sends the company, the job title and your school names to that model's provider, which searches the web. The people found are shown once and not stored. |
+| The job you started or submitted (page address, company, title) | The page you filled, when you press Fill, and after you press its Submit yourself | The address, company and title go to your server, which adds the job to your tracker as In Progress, then Applied. |
+| Your answers to the form's questions, and whether the page says the application went in | The form, after you press Fill and as you type, and the page's text after you submit | The page's text is read in your browser only. The questions and your answers are saved to your own server only, a few seconds after you stop typing, so you don't lose them if you never press Submit. They show in HireLoop, and the typed ones go back into the form's empty boxes when you press Fill on it again. Once the site confirms your submit, the final answers replace them, with which resume and cover letter the form took. They go to no one else. Turn all of this off with **Track my applications and save my answers** in the side panel. |
+| The resume file you press **View** on | Your server | Read with the extension's own sign-in and opened in a tab or downloaded, then dropped. |
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
 
 ## What it does not do
@@ -32,6 +33,14 @@ never see yours.
 - It does not sell or transfer your data, and does not use it for anything
   other than filling forms you choose to fill.
 - It never presses Submit for you.
+- It never collects passwords, one-time or verification codes, government or
+  tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
+  fields, the contents of files you attach (only the file name), or the
+  voluntary self-identification questions (gender, race, ethnicity, veteran
+  and disability status). A question it is unsure about is left out.
+- It shows no Possible connections. Those appear in the HireLoop web app
+  only, after you apply, and nothing about the people goes through the
+  extension.
 
 If your server is set to use an AI model (a local Ollama model, your own
 Claude or ChatGPT through HireLoop's MCP server, or your own Anthropic or
@@ -39,10 +48,10 @@ OpenAI API key), drafting an answer sends the question and the relevant parts
 of your profile to that model. With your own API key, the server sends them to
 that provider under your account; the key itself stays encrypted on the
 server and never reaches the extension. That happens on your
-server under your settings, not in the extension. With a model running, the
-extension drafts written questions on its own after you fill a page; turn
-this off in the side panel's Settings ("Draft written answers with my AI
-model").
+server under your settings, not in the extension. The extension calls this model "HireLoop AI". It drafts only
+when you press **Autofill with HireLoop AI** in a written question's box,
+which it shows after you fill a page; hide the button in the side panel's
+Settings ("Show Autofill with HireLoop AI on job questions").
 
 ## Your control
 

@@ -37,12 +37,15 @@ onboarding state, and redirects from that answer.
 `user_metadata`, which the user can edit, so it cannot hold the account type.
 The API writes the type to `app_metadata`.
 
-- Signup asks the minimum: first and last name, email and password, or
+- Signup asks the minimum: first and last name, email and password (typed
+  twice; the form and the action both refuse two that differ), or
   Google or LinkedIn. Location, links and work authorization are asked in
   onboarding.
 - Signup does not sign in. It redirects to `/signup/check-email`. The user
   signs in after clicking the link, which lands on `/auth/confirm`. A stack
-  with `AUTH_AUTOCONFIRM` on the API skips the email.
+  with `AUTH_AUTOCONFIRM` on the API skips the email: signup answers
+  `confirmation_sent: false` and the page says to sign in (`?sent=0`)
+  instead of "Check Your Inbox".
 - **A key the API's schema does not declare is dropped silently.** A new
   field in the request body does nothing until `backend/app/schemas/` names
   it.

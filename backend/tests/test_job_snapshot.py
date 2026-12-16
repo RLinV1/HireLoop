@@ -4,6 +4,7 @@ board read found again, but never before the cycle has read a board twice.
 Plus the workflow's feed check (app/scripts/check_feed.py). Against real
 Postgres (backend/CLAUDE.md, Tests)."""
 
+import datetime as dt
 import gzip
 import json
 from pathlib import Path
@@ -25,6 +26,12 @@ def _row(url: str, title: str = "Software Engineer Intern") -> dict:
             "experience_level": "student", "job_type": "internship", "work_style": "onsite",
             "location": "Austin, TX", "posted_at": "2026-12-01T00:00:00+00:00", "logo_url": None,
             "description": "Build things."}
+
+
+# _row's postings went up 2026-12-01: a day later they are inside the Jobs
+# page's two week window (RECENT_DAYS), a month later they are not.
+SOON = dt.datetime(2026, 12, 2, tzinfo=dt.UTC)
+LATER = dt.datetime(2027, 1, 1, tzinfo=dt.UTC)
 
 
 def _feed(tmp_path: Path, *urls: str, name: str = "feed.json") -> Path:
@@ -117,13 +124,26 @@ async def test_sweep_waits_for_the_keep_window_and_for_a_board_read(database, tm
 
 def test_check_feed_refuses_a_broken_or_shrunken_feed(tmp_path) -> None:
     old = _feed(tmp_path, *(f"https://a.test/{i}" for i in range(10)), name="old.json")
-    assert check(_feed(tmp_path, *(f"https://a.test/{i}" for i in range(6))), old, allow_drop=False) is None
-    assert "under half" in check(_feed(tmp_path, "https://a.test/1"), old, allow_drop=False)
-    assert check(_feed(tmp_path, "https://a.test/1"), old, allow_drop=True) is None
-    assert "empty" in check(_feed(tmp_path), old, allow_drop=False)
+    six = _feed(tmp_path, *(f"https://a.test/{i}" for i in range(6)))
+    assert check(six, old, allow_drop=False, now=SOON) is None
+    assert "under half" in check(_feed(tmp_path, "https://a.test/1"), old, allow_drop=False, now=SOON)
+    assert check(_feed(tmp_path, "https://a.test/1"), old, allow_drop=True, now=SOON) is None
+    assert "empty" in check(_feed(tmp_path), old, allow_drop=False, now=SOON)
     bad = tmp_path / "bad.json"
     bad.write_text('[{"title": 1}]')
-    assert "schemas/jobs.py" in check(bad, old, allow_drop=False)
+    assert "schemas/jobs.py" in check(bad, old, allow_drop=False, now=SOON)
+
+
+def test_check_feed_counts_only_postings_still_in_the_window(tmp_path) -> None:
+    # The scraper leaves out postings older than two weeks on purpose, so a
+    # feed that lost them is no broken scrape. Undated ones still count.
+    old = tmp_path / "old.json"
+    rows = [_row(f"https://a.test/{i}") for i in range(10)]
+    rows += [{**_row(f"https://b.test/{i}"), "posted_at": None} for i in range(2)]
+    old.write_text(json.dumps(rows))
+    one = _feed(tmp_path, "https://a.test/1")
+    assert check(one, old, allow_drop=False, now=LATER) is None  # 1 of the 2 undated
+    assert "under half of the 12" in check(one, old, allow_drop=False, now=SOON)
 
 
 def test_a_gzipped_snapshot_reads_like_the_json(tmp_path) -> None:
@@ -133,7 +153,7 @@ def test_a_gzipped_snapshot_reads_like_the_json(tmp_path) -> None:
     assert [r.apply_url for r in rows] == ["https://a.test/1"]
     old = tmp_path / "old.json.gz"
     old.write_bytes(gzip.compress(json.dumps([_row(f"https://a.test/{i}") for i in range(4)]).encode()))
-    assert "under half" in check(plain, old, allow_drop=False)
+    assert "under half" in check(plain, old, allow_drop=False, now=SOON)
 
 
 def test_trim_cuts_the_oldest_postings_to_fit(tmp_path) -> None:

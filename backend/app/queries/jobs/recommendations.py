@@ -28,7 +28,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.models import dto
 from app.models.bank import Experience_Bank
 from app.models.jobs import Job_Post
-from app.queries.jobs.filters import LISTED, JobFilters, matching
+from app.queries.jobs.filters import LISTED, JobFilters, in_window, matching
 from app.queries.jobs.listings import LISTING_COLUMNS, to_listing
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import Highlight, ScoredJob
@@ -203,7 +203,10 @@ async def _candidates(
     also brings in the jobs with no vector, after the rest, as before.
     '''
     where = {
-        name: [LISTED, *matching(filters), *(() if cond is None else (cond,))]
+        name: [
+            LISTED, *in_window(filters), *matching(filters),
+            *(() if cond is None else (cond,)),
+        ]
         for name, cond in sets.items()
     }
     if bank_embedding is None:

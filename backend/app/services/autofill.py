@@ -144,6 +144,17 @@ def draft_prompt(
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
+_MISSING_TAIL = re.compile(r"(?:^|\n)[ \t]*[*_]*missing(?: facts?| details?| information)?[*_]*[ \t]*:[*_]*(?P<facts>.*)\Z", re.IGNORECASE | re.DOTALL)
+
+
+def split_missing(answer: str) -> tuple[str, list[str]]:
+    found = _MISSING_TAIL.search(answer)
+    if found is None:
+        return answer, []
+    facts = [line.strip(" \t\r-*•") for line in found["facts"].splitlines()]
+    return answer[: found.start()].rstrip(), [fact for fact in facts if fact]
+
+
 def trimmed(answer: str, max_words: int) -> str:
     """The draft cut to `max_words` words (a model can overshoot), at a
     sentence end when one is near."""

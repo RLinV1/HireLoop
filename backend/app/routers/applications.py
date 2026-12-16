@@ -18,15 +18,16 @@ POST /jobs/{job_id}/applied  marks it, and answers when and with which sent
                              one named as it is. A job queued for auto apply
                              becomes applied. Marking it again keeps the
                              first date: the day they applied doesn't move,
-                             while the resume can change. A saved job
-                             becomes applied.
+                             while the resume can change. A saved or
+                             in_progress job becomes applied.
 POST   /jobs/{job_id}/saved  the Save button: keeps the job as saved and
                              answers {"stage": "saved"}. A job that already
                              has an application keeps it and answers that
-                             stage (queued, applied...): saving never moves
-                             one back.
-DELETE /jobs/{job_id}/saved  takes it back out of saved: 204, and also when
-                             it was never saved. 409 when it is past saved
+                             stage (queued, in_progress, applied...): saving
+                             never moves one back.
+DELETE /jobs/{job_id}/saved  takes it back out of saved, or in_progress (the
+                             Tracker's Remove): 204, and also when it was
+                             never saved. 409 when it is past both
                              (queued, applied...): that is a record, not a
                              bookmark.
 POST /jobs/saved-by-link     {"url": "<the page's link>"}: the extension's
@@ -43,7 +44,8 @@ The Applications board reads saved and applied jobs through auto apply's
 list, GET /applicants/{id}/applications?stage=saved&stage=applied
 (routers/auto_apply.py).
 
-POST /jobs/added-by-link     {"url", "company", "title", "track_only"?}:
+POST /jobs/added-by-link     {"url", "company", "title", "track_only"?,
+                             "started"?}:
                              the extension's Write with Claude on a form
                              whose job HireLoop doesn't list (KAN-515). The
                              listed job the link is (listed_job_by_link),
@@ -51,8 +53,8 @@ POST /jobs/added-by-link     {"url", "company", "title", "track_only"?}:
                              (by the same three rules), else a new one
                              (added_by_student: on no feed, so no other
                              student sees it), and the signed-in applicant's
-                             application for it at needs_you (a saved or
-                             queued one moves there; one past the form keeps
+                             application for it at needs_you (a saved,
+                             in_progress or queued one moves there; one past the form keeps
                              its stage), as Write with Claude gives a listed
                              job (KAN-470). Answers {"job_id", "stage"}. 404
                              with the reason for a form auto apply can't
@@ -68,7 +70,16 @@ POST /jobs/added-by-link     {"url", "company", "title", "track_only"?}:
                              KAN-545): any web link; a closed job gets the
                              application and stays closed, as it is; and the
                              application is saved when new, else keeps its
-                             stage. POST /jobs/{job_id}/applied marks an
+                             stage. "started": true (the applicant pressed
+                             Fill on the form; 422 without track_only) puts
+                             it at in_progress instead: a new application
+                             starts there and a saved one moves there, while
+                             every other stage stays (queued, needs_you and
+                             skipped are Auto Apply's, applied and later
+                             never move back). The answer is the same
+                             {"job_id", "stage"}, repeated calls change
+                             nothing, and only a new added job spends the
+                             daily cap. POST /jobs/{job_id}/applied marks an
                              added job, and a Sent resume can name it; the
                              same holds for a job the feed closed after the
                              student tracked it (postings.tracked_by).
@@ -236,8 +247,11 @@ async def post_added_by_link(
             job_id = await add_job(db, body.url, body.company, body.title)
             if job_id is None:
                 raise HTTPException(status.HTTP_409_CONFLICT, "That link is a company's own job posting on HireLoop.")
-    keep = track if body.track_only else hold_for_writing
-    return JobSavedByLink(job_id=job_id, stage=await keep(db, applicant_id, job_id, body.company, body.title))
+    if body.track_only:
+        stage = await track(db, applicant_id, job_id, body.company, body.title, body.started)
+    else:
+        stage = await hold_for_writing(db, applicant_id, job_id, body.company, body.title)
+    return JobSavedByLink(job_id=job_id, stage=stage)
 
 
 @router.post("/{job_id}/saved", response_model=JobSaved)
