@@ -200,6 +200,7 @@ test("a third-party frame on a job page gets nothing; the page, its own frames a
     frame("https://careers.acme.example/apply/form", "https://careers.acme.example/apply"),
     frame("https://boards.greenhouse.io/embed/job_app?for=acme", "https://careers.acme.example/apply"),
     frame("https://acme.wd5.myworkdayjobs.com/en-US/login", "https://careers.acme.example/"),
+    frame("https://wd5.myworkdaysite.com/recruiting/acme/jobs", "https://careers.acme.example/"),
   ]) {
     const answer = await ask(sender);
     assert.equal(answer.ok, true, `${sender.url}: ${answer.error}`);

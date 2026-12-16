@@ -919,7 +919,7 @@ function senderPage(sender) {
 // Hiring systems whose forms a company's own careers page embeds in a frame
 // (Greenhouse and Lever boards, Workday, iCIMS and the like).
 const HIRING_HOSTS = [
-  "greenhouse.io", "lever.co", "myworkdayjobs.com", "myworkday.com", "workday.com", "ashbyhq.com",
+  "greenhouse.io", "lever.co", "myworkdayjobs.com", "myworkdaysite.com", "myworkday.com", "workday.com", "ashbyhq.com",
   "smartrecruiters.com", "icims.com", "jobvite.com", "workable.com", "taleo.net", "successfactors.com",
   "successfactors.eu", "bamboohr.com", "recruitee.com", "breezy.hr", "jazzhr.com", "applytojob.com",
 ];
