@@ -602,7 +602,8 @@ applications for them. The consent page is in the web app
 - **Personal tokens** (`connector/personal.py`) are rows in
   `connector_tokens` under one fixed client whose secret nobody knows, so
   `Provider.load_access_token` takes them unchanged and `/token` can never
-  mint one. One per applicant; a new one revokes the old. `get_client`
+  mint one. One per applicant; a new one revokes the old, after locking
+  the applicant's row so two made at once cannot both stay live. `get_client`
   hides that client and `/authorize` refuses it, so it is never part of an
   OAuth sign-in.
 - **`/register` is open, so it is capped** at `oauth.MAX_CLIENTS` (200)

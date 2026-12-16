@@ -374,3 +374,41 @@ async def test_another_applicants_resume_is_never_kept_on_a_form(running, applic
 
     assert [f["request_id"] for f in forms] == [request_id]
     assert forms[0]["resume"] is None
+
+
+
+async def _make_at_once(database, applicant: uuid.UUID) -> int:
+    """Two popups make a token at the same moment; how many stay live."""
+    import asyncio
+
+    from sqlalchemy import func, select
+
+    from app.connector import personal
+    from app.models.connector import Connector_Token
+
+    async def make():
+        async with database() as session:
+            await personal.make(session, applicant)
+            await asyncio.sleep(0.05)  # hold the transaction open
+            await session.commit()
+
+    await asyncio.gather(make(), make())
+    async with database() as session:
+        return await session.scalar(select(func.count()).select_from(Connector_Token).where(
+            Connector_Token.client_id == personal.PERSONAL_CLIENT, Connector_Token.applicant_id == applicant,
+        ))
+
+
+async def test_two_tokens_made_at_once_leave_one(database, applicant):
+    """Each revoked the old token before the other had saved its own, so
+    both stayed live. Making a token now waits on the applicant's row, so
+    the second revokes the first."""
+    await _token(applicant)  # the personal client exists, as it does after the first ever token
+    app.dependency_overrides.pop(get_current_account, None)
+    assert await _make_at_once(database, applicant) == 1
+
+
+async def test_the_first_two_tokens_at_once_both_save(database, applicant):
+    """The very first pair both found no personal client and both added it,
+    so one failed on the client's key (a 500 in the popup)."""
+    assert await _make_at_once(database, applicant) == 1

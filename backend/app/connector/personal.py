@@ -9,7 +9,7 @@ A personal token is a row in connector_tokens like an OAuth access token,
 so oauth.Provider.load_access_token accepts it with no change; it belongs to
 one fixed client, PERSONAL_CLIENT, whose secret nobody knows, so /token can
 never mint or refresh one. Each applicant holds at most one: making a new one
-revokes the old. Only its sha256 is stored; the token is shown once.
+revokes the old, under a lock on the applicant's row (`make`). Only its sha256 is stored; the token is shown once.
 """
 
 import datetime
@@ -18,10 +18,12 @@ import uuid
 
 from mcp.shared.auth import OAuthClientInformationFull
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.connector.oauth import PERSONAL_CLIENT, SCOPE, _hash, _now
 from app.models.connector import Connector_Client, Connector_Token
+from app.models.profiles import Applicant_Profile
 
 PERSONAL_TTL = datetime.timedelta(days=365)
 PREFIX = "hl_"
@@ -43,8 +45,11 @@ def _client_info() -> dict:
 async def _ensure_client(db: AsyncSession) -> None:
     if await db.scalar(select(Connector_Client.client_id).where(Connector_Client.client_id == PERSONAL_CLIENT)):
         return
-    db.add(Connector_Client(client_id=PERSONAL_CLIENT, info=_client_info()))
-    await db.flush()
+    # Two first-ever tokens at once both find no client; the second insert
+    # is skipped rather than failing on the key.
+    await db.execute(insert(Connector_Client).values(
+        client_id=PERSONAL_CLIENT, info=_client_info(),
+    ).on_conflict_do_nothing(index_elements=["client_id"]))
 
 
 async def revoke(db: AsyncSession, applicant_id: uuid.UUID) -> None:
@@ -55,7 +60,13 @@ async def revoke(db: AsyncSession, applicant_id: uuid.UUID) -> None:
 
 async def make(db: AsyncSession, applicant_id: uuid.UUID) -> tuple[str, datetime.datetime]:
     """A new personal token for the applicant, the old one revoked. Flushes;
-    the caller commits."""
+    the caller commits.
+
+    The applicant's row is locked first, so two tokens made at once take
+    turns: the second waits for the first to commit, then revokes it.
+    Without the lock each revoked only what was there before both started,
+    and the applicant held two."""
+    await db.execute(select(Applicant_Profile.id).where(Applicant_Profile.id == applicant_id).with_for_update())
     await _ensure_client(db)
     await revoke(db, applicant_id)
     token = PREFIX + secrets.token_urlsafe(32)
