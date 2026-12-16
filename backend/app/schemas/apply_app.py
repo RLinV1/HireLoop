@@ -8,7 +8,14 @@ checks, went once every kind was built on the server (2026-11-14)."""
 import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 
 class AskCall(BaseModel):
@@ -221,6 +228,15 @@ class ProfileUpload(BaseModel):
     profile: dict = {}
     story_bank: str = Field(default="", max_length=200_000)
     voice: str = Field(default="", max_length=20_000)
+
+    @field_validator("profile")
+    @classmethod
+    def _answers_by_question(cls, profile: dict) -> dict:
+        """answered_questions maps each question to its answer: anything else is a 422, not a crash in the route."""
+        answers = profile.get("answered_questions")
+        if answers is not None and not isinstance(answers, dict):
+            raise ValueError("answered_questions must map each question to its answer.")
+        return profile
 
 
 class UploadTaken(BaseModel):

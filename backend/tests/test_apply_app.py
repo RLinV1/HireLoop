@@ -487,3 +487,11 @@ async def test_a_profile_over_the_answer_cap_can_still_remove_one(student, datab
     async with _api() as api:
         removed = await api.patch("/apply-app/profile", json={"remove_answered": ["Question 0?"]})
     assert removed.status_code == 204, removed.text
+
+
+@pytest.mark.parametrize("answers", [["Why us?", "Boats."], "Why us? Boats.", 3])
+async def test_a_developer_upload_with_answers_not_by_question_is_refused(student, answers):
+    """Fault (2026-12-16 audit): answered_questions that was a list or a string crashed the route with a 500."""
+    async with _api() as api:
+        got = await api.post("/apply-app/profile/upload", json={"profile": {"answered_questions": answers}})
+    assert got.status_code == 422, got.text

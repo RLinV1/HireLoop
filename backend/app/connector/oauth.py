@@ -51,6 +51,7 @@ REFRESH_TTL = datetime.timedelta(days=90)
 # never part of the OAuth sign-in: /authorize refuses it.
 PERSONAL_CLIENT = "hireloop-personal-token"
 # /register is open, so it is capped: one row per call is otherwise unbounded.
+# At the cap, clients that signed no one in are dropped (_drop_unused_clients).
 MAX_CLIENTS = 200
 
 
@@ -130,6 +131,8 @@ class Provider:
             count = await db.scalar(
                 select(func.count()).select_from(Connector_Client).where(Connector_Client.client_id != PERSONAL_CLIENT)
             )
+            if (count or 0) >= MAX_CLIENTS:
+                count -= await _drop_unused_clients(db)
             if (count or 0) >= MAX_CLIENTS:
                 raise RegistrationError(
                     error="invalid_client_metadata",
@@ -240,6 +243,29 @@ class Provider:
 
     async def exchange_identity_assertion(self, client, params) -> OAuthToken:
         raise TokenError(error="unsupported_grant_type", error_description="Not supported.")
+
+
+async def _drop_unused_clients(db: AsyncSession) -> int:
+    """Deletes the clients that signed no one in: registered longer ago than a
+    sign-in lasts, holding no live token and no sign-in still open. Without this, 200
+    registrations nobody finished (a client registers again each time it is
+    set up, and anyone can call /register) filled the list for good and no
+    student could connect again. Answers how many went."""
+    live_token = select(Connector_Token.client_id).where(
+        Connector_Token.client_id == Connector_Client.client_id, Connector_Token.expires_at > _now())
+    sign_in = select(Connector_Request.id).where(
+        Connector_Request.client_id == Connector_Client.client_id, Connector_Request.expires_at > _now())
+    gone = await db.scalars(
+        delete(Connector_Client)
+        .where(
+            Connector_Client.client_id != PERSONAL_CLIENT,
+            Connector_Client.created_at < _now() - REQUEST_TTL,
+            ~live_token.exists(),
+            ~sign_in.exists(),
+        )
+        .returning(Connector_Client.client_id)
+    )
+    return len(gone.all())
 
 
 async def _live_token(token: str, kind: str) -> Connector_Token | None:
