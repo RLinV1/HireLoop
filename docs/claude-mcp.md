@@ -58,11 +58,16 @@ hash of it.
 
 ## Claude Code
 
-Paste the command from the side panel into a terminal:
+Paste the command from the side panel into a terminal (bash or zsh). It
+holds no token: it waits at `HireLoop token:`, where you paste the token
+(nothing shows), then adds the server and clears the variable, so the token
+never lands in your shell history:
 
 ```
-claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer hl_..."
+printf 'HireLoop token: '; read -rs HIRELOOP_TOKEN; echo; claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer $HIRELOOP_TOKEN"; unset HIRELOOP_TOKEN
 ```
+
+Claude Code keeps the token in its own config (`~/.claude.json`).
 
 `claude mcp list` should show `hireloop ... Connected`.
 
@@ -135,6 +140,20 @@ can use the stdio bridge above.
 | `CONNECTOR_WEB_URL` | `http://localhost:3000` | Where the OAuth consent page is. |
 | `CONNECTOR_LOOPBACK_REDIRECTS` | `false` (compose: `true`) | Lets Claude Code's OAuth sign-in come back to `http://localhost/callback`. Turn it off if people you don't trust can reach your API. |
 | `CONNECTOR_LEGACY_TOOLS` | `false` | Also offers the batch-apply tools inherited from WorkIt (`get_next_application` and the rest). They read a queue only WorkIt's own extension fed, so HireLoop leaves them off; the test suite turns them on to keep their tests. |
+
+## ChatGPT
+
+ChatGPT connects over OAuth, as Claude's custom connectors do, with no token.
+It needs a HireLoop API it can reach from the internet (the live site, or
+your own server with a public HTTPS address); it cannot open `localhost`.
+In ChatGPT, turn on developer mode, add a connector with the server URL
+(`<API>/mcp`) and OAuth, then sign in to HireLoop and press Allow on the
+consent page, which names ChatGPT. The API registers ChatGPT's callbacks
+(`https://chatgpt.com/connector_platform_oauth_redirect` and
+`https://chatgpt.com/connector/oauth/<id>`) and no look-alike of them
+(`backend/CLAUDE.md`, "The connector"). Tested against the MCP SDK's own
+client signing in as ChatGPT does (`tests/test_connector.py`); a real
+ChatGPT sign-in has not been run yet.
 
 ## Security notes
 

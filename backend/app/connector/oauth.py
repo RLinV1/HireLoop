@@ -1,16 +1,16 @@
 """
 The connector's sign-in (KAN-377): HireLoop is the OAuth 2.1 authorization
-server for the MCP clients a student connects, their own Claude. The MCP
-SDK serves the endpoints (/authorize, /token, /register, /revoke and the
-metadata, app/connector/server.py); this module is the provider they call,
+server for the MCP clients a student connects, their own Claude or ChatGPT.
+The MCP SDK serves the endpoints (/authorize, /token, /register, /revoke and
+the metadata, app/connector/server.py); this module is the provider they call,
 keeping clients, sign-ins and tokens in Postgres (models/connector.py).
 
 The student approves on the webapp's consent page (/connect/claude), signed
 in with their normal Supabase session: /authorize sends the browser there
 with a request id, and the page's Allow calls `approve` (routers/connector.py),
-which gives the code back to Claude's redirect URI. Why HireLoop's own server
-and not Supabase Auth's OAuth server: docs/auth.md, "Claude's sign-in to
-HireLoop".
+which gives the code back to the client's redirect URI (Claude's or
+ChatGPT's). Why HireLoop's own server and not Supabase Auth's OAuth
+server: docs/auth.md, "Claude's sign-in to HireLoop".
 
 Tokens are random, not JWTs, and only their sha256 is stored. A connector
 token reaches /mcp only: every other route still takes a Supabase session.
@@ -18,6 +18,7 @@ token reaches /mcp only: every other route still takes a Supabase session.
 
 import datetime
 import hashlib
+import re
 import secrets
 import uuid
 from urllib.parse import urlsplit
@@ -63,8 +64,24 @@ CLAUDE_CALLBACKS = frozenset({
 })
 
 
+# Where ChatGPT takes the code back (developers.openai.com/apps-sdk/build/
+# auth, "Redirect URIs"): one stable callback, and one per connection,
+# /connector/oauth/<callback_id>, for an authorization server that sends no
+# `iss` with its codes, as this one doesn't. Before these were here, ChatGPT's
+# /register was refused, so only Claude could connect.
+CHATGPT_CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect"
+_CHATGPT_PER_CONNECTION = re.compile(r"https://chatgpt\.com/connector/oauth/[A-Za-z0-9_-]{1,128}")
+
+# The assistants whose own websites take the code back, by host: the
+# consent page names them, and any other host gets a warning there.
+ASSISTANT_HOSTS = {"claude.ai": "Claude", "claude.com": "Claude", "chatgpt.com": "ChatGPT"}
+
+
 def _allowed_redirect(uri: str) -> bool:
-    if uri in CLAUDE_CALLBACKS:
+    if uri in CLAUDE_CALLBACKS or uri == CHATGPT_CALLBACK:
+        return True
+    # Whole-string match: no query, fragment, port or user before the host.
+    if _CHATGPT_PER_CONNECTION.fullmatch(uri):
         return True
     # Claude Code's loopback redirect, any port (RFC 8252): only where the
     # setting allows it (tests, local development).
@@ -104,7 +121,10 @@ class Provider:
         if bad or not client_info.redirect_uris:
             raise RegistrationError(
                 error="invalid_redirect_uri",
-                error_description=f"HireLoop signs in Claude only; not a Claude callback: {', '.join(bad) or 'none'}.",
+                error_description=(
+                    "HireLoop signs in Claude and ChatGPT only; not their callback: "
+                    f"{', '.join(bad) or 'none'}."
+                ),
             )
         async with get_sessionmaker()() as db:
             count = await db.scalar(
@@ -292,8 +312,8 @@ async def asker(db: AsyncSession, request_id: uuid.UUID) -> tuple[str, str]:
     params = AuthorizationParams.model_validate(request.params)
     host = urlsplit(str(params.redirect_uri)).hostname or ""
     name = (info or {}).get("client_name") or "An MCP client"
-    if host not in ("claude.ai", "claude.com"):
-        # Anyone can register any name; only Claude's own hosts are trusted.
+    if host not in ASSISTANT_HOSTS:
+        # Anyone can register any name; only the assistants' own hosts are trusted.
         name += " (name chosen by the app)"
     return name, host
 

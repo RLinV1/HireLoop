@@ -9,8 +9,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * The privacy policy of a self-hosted HireLoop. HireLoop has no company and
- * no hosted service behind it: whoever runs the server is the operator. Keep
+ * The privacy policy of a HireLoop server. Most copies are self-hosted, and
+ * the same code runs one shared live site; HireLoop has no company behind
+ * it. Whoever runs the server is the operator. Keep
  * the outbound list in step with `selfhost/NO-PHONE-HOME.md`, and change
  * `LEGAL_UPDATED` in `../legal-page.tsx` with every edit.
  */
@@ -18,9 +19,10 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy">
       <p>
-        HireLoop is free, open-source software (MIT license) that you run on your own computer or
-        server. There is no HireLoop company and no HireLoop server. The person who installed this
-        copy, the <strong>operator</strong>, runs it. If you installed it yourself, that is you.
+        HireLoop is free, open-source software (MIT license). Most people run it on their own
+        computer or server, and one shared copy runs as a live website. There is no HireLoop
+        company. The person who installed this copy, the <strong>operator</strong>, runs it. If you
+        installed it yourself, that is you.
       </p>
       <p>
         The HireLoop authors never receive your data. Neither does WorkIt, the open-source project

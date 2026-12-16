@@ -37,7 +37,7 @@ export type FeedFilters = {
   customRoles: string[];
   levels: Level[];
   jobTypes: JobTypeKey[];
-  /** 1, 7 or 30 from the row; null for any time. */
+  /** 1, 3, 7 or 14 from the row; null for any time. */
   postedWithin: number | null;
   /** A pay range in US dollars per `payPer`; null leaves that end open. A
    *  posting matches when its own range overlaps it. */
