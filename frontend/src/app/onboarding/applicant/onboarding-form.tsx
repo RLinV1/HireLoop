@@ -70,6 +70,7 @@ import {
   nextPage,
   trackStart,
   unsureClears,
+  PRACTICE_READY,
   WIZARD_PAGES,
   type Page,
 } from "./steps";
@@ -332,6 +333,10 @@ export function OnboardingForm({
   const router = useRouter();
   const [step, setStep] = useState(startStep);
   const page = WIZARD_PAGES[step];
+  // No practice batch yet (steps.ts, PRACTICE_READY): ?step=practice goes on to Jobs.
+  useEffect(() => {
+    if (page === "Practice" && !PRACTICE_READY) router.replace("/jobs");
+  }, [page, router]);
   const column = useRef<HTMLDivElement>(null);
   const contentEnd = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
@@ -834,6 +839,7 @@ export function OnboardingForm({
       setResumePlan(resumePick);
       return;
     }
+    if (page === "Claude" && !PRACTICE_READY) return router.push("/jobs");
     if (skipClaude) return goTo(PRACTICE);
     if (skipSetup) return router.push("/jobs");
     if (madeHere) return leaveMade();
@@ -849,19 +855,21 @@ export function OnboardingForm({
       : "Continue"
     : busy === "saving"
       ? "Saving…"
-      : skipClaude
-        ? "Skip for Now"
-        : skipSetup
-          ? "Skip Setup"
-          : madeHere
-            ? "Continue"
-            : page === "Resume"
-              ? resumeLabel
-              : page === "Links"
-                ? "Find Jobs"
-                : page === "Practice"
-                  ? practiceLabel
-                  : "Continue";
+      : page === "Claude" && !PRACTICE_READY
+        ? "Find Jobs"
+        : skipClaude
+          ? "Skip for Now"
+          : skipSetup
+            ? "Skip Setup"
+            : madeHere
+              ? "Continue"
+              : page === "Resume"
+                ? resumeLabel
+                : page === "Links"
+                  ? "Find Jobs"
+                  : page === "Practice"
+                    ? practiceLabel
+                    : "Continue";
 
   const first = step === trackStart(step);
   const setupTrack = step < SETUP_PAGES.length;
