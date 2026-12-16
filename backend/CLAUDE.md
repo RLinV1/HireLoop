@@ -299,7 +299,10 @@ what the account may do. It never hashes a password or signs a token. Read
   `.reset()` for tests. In use: `/autofill/session` (5 failures per email per
   15 minutes, 30 per client address) and `PUT /applicants/{id}/gmail/app-password`
   (5 Gmail refusals per applicant per 10 minutes; each try logs in to Gmail
-  from the server's address). Count only real failures, never a 503. The state
+  from the server's address). Count only real failures, never a 503. Call
+  `.check()` then `.begin()` with no `await` between, and `.forgive()` the try
+  when it was not refused (it worked, or never reached the other side): a
+  `.failed()` after the `await` lets tries sent at once all pass. The state
   is **per process** and resets on restart: fine for the single-API
   self-hosted stack, wrong if the API ever runs as several workers. Keep the
   per-address cap wide: callers behind one NAT share an address, and so does

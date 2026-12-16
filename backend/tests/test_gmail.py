@@ -4,6 +4,7 @@ reaches Google: SMTP is swapped for a recorder and HTTP for a MockTransport.
 Route tests use the `database` fixture (real Postgres, tests/conftest.py).
 """
 
+import asyncio
 import base64
 import email
 import json
@@ -235,6 +236,42 @@ async def test_repeated_refused_logins_answer_429(database, key, smtp, monkeypat
         blocked = await c.put(url, json=wrong)
         assert blocked.status_code == 429 and int(blocked.headers["Retry-After"]) > 0
     assert len(smtp) == 2  # the third never reached Gmail
+
+
+async def test_app_passwords_tried_at_once_cannot_all_pass_the_brake(database, key, monkeypatch):
+    from app.routers import gmail as routes
+    monkeypatch.setattr(routes, "failed_app_passwords", routes.FailedAttempts(limit=2, window_seconds=600))
+    tried = 0
+    held = asyncio.Event()
+
+    async def slow(address, password):
+        nonlocal tried
+        tried += 1
+        await held.wait()
+        raise gmail.GmailRefused("Gmail refused the sign-in.")
+
+    monkeypatch.setattr(gmail, "check_app_password", slow)
+    applicant_id = await _seed(database)
+    url = f"/applicants/{applicant_id}/gmail/app-password"
+    wrong = {"address": "sam@gmail.com", "app_password": "wrongwrongwrongw"}
+    async with _client(applicant_id) as c:
+        tries = [asyncio.create_task(c.put(url, json=wrong)) for _ in range(5)]
+        await asyncio.sleep(0.2)
+        held.set()
+        codes = sorted(r.status_code for r in await asyncio.gather(*tries))
+    assert codes == [400, 400, 429, 429, 429]
+    assert tried == 2
+
+
+async def test_an_app_password_with_no_key_counts_no_refusal(database, smtp, monkeypatch):
+    from app.routers import gmail as routes
+    monkeypatch.setattr(routes, "failed_app_passwords", routes.FailedAttempts(limit=1, window_seconds=600))
+    monkeypatch.setattr(get_settings(), "gmail_encryption_key", "")
+    applicant_id = await _seed(database)
+    url = f"/applicants/{applicant_id}/gmail/app-password"
+    async with _client(applicant_id) as c:
+        assert (await c.put(url, json={"address": "sam@gmail.com", "app_password": PASSWORD})).status_code == 503
+    assert not routes.failed_app_passwords.blocked(str(applicant_id))
 
 
 async def test_no_key_answers_503(database, smtp, monkeypatch):

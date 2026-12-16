@@ -120,14 +120,19 @@ async def connect_app_password(
     address = str(body.address).strip().lower()
     key = str(applicant_id)
     failed_app_passwords.check(key)
+    # Counted as refused until Gmail answers, so tries sent at once cannot all
+    # pass the check above while the first is still out.
+    at = failed_app_passwords.begin(key)
     try:
         gmail.encrypt("")  # 503 before Google sees anything
         await gmail.check_app_password(address, password)
-    except gmail.GmailNotConfigured as exc:
-        raise _unavailable(exc) from exc
     except gmail.GmailRefused as exc:
-        failed_app_passwords.failed(key)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except BaseException as exc:
+        failed_app_passwords.forgive(key, at)
+        if isinstance(exc, gmail.GmailNotConfigured):
+            raise _unavailable(exc) from exc
+        raise
     failed_app_passwords.succeeded(key)
     return _status(await _save(session, applicant_id, "smtp", address, password))
 
