@@ -96,7 +96,7 @@ async def put_document(
     if doc is None:
         doc = Student_Document(applicant_id=applicant_id, kind=kind)
         session.add(doc)
-    doc.original_filename = file.filename or f"{kind}{ext}"
+    doc.original_filename = stored_files.upload_name(file.filename) or f"{kind}{ext}"
     doc.storage_path = storage_path
     try:
         await session.commit()

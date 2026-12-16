@@ -142,6 +142,15 @@ def test_next_hands_the_picked_jobs_through(client, monkeypatch):
     assert calls[0][0][2:] == ([], [JOB])
 
 
+def test_next_refuses_more_than_a_hundred_jobs_to_skip(client, monkeypatch):
+    calls = step(monkeypatch, "next_application", None)
+    many = "&".join(f"skip={uuid.uuid4()}" for _ in range(101))
+    assert client.get(BASE + f"/applications/next?{many}").status_code == 422
+    assert calls == []
+    few = "&".join(f"only={uuid.uuid4()}" for _ in range(100))
+    assert client.get(BASE + f"/applications/next?{few}").status_code == 200
+
+
 def test_next_is_not_read_as_a_job_id(client, monkeypatch):
     step(monkeypatch, "next_application", None)
     step(monkeypatch, "get_application", raises=AssertionError("wrong route"))

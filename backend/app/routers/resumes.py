@@ -116,6 +116,9 @@ from app.services.usage import Feature, uses_left
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+REMOVED_SKILLS_MAX = 500
+SKILL_NAME_MAX = 200
+
 # The preview link is opened the moment it is made; this only has to outlast
 # the browser's PDF viewer loading a 5 MB file.
 FILE_URL_TTL_SECONDS = 5 * 60
@@ -240,6 +243,10 @@ async def upload_resume(
     session: AsyncSession = Depends(get_session)
 ):
     assert_applicant_owns(account, applicant_id)
+    # A preview has a few dozen skills: these bounds keep one upload from
+    # growing the student's removed-skills list without end.
+    if len(removed_skills) > REMOVED_SKILLS_MAX or any(len(name) > SKILL_NAME_MAX for name in removed_skills):
+        raise HTTPException(422, "Too many removed skills, or one too long.")
     confirmed = None if reading is None else _confirmed(reading)
 
     try:
@@ -287,7 +294,7 @@ async def upload_resume(
     resume = Resume(
         id=resume_id,
         applicant_id=applicant_id,
-        original_filename=file.filename,
+        original_filename=stored_files.upload_name(file.filename),
         raw_text=raw_text,
         text_hash=digest,
         storage_path=storage_path,
@@ -384,7 +391,7 @@ async def replace_resume(
         logger.exception("Storage upload failed", extra={"storage_path": storage_path})
         raise HTTPException(502, "File upload failed")
 
-    resume.original_filename = file.filename
+    resume.original_filename = stored_files.upload_name(file.filename)
     resume.raw_text = raw_text
     resume.text_hash = digest
     resume.storage_path = storage_path

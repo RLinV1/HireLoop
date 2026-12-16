@@ -52,6 +52,22 @@ def media_type(storage_path: str) -> str:
     return MIME_TYPES.get(PurePosixPath(storage_path).suffix.lower(), "application/octet-stream")
 
 
+NAME_MAX = 255
+
+
+def upload_name(filename: str | None) -> str | None:
+    """The name an upload is kept and shown under: the browser's own, without
+    a folder path or control characters, at most NAME_MAX characters with its
+    extension kept. None when nothing is left."""
+    name = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    name = "".join(c for c in name if c.isprintable()).strip()
+    if len(name) > NAME_MAX:
+        stem, dot, ext = name.rpartition(".")
+        ext = f"{dot}{ext}" if dot and stem and len(ext) <= 10 else ""
+        name = name[: NAME_MAX - len(ext)].rstrip() + ext
+    return name or None
+
+
 def attachment(filename: str) -> str:
     """A Content-Disposition that downloads the file under `filename`, any name
     a student uploads (RFC 6266): `filename*` carries it in UTF-8, `filename`
