@@ -60,7 +60,7 @@ from app.schemas.applications import (
 from app.schemas.jobs import JobListing
 from app.schemas.sent_resume import SentResumeResponse
 from app.services.added_logos import own_site
-from app.services.postings import ADDED, own_application, typed_text
+from app.services.postings import ADDED, own_application, typed_logo, typed_text
 
 
 async def queue_applications(
@@ -135,14 +135,20 @@ async def fetch_stage(
     )
 
 
+# Columns an application reads as its student sees them (typed_text, typed_logo).
+TYPED_COLUMNS = (Job_Post.title, Job_Post.company_name, Job_Post.company_logo_url, Job_Post.company_domain)
+
+
 def _applications(applicant_id: uuid.UUID) -> Select:
     """This applicant's applications, each with its job posting's listing
     and the sent resume it names (KAN-267), if any."""
     return (
         select(
-            *(column for column in LISTING_COLUMNS if column is not Job_Post.title and column is not Job_Post.company_name),
+            *(column for column in LISTING_COLUMNS if all(column is not typed for typed in TYPED_COLUMNS)),
             typed_text(Job_Post.title, Job_Application.title),
             typed_text(Job_Post.company_name, Job_Application.company_name),
+            typed_logo(Job_Post.company_logo_url),
+            typed_logo(Job_Post.company_domain),
             Job_Application.stage.label("stage"),
             Job_Application.created_at.label("added_at"),
             Job_Application.applied_at.label("applied_at"),
@@ -662,8 +668,8 @@ async def fetch_text_answers(db: AsyncSession, applicant_id: uuid.UUID) -> list[
     column."""
     rows = await db.execute(
         select(
-            Written_Answer, typed_text(Job_Post.company_name, Job_Application.company_name), typed_text(Job_Post.title, Job_Application.title), Job_Post.company_logo_url,
-            Job_Post.company_domain, LISTED.label("listed"), Job_Application.stage,
+            Written_Answer, typed_text(Job_Post.company_name, Job_Application.company_name), typed_text(Job_Post.title, Job_Application.title),
+            typed_logo(Job_Post.company_logo_url), typed_logo(Job_Post.company_domain), LISTED.label("listed"), Job_Application.stage,
         )
         .join(
             Job_Application,

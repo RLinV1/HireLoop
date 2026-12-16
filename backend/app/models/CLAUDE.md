@@ -363,6 +363,10 @@ both sides. A join table, never an array on `job_postings`. Design:
   Written Answers page, saved answers, AI drafts, Gmail notices, cover letters,
   connections and company briefs. Reading `Job_Post.company_name` there put one
   student's typing into another's emails and AI prompts (2026-12-16 audit).
+  The logo follows the same rule: `postings.typed_logo` in SQL and
+  `postings.seen_logo` for a loaded posting drop the first add's logo and
+  domain when this student typed another company, so the job link's own site
+  is shown instead.
 - **`sent_resume_id` names the resume it went out with.** Its foreign key is
   composite `(sent_resume_id, applicant_id)` so another user's sent resume is
   refused; deleting the sent resume clears the link alone (`ON DELETE SET NULL
