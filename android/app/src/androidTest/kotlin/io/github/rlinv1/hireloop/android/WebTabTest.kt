@@ -1,5 +1,8 @@
 package io.github.rlinv1.hireloop.android
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
@@ -33,27 +36,36 @@ class WebTabTest {
         E2e.clearApp()
     }
 
+    /** Why the last look at the in-app view's address found none. */
+    private var lastMiss: String? = null
+
     /** The in-app view's address, or null while there is no page to ask. */
     private fun currentUrl(): String? = try {
         onWebView().perform(getCurrentUrl()).get() as? String
-    } catch (_: Throwable) {
+    } catch (e: Throwable) {
+        lastMiss = "${e.javaClass.simpleName}: ${e.message?.lineSequence()?.firstOrNull()}"
         null
     }
+
+    /** The HireLoop tab's own words on screen (its address form or failure), for a timeout's message. */
+    private fun tabText(): String = compose.onAllNodes(hasText("website", substring = true, ignoreCase = true))
+        .fetchSemanticsNodes()
+        .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+        .joinToString(" | ")
 
     private fun waitForUrl(what: String, condition: (String) -> Boolean) {
         val until = System.currentTimeMillis() + 60_000
         var last: String? = null
         while (System.currentTimeMillis() < until) {
             // The view's own failure screen (AddressForm) means the page never opened.
-            if (compose.exists(hasText("Try again"))) {
-                val why = compose.onAllNodes(hasText("Couldn't open", substring = true)).fetchSemanticsNodes()
-                throw AssertionError("The HireLoop tab couldn't open the website: $why")
+            if (compose.exists(hasText("Try again")) || compose.exists(hasText("Open") and hasClickAction())) {
+                throw AssertionError("The HireLoop tab showed its address form instead of the website: ${tabText()}")
             }
             last = currentUrl()
             if (last != null && condition(last)) return
             Thread.sleep(500)
         }
-        throw AssertionError("Timed out waiting for $what; the view is at $last")
+        throw AssertionError("Timed out waiting for $what; the view is at $last (${lastMiss}); on screen: ${tabText()}")
     }
 
     @Test
