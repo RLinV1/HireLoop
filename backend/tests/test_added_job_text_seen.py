@@ -141,3 +141,65 @@ async def test_connections_name_the_students_own_company(student, database):  # 
         app.dependency_overrides.pop(get_signed_in_applicant_id, None)
     assert res.status_code == 200
     assert (res.json()["company"], res.json()["title"]) == MINE
+
+
+# --- the logo: found for the first student's company, never shown to another ---
+
+OWN_SITE = "https://careers.lockheedmartin.com/job/7123456"
+
+
+async def _two_students_and_a_catalog_logo(client, database, me):
+    """A listed posting of "Acme Careers" has acme.com's logo, so the first
+    student's add of OWN_SITE as Acme Careers copies it; `me` adds the same
+    link as Lockheed Martin. Answers (job_id, first)."""
+    async with database() as session:
+        await session.execute(
+            text("INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level,"
+                 " company_domain, company_logo_url) VALUES (gen_random_uuid(), 'Intern', 'published',"
+                 " 'Acme Careers', 'https://boards.greenhouse.io/acme/jobs/1', 'student', 'acme.com',"
+                 " 'https://logos.example/acme.png')")
+        )
+        await session.commit()
+    first = await _seed_student(database)
+    _act_as(first)
+    a = await client.post("/jobs/added-by-link", json=_add(OWN_SITE, company="Acme Careers", title="Intern"))
+    assert a.status_code == 200, a.text
+    _act_as(me)
+    b = await client.post("/jobs/added-by-link", json=_add(OWN_SITE))
+    assert b.json()["job_id"] == a.json()["job_id"]
+    return uuid.UUID(a.json()["job_id"]), first
+
+
+async def test_an_added_job_shows_each_student_a_logo_for_their_own_company(student, database):  # noqa: F811
+    client, me = student
+    _, first = await _two_students_and_a_catalog_logo(client, database, me)
+
+    mine = (await client.get(f"/applicants/{me}/applications")).json()
+    assert [(a["job"]["company"], a["job"]["company_domain"]) for a in mine] == [("Lockheed Martin", "lockheedmartin.com")]
+    assert "acme" not in (mine[0]["job"]["logo_url"] or "")
+
+    _act_as(first)
+    theirs = (await client.get(f"/applicants/{first}/applications")).json()
+    assert [(a["job"]["company"], a["job"]["company_domain"]) for a in theirs] == [("Acme Careers", "acme.com")]
+    _act_as(me)
+
+
+async def test_a_cover_letter_row_never_shows_the_first_students_logo(student, database):  # noqa: F811
+    from app.auto_apply import queries
+
+    client, me = student
+    job_id, _ = await _two_students_and_a_catalog_logo(client, database, me)
+    await _answer(database, me, job_id, answer="Dear Lockheed Martin")
+    async with database() as session:
+        rows = await queries.fetch_text_answers(session, me)
+    assert [(r.company, r.company_domain, r.logo_url) for r in rows] == [("Lockheed Martin", None, None)]
+
+
+def test_seen_logo_keeps_a_listed_jobs_logo_and_hides_another_companys():
+    added = Job_Post(company_name="Acme Careers", apply_url=OWN_SITE, company_domain="acme.com",
+                     company_logo_url="https://logos.example/acme.png", added_by_student=True)
+    assert postings.seen_logo(added, "acme careers ") == ("acme.com", "https://logos.example/acme.png")
+    domain, logo = postings.seen_logo(added, "Lockheed Martin")
+    assert domain == "lockheedmartin.com" and "acme" not in logo
+    listed = Job_Post(company_name="Acme", apply_url=OWN_SITE, company_domain="acme.com", added_by_student=False)
+    assert postings.seen_logo(listed, "Someone Else") == ("acme.com", None)

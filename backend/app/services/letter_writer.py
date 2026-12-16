@@ -59,7 +59,7 @@ def _job_view(job: Job_Post | None, seen: tuple[str | None, str | None]) -> Lett
     if job is None:
         return None
     company, title = seen
-    return LetterJob(id=job.id, company=company, title=title, url=job.apply_url, logo_url=job.company_logo_url)
+    return LetterJob(id=job.id, company=company, title=title, url=job.apply_url, logo_url=postings.seen_logo(job, company)[1])
 
 
 async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
