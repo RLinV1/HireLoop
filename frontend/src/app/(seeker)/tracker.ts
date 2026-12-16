@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format, getYear, parseISO } from "date-fns";
 import type { Highlight } from "./jobs/data";
+import type { ApplicationStage } from "./auto-apply/actions";
 import type { StageKey } from "./stage-colors";
 import type { LogoSrc } from "@/lib/job-logo";
 
@@ -109,6 +110,9 @@ export type Application = {
    *  file's kind ("pdf", or "docx" for an uploaded Word file). */
   sentResume?: { id: string; name: string; format: string } | null;
   stage: StageKey;
+  /** The stage the API keeps, where In Progress folds several: a saved job,
+   *  a form started, a job in Auto Apply's queue. */
+  storedStage: ApplicationStage;
   /** Where it stands within its stage, in the employer's words: "Round 3". */
   status?: string;
   /** 0-100, the Jobs page's score, read in the bands in @/lib/match. Null
@@ -246,11 +250,10 @@ export function nextEvent(app: Application, now: Date): TrackerEvent | undefined
 /** One step on an application's timeline, in the detail panel. */
 export type TimelineStep = {
   id: string;
-  /** "saved" is the day it was saved, "in_progress" the day its form was
-   *  started (the first step of an application in progress), "sent" a resume
+  /** "in_progress" is the day it came to the Tracker, "sent" a resume
    *  sent on its own (one sent with the application is the Applied step's
    *  note); the rest are its tracker events. */
-  kind: EventKind | "saved" | "in_progress" | "sent";
+  kind: EventKind | "in_progress" | "sent";
   title: string;
   at: string;
   /** A line under the date: what else happened at that step. */
@@ -265,14 +268,12 @@ export type TimelineStep = {
 export function timelineOf(app: Application, now: Date): TimelineStep[] {
   const next = nextEvent(app, now);
   const steps = [
-    app.stage === "in_progress"
-      ? {
-          id: `${app.id}-in-progress`,
-          kind: "in_progress" as const,
-          title: "In Progress",
-          at: app.savedOn,
-        }
-      : { id: `${app.id}-saved`, kind: "saved" as const, title: "Saved", at: app.savedOn },
+    {
+      id: `${app.id}-in-progress`,
+      kind: "in_progress" as const,
+      title: "In Progress",
+      at: app.savedOn,
+    },
     ...eventsOf(app).map(({ id, kind, title, at }) => ({ id, kind, title, at })),
   ];
 
@@ -281,10 +282,7 @@ export function timelineOf(app: Application, now: Date): TimelineStep[] {
     state:
       step.id === next?.id
         ? "next"
-        : step.kind !== "saved" &&
-            step.kind !== "in_progress" &&
-            step.kind !== "applied" &&
-            isUpcoming(step.at, now)
+        : step.kind !== "in_progress" && step.kind !== "applied" && isUpcoming(step.at, now)
           ? "later"
           : "done",
   }));
@@ -314,8 +312,8 @@ export function shortDay(day: string) {
  *  row never says so (2026-11-05). Here, not beside the control: the cards
  *  are drawn on the server, which cannot call a "use client" file's
  *  function, and calling it from closed-saved.tsx broke Card View. */
-export function isClosedSaved(app: Pick<Application, "stage" | "open">) {
-  return app.stage === "saved" && app.open === false;
+export function isClosedSaved(app: Pick<Application, "storedStage" | "open">) {
+  return app.storedStage === "saved" && app.open === false;
 }
 
 /** A card's one backward-looking fact: when it went in, or, for a job not

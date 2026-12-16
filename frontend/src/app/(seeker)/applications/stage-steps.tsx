@@ -6,12 +6,11 @@ import { sortKey, type Application } from "../tracker";
 
 /** The stages a search moves through, as a card's line of steps. The last
  *  step is Offer, or Rejected once the application was turned down. */
-const PATH = ["saved", "in_progress", "applied", "interviewing"] as const;
+const PATH = ["in_progress", "applied", "interviewing"] as const;
 
 /** The ring around the step an application stands at, in its stage's tint.
  *  Written out whole: Tailwind only builds classes it can read in the source. */
 const RING: Record<StageKey, string> = {
-  saved: "ring-inert-tint",
   in_progress: "ring-advanced-tint",
   applied: "ring-brand-tint",
   interviewing: "ring-warning-tint",
@@ -19,13 +18,12 @@ const RING: Record<StageKey, string> = {
   rejected: "ring-danger-tint",
 };
 
-/** The day an application reached `stage`: the day it was saved or sent, or
+/** The day an application reached `stage`: the day it was added or sent, or
  *  its first dated entry of that stage (an interview or assessment for
  *  Interviewing, the offer, the rejection). Null when it has none. */
 function reachedOn(app: Application, stage: StageKey): string | null {
-  if (stage === "saved") return app.savedOn;
+  if (stage === "in_progress") return app.savedOn;
   if (stage === "applied") return app.appliedOn;
-  if (stage === "in_progress") return null;
   const days = app.events
     .filter((event) => KIND_STAGE[event.kind] === stage)
     .map((event) => event.at)
@@ -35,12 +33,12 @@ function reachedOn(app: Application, stage: StageKey): string | null {
 
 /**
  * An application's stages as a line of steps on its Tracker card, after
- * Simplify's tracker (2026-11-05): Saved, In Progress, Applied, Interviewing, then Offer
+ * Simplify's tracker (2026-11-05): In Progress, Applied, Interviewing, then Offer
  * or Rejected, each a dot on one rail with its name above and the day it was
  * reached below.
  *
  * A step is reached when the application is at it or past it, so an Offer
- * fills Saved to Offer even with no interview entered. A rejection fills
+ * fills In Progress to Offer even with no interview entered. A rejection fills
  * Interviewing only when an interview or assessment was entered: otherwise
  * it was turned down straight after applying. The step it stands at wears its
  * stage's colour with a ring; steps behind it are filled in the same colour,
@@ -60,7 +58,7 @@ export function StageSteps({ app, className }: { app: Application; className?: s
   return (
     <ol
       aria-label={`Stage: ${STAGE_LABEL[app.stage]}`}
-      className={cn("grid grid-cols-5", className)}
+      className={cn("grid grid-cols-4", className)}
     >
       {steps.map((step, i) => {
         const done = reached(step, i);

@@ -70,22 +70,19 @@ const PICKABLE: PickableStage[] = ["applied", "interviewing", "offer", "rejected
  * while a write runs.
  *
  * The Tracker's list rows and cards carry it too, so a stage changes where
- * the application is seen. Every caller passes "Saved" (`placeholder`), so
- * a saved job's menu names its stage (an in progress job's names its own): the application page's did too once
+ * the application is seen. An in progress
+ * job's menu names that stage: the application page's did too once
  * it became the card's only mark of the stage (KAN-824). Its id is
  * its own (`useId`): the list and the cards are both on the page at once.
  */
 export function StageMenu({
   jobId,
   stage,
-  placeholder = "Move to…",
   className = "w-40",
   compact = false,
 }: {
   jobId: string;
   stage: StageKey;
-  /** What a saved job's menu reads, since Saved is not a pick. */
-  placeholder?: string;
   className?: string;
   /** A pill in the stage's tint, 30px tall, as the Tracker's table draws
    *  it (2026-11-10): a 42px bordered field on every row made the table
@@ -97,8 +94,7 @@ export function StageMenu({
   const toast = useToast();
   const [pending, start] = useTransition();
   const [asking, setAsking] = useState<PickableStage | null>(null);
-  const unpicked = stage === "saved" || stage === "in_progress";
-  const named = stage === "in_progress" ? STAGE_LABEL.in_progress : placeholder;
+  const unpicked = stage === "in_progress";
 
   function move(next: PickableStage) {
     const back = undoStage(stage);
@@ -135,12 +131,12 @@ export function StageMenu({
         label="Stage"
         hideLabel
         value={unpicked ? "" : stage}
-        placeholder={named}
-        // Saved and In Progress are not picks, so their menu draws the
+        placeholder={STAGE_LABEL.in_progress}
+        // In Progress is not a pick, so its menu draws the
         // stage's own glyph beside its placeholder, as every picked stage
         // wears its own.
         placeholderIcon={
-          unpicked && named === STAGE_LABEL[stage]
+          unpicked
             ? { Icon: STAGE_ICON[stage], iconClassName: STAGE_COLOR[stage].onTint }
             : undefined
         }

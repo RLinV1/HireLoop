@@ -27,7 +27,7 @@ import { StageMenu } from "./[jobId]/tracker-controls";
 import { asksFirst, undoStage } from "./[jobId]/undo";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { ApplicationTile } from "./application-tile";
-import { dropRefusal, moveOf } from "./board-moves";
+import { DROP_REFUSAL, moveOf } from "./board-moves";
 import { ClosedSavedControl } from "./closed-saved";
 import { applicationHref, sortApplications } from "./query";
 import { useApplicationsQuery } from "./view-switcher";
@@ -41,12 +41,12 @@ const saveStage = (id: string, stage: PickableStage) =>
  * The applications grouped into pipeline columns, in the shadcn kanban layout:
  * every column is its own panel tinted in its stage's colour
  * (../stage-colors.ts), its header leads with the stage's glyph and count,
- * and the cards inside stay plain white. The columns follow STAGE_ORDER, so
- * In Progress sits between Saved and Applied. The stage filter picks which
+ * and the cards inside stay plain white. The columns follow STAGE_ORDER, and
+ * In Progress comes first: every job not sent yet, saved or in Auto Apply too. The stage filter picks which
  * columns show, the search and the other filters narrow the cards, and the
  * Sort moves them within a column; an empty column says so rather than
  * collapsing, so the board keeps its shape. A saved job whose posting closed
- * stays in Saved with Posting Closed and Remove in place of the stage menu,
+ * stays in In Progress with Posting Closed and Remove in place of the stage menu,
  * as in the list and the cards, and cannot be dragged.
  *
  * A CARD OPENS ITS APPLICATION: the role is a link to its own page
@@ -56,12 +56,11 @@ const saveStage = (id: string, stage: PickableStage) =>
  *
  * DRAG AND DROP IS NATIVE (no library), and a mouse's alone: touch has the
  * menu. The rules are the stage menu's, from ./[jobId]/undo.ts through
- * ./board-moves.ts: Applied, Interviewing, Offer and Rejected take a drop; Saved
- * and In Progress never do (the extension alone sets In Progress, and a
- * record never goes back to a bookmark), so while a card is dragged those
- * columns dim and say why. A drop shows the move at once, writes it with
+ * ./board-moves.ts: Applied, Interviewing, Offer and Rejected take a drop; In
+ * Progress never does (a record never goes back to a job not sent), so while
+ * a card is dragged that column dims and says why. A drop shows the move at once, writes it with
  * `setApplicationStage`, and on a failure puts the card back and toasts the
- * API's message, as the menu does. Dragging a saved or in progress card asks
+ * API's message, as the menu does. Dragging an in progress card asks
  * first, since the move has no Undo; every other move toasts "Moved to ..."
  * with Undo.
  *
@@ -132,7 +131,7 @@ function ApplicationCard({
         {closed ? (
           <ClosedSavedControl app={item} />
         ) : (
-          <StageMenu jobId={item.id} stage={item.stage} placeholder="Saved" compact />
+          <StageMenu jobId={item.id} stage={item.stage} compact />
         )}
       </div>
     </Card>
@@ -276,7 +275,7 @@ export function ApplicationsBoard({ applications }: { applications: Application[
 
               {refused && (
                 <p className="text-note text-ink-muted px-1 pb-2 font-medium">
-                  Can&apos;t drop here. {dropRefusal(stage)}
+                  Can&apos;t drop here. {DROP_REFUSAL}
                 </p>
               )}
 

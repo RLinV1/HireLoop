@@ -34,7 +34,7 @@ type SelectFieldProps = {
   /** Shown when nothing is selected. Omit for a field that opens on a value. */
   placeholder?: string;
   /** A glyph for the placeholder, in a field whose options have glyphs: the
-   *  Tracker's stage menu reads "Saved" with Saved's bookmark, though Saved
+   *  Tracker's stage menu reads "In Progress" with its pencil, though In Progress
    *  is not a pick. */
   placeholderIcon?: Pick<FacetOption, "Icon" | "iconClassName">;
   /** Keep the label for assistive tech but take it off the screen — for a

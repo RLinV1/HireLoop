@@ -108,7 +108,7 @@ export default function DisplayPage() {
             />
             <StatTile
               href="/design-kit/display"
-              label="Saved"
+              label="In Progress"
               Icon={BookmarkIcon}
               value={6}
               note="Not applied to yet"

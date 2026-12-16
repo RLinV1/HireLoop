@@ -45,7 +45,7 @@ export const metadata: Metadata = {
  * here, since the filtering is done on the server; the list sorts itself.
  *
  * Nothing here writes. A job's Save button and its Applied button (or auto
- * apply) put it in Saved and Applied; the stage menu on every row and card,
+ * apply) put it in In Progress and Applied; the stage menu on every row and card,
  * and a drag on the board, move it on (./actions.ts). A card or row opens
  * the application's own page (./[jobId], KAN-256), which replaced a side
  * panel here.
@@ -137,7 +137,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
             ) : all.length === 0 ? (
               <EmptyState
                 Icon={BookmarkIcon}
-                title="Nothing Saved Yet"
+                title="Nothing Here Yet"
                 className="mt-4"
                 action={
                   <ButtonLink href="/jobs" variant="secondary" size="sm">

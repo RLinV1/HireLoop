@@ -410,7 +410,7 @@ const GROUPS: { title: string; note: string; entries: Entry[] }[] = [
         Icon: BookmarkSimpleIcon,
         glyph: "BookmarkSimple",
         meaning: "Save",
-        where: "The Saved stage",
+        where: "A saved job",
       },
       {
         Icon: PaperPlaneTiltIcon,

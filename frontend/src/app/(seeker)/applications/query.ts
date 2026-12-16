@@ -135,7 +135,11 @@ function all(raw: string | string[] | undefined) {
 export function parseQuery(params: SearchParams): ApplicationsQuery {
   const view = first(params.view);
   const sort = first(params.sort);
-  const stages = new Set((first(params.stage) ?? "").split(","));
+  const stages = new Set(
+    (first(params.stage) ?? "")
+      .split(",")
+      .map((stage) => (stage === "saved" ? "in_progress" : stage)),
+  );
 
   return {
     view: VIEWS.includes(view as View) ? (view as View) : DEFAULT_VIEW,

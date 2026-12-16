@@ -233,7 +233,7 @@ const CELL: Record<ColumnId, (app: Application) => ReactNode> = {
     isClosedSaved(app) ? (
       <ClosedSavedControl app={app} />
     ) : (
-      <StageMenu jobId={app.id} stage={app.stage} placeholder="Saved" className="w-full" compact />
+      <StageMenu jobId={app.id} stage={app.stage} className="w-full" compact />
     ),
   applied: (app) => (
     <FactValue
@@ -295,7 +295,7 @@ type Group<R> = {
  * The rows in their groups, each group's rows in the table's own sort
  * (Table Settings' Group By, ./column-layout.ts). By Status, the stages in
  * the board's order, then Posting Closed: a saved job whose posting closed
- * leaves Saved for it, as Auto Apply's queue gathers its closed jobs, so
+ * leaves In Progress for it, as Auto Apply's queue gathers its closed jobs, so
  * they can be seen and removed together. By Job Type or Workplace, A to Z,
  * then Not Listed. An empty group is not drawn.
  */
@@ -438,7 +438,9 @@ export function ApplicationsList({ applications }: { applications: Application[]
   // bar over the filter row reads.
   const { picked, setPicked, setShown } = useTrackerPick();
   useEffect(() => {
-    setShown(applications.map(({ id, role, stage }) => ({ id, role, stage })));
+    setShown(
+      applications.map(({ id, role, stage, storedStage }) => ({ id, role, stage, storedStage })),
+    );
   }, [applications, setShown]);
   const shownPicked = rows.filter((row) => picked.has(row.id)).length;
   function pick(id: string, on: boolean) {

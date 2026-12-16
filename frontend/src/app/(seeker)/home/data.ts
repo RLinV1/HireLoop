@@ -9,7 +9,7 @@ import { rangeDays, type RangeKey } from "./range";
  * Home's data: the headline numbers per window, the year of
  * applications behind Activity's streak, what is waiting, and Up Next. Good
  * Matches (in `getHeadline`) reads the seeker's Best Match scores;
- * Applied, Saved and Activity read the live tracker (KAN-261,
+ * Applied, In Progress and Activity read the live tracker (KAN-261,
  * KAN-342). Interviewing and Waiting have no source yet: the tracker stores
  * no stage past applied.
  *
@@ -25,7 +25,7 @@ const DAY_MS = 86_400_000;
 
 /* Headline numbers ------------------------------------------------------- */
 
-export type StatKey = "strongMatches" | "saved" | "applied" | "interviewing";
+export type StatKey = "strongMatches" | "inProgress" | "applied" | "interviewing";
 
 export type HomeStat = {
   key: StatKey;
@@ -80,11 +80,11 @@ const EXCELLENT_MATCHES_NOTE: Record<RangeKey, string> = {
 
 /**
  * The four headline numbers for every range, in tile order: Excellent Matches,
- * Saved, Applied, Interviewing. Each tile links to the page that lists
+ * In Progress, Applied, Interviewing. Each tile links to the page that lists
  * what it counts (KAN-342).
  *
  * THE TRACKER'S TILES ARE NAMED FOR ITS STAGES, the Status filter each one
- * opens: Saved, Applied, Interviewing. Applied was "Applications", the same
+ * opens: In Progress, Applied, Interviewing. Applied was "Applications", the same
  * word as the page it opened (now the Applications Tracker), and Interviewing was
  * "Interviews".
  *
@@ -113,8 +113,8 @@ const EXCELLENT_MATCHES_NOTE: Record<RangeKey, string> = {
  * lists the best twelve whatever their score.
  *
  * Applied counts the tracker's applications sent in the range, against
- * the same length of days before it. Saved is the seeker's live saved jobs
- * not yet applied to (KAN-261), the same in every range. Both are a dash
+ * the same length of days before it. In Progress is the seeker's jobs not
+ * sent yet (saved, started or in Auto Apply), the same in every range. Both are a dash
  * when the tracker can't be read.
  *
  * Interviewing is the applications in that stage now (KAN-413: the stage
@@ -131,7 +131,7 @@ export async function getHeadline(): Promise<Record<RangeKey, HomeStat[]>> {
       ? matched.strongPosted.filter((at) => now.getTime() - Date.parse(at) < days * DAY_MS).length
       : null;
   const apps = tracker.applications;
-  const saved = apps && apps.filter((app) => app.stage === "saved").length;
+  const inProgress = apps && apps.filter((app) => app.stage === "in_progress").length;
   const interviewing = apps && apps.filter((app) => app.stage === "interviewing").length;
   /** Applications sent between `to` and `from` days ago; null on a failed read. */
   const sent = (from: number, to = 0) =>
@@ -161,12 +161,12 @@ export async function getHeadline(): Promise<Record<RangeKey, HomeStat[]>> {
           }),
     },
     {
-      key: "saved",
-      label: "Saved",
-      value: saved,
+      key: "inProgress",
+      label: "In Progress",
+      value: inProgress,
       previous: null,
       note: "Not applied to yet",
-      href: "/applications?stage=saved",
+      href: "/applications?stage=in_progress",
     },
     {
       key: "applied",

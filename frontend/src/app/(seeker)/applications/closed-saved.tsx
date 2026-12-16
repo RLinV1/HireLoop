@@ -39,7 +39,7 @@ import { unsaveJob } from "../jobs/actions";
  *
  * IT ASKS FIRST. The API saves only an open job, so a closed one could not
  * be saved again: there is no Undo to offer, and the app asks first wherever
- * it has none (as the stage menu does before leaving Saved).
+ * it has none (as the stage menu does before leaving In Progress).
  */
 export function ClosedSavedControl({
   app,
@@ -70,7 +70,7 @@ export function ClosedSavedControl({
     <div className={cn("flex items-center justify-between gap-2", className)}>
       {/* The stage pill's shape and size, so the Status column keeps one
           shape down the table, in solid ink (2026-11-10, the user's call):
-          grey, it read as Saved beside Saved's grey pill, and red would
+          grey, it read as a stage beside the stage pills, and red would
           read as Rejected. No stage is black, so a closed posting stands
           out as the end of the road. */}
       <span className="bg-ink text-on-inverse text-label rounded-full px-2.5 py-1 font-medium whitespace-nowrap">

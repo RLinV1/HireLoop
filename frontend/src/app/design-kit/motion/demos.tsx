@@ -240,7 +240,7 @@ export function StepDemo() {
   );
 }
 
-const STAGES = ["Saved", "Applied", "Interviewing", "Offer"];
+const STAGES = ["In Progress", "Applied", "Interviewing", "Offer"];
 
 /** Four items keyed by name, rotated in a transition: each glides to its
  *  new place, as a sorted or filtered Applications view does. */

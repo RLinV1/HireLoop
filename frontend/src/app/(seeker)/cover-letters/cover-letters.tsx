@@ -43,7 +43,8 @@ import { clickIsNotRows } from "@/lib/row-click";
 
 import { LocalDate } from "../local-time";
 import { RESUMES_SEARCH } from "../resumes/header";
-import { STAGE_COLOR, STAGE_LABEL, type StageKey } from "../stage-colors";
+import { STAGE_COLOR, STAGE_LABEL } from "../stage-colors";
+import { trackerStage } from "../applications/tracker-stage";
 
 /**
  * Documents' Cover Letters tab (KAN-766, step 1 of `docs/cover_letters.md`):
@@ -196,21 +197,12 @@ function LetterRow({ letter, onOpen }: { letter: CoverLetter; onOpen: () => void
   );
 }
 
-/** Queue stages, which the Tracker's five have no colour for (Auto Apply's
- *  names, `auto-apply/activity-list.tsx`). */
-const QUEUE_LABEL: Record<Exclude<ApplicationStage, StageKey>, string> = {
-  queued: "Queued",
-  needs_you: "Needs You",
-  skipped: "Skipped",
-};
-
-/** The application's stage, as the Tracker's badge draws it. */
+/** The application's stage, as the Tracker's badge draws it; Skipped is Auto
+ *  Apply's own, which the Tracker has no colour for. */
 function StageBadge({ stage }: { stage: ApplicationStage }) {
-  if (stage in STAGE_COLOR) {
-    const key = stage as StageKey;
-    return <Badge tone={STAGE_COLOR[key].tone}>{STAGE_LABEL[key]}</Badge>;
-  }
-  return <Badge tone="inert">{QUEUE_LABEL[stage as Exclude<ApplicationStage, StageKey>]}</Badge>;
+  if (stage === "skipped") return <Badge tone="inert">Skipped</Badge>;
+  const key = trackerStage(stage);
+  return <Badge tone={STAGE_COLOR[key].tone}>{STAGE_LABEL[key]}</Badge>;
 }
 
 /**
