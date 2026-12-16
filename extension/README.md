@@ -231,6 +231,13 @@ the queue. On Workday, each next step fills itself once you press Save and
 Continue, and the tab's mark follows. The extension never presses Submit,
 Next or Create Account for you.
 
+A tab's mark counts every frame with a form, so a careers page that embeds
+the hiring system's form shows **Needs you** while that form has gaps, even
+if the page's own small form filled. A queue tab fills only its form's
+site, a hiring system's site, and the page the job's link first lands on;
+follow a link from it to anywhere else and nothing of yours is typed there.
+Signing out forgets the queue's tabs and the Tab Closed list.
+
 Auto Apply needs two things the rest of the extension doesn't:
 
 - **Permission to fill job sites you didn't click on.** The queue opens
