@@ -72,12 +72,12 @@ check because every call carries a token (`backend/app/connector/server.py:77`).
 | Signed links | `test_public_urls.py`, `test_avatar_links.py` | Only the internal Storage prefix is rewritten. |
 | SSRF | `test_page_fetch.py`, `test_company_logos.py` | page_fetch: redirects, private addresses, size, type. Logos: a few private hosts, unknown domains. |
 | LaTeX | `test_latex_escape.py` | Each special character, `\input`. |
-| MCP connector OAuth | `test_connector.py`, `test_hireloop_mcp.py`, `test_connector_added.py` | Only Claude's callbacks register, loopback behind a setting, refresh rotation, revoke, personal client refused, registration cap. |
+| MCP connector OAuth | `test_connector.py`, `test_hireloop_mcp.py`, `test_connector_added.py` | Only Claude's and ChatGPT's callbacks register, loopback behind a setting, refresh rotation, revoke, personal client refused, registration cap. |
 | Model privacy | `scout/` tests, `test_model_sizes.py` | No identity data reaches a model. |
 | Extension network and messaging | `extension/test/no-remote.test.js` | Only the worker fetches, no remote code, permission snapshot, no external messaging, popup-only list (source read). |
 | Extension never submits | `extension/test/never-submit.test.js` | No Submit, Next or Create Account press. |
 | Extension server address | `extension/test/job-server.test.js` | https off this computer, no user:password. |
-| Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv, in the extension popup. The web app's Claude Desktop setup (`frontend/src/app/(seeker)/settings/ai/ai-card.tsx`) still puts it in `args`. |
+| Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv, in the extension popup. The web app's setup is checked the same way (`frontend/src/app/(seeker)/settings/ai/mcp-setup.test.ts`). |
 | Frontend redirects | `frontend/src/lib/sign-in-next.test.ts`, `google-oauth.test.ts`, `app-session/hand-over.test.ts` | No open redirect after sign-in, Google state and nonce, the app hand-over's frame and referrer policy. |
 | Scraper | `scraper/tests/test_web.py` | Body size cap. |
 | Running stack | `selfhost/smoke_test.py` | Happy path only: signup, sign-in, signed-in routes, MCP. No negative checks. |

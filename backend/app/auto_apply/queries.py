@@ -73,7 +73,8 @@ async def queue_applications(
     Saves as queued each of `job_ids` that is listed (open, scraped), is on a
     hiring system auto apply fills (AUTO_APPLY_SUPPORTED) and not one of the
     `disabled` job systems (KAN-467), and has no
-    application of this applicant yet, or only a saved one (KAN-261);
+    application of this applicant yet, or only a saved or in progress one
+    (KAN-261);
     answers the ones it queued. One with an application at any other stage
     keeps it: queueing never moves an applied or skipped job back.
     """
@@ -92,14 +93,14 @@ async def queue_applications(
     queued = await db.scalars(
         insert(Job_Application)
         .from_select(["applicant_id", "job_id", "stage", "applied_at"], listed)
-        # A saved job is no application yet: it becomes queued. RETURNING
+        # A saved or in progress job is no application yet: it becomes queued. RETURNING
         # names it as queued too, so the button and the batch count it. Its
         # created_at moves to now, since that orders the queue: kept, a job
         # saved last month would jump ahead of everything queued since.
         .on_conflict_do_update(
             index_elements=["applicant_id", "job_id"],
             set_={"stage": application_stage.queued, "created_at": func.now()},
-            where=Job_Application.stage == application_stage.saved,
+            where=Job_Application.stage.in_((application_stage.saved, application_stage.in_progress)),
         )
         .returning(Job_Application.job_id)
     )
@@ -264,6 +265,49 @@ async def remove_queued(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.
             Job_Application.applicant_id == applicant_id,
             Job_Application.job_id == job_id,
             Job_Application.stage == application_stage.queued,
+        )
+        .returning(Job_Application.job_id)
+    )
+    return removed is not None
+
+
+async def pass_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    """
+    The Android app's left swipe: saves this job posting as skipped while it
+    is listed (open) and the applicant has no application for it, or only a
+    saved one; answers whether it did. Any other stage keeps its row: a pass
+    never takes a job out of the queue or undoes an applied one. Skipped
+    keeps it out of the matches (no_application_by), so the next card is new.
+    """
+    stage_type = Job_Application.__table__.c.stage.type
+    listed = select(
+        literal(applicant_id, Uuid()),
+        Job_Post.id,
+        cast(literal(application_stage.skipped, stage_type), stage_type),
+        cast(null(), DateTime(timezone=True)),
+    ).where(Job_Post.id == job_id, LISTED)
+    passed = await db.scalar(
+        insert(Job_Application)
+        .from_select(["applicant_id", "job_id", "stage", "applied_at"], listed)
+        .on_conflict_do_update(
+            index_elements=["applicant_id", "job_id"],
+            set_={"stage": application_stage.skipped},
+            where=Job_Application.stage == application_stage.saved,
+        )
+        .returning(Job_Application.job_id)
+    )
+    return passed is not None
+
+
+async def remove_skipped(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    """Deletes this application if it is skipped (the Android app's Undo on a
+    left swipe); answers whether it did. The job can then be matched again."""
+    removed = await db.scalar(
+        delete(Job_Application)
+        .where(
+            Job_Application.applicant_id == applicant_id,
+            Job_Application.job_id == job_id,
+            Job_Application.stage == application_stage.skipped,
         )
         .returning(Job_Application.job_id)
     )

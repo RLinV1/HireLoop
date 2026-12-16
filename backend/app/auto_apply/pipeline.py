@@ -33,8 +33,10 @@ from app.auto_apply.queries import (
     fetch_open_apply_url,
     fetch_open_form_url,
     fetch_stage,
+    pass_application,
     queue_applications,
     remove_queued,
+    remove_skipped,
     set_stage,
 )
 from app.auto_apply.resume import (  # noqa: F401 (re-exported: callers name these steps as pipeline's)
@@ -190,7 +192,7 @@ async def queue_job(
 ) -> application_stage:
     """
     A job's Auto Apply button: queues this one job posting, and answers its
-    stage. A saved job is queued: the click is the student's own. A job that
+    stage. A saved or in progress job is queued: the click is the student's own. A job that
     already has an application at
     any other stage keeps it, and answers that
     stage: a second click changes nothing. Raises NotFound for a job posting
@@ -228,6 +230,38 @@ async def dequeue_job(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UU
     if stage is None:
         raise NotFound("That job isn't in your queue.")
     raise WrongStage(f"That application is {stage}, so it is no longer in the queue.")
+
+
+async def pass_job(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> application_stage:
+    """
+    The Android app's left swipe on a job card: the job posting is skipped,
+    so the matches never show it again, and answers its stage. A job that
+    already has an application past saved keeps it, and answers that stage
+    (a pass on a queued job leaves it queued). Raises NotFound for a job
+    posting that isn't open.
+    """
+    if await pass_application(db, applicant_id, job_id):
+        await db.commit()
+        return application_stage.skipped
+    stage = await fetch_stage(db, applicant_id, job_id)
+    if stage is None:
+        raise NotFound("That job isn't open any more.")
+    return stage
+
+
+async def unpass_job(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> None:
+    """
+    Undo on the Android app's left swipe: a skipped job has no application
+    again, so the matches may show it. Raises NotFound when there is no
+    application, WrongStage when it isn't skipped.
+    """
+    if await remove_skipped(db, applicant_id, job_id):
+        await db.commit()
+        return
+    stage = await fetch_stage(db, applicant_id, job_id)
+    if stage is None:
+        raise NotFound("You have no application for that job.")
+    raise WrongStage(f"That application is {stage}, not skipped.")
 
 
 async def list_applications(

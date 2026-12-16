@@ -13,13 +13,13 @@ Raymond: "another task is make sure documentation is up to date".
 ## Decisions
 
 - The README's WorkIt thanks was already there and matches `LICENSE`.
-- ChatGPT is not written up as working over MCP: the connector's OAuth accepts only Claude's callbacks.
+- ChatGPT over MCP: pull request 146 let it sign in, so the docs say it can, and that a real ChatGPT sign-in has not been run yet.
 - The Android app (draft PR 137) is not on `main`, so nothing here documents it.
 
 ## Left for later (code, not docs)
 
 - The Terms page and `openspec/config.yaml` still say there is no hosted HireLoop.
-- The web app's Claude Desktop setup puts the MCP token in `args`; the extension popup uses `env`.
+- Pull request 146 moved the web app's Claude Desktop token from `args` to `env`, as in the extension popup.
 - ChatGPT is named in the UI but its OAuth redirect is refused.
 - Date Posted facet counts date undated jobs by first import; the filter itself uses `posted_at` only.
 - The bundled `backend/data/feed.json` is older than the two-week window.

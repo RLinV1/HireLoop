@@ -2,16 +2,14 @@
 docs/connections.md): people the applicant could reach out to about it.
 
 GET  /jobs/{job_id}/connections   -> Connections
-     For a job the Jobs page lists: the contacts its posting names, and
-     people searches for its recruiters, hiring team, people in the same
-     role and, for a signed-in applicant, alumni of their schools (from the
-     education entries in their experience bank). Signed out, there are no
-     alumni searches. 404 for a job that isn't listed. Reads only.
-
-POST /autofill/connections   PageConnectionsRequest -> Connections
-     The same for the page the extension has open: its saved posting when
-     the address matches one (listed, or one this applicant tracks), else
-     the page's own company, title and text. Applicant accounts only.
+     For a job the Jobs page lists, or, signed in, one the applicant tracks
+     (an auto-tracked job the Jobs page doesn't list, or a posting that
+     closed after they applied): the contacts its posting names, and people
+     searches for its recruiters, hiring team, people in the same role and,
+     for a signed-in applicant, alumni of their schools (from the education
+     entries in their experience bank). Signed out, there are no alumni
+     searches. 404 for any other job, another applicant's tracked job
+     included. Reads only.
 
 POST /connections/note   NoteRequest -> NoteReply
      A short first message to one possible connection, written by the
@@ -45,7 +43,6 @@ from app.db import get_session
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
-from app.queries.autofill import posting_for_page
 from app.queries.connections import schools_of
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.connections import (
@@ -53,7 +50,6 @@ from app.schemas.connections import (
     FoundPersonOut,
     NoteReply,
     NoteRequest,
-    PageConnectionsRequest,
     PostingContactOut,
     SearchLinkOut,
     WebSearchReply,
@@ -123,36 +119,19 @@ async def job_connections(
     applicant_id: uuid.UUID | None = Depends(get_signed_in_applicant_id),
     session: AsyncSession = Depends(get_session),
 ) -> Connections:
-    job = await postings.listed(session, job_id)
+    job = await (postings.reachable(session, job_id, applicant_id) if applicant_id else postings.listed(session, job_id))
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That job isn't open any more.")
     schools = await schools_of(session, applicant_id) if applicant_id else []
     return _answer(job.company_name or "", job.title or "", job.description, schools, job.company_domain, job.id)
 
 
-@router.post("/autofill/connections", response_model=Connections)
-async def page_connections(
-    body: PageConnectionsRequest,
-    account: AuthenticatedAccount = Depends(get_current_account),
-    session: AsyncSession = Depends(get_session),
-) -> Connections:
-    applicant_id = _applicant(account)
-    schools = await schools_of(session, applicant_id)
-    job = await posting_for_page(session, applicant_id, body.page_url)
-    if job is not None:
-        # An application form rarely shows the description; the saved
-        # posting has it.
-        return _answer(
-            job.company_name or body.company or "", job.title or body.title or "",
-            job.description or body.posting, schools, job.company_domain, job.id,
-        )
-    return _answer(body.company or "", body.title or "", body.posting, schools)
-
-
-async def _job_for_note(session: AsyncSession, body: NoteRequest) -> tuple[str, str | None, str]:
+async def _job_for_note(
+    session: AsyncSession, body: NoteRequest, applicant_id: uuid.UUID
+) -> tuple[str, str | None, str]:
     job: Job_Post | None = None
     if body.job_posting_id is not None:
-        job = await postings.listed(session, body.job_posting_id)
+        job = await postings.reachable(session, body.job_posting_id, applicant_id)
     if job is not None:
         return job.company_name or body.company or "", job.title or body.title, job.description or body.posting
     return body.company or "", body.title, body.posting
@@ -166,7 +145,7 @@ async def draft_note(
     session: AsyncSession = Depends(get_session),
 ) -> NoteReply:
     applicant_id = _applicant(account)
-    company, title, posting = await _job_for_note(session, body)
+    company, title, posting = await _job_for_note(session, body, applicant_id)
     if not company:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Name the company first.")
     left = await uses_left(session, applicant_id, Feature.AUTOFILL)
@@ -199,7 +178,7 @@ async def search_people(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_SEARCH)
     job: Job_Post | None = None
     if body.job_posting_id is not None:
-        job = await postings.listed(session, body.job_posting_id)
+        job = await postings.reachable(session, body.job_posting_id, applicant_id)
     company = (job.company_name if job else None) or body.company or ""
     title = (job.title if job else None) or body.title
     if not company:

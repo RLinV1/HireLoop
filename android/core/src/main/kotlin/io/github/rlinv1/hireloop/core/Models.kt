@@ -1,0 +1,100 @@
+package io.github.rlinv1.hireloop.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Tokens from POST /autofill/session, as the extension keeps them. `expiresAt` is Unix seconds. */
+@Serializable
+data class Session(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_at") val expiresAt: Long = 0,
+    val email: String? = null,
+)
+
+/** GET /auth/me. An applicant's id is also their applicant id in every /applicants/{id} route. */
+@Serializable
+data class Account(
+    val id: String,
+    val email: String,
+    @SerialName("full_name") val fullName: String = "",
+    @SerialName("account_type") val accountType: String = "",
+)
+
+/** GET /autofill/config: the public check that an address is a HireLoop API. */
+@Serializable
+data class ServerConfig(
+    val service: String = "",
+    val version: Int = 0,
+    @SerialName("web_url") val webUrl: String = "",
+)
+
+/** One reason a job matches, or doesn't (the Jobs page's match rail). */
+@Serializable
+data class Highlight(
+    val text: String,
+    val met: Boolean = true,
+)
+
+/**
+ * A job posting as the Jobs page's card has it (the API's JobListing and
+ * ScoredJob). Only the fields the app shows; the rest are ignored.
+ */
+@Serializable
+data class JobCard(
+    val id: String,
+    val title: String,
+    val company: String,
+    @SerialName("apply_url") val applyUrl: String = "",
+    val location: String? = null,
+    @SerialName("location_label") val locationLabel: String? = null,
+    @SerialName("work_style") val workStyle: String? = null,
+    @SerialName("experience_level") val experienceLevel: String? = null,
+    @SerialName("job_type") val jobType: String? = null,
+    @SerialName("posted_at") val postedAt: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
+    @SerialName("start_term") val startTerm: String? = null,
+    val salary: Double? = null,
+    @SerialName("salary_min") val salaryMin: Double? = null,
+    @SerialName("salary_max") val salaryMax: Double? = null,
+    @SerialName("salary_currency") val salaryCurrency: String? = null,
+    @SerialName("salary_period") val salaryPeriod: String? = null,
+    val match: Int? = null,
+    val highlights: List<Highlight> = emptyList(),
+) {
+    /** "San Francisco, CA", else the raw location. */
+    val place: String? get() = locationLabel ?: location
+}
+
+/** One row of GET /applicants/{id}/applications. */
+@Serializable
+data class Application(
+    val job: JobCard,
+    val stage: String,
+    @SerialName("added_at") val addedAt: String,
+    @SerialName("applied_at") val appliedAt: String? = null,
+    val open: Boolean = true,
+)
+
+/** Where one job's application stands after a write. */
+@Serializable
+data class ApplicationStage(
+    @SerialName("job_id") val jobId: String,
+    val stage: String,
+)
+
+/** The API's stages (backend app/models/dto.py, application_stage). */
+object Stages {
+    const val SAVED = "saved"
+    const val IN_PROGRESS = "in_progress"
+    const val QUEUED = "queued"
+    const val NEEDS_YOU = "needs_you"
+    const val SKIPPED = "skipped"
+    const val APPLIED = "applied"
+    const val INTERVIEWING = "interviewing"
+    const val OFFER = "offer"
+    const val REJECTED = "rejected"
+
+    /** The stages that mean the applicant applied (the API's APPLIED_STAGES). */
+    val APPLIED_STAGES = setOf(APPLIED, INTERVIEWING, OFFER, REJECTED)
+}

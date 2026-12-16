@@ -1,0 +1,335 @@
+package io.github.rlinv1.hireloop.android.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.rlinv1.hireloop.android.AppViewModel
+import io.github.rlinv1.hireloop.core.DatePosted
+import io.github.rlinv1.hireloop.core.JobCard
+import io.github.rlinv1.hireloop.core.JobFormat
+import io.github.rlinv1.hireloop.core.Swipe
+import io.github.rlinv1.hireloop.core.SwipeDeck
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+@Composable
+fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
+    val state by deck.state.collectAsStateWithLifecycle()
+    val postedWithin by model.postedWithin.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    // A button press flings the top card the same way a drag does.
+    var fling by remember { mutableStateOf<Swipe?>(null) }
+
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        snackbar.showSnackbar(message)
+        model.clearDeckMessage()
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Your matches", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (state.queuedCount > 0) {
+                    Text(
+                        "${state.queuedCount} queued",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            // The Jobs page's Date Posted: none picked is the whole two weeks the server lists.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DatePosted.OPTIONS.forEach { (days, label) ->
+                    FilterChip(
+                        selected = postedWithin == days,
+                        onClick = { model.setPostedWithin(if (postedWithin == days) null else days) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val cards = state.cards
+                when {
+                    cards.isEmpty() && state.loading -> CircularProgressIndicator()
+                    cards.isEmpty() -> EmptyDeck(state.exhausted) { model.reloadDeck() }
+                    else -> {
+                        cards.getOrNull(1)?.let { next ->
+                            key(next.id) {
+                                JobCardView(next, Modifier.fillMaxSize().graphicsLayer { scaleX = 0.95f; scaleY = 0.95f; translationY = 24f })
+                            }
+                        }
+                        key(cards.first().id) {
+                            SwipeableCard(
+                                card = cards.first(),
+                                fling = fling,
+                                onSwiped = { direction ->
+                                    fling = null
+                                    model.swipe(direction)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val enabled = state.cards.isNotEmpty() && fling == null
+                FilledIconButton(
+                    onClick = { fling = Swipe.LEFT },
+                    enabled = enabled,
+                    modifier = Modifier.size(64.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Brand.Skip),
+                ) { Icon(Icons.Filled.Close, contentDescription = "Skip this job", modifier = Modifier.size(32.dp)) }
+                TextButton(onClick = { model.undo() }, enabled = state.undo != null) { Text("Undo") }
+                FilledIconButton(
+                    onClick = { fling = Swipe.RIGHT },
+                    enabled = enabled,
+                    modifier = Modifier.size(64.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Mint, contentColor = Color.White),
+                ) { Icon(Icons.Filled.Check, contentDescription = "Add to the auto-apply queue", modifier = Modifier.size(32.dp)) }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+    }
+}
+
+@Composable
+private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = with(LocalDensity.current) { maxWidth.toPx() }
+        val threshold = width * 0.3f
+
+        suspend fun flyOut(direction: Swipe) {
+            val target = if (direction == Swipe.RIGHT) width * 1.5f else -width * 1.5f
+            offsetX.animateTo(target, tween(220))
+            onSwiped(direction)
+        }
+
+        LaunchedEffect(fling) {
+            if (fling != null) flyOut(fling)
+        }
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = offsetX.value
+                    translationY = offsetY.value
+                    rotationZ = offsetX.value / width * 12f
+                }
+                .pointerInput(card.id) {
+                    detectDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                when {
+                                    offsetX.value > threshold -> flyOut(Swipe.RIGHT)
+                                    offsetX.value < -threshold -> flyOut(Swipe.LEFT)
+                                    else -> {
+                                        launch { offsetY.animateTo(0f, spring()) }
+                                        offsetX.animateTo(0f, spring())
+                                    }
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                launch { offsetY.animateTo(0f, spring()) }
+                                offsetX.animateTo(0f, spring())
+                            }
+                        },
+                    ) { change, drag ->
+                        change.consume()
+                        scope.launch {
+                            offsetX.snapTo(offsetX.value + drag.x)
+                            offsetY.snapTo(offsetY.value + drag.y)
+                        }
+                    }
+                },
+        ) {
+            JobCardView(card, Modifier.fillMaxSize())
+            val lean = (offsetX.value / threshold).coerceIn(-1f, 1f)
+            if (abs(lean) > 0.05f) {
+                val right = lean > 0
+                Text(
+                    if (right) "QUEUE" else "SKIP",
+                    color = if (right) Brand.Mint else Brand.Skip,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier
+                        .align(if (right) Alignment.TopStart else Alignment.TopEnd)
+                        .padding(24.dp)
+                        .graphicsLayer { alpha = abs(lean); rotationZ = if (right) -12f else 12f }
+                        .border(3.dp, if (right) Brand.Mint else Brand.Skip, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun JobCardView(card: JobCard, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White)
+            .border(1.dp, Brand.Line, RoundedCornerShape(20.dp))
+            .padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(Brand.Tint),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    card.company.trim().take(1).uppercase(),
+                    color = Brand.IndigoDark,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                card.company,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            card.match?.let { MatchBadge(it) }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(card.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        JobFormat.facts(card).forEach { fact ->
+            Text(fact, color = Brand.Muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (card.highlights.isNotEmpty()) {
+                Text("Why it matches", fontWeight = FontWeight.SemiBold)
+                card.highlights.forEach { h ->
+                    Row {
+                        Text(if (h.met) "✓" else "✗", color = if (h.met) Brand.Mint else Brand.Muted, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(h.text, color = if (h.met) Brand.Ink else Brand.Muted)
+                    }
+                }
+            }
+        }
+        if (JobFormat.isWebAddress(card.applyUrl)) {
+            OutlinedButton(
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(card.applyUrl)))
+                    } catch (_: ActivityNotFoundException) {
+                        // No browser on the phone: nothing to open it with.
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("View posting") }
+        }
+    }
+}
+
+@Composable
+private fun MatchBadge(match: Int) {
+    Text(
+        "$match% match",
+        color = Brand.IndigoDark,
+        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Brand.Tint).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun EmptyDeck(exhausted: Boolean, onReload: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
+        Text(
+            if (exhausted) "You've seen every match for now." else "No matches loaded.",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            "New postings come in as your server scrapes job boards.",
+            color = Brand.Muted,
+        )
+        Button(onClick = onReload) {
+            Icon(Icons.Filled.Refresh, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Check again")
+        }
+    }
+}

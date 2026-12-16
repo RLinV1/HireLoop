@@ -49,6 +49,7 @@ const pages = await servePages({ port: PAGE_PORT, hosts: ["127.0.0.1", "127.0.0.
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
 const { context, worker, extensionId } = await launch(copy, work, {
   args: [`--host-resolver-rules=MAP ${CROSS_HOST} 127.0.0.2`, "--no-proxy-server"],
+  autoDraft: true,
 });
 console.log(`# extension ${extensionId}`);
 
@@ -88,6 +89,13 @@ const mark = (frame, sel) => frame.$eval(sel, (el) => {
   return m ? m.getAttribute("data-jfh") : null;
 });
 const panelText = async (page) => popup.$eval(`.review[data-tab="${await tabOf(page)}"][data-frame="0"] #jfh-panel-host`, (h) => (h.shadowRoot ? h.shadowRoot.textContent : ""));
+
+async function pressAsk(page, sel) {
+  await page.locator(sel).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const box = await page.locator(sel).boundingBox();
+  await page.mouse.click(box.x + box.width - 20, box.y + (box.height < 40 ? box.height / 2 : 19));
+}
 
 /** The attached file's name, type and bytes (base64), or null. */
 const fileOf = (frame, sel) => frame.$eval(sel, async (el) => {
@@ -433,23 +441,24 @@ await check("workday multi-step: each step filled after the applicant moves on; 
 // ---------- drafted answers (stand-in model) ----------
 
 if (stub) {
-  await check("draft: a written question is drafted from the bank without identity, then inserted", async () => {
+  await check("draft: a written question is drafted from the bank without identity when its button is pressed", async () => {
     stub.requests.length = 0;
     const page = await open("hard-generic.html", { wait: 600 });
     await fill(page);
     const before = (await api.call("/autofill/draft", { method: "POST", body: { question: "How many drafts are left?", max_words: 20 } })).data.uses_left;
-    const row = popup.locator(".review:not([hidden]) #jfh-panel-host li", { hasText: "Why are you interested in Umbrella Labs?" });
-    await row.locator("button", { hasText: "Draft answer" }).click();
-    await row.locator("textarea").waitFor({ state: "visible", timeout: 30000 });
-    const draft = await row.locator("textarea").inputValue();
+    assert.equal(await val(page, "#why"), "", "nothing goes in until the applicant presses the button");
+    await pressAsk(page, "#why");
+    await page.waitForFunction(() => document.getElementById("why").value.length > 0, null, { timeout: 30000 });
+    const draft = await val(page, "#why");
     assert.match(draft, /Globex Corporation/);
-    assert.match(await row.textContent(), /Replace \[email\] with your own details/);
-    assert.match(await row.textContent(), /Not in your saved data: why this company in particular/);
-    assert.match(await row.textContent(), new RegExp(`Drafts left today: ${before - 1}`));
-    assert.equal(await val(page, "#why"), "", "nothing goes in until the applicant inserts it");
-    await row.locator("button", { hasText: "Insert into form" }).click();
-    assert.equal(await val(page, "#why"), draft);
     assert.equal(await mark(page, "#why"), "review");
+    const after = (await api.call("/autofill/draft", { method: "POST", body: { question: "How many drafts are left?", max_words: 20 } })).data.uses_left;
+    assert.equal(after, before - 2, "the press used one draft, and the probe above one");
+    const calls = stub.requests.filter((r) => r.url.endsWith("/chat/completions")).length;
+    await pressAsk(page, "#why");
+    await page.waitForTimeout(800);
+    assert.equal(await val(page, "#why"), draft, "a box with text is kept");
+    assert.equal(stub.requests.filter((r) => r.url.endsWith("/chat/completions")).length, calls, "no model call for a box with text");
 
     const sent = stub.requests.filter((r) => r.url.endsWith("/chat/completions")).at(-1);
     const all = JSON.stringify(sent.body);
@@ -464,17 +473,16 @@ if (stub) {
     assert.equal((user.content.match(/<\/job_page>/g) || []).length, 1);
   });
 
-  await check("draft: React's cover letter takes the inserted draft into its state", async () => {
+  await check("draft: React's written question takes the pressed button's draft into its state", async () => {
     const page = await open("react-app.html");
     await page.waitForSelector("#first_name");
     await fill(page);
-    const row = popup.locator(".review:not([hidden]) #jfh-panel-host li", { hasText: "Cover Letter" });
-    await row.locator("button", { hasText: "Draft answer" }).click();
-    await row.locator("textarea").waitFor({ state: "visible", timeout: 30000 });
-    await row.locator("textarea").fill("I would bring my Python billing work at Globex Corporation to Initech.");
-    await row.locator("button", { hasText: "Insert into form" }).click();
+    assert.equal(await page.locator("#cover_letter_text").evaluate((el) => el.value), "", "a cover letter box gets no button, and nothing is typed in");
+    await pressAsk(page, "#q_why");
+    await page.waitForFunction(() => document.getElementById("q_why").value.length > 0, null, { timeout: 30000 });
     const state = JSON.parse(await page.textContent("#state"));
-    assert.equal(state.cover_letter_text, "I would bring my Python billing work at Globex Corporation to Initech.");
+    assert.equal(state.q_why, await page.locator("#q_why").evaluate((el) => el.value));
+    assert.match(state.q_why, /Globex Corporation/);
   });
 
   await check("draft: a page that tries to close the prompt's fence stays inside it", async () => {
@@ -529,26 +537,77 @@ if (stub) {
 
 // ---------- tracking ----------
 
-await check("track: the panel's Track button lands the job in the web app's tracker", async () => {
-  const page = await open("greenhouse-like.html");
-  await fill(page);
-  const box = popup.locator(".review:not([hidden]) #jfh-panel-host details", { hasText: "Track this application" });
-  await box.locator("summary").click();
-  assert.equal(await box.locator("input[aria-label=Company]").inputValue(), "Initech");
-  assert.equal(await box.locator("input[aria-label='Job title']").inputValue(), "Backend Intern");
-  await box.locator("button", { hasText: "Track this application" }).click();
-  await box.locator(".note", { hasText: "Tracked." }).waitFor({ timeout: 15000 });
+await check("track: answers are saved while In Progress, and come back when the form is opened and filled again", async () => {
+  const link = `${PAGES}/submit-answers.html?real-draft`;
+  const openIt = async () => {
+    const page = await context.newPage();
+    await page.goto(link);
+    await fill(page);
+    return page;
+  };
+  const keptNow = (id) => api.call(`/applicants/${seeded.id}/applications/${id}/sent`).then((r) => r.data, () => null);
+  const page = await openIt();
+  const probe = async () => (await api.call("/jobs/added-by-link", { method: "POST", body: { url: link, company: "Hooli", title: "Platform Intern", track_only: true } })).data;
+  let tracked = await probe();
+  for (let i = 0; i < 20 && tracked.stage !== "in_progress"; i++) {
+    await page.waitForTimeout(500);
+    tracked = await probe();
+  }
+  assert.equal(tracked.stage, "in_progress");
+  await page.click("#why");
+  await page.keyboard.type("An essay I did not finish.");
+  await page.click("#dob");
+  await page.keyboard.type("01/02/2000");
+  let kept = null;
+  for (let i = 0; i < 40 && !(kept && JSON.stringify(kept).includes("did not finish")); i++) {
+    await page.waitForTimeout(500);
+    kept = await keptNow(tracked.job_id);
+  }
+  assert.equal(kept.draft, true);
+  assert.equal(JSON.stringify(kept).includes("01/02/2000"), false, "a sensitive box is never saved");
+  await page.close();
+  const again = await openIt();
+  for (let i = 0; i < 40 && (await again.inputValue("#why")) === ""; i++) await again.waitForTimeout(500);
+  assert.equal(await again.inputValue("#why"), "An essay I did not finish.");
+  assert.equal(await again.inputValue("#dob"), "");
+  assert.equal((await probe()).stage, "in_progress");
+  await again.close();
+});
 
-  // In the web app, signed in as the applicant.
-  const web = await context.newPage();
-  await web.goto(`${WEB}/login`);
-  await web.fill("#email", PERSON.email);
-  await web.fill("#password", PERSON.password);
-  await web.press("#password", "Enter");
-  await web.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
-  await web.goto(`${WEB}/applications`);
-  await web.getByText("Backend Intern").first().waitFor({ timeout: 30000 });
-  assert.ok(await web.getByText("Initech").first().isVisible());
+await check("track: a fill puts the job at in_progress; the applicant's confirmed submit makes it applied with its answers saved", async () => {
+  const page = await open("submit-answers.html");
+  await fill(page);
+  const link = page.url();
+  const probe = async () => (await api.call("/jobs/added-by-link", { method: "POST", body: { url: link, company: "Hooli", title: "Platform Intern", track_only: true } })).data;
+  let tracked = await probe();
+  for (let i = 0; i < 20 && tracked.stage !== "in_progress"; i++) {
+    await page.waitForTimeout(500);
+    tracked = await probe();
+  }
+  assert.equal(tracked.stage, "in_progress");
+  await page.fill("#first_name", "Samuel");
+  await page.fill("#why", "I wrote this myself.");
+  await page.fill("#dob", "01/02/2000");
+  await page.fill("#gender", "Female");
+  await page.fill("#sig", "Jordan Signature");
+  await page.click("button[type=submit]");
+  await page.waitForSelector("text=Thank you for applying");
+  const path = `/applicants/${seeded.id}/applications/${tracked.job_id}/sent`;
+  let kept = null;
+  for (let i = 0; i < 30 && !kept; i++) {
+    await page.waitForTimeout(500);
+    kept = await api.call(path).then((r) => r.data, () => null);
+  }
+  assert.ok(kept, "the answers were saved");
+  assert.equal((await probe()).stage, "applied");
+  const byQuestion = Object.fromEntries(kept.answers.map((a) => [a.question, a]));
+  assert.equal(byQuestion["First name"].answer, "Samuel");
+  assert.equal(byQuestion["Why do you want this job?"].answer, "I wrote this myself.");
+  const text = JSON.stringify(kept);
+  for (const secret of ["01/02/2000", "Female", "csrf-secret", "Jordan Signature"]) assert.equal(text.includes(secret), false, secret);
+  assert.equal(kept.draft, false, "the final replaced any draft");
+  const applied = await api.call(`/jobs/${tracked.job_id}/applied`);
+  assert.ok(applied.data.sent_resume_id, "the application names the resume HireLoop attached");
 });
 
 // ---------- job site accounts ----------

@@ -130,6 +130,7 @@ async def test_autoconfirm_confirms_the_account_and_sends_no_email(database, mon
 
     assert res.status_code == 201
     assert res.json()["id"] == str(user_id)
+    assert res.json()["confirmation_sent"] is False
     assert fake.created[0]["email_confirm"] is True
     assert fake.sent == []
     assert fake.deleted == []
@@ -144,7 +145,17 @@ async def test_autoconfirm_still_gives_a_taken_email_the_same_answer(monkeypatch
 
     assert res.status_code == 201
     assert res.json()["email"] == BODY["email"]
+    assert res.json()["confirmation_sent"] is False
     assert fake.sent == []
+
+
+async def test_signup_says_a_confirmation_email_is_coming_whether_or_not_the_email_is_taken(database, monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_autoconfirm", False)
+    for fake in (FakeSupabase(user_id=await _auth_user(database)), FakeSupabase(taken=True)):
+        monkeypatch.setattr("app.routers.auth.get_supabase", lambda fake=fake: fake)
+        res = await _post()
+        assert res.status_code == 201
+        assert res.json()["confirmation_sent"] is True
 
 
 async def test_an_empty_turnstile_secret_skips_the_captcha(database, monkeypatch):

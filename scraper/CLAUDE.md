@@ -380,8 +380,14 @@ Actions and publishes its `feed.json`, gzipped, as `feed.json.gz` on the
   postings go first: the feed is written newest first, so the cut is a prefix.
   Postings with no date sort last and go before any dated one. The cap only
   trims the snapshot; each stack's own scrape is not limited.
-- `backend/data/feed.json` on `main` is the image's fallback copy (1,096
-  postings, 2026-12-11); refresh it by hand only if it must change.
+- `backend/data/feed.json` on `main` is the image's fallback copy: the
+  newest 1,500 dated postings of the 2026-12-15 snapshot (posted 2026-12-09
+  to 2026-12-15). It ages out of the two week window like any posting, so a
+  stack seeded from it shows fewer jobs each day until its own scrape lands;
+  refresh it the same way (newest dated postings from the snapshot; no
+  undated ones, which a stack dates by its own import and would show as new
+  however old they are) when it has aged out.
+  `tests/test_role_resolver.py` reads a fixed list of titles, not this file.
 - The lists (`lists.py`) are not in the snapshot; each stack reads them.
 
 ## `boards.csv` is a seed, not a conclusion

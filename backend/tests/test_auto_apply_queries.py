@@ -58,11 +58,11 @@ def test_queue_inserts_only_listed_jobs_and_moves_only_saved_rows():
     assert "job_postings.company_id IS NULL" in sql
     assert "job_postings.status = %(status_1)s" in sql
     assert "job_postings.apply_url ~* %(apply_url_1)s" in sql  # the hiring systems the extension fills (hosts.py)
-    # Only a saved job moves to queued; any other stage keeps its row.
+    # Only a saved or in progress job moves to queued; any other stage keeps its row.
     assert "ON CONFLICT (applicant_id, job_id) DO UPDATE SET stage = " in sql
     assert "created_at = now()" in sql
-    assert "WHERE job_applications.stage = %(stage_1)s" in sql
-    assert db.sent[-1].compile().params["stage_1"] == application_stage.saved
+    assert "WHERE job_applications.stage IN (" in sql
+    assert db.sent[-1].compile().params["stage_1"] == [application_stage.saved, application_stage.in_progress]
     assert "RETURNING job_applications.job_id" in sql
 
 
@@ -164,3 +164,27 @@ def test_matches_can_take_only_jobs_auto_apply_fills():
     assert sql.startswith("CASE WHEN (job_postings.apply_url ~* '^https?://")
     assert "greenhouse\\.io" in sql and "linkedin\\.com" in sql
     assert sql.endswith("END IS NOT NULL")
+
+
+def test_pass_inserts_skipped_for_a_listed_job_and_moves_only_saved_rows():
+    db = Recorder()
+    assert asyncio.run(queries.pass_application(db, APPLICANT, JOB)) is False
+    sql = db.sql()
+    assert sql.startswith(
+        "INSERT INTO job_applications (applicant_id, job_id, stage, applied_at) SELECT"
+    )
+    assert "job_postings.status = %(status_1)s" in sql
+    assert "ON CONFLICT (applicant_id, job_id) DO UPDATE SET stage = " in sql
+    assert "WHERE job_applications.stage = %(stage_1)s" in sql
+    params = db.sent[-1].compile().params
+    assert params["stage_1"] == application_stage.saved
+    assert application_stage.skipped in params.values()
+    assert "RETURNING job_applications.job_id" in sql
+
+
+def test_remove_skipped_deletes_only_a_skipped_row():
+    db = Recorder()
+    assert asyncio.run(queries.remove_skipped(db, APPLICANT, JOB)) is False
+    sql = db.sql()
+    assert sql.startswith("DELETE FROM job_applications WHERE")
+    assert db.sent[-1].compile().params["stage_1"] == application_stage.skipped

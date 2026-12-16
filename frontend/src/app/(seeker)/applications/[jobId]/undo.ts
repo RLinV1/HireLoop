@@ -7,16 +7,17 @@ import type { NewEvent, NewEventKind, PickableStage } from "../actions";
  * components so the rules can be tested.
  *
  * A stage pick's Undo is the same PUT with the old stage. The API takes any
- * stage from Applied on, any way, but never Saved (`StageChange`, a record
- * never goes back to a bookmark), so a saved job has no Undo: the menu asks
- * first instead (`asksFirst`).
+ * stage from Applied on, any way, but never Saved or In Progress
+ * (`StageChange`, a record never goes back to a bookmark or to a form
+ * started), so those jobs have no Undo: the menu asks first instead
+ * (`asksFirst`).
  */
 export function undoStage(from: StageKey): PickableStage | null {
-  return from === "saved" ? null : from;
+  return from === "saved" || from === "in_progress" ? null : from;
 }
 
-/** Whether a pick from `from` asks before it writes: only a saved job's,
- *  the one move Undo cannot take back. */
+/** Whether a pick from `from` asks before it writes: only a saved or in
+ *  progress job's, the moves Undo cannot take back. */
 export const asksFirst = (from: StageKey) => undoStage(from) == null;
 
 const BARE_DAY = /^\d{4}-\d{2}-\d{2}$/;

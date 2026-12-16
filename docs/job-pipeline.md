@@ -53,8 +53,8 @@ memory (`jobs.json`) lives in the Actions cache. Before its first round, an
 empty stack's `jobs` service imports the newest snapshot (downloaded from that
 branch, else the older `backend/data/feed.json` bundled in the image), so a fresh install's Jobs page is full within a minute
 when the download works (`backend/app/scraper/snapshot.py`). The bundled copy
-is older than the Jobs page's two weeks, so a stack that falls back to it
-shows nothing until its own first round. Seeded postings are ordinary board
+is refreshed by hand. Once its postings are older than the Jobs page's two
+weeks, a stack that falls back to it shows nothing until its own first round. Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
 board read lists within two days closes (reason `unknown`). The Simplify and
 Jobright postings are not in the snapshot; each stack reads those lists itself.

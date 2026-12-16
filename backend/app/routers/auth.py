@@ -43,6 +43,7 @@ from app.schemas.auth import (
     AuthenticatedAccount,
     CompanySignup,
     OAuthStatus,
+    SignedUpAccount,
     SignupRequest,
     VerifiedIdentity,
 )
@@ -136,13 +137,13 @@ def _create_company(company_info:CompanySignup)->Company_Profile:
 
 @router.post(
     "/signup",
-    response_model=AuthenticatedAccount,
+    response_model=SignedUpAccount,
     status_code=status.HTTP_201_CREATED,
 )
 async def signup(
     body: SignupRequest,
     db: AsyncSession = Depends(get_session),
-) -> AuthenticatedAccount:
+) -> SignedUpAccount:
     '''
     central sign up function for both applicants and companies 
     for applicants, create applicant_profile and return attributes same as sign up
@@ -183,13 +184,14 @@ async def signup(
                     await _send_confirmation(supabase, body.email)
                 except AuthError:
                     pass
-            return AuthenticatedAccount(
+            return SignedUpAccount(
                 id=uuid.uuid4(),
                 email=body.email,
                 full_name=body.full_name,
                 account_type=account_type,
                 onboarding_completed=False,
                 company_id=None,
+                confirmation_sent=not autoconfirm,
             )
         raise _signup_error(exc) from exc
 
@@ -228,13 +230,14 @@ async def signup(
             logger.exception("Orphaned Supabase auth user %s after a failed signup", created.user.id)
         if isinstance(exc, IntegrityError):
             # Profile collision (another signup raced). Return 201 silently.
-            return AuthenticatedAccount(
+            return SignedUpAccount(
                 id=uuid.uuid4(),
                 email=body.email,
                 full_name=body.full_name,
                 account_type=account_type,
                 onboarding_completed=False,
                 company_id=None,
+                confirmation_sent=not autoconfirm,
             )
         raise
 
@@ -254,13 +257,14 @@ async def signup(
                 "Couldn't send the confirmation email. Please try again.",
             ) from exc
 
-    return AuthenticatedAccount(
+    return SignedUpAccount(
         id=profile.id,
         email=profile.email,
         full_name=profile.full_name,
         account_type=account_type,
         onboarding_completed=False,
         company_id=company_id,
+        confirmation_sent=not autoconfirm,
     )
 
 

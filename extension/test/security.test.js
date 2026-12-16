@@ -190,6 +190,25 @@ test("a saved password is asked for the page Chrome names, never one the message
   assert.equal(w.fetches[0].body.url, "https://acme.wd5.myworkdayjobs.com/en-US/login");
 });
 
+test("a third-party frame on a job page gets nothing; the page, its own frames and a hiring system's frame do", async () => {
+  const frame = (url, top, frameId = 3) => ({ id: ID, url, tab: { id: 7, url: top }, frameId });
+  const ask = (sender) => send(worker(), { type: "siteAccountsForSignIn" }, sender);
+  const refused = await ask(frame("https://ads.example/slot", "https://careers.acme.example/apply"));
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /frame/);
+  for (const sender of [
+    frame("https://careers.acme.example/apply/form", "https://careers.acme.example/apply"),
+    frame("https://boards.greenhouse.io/embed/job_app?for=acme", "https://careers.acme.example/apply"),
+    frame("https://acme.wd5.myworkdayjobs.com/en-US/login", "https://careers.acme.example/"),
+    frame("https://wd5.myworkdaysite.com/recruiting/acme/jobs", "https://careers.acme.example/"),
+  ]) {
+    const answer = await ask(sender);
+    assert.equal(answer.ok, true, `${sender.url}: ${answer.error}`);
+  }
+  const fake = await ask(frame("https://greenhouse.io.evil.example/x", "https://careers.acme.example/"));
+  assert.equal(fake.ok, false);
+});
+
 test("a new site account is made for the page Chrome names", async () => {
   const w = worker({ answers: { "/autofill/me": { profile: { email: "sam@example.com" } } } });
   const answer = await send(w, { type: "siteAccountForSignup", url: "https://victim.example/", label: "x" },

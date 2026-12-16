@@ -1,0 +1,59 @@
+package io.github.rlinv1.hireloop.android
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKeys
+import io.github.rlinv1.hireloop.core.HireLoopApi
+import io.github.rlinv1.hireloop.core.Session
+import io.github.rlinv1.hireloop.core.SessionStore
+
+/**
+ * The session's tokens, encrypted with a key kept in the Android Keystore,
+ * and the server address (not a secret) beside them.
+ */
+class EncryptedSessionStore(context: Context) : SessionStore {
+    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
+        "hireloop_session",
+        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+        context,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+
+    override fun load(): Session? = prefs.getString(KEY, null)?.let {
+        try {
+            HireLoopApi.JSON.decodeFromString(Session.serializer(), it)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override fun save(session: Session?) {
+        prefs.edit().apply {
+            if (session == null) remove(KEY) else putString(KEY, HireLoopApi.JSON.encodeToString(Session.serializer(), session))
+        }.apply()
+    }
+
+    private companion object {
+        const val KEY = "session"
+    }
+}
+
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("hireloop_settings", Context.MODE_PRIVATE)
+
+    var serverAddress: String?
+        get() = prefs.getString("server", null)
+        set(value) = prefs.edit().putString("server", value).apply()
+
+    /** The website the HireLoop tab shows: the API's guess, or what the user typed. */
+    var webAddress: String?
+        get() = prefs.getString("web", null)
+        set(value) = prefs.edit().apply { if (value == null) remove("web") else putString("web", value) }.apply()
+
+    /** The swipe deck's Date Posted choice in days, or null for the whole two weeks. */
+    var postedWithin: Int?
+        get() = prefs.getInt("posted_within", 0).takeIf { it > 0 }
+        set(value) = prefs.edit().putInt("posted_within", value ?: 0).apply()
+}

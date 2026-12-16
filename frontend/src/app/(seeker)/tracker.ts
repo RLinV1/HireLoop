@@ -77,6 +77,10 @@ export type Application = {
   logoUrl: LogoSrc;
   /** Its job posting's page, while the posting is open. */
   jobHref?: string;
+  /** Its posting's apply link, for Continue Application on an application in
+   *  progress; null once the posting has closed or when it is not an http or
+   *  https address. */
+  continueHref?: string | null;
   /** False once its job posting has closed. Scraped postings state no
    *  closing date, so this is all the tracker knows about closing. */
   open?: boolean;
@@ -242,10 +246,11 @@ export function nextEvent(app: Application, now: Date): TrackerEvent | undefined
 /** One step on an application's timeline, in the detail panel. */
 export type TimelineStep = {
   id: string;
-  /** "saved" is the day it was saved, "sent" a resume sent on its own (one
-   *  sent with the application is the Applied step's note); the rest are its
-   *  tracker events. */
-  kind: EventKind | "saved" | "sent";
+  /** "saved" is the day it was saved, "in_progress" the day its form was
+   *  started (the first step of an application in progress), "sent" a resume
+   *  sent on its own (one sent with the application is the Applied step's
+   *  note); the rest are its tracker events. */
+  kind: EventKind | "saved" | "in_progress" | "sent";
   title: string;
   at: string;
   /** A line under the date: what else happened at that step. */
@@ -260,7 +265,14 @@ export type TimelineStep = {
 export function timelineOf(app: Application, now: Date): TimelineStep[] {
   const next = nextEvent(app, now);
   const steps = [
-    { id: `${app.id}-saved`, kind: "saved" as const, title: "Saved", at: app.savedOn },
+    app.stage === "in_progress"
+      ? {
+          id: `${app.id}-in-progress`,
+          kind: "in_progress" as const,
+          title: "In Progress",
+          at: app.savedOn,
+        }
+      : { id: `${app.id}-saved`, kind: "saved" as const, title: "Saved", at: app.savedOn },
     ...eventsOf(app).map(({ id, kind, title, at }) => ({ id, kind, title, at })),
   ];
 
@@ -269,7 +281,10 @@ export function timelineOf(app: Application, now: Date): TimelineStep[] {
     state:
       step.id === next?.id
         ? "next"
-        : step.kind !== "saved" && step.kind !== "applied" && isUpcoming(step.at, now)
+        : step.kind !== "saved" &&
+            step.kind !== "in_progress" &&
+            step.kind !== "applied" &&
+            isUpcoming(step.at, now)
           ? "later"
           : "done",
   }));

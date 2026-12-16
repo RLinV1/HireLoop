@@ -4,21 +4,20 @@ HireLoop runs an MCP server inside its API, at `<API>/mcp` (by default
 `http://localhost:8000/mcp`). Your own Claude app connects to it on your own
 Claude plan. **No Anthropic API key is needed**, and HireLoop calls no model
 for this: your Claude does the writing, and HireLoop only hands it your data
-and keeps what it writes. The extension's one-click **Draft answer**
-uses your own API key if you saved one in Settings > AI Models, else the
-stack's model (Ollama or `SCOUT_*`); the live site (`HIRELOOP_HOSTED`) has no
-stack model. With **My Claude** as the writer in
-Settings > AI Models and Claude connected, the extension's auto-draft sends a
-form's written questions to your Claude when the panel opens, and types each
-answer into its empty box as Claude saves it (`extension/README.md`). If you
-saved your own API key, auto-draft uses it first.
+and keeps what it writes. Ollama stays the built-in option for the
+extension's **Autofill with HireLoop AI** button. With **My Claude** as the
+writer in Settings > AI Models and Claude connected, pressing that button on
+a written question sends that one question to your Claude, and types the
+answer into its empty box as Claude saves it (`extension/README.md`). An own
+API key saved in Settings > AI Models is used first. The live site
+(`HIRELOOP_HOSTED`) has no stack model.
 
 ## What Claude can do
 
 | Tool | Kind | What it does |
 | --- | --- | --- |
 | `get_my_profile` | read | Your name, contact details, links, saved Application answers, experience bank (each entry with dates and bullets, then skills) and uploaded resumes. |
-| `get_pending_questions` | read | The forms you sent with **Ask Claude** that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
+| `get_pending_questions` | read | The forms you sent from the extension (one question per press of **Autofill with HireLoop AI**) that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
 | `save_question_answers` | write | Answers to one form's questions, by question id. |
 | `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
 | `get_pending_tailoring` | read | Tailor runs you started on the Jobs page with My Claude as your writer: the instructions, the posting and your resume's bullets by handle. Runs older than 24 hours drop off. |
@@ -35,26 +34,26 @@ Claude").
 
 ## How it works with the extension
 
-1. On an application form, press **Fill this page**. The panel lists the
-   written questions.
-2. Press **Ask Claude** under them (tick **Also write a cover letter** if you
-   want one). The questions go to your HireLoop.
+1. On an application form, press **Fill this page**. Each written
+   question's empty box gets an **Autofill with HireLoop AI** button in its
+   top right corner.
+2. Press it. With Claude as the writer, that question goes to your HireLoop.
+   The button turns into **Stop waiting**.
 3. In Claude, say "Answer my HireLoop questions" (or pick the prompt).
-4. The panel polls your HireLoop and shows each answer in its question's box
-   as Claude saves it. Edit it, then press **Insert into form**. The cover
-   letter shows with a **Copy** button.
+4. The extension polls your HireLoop and types the answer into the box as
+   Claude saves it, with a note under it that HireLoop AI wrote it. Edit it
+   yourself.
 
-Nothing goes into the page until you press Insert, and the extension never
-submits. **Stop waiting** takes the form back from Claude.
+Nothing is sent until you press the button, and the extension never submits.
+**Stop waiting** takes the question back from Claude. The extension asks for
+no cover letter; write one on the Cover Letters page.
 
 ## Make a token
 
 Open the HireLoop side panel, sign in, open **Connect Claude** and press
 **Make a Claude token** (or press **Make a Token** in the web app's
 Settings > AI Models; both make the same token, and a new one stops the old).
-The side panel's Claude Desktop setup keeps the token in `env`. The web app's
-Claude Desktop setup still puts it in `args` (open item in
-`security-audit.md`), and on the live site the web app shows only the Claude
+Both Claude Desktop setups keep the token in `env`, never in `args`. On the live site the web app shows only the Claude
 Code command and the server URL. The side panel shows the token once, inside ready-to-copy
 setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
 one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
@@ -62,11 +61,16 @@ hash of it.
 
 ## Claude Code
 
-Paste the command from the side panel into a terminal:
+Paste the command from the side panel into a terminal (bash or zsh). It
+holds no token: it waits at `HireLoop token:`, where you paste the token
+(nothing shows), then adds the server and clears the variable, so the token
+never lands in your shell history:
 
 ```
-claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer hl_..."
+printf 'HireLoop token: '; read -rs HIRELOOP_TOKEN; echo; claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer $HIRELOOP_TOKEN"; unset HIRELOOP_TOKEN
 ```
+
+Claude Code keeps the token in its own config (`~/.claude.json`).
 
 `claude mcp list` should show `hireloop ... Connected`.
 
@@ -131,11 +135,7 @@ outside Docker: from `backend/`, set `HIRELOOP_TOKEN` (export it from a
 ## Other MCP clients
 
 Any client that speaks Streamable HTTP can use `<API>/mcp` with the header
-`Authorization: Bearer <token>`. ChatGPT can't sign in through OAuth yet: the
-connector registers only Claude's callbacks (claude.ai, claude.com) and,
-where allowed, a loopback one (`connector/oauth.py`), so ChatGPT's own
-sign-in is refused (`invalid_redirect_uri`). It could connect only by
-sending a personal token as a Bearer header, which is untested. A client that only starts local commands
+`Authorization: Bearer <token>`. ChatGPT signs in over OAuth instead (below). A client that only starts local commands
 can use the stdio bridge above.
 
 ## Settings (API)
@@ -146,6 +146,20 @@ can use the stdio bridge above.
 | `CONNECTOR_WEB_URL` | `http://localhost:3000` | Where the OAuth consent page is. |
 | `CONNECTOR_LOOPBACK_REDIRECTS` | `false` (compose: `true`) | Lets Claude Code's OAuth sign-in come back to `http://localhost/callback`. Turn it off if people you don't trust can reach your API. |
 | `CONNECTOR_LEGACY_TOOLS` | `false` | Also offers the batch-apply tools inherited from WorkIt (`get_next_application` and the rest). They read a queue only WorkIt's own extension fed, so HireLoop leaves them off; the test suite turns them on to keep their tests. |
+
+## ChatGPT
+
+ChatGPT connects over OAuth, as Claude's custom connectors do, with no token.
+It needs a HireLoop API it can reach from the internet (the live site, or
+your own server with a public HTTPS address); it cannot open `localhost`.
+In ChatGPT, turn on developer mode, add a connector with the server URL
+(`<API>/mcp`) and OAuth, then sign in to HireLoop and press Allow on the
+consent page, which names ChatGPT. The API registers ChatGPT's callbacks
+(`https://chatgpt.com/connector_platform_oauth_redirect` and
+`https://chatgpt.com/connector/oauth/<id>`) and no look-alike of them
+(`backend/CLAUDE.md`, "The connector"). Tested against the MCP SDK's own
+client signing in as ChatGPT does (`tests/test_connector.py`); a real
+ChatGPT sign-in has not been run yet.
 
 ## Security notes
 

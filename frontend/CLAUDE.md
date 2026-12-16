@@ -296,7 +296,10 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   drawn again from the router's cache (no `staleTimes`). Most saves clear no
   page cache, so a stale copy drew the page from before the save, and the next
   save sent the old fields back over the edit.
-- **A saved or applied job is off the Jobs page.** The tracker holds it.
+- **A saved, in progress or applied job is off the Jobs page.** The tracker
+  holds it.
+  Possible Connections are drawn only once the user has applied (Company tab
+  and application page).
 - **My Profile's cache lives in the seeker layout** (`profile-cache.tsx`),
   never in a module variable. A module variable would show one account's
   profile to the next person in that browser tab after sign-out.
@@ -392,8 +395,9 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **Cross-platform scripts.** The team works on macOS, Linux and Windows.
   Every npm script is a single binary call (use `--prefix` to reach other
   folders). A script that needs more steps becomes a Node script under
-  `scripts/`. No `rm -rf`, `&&`, `$(...)` or `cd` in `package.json`. Build
-  paths with `node:path`. Line endings are LF (`.gitattributes`).
+  `scripts/`. No `rm -rf`, `&&`, `$(...)` or `cd` in `package.json`. Quote
+  a pattern with `\"`, never `'`: Windows keeps single quotes, so `npm test`
+  matched no files there and still passed. Build paths with `node:path`. Line endings are LF (`.gitattributes`).
 - **`src/react-canary.d.ts`** types the React canary APIs the app uses
   (`ViewTransition`). Keep it when upgrading React.
 - **Prettier** runs from `frontend/` and skips the markdown docs.

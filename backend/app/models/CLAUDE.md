@@ -336,9 +336,13 @@ One row per (applicant, job), primary key `(applicant_id, job_id)`, CASCADE from
 both sides. A join table, never an array on `job_postings`. Design:
 `../../../docs/email_tracker.md` and ADR 0008.
 
-- **`stage` is the status** (`dto.application_stage`: `saved`, `queued`,
-  `needs_you`, `skipped`, `applied`, `interviewing`, `offer`, `rejected`).
-  `saved` is a bookmark, not an application: nothing queues it by itself.
+- **`stage` is the status** (`dto.application_stage`: `saved`, `in_progress`,
+  `queued`, `needs_you`, `skipped`, `applied`, `interviewing`, `offer`,
+  `rejected`). `saved` is a bookmark, not an application: nothing queues it
+  by itself. `in_progress` (migration `c8e4a7d2f915`) is a form the applicant
+  started in the extension and has not submitted: before applied, on the
+  Tracker like saved, in `BEFORE_APPLIED` and off the Jobs page. The stage
+  menu never sets it (422), and an Applied or Auto Apply press moves it on.
 - **Interviewing, offer and rejected count as applied.** Ask "did the user
   apply?" through `dto.BEFORE_APPLIED` (see Enums), never `stage == applied`.
 - **`applied_at` is NULL until the user applies**, and the
@@ -423,8 +427,9 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
   sha256 only; a `grant_id` ties an access token to its refresh token so revoking
   one revokes both. Deleted with the account. Personal tokens
   (`connector/personal.py`) are rows here too, under one fixed client.
-- **`claude_requests`** is the hand-over for the extension's **Ask Claude**:
-  one row per form, holding the job, the page text and the written questions;
+- **`claude_requests`** is the hand-over for the extension's Claude path (a
+  press of **Autofill with HireLoop AI** with Claude as the writer): one row
+  per question press, holding the job, the page text and the written questions;
   Claude's saved answers and cover letter land on the same row for the panel
   to read back (`routers/claude_requests.py`, `../../../docs/claude-mcp.md`).
 - **`gmail_connections`** is one row per applicant for Gmail notifications

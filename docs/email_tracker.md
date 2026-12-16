@@ -21,7 +21,8 @@ in the user's own database.
 ## What is built
 
 - **Stages after applied.** `application_stage` has `interviewing`, `offer`
-  and `rejected`, beside `saved`, `queued`, `needs_you`, `skipped` and
+  and `rejected`, beside `saved`, `in_progress` (a form started in the
+  extension, not yet submitted), `queued`, `needs_you`, `skipped` and
   `applied`. Each of the three counts as applied (`dto.APPLIED_STAGES`): the
   Jobs page hides the job, and the Applied button never moves one back.
 - **The stage menu** on the Applications Tracker sets Applied, Interviewing,

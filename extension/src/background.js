@@ -5,7 +5,7 @@
 /* global importScripts, jfhServer, jfhQueue, __jfh */
 "use strict";
 
-importScripts("shared/server.js", "content/submitted.js", "queue.js");
+importScripts("shared/server.js", "content/text.js", "content/submitted.js", "content/answers.js", "queue.js");
 
 const CONTENT_FILES = [
   "src/content/text.js",
@@ -20,6 +20,8 @@ const CONTENT_FILES = [
   "src/shared/ats.js",
   "src/content/submitted.js",
   "src/content/review.js",
+  "src/content/question-button.js",
+  "src/content/answers.js",
   "src/content/main.js",
 ];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
@@ -177,7 +179,10 @@ async function storeSession(s) {
 }
 
 async function clearSession() {
-  await session.remove(["accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice"]);
+  await session.remove([
+    "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
+    "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
+  ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
 }
@@ -276,7 +281,6 @@ function toBase64(buffer) {
 // Kept per tab in session storage, which pages cannot read, and dropped when
 // the tab closes or the browser does.
 const RESUME_KINDS = new Set(["uploaded", "built"]);
-const CONNECTION_KINDS = new Set(["recruiter", "hiring_team", "peers", "alumni", "company"]);
 
 async function tabChoices() {
   return (await session.get("resumeChoice")).resumeChoice || {};
@@ -346,11 +350,15 @@ async function resume(tabId, pageUrl) {
     if (!data.resume) return null;
     pick = { kind: data.resume.kind || "uploaded", id: data.resume.id, name: data.resume.filename };
   }
-  const res = await api(`/autofill/resumes/${pick.kind}/${pick.id}/file`, { accept: "bytes" });
-  const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
-  const buffer = await res.arrayBuffer();
   const name = pick.kind === "built" && !/\.pdf$/i.test(pick.name) ? `${pick.name}.pdf` : pick.name;
-  return { name, type, base64: toBase64(buffer) };
+  return { name, ...(await resumeFile(pick.kind, pick.id)) };
+}
+
+async function resumeFile(kind, id) {
+  if (!RESUME_KINDS.has(kind) || !REQUEST_ID.test(String(id || ""))) throw new ApiError("Not a resume.", 0);
+  const res = await api(`/autofill/resumes/${kind}/${id}/file`, { accept: "bytes" });
+  const type = (res.headers.get("content-type") || "application/pdf").split(";")[0];
+  return { type, base64: toBase64(await res.arrayBuffer()) };
 }
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
@@ -389,6 +397,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
+  "resumeFile",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -412,11 +421,15 @@ async function coverLetterFile(message) {
 }
 
 // --- Auto-track (openspec/specs/extension-autofill) ---
-// The applicant's own Submit, seen by the content script, leaves a pending
-// note for its tab. When the page then says the application went in (the
-// content script sees it, or this worker reads the page the tab moved to),
-// the job goes on their tracker as Applied, once. Never presses anything.
+// A form the applicant starts filling goes on their tracker as In Progress,
+// once. Their own Submit, seen by the content script, leaves a pending note
+// for its tab, with the answers the form held at that press. When the page
+// then says the application went in (the content script sees it, or this
+// worker reads the page the tab moved to), the job goes on their tracker as
+// Applied, once, and then those answers are saved with it. Never presses
+// anything.
 const PENDING_MS = 10 * 60 * 1000;
+const STARTED_MS = 12 * 60 * 60 * 1000;
 
 /** Auto-track is on unless the applicant turned it off in the side panel. */
 async function autoTrackOn() {
@@ -440,24 +453,162 @@ function setPending(tabId, value) {
   });
 }
 
-/** Notes a link as tracked; false when it already was in the last ten minutes. */
-function markTracked(url) {
-  return locked("trackedLinks", async () => {
-    const { trackedLinks = {} } = await session.get("trackedLinks");
+function markLink(key, url, ttl) {
+  return locked(key, async () => {
+    const links = (await session.get(key))[key] || {};
     const now = Date.now();
-    for (const [link, at] of Object.entries(trackedLinks)) if (now - at > PENDING_MS) delete trackedLinks[link];
-    if (trackedLinks[url]) return false;
-    trackedLinks[url] = now;
-    await session.set({ trackedLinks });
+    for (const [link, at] of Object.entries(links)) if (now - at > ttl) delete links[link];
+    if (links[url]) return false;
+    links[url] = now;
+    await session.set({ [key]: links });
     return true;
   });
 }
 
-function unmarkTracked(url) {
-  return locked("trackedLinks", async () => {
+function unmarkLink(key, url) {
+  return locked(key, async () => {
+    const links = (await session.get(key))[key] || {};
+    delete links[url];
+    await session.set({ [key]: links });
+  });
+}
+
+const markTracked = (url) => markLink("trackedLinks", url, PENDING_MS);
+const unmarkTracked = (url) => unmarkLink("trackedLinks", url);
+
+async function startForm(tabId, job) {
+  if (!(await autoTrackOn()) || (await queue.isQueueTab(tabId))) return false;
+  const { trackedLinks = {} } = await session.get("trackedLinks");
+  if (trackedLinks[job.url]) return false;
+  if (!(await markLink("startedLinks", job.url, STARTED_MS))) return false;
+  try {
+    const added = await api("/jobs/added-by-link", {
+      method: "POST",
+      body: { url: job.url, company: job.company, title: job.title, track_only: true, started: true },
+    });
+    await rememberJob(job.url, added && added.job_id);
+    return true;
+  } catch {
+    await unmarkLink("startedLinks", job.url);
+    return false;
+  }
+}
+
+function rememberJob(url, jobId) {
+  if (!REQUEST_ID.test(String(jobId || ""))) return Promise.resolve();
+  return locked("startedJobs", async () => {
+    const { startedJobs = {} } = await session.get("startedJobs");
+    startedJobs[url] = jobId;
+    const urls = Object.keys(startedJobs);
+    for (const old of urls.slice(0, Math.max(0, urls.length - 200))) delete startedJobs[old];
+    await session.set({ startedJobs });
+  });
+}
+
+async function openJobId(tabId, url) {
+  const queued = await queue.openJob(tabId);
+  if (queued) return queued;
+  const { startedJobs = {} } = await session.get("startedJobs");
+  return startedJobs[url] || null;
+}
+
+async function draftOf(applicant, jobId) {
+  try {
+    const kept = await api(`/applicants/${applicant}/applications/${jobId}/sent`);
+    return kept && kept.draft === true ? __jfh.answers.clean(kept.answers) : [];
+  } catch (err) {
+    if (err && err.status === 404) return [];
+    throw err;
+  }
+}
+
+async function draftFor(tabId, job) {
+  if (!(await autoTrackOn())) return [];
+  const jobId = await openJobId(tabId, job.url);
+  if (!jobId) return [];
+  try {
+    return await draftOf(await applicantId(), jobId);
+  } catch {
+    return [];
+  }
+}
+
+function saveDraft(tabId, job, reported, emptied) {
+  return locked("drafts", async () => {
+    if (!(await autoTrackOn())) return false;
     const { trackedLinks = {} } = await session.get("trackedLinks");
-    delete trackedLinks[url];
-    await session.set({ trackedLinks });
+    if (trackedLinks[job.url]) return false;
+    const jobId = await openJobId(tabId, job.url);
+    if (!jobId) return false;
+    const { drafts = {} } = await session.get("drafts");
+    let mine = drafts[tabId];
+    const applicant = await applicantId();
+    if (!mine || mine.jobId !== jobId) {
+      const base = await draftOf(applicant, jobId);
+      mine = { jobId, answers: base, last: JSON.stringify(base) };
+    }
+    const gone = new Set((Array.isArray(emptied) ? emptied : []).filter((q) => typeof q === "string"));
+    const answers = __jfh.answers.merge(mine.answers.filter((a) => !gone.has(a.question)), __jfh.answers.clean(reported));
+    const body = JSON.stringify(answers);
+    if (body !== mine.last) {
+      try {
+        await api(`/applicants/${applicant}/applications/${jobId}/sent`, { method: "PUT", body: { answers, draft: true } });
+      } catch (err) {
+        if (err && err.status === 409) return true;
+        throw err;
+      }
+      mine = { jobId, answers, last: body };
+    }
+    drafts[tabId] = mine;
+    await session.set({ drafts });
+    return true;
+  }).catch(() => false);
+}
+
+function dropDraft(tabId) {
+  return locked("drafts", async () => {
+    const { drafts = {} } = await session.get("drafts");
+    delete drafts[tabId];
+    await session.set({ drafts });
+  });
+}
+
+function noteLetter(tabId, data) {
+  const id = data && (data.letter ? data.letter.id : data.id);
+  if (tabId == null || !REQUEST_ID.test(String(id || ""))) return data;
+  locked("lettersGiven", async () => {
+    const { lettersGiven = {} } = await session.get("lettersGiven");
+    lettersGiven[tabId] = [...(lettersGiven[tabId] || []).filter((x) => x !== id), id].slice(-10);
+    await session.set({ lettersGiven });
+  }).catch(() => {});
+  return data;
+}
+
+async function lettersOf(tabId) {
+  const { lettersGiven = {} } = await session.get("lettersGiven");
+  return lettersGiven[tabId] || [];
+}
+
+async function notePending(tabId, job, reported, attached) {
+  const on = await autoTrackOn();
+  const kept = on ? __jfh.answers.clean(reported) : [];
+  const files = on && attached && typeof attached === "object" ? attached : {};
+  let resume;
+  if (files.resume === true) {
+    const given = await formResume(tabId, job.url);
+    resume = given && ["uploaded", "built"].includes(given.kind) ? given : null;
+  }
+  const given = await lettersOf(tabId);
+  const letter = typeof files.letter === "string" && given.includes(files.letter) ? files.letter : undefined;
+  return locked("pendingSubmits", async () => {
+    const all = await pendingSubmits();
+    const before = all[tabId];
+    const same = before && before.job && before.job.url === job.url;
+    const next = { job, at: Date.now(), answers: __jfh.answers.merge(same ? before.answers : [], kept) };
+    next.resume = files.resume === true ? resume : files.resume === false ? null : same ? before.resume || null : null;
+    next.letter = letter !== undefined ? letter : files.letter === false ? null : same ? before.letter || null : null;
+    all[tabId] = next;
+    await session.set({ pendingSubmits: all });
   });
 }
 
@@ -468,13 +619,41 @@ function submittedJob(message, sender) {
   return __jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || "");
 }
 
-/** Adds the job to the tracker and marks it applied; the server keeps one per link. */
+/** Adds the job to the tracker and marks it applied; the server keeps one per link. Answers the job's id. */
 async function trackApplied(job) {
   const added = await api("/jobs/added-by-link", {
     method: "POST",
     body: { url: job.url, company: job.company, title: job.title, track_only: true },
   });
-  return api(`/jobs/${added.job_id}/applied`, { method: "POST" });
+  await api(`/jobs/${added.job_id}/applied`, { method: "POST" });
+  return added.job_id;
+}
+
+async function sendAnswers(tabId, jobId, answers, files = {}) {
+  if (!REQUEST_ID.test(String(jobId || ""))) return false;
+  let last = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const applicant = await applicantId();
+      await api(`/applicants/${applicant}/applications/${jobId}/sent`, {
+        method: "PUT",
+        body: { answers, ...(files.resume ? { resume: files.resume } : {}), ...(files.letter ? { cover_letter: { id: files.letter } } : {}) },
+      });
+      return true;
+    } catch (err) {
+      if (err && err.status === 409) return true;
+      last = err;
+    }
+  }
+  badge(tabId, "!", `HireLoop tracked this application as Applied but couldn't save your answers: ${last && last.message ? last.message : last}`);
+  return false;
+}
+
+async function applicantId() {
+  const data = await bundle();
+  const id = data && (data.applicant_id || (data.profile && data.profile.id));
+  if (!REQUEST_ID.test(String(id || ""))) throw new ApiError("Your server didn't name your HireLoop profile.", 0);
+  return id;
 }
 
 function badge(tabId, text, title) {
@@ -488,24 +667,33 @@ async function confirmSubmit(tabId, fallback) {
   // A queue tab: the server's own application finishes as submitted, which
   // also sends the applicant's Gmail notice (POST .../finish).
   if (tabId != null && (await queue.isQueueTab(tabId))) {
+    const noted = (await pendingSubmits())[tabId] || {};
+    const kept = noted.answers;
     await setPending(tabId, null);
-    return queue.submitted(tabId);
+    await dropDraft(tabId);
+    const done = await queue.submitted(tabId);
+    const jobId = await queue.appliedJob(tabId);
+    if (jobId && kept && kept.length && (await autoTrackOn())) await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter });
+    return done;
   }
   const pending = (await pendingSubmits())[tabId];
   const job = (pending && pending.job) || fallback;
+  const kept = pending && pending.answers;
+  await dropDraft(tabId);
   if (!job) return false;
   await setPending(tabId, null);
   // The page and this worker can both see one confirmation: count it once.
   if (!(await markTracked(job.url))) return false;
   if (!(await autoTrackOn())) return false;
   try {
-    await trackApplied(job);
+    const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
+    if (kept && kept.length) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
     await notifySubmitted(job);
     return true;
   } catch (err) {
     await unmarkTracked(job.url);
-    badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}. Use Track this application in the panel.`);
+    badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}`);
     return false;
   }
 }
@@ -556,6 +744,7 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   setPending(tabId, null).catch(() => {});
+  dropDraft(tabId).catch(() => {});
   queue.removed(tabId).catch(() => {});
 });
 
@@ -563,12 +752,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 const queue = jfhQueue.create({
   api,
   inject,
-  applicantId: async () => {
-    const data = await bundle();
-    const id = data && (data.applicant_id || (data.profile && data.profile.id));
-    if (!REQUEST_ID.test(String(id || ""))) throw new ApiError("Your server didn't name your HireLoop profile.", 0);
-    return id;
-  },
+  applicantId,
   signedIn: async () => {
     const { apiUrl, refreshToken } = await settings();
     return Boolean(apiUrl && refreshToken && (await hasPermission(apiUrl)));
@@ -732,10 +916,42 @@ function senderPage(sender) {
   return url.href;
 }
 
+// Hiring systems whose forms a company's own careers page embeds in a frame
+// (Greenhouse and Lever boards, Workday, iCIMS and the like).
+const HIRING_HOSTS = [
+  "greenhouse.io", "lever.co", "myworkdayjobs.com", "myworkdaysite.com", "myworkday.com", "workday.com", "ashbyhq.com",
+  "smartrecruiters.com", "icims.com", "jobvite.com", "workable.com", "taleo.net", "successfactors.com",
+  "successfactors.eu", "bamboohr.com", "recruitee.com", "breezy.hr", "jazzhr.com", "applytojob.com",
+];
+
+/**
+ * Whether a content script's frame may ask for the user's data. The top page
+ * may; a frame inside it only when it is the same site as the tab or a known
+ * hiring system's form, so an ad or other third-party frame on a job page
+ * gets nothing.
+ */
+function frameAllowed(sender) {
+  if (!sender.tab || !Number.isInteger(sender.frameId) || sender.frameId === 0) return true;
+  let frame;
+  try {
+    frame = new URL(sender.url || "");
+  } catch {
+    return false;
+  }
+  try {
+    if (sender.tab.url && new URL(sender.tab.url).origin === frame.origin) return true;
+  } catch {
+    // no readable top address: fall through to the hiring systems
+  }
+  const host = frame.hostname.toLowerCase();
+  return frame.protocol === "https:" && HIRING_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
 async function handle(message, sender) {
   // The side panel is an extension page; a content script's sender is the web page it runs in.
   const fromPage = !String(sender.url || "").startsWith(chrome.runtime.getURL(""));
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
+  if (fromPage && !frameAllowed(sender)) throw new ApiError("Not allowed from a frame on this page.", 0);
   switch (message.type) {
     case "status":
       return status();
@@ -810,6 +1026,8 @@ async function handle(message, sender) {
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":
       return resume(tabOf(message, sender), pageOf(message, sender));
+    case "resumeFile":
+      return resumeFile(message.kind, message.id);
     case "resumes":
       return resumes(tabOf(message, sender), pageOf(message, sender));
     case "chooseResume":
@@ -854,7 +1072,6 @@ async function handle(message, sender) {
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
-          cover_letter: Boolean(message.coverLetter),
           questions: (Array.isArray(message.questions) ? message.questions : []).slice(0, 40).map((q) => ({
             id: String(q.id).slice(0, 100),
             question: String(q.question || "").slice(0, 2000),
@@ -865,7 +1082,7 @@ async function handle(message, sender) {
         },
       });
     case "coverLetter":
-      return api(`/autofill/cover-letter?${letterQuery(message)}`);
+      return api(`/autofill/cover-letter?${letterQuery(message)}`).then((data) => noteLetter(sender.tab && sender.tab.id, data));
     case "coverLetterWrite":
       return api("/autofill/cover-letter", {
         method: "POST",
@@ -875,7 +1092,7 @@ async function handle(message, sender) {
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
         },
-      });
+      }).then((data) => noteLetter(sender.tab && sender.tab.id, data));
     case "coverLetterFile":
       return coverLetterFile(message);
     case "claudeAnswers":
@@ -906,58 +1123,21 @@ async function handle(message, sender) {
         },
       });
     }
-    case "connections":
-      // Possible connections for the open page (docs/connections.md): the
-      // people its posting names and people searches the applicant opens
-      // themselves. Read only; HireLoop messages no one.
-      return api("/autofill/connections", {
-        method: "POST",
-        body: {
-          page_url: pageOf(message, sender).slice(0, 2000),
-          company: message.company ? String(message.company).slice(0, 300) : null,
-          title: message.title ? String(message.title).slice(0, 300) : null,
-          posting: String(message.posting || "").slice(0, 60000),
-        },
-      });
-    case "connectionNote":
-      // A drafted first note the applicant edits and sends themselves.
-      return api("/connections/note", {
-        method: "POST",
-        body: {
-          kind: CONNECTION_KINDS.has(message.kind) ? message.kind : "company",
-          name: message.name ? String(message.name).slice(0, 300) : null,
-          school: message.school ? String(message.school).slice(0, 300) : null,
-          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
-          company: message.company ? String(message.company).slice(0, 300) : null,
-          title: message.title ? String(message.title).slice(0, 300) : null,
-          posting: String(message.posting || "").slice(0, 60000),
-        },
-      });
-    case "connectionSearch":
-      // People for this job found by a model that searches the web live,
-      // when one is set (docs/connections.md). Shown once, never stored.
-      return api("/connections/search", {
-        method: "POST",
-        body: {
-          job_posting_id: REQUEST_ID.test(String(message.jobPostingId || "")) ? message.jobPostingId : null,
-          company: message.company ? String(message.company).slice(0, 300) : null,
-          title: message.title ? String(message.title).slice(0, 300) : null,
-        },
-      });
     case "submitAttempt": {
       const job = submittedJob(message, sender);
-      await setPending(sender.tab.id, { job, at: Date.now() });
+      await notePending(sender.tab.id, job, message.answers, message.attached);
       // A form in a frame can move on without the tab loading again.
       for (const ms of [5000, 15000]) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
       return true;
     }
+    case "draftGet":
+      return draftFor(sender.tab.id, submittedJob(message, sender));
+    case "draftSave":
+      return saveDraft(sender.tab.id, submittedJob(message, sender), message.answers, message.emptied);
+    case "formStarted":
+      return startForm(sender.tab && sender.tab.id, submittedJob(message, sender));
     case "submitConfirmed":
       return confirmSubmit(sender.tab && sender.tab.id, submittedJob(message, sender));
-    case "track":
-      return api("/jobs/added-by-link", {
-        method: "POST",
-        body: { url: String(message.url), company: String(message.company), title: String(message.title), track_only: true },
-      });
     default:
       throw new ApiError("Unknown request.", 0);
   }

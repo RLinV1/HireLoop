@@ -31,8 +31,7 @@ export function useApplicationsQuery() {
  * round trip after it.
  *
  * List View leads because it is the default (KAN-256), so the row reads in the
- * order a new user meets them. The board is archived: its option goes back
- * in first if it returns (./query.ts says what else).
+ * order a new user meets them. Board View closes the row.
  *
  * Switching keeps the filters, so a search survives a change of layout. It
  * closes the detail panel, which belongs to the view it was opened from.
@@ -44,6 +43,7 @@ const OPTIONS = [
   viewOption("list", "list"),
   // "grid" stays its URL value, so old links open the cards (./cards.tsx).
   viewOption("cards", "grid"),
+  viewOption("board", "board"),
 ];
 
 export function ViewSwitcher() {

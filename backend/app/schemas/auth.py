@@ -112,6 +112,10 @@ class AuthenticatedAccount(BaseModel):
     membership_status: profile_status | None = Field(None, exclude=True)
 
 
+class SignedUpAccount(AuthenticatedAccount):
+    confirmation_sent: bool
+
+
 class VerifiedIdentity(BaseModel):
     """What a verified Supabase access token alone proves, before any
     profile row is assumed to exist. get_current_account additionally

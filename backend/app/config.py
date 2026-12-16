@@ -256,6 +256,7 @@ class Settings(BaseSettings):
     # What an application HireLoop Auto Apply filled sent (W11): one per Submit the student pressed. A student sends
     # far fewer a day; a loop can't add 300 new questions of 2,000 characters to form_questions without end.
     sent_application_daily_cap: int = 100
+    sent_application_draft_daily_cap: int = 2000
     job_system_request_daily_cap: int = 50
     # Fill events (KAN-476), one per fill: five batch tabs filling all day stay far below it.
     fill_event_daily_cap: int = 2000

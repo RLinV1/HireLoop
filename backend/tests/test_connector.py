@@ -31,6 +31,8 @@ pytestmark = pytest.mark.anyio
 API = "http://localhost:8000"
 WEB = "http://localhost:3000"
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+# ChatGPT's per-connection callback (app/connector/oauth.py, CHATGPT_CALLBACK).
+CHATGPT_REDIRECT = "https://chatgpt.com/connector/oauth/abc123_DEF-456"
 
 
 @pytest.fixture
@@ -91,9 +93,17 @@ async def _consent_request(authorize_url: str) -> str:
     return parse_qs(page.query)["request"][0]
 
 
-def claude(applicant_id: uuid.UUID, memory: _Memory | None = None) -> Client:
+def claude(
+    applicant_id: uuid.UUID,
+    memory: _Memory | None = None,
+    *,
+    client_name: str = "Claude",
+    redirect_uri: str = REDIRECT,
+    token_auth: str = "client_secret_post",
+) -> Client:
     """An MCP client that signs in as Claude does, the student approving on
-    the consent page."""
+    the consent page. ChatGPT signs in the same way from its own callback,
+    as a public client (`chatgpt()`)."""
     redirect: dict = {}
 
     async def open_browser(url: str) -> None:
@@ -106,16 +116,16 @@ def claude(applicant_id: uuid.UUID, memory: _Memory | None = None) -> Client:
 
     async def come_back() -> AuthorizationCodeResult:
         to = redirect["to"]
-        assert f"{to.scheme}://{to.netloc}{to.path}" == REDIRECT
+        assert f"{to.scheme}://{to.netloc}{to.path}" == redirect_uri
         query = parse_qs(to.query)
         return AuthorizationCodeResult(code=query["code"][0], state=query["state"][0])
 
     auth = OAuthClientProvider(
         server_url=f"{API}/mcp",
         client_metadata=OAuthClientMetadata(
-            client_name="Claude", redirect_uris=[REDIRECT],
+            client_name=client_name, redirect_uris=[redirect_uri],
             grant_types=["authorization_code", "refresh_token"], response_types=["code"],
-            token_endpoint_auth_method="client_secret_post",
+            token_endpoint_auth_method=token_auth,
         ),
         storage=memory or _Memory(),
         redirect_handler=open_browser,
@@ -123,6 +133,20 @@ def claude(applicant_id: uuid.UUID, memory: _Memory | None = None) -> Client:
     )
     http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), auth=auth)
     return Client(streamable_http_client(f"{API}/mcp", http_client=http))
+
+
+def chatgpt(applicant_id: uuid.UUID, memory: _Memory | None = None) -> Client:
+    """An MCP client that signs in as ChatGPT does: dynamic registration from
+    its per-connection callback, a public client (no secret), PKCE."""
+    return claude(
+        applicant_id, memory, client_name="ChatGPT", redirect_uri=CHATGPT_REDIRECT, token_auth="none"
+    )
+
+
+async def test_chatgpt_signs_in_to_hireloop_and_reaches_the_connector(running, applicant):
+    async with chatgpt(applicant) as client:
+        assert client.server_info.name == "HireLoop"
+        assert (await client.list_tools()).tools is not None
 
 
 async def test_claude_signs_in_to_workit_and_reaches_the_connector(running, applicant):
@@ -162,9 +186,9 @@ async def test_a_denied_consent_sends_claude_back_with_access_denied(running, ap
     assert again.status_code == 404
 
 
-async def test_only_claudes_own_callback_can_register(running, database, monkeypatch):
+async def test_only_claudes_and_chatgpts_own_callbacks_can_register(running, database, monkeypatch):
     """A page that registers its own redirect would get the student's code
-    from HireLoop's consent page: only Claude's callbacks register, and the
+    from HireLoop's consent page: only Claude's and ChatGPT's callbacks register, and the
     loopback ones (Claude Code) only where a setting allows them."""
     from app.config import Settings
     from app.connector import oauth
@@ -178,6 +202,10 @@ async def test_only_claudes_own_callback_can_register(running, database, monkeyp
     assert await register("https://evil.example/api/mcp/auth_callback") == 400
     assert await register(REDIRECT, "https://claude.ai.evil.example/api/mcp/auth_callback") == 400
     assert await register("https://claude.ai/somewhere/else") == 400
+    # ChatGPT's two callbacks (OpenAI's Apps SDK auth docs).
+    assert await register("https://chatgpt.com/connector_platform_oauth_redirect") == 201
+    assert await register(CHATGPT_REDIRECT) == 201
+    assert await register("https://chatgpt.com/somewhere/else") == 400
     assert await register("http://localhost:3118/callback") == 400
 
     monkeypatch.setattr(oauth, "get_settings", lambda: Settings(_env_file=None, connector_loopback_redirects=True))
@@ -201,6 +229,23 @@ async def test_only_a_student_can_connect_claude(running, applicant):
         shown = await api.get(f"/connector/requests/{request}")
     # Where the code goes, shown on the page (MCP authorization spec).
     assert shown.json() == {"client_name": "Claude", "redirect_host": "claude.ai"}
+
+
+async def test_the_consent_page_names_chatgpt_from_its_own_host(running, applicant):
+    async with _api() as api:
+        meta = (await api.post(
+            "/register",
+            json={"client_name": "ChatGPT", "redirect_uris": [CHATGPT_REDIRECT], "token_endpoint_auth_method": "none"},
+        )).json()
+        res = await api.get("/authorize", params={
+            "client_id": meta["client_id"], "redirect_uri": CHATGPT_REDIRECT, "response_type": "code",
+            "code_challenge": "x" * 43, "code_challenge_method": "S256",
+        })
+        request = parse_qs(urlparse(res.headers["location"]).query)["request"][0]
+        _signed_in_as(applicant)
+        shown = await api.get(f"/connector/requests/{request}")
+    # chatgpt.com is trusted, so its name gets no "(name chosen by the app)".
+    assert shown.json() == {"client_name": "ChatGPT", "redirect_host": "chatgpt.com"}
 
 
 async def test_claude_refreshes_its_token_and_the_old_one_stops_working(running, applicant):

@@ -198,7 +198,7 @@ offline.
 
 **Claude.** HireLoop runs an MCP server at `<API>/mcp`, so your own Claude
 app (Desktop or Code) can read your profile and the questions the extension
-sends with **Ask Claude**, and save answers and cover letters back. No
+sends with **Autofill with HireLoop AI**, and save answers and cover letters back. No
 Anthropic API key is needed, and HireLoop calls no model for this. Claude
 Code connects over HTTP with OAuth or a personal token; Claude Desktop
 connects through a small stdio bridge started with `docker exec`. Setup:

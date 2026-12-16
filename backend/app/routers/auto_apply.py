@@ -38,6 +38,14 @@ DELETE /applicants/{id}/applications/{job_id}
      Takes a queued job posting out of the queue (the Auto Apply button's
      second click, Live Activity's cross): 204, and the job has no
      application again. 404 with no application, 409 when it is past queued.
+POST /applicants/{id}/applications/{job_id}/pass
+     The Android app's left swipe on a job card: the job posting is saved
+     as skipped, so the matches above never show it again. Answers its
+     stage; a job that already has an application past saved keeps that
+     stage. 404 for a job posting that isn't open.
+DELETE /applicants/{id}/applications/{job_id}/pass
+     Undo on that swipe: a skipped job has no application again. 204; 404
+     with no application, 409 when it isn't skipped.
 POST /applicants/{id}/applications/{job_id}/resume
      The resume to attach, before the fill: the one tailored to the job
      posting, else the default resume, kept as a sent resume linked to the
@@ -292,6 +300,32 @@ async def dequeue_job(
     """Takes one queued job posting out of the queue."""
     assert_applicant_owns(account, applicant_id)
     await pipeline.dequeue_job(db, applicant_id, job_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/applications/{job_id}/pass", response_model=ApplicationStage)
+async def pass_job(
+    applicant_id: uuid.UUID,
+    job_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    db: AsyncSession = Depends(get_session),
+) -> ApplicationStage:
+    """Skips one job posting (a left swipe), so the matches leave it out."""
+    assert_applicant_owns(account, applicant_id)
+    stage = await pipeline.pass_job(db, applicant_id, job_id)
+    return ApplicationStage(job_id=job_id, stage=stage)
+
+
+@router.delete("/applications/{job_id}/pass", status_code=status.HTTP_204_NO_CONTENT)
+async def unpass_job(
+    applicant_id: uuid.UUID,
+    job_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Takes back a left swipe: the skipped job has no application again."""
+    assert_applicant_owns(account, applicant_id)
+    await pipeline.unpass_job(db, applicant_id, job_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -127,6 +127,7 @@
         const started = [];
         let free = MAX_TABS - openJobs(all).length;
         const skip = openJobs(all).map((t) => t.jobId);
+        let blocked = 0;
         while (free > 0) {
           const application = await next(applicant, skip, picked);
           if (!application || !application.job || !JOB_ID.test(String(application.job.id))) break;
@@ -137,11 +138,12 @@
             await finish(applicant, jobId, "failed");
             continue;
           }
+          // A site the extension may not open (a plain http form, or a host
+          // the user never allowed) skips this job only; it stays queued and
+          // the next one opens.
           if (!(await deps.permitted(url))) {
-            if (!started.length) {
-              throw new Error("HireLoop isn't allowed to fill job sites yet. Open the HireLoop side panel and press Allow under Auto Apply.");
-            }
-            break;
+            blocked++;
+            continue;
           }
           const tab = await deps.tabs.create({ url, active: false, ...(Number.isInteger(windowId) ? { windowId } : {}) });
           // Up Next's resume for this job, set before the tab is filled: the
@@ -158,6 +160,9 @@
           // Chrome may have said "complete" before the tab was the queue's.
           const loadedTab = await getTab(tab.id);
           if (loadedTab && loadedTab.status === "complete") loaded(tab.id).catch(() => {});
+        }
+        if (!started.length && blocked) {
+          throw new Error("HireLoop isn't allowed to fill job sites yet. Open the HireLoop side panel and press Allow under Auto Apply.");
         }
         if (started.length) await saveClosed((await closed()).filter((id) => !started.includes(id)));
         const reply = answer(await tabs(), started.length ? "started" : "kept");
@@ -318,7 +323,17 @@
       return Boolean((await tabs())[tabId]);
     }
 
-    return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab };
+    async function openJob(tabId) {
+      const entry = (await tabs())[tabId];
+      return entry ? entry.jobId : null;
+    }
+
+    async function appliedJob(tabId) {
+      const entry = (await tabs())[tabId];
+      return entry && entry.state === "applied" ? entry.jobId : null;
+    }
+
+    return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab, appliedJob, openJob };
   }
 
   return { create, fillState, formUrl, resumeOf, MAX_TABS };

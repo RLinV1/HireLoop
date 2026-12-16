@@ -158,8 +158,8 @@ own Claude app (any MCP client that sends a personal token also works). Claude
 then works on HireLoop data through it, such as
 writing application answers, so HireLoop calls no model for that work. The
 connector has its own sign-in (OAuth, or a personal token) and a consent
-page in the web app. **Ask Claude** in the extension's panel sends a form's
-questions to it (`docs/claude-mcp.md`).
+page in the web app. The extension's **Autofill with HireLoop AI** button
+sends a question to it when Claude is the writer (`docs/claude-mcp.md`).
 _Avoid_: integration, plugin
 
 **Company brief**:
@@ -201,8 +201,9 @@ _Avoid_: origin, provenance
 **Possible connections**:
 People the user could reach out to about one job: those its posting names,
 and people searches (recruiters, the hiring team, people in the role, alumni
-of the user's schools) that the user opens in their own browser. HireLoop
-never reads those pages and never sends a message (`docs/connections.md`).
+of the user's schools) that the user opens in their own browser. They show
+in the web app once the user has applied. HireLoop never reads those pages
+and never sends a message (`docs/connections.md`).
 _Avoid_: contacts (for the searches), referrals, network scraping
 
 ## Tracking
@@ -212,8 +213,10 @@ The page that holds every job posting a user follows, from saved to offer.
 _Avoid_: Applications Tracker, My Applications, board
 
 **Stage**:
-Where one application stands in the Tracker: Saved, Applied, Interviewing,
-Offer or Rejected. Interviewing, Offer and Rejected still count as applied.
+Where one application stands in the Tracker: Saved, In Progress, Applied,
+Interviewing, Offer or Rejected. In Progress is a form the user started in
+the extension and has not submitted. Interviewing, Offer and Rejected still
+count as applied.
 _Avoid_: column, step
 
 **Application**:

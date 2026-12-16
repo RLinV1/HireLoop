@@ -7,23 +7,20 @@ import { CheckIcon, SparkleIcon } from "@/components/icons";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import { getAccessToken } from "@/lib/session";
 
+import { assistantFor, isAssistantHost } from "./assistant";
 import { ConsentForm } from "./consent-form";
 
 export const metadata: Metadata = {
-  title: "Connect Claude",
-  description: "Let your Claude write your HireLoop answers.",
+  title: "Connect Your AI",
+  description: "Let your own Claude or ChatGPT write your HireLoop answers.",
 };
-
-/** Claude's own sign-in hosts (the API registers only these, and loopback in
- * development; backend app/connector/oauth.py CLAUDE_CALLBACKS). */
-const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
 
 /**
  * The connector's consent page (KAN-377; backend/CLAUDE.md, "The connector").
- * Claude's sign-in to HireLoop sends the student's browser here from the
+ * Claude's or ChatGPT's sign-in to HireLoop sends the student's browser here from the
  * API's /authorize with `?request=<id>`. Signed out, the student signs in
  * first and comes back (/login's `next`). Allow or Deny answers the API,
- * which says where the browser goes: back to Claude, whose host the page
+ * which says where the browser goes: back to the assistant, whose host the page
  * shows (the MCP authorization spec). A sign-in step, so it stands in the
  * auth screens' frame (layout.tsx, components/auth-frame.tsx), outside both
  * shells: a student sent here from /login stays in one frame.
@@ -60,15 +57,19 @@ export default async function ConnectClaudePage({
   }
 
   if (!clientName) {
-    return <AuthCard title="Connect Claude" subtitle={<span role="alert">{problem}</span>} />;
+    return <AuthCard title="Connect Your AI" subtitle={<span role="alert">{problem}</span>} />;
   }
 
+  const assistant = assistantFor(redirectHost);
   return (
-    <AuthCard title="Connect Claude" subtitle={`${clientName} wants to use your HireLoop account`}>
+    <AuthCard
+      title={`Connect ${assistant}`}
+      subtitle={`${clientName} wants to use your HireLoop account`}
+    >
       <p className="text-note text-ink-meta mt-4">
         Allow sends you back to <span className="text-ink font-semibold">{redirectHost}</span>
       </p>
-      {!CLAUDE_HOSTS.has(redirectHost) && (
+      {!isAssistantHost(redirectHost) && (
         <p role="alert" className="text-note text-warning mt-2">
           This is a program on your own computer, not Claude&apos;s website. Allow only if you just
           connected HireLoop from Claude Code.
@@ -85,13 +86,13 @@ export default async function ConnectClaudePage({
         </li>
       </ul>
       <p className="text-note text-ink-meta mt-4">
-        Back in Claude, when it first asks to use each of HireLoop&apos;s tools, choose{" "}
+        Back in {assistant}, when it first asks to use each of HireLoop&apos;s tools, choose{" "}
         <span className="text-ink font-semibold">Always allow</span>, so it doesn&apos;t stop to ask
         at every answer.
       </p>
       <p className="text-note text-ink-meta mt-2">
-        Claude writes with your own Claude plan. HireLoop never submits an application: you review
-        each one and submit it yourself.
+        {assistant} writes with your own {assistant} plan. HireLoop never submits an application:
+        you review each one and submit it yourself.
       </p>
       <ConsentForm requestId={requestId} />
     </AuthCard>

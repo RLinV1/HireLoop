@@ -15,8 +15,9 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
        (KAN-544) also sets needs_you (a Handoff, a missing fact or a
        held application) on an application that is not applied: its
        applied date stays empty. 409 when it is applied or later; the
-       stage stays. saved, skipped and queued are 422 (queued is the
-       batch apply queue: the extension would fill the application).
+       stage stays. saved, in_progress, skipped and queued are 422 (queued
+       is the batch apply queue: the extension would fill the application;
+       in_progress is set by the extension when the form is started).
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.

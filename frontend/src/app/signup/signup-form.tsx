@@ -83,6 +83,10 @@ export function SignupForm({ formId }: { formId: string }) {
   // React resets a form's uncontrolled fields after the action, and a
   // password is never echoed back from the server.
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [confirmAttempted, setConfirmAttempted] = useState(false);
+  const mismatch = password !== confirm;
+  const showMismatch = confirmAttempted && mismatch;
 
   const isCompany = accountType === "company";
   const showForm = !isCompany || companyPath === "create";
@@ -143,6 +147,10 @@ export function SignupForm({ formId }: { formId: string }) {
               event.preventDefault();
               setSizeAttempted(true);
             }
+            if (mismatch) {
+              event.preventDefault();
+              setConfirmAttempted(true);
+            }
           }}
           className="mt-5 flex flex-col"
         >
@@ -171,11 +179,9 @@ export function SignupForm({ formId }: { formId: string }) {
             )}
 
             {/* SIGN-UP ASKS THE MINIMUM (KAN-372): a name, an email and a
-                password. Middle Name and Confirm Password went: a middle name
-                is added in Settings' Personal Details, and sign-up signs the
-                student in at once, so a mistyped password is changed in
-                Settings' Sign-In & Security. Everything else waits for the
-                onboarding step that needs it. */}
+                password, typed twice (the user's call, 2026-12-15). A middle
+                name is added in Settings' Personal Details. Everything else
+                waits for the onboarding step that needs it. */}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <TextField
                 id="first-name"
@@ -231,6 +237,26 @@ export function SignupForm({ formId }: { formId: string }) {
               <p id="password-hint" className="text-note text-ink-meta">
                 At least {PASSWORD_MIN_LENGTH} characters
               </p>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <TextField
+                id="confirm-password"
+                name="confirmPassword"
+                type="password"
+                label="Confirm Password"
+                autoComplete="new-password"
+                required
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+                aria-invalid={showMismatch || undefined}
+                aria-describedby={showMismatch ? "confirm-error" : undefined}
+              />
+              {showMismatch && (
+                <p id="confirm-error" role="alert" className="text-note text-danger">
+                  Passwords do not match.
+                </p>
+              )}
             </div>
           </div>
 
