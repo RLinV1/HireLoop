@@ -283,7 +283,7 @@ async def save_answers(
         raise Refused("Nothing was saved. Fix these answers and save them all again:\n" + "\n".join(
             f"- {name!r}: {' '.join(found)}" for name, found in failing.items()
         ), failing)
-    facts = await _named_facts(db, job_id, named)
+    facts = await _named_facts(db, applicant_id, job_id, named)
     await save_written(db, applicant_id, job_id, kept, facts, {
         name: {"plan": plan.stored()} for name, plan in planned.items()
     })
@@ -297,7 +297,7 @@ async def save_answers(
             for name, text in said.items()
         }
         await review.flag_claims(db, applicant_id, job_id, {name: (said[name], claims[name]) for name in said})
-    company, _, _ = await fetch_posting_text(db, job_id)
+    company, _, _ = await fetch_posting_text(db, job_id, applicant_id)
     # Only a choice: a question in words the tab sent may be an essay, which the row can't tell.
     await saved_bank.keep(db, applicant_id, [
         saved_bank.Kept(question=questions[name].label, answer=text, review=True, choice=True, company=company)
@@ -344,7 +344,7 @@ async def _plan_sources(
     student's experience and skills as the connector gives them, the
     posting, the company and team brief's facts, and the application's
     answers already saved to its other questions."""
-    company, title, posting = await fetch_posting_text(db, job_id)
+    company, title, posting = await fetch_posting_text(db, job_id, applicant_id)
     experience, skills = bank_context(await load_bank(db, applicant_id))
     facts = [str(f["fact"]) for f in await briefs.brief_for(db, company, job_id) if f.get("fact")]
     earlier = [q.answer for name, q in questions.items() if q.answer and name not in saving]
@@ -475,13 +475,15 @@ def _claim_problems(answer: str, unsupported: list[str] | None) -> list[str]:
             for claim in left]
 
 
-async def _named_facts(db: AsyncSession, job_id: uuid.UUID, named: dict[str, str]) -> dict[str, NamedFact]:
+async def _named_facts(
+    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, named: dict[str, str]
+) -> dict[str, NamedFact]:
     """Each named fact as the company's brief has it, by question name,
     matched with case, punctuation and spacing folded. Refused for one that
     is not among the brief's facts."""
     if not named:
         return {}
-    company, _, _ = await fetch_posting_text(db, job_id)
+    company, _, _ = await fetch_posting_text(db, job_id, applicant_id)
     brief = {briefs.plain(f["fact"]): f for f in await briefs.brief_for(db, company, job_id)}
     found: dict[str, NamedFact] = {}
     for name, fact in named.items():
@@ -510,7 +512,7 @@ async def _check_material(
     filled outside a batch), the form is one at `company`, with no posting."""
     title = posting = None
     if job_id is not None:
-        company, title, posting = await fetch_posting_text(db, job_id)
+        company, title, posting = await fetch_posting_text(db, job_id, applicant_id)
     bank = await load_bank(db, applicant_id)
     sources = (*bank_sources(bank), company or "", title or "", posting or "")
     theirs = (*places(bank), company or "", title or "", posting or "")
@@ -668,7 +670,7 @@ async def save_own_answer(
     # the first save of such a field makes its row, and every later save finds it. A question in words the tab sent
     # may be an essay, which the row can't tell: it stays on its application.
     if await is_one_off(db, applicant_id, job_id, own.name):
-        company, _, _ = await fetch_posting_text(db, job_id)
+        company, _, _ = await fetch_posting_text(db, job_id, applicant_id)
         await saved_bank.keep(db, applicant_id, [saved_bank.Kept(
             question=own.label.strip(), answer=answer, review=not own.own,
             choice=asked is not None and not is_text(asked.kind), company=company,
@@ -698,7 +700,7 @@ async def read_first(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUI
     or about what isn't on their resume). Apply holds such an essay for its
     student; HireLoop never submits, so it saves and fills it, and its Claude
     names it to the student. A choice is never one."""
-    company, _, _ = await fetch_posting_text(db, job_id)
+    company, _, _ = await fetch_posting_text(db, job_id, applicant_id)
     asked = set(names)
     return [q.name for q in await fetch_written(db, applicant_id, job_id)
             if q.name in asked and q.answer and is_text(q.kind) and checks.high_stakes(q.label, company)]
