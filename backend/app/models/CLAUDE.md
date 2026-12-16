@@ -355,7 +355,14 @@ both sides. A join table, never an array on `job_postings`. Design:
   becomes applied; an applied row keeps its first `applied_at`.
 - **`company_name` and `title`** hold the text the user typed for a job they
   added by link; the tracker shows them only while the job is an added one
-  (`postings.typed_text`).
+  (`postings.typed_text`). Two students who add the same link share one
+  posting, whose own `company_name` and `title` are the first student's
+  typing, so every reader of a job a student may have added (one reached
+  through `OPEN`, `tracked_by` or `postings.reachable`) shows and prompts with
+  `typed_text` in SQL, or `postings.seen_text` for a loaded `Job_Post`: the
+  Written Answers page, saved answers, AI drafts, Gmail notices, cover letters,
+  connections and company briefs. Reading `Job_Post.company_name` there put one
+  student's typing into another's emails and AI prompts (2026-12-16 audit).
 - **`sent_resume_id` names the resume it went out with.** Its foreign key is
   composite `(sent_resume_id, applicant_id)` so another user's sent resume is
   refused; deleting the sent resume clears the link alone (`ON DELETE SET NULL

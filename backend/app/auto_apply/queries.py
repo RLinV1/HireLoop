@@ -60,7 +60,7 @@ from app.schemas.applications import (
 from app.schemas.jobs import JobListing
 from app.schemas.sent_resume import SentResumeResponse
 from app.services.added_logos import own_site
-from app.services.postings import ADDED, typed_text
+from app.services.postings import ADDED, own_application, typed_text
 
 
 async def queue_applications(
@@ -529,7 +529,7 @@ async def fetch_unanswered(
     with a question still unanswered, oldest first: its job id, the
     posting's company and title, and those questions in the form's order."""
     rows = await db.execute(
-        select(Written_Answer, Job_Post.company_name, Job_Post.title)
+        select(Written_Answer, typed_text(Job_Post.company_name, Job_Application.company_name), typed_text(Job_Post.title, Job_Application.title))
         .join(
             Job_Application,
             and_(Job_Application.applicant_id == Written_Answer.applicant_id, Job_Application.job_id == Written_Answer.job_id),
@@ -621,7 +621,7 @@ async def fetch_answered(
     id, the posting's company and title, and those questions' rows in the
     form's order."""
     rows = await db.execute(
-        select(Written_Answer, Job_Post.company_name, Job_Post.title)
+        select(Written_Answer, typed_text(Job_Post.company_name, Job_Application.company_name), typed_text(Job_Post.title, Job_Application.title))
         .join(
             Job_Application,
             and_(Job_Application.applicant_id == Written_Answer.applicant_id, Job_Application.job_id == Written_Answer.job_id),
@@ -662,7 +662,7 @@ async def fetch_text_answers(db: AsyncSession, applicant_id: uuid.UUID) -> list[
     column."""
     rows = await db.execute(
         select(
-            Written_Answer, Job_Post.company_name, Job_Post.title, Job_Post.company_logo_url,
+            Written_Answer, typed_text(Job_Post.company_name, Job_Application.company_name), typed_text(Job_Post.title, Job_Application.title), Job_Post.company_logo_url,
             Job_Post.company_domain, LISTED.label("listed"), Job_Application.stage,
         )
         .join(
@@ -719,7 +719,7 @@ async def fetch_sent_plans(db: AsyncSession, applicant_id: uuid.UUID) -> list[tu
     application they sent (applied), newest first, each with its posting's
     company (KAN-369, story rotation)."""
     rows = await db.execute(
-        select(Job_Post.company_name, Written_Answer.review["plan"])
+        select(typed_text(Job_Post.company_name, Job_Application.company_name), Written_Answer.review["plan"])
         .join(
             Job_Application,
             and_(Job_Application.applicant_id == Written_Answer.applicant_id, Job_Application.job_id == Written_Answer.job_id),
@@ -836,10 +836,21 @@ async def drop_own_written(
         answer=None, answered_at=None, own=False, named_fact=None, review=None))
 
 
-async def fetch_posting_text(db: AsyncSession, job_id: uuid.UUID) -> tuple[str | None, str | None, str | None]:
-    """One job posting's company, title and description, as saved."""
+async def fetch_posting_text(
+    db: AsyncSession, job_id: uuid.UUID, applicant_id: uuid.UUID
+) -> tuple[str | None, str | None, str | None]:
+    """One job posting's company, title and description, as this applicant
+    sees it: on a job they added, the company and title they typed
+    (typed_text), never another student's."""
     row = (
-        await db.execute(select(Job_Post.company_name, Job_Post.title, Job_Post.description).where(Job_Post.id == job_id))
+        await db.execute(
+            select(Job_Post.description, *(
+                typed_text(Job_Post.company_name, Job_Application.company_name),
+                typed_text(Job_Post.title, Job_Application.title),
+            ))
+            .outerjoin(Job_Application, own_application(applicant_id))
+            .where(Job_Post.id == job_id)
+        )
     ).first()
     return (row.company_name, row.title, row.description) if row else (None, None, None)
 
@@ -908,9 +919,10 @@ async def fetch_saved_answers(
     the student's own first (KAN-379), then newest first, but those of the
     job `exclude`."""
     query = (
-        select(Written_Answer.label, Written_Answer.answer, Written_Answer.own, Written_Answer.kind, Job_Post.company_name,
-               Written_Answer.answered_at)
+        select(Written_Answer.label, Written_Answer.answer, Written_Answer.own, Written_Answer.kind,
+               typed_text(Job_Post.company_name, Job_Application.company_name), Written_Answer.answered_at)
         .join(Job_Post, Job_Post.id == Written_Answer.job_id)
+        .outerjoin(Job_Application, own_application(applicant_id))
         .where(Written_Answer.applicant_id == applicant_id, Written_Answer.answer.is_not(None))
         .order_by(Written_Answer.own.desc(), Written_Answer.answered_at.desc(), Written_Answer.job_id, Written_Answer.name)
     )
@@ -946,9 +958,10 @@ async def fetch_one_off_answers(db: AsyncSession, applicant_id: uuid.UUID) -> li
     for the Answer bank before it had one. The student's own first, then
     newest first."""
     rows = await db.execute(
-        select(Written_Answer.label, Written_Answer.answer, Written_Answer.own, Written_Answer.kind, Job_Post.company_name,
-               Written_Answer.answered_at)
+        select(Written_Answer.label, Written_Answer.answer, Written_Answer.own, Written_Answer.kind,
+               typed_text(Job_Post.company_name, Job_Application.company_name), Written_Answer.answered_at)
         .join(Job_Post, Job_Post.id == Written_Answer.job_id)
+        .outerjoin(Job_Application, own_application(applicant_id))
         .where(Written_Answer.applicant_id == applicant_id, Written_Answer.answer.is_not(None), one_off())
         .order_by(Written_Answer.own.desc(), Written_Answer.answered_at.desc().nulls_last(), Written_Answer.job_id,
                   Written_Answer.name)

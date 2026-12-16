@@ -42,7 +42,6 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -429,15 +428,15 @@ async def notify_job(applicant_id: uuid.UUID, kind: Kind, job_id: uuid.UUID, det
     a link to the application in HireLoop."""
     from app.db import get_sessionmaker
     from app.models.jobs import Job_Post
+    from app.services import postings
 
     title = company = None
     try:
         async with get_sessionmaker()() as session:
-            row = (
-                await session.execute(select(Job_Post.title, Job_Post.company_name).where(Job_Post.id == job_id))
-            ).first()
-            if row:
-                title, company = row
+            job = await session.get(Job_Post, job_id)
+            if job is not None:
+                # A job the student added: what they typed, never another student's text.
+                company, title = await postings.seen_text(session, applicant_id, job)
     except Exception as exc:
         logger.info("gmail notice: posting %s not read (%s)", job_id, type(exc).__name__)
     link = f"{get_settings().web_url.rstrip('/')}/applications"
