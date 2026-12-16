@@ -8,8 +8,4 @@ export function moveOf(from: StageKey, to: StageKey): Move {
   return undoStage(to) == null ? "refused" : "move";
 }
 
-export function dropRefusal(to: StageKey) {
-  return to === "in_progress"
-    ? "Only the Chrome extension sets In Progress."
-    : "A job can't move back to Saved.";
-}
+export const DROP_REFUSAL = "A job can't move back to In Progress.";

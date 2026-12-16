@@ -51,9 +51,9 @@ export interface Stage {
 export const stages: Stage[] = [
   {
     id: "saved",
-    label: "Saved",
-    description: "Bookmark roles worth a closer look.",
-    cardLabel: "Saved",
+    label: "In Progress",
+    description: "Roles you saved or started.",
+    cardLabel: "In Progress",
     chipClass: "bg-slate-100 text-slate-700",
     icon: BookmarkSimpleIcon,
     iconClass: "text-slate-600",

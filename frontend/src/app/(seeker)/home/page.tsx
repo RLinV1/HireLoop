@@ -63,7 +63,7 @@ export const metadata: Metadata = {
  * From @4xl/main the numbers run four across the top in their own grid,
  * and Activity runs the full width under them:
  *
- *   Excellent Matches   Saved   Applied   Interviewing
+ *   Excellent Matches   In Progress   Applied   Interviewing
  *   Top Matches, a scrolling list of rows, See More Matches at its right
  *   Activity, the full width
  *
@@ -103,7 +103,7 @@ export const metadata: Metadata = {
  * Next and Waiting are about now.
  *
  * Nothing shown is a fixture (KAN-342): Excellent Matches is the seeker's Best
- * Match scores, and Saved, Applied and Activity the live tracker.
+ * Match scores, and In Progress, Applied and Activity the live tracker.
  * Interviewing is a dash, "Not tracked yet", until the tracker stores stages
  * past applied (./data.ts).
  *

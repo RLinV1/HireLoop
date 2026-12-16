@@ -32,7 +32,7 @@ import { useApplicationsQuery } from "./view-switcher";
  *
  * THE STAGE MENU CHANGES THE STAGE HERE (../[jobId]/tracker-controls.tsx's
  * StageMenu, the same one as on the application's page), so a student moves
- * an application without opening it. A saved job's menu reads "Saved".
+ * an application without opening it.
  * Its controls are the list's (KAN-821): the compact stage pill and a text
  * View, since a bordered View and a 42px stage field made Card View heavier
  * than List View for the same two actions. Cards sit 16px apart (`gap-4`).
@@ -123,13 +123,7 @@ function ApplicationCard({
           {closed ? (
             <ClosedSavedControl app={item} className="w-40 shrink-0" />
           ) : (
-            <StageMenu
-              jobId={item.id}
-              stage={item.stage}
-              placeholder="Saved"
-              className="shrink-0"
-              compact
-            />
+            <StageMenu jobId={item.id} stage={item.stage} className="shrink-0" compact />
           )}
         </div>
       </div>

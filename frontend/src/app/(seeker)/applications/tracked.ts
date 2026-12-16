@@ -7,7 +7,7 @@ import { extractErrorMessage } from "@/lib/auth";
 import type { SentResume } from "@/lib/sent-resume-actions";
 import { getApplicantSession } from "@/lib/session";
 
-import type { AfterApplied } from "../auto-apply/actions";
+import type { ApplicationStage } from "../auto-apply/actions";
 import { getApplications, type Application as Stored } from "../auto-apply/applications";
 import {
   formatJobType,
@@ -20,12 +20,22 @@ import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "..
 import type { Application, ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
 import { continueLinkOf } from "../continue-link";
+import { trackerStage } from "./tracker-stage";
 
-/** The stages the tracker lists: saved, in progress, applied and every stage
- *  after it (KAN-413). Queued, needs-you and skipped are auto apply's, on
- *  its page. */
-const TRACKED = ["saved", "in_progress", "applied", "interviewing", "offer", "rejected"] as const;
-type Tracked = "saved" | "in_progress" | "applied" | AfterApplied;
+/** The stages the tracker lists: everything not sent yet, shown as In
+ *  Progress (`trackerStage`), applied and every stage after it (KAN-413).
+ *  Skipped stays on auto apply's page. */
+const TRACKED = [
+  "saved",
+  "in_progress",
+  "queued",
+  "needs_you",
+  "applied",
+  "interviewing",
+  "offer",
+  "rejected",
+] as const;
+type Tracked = Exclude<ApplicationStage, "skipped">;
 
 /**
  * The seeker's saved and applied jobs, live (KAN-261): a job's Save button
@@ -295,7 +305,8 @@ function toApplication(
     logoUrl: jobLogo(job),
     // A closed posting's page is gone, so its card links nowhere.
     jobHref: open ? `/jobs/${encodeURIComponent(job.id)}` : undefined,
-    stage,
+    stage: trackerStage(stage),
+    storedStage: stage,
     status: open ? undefined : "Posting Closed",
     open,
     location: placeOf(job),

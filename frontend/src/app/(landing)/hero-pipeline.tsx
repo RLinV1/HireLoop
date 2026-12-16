@@ -355,7 +355,7 @@ function TrackerScene() {
       {saved.map((fit) => (
         <TrackerRow key={fit.domain} company={fit.company} domain={fit.domain}>
           <span className={cn("text-ink-meta bg-slate-900/[0.06]", STAGE_PILL)}>
-            <span className={STAGE_TEXT}>Saved</span>
+            <span className={STAGE_TEXT}>In Progress</span>
           </span>
         </TrackerRow>
       ))}

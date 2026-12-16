@@ -27,17 +27,18 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { useToast } from "@/components/ui/toast";
 
-import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, type StageKey } from "../stage-colors";
+import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
 import type { Application } from "../tracker";
 import { unsaveJob } from "../jobs/actions";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { StatusIcon } from "./icons";
-import { undoStage } from "./[jobId]/undo";
+import { canRemove } from "./tracker-stage";
+import { asksFirst, undoStage } from "./[jobId]/undo";
 
 /** The stages a pick can move to: the stage menu's (`StageMenu`). */
 const PICKABLE: PickableStage[] = ["applied", "interviewing", "offer", "rejected"];
 
-type Picked = Pick<Application, "id" | "role" | "stage">;
+type Picked = Pick<Application, "id" | "role" | "stage" | "storedStage">;
 
 type TrackerPick = {
   /** The picked rows, by application id. */
@@ -74,7 +75,7 @@ export function useTrackerPick() {
 /**
  * The bar over the Tracker's filter row while any shown row is picked
  * (components/selection-bar.tsx): the count, **Status** (a menu of Applied,
- * Interviewing, Offer and Rejected, as each row's stage menu; a saved or in
+ * Interviewing, Offer and Rejected, as each row's stage menu; an in
  * progress job among the picks asks first, since it cannot go back; the
  * toast's Undo moves each back to its own stage), then **Remove** as a trash
  * glyph while every pick is a saved or in progress job, as a closed
@@ -92,8 +93,7 @@ export function TrackerSelectionBar() {
   const rows = shown.filter((row) => picked.has(row.id));
   if (rows.length === 0) return null;
   const clear = () => setPicked([]);
-  const unstarted = (stage: StageKey) => stage === "saved" || stage === "in_progress";
-  const allRemovable = rows.every((row) => unstarted(row.stage));
+  const allRemovable = rows.every((row) => canRemove(row.storedStage));
   const jobs = rows.length === 1 ? "job" : "jobs";
 
   function move(next: PickableStage) {
@@ -156,7 +156,7 @@ export function TrackerSelectionBar() {
               <DropdownMenuItem
                 key={stage}
                 onClick={() => {
-                  if (rows.some((row) => unstarted(row.stage))) setAsking(stage);
+                  if (rows.some((row) => asksFirst(row.stage))) setAsking(stage);
                   else move(stage);
                 }}
               >

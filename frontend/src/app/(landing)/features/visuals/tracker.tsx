@@ -19,7 +19,7 @@ import { Label, Score, Vignette } from "./parts";
 
 /** The tracker's five stages (applications/tracked.ts), each with a dot. */
 const STAGES = {
-  Saved: "bg-slate-400",
+  "In Progress": "bg-slate-400",
   Applied: "bg-brand",
   Interviewing: "bg-advanced",
   Offer: "bg-positive",
@@ -44,7 +44,7 @@ export function ListVisual() {
     { job: stripe, stage: "Interviewing", date: "Applied Oct 1" },
     { job: databricks, stage: "Applied", date: "Applied Oct 3" },
     { job: duolingo, stage: "Applied", date: "Applied Oct 6" },
-    { job: spotify, stage: "Saved", date: "Saved Oct 7" },
+    { job: spotify, stage: "In Progress", date: "Added Oct 7" },
   ];
   return (
     <Vignette className="px-3">

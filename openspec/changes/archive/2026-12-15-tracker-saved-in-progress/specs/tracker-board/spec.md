@@ -1,0 +1,56 @@
+## ADDED Requirements
+
+### Requirement: In Progress holds every job not applied to yet
+The Tracker SHALL show a saved job, a form started with the extension and a
+job in Auto Apply as In Progress, and SHALL have no Saved stage. Only a saved
+or started job SHALL offer Remove.
+
+#### Scenario: Saving a job
+- **WHEN** the applicant saves a job on the Jobs page
+- **THEN** the Tracker shows it in In Progress
+
+#### Scenario: A job in Auto Apply
+- **WHEN** the applicant queues a job for Auto Apply
+- **THEN** the Tracker shows it in In Progress until it is applied to
+
+#### Scenario: An old link to Saved
+- **WHEN** the applicant opens `/applications?stage=saved`
+- **THEN** the In Progress jobs show
+
+### Requirement: Dragging a card moves it to another stage
+Dropping a card on Applied, Interviewing, Offer or Rejected SHALL save that
+stage. In Progress SHALL NOT take a drop. Every card SHALL also carry the
+stage menu, for touch and keyboard.
+
+#### Scenario: A drop on Interviewing
+- **WHEN** the applicant drags an applied card to Interviewing
+- **THEN** it moves there, the stage is saved and Undo is offered
+
+#### Scenario: A drop on In Progress
+- **WHEN** the applicant drags a card over In Progress
+- **THEN** the column says it can't be dropped there and nothing changes
+
+#### Scenario: A move with no way back
+- **WHEN** the applicant drags an in progress card to another stage
+- **THEN** the board asks first, and Cancel changes nothing
+
+## MODIFIED Requirements
+
+### Requirement: The Tracker has a Board View
+The Tracker SHALL offer Board View beside List View and Card View, with one
+column per stage from In Progress to Rejected. The search, filters and sort
+SHALL apply to it, and List View SHALL stay the default.
+
+#### Scenario: Switching to the board
+- **WHEN** the applicant picks Board View
+- **THEN** each application shows as a card in its stage's column
+
+#### Scenario: A narrow screen
+- **WHEN** the columns are wider than the screen
+- **THEN** the board scrolls sideways inside itself and the page does not
+
+## REMOVED Requirements
+
+### Requirement: Dragging a card changes its stage
+**Reason**: It named the Saved column, which is gone.
+**Migration**: Replaced by "Dragging a card moves it to another stage".

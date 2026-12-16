@@ -130,12 +130,11 @@ const MOVES_TO: Partial<Record<Email["emailKind"], StageKey>> = {
   rejection: "rejected",
 };
 const RANK: Record<StageKey, number> = {
-  saved: 0,
-  in_progress: 1,
-  applied: 2,
-  interviewing: 3,
-  offer: 4,
-  rejected: 5,
+  in_progress: 0,
+  applied: 1,
+  interviewing: 2,
+  offer: 3,
+  rejected: 4,
 };
 
 /**

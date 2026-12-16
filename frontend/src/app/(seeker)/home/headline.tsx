@@ -2,7 +2,7 @@
 
 import type { ComponentType } from "react";
 
-import { AppliedIcon, BookmarkIcon, InterviewIcon, MatchIcon } from "@/components/icons";
+import { AppliedIcon, InterviewIcon, MatchIcon, PencilIcon } from "@/components/icons";
 import { StatTile, StatTileSkeleton } from "@/components/stat-tile";
 
 import type { HomeStat, StatKey } from "./data";
@@ -13,30 +13,30 @@ import { useRange } from "./range-switch";
  *  on this side of the server boundary. */
 const STAT_ICONS: Record<StatKey, ComponentType<{ className?: string }>> = {
   strongMatches: MatchIcon,
-  saved: BookmarkIcon,
+  inProgress: PencilIcon,
   applied: AppliedIcon,
   interviewing: InterviewIcon,
 };
 
 /**
  * Each tile's colours (KAN-423), as the user picked them: Excellent Matches
- * green, Saved grey, Applied violet, Interviewing yellow. Since 2026-11-09
+ * green, In Progress grey, Applied violet, Interviewing yellow. Since 2026-11-09
  * the tile is white and the colour is only a small tinted chip at its top
  * right, with the glyph in that chip's own colour (the --color-kpi-* set in
  * globals.css, one lightness and strength for all four). The tiles were
  * tinted with the stage tints of ../stage-colors.ts and wore a white glyph
- * in a solid disc; the user found the four shades wrong (Saved the darkest
+ * in a solid disc; the user found the four shades wrong (grey the darkest
  * and dullest, green and amber each with a disc of another hue), and chose
  * white tiles with chips over a matched set of tinted tiles. Each glyph is
  * 3.97:1 or better on its chip. Magenta (the match ramp), a burnt amber and
  * solid fills were tried first and turned down.
  */
 /** The tiles' order, for the skeleton: getHeadline's order in ./data.ts. */
-const STAT_ORDER: StatKey[] = ["strongMatches", "saved", "applied", "interviewing"];
+const STAT_ORDER: StatKey[] = ["strongMatches", "inProgress", "applied", "interviewing"];
 
 const STAT_TONE: Record<StatKey, string> = {
   strongMatches: "bg-kpi-match-chip text-kpi-match",
-  saved: "bg-kpi-saved-chip text-kpi-saved",
+  inProgress: "bg-kpi-saved-chip text-kpi-saved",
   applied: "bg-kpi-applied-chip text-kpi-applied",
   interviewing: "bg-kpi-interviewing-chip text-kpi-interviewing",
 };

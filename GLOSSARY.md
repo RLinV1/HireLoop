@@ -209,13 +209,13 @@ _Avoid_: contacts (for the searches), referrals, network scraping
 ## Tracking
 
 **Tracker**:
-The page that holds every job posting a user follows, from saved to offer.
+The page that holds every job posting a user follows, from In Progress to offer.
 _Avoid_: Applications Tracker, My Applications, board
 
 **Stage**:
-Where one application stands in the Tracker: Saved, In Progress, Applied,
-Interviewing, Offer or Rejected. In Progress is a form the user started in
-the extension and has not submitted. Interviewing, Offer and Rejected still
+Where one application stands in the Tracker: In Progress, Applied,
+Interviewing, Offer or Rejected. In Progress is any job the user has not
+applied to yet: saved, started with the extension or in Auto Apply. Interviewing, Offer and Rejected still
 count as applied.
 _Avoid_: column, step
 

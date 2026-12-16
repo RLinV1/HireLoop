@@ -15,7 +15,7 @@ import { ConnectionsSection } from "../../jobs/[jobId]/connections";
 import type { JobListing } from "../../jobs/listings";
 import { MatchRail } from "../../jobs/match-rail";
 import { LocalDate } from "../../local-time";
-import { STAGE_COLOR, STAGE_LABEL, type StageKey } from "../../stage-colors";
+import { STAGE_COLOR, type StageKey } from "../../stage-colors";
 import {
   eventsOf,
   isUpcoming,
@@ -48,7 +48,6 @@ export type SentAnswers =
 
 /** The card's headline: where the application stands, in a few words. */
 const HEADLINE: Record<StageKey, string> = {
-  saved: "Not Applied Yet",
   in_progress: "Not Submitted Yet",
   applied: "Waiting to Hear Back",
   interviewing: "In Interviews",
@@ -169,7 +168,7 @@ export function YourApplication({
           replaced three loose sections that read as clutter.
 
           TINTED BY ITS STAGE (the board column's panel: violet for Applied,
-          grey for Saved), so it reads as the seeker's record, not a second
+          blue for In Progress), so it reads as the seeker's record, not a second
           white card under the job's own header. */}
       <Card
         as="section"
@@ -183,18 +182,16 @@ export function YourApplication({
           <div className="min-w-0 flex-1">
             {/* The stage, once, in the stage menu (KAN-413): its glyph and
                 name, and the student says where it stands once the
-                employer answers. A saved job's reads Saved, as the
-                Tracker's rows do. A disc and the stage's name sat before
+                employer answers. A disc and the stage's name sat before
                 it until KAN-824, so the card said the stage twice. */}
-            <StageMenu jobId={app.id} stage={app.stage} placeholder={STAGE_LABEL.saved} />
+            <StageMenu jobId={app.id} stage={app.stage} />
             <h2 className="text-title text-ink mt-3">{HEADLINE[app.stage]}</h2>
             {/* No applied date here: the days-since card and the timeline
                 both carry it. */}
             <p className="text-body text-ink-meta mt-1">
               {!app.appliedOn && (
                 <>
-                  {app.stage === "in_progress" ? "You added it on " : "You saved it on "}
-                  <LocalDate at={app.savedOn} />
+                  You added it on <LocalDate at={app.savedOn} />
                   {" · "}
                 </>
               )}
@@ -370,14 +367,13 @@ const SAME_CLICK_MS = 5 * 1000;
 
 /** The order of steps from one action, whatever their milliseconds say. */
 const RANK: Partial<Record<TimelineStep["kind"], number>> = {
-  saved: 0,
   in_progress: 0,
   sent: 1,
   applied: 2,
 };
 
 /**
- * Saved, each resume sent, applied, then the application's events
+ * In Progress, each resume sent, applied, then the application's events
  * (KAN-413), oldest first. An event still ahead is an empty ring, and the
  * first of those is marked Next (`nextEvent`), as the Calendar's panel
  * marks it.
@@ -390,7 +386,7 @@ const RANK: Partial<Record<TimelineStep["kind"], number>> = {
  * is left out, since the student never saved the job first. The save's
  * window is seconds, the resume's minutes: a student who saves and applies
  * a minute later did two things. Steps further apart keep their own dot;
- * a tie still sorts Saved, Sent, Applied.
+ * a tie still sorts In Progress, Sent, Applied.
  */
 function timeline(app: Application, sent: SentResume[], now: Date): TimelineStep[] {
   const applied = app.appliedOn ? sortKey(app.appliedOn) : null;
@@ -399,17 +395,13 @@ function timeline(app: Application, sent: SentResume[], now: Date): TimelineStep
 
   const steps: TimelineStep[] = [];
   if (!withApplying(app.savedOn, SAME_CLICK_MS)) {
-    steps.push(
-      app.stage === "in_progress"
-        ? {
-            id: "in_progress",
-            kind: "in_progress",
-            title: "In Progress",
-            at: app.savedOn,
-            state: "done",
-          }
-        : { id: "saved", kind: "saved", title: "Saved", at: app.savedOn, state: "done" },
-    );
+    steps.push({
+      id: "in_progress",
+      kind: "in_progress",
+      title: "In Progress",
+      at: app.savedOn,
+      state: "done",
+    });
   }
   const alone = sent.filter((resume) => !withApplying(resume.created_at));
   for (const resume of alone) {

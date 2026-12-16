@@ -9,7 +9,6 @@ import type { ComponentType } from "react";
 import {
   AppliedIcon,
   AwardIcon,
-  BookmarkIcon,
   InterviewIcon,
   PencilIcon,
   RejectedIcon,
@@ -24,8 +23,7 @@ import type { EventKind } from "./tracker";
  * the Calendar; Home's number tiles keep the same hues in their own
  * matched --color-kpi-* shades, globals.css) so a colour means the same stage wherever it appears:
  *
- *   saved         grey    not applied yet
- *   in progress   sky     the form is started and not submitted
+ *   in progress   sky     not sent yet: saved, started or in Auto Apply
  *   applied       indigo  the brand: in, and waiting
  *   interviewing  amber   the expensive, nerve-racking step
  *   offer         green   finished well
@@ -48,12 +46,11 @@ import type { EventKind } from "./tracker";
  * why Interviewing once had a black icon among white ones); green is
  * --color-positive-ink, not --color-positive (2.8:1).
  */
-export type StageKey = "saved" | "in_progress" | "applied" | "interviewing" | "offer" | "rejected";
+export type StageKey = "in_progress" | "applied" | "interviewing" | "offer" | "rejected";
 
 /** The stages in the order a search moves through them: the board's columns
  *  left to right, and the Applications Status filter. */
 export const STAGE_ORDER: StageKey[] = [
-  "saved",
   "in_progress",
   "applied",
   "interviewing",
@@ -64,7 +61,6 @@ export const STAGE_ORDER: StageKey[] = [
 /** Each stage's name, wherever one is printed: a column heading, a badge, a
  *  filter option. */
 export const STAGE_LABEL: Record<StageKey, string> = {
-  saved: "Saved",
   in_progress: "In Progress",
   applied: "Applied",
   interviewing: "Interviewing",
@@ -75,7 +71,6 @@ export const STAGE_LABEL: Record<StageKey, string> = {
 /** Each stage's glyph, wherever the stage is labelled: an Applications
  *  Status filter option, a board column's header and an Up Next row. */
 export const STAGE_ICON: Record<StageKey, ComponentType<{ className?: string }>> = {
-  saved: BookmarkIcon,
   in_progress: PencilIcon,
   applied: AppliedIcon,
   interviewing: InterviewIcon,
@@ -93,13 +88,6 @@ export const STAGE_COLOR: Record<
     tone: BadgeTone;
   }
 > = {
-  saved: {
-    fill: "bg-ink-meta",
-    tint: "bg-inert-tint",
-    onTint: "text-ink-meta",
-    panel: "bg-well border-border-subtle",
-    tone: "inert",
-  },
   in_progress: {
     fill: "bg-advanced",
     tint: "bg-advanced-tint",
@@ -146,7 +134,7 @@ export const STAGE_COLOR: Record<
  * appears, and so is an assessment, a round of the same process; the day an
  * application went in is Applied's indigo. A student's own Apply by is
  * indigo too, the step toward applied (KAN-429). A posting's closing date
- * is Saved's grey, not danger red: red means rejected. A follow-up is a
+ * is In Progress's blue, not danger red: red means rejected. A follow-up is a
  * nudge on something already sent, so it is Applied's indigo. A rejection
  * is Rejected's red. Kinds that share a colour differ by glyph (KIND_ICON).
  *
@@ -156,7 +144,7 @@ export const STAGE_COLOR: Record<
 export const KIND_STAGE: Record<EventKind, StageKey> = {
   applied: "applied",
   "apply-by": "applied",
-  closes: "saved",
+  closes: "in_progress",
   interview: "interviewing",
   assessment: "interviewing",
   offer: "offer",

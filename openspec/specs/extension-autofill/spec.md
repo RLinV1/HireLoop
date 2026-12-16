@@ -499,14 +499,6 @@ Apply's queue, or already applied or later, SHALL keep its stage.
 - **WHEN** the applicant presses Fill on a create-account page
 - **THEN** nothing is tracked
 
-### Requirement: Only the extension sets In Progress
-In Progress SHALL sit between Saved and Applied, and the Tracker's stage menu
-SHALL NOT set it.
-
-#### Scenario: The stage menu
-- **WHEN** the applicant opens the stage menu of an applied job
-- **THEN** In Progress is not one of its choices
-
 ### Requirement: Answers are saved while the application is In Progress
 While a tracked application is not yet submitted, the extension SHALL save
 the form's questions and answers to the applicant's own server as a draft,

@@ -273,7 +273,7 @@ const PICTURES: Record<FeatureId, ReactNode> = {
     <div className={CARD}>
       <JobRow />
       <div className="mt-4 flex items-center gap-1.5">
-        {(["Saved", "Applied", "Interviewing", "Offer"] as const).map((stage, i) => (
+        {(["In Progress", "Applied", "Interviewing", "Offer"] as const).map((stage, i) => (
           <In key={stage} delay={0.3 + i * 0.15} className="flex-1">
             <span
               className={cn(
