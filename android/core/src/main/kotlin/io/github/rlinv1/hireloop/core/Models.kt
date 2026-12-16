@@ -86,6 +86,7 @@ data class ApplicationStage(
 /** The API's stages (backend app/models/dto.py, application_stage). */
 object Stages {
     const val SAVED = "saved"
+    const val IN_PROGRESS = "in_progress"
     const val QUEUED = "queued"
     const val NEEDS_YOU = "needs_you"
     const val SKIPPED = "skipped"

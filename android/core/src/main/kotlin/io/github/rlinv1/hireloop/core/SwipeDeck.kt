@@ -129,6 +129,7 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
 
     private fun alreadyMessage(card: JobCard, stage: String) = when (stage) {
         Stages.QUEUED, Stages.NEEDS_YOU -> "${card.title} at ${card.company} is already in your queue."
+        Stages.IN_PROGRESS -> "You started applying to ${card.title} at ${card.company}."
         Stages.SKIPPED -> "You skipped ${card.title} at ${card.company} before."
         else -> "You already applied to ${card.title} at ${card.company}."
     }

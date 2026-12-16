@@ -103,6 +103,16 @@ class SwipeDeckTest {
     }
 
     @Test
+    fun aJobInProgressIsNotCalledApplied() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        source.queueAnswer = Stages.IN_PROGRESS
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        assertEquals("You started applying to Role a at Co a.", deck.state.value.message)
+    }
+
+    @Test
     fun aJobAlreadyAppliedToCantBeUndone() = runTest {
         val source = FakeSource(listOf("a", "b"))
         source.queueAnswer = Stages.APPLIED
