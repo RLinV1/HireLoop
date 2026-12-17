@@ -33,8 +33,8 @@ Branch `test/live-batch-runner`.
 
 ## Left
 
-- It was not run in this session; it needs Chrome, a running stack and jobs
-  that exist on that stack. `npm test` and `npm run lint` cover only syntax.
+- CI does not run it: it needs Chrome, a running stack and real postings.
+  It was run by hand on several samples while the fixes of this week were made.
 - The jobs list has to name job ids from the stack; there is no helper that
   picks postings yet.
 
