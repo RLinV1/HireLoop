@@ -309,6 +309,15 @@ test("work answers are about the United States: a job elsewhere leaves them to t
   assert.equal((await fillAll(form(), applicant(), { abroad: false }))[0].value, "Yes");
 });
 
+test("a page that names no country is not taken for a job abroad", () => {
+  const { abroad } = require("../src/content/matcher.js");
+  assert.equal(abroad("First name Last name Email Will you require sponsorship?", ["Will you require sponsorship?"]), false);
+  assert.equal(abroad("Analyst. Tallinn, Estonia", []), true);
+  assert.equal(abroad("Analyst. Central London. Apply", []), true);
+  assert.equal(abroad("Analyst. Austin, TX. Offices in London and Toronto", []), false);
+  assert.equal(abroad("Analyst. Apply", ["Do you have the right to work in the UK?"]), true);
+});
+
 test("the United States is found under each of its names", () => {
   table([
     ["Country", "United States of America", { kind: "select", options: ["Uganda", "United States Minor Outlying Islands", "United States of America"] }],

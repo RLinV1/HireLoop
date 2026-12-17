@@ -11,8 +11,9 @@ with a saved answer. The fix is mostly in `extension/src/content/matcher.js`,
 - **Other countries.** A work authorization, right to work or sponsorship
   question that names another country (`ELSEWHERE`, `PLACES_ELSEWHERE`) is
   not matched to the saved answers, which are about the United States.
-- **A job elsewhere.** `main.js` asks `inUnitedStates(pageText, labels)`. If
-  the page shows no sign of the United States, `fill.js` leaves
+- **A job elsewhere.** `main.js` asks `abroad(pageText, labels)`. If the
+  page names another country or city and shows no sign of the United States,
+  `fill.js` leaves
   `work_authorized_us`, `needs_sponsorship`, `us_work_unsponsored` and
   `work_authorization_status` for the applicant, with the reason "Your saved
   answer is about the United States; this job looks to be elsewhere". A

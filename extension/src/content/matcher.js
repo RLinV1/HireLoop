@@ -66,7 +66,7 @@
   const CHOICE = ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "checkbox", "text"];
   const DATE = ["text", "number", "textarea", "date", "month", "select", "combobox", "listbox"];
   const ANSWER_BOX = [...CHOICE, "textarea"];
-  const ELSEWHERE = /\b(canada|canadian|ontario|quebec|uk|u k|united kingdom|england|scotland|britain|british|europe|european|eu|e u|eea|schengen|ireland|france|germany|spain|italy|portugal|netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|poland|romania|czech|czechia|slovakia|slovak|hungary|greece|turkey|israel|australia|new zealand|india|pakistan|bangladesh|sri lanka|singapore|malaysia|indonesia|philippines|vietnam|thailand|japan|korea|china|hong kong|taiwan|uae|u a e|emirates|dubai|saudi|qatar|egypt|nigeria|kenya|south africa|mexico|brazil|argentina|chile|colombia|costa rica|peru)\b/;
+  const ELSEWHERE = /\b(canada|canadian|ontario|quebec|uk|u k|united kingdom|england|scotland|britain|british|europe|european|eu|e u|eea|schengen|ireland|france|germany|spain|italy|portugal|netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|poland|romania|czech|czechia|slovakia|slovak|hungary|greece|turkey|israel|australia|new zealand|india|pakistan|bangladesh|sri lanka|singapore|malaysia|indonesia|philippines|vietnam|thailand|japan|korea|china|hong kong|taiwan|ukraine|estonia|latvia|lithuania|bulgaria|serbia|croatia|slovenia|luxembourg|malta|cyprus|iceland|morocco|tunisia|ghana|armenia|kazakhstan|uruguay|panama|guatemala|ecuador|nepal|uae|u a e|emirates|dubai|saudi|qatar|egypt|nigeria|kenya|south africa|mexico|brazil|argentina|chile|colombia|costa rica|peru)\b/;
   const PLACES_ELSEWHERE = /\b(london|toronto|vancouver|montreal|berlin|munich|paris|amsterdam|dublin|madrid|barcelona|zurich|stockholm|warsaw|tel aviv|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|tokyo|seoul|beijing|shanghai|shenzhen|sydney|melbourne|sao paulo|mexico city|emea|apac|latam|international(ly)?|overseas|abroad)\b/;
   const either = (...patterns) => new RegExp(patterns.map((p) => p.source).join("|"));
   const AUTHORIZED = /\b(authori[sz]ed|eligible|entitled|permitted) to (legally |lawfully )?work\b|\b(legally|lawfully) (able to )?work\b|\bable to (legally |lawfully )?work in (the )?(us|u s|usa|united states|country)\b|\b(authori[sz]ed|eligible) for work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/;
@@ -376,5 +376,10 @@
     return US_TEXT.test(text || "") && !labels.some((l) => WORK_ELSEWHERE.test(l) && !/\bUnited States\b|\bU\.?S\.?A?\b/.test(l));
   }
 
-  return { match, inUnitedStates, RULES, AUTOCOMPLETE, hay };
+  function abroad(text, labels = []) {
+    if (inUnitedStates(text, labels)) return false;
+    return either(ELSEWHERE, PLACES_ELSEWHERE).test(norm(text || "")) || labels.some((l) => WORK_ELSEWHERE.test(l));
+  }
+
+  return { match, abroad, inUnitedStates, RULES, AUTOCOMPLETE, hay };
 });

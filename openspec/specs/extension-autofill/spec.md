@@ -285,6 +285,11 @@ When a job posting looks to be outside the United States, the extension SHALL le
 - **WHEN** the page names London and shows no sign of the United States, and a field is labelled "Right to Work"
 - **THEN** the field is left for the applicant with the reason that the saved answer is about the United States
 
+#### Scenario: A page that names no country
+
+- **WHEN** a form, such as one embedded in a careers page, names neither the United States nor any other country
+- **THEN** the extension answers from the saved answer, as it did before
+
 #### Scenario: A question that names the United States
 
 - **WHEN** the same page has the field "Are you authorized to work in the United States?"
