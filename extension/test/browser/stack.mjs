@@ -222,7 +222,8 @@ export async function seedApplicant(api, person = PERSON) {
   const R = (t) => ["r", t];
   const pdf = resumePdf([
     { name: `${person.first} ${person.middle} ${person.last}` },
-    { contact: [person.location, person.phone, person.email, person.linkedin, person.github, person.portfolio].map((v) => v.replace("https://", "")).join(" | ") },
+    { contact: [person.location, person.phone, person.email].join(" | ") },
+    { contact: [person.linkedin, person.github, person.portfolio].map((v) => v.replace("https://", "")).join(" | ") },
     { head: "Education" },
     { segs: [B("Stony Brook University"), R(" | Stony Brook, NY")] },
     { segs: [R("B.S. in Computer Science | GPA: 3.7")], right: "Expected May 2027" },
