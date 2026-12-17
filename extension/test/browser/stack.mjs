@@ -244,7 +244,7 @@ export async function seedApplicant(api, person = PERSON) {
     { head: "Projects" },
     { segs: [B("Trail Notes"), R(" | Python, FastAPI, PostgreSQL, React, TypeScript, Docker")] },
     { bullet: "Built a hiking journal app with photo uploads and offline-friendly search for about 200 users." },
-    { bullet: "Added a Postgres full-text search index that returns results in under 100 ms." },
+    { bullet: "Added full-text search over trail names and notes with Postgres." },
     { gap: 5 },
     { segs: [B("Campus Rides"), R(" | TypeScript, Node.js, Redis, Docker")] },
     { bullet: "Matched student drivers and riders in real time with Redis queues and WebSockets." },
