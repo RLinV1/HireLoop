@@ -40,7 +40,7 @@ Branch `fix/queue-tab-job-mixup`.
   treated as the job's own form, because careers pages lead there on purpose.
 - Hiring systems whose address does not name the posting (for example
   SmartRecruiters) are guarded by site only.
-- Not run: browser end-to-end tests (`test:queue`).
+- Checked in a browser: `npm run test:queue` passes.
 
 ## Checks
 
