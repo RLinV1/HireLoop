@@ -216,12 +216,22 @@ marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
-  press Submit yourself.
+  press Submit yourself. A page where nothing was filled, or only an email
+  box, is never Ready.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
   question, or a job-site account form is left for you. Your server emails
-  you once if you connected Gmail (`../docs/gmail-notifications.md`).
+  you once if you connected Gmail (`../docs/gmail-notifications.md`). A tab
+  also needs you when the extension can't read your saved data, and a page
+  that only holds an embedded form reports after 45 seconds so the form
+  speaks first.
 - **Failed** (`×`): the job has no web address, or its page didn't load.
   Your server marks it failed and emails you.
+- **Closed** (`×`): the hiring system itself says the posting is closed
+  (Lever, Ashby, Greenhouse, Workable, Oracle). Your server hears it is
+  closed, and the tab leaves the Auto Apply page's list. A state your server
+  didn't take is sent again with the next report; a submit it didn't take
+  leaves the tab as it was and the badge asks you to mark it on the Auto
+  Apply page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the

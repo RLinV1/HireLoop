@@ -409,3 +409,21 @@ test("a search box is searched only after the list the field before left open is
   assert.equal(countryClosed, true);
   assert.equal(out[0].status, "filled");
 });
+
+test("countLeft: a page whose only field is never touched holds no form; every empty required field counts", () => {
+  const { countLeft } = require("../src/content/fill.js");
+  assert.equal(countLeft([{ status: "never", d: {} }], null).total, 0);
+  assert.equal(countLeft([{ status: "unmatched", d: {} }, { status: "unmatched", d: {} }], null).total, 0);
+  assert.deepEqual(
+    countLeft([{ status: "filled", d: {} }, { status: "needs", soft: true, d: { required: true } }, { status: "needs", soft: true, d: {} }, { status: "question", d: { required: true } }], null),
+    { total: 4, needs: 1, questions: 1, account: false },
+  );
+});
+
+test("countLeft: a first step that only asks for an email is not an application ready to submit", () => {
+  const { countLeft } = require("../src/content/fill.js");
+  const email = { status: "filled", key: "email", d: { required: true } };
+  assert.equal(countLeft([email], null).account, true);
+  assert.equal(countLeft([email, { status: "unmatched", key: null, d: {} }], null).account, true);
+  assert.equal(countLeft([email, { status: "filled", key: "resume", d: {} }], null).account, false);
+});
