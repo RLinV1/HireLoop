@@ -31,7 +31,6 @@ export const ANSWERS = {
   onsite_ok: "yes",
   address_line1: "12 Harbor Road",
   postal_code: "11790",
-  how_heard: "LinkedIn",
   earliest_start: "2027-06-07",
   expected_hourly_pay: 42,
   pronouns: "she_her",

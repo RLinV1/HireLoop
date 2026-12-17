@@ -23,7 +23,7 @@ const PERSONAS = {
     veteran_status: "declined",
   },
 };
-Object.assign(ANSWERS, PERSONAS[process.env.PERSONA || "citizen"]);
+Object.assign(ANSWERS, { how_heard: "LinkedIn" }, PERSONAS[process.env.PERSONA || "citizen"]);
 
 const api = new Api(API);
 PERSON.email = `jordan.rivera.${Date.now()}@example.com`;
