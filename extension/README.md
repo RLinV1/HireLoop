@@ -236,7 +236,17 @@ the hiring system's form shows **Needs you** while that form has gaps, even
 if the page's own small form filled. A queue tab fills only its form's
 site, a hiring system's site, and the page the job's link first lands on;
 follow a link from it to anywhere else and nothing of yours is typed there.
-Signing out forgets the queue's tabs and the Tab Closed list.
+A queue tab speaks for its job only on that job's own pages: a site the
+queue let it fill and, on hiring systems whose address names the job posting
+(Greenhouse, Lever, Ashby, Rippling, Workable, iCIMS, Oracle, Workday), the
+same posting. Move the tab to another posting or site and the extension
+treats it like a tab outside the queue: drafts, saved answers, fill counts
+and a Submit go by the page's own link, never to the queued job, and
+another posting on the same hiring system is not filled for you. The page at
+the moment you press Submit decides, so a thank-you page on another site
+still finishes the job. Known limit: a move from one hiring system to a
+different one still counts as the job's own form, because careers pages
+lead there on purpose. Signing out forgets the queue's tabs and the Tab Closed list.
 
 Auto Apply needs two things the rest of the extension doesn't:
 

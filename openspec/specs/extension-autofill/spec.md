@@ -607,6 +607,30 @@ A queue tab's state SHALL come from every frame that reported a form, and needs_
 - **WHEN** the applicant signs out while queue tabs are open
 - **THEN** the extension forgets those tabs and the Tab Closed list, takes their badges off, and fills none of them for the next person who signs in
 
+### Requirement: A queue tab speaks only for its own job posting
+
+A queue tab SHALL speak for its job only on that job's own pages: a site the queue let it fill and, on a hiring system whose address names the job posting, the same posting. On any other page the extension SHALL treat the tab as one outside the queue. The page at the time of the Submit press decides which job the submit finishes.
+
+#### Scenario: The tab moves to another job posting
+
+- **WHEN** the applicant moves a queue tab to another job posting on the same hiring system and fills a form there
+- **THEN** that page is not filled for the queue, its fill counts are not credited to the queued job, and the queued job's drafts and saved answers are not used
+
+#### Scenario: A submit on another job posting
+
+- **WHEN** the applicant presses Submit on another job posting in a queue tab and the page confirms it
+- **THEN** the queued job is not finished as submitted, and the application is tracked by its own link
+
+#### Scenario: A thank-you page on another site
+
+- **WHEN** the applicant presses Submit on the queued job's form and the confirmation loads on another site
+- **THEN** the queued job is finished as submitted
+
+#### Scenario: A different page of the same posting
+
+- **WHEN** a queue tab moves from the job's form to that posting's confirmation page, or the same posting under another address of its hiring system
+- **THEN** the tab still speaks for the queued job
+
 ### Requirement: Sign-in guesses sent at once count against the brake
 
 The server SHALL count a password sign-in try against its per-email and per-address limits from the moment the try starts, so tries sent at the same time cannot all pass the limit. A try that signs in, or that never reaches the sign-in service, SHALL NOT count as a failure.
