@@ -76,7 +76,7 @@ logger = logging.getLogger(__name__)
 
 HIT_DAYS = 30
 MISS_DAYS = 7
-WWW_ICON_FROM = datetime.datetime(2026, 12, 18, tzinfo=datetime.UTC)
+WWW_ICON_FROM = datetime.datetime(2026, 12, 17, 21, tzinfo=datetime.UTC)
 # A site we could not reach is asked again after this long, not after a week.
 RETRY_S = 15 * 60
 MAX_BYTES = 512 * 1024

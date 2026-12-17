@@ -16,7 +16,7 @@ Oracle's jobs showed the letter O. Measured on 2026-12-17:
 
 Fix: with no home page read, `fetch_icon` also tries `/favicon.ico` on
 `www.<domain>`. Order, limits and safety rules are unchanged. A miss stored
-before `WWW_ICON_FROM` (2026-12-18) counts as stale and is read again once.
+before `WWW_ICON_FROM` (2026-12-17 21:00 UTC) counts as stale and is read again once.
 No migration.
 
 ## The other two misses
@@ -30,5 +30,7 @@ No migration.
 ## Left
 
 - The robots redirect rule was not relaxed; it was not needed.
-- A miss written by the old code after 2026-12-18 would stay 7 days. Move the
-  date if the fix ships later.
+- The cutoff must be a time already past. A future one made every miss
+  stored before it count as stale, so a site with no icon was read on every
+  ask (CI's remembered-miss test caught it). A miss the old code writes
+  between the cutoff and the deploy waits out its 7 days.

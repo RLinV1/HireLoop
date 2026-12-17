@@ -130,9 +130,9 @@ When no home page of a domain can be read, the API SHALL also try `/favicon.ico`
 
 ### Requirement: An older miss is read again
 
-A miss stored before 2026-12-18 SHALL count as stale, so the site is read again once instead of waiting out its 7 days.
+A miss stored before 2026-12-17 21:00 UTC SHALL count as stale, so the site is read again once instead of waiting out its 7 days.
 
 #### Scenario: A miss from before the fix
 
-- **WHEN** a stored miss is older than 2026-12-18 and the icon is asked for
+- **WHEN** a stored miss is older than 2026-12-17 21:00 UTC and the icon is asked for
 - **THEN** the website is read again and the answer is stored
