@@ -171,3 +171,35 @@ def test_a_name_with_any_private_address_is_refused(monkeypatch):
             company_logos._check_host("split.example")
     finally:
         DNS.pop("split.example")
+
+
+def test_a_site_whose_home_pages_refuse_us_still_gives_its_www_favicon(monkeypatch):
+    def handler(request):
+        if request.url.path == "/favicon.ico" and request.headers["host"] == "www.acme.example":
+            return httpx.Response(200, content=PNG)
+        return httpx.Response(403)
+
+    seen = _serve(monkeypatch, handler)
+    assert company_logos.fetch_icon("acme.example") == (PNG, "image/png")
+    assert [r.headers["host"] for r in seen if r.url.path == "/favicon.ico"] == ["acme.example", "www.acme.example"]
+
+
+def test_the_www_favicon_obeys_that_hosts_robots_txt(monkeypatch):
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            if request.headers["host"] == "www.acme.example":
+                return httpx.Response(200, text="User-agent: *\nDisallow: /favicon.ico\n")
+            return httpx.Response(404)
+        if request.url.path == "/favicon.ico" and request.headers["host"] == "www.acme.example":
+            return httpx.Response(200, content=PNG)
+        return httpx.Response(403)
+
+    seen = _serve(monkeypatch, handler, robots=True)
+    assert company_logos.fetch_icon("acme.example") is None
+    assert not [r for r in seen if r.url.path == "/favicon.ico" and r.headers["host"] == "www.acme.example"]
+
+
+def test_a_site_that_refuses_its_icon_too_stays_a_miss(monkeypatch):
+    seen = _serve(monkeypatch, lambda request: httpx.Response(403))
+    assert company_logos.fetch_icon("acme.example") is None
+    assert len(seen) <= 6

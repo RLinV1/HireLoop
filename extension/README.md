@@ -158,8 +158,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    a date when a box loses focus), searches Workday's school, field of study
    and skills lists, and adds your GitHub or website under Websites. If
    Workday already read your resume into those panels, it leaves them as they
-   are. A major is tried by its exact name first, then Workday's own name for
-   it ("Computer and Information Sciences"). Workday's list options, which it
+   are. On Workday, a Computer Science major is tried as "Computer and
+   Information Science", then "Computer and Information Sciences", then
+   "Computer Science" (exact names), then a close match; other majors by
+   their exact name first. Workday's list options, which it
    words "LinkedIn not checked" and sometimes lists twice, are matched by their
    own text. Its question lists all say "Select One Required", so the question
    above names them. Phone Device Type gets Mobile when a phone is saved, to

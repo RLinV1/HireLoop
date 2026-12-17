@@ -2,6 +2,8 @@
 app/routers/company_logos.py): only for a domain a posting names, read from
 the company's own site once, cached, and never from a private address."""
 
+import datetime
+
 import httpx
 import pytest
 from sqlalchemy import text
@@ -160,6 +162,23 @@ async def test_a_site_not_reached_keeps_its_old_icon(database, monkeypatch):
         )
         await session.commit()
     monkeypatch.setattr(company_logos, "fetch_icon", _unreachable([]))
+
+    answer = await _get("/company-logos/acme.com")
+    assert answer.status_code == 200 and answer.content == PNG
+
+
+async def test_a_miss_stored_before_the_www_fix_is_read_again(database, monkeypatch):
+    await _seed(database, "acme.com")
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_logos (domain, content, content_type, fetched_at)"
+                " VALUES ('acme.com', NULL, NULL, :at)"
+            ),
+            {"at": company_logos.WWW_ICON_FROM - datetime.timedelta(hours=1)},
+        )
+        await session.commit()
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
 
     answer = await _get("/company-logos/acme.com")
     assert answer.status_code == 200 and answer.content == PNG
