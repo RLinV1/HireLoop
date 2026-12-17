@@ -418,3 +418,18 @@ test("a student whose expected graduation has passed is not called a student now
   school.end_month = "2024-05-01";
   assert.notEqual(buildFacts(data).is_student, "yes");
 });
+
+test("near misses from a larger live sample", () => {
+  const text = { kind: "text" };
+  const area = { kind: "textarea" };
+  table([
+    ["School Major:", "Computer Science", area],
+    ["School Minor:", null, area],
+    ["If you're on a graduate visa, please state the month and year of expiry", null, text],
+    ["What is your hometown? (District/State)", null, text],
+    ["Will you state which of the following applies to you:", null, { kind: "select", options: ["New York", "New Jersey"] }],
+    ["State", "NY", text],
+    ["State of Residence", "New York", { kind: "select", options: ["New York", "New Jersey"] }],
+    ["Do you have a bachelor's degree?", null],
+  ]);
+});
