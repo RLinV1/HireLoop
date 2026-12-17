@@ -98,18 +98,18 @@ export function resumePdf(rows) {
       put((PAGE.w - textWidth("r", 9, row.contact)) / 2, "r", 9, row.contact);
       y -= 4;
     } else if (row.head) {
-      y -= 18;
+      y -= 22;
       put(left, "b", 12, row.head.toUpperCase());
       y -= 3;
       ops.push(`0.5 w ${left} ${y.toFixed(2)} m ${right} ${y.toFixed(2)} l S`);
       y -= 1;
     } else if (row.bullet) {
-      y -= 12;
+      y -= 12.5;
       fit("r", 9.5, row.bullet, right - left - 26);
       put(left + 12, "r", 9.5, "\u2022");
       put(left + 22, "r", 9.5, row.bullet);
     } else {
-      y -= 12;
+      y -= 12.5;
       let x = left;
       for (const [font, text] of row.segs) {
         put(x, font, 10, text);
@@ -228,29 +228,51 @@ export async function seedApplicant(api, person = PERSON) {
   const I = (t) => ["i", t];
   const pdf = resumePdf([
     { name: `${person.first} ${person.middle} ${person.last}` },
-    { contact: [person.phone, person.email, person.linkedin, person.github].map((v) => v.replace("https://www.", "").replace("https://", "")).join(" | ") },
+    { contact: [person.phone, person.email, person.linkedin, person.github].map((v) => v.replace("https://", "")).join(" | ") },
     { head: "Education" },
     { segs: [B("Stony Brook University")], right: "Stony Brook, NY" },
     { segs: [I("B.S. in Computer Science, GPA: 3.7")], right: "Sep 2023 \u2013 May 2027 (expected)" },
+    { bullet: "Relevant coursework: Algorithms, Data Structures, Databases, Operating Systems, Computer Networks, Machine Learning." },
+    { bullet: "Dean's List, four semesters. Member of the Honors College." },
     { head: "Experience" },
     { segs: [B("Globex Corporation")], right: "New York, NY" },
     { segs: [I("Software Engineering Intern")], right: "Jun 2026 \u2013 Present" },
     { bullet: "Built a Python billing service that handles 2 million invoices a month." },
     { bullet: "Cut p95 API latency from 900 ms to 250 ms with Postgres indexes." },
     { bullet: "Moved CI to Docker and GitHub Actions, which cut build time by 40 percent." },
-    { gap: 4 },
+    { bullet: "Wrote unit and integration tests that raised coverage of the billing code from 55 to 85 percent." },
+    { gap: 7 },
     { segs: [B("Stony Brook University")], right: "Stony Brook, NY" },
     { segs: [I("Teaching Assistant, Data Structures")], right: "Jan 2025 \u2013 May 2026" },
     { bullet: "Ran weekly labs on data structures for 40 students." },
     { bullet: "Graded assignments and held weekly office hours for the course." },
+    { bullet: "Wrote practice problems on trees and graphs that the whole section of 120 students used for exams." },
+    { gap: 7 },
+    { segs: [B("Division of Information Technology, Stony Brook University")], right: "Stony Brook, NY" },
+    { segs: [I("Student Help Desk Technician")], right: "Jun 2024 \u2013 Aug 2024" },
+    { bullet: "Answered about 25 support requests a week for student laptops, Wi-Fi and accounts." },
+    { bullet: "Wrote a Python script that sorted the ticket backlog by topic and cut the wait for a reply by 30 percent." },
+    { bullet: "Wrote step-by-step guides for the ten most common problems, which the help desk still hands out." },
     { head: "Projects" },
     { segs: [B("Trail Notes"), R(" | "), I("Python, FastAPI, PostgreSQL, React, TypeScript, Docker")], right: "Jan 2026 \u2013 Present" },
     { bullet: "Built a hiking journal app with photo uploads and offline-friendly search for about 200 users." },
     { bullet: "Added full-text search over trail names and notes with Postgres." },
-    { gap: 4 },
+    { bullet: "Set up GitHub Actions to run tests and build the Docker image on every pull request." },
+    { gap: 7 },
     { segs: [B("Campus Rides"), R(" | "), I("TypeScript, Node.js, Redis, Docker")], right: "Sep 2025 \u2013 Dec 2025" },
     { bullet: "Matched student drivers and riders in real time with Redis queues and WebSockets." },
     { bullet: "Shipped tested containers with GitHub Actions for every pull request." },
+    { bullet: "Cut the time to match a rider with a driver from 40 seconds to under 5." },
+    { gap: 7 },
+    { segs: [B("Study Buddy"), R(" | "), I("Java, SQL, JavaScript")], right: "Jan 2025 \u2013 May 2025" },
+    { bullet: "Built a course project that pairs students into study groups by class and free hours." },
+    { bullet: "Designed the SQL schema and wrote 30 unit tests for the matching rules." },
+    { bullet: "Presented the project to a class of 60 and a panel of two professors." },
+    { head: "Leadership & Activities" },
+    { segs: [B("Stony Brook Computing Society"), R(" | "), I("Treasurer")], right: "Sep 2025 \u2013 Present" },
+    { bullet: "Managed a $4,000 budget and booked rooms and food for 12 events a year." },
+    { segs: [B("HackStony"), R(" | "), I("Second place, 36-hour hackathon")], right: "Oct 2025" },
+    { bullet: "Led a team of four that built a bus-arrival tracker with a Python API and a React map." },
     { head: "Technical Skills" },
     { segs: [B("Languages: "), R("Python, TypeScript, JavaScript, Java, SQL, Bash")] },
     { segs: [B("Frameworks: "), R("FastAPI, React, Node.js, Express")] },
