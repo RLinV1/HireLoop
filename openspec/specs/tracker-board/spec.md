@@ -45,22 +45,23 @@ or started job SHALL offer Remove.
 - **WHEN** the applicant opens `/applications?stage=saved`
 - **THEN** the In Progress jobs show
 
-### Requirement: Dragging a card moves it to another stage
-Dropping a card on Applied, Interviewing, Offer or Rejected SHALL save that
-stage. In Progress SHALL NOT take a drop. Every card SHALL also carry the
-stage menu, for touch and keyboard.
+### Requirement: A card moves to any stage at once
+Dropping a card on any other column, In Progress included, SHALL save that
+stage at once, with no confirmation, and keep the job's applied date, sent
+resume and events. Every card SHALL also carry the stage menu with every
+stage, for touch and keyboard. Each move SHALL offer Undo.
 
 #### Scenario: A drop on Interviewing
 - **WHEN** the applicant drags an applied card to Interviewing
 - **THEN** it moves there, the stage is saved and Undo is offered
 
-#### Scenario: A drop on In Progress
-- **WHEN** the applicant drags a card over In Progress
-- **THEN** the column says it can't be dropped there and nothing changes
+#### Scenario: A drop back on In Progress
+- **WHEN** the applicant drags an applied card to In Progress
+- **THEN** it moves there at once, with no question, and Undo is offered
 
-#### Scenario: A move with no way back
-- **WHEN** the applicant drags an in progress card to another stage
-- **THEN** the board asks first, and Cancel changes nothing
+#### Scenario: The stage menu
+- **WHEN** the applicant picks In Progress from an applied card's stage menu
+- **THEN** the card moves to In Progress and keeps its sent resume
 
 ### Requirement: A job with no description is not called closed
 
