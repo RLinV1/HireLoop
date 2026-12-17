@@ -311,7 +311,7 @@ The extension SHALL answer "work without sponsorship" as yes only when the appli
 
 ### Requirement: A question that only looks like a saved answer is left blank
 
-The extension SHALL leave a school, grade, degree, graduation or location box blank when its question asks something other than the saved fact, and SHALL NOT type into a search box.
+The extension SHALL leave a school, grade, degree, graduation, state or location box blank when its question asks something other than the saved fact, and SHALL NOT type into a search box. A school's major SHALL get the field of study, and a school's minor SHALL stay blank.
 
 #### Scenario: Graduate GPA
 
@@ -322,6 +322,16 @@ The extension SHALL leave a school, grade, degree, graduation or location box bl
 
 - **WHEN** a form asks for a preferred or desired location, or the office the applicant is applying to
 - **THEN** the extension does not fill the applicant's own city
+
+#### Scenario: State used as a verb
+
+- **WHEN** a form asks "please state the month and year of expiry", or "What is your hometown? (District/State)"
+- **THEN** the extension leaves the box blank and does not use the applicant's state
+
+#### Scenario: A school's major and minor
+
+- **WHEN** a form asks for "School Major:" and "School Minor:"
+- **THEN** the major gets the field of study, not the school's name, and the minor stays blank
 
 ### Requirement: A question turned round is left to the applicant
 

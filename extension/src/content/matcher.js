@@ -125,7 +125,7 @@
     { key: "location", any: /^where (do|are) you (currently |presently )?(live|living|located|based|resid(e|ing))\b/ },
     { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational|\bcity\b|\bprefer|\balternative\b/ },
     { key: "state", any: /\b(what|which) (u ?s |united states )?state\b.*\b(residence|reside|live|living|located|based)\b/, kinds: TEXTUAL },
-    { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city)\b/ },
+    { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city|hometown)\b|\b(please|you|to) state\b/ },
     {
       key: "location",
       strict: true,
@@ -171,14 +171,14 @@
     { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, kinds: TEXTUAL },
     // A long question naming the school ("Which university are you currently attending or did you last attend?", Lever, Palantir 2026-12-13).
     { key: "school", any: /\b(which|what) (university|college|school)\b.*\battend/, not: /\bmasters?\b|\bph ?d\b|\bhigh ?school\b/, kinds: ["select", "combobox", "listbox", "text"] },
-    { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\bhigh ?school\b|\bsecondary school\b|\bgraduate school\b|\bgpa\b|\bgrade point\b|\bdegree\b.*\bgraduat|\bcity\b|\bmasters?\b|\bph ?d\b|^(are|is|do|does|did|currently) /, kinds: TEXTUAL },
+    { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\b(major|minor)\b|\bhigh ?school\b|\bsecondary school\b|\bgraduate school\b|\bgpa\b|\bgrade point\b|\bdegree\b.*\bgraduat|\bcity\b|\bmasters?\b|\bph ?d\b|^(are|is|do|does|did|currently) /, kinds: TEXTUAL },
     { key: "is_student", any: /^(are you )?currently in (school|college|university) ?\??$|^are you (currently |presently )?(attending|enrolled in) (school|college|university) ?\??$|^are you (currently |presently )?(a |an )?((full time|active|registered|enrolled|college|university|current) )*student(?! (at|in|of) (?!an? (accredited )?(college|university)\b))\b|^are you (currently |presently )?(enrolled|attending)( as a student)? (in|at) (an? )?(accredited )?(college|university|degree program)\b/, not: /\b(ph ?d|doctora\w*|masters?|mba|graduate|law|major\w*|related|in (the )?(uk|canada)|during|at the time)\b/, kinds: CHOICE },
     { key: "degree_completed", any: /\b(degree|education)\b.*\b(completed|earned|attained|achieved|obtained)\b|\b(completed|earned|attained|achieved|obtained)\b.*\b(degree|level of education)\b/, not: /\bpursuing\b|\bin progress or\b.*\bhighest\b/, kinds: ["select", "radio", "combobox", "listbox", "buttons", "text"] },
     { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of |degree of )?education\b/, not: /^(?!.*\bhighest degree of education\b).*\bdegree of\b|\bother degree|\bgraduat|\bgrades?\b|\bclass\b|\b(award|conferred|awarded)\b|\b(completion|grad) (date|year)\b/ },
     { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study|program of study|degree program)\b|^program$/, not: /\bdegree\b.*\bgraduat|\bgpa\b|\bgrade point\b/ },
     { key: "gpa", any: /\bgpa\b|\bgrade point\b/, not: /^(?!.*\bundergrad).*\b(graduate|doctorate|doctoral|ph ?d|master'?s?)\b|\bhigh ?school\b|\b(major|minor)\b|\b(5|10|20|100)( 0)?( point)? scale\b/, kinds: TEXTUAL },
     // "Year of High School Graduation" (Lever, Palantir 2026-12-13) isn't the degree's.
-    { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b|\b(finish(ing)?|complet(e|ing))\b.*\b(studies|degree|university|college)\b/, not: /\bplans\b|^(school|university|college)\b.*\bdegree\b|^what school\b|\bhigh ?school\b|\bsecondary school\b|\bged\b|\bgpa\b|\binternship completion\b|\bgraduate (degree|program|student|school|level|stud|course)|^(are|is|do|does|did|will|have|has) /, kinds: DATE },
+    { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b|\b(finish(ing)?|complet(e|ing))\b.*\b(studies|degree|university|college)\b/, not: /\bplans\b|^(school|university|college)\b.*\bdegree\b|^what school\b|\bhigh ?school\b|\bsecondary school\b|\bged\b|\bgpa\b|\binternship completion\b|\bgraduate (visa|degree|program|student|school|level|stud|course)|^(are|is|do|does|did|will|have|has) /, kinds: DATE },
     {
       key: "earliest_start",
       any: /\b(start date|available (to )?start|earliest (start|available|availability)|when (can|could|are|would|will) you\b.*\b(start|begin|join)|how soon (can|could) you (start|begin|join)|availability date|available from|date available)\b/,
