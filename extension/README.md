@@ -163,7 +163,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    entry (company and title, school, address), fills only its empty boxes and
    adds a panel for each saved entry that has none. A panel that matches
    nothing is left alone and nothing is added; the panel asks you to check
-   for missing entries. On Workday, a Computer Science major is tried as
+   for missing entries. A required date that only says "Date", "Today's Date",
+   "Signature Date" or "Current Date" (the signing date on Self Identify)
+   gets today's date to check; a birth, start, available or graduation
+   date never does. On Workday, a Computer Science major is tried as
    "Computer and Information Science", then "Computer and Information
    Sciences", then "Computer Science" (exact names), then a close match;
    other majors by their exact name first. Workday's list options, which it
