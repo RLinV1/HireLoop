@@ -185,6 +185,7 @@ def job_to_listing(job, company: str) -> JobListing:
         title=job.title,
         company=company,
         apply_url=job.apply_url,
+        form_url=job.form_url,
         experience_level=_experience_level(facts),
         work_style=_work_style(job, facts),
         location=job.location,

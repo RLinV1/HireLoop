@@ -55,6 +55,7 @@ class Job_Post(BaseModel):
     # found no website, and for a company's own job.
     company_domain: Mapped[str | None] = mapped_column(Text)
     apply_url: Mapped[str | None] = mapped_column(Text, unique=True)
+    form_url: Mapped[str | None] = mapped_column(Text)
 
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -173,6 +174,7 @@ class Job_Post(BaseModel):
         
         # a search's fts @@ query (a70c641b2f99)
         Index("job_postings_fts_idx", "fts", postgresql_using="gin"),
+        Index("job_postings_form_url_idx", "form_url", postgresql_where=text("form_url IS NOT NULL")),
 
         # Best Match's nearest jobs (c48811c7e5af, KAN-915): each vector as a
         # halfvec, so the index is half the column's size. Declared here so
