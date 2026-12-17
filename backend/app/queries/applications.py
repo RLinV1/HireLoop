@@ -21,6 +21,7 @@ from app.models.jobs import Job_Post
 from app.models.sent_resume import Sent_Resume
 from app.queries.jobs.filters import LISTED, OPEN
 from app.services.added_logos import added_logo
+from app.services.autofill import named_form_links
 from app.services.postings import tracked_by
 
 # mark_applied's default: leave the application's sent resume as it is.
@@ -262,13 +263,18 @@ async def _greenhouse_job_where(db: AsyncSession, url: str, where) -> uuid.UUID 
 
 
 async def _job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
-    '''the posting in `where` whose apply link is the page at `url`, by listed_job_by_link's three rules'''
+    '''the posting in `where` whose apply link is the page at `url`, by listed_job_by_link's rules'''
     exact = await db.scalar(select(Job_Post.id).where(Job_Post.apply_url == url, where))
     if exact is not None:
         return exact
     greenhouse = await _greenhouse_job_where(db, url, where)
     if greenhouse is not None:
         return greenhouse
+    named = await db.scalar(
+        select(Job_Post.id).where(Job_Post.form_url.in_(named_form_links(url)), where).order_by(Job_Post.id).limit(1)
+    )
+    if named is not None:
+        return named
     # Many postings carry their id only in the query (36 Waymo jobs share careers.withwaymo.com/jobs): the bare
     # link names one of them only when it is the only one, else the wrong job would be saved, or marked applied.
     bare = (await db.scalars(
@@ -282,6 +288,7 @@ async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     the feed's job whose apply link is the page at `url` (the toolbar popup's
     Save to HireLoop, KAN-401; the panel's Track on HireLoop, KAN-424), the same
     link first, else the same Greenhouse job in any link form (KAN-526), else
+    the form the posting's own job list names (form_url), else
     the same page without its scheme, www., query, fragment or trailing slash, in any
     case (KAN-542), but only when exactly one listed job has it; None otherwise
     '''
@@ -295,7 +302,7 @@ _NOT_LISTED = and_(Job_Post.company_id.is_(None), not_(LISTED))
 async def job_with_link(db: AsyncSession, url: str) -> tuple[uuid.UUID, bool] | None:
     '''
     the scraped job no feed lists whose apply link is the page at `url`, by
-    listed_job_by_link's three rules: a job a student added from that form
+    listed_job_by_link's rules: a job a student added from that form
     (KAN-515), or one the feed import closed. With whether it is open (OPEN).
     None when there is none
     '''

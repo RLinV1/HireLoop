@@ -109,7 +109,10 @@ Steps:
 2. Its `Provider`: `listing_url` (the reader and the robots check both read it),
    `read`, and `apply_link`, or none of its boards ever reaches `boards.csv`.
    `providers/urls.py`'s `board_keys` matches `apply_link` on host and path
-   only. A pattern that reads the query (Jibe's `icims=1`, SuccessFactors'
+   only. A Jibe posting keeps its careers-site link as `apply_url` and the
+   iCIMS form its list names as `form_url` (https `icims.com`, never an
+   `internal-` site); the form never goes in `apply_url`, so no posting is
+   duplicated. A pattern that reads the query (Jibe's `icims=1`, SuccessFactors'
    `ats=successfactors`) joins `WHOLE_LINK`. Then, as needed:
    - the list leaves out the description or a fact: `job_url` and a
      `describe_<ats>`;

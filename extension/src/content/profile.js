@@ -15,6 +15,19 @@
     return entry.end_kind === "present";
   }
 
+  function studentNow(school) {
+    if (!school || !school.end_kind) return null;
+    if (school.end_kind === "month") return "no";
+    const end = month(school.end_month);
+    return school.end_kind === "expected" && end && end < new Date().toISOString().slice(0, 7) ? null : "yes";
+  }
+
+  function finishedDegree(entries) {
+    const done = entries.filter((e) => e.section === "education" && e.degree && e.end_kind === "month");
+    done.sort((a, b) => String(b.end_month || "").localeCompare(String(a.end_month || "")));
+    return done.length ? done[0].degree : null;
+  }
+
   /** The education entry a form asks about: one still under way, else the one that ended last. */
   function currentEducation(entries) {
     const schools = entries.filter((e) => e.section === "education");
@@ -64,6 +77,21 @@
     return { city: parts[0], state: parts[1], country };
   }
 
+  const CITIZEN_OR_RESIDENT = new Set(["us_citizen", "permanent_resident"]);
+
+  function statusSays(status, yes) {
+    return status ? (yes(status) ? "yes" : "no") : null;
+  }
+
+  function unsponsored(authorized, sponsorship) {
+    if (authorized === "no" || sponsorship === "yes") return "no";
+    return authorized === "yes" && sponsorship === "no" ? "yes" : null;
+  }
+
+  function fullAddress(line1, place, zip) {
+    return line1 && place.city && place.state && zip ? `${line1}, ${place.city}, ${place.state} ${zip}` : null;
+  }
+
   function compact(map) {
     const out = {};
     for (const [key, value] of Object.entries(map)) {
@@ -91,6 +119,7 @@
       full_name: fullName,
       email: p.contact_email || p.email,
       phone: p.phone_number,
+      phone_type: p.phone_number ? "Mobile" : null,
       linkedin_url: p.linkedin_url,
       github_url: p.github_url,
       portfolio_url: p.portfolio_url || p.other_url,
@@ -104,23 +133,38 @@
       located_in_us: place.country ? (place.country === "United States" ? "yes" : "no") : null,
       address_line1: a.address_line1,
       postal_code: a.postal_code,
+      full_address: fullAddress(a.address_line1, place, a.postal_code),
       current_company: current && current.organization,
       current_title: (current && current.title) || p.headline,
       school: school && (school.organization || school.title),
       degree: school && school.degree,
+      degree_completed: finishedDegree(entries),
+      is_student: studentNow(school),
       field_of_study: school && school.field_of_study,
       gpa: school && school.gpa != null ? String(school.gpa) : null,
       graduation: school && month(school.end_month),
       graduation_year: school && month(school.end_month) ? month(school.end_month).slice(0, 4) : null,
       graduation_month: school && month(school.end_month) ? month(school.end_month).slice(5, 7) : null,
+      school_start_year: school && month(school.start_month) ? month(school.start_month).slice(0, 4) : null,
+      school_start_month: school && month(school.start_month) ? month(school.start_month).slice(5, 7) : null,
+      job_start_year: current && month(current.start_month) ? month(current.start_month).slice(0, 4) : null,
+      job_start_month: current && month(current.start_month) ? month(current.start_month).slice(5, 7) : null,
       earliest_start: a.earliest_start,
+      earliest_start_year: a.earliest_start && a.earliest_start.slice(0, 4),
+      earliest_start_month: a.earliest_start && a.earliest_start.slice(5, 7),
+      earliest_start_day: a.earliest_start && a.earliest_start.slice(8, 10),
       today: todayLocal(),
       work_authorized_us: a.work_authorized_us,
       needs_sponsorship: a.needs_sponsorship,
+      us_work_unsponsored: unsponsored(a.work_authorized_us, a.needs_sponsorship),
       work_authorization_status: a.work_authorization_status,
+      us_citizen: statusSays(a.work_authorization_status, (s) => s === "us_citizen"),
+      us_citizen_or_resident: statusSays(a.work_authorization_status, (s) => CITIZEN_OR_RESIDENT.has(s)),
+      us_person: statusSays(a.work_authorization_status, (s) => CITIZEN_OR_RESIDENT.has(s) || s === "asylee_refugee"),
       citizenship_countries: a.citizenship_countries,
       security_clearance: a.security_clearance,
       willing_to_relocate: a.willing_to_relocate,
+      near_or_relocate: a.willing_to_relocate === "yes" ? "yes" : null,
       onsite_ok: a.onsite_ok,
       age_18_or_over: a.age_18_or_over,
       pronouns: a.pronouns,
@@ -142,6 +186,7 @@
   // only for yes/no ones.
   const YES_NO = new Set([
     "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "located_in_us",
+    "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "near_or_relocate", "is_student",
   ]);
   const CHOICE_KEYS = new Set([
     ...YES_NO, "work_authorization_status", "security_clearance", "pronouns", "transgender",
@@ -154,10 +199,12 @@
     preferred_name: "Preferred name", email: "Email", phone: "Phone", phone_country: "Phone country code",
     phone_type: "Phone type", linkedin_url: "LinkedIn", github_url: "GitHub", portfolio_url: "Website",
     other_url: "Other link", x_url: "X / Twitter", address_line1: "Street address", address_line2: "Address line 2",
-    city: "City", state: "State", postal_code: "Postal code", country: "Country", location: "Location",
-    current_company: "Current company", current_title: "Current title", school: "School", degree: "Degree",
-    field_of_study: "Field of study", gpa: "GPA", graduation: "Graduation", graduation_year: "Graduation year", graduation_month: "Graduation month", earliest_start: "Start date", today: "Today's date",
+    city: "City", state: "State", postal_code: "Postal code", full_address: "Address", country: "Country", location: "Location",
+    current_company: "Current company", current_title: "Current title", school: "School", degree: "Degree", degree_completed: "Completed degree", is_student: "Student now",
+    field_of_study: "Field of study", gpa: "GPA", graduation: "Graduation", graduation_year: "Graduation year", graduation_month: "Graduation month", school_start_year: "School start year", school_start_month: "School start month", job_start_year: "Job start year", job_start_month: "Job start month", earliest_start: "Start date", earliest_start_month: "Start month", earliest_start_day: "Start day", earliest_start_year: "Start year", today: "Today's date",
     work_authorized_us: "Work authorization", needs_sponsorship: "Sponsorship",
+    us_work_unsponsored: "Work without sponsorship", us_citizen: "U.S. citizen", us_citizen_or_resident: "U.S. citizen or permanent resident",
+    us_person: "U.S. person", near_or_relocate: "Relocation",
     work_authorization_status: "Citizenship / visa status", citizenship_countries: "Citizenship",
     security_clearance: "Security clearance", willing_to_relocate: "Relocation", located_in_us: "In the US", onsite_ok: "On-site work",
     age_18_or_over: "18 or older", pronouns: "Pronouns", transgender: "Transgender",

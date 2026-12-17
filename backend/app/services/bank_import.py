@@ -538,6 +538,8 @@ def _repeats(group: str, organization: str) -> bool:
 def _split_fields(draft: DraftEntry) -> None:
     """Each field back where it belongs, in place:
 
+    - an organization that only repeats the location is left out (a school
+      at "Raleigh, NC" filled that as the school's name on a form);
     - a place at the end of a role's organization, or of a school's or a
       role's title when no organization follows, goes to the location
       ("Academy for Ideation & Entrepreneurship, College Park, MD"); with a
@@ -557,6 +559,8 @@ def _split_fields(draft: DraftEntry) -> None:
     for field in ("title", "organization"):
         if value := getattr(draft, field):
             setattr(draft, field, _MARK_SPACE_RE.sub("", value))
+    if draft.organization and draft.location and _title_key(draft.organization) == _title_key(draft.location):
+        draft.organization = None
     if role and draft.organization:
         draft.organization, place = _place_off(draft.organization)
         draft.location = draft.location or place

@@ -44,6 +44,34 @@ so while the page has another file field for the resume.
 - **WHEN** a page has an unlabelled file field in a box reading "Autofill from resume. Upload your resume here to autofill key application fields." and a file field labelled "Resume"
 - **THEN** the first is not matched and nothing is attached to it, and the second gets the resume
 
+### Requirement: A hiring system's form that loads late is filled
+
+After a fill on a page, the extension SHALL watch that page for 60 seconds and fill an iframe of a hiring system that loads in that time, and one already there. It SHALL notice and fill only frames on a hiring system's host.
+
+#### Scenario: A careers page loads its form late
+
+- **WHEN** a company's careers page adds a Greenhouse application iframe ten seconds after the page opened
+- **THEN** the extension fills that frame
+
+#### Scenario: Another site's frame
+
+- **WHEN** an iframe from an ad host loads on the page
+- **THEN** the extension does not fill it
+
+#### Scenario: A frame already filled
+
+- **WHEN** a hiring system's frame already has the extension's scripts running
+- **THEN** the extension does not start them a second time
+
+### Requirement: A hiring system's frame waits for its fields to settle
+
+A frame on a hiring system's host SHALL wait for its page and its fields to settle before it scans, as the top page does.
+
+#### Scenario: A form still drawing
+
+- **WHEN** a hiring system's frame has just loaded and its fields are still being drawn
+- **THEN** the frame scans after they settle
+
 ### Requirement: The review panel lists only optional blank fields it can name
 
 The review panel SHALL leave out of "Optional fields left blank" any field that has no label, aria label, placeholder, name or known meaning.
@@ -234,6 +262,189 @@ When more than one option matches a saved answer and all of them have exactly th
 - **WHEN** the options are "LinkedIn Job Board" and "LinkedIn Social Media"
 - **THEN** neither is picked and the field is left for the applicant
 
+### Requirement: Another country's work rules are left to the applicant
+
+The extension SHALL NOT answer a work authorization, right to work or sponsorship question that names another country from the applicant's saved United States answers. It SHALL leave that question for the applicant.
+
+#### Scenario: Right to work in the UK
+
+- **WHEN** a form asks "Do you have the right to work in the UK without visa sponsorship?"
+- **THEN** the extension leaves it blank for the applicant
+
+#### Scenario: The United States
+
+- **WHEN** a form asks "Are you legally able to work in the United States?" and the applicant saved that they are
+- **THEN** the extension answers Yes
+
+### Requirement: A job outside the United States leaves work answers to the applicant
+
+When a job posting looks to be outside the United States, the extension SHALL leave work authorization and sponsorship questions to the applicant unless the question names the United States, and SHALL say why in the review.
+
+#### Scenario: A job in London
+
+- **WHEN** the page names London and shows no sign of the United States, and a field is labelled "Right to Work"
+- **THEN** the field is left for the applicant with the reason that the saved answer is about the United States
+
+#### Scenario: A page that names no country
+
+- **WHEN** a form, such as one embedded in a careers page, names neither the United States nor any other country
+- **THEN** the extension answers from the saved answer, as it did before
+
+#### Scenario: A question that names the United States
+
+- **WHEN** the same page has the field "Are you authorized to work in the United States?"
+- **THEN** the extension answers it from the saved answer
+
+### Requirement: Sponsorship wording keeps its meaning
+
+The extension SHALL answer "work without sponsorship" and "permanently authorized to work" as yes only when the applicant is authorized and needs no sponsorship, and "will you require sponsorship" or "will you in the future require authorization to work" as the applicant's sponsorship answer. It SHALL leave one box that asks both questions for the applicant.
+
+#### Scenario: Without sponsorship
+
+- **WHEN** a form asks "Can you legally work in the US without sponsorship?" and the applicant needs sponsorship
+- **THEN** the extension answers No
+
+#### Scenario: Two questions in one
+
+- **WHEN** a form asks "Are you authorized to work in the US? Will you require sponsorship?" in one box
+- **THEN** the extension leaves it for the applicant
+
+#### Scenario: Authorization needed in the future
+
+- **WHEN** a form asks "Will you in the future require authorization to legally work in the United States?"
+- **THEN** a US citizen gets No and a student who needs sponsorship gets Yes
+
+#### Scenario: Permanently authorized
+
+- **WHEN** a form asks "Are you permanently authorized to work for any employer in the United States?"
+- **THEN** a US citizen gets Yes and a student who needs sponsorship gets No
+
+#### Scenario: Need and do not need
+
+- **WHEN** a list offers "I do not need any sponsorship" and "I do need sponsorship"
+- **THEN** the extension picks the one the saved answer says, and leaves the list blank when the saved facts do not settle it
+
+### Requirement: A question that only looks like a saved answer is left blank
+
+The extension SHALL leave a school, grade, degree, graduation, state or location box blank when its question asks something other than the saved fact, and SHALL NOT type into a search box. A school's major SHALL get the field of study, and a school's minor SHALL stay blank.
+
+#### Scenario: Graduate GPA
+
+- **WHEN** a form asks for "GPA (Graduate)" or "GPA (Doctorate)"
+- **THEN** the extension leaves it blank and does not use the undergraduate GPA
+
+#### Scenario: A preferred location
+
+- **WHEN** a form asks for a preferred or desired location, or the office the applicant is applying to
+- **THEN** the extension does not fill the applicant's own city
+
+#### Scenario: State used as a verb
+
+- **WHEN** a form asks "please state the month and year of expiry", or "What is your hometown? (District/State)"
+- **THEN** the extension leaves the box blank and does not use the applicant's state
+
+#### Scenario: A school's major and minor
+
+- **WHEN** a form asks for "School Major:" and "School Minor:"
+- **THEN** the major gets the field of study, not the school's name, and the minor stays blank
+
+### Requirement: A reference's or emergency contact's block is left blank
+
+The extension SHALL leave the name, email, phone, employer and title boxes of a block about a reference or an emergency contact for the applicant. It SHALL find the block by its section heading, or by a Relationship box in it, and SHALL say the box is about someone else.
+
+#### Scenario: A reference block with no heading
+
+- **WHEN** a form has the applicant's own details, then two blocks of first name, last name, email, phone, employer, title and Relationship
+- **THEN** the applicant's details are filled once, and both blocks are left blank
+
+#### Scenario: A section of references
+
+- **WHEN** boxes sit under the heading "Professional References" or "Emergency Contact"
+- **THEN** the extension leaves them blank, but fills "First name" under "Personal information"
+
+#### Scenario: A phone after an emergency contact's name
+
+- **WHEN** a phone box follows a box for an emergency contact's name and the applicant's own phone was already asked
+- **THEN** that phone box is left blank
+
+#### Scenario: References on a step of their own
+- **WHEN** a step has no heading and only blocks of name, email, phone and Relationship
+- **THEN** every box is left for the applicant, the first block's too
+
+### Requirement: A repeated job or school question is filled once
+
+When a form repeats the same job or school question, the extension SHALL fill only the first with the saved job or school, and SHALL leave the later ones for the applicant.
+
+#### Scenario: Two school blocks
+
+- **WHEN** a form asks School and Degree twice, with an Employer Name after each
+- **THEN** the first school, degree and employer are filled and the second set is left for the applicant
+
+### Requirement: A degree's final grade is not whether the degree was earned
+
+The extension SHALL NOT answer a question about a degree's final grade or overall mark with the applicant's completed degree. It SHALL leave it as a written question.
+
+#### Scenario: A final grade in points
+
+- **WHEN** a form asks for the final grade, in points, of the applicant's bachelor's degree
+- **THEN** the extension treats it as a written question and fills no degree
+
+### Requirement: A question turned round is left to the applicant
+
+A yes or no question that says "not", "non", "unable" or "unwilling", or that asks about the details of a work permit, SHALL NOT get the saved yes or no answer, because the same word would then say the opposite.
+
+#### Scenario: A negated question
+
+- **WHEN** a form asks "Are you a non-US citizen?" or "Are you unable to work in the US without sponsorship?"
+- **THEN** the extension leaves it blank for the applicant
+
+#### Scenario: A negation beside the question
+
+- **WHEN** a form asks "Are you a US citizen? (Non-citizens will not be eligible to move forward.)"
+- **THEN** the extension answers from the saved status
+
+#### Scenario: A legal statement
+
+- **WHEN** the only choice offered is "Yes, I acknowledge"
+- **THEN** the extension leaves it for the applicant
+
+### Requirement: A finished degree and a degree under way are different facts
+
+The extension SHALL answer "highest degree earned" from the latest education entry that has an end month, "the degree you are pursuing" from the education entry under way, and "currently a student" from whether an entry is still under way.
+
+#### Scenario: A master's degree in progress
+
+- **WHEN** the applicant finished a bachelor's degree and is in a master's program, and a form asks for the highest degree earned
+- **THEN** the extension answers with the bachelor's degree
+
+### Requirement: More common wordings of a saved answer are understood
+
+The extension SHALL answer common wordings of the saved facts: a start date in month, day and year boxes named by the question above them, an hourly rate, a full address in one box, pronouns, the United States under each of its names, degree initials such as BS, and graduation terms such as "Spring 2027".
+
+#### Scenario: A start date in three boxes
+
+- **WHEN** a form asks "What is your earliest start date?" above month, day and year boxes
+- **THEN** each box gets its part of the saved start date
+
+#### Scenario: The United States by another name
+
+- **WHEN** a country list names the United States as "USA"
+- **THEN** the extension picks it
+
+### Requirement: A required preferred name gets the first name to check
+
+When a preferred name field is required and the applicant saved no preferred name, the extension SHALL fill the first name, or the full name when the question says full, and mark it for review. An optional preferred name SHALL stay blank.
+
+#### Scenario: Required preferred first name
+
+- **WHEN** a form has a required "Preferred First Name" box
+- **THEN** it gets the applicant's first name, marked for review
+
+#### Scenario: Optional nickname
+
+- **WHEN** a form has an optional "Nickname" box
+- **THEN** it stays blank
+
 ### Requirement: An education end date split in month and year is filled
 The extension SHALL fill an "End date month" list and an "End date year" list or box that sit under an Education heading from the applicant's graduation date, and SHALL leave the same fields under any other heading.
 
@@ -262,6 +473,30 @@ Once the applicant has pressed Fill on a Workday step, the extension SHALL NOT f
 
 - **WHEN** the applicant presses Fill on Self Identify and then presses Save and Continue
 - **THEN** the extension filled Self Identify once, marked its signature date to check, and touches no field of the next step until that step is drawn
+
+### Requirement: A Workday job opens on its application and waits for it
+
+Auto Apply SHALL open a Workday posting on its application, at `/apply/applyManually`, and SHALL report a Workday posting whose own page says it does not exist as closed. On a Workday application page the extension SHALL wait up to 30 seconds for Workday to draw the application itself before it reads the page. It SHALL NOT sign in or create an account.
+
+#### Scenario: A posting address
+
+- **WHEN** a queued job's address is a Workday posting, with a locale or a query
+- **THEN** its tab opens on the same address followed by `/apply/applyManually`, with the query kept
+
+#### Scenario: Already in the application
+
+- **WHEN** a queued job's address already ends in `/apply/applyManually`, or is another page of the application
+- **THEN** its tab opens on that address unchanged
+
+#### Scenario: A posting that does not exist
+
+- **WHEN** a Workday job's own page says "The page you are looking for doesn't exist"
+- **THEN** the job is reported closed, and a Workday page that is not a job's own address is not
+
+#### Scenario: The header is drawn first
+
+- **WHEN** a Workday application page has drawn its header and a Sign In button but not the application
+- **THEN** the extension waits, for up to 30 seconds, and reads the page once the application is drawn
 
 ### Requirement: The user's own API key drafts written answers
 When the user has saved their own API key, a press of Autofill with HireLoop
@@ -292,6 +527,35 @@ When the applicant presses Start on the web app's Auto Apply page, the extension
 - **WHEN** a queued job has no http or https address, or its page does not load
 - **THEN** the extension tells the server the job failed and fills the next one
 
+### Requirement: A queued job opens on the page that holds its form
+
+When the posting's site keeps its application form on a page of its own, Auto Apply SHALL open the queued job on that page: Lever `/apply`, Ashby `/application`, Rippling `/apply`, Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login` and TikTok `/resume/<id>/apply`. Any other address SHALL open as given.
+
+#### Scenario: A Lever posting
+
+- **WHEN** a queued job's address is a Lever posting such as `https://jobs.lever.co/acme/<id>`
+- **THEN** its tab opens on `https://jobs.lever.co/acme/<id>/apply`
+
+#### Scenario: An iCIMS posting with a query
+
+- **WHEN** a queued job's address is an iCIMS posting ending in `/job?mobile=false`
+- **THEN** its tab opens on the same page ending in `/login?mobile=false`
+
+#### Scenario: A TikTok posting
+
+- **WHEN** a queued job's address is `https://lifeattiktok.com/search/<id>`
+- **THEN** its tab opens on `https://lifeattiktok.com/resume/<id>/apply`, which asks the applicant to sign in to TikTok, and the extension does not sign in
+
+#### Scenario: The address already is the form
+
+- **WHEN** a queued job's address already ends in the form page, such as `/apply` on Lever or `/apply/email` on Oracle
+- **THEN** its tab opens on that address unchanged
+
+#### Scenario: Not a hiring system's posting
+
+- **WHEN** a queued job's address is a company page, a hiring system's list of jobs, or a host that only looks like a hiring system
+- **THEN** its tab opens on that address unchanged
+
 ### Requirement: The applicant's own submit finishes a queue job
 
 When the applicant submits a queue tab's form themselves and the page confirms it, the extension SHALL tell the server the job was submitted, once, and the server sends the Submitted email. A queue tab the applicant closes unsubmitted SHALL show as Tab Closed; one closed from the web app SHALL not.
@@ -300,6 +564,91 @@ When the applicant submits a queue tab's form themselves and the page confirms i
 
 - **WHEN** the applicant presses Submit in a queue tab and the page thanks them
 - **THEN** the server records the job as submitted once, and the extension sends no second notice
+
+### Requirement: A closed posting leaves the Auto Apply queue
+
+When a queue tab's page is its hiring system's own notice that the posting is closed (Lever, Ashby, Greenhouse, Workable, Oracle or iCIMS), the extension SHALL tell the server the job is closed, set the tab's badge to say so, and leave the tab out of the web app's list of tabs. An iCIMS job search with `notFound=1`, or a Greenhouse company board with `error=true`, SHALL count as that notice.
+
+#### Scenario: Lever says the posting is closed
+
+- **WHEN** a queue tab shows Lever's notice that the job posting might have closed
+- **THEN** the server is told the job is closed, the badge says the posting is closed, and the web app's list no longer shows that tab
+
+#### Scenario: The server does not take it
+
+- **WHEN** the server cannot be told that the posting is closed
+- **THEN** the tab shows needs you and stays in the list
+
+#### Scenario: Other wording on other sites
+
+- **WHEN** a page on a site that is not one of these hiring systems says a job is closed
+- **THEN** the extension does not report the job as closed
+
+#### Scenario: Sent to the job search
+
+- **WHEN** iCIMS sends a queue tab to its job search with `notFound=1`, or Greenhouse sends it to the company's board with `error=true`
+- **THEN** the job is reported closed, not needs you
+
+#### Scenario: A Greenhouse job page
+
+- **WHEN** a Greenhouse job page itself has `error=true` in its address
+- **THEN** the extension does not report the job as closed
+
+### Requirement: A state or submit the server did not take is not forgotten
+
+The extension SHALL send a queue tab's fill state again with its next report when the server did not take it, also when the server could not name the applicant. When the server does not take a submit, the tab SHALL keep its state and its badge SHALL tell the applicant to mark the job on the Auto Apply page.
+
+#### Scenario: A fill state fails once
+
+- **WHEN** the server refuses a tab's needs you state and the form is reported again
+- **THEN** the state is sent again once, and not again after the server takes it
+
+#### Scenario: A submit fails
+
+- **WHEN** the page confirms a submit and the server cannot be told
+- **THEN** the tab stays as it was and its badge says to mark it on the Auto Apply page
+
+### Requirement: A queue tab that cannot read the applicant's data needs you
+
+When the extension cannot read the applicant's saved data, a queue tab SHALL NOT stay on filling. The tab SHALL report needs you, with the reason shown in the side panel.
+
+#### Scenario: The saved data cannot be read
+
+- **WHEN** a queue tab's form is scanned and the saved data cannot be read
+- **THEN** the side panel says it could not read the data, and the tab reports needs you
+
+### Requirement: Nothing filled, or only an email box, is never Ready
+
+A queue tab SHALL NOT be Ready when its fill touched no field, when the only fields it filled were the page's own pickers (language, country, location, city, state), or when it filled only email and phone boxes. The first two count as a page with no form and the last as a sign-in step the applicant sends.
+
+#### Scenario: A page where nothing matched
+
+- **WHEN** a fill finds only fields it does not touch
+- **THEN** the page counts as having no form, and a tab still on filling shows needs you
+
+#### Scenario: Only an email box
+
+- **WHEN** a first step asks only for an email and the fill fills it
+- **THEN** the tab shows needs you
+
+#### Scenario: A language picker in the footer
+
+- **WHEN** a job description's only filled field is the language picker in its footer
+- **THEN** the page counts as having no form, and the tab shows needs you
+
+#### Scenario: Email and phone only
+
+- **WHEN** a first step asks only for an email and a phone and the fill fills both
+- **THEN** the tab shows needs you, and shows Ready once a field such as a first name is also filled
+
+### Requirement: An embedded form speaks before its page
+
+When a page has an embedded form and no fields of its own, the extension SHALL wait 45 seconds before it reports to the queue, so the embedded form's own report comes first.
+
+#### Scenario: A careers page around a form
+
+- **WHEN** a careers page has an embedded form and no fields of its own
+- **THEN** the page reports after 45 seconds, and the embedded form reports as soon as it is filled
 
 ### Requirement: Only the web app's own address can start Auto Apply
 
@@ -476,6 +825,62 @@ checkbox as one question with two choices.
 - **WHEN** a form asks a question with Yes and No buttons and a hidden checkbox
 - **THEN** the review shows one question, and a saved answer presses one button once
 
+### Requirement: A drop-down drawn as a plain box is a list
+
+The scan SHALL read an element with `role="combobox"` as a list to pick from when it is not an input, select or text box, is not editable and holds no input of its own, in the same way as a button with `aria-haspopup="listbox"`.
+
+#### Scenario: A plain box with a label
+
+- **WHEN** a page draws a Gender drop-down as a `div` with `role="combobox"` that shows "Select..."
+- **THEN** the scan reports a list named Gender that is not yet filled
+
+#### Scenario: A combobox that holds an input
+
+- **WHEN** a `role="combobox"` box holds a text input labelled City
+- **THEN** the scan reports a text field named City, not a list
+
+### Requirement: Checkboxes in one named group are one question
+
+The scan SHALL read a `fieldset` or `role="group"` that holds two or more checkboxes and no other control as one question named by the group, whatever name each box has. The question SHALL be required when any box or the group's label is.
+
+#### Scenario: Boxes with different names
+
+- **WHEN** a group "Employment Type Desired" holds two required checkboxes named 1 and 2
+- **THEN** the scan reports one required question with the options Full-Time and Part-time
+
+#### Scenario: A lone checkbox
+
+- **WHEN** a single checkbox "I agree to the terms" is on the page, outside any group
+- **THEN** the scan reports it as one checkbox, as before
+
+### Requirement: A list named only Select or Search takes the question above it
+
+When a list or box has no name but "Select", "Search", "Choose" or a name that only repeats its shown value ("Select One Required"), the scan SHALL name it by the question above it, and keep the old name only when no question is found. A set of checkboxes SHALL be named the same way.
+
+#### Scenario: A list called Select
+
+- **WHEN** a drawn list is labelled only "Select" and a question reads "I can start in June." above it
+- **THEN** the scan names the list "I can start in June."
+
+#### Scenario: A real search box
+
+- **WHEN** a text box is labelled "Search jobs"
+- **THEN** the scan keeps that name
+
+#### Scenario: Workday's Select One Required
+
+- **WHEN** a Workday question list is labelled "Select One Required" and sits under a legend
+- **THEN** the scan names the list by that legend, and a set of checkboxes in it as well
+
+### Requirement: Month, day and year boxes carry the question above them
+
+When three boxes labelled month, day and year sit together, the scan SHALL record the question above them on each box.
+
+#### Scenario: An earliest start date
+
+- **WHEN** a page asks "What is your earliest start date?" above month, day and year boxes
+- **THEN** each of the three boxes carries that question
+
 ### Requirement: The job title is never the company's name
 The extension SHALL NOT take the company's name, with or without a legal or
 business suffix, as the job title.
@@ -606,3 +1011,132 @@ A queue tab's state SHALL come from every frame that reported a form, and needs_
 
 - **WHEN** the applicant signs out while queue tabs are open
 - **THEN** the extension forgets those tabs and the Tab Closed list, takes their badges off, and fills none of them for the next person who signs in
+
+### Requirement: A queue tab speaks only for its own job posting
+
+A queue tab SHALL speak for its job only on that job's own pages: a site the queue let it fill and, on a hiring system whose address names the job posting, the same posting. On any other page the extension SHALL treat the tab as one outside the queue. The page at the time of the Submit press decides which job the submit finishes.
+
+#### Scenario: The tab moves to another job posting
+
+- **WHEN** the applicant moves a queue tab to another job posting on the same hiring system and fills a form there
+- **THEN** that page is not filled for the queue, its fill counts are not credited to the queued job, and the queued job's drafts and saved answers are not used
+
+#### Scenario: A submit on another job posting
+
+- **WHEN** the applicant presses Submit on another job posting in a queue tab and the page confirms it
+- **THEN** the queued job is not finished as submitted, and the application is tracked by its own link
+
+#### Scenario: A thank-you page on another site
+
+- **WHEN** the applicant presses Submit on the queued job's form and the confirmation loads on another site
+- **THEN** the queued job is finished as submitted
+
+#### Scenario: A different page of the same posting
+
+- **WHEN** a queue tab moves from the job's form to that posting's confirmation page, or the same posting under another address of its hiring system
+- **THEN** the tab still speaks for the queued job
+
+### Requirement: Sign-in guesses sent at once count against the brake
+
+The server SHALL count a password sign-in try against its per-email and per-address limits from the moment the try starts, so tries sent at the same time cannot all pass the limit. A try that signs in, or that never reaches the sign-in service, SHALL NOT count as a failure.
+
+#### Scenario: Six guesses at once
+
+- **WHEN** a caller sends six wrong-password sign-ins for one email at the same time, with a limit of two failures
+- **THEN** two reach the sign-in service and answer 401, and four answer 429 without reaching it
+
+#### Scenario: The sign-in service is down
+
+- **WHEN** a sign-in cannot reach the sign-in service and answers 502
+- **THEN** the try is not counted as a failure
+
+### Requirement: A signed-out applicant's data is never kept or served
+
+The extension SHALL refuse an answer to a request for the applicant's data that began before a sign-out. It SHALL NOT cache that answer or hand it to a page, and SHALL answer "Sign in from the HireLoop side panel first." instead.
+
+#### Scenario: Sign out while the profile is on its way
+
+- **WHEN** the applicant signs out after the extension asked the server for their data and before the server answered
+- **THEN** the late answer is refused with "Sign in from the HireLoop side panel first.", none of the profile reaches the page, and nothing is saved in the session cache
+
+#### Scenario: The next request after that sign-out
+
+- **WHEN** a page asks for the applicant's data after that sign-out and nobody has signed in
+- **THEN** the request is refused until someone signs in
+
+### Requirement: A Workday option is picked by its own text
+
+The extension SHALL drop the words "checked" and "not checked" that Workday adds to its list options, and SHALL click the option's own text, also when the list shows an option twice.
+
+#### Scenario: LinkedIn not checked
+
+- **WHEN** Workday's source list shows "LinkedIn not checked" twice and the saved answer is LinkedIn
+- **THEN** one LinkedIn option is picked
+
+### Requirement: A Workday date is left once, whole
+
+The extension SHALL type every part of a Workday date first and leave only the last box, once the page has kept the other parts.
+
+#### Scenario: A work start date
+
+- **WHEN** the extension fills a job's start month and year
+- **THEN** Workday shows no "Invalid Date" message
+
+### Requirement: A major is answered by its own name first
+
+The extension SHALL try a major's exact name, then "Computer and Information Science(s)" for Computer Science, then a close match.
+
+#### Scenario: Computer Science
+
+- **WHEN** a list has "Applied Computer Science" and "Computer and Information Sciences" and the saved major is Computer Science
+- **THEN** the extension picks "Computer and Information Sciences"
+
+### Requirement: Phone Device Type gets Mobile to check
+
+When a phone number is saved, the extension SHALL pick the mobile option of a Phone Device Type list and mark it to check.
+
+#### Scenario: A saved phone number
+
+- **WHEN** a form asks for Phone Device Type and a phone is saved
+- **THEN** Mobile is picked and the review asks the applicant to check it
+
+### Requirement: A resume counts once the page shows it
+
+A resume SHALL count as attached once the page shows its file name, for up to about 5 seconds. A file the page already shows SHALL NOT be uploaded again.
+
+#### Scenario: Workday empties its upload box
+
+- **WHEN** Workday takes the file and empties its upload box
+- **THEN** the resume counts as attached when its name appears, and the panel does not say the page refused it
+
+### Requirement: 18 or older is Yes unless another answer is saved
+
+When no answer is saved, the extension SHALL answer a question about being 18 or older with Yes and mark it to check. A saved No SHALL win.
+
+#### Scenario: Nothing saved
+
+- **WHEN** a form asks "Are you 18 years of age or older?" and no answer is saved
+- **THEN** Yes is picked and marked to check
+
+#### Scenario: A question that only holds the number 18
+
+- **WHEN** a form asks "Do you have 18+ months of experience?"
+- **THEN** it gets no age answer
+
+### Requirement: A header menu is not a field
+
+The extension SHALL NOT list a menu in the page's header or navigation as a form field, and SHALL NOT put a checkbox that is not required under Needs you.
+
+#### Scenario: Workday's Settings button
+
+- **WHEN** a Workday page has a Settings menu in its header
+- **THEN** it is not listed as a field
+
+### Requirement: Fill again leaves a chosen react-select value alone
+
+The extension SHALL treat a react-select list that already shows a chosen value as filled, so a second fill does not search again or mark a right answer as wrong.
+
+#### Scenario: A city chosen on Greenhouse
+
+- **WHEN** Fill again runs on a form whose Location (City) already shows the picked city
+- **THEN** the field is kept as it is

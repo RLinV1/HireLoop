@@ -189,3 +189,27 @@ test("languages as 'check all that apply' boxes: every saved language that is li
 test("'Are you currently located in the US?' gets the yes the location implies", () => {
   assert.equal(choose("located_in_us", "yes", opts("Select...", "Yes", "No")), 1);
 });
+
+test("a major takes its own name first, then the name Workday's list gives it", () => {
+  assert.equal(pick("field_of_study", "Computer Science", ["Computer Engineering", "Computer and Information Science"]), "Computer and Information Science");
+  assert.equal(pick("field_of_study", "Computer Science", ["Computer and Information Science", "Computer Science"]), "Computer Science");
+  assert.equal(pick("field_of_study", "Computer Science", ["Applied Computer Science", "Computer and Information Science"]), "Computer and Information Science");
+  assert.equal(pick("field_of_study", "Computer Science", ["Computer Engineering", "Information Science"]), null);
+});
+
+test("a phone type is the mobile option, never a work phone", () => {
+  assert.equal(pick("phone_type", "Mobile", ["Select One", "Fax", "Landline", "Mobile"]), "Mobile");
+  assert.equal(pick("phone_type", "Mobile", ["Home", "Cell Phone", "Work Cell"]), "Cell Phone");
+  assert.equal(pick("phone_type", "Mobile", ["Home", "Work"]), null);
+});
+
+test("sponsorship asked as 'need' and 'do not need' is answered from the saved answer", () => {
+  const labels = ["Select One", "I do not need any sponsorship", "I do need sponsorship"];
+  const answer = (key, value, facts) => { const i = choose(key, value, opts(...labels), facts); return i < 0 ? null : labels[i]; };
+  assert.equal(answer("us_work_unsponsored", "yes", { needs_sponsorship: "no" }), labels[1]);
+  assert.equal(answer("us_work_unsponsored", "no", { needs_sponsorship: "yes" }), labels[2]);
+  assert.equal(answer("us_work_unsponsored", "no", { needs_sponsorship: "no" }), null);
+  assert.equal(answer("needs_sponsorship", "no", {}), labels[1]);
+  assert.equal(answer("needs_sponsorship", "yes", {}), labels[2]);
+  assert.equal(answer("work_authorized_us", "yes", {}), null);
+});

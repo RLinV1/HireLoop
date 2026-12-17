@@ -1,14 +1,19 @@
-// The home page's demo video: a short, narrated walk through HireLoop on a
-// running stack. A fresh account signs up and onboarding reads a sample
-// resume, then the Jobs page, a real posting's ATS score, Tailor My Resume
-// and Write Cover Letter (on the stack's own model), then the extension
-// filling a practice application and a practice Create Account page. It
-// never presses Submit or Create Account, and fails a step if a page saw a
-// submit. It is a recording, not a test: it checks only what it must to
-// move on.
+// The home page's demo video: one job application from start to end, on a
+// running stack and real job postings. A fresh account uploads a sample
+// resume, tailors it to a posting (on the stack's own model) and presses Auto
+// Apply. The extension opens each real application in its own tab and fills
+// it, drafts a written question, and stops. The Tracker then shows the jobs
+// In Progress. The applicant is made up. Nothing reaches a job site: every
+// request that would send data there is blocked, the resume file too, and it
+// never presses Submit. It is a recording, not a test: it checks only what
+// it must to move on.
 //
 //   docker compose -f selfhost/docker-compose.yml up -d --wait
-//   CHROME_PATH=/path/to/chromium node test/browser/demo.mjs [out-dir]
+//   CHROME_PATH=/path/to/chromium DEMO_POSTINGS=<link>,<link> node test/browser/demo.mjs [out-dir]
+//
+// DEMO_POSTINGS: the apply links of one to five postings the stack lists. The
+// resume is tailored to the first, whose form is reviewed on screen; it needs
+// a written question. Ashby links are the only ones tried.
 //
 // Settings (environment): HIRELOOP_API, HIRELOOP_WEB, HIRELOOP_MAILPIT,
 // HIRELOOP_SUPABASE, HIRELOOP_ENV (selfhost/.env, for the anon key), and
@@ -25,7 +30,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { servePages, testCopy, fillAndReview } from "./harness.mjs";
+import { testCopy } from "./harness.mjs";
 import { Api, ANSWERS } from "./stack.mjs";
 import { screencast } from "./screencast.mjs";
 
@@ -36,10 +41,10 @@ const WEB = process.env.HIRELOOP_WEB || "http://localhost:3000";
 const MAILPIT = process.env.HIRELOOP_MAILPIT || "http://localhost:8025";
 const SUPABASE = process.env.HIRELOOP_SUPABASE || "http://localhost:54321";
 const ENV_FILE = process.env.HIRELOOP_ENV || path.join(repo, "selfhost/.env");
+const POSTINGS = (process.env.DEMO_POSTINGS || "").split(",").map((u) => u.trim()).filter(Boolean);
+if (!POSTINGS.length) throw new Error("DEMO_POSTINGS names no posting");
 const OUT = path.resolve(process.argv[2] || "demo-out");
-const RESUME = path.join(repo, "backend/data/reading_set_personas/08_new_grad.pdf");
-const PAGE_PORT = 18920;
-const PAGES = `http://127.0.0.1:${PAGE_PORT}`;
+const RESUME = path.join(repo, "backend/data/reading_set/12_latex_jakes.pdf");
 const SIZE = { width: 1440, height: 900 };
 // While the extension works, the page narrows and Chrome's side panel stands
 // beside it, as in a real window: both are recorded and put side by side.
@@ -47,28 +52,29 @@ const NARROW = { width: 1020, height: 900 };
 const PANEL = { width: SIZE.width - NARROW.width, height: SIZE.height };
 
 const USER = {
-  first: "Daniel",
-  last: "Okafor",
-  email: `daniel.okafor.${Date.now().toString(36)}@example.com`,
+  first: "Kevin",
+  last: "Tran",
+  email: `kevin.tran.${Date.now().toString(36)}@example.com`,
   password: "Demo-password-2027",
 };
 
 /** What the voice says, scene by scene. The caption on screen is the same
  *  line, so a muted video tells the same story. */
 const LINES = {
-  upload: "This is HireLoop, a job search app that runs on your own computer. Start by uploading your resume.",
-  read: "HireLoop reads it on your own machine and fills in your school, jobs, projects and skills. Fix anything, then save.",
+  upload: "This is HireLoop. It runs on your own computer. Start by uploading your resume.",
+  read: "HireLoop reads it on your machine and fills in your school, jobs, projects and skills.",
   jobs: "The Jobs page lists real postings from company job boards, scored against your resume.",
-  ats: "Open a posting and check your ATS score: how a hiring system's resume screen reads your resume for this job.",
-  tailor: "Tailor My Resume rewrites your bullets toward the posting, with a local model or your own Claude.",
-  tailored: "You get a tailored copy of your resume to review and edit before you use it.",
-  letter: "Write Cover Letter drafts a letter from your experience and the posting.",
-  letterDone: "It is saved with your documents, ready to edit.",
-  extension: "Now the Chrome extension. It signs in to your own HireLoop server, and nowhere else.",
-  fill: "On a job application, press Fill. It fills your details, your answers and your resume file.",
-  flags: "Anything it has no saved answer for is flagged for you, never made up.",
-  stop: "Then it stops. You check the form and press Submit yourself.",
-  account: "On a sign-up page, it fills your email and makes a strong password, saved in your Password Manager. Creating the account is still your click.",
+  tailor: "Pick a job and press Tailor My Resume. A model on your own computer fits your resume to the posting.",
+  tailored: "Check each change, then finish. Your tailored resume is saved.",
+  queue: "Now press Auto Apply. It uses the resume you just tailored.",
+  run: "The HireLoop Chrome extension opens each real application in its own tab and fills it.",
+  fill: "Here is the real form, with your details, your answers and your tailored resume filled in.",
+  ran: "Each job then says if it is ready, or what it still needs from you.",
+  draft: "This one asks a written question. Press Autofill with HireLoop AI, and your own model drafts an answer.",
+  drafted: "Edit it until it sounds like you.",
+  stop: "The extension stops here. You check the form and press Submit yourself.",
+  tracker: "Your Tracker updates on its own. Each job is In Progress, with your answers saved.",
+  applied: "When you submit, the job moves to Applied. Then follow it to interviews and an offer.",
   end: "HireLoop is free and open source. Your data stays on your computer.",
 };
 
@@ -91,8 +97,7 @@ if (process.env.DEMO_TTS_PYTHON && process.env.DEMO_TTS_MODELS) {
   console.log("# no DEMO_TTS_PYTHON / DEMO_TTS_MODELS: captions only, no voice");
 }
 
-const pages = await servePages({ port: PAGE_PORT });
-const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"]);
+const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*", "https://*/*"]);
 const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
   headless: true,
@@ -105,6 +110,54 @@ const context = await chromium.launchPersistentContext(path.join(work, "profile"
 let [worker] = context.serviceWorkers();
 if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
 const extensionId = new URL(worker.url()).host;
+
+// Nothing is sent to a job site: only reads pass, as in live.mjs.
+const blocked = [];
+function isGraphqlRead(req) {
+  if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
+  try {
+    const body = JSON.parse(req.postData() || "");
+    return [body].flat().every((op) => typeof op.query === "string" && /^\s*query\b/.test(op.query));
+  } catch {
+    return false;
+  }
+}
+await context.route("**/*", (route) => {
+  const req = route.request();
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
+  if (local || ["GET", "HEAD", "OPTIONS"].includes(req.method()) || isGraphqlRead(req)) return route.continue();
+  blocked.push(`${req.method()} ${req.url().slice(0, 120)}`);
+  return route.abort();
+});
+
+await context.addInitScript(() => {
+  if (window !== window.top || !location.protocol.startsWith("http")) return;
+  let pointer;
+  const svg = (name, attributes) => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, value);
+    return el;
+  };
+  const fixed = (el, z) => {
+    el.setAttribute("aria-hidden", "true");
+    el.style.cssText = `position:fixed;left:0;top:0;z-index:${z};pointer-events:none;`;
+    document.documentElement.appendChild(el);
+    return el;
+  };
+  addEventListener("mousemove", (e) => {
+    if (!pointer?.isConnected) {
+      pointer = fixed(svg("svg", { width: 34, height: 34, viewBox: "0 0 24 24" }), 2147483647);
+      pointer.style.filter = "drop-shadow(0 2px 3px rgba(0,0,0,.35))";
+      pointer.appendChild(svg("path", { d: "M3 2 L3 18.5 L7.4 14.6 L10.2 21 L13.3 19.6 L10.5 13.4 L16.5 13 Z", fill: "#111", stroke: "#fff", "stroke-width": 1.5, "stroke-linejoin": "round" }));
+    }
+    pointer.style.transform = `translate(${e.clientX - 4}px, ${e.clientY - 3}px)`;
+  }, true);
+  addEventListener("mousedown", (e) => {
+    const ring = fixed(document.createElement("div"), 2147483646);
+    ring.style.cssText += `left:${e.clientX - 28}px;top:${e.clientY - 28}px;width:56px;height:56px;border-radius:50%;border:4px solid #f97316;background:rgba(249,115,22,.25);box-sizing:border-box;`;
+    ring.animate([{ transform: "scale(.3)", opacity: 1 }, { transform: "scale(1.15)", opacity: 0 }], { duration: 650, easing: "ease-out" }).onfinish = () => ring.remove();
+  }, true);
+});
 
 // One tab carries the whole video (Playwright records each page apart).
 const page = context.pages()[0] || (await context.newPage());
@@ -130,17 +183,19 @@ async function offCamera(fn) {
   }
 }
 
+let view = page;
 let shot = 0;
 async function snap(name) {
   const file = path.join(OUT, `${String(++shot).padStart(2, "0")}-${name}.png`);
-  await page.screenshot({ path: file });
+  await view.screenshot({ path: file });
 }
 
 /** Shows line `key` as a caption and holds it while the voice says it. */
 const spoken = [];
 async function say(key, { extra = 400 } = {}) {
   const text = LINES[key];
-  await page.evaluate((t) => {
+  const on = view;
+  await on.evaluate((t) => {
     let bar = document.getElementById("hl-demo-caption");
     if (!bar) {
       bar = document.createElement("div");
@@ -155,14 +210,76 @@ async function say(key, { extra = 400 } = {}) {
   if (cutFrom === null) spoken.push({ key, at: now() });
   const words = text.split(/\s+/).length;
   const hold = voice[key] ? voice[key] * 1000 : words * 330;
-  await page.waitForTimeout(hold + extra);
-  await page.evaluate(() => document.getElementById("hl-demo-caption")?.remove()).catch(() => {});
+  await on.waitForTimeout(hold + extra);
+  await on.evaluate(() => document.getElementById("hl-demo-caption")?.remove()).catch(() => {});
+}
+
+/** A small label in the corner of `tab`, so the video says what is real. */
+async function note(tab, text, bottom = 16) {
+  await tab.evaluate(({ t, bottom }) => {
+    document.getElementById("hl-demo-note")?.remove();
+    const label = document.createElement("div");
+    label.id = "hl-demo-note";
+    label.textContent = t;
+    label.style.cssText = `position:fixed;left:16px;bottom:${bottom}px;z-index:2147483646;background:#fff7dd;border:1px solid #e9cf74;` +
+      "border-radius:8px;padding:5px 10px;font:13px/1.5 system-ui,sans-serif;color:#5b4a10;pointer-events:none";
+    document.documentElement.appendChild(label);
+  }, { t: text, bottom });
+}
+
+async function front(tab, size) {
+  await tab.bringToFront();
+  await tab.setViewportSize({ width: size.width - 1, height: size.height });
+  await tab.setViewportSize(size);
+  await tab.waitForTimeout(700);
+}
+
+const pointerAt = new Map();
+async function glide(tab, x, y) {
+  const from = pointerAt.get(tab) || { x: 1000, y: 560 };
+  const count = cutFrom === null ? 24 : 1;
+  for (let i = 1; i <= count; i++) {
+    const t = i / count;
+    const eased = t * t * (3 - 2 * t);
+    await tab.mouse.move(from.x + (x - from.x) * eased, from.y + (y - from.y) * eased);
+    if (count > 1) await tab.waitForTimeout(22);
+  }
+  pointerAt.set(tab, { x, y });
+}
+
+async function scrollDown(tab, distance) {
+  let done = 0;
+  for (let i = 1; i <= 30; i++) {
+    const t = i / 30;
+    const next = Math.round(distance * t * t * (3 - 2 * t));
+    if (next > done) await tab.mouse.wheel(0, next - done);
+    done = next;
+    await tab.waitForTimeout(20);
+  }
+}
+
+async function tapAt(tab, x, y) {
+  await glide(tab, x, y);
+  await tab.waitForTimeout(200);
+  await tab.mouse.down();
+  await tab.waitForTimeout(120);
+  await tab.mouse.up();
+  await tab.waitForTimeout(350);
+}
+
+async function tap(locator) {
+  await locator.waitFor({ state: "visible" });
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  await tapAt(locator.page(), box.x + box.width / 2, box.y + box.height / 2);
 }
 
 async function go(url, { settle = 1200 } = {}) {
   await page.goto(/^[a-z-]+:/.test(url) ? url : WEB + url);
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(settle);
+  const at = pointerAt.get(page);
+  if (at) await page.mouse.move(at.x, at.y);
 }
 
 /** Clicks the first enabled button whose text is one of `names`. */
@@ -170,7 +287,7 @@ async function press(...names) {
   for (const n of names) {
     const b = page.locator(`button:has-text("${n}"):enabled`).first();
     if (await b.count()) {
-      await b.click();
+      await (cutFrom === null ? tap(b) : b.click());
       return n;
     }
   }
@@ -187,8 +304,13 @@ async function step(name, fn) {
     steps.push(`not ok - ${name}`);
     console.log(`not ok - ${name}\n  ${String(err.stack || err).split("\n").slice(0, 6).join("\n  ")}`);
     await page.screenshot({ path: path.join(OUT, `error-${name.replace(/\W+/g, "-")}.png`) }).catch(() => {});
+    await context.close().catch(() => {});
+    process.exit(1);
   }
 }
+
+const api = new Api(API);
+let applicantId;
 
 // ---------- setup, off camera: sign up, confirm, sign in, the first questions ----------
 await step("sign up and sign in", () => offCamera(async () => {
@@ -221,6 +343,8 @@ await step("sign up and sign in", () => offCamera(async () => {
   await page.click("button[type=submit]:has-text('Sign In')");
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
   await page.waitForURL(/onboarding/, { timeout: 15000 });
+  await api.signIn(USER.email, USER.password);
+  applicantId = (await api.call("/auth/me")).data.id;
   await page.waitForTimeout(1000);
   await press("Search All Roles");
   await page.waitForTimeout(500);
@@ -229,7 +353,7 @@ await step("sign up and sign in", () => offCamera(async () => {
   await page.locator("text=Software Engineer").last().click();
   await press("Done");
   await press("Continue");
-  const picks = { "job-type": "Full-Time", level: "New Grad", where: "Hybrid", location: "Not Sure Yet", pay: "$100k+ a year" };
+  const picks = { "job-type": "Full-Time", level: "New Grad" };
   for (let i = 0; i < 6 && !/step=resume/.test(page.url()); i++) {
     await page.waitForTimeout(700);
     const at = new URL(page.url()).searchParams.get("step");
@@ -245,30 +369,32 @@ await step("sign up and sign in", () => offCamera(async () => {
 
 // ---------- 1. the resume ----------
 await step("upload and read the resume", async () => {
+  await glide(page, 1000, 560);
   await say("upload", { extra: 0 });
-  await page.setInputFiles("input[type=file]", RESUME);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), tap(page.locator("text=choose a file").first())]);
+  await chooser.setFiles({ name: "Kevin_Tran_Resume.pdf", mimeType: "application/pdf", buffer: fs.readFileSync(RESUME) });
   await page.waitForTimeout(800);
   await press("Read Resume");
-  await offCamera(() => page.waitForSelector("h1:has-text('Check what HireLoop found')", { timeout: 300000 }));
+  await offCamera(() => page.waitForSelector("h1:has-text('Check what HireLoop found')", { timeout: 900000 }));
   await page.waitForTimeout(500);
   await snap("resume-read");
-  await page.mouse.move(400, 500);
+  await glide(page, 400, 500);
   const scroll = (async () => {
     await page.waitForTimeout(1500);
     for (let i = 0; i < 4; i++) {
-      await page.mouse.wheel(0, 380);
-      await page.waitForTimeout(900);
+      await scrollDown(page, 380);
+      await page.waitForTimeout(300);
     }
   })();
   await say("read");
   await scroll;
+  await press("Save Resume");
 });
 
 // The rest of onboarding, and the answers the extension fills, off camera.
-const api = new Api(API);
 await step("finish onboarding", () => offCamera(async () => {
-  await press("Save Resume");
-  await page.waitForTimeout(2000);
+  await page.waitForURL((u) => !/step=resume/.test(u.href), { timeout: 300000 });
+  await page.waitForTimeout(1000);
   const picks = { authorization: "Yes", sponsorship: "No" };
   for (let i = 0; i < 10 && /onboarding/.test(page.url()); i++) {
     const at = new URL(page.url()).searchParams.get("step");
@@ -277,179 +403,213 @@ await step("finish onboarding", () => offCamera(async () => {
     await press("Continue", "Find Jobs", "Skip", "Not Sure Yet", "Decide Later", "Maybe Later");
     await page.waitForTimeout(1500);
   }
-  await api.signIn(USER.email, USER.password);
-  const id = (await api.call("/auth/me")).data.id;
-  await api.call(`/applicants/${id}/autofill-answers`, {
+  await api.call(`/applicants/${applicantId}/ai/local`, { method: "PUT", body: { enabled: true } });
+  await api.call(`/applicants/${applicantId}/autofill-answers`, {
     method: "PATCH",
-    body: { ...ANSWERS, gender: "male", hispanic_latino: "no", race: "black_african_american", pronouns: "he_him", languages: ["English"], address_line1: "14 Hillsborough St", postal_code: "27603" },
+    body: { ...ANSWERS, gender: "declined", hispanic_latino: "declined", race: "declined", pronouns: "declined", languages: ["English"] },
+  });
+  await api.call(`/applicants/${applicantId}/profile`, {
+    method: "PATCH",
+    body: { location: "Stony Brook, NY", linkedin_url: "https://www.linkedin.com/in/kevin-tran-demo" },
   });
 }));
 
-// ---------- 2. jobs, the ATS score ----------
+// ---------- 2. the Jobs page ----------
+const jobs = [];
 await step("jobs page", async () => {
-  await offCamera(() => go("/jobs", { settle: 2000 }));
-  await snap("jobs");
-  const scroll = (async () => {
-    await page.mouse.move(700, 500);
-    await page.waitForTimeout(1800);
-    await page.mouse.wheel(0, 500);
-  })();
-  await say("jobs");
-  await scroll;
-});
-
-let posting;
-await step("a posting and its ATS score", async () => {
   await offCamera(async () => {
-    // A software posting with a description that asks for this resume's
-    // languages, in the United States.
-    const list = [];
-    for (const q of ["software engineer intern", "software engineer", "software"]) {
-      const { data } = await api.call(`/jobs?q=${encodeURIComponent(q)}&limit=100`);
-      list.push(...(Array.isArray(data) ? data : data.items || data.jobs || data.results || []));
+    for (const url of POSTINGS) {
+      const { data } = await api.call("/jobs/listed-by-link", { method: "POST", body: { url } });
+      jobs.push((await api.call(`/jobs/${data.job_id}`)).data);
     }
-    let fallback;
-    for (const j of list) {
-      const full = (await api.call(`/jobs/${j.id}`)).data;
-      const text = full.description || "";
-      if (text.length < 800) continue;
-      fallback ||= full;
-      if (/\b(Java|Python)\b/.test(text) && /, (CA|NY|WA|TX|NC|MA|IL|CO|GA|VA)\b|United States|Remote/.test(full.location_label || full.location_raw || "")) {
-        posting = full;
-        break;
-      }
-    }
-    posting ||= fallback;
-    if (!posting) throw new Error("no software posting with a description yet");
-    await go(`/jobs/${posting.id}`, { settle: 1800 });
+    pointerAt.set(page, { x: 1340, y: 500 });
+    await go("/jobs", { settle: 2000 });
+    await scrollDown(page, 500);
+    await page.waitForTimeout(600);
   });
-  const act = (async () => {
-    await page.waitForTimeout(2200);
-    await press("Check ATS Score");
-    await page.waitForSelector("text=/Keyword Match/i", { timeout: 60000 });
-    await page.locator("text=/Keyword Match/i").first().scrollIntoViewIfNeeded();
-    await page.mouse.wheel(0, -160);
-  })();
-  await say("ats", { extra: 1200 });
-  await act;
-  await snap("ats-score");
+  if (await page.locator("text=No Jobs Match These Filters").count()) throw new Error("the Jobs page is empty");
+  await say("jobs");
+  await snap("jobs");
 });
 
-// ---------- 3. Tailor and a cover letter, on the stack's model ----------
+// ---------- the extension signs in, off camera ----------
+const popupUrl = `chrome-extension://${extensionId}/src/popup/popup.html`;
+const sidebar = await context.newPage();
+await sidebar.setViewportSize(PANEL);
+await step("extension: sign in", () => offCamera(async () => {
+  await sidebar.goto(popupUrl);
+  await sidebar.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+  await sidebar.fill("#api-url", API.replace("//127.0.0.1", "//localhost"));
+  await sidebar.click("#connect-form button[type=submit]");
+  await sidebar.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });
+  await sidebar.fill("#email", USER.email);
+  await sidebar.fill("#password", USER.password);
+  await sidebar.click("#sign-in-form button[type=submit]");
+  await sidebar.waitForSelector("#ready:not([hidden])", { timeout: 15000 });
+}));
+const sideRecording = await screencast(context, sidebar, path.join(work, "side-frames"), { t0: started, maxWidth: PANEL.width * 2 });
+await offCamera(() => front(page, SIZE));
+/** When the side panel is on screen: [from, to] in recording time. */
+const panelShown = [];
+
+// ---------- 3. Tailor, on the stack's model ----------
 await step("tailor the resume", async () => {
-  await offCamera(() => go(`/jobs/${posting.id}/tailor`, { settle: 1800 }));
+  await tap(page.locator(`a[href*="/jobs/${jobs[0].id}"]:not([aria-hidden])`).first());
+  await offCamera(async () => {
+    await page.waitForURL((u) => u.pathname === `/jobs/${jobs[0].id}`);
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.mouse.wheel(0, -3000);
+    await page.waitForTimeout(1800);
+  });
+  await note(page, "Real job postings. Made-up applicant.");
+  await snap("posting");
+  const open = (async () => {
+    await page.waitForTimeout(3200);
+    await tap(page.locator("text=Tailor My Resume").first());
+    await page.waitForURL(/\/tailor/, { waitUntil: "commit" });
+  })();
   await say("tailor", { extra: 0 });
+  await open;
+  await offCamera(() => page.waitForTimeout(2500));
+  await page.waitForTimeout(900);
   await press("Next");
   await offCamera(() => page.waitForSelector("text=/Keyword Match/", { timeout: 600000 }));
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1200);
   await press("Tailor Resume");
   await page.waitForTimeout(1200);
   await offCamera(async () => {
-    await page.waitForFunction(() => !/Tailoring /.test(document.body.innerText), null, { timeout: 900000 });
+    await page.waitForFunction(() => !/Tailoring /.test(document.body.innerText), null, { timeout: 1800000 });
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(4000);
   });
+  if (/Tailor couldn't|couldn't reach/i.test(await page.evaluate(() => document.body.innerText))) throw new Error("Tailor did not finish");
+  if (await page.locator("text=No suggestions left").count()) throw new Error("the model changed nothing");
   await snap("tailored");
-  await say("tailored");
+  await say("tailored", { extra: 0 });
+  await press("Finish");
+  await page.waitForTimeout(2200);
+  await snap("tailored-ready");
 });
 
-await step("cover letter", async () => {
-  await offCamera(() => go(`/jobs/${posting.id}`, { settle: 1500 }));
-  await say("letter", { extra: 0 });
-  await press("Write Cover Letter");
-  await offCamera(() => page.waitForSelector("text=/Your cover letter is ready|couldn't|Couldn't|failed/", { timeout: 900000 }));
-  await page.waitForTimeout(500);
-  await page.locator("button:has-text('View')").first().click();
+// ---------- 4. Auto Apply ----------
+/** Job tabs laid over the page while they are in front: {raw, from, to, width}. */
+const layers = [];
+const recordings = [];
+let formTab;
+await step("auto apply: the extension fills the real forms", async () => {
   await offCamera(async () => {
-    await page.waitForURL(/cover-letters/, { timeout: 30000, waitUntil: "commit" });
-    await page.waitForLoadState("networkidle").catch(() => {});
-    await page.waitForTimeout(2500);
+    for (const job of jobs.slice(1)) await api.call(`/applicants/${applicantId}/applications`, { method: "POST", body: { job_id: job.id } });
   });
-  await snap("cover-letter");
-  await say("letterDone", { extra: 1200 });
+  const first = new URL(POSTINGS[0]).pathname;
+  const opened = new Promise((resolve) => {
+    context.on("page", (tab) => {
+      tab.waitForURL((u) => u.pathname === first, { waitUntil: "commit", timeout: 60000 }).then(() => resolve(tab), () => {});
+    });
+  });
+  await say("queue", { extra: 0 });
+  await tap(page.getByRole("dialog").locator("button:has-text('Auto Apply')").first());
+  await page.waitForTimeout(1500);
+  await snap("auto-apply-pressed");
+  await tap(page.getByRole("dialog").getByRole("button", { name: "Close" }));
+  await tap(page.locator("nav a:has-text('Auto Apply'):visible").first());
+  await offCamera(async () => {
+    await page.waitForURL(/\/auto-apply/);
+    await page.waitForTimeout(500);
+    await note(page, "Real job postings. Made-up applicant.");
+  });
+  await snap("auto-apply-filling");
+  await say("run", { extra: 400 });
+  const statuses = page.getByRole("button", { name: /^(Ready to Submit|Needs Your Input|\d+ Questions? to Write)$/ });
+  await offCamera(async () => {
+    for (let i = 0; i < 90 && (await statuses.count()) < jobs.length; i++) await page.waitForTimeout(1000);
+  });
+  if ((await statuses.count()) < jobs.length) throw new Error("not every queue tab was filled");
+  formTab = await opened;
+  await page.waitForTimeout(600);
+  await snap("auto-apply-filled");
+  await say("ran", { extra: 900 });
 });
 
-// ---------- 4. the extension ----------
-const popupUrl = `chrome-extension://${extensionId}/src/popup/popup.html`;
-await step("extension: sign in", async () => {
+// ---------- 5. the real form, beside the side panel ----------
+await step("the real form", async () => {
+  const row = page.locator("li, tr").filter({ hasText: jobs[0].title }).getByRole("button", { name: /Ready to Submit|Needs Your Input|to Write/ });
+  await tap(row.first());
   await offCamera(async () => {
-    await go(popupUrl, { settle: 300 });
-    await page.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
-    // Side panel setup: shown at twice the size so the video can read it.
-    await page.addStyleTag({ content: "html{zoom:2} body{margin:30px auto!important}" });
-    await page.fill("#api-url", API);
-    await page.click("#connect-form button[type=submit]");
-    await page.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });
-    await page.fill("#email", USER.email);
+    await page.setViewportSize(NARROW);
+    await front(formTab, NARROW);
+    recordings.push({ raw: path.join(OUT, "hireloop-demo-tab.mp4"), take: await screencast(context, formTab, path.join(work, "tab-frames"), { t0: started, maxWidth: NARROW.width * 2 }) });
+    await note(formTab, "Real job posting. Made-up applicant. Nothing is sent.", 112);
+    await formTab.evaluate(() => scrollTo(0, 0));
+    const toast = formTab.locator("div:has(> p:text('failed to upload')) > button");
+    for (let i = 0; i < 5 && (await toast.count()); i++) {
+      await toast.first().dispatchEvent("click");
+      await formTab.waitForTimeout(700);
+    }
+    if (await toast.count()) throw new Error("the site's upload message stays open");
+    await sidebar.waitForSelector(".review:not([hidden])", { timeout: 15000 });
+    await formTab.waitForTimeout(800);
+    panelShown.push([now(), null]);
+    layers.push({ raw: recordings[0].raw, from: now(), to: null });
   });
-  const act = (async () => {
-    await page.type("#password", USER.password, { delay: 30 });
-    await page.click("#sign-in-form button[type=submit]");
-    await page.waitForSelector("#ready:not([hidden])", { timeout: 15000 });
-  })();
-  await say("extension");
-  await act;
-  await snap("extension-popup");
-});
-
-/** Presses Fill for the demo tab, as the shortcut does, and waits for the panel. */
-const sidebar = await context.newPage();
-await sidebar.setViewportSize(PANEL);
-await sidebar.goto(popupUrl);
-const sideRecording = await screencast(context, sidebar, path.join(work, "side-frames"), { t0: started, maxWidth: PANEL.width * 2 });
-await page.bringToFront();
-/** When the side panel is on screen: [from, to] in recording time. */
-const panelShown = [];
-async function showPanel(on) {
-  await page.setViewportSize(on ? NARROW : SIZE);
-  if (on) panelShown.push([now(), null]);
-  else if (panelShown.length) panelShown[panelShown.length - 1][1] = now();
-}
-async function fillPage() {
-  const tab = await worker.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, page.url());
-  await fillAndReview(worker, sidebar, tab);
-}
-
-await step("extension: fill an application", async () => {
-  await offCamera(async () => {
-    await showPanel(true);
-    await go(`${PAGES}/demo-application.html`, { settle: 600 });
-  });
-  const act = (async () => {
-    await page.waitForTimeout(2600);
-    await fillPage();
-  })();
-  await say("fill", { extra: 600 });
-  await act;
-  await snap("application-filled");
-  const scroll = (async () => {
-    await page.mouse.move(500, 500);
+  view = formTab;
+  const question = formTab.locator("textarea:visible").last();
+  const down = (async () => {
+    await glide(formTab, 560, 450);
+    await formTab.waitForTimeout(1600);
     for (let i = 0; i < 4; i++) {
-      await page.mouse.wheel(0, 450);
-      await page.waitForTimeout(900);
+      await scrollDown(formTab, 260);
+      await formTab.waitForTimeout(300);
     }
   })();
-  await say("flags");
-  await scroll;
-  await snap("application-bottom");
-  if ((await page.evaluate(() => window.__submitted || false)) || pages.posts.length) throw new Error("the form was submitted");
-  await say("stop", { extra: 800 });
+  await say("fill", { extra: 900 });
+  await down;
+  await snap("real-form-filled");
+  await question.evaluate((box) => box.scrollIntoView({ behavior: "smooth", block: "center" }));
+  await formTab.waitForTimeout(900);
+  const box = await question.boundingBox();
+  await say("draft", { extra: 0 });
+  await glide(formTab, box.x + box.width - 40, box.y + 19);
+  await snap("question-button");
+  await tapAt(formTab, box.x + box.width - 40, box.y + 19);
+  await formTab.waitForTimeout(1200);
+  await offCamera(async () => {
+    const until = Date.now() + 900000;
+    while (!(await question.inputValue()) && Date.now() < until) await formTab.waitForTimeout(1000);
+  });
+  if (!(await question.inputValue())) throw new Error("no answer was drafted");
+  await formTab.waitForTimeout(400);
+  await snap("question-drafted");
+  await say("drafted", { extra: 1800 });
+  await scrollDown(formTab, 700);
+  await formTab.waitForTimeout(500);
+  await say("stop", { extra: 900 });
+  await snap("real-form-end");
+  await sidebar.screenshot({ path: path.join(OUT, "panel.png") });
+  await offCamera(async () => {
+    await formTab.waitForTimeout(4500);
+    layers[layers.length - 1].to = panelShown[panelShown.length - 1][1] = now();
+    view = page;
+    await front(page, SIZE);
+  });
 });
 
-await step("extension: create account", async () => {
-  await offCamera(() => go(`${PAGES}/demo-create-account.html`, { settle: 600 }));
-  const act = (async () => {
-    await page.waitForTimeout(1500);
-    await fillPage();
-  })();
-  await say("account", { extra: 800 });
-  await act;
-  await snap("create-account");
-  if (pages.posts.length) throw new Error("the form was submitted");
+// ---------- 6. the Tracker ----------
+await step("the tracker", async () => {
+  await page.waitForTimeout(500);
+  await tap(page.locator("nav a:has-text('Tracker'):visible").first());
+  await offCamera(async () => {
+    await go("/applications?view=board", { settle: 2000 });
+    await page.locator(`text=${jobs[0].title}`).first().waitFor({ timeout: 15000 });
+    await note(page, "Real job postings. Made-up applicant.");
+  });
+  await snap("tracker");
+  await say("tracker", { extra: 900 });
+  await glide(page, 520, 300);
+  await say("applied", { extra: 900 });
 });
-await offCamera(() => showPanel(false));
 
 await step("end card", async () => {
+  pointerAt.set(page, { x: 1390, y: 760 });
   await offCamera(() => go("/", { settle: 1500 }));
   await say("end", { extra: 1200 });
   await snap("end");
@@ -457,18 +617,20 @@ await step("end card", async () => {
 
 // ---------- the files ----------
 // The timeline first: a failed encode can then be redone by hand.
-fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken, panelShown }, null, 2));
+fs.writeFileSync(path.join(OUT, "timeline.json"), JSON.stringify({ cuts, spoken, panelShown, layers }, null, 2));
 const pageRaw = await recording.stop(path.join(OUT, "hireloop-demo-page.mp4"));
+for (const { raw, take } of recordings) await take.stop(raw, { width: overWidth(NARROW.width), height: 1200 });
 const sideRaw = await sideRecording.stop(path.join(OUT, "hireloop-demo-panel.mp4"), {
-  width: Math.round((1920 * PANEL.width) / SIZE.width),
+  width: overWidth(PANEL.width),
   height: 1200,
 });
 const recorded = pageRaw && withPanel(pageRaw, sideRaw, path.join(OUT, "hireloop-demo-raw.mp4"));
 await context.close();
-pages.close();
 if (recorded) {
   makeMp4(recorded, path.join(OUT, "hireloop-demo.mp4"));
 }
+console.log(`# blocked requests to job sites: ${blocked.length}`);
+for (const b of new Set(blocked)) console.log(`  ${b}`);
 console.log(`\n${steps.filter((l) => l.startsWith("ok")).length} of ${steps.length} steps ran`);
 console.log(`# demo account: ${USER.email} / ${USER.password}`);
 fs.rmSync(work, { recursive: true, force: true });
@@ -476,16 +638,24 @@ process.exit(steps.some((l) => l.startsWith("not ok")) ? 1 : 0);
 
 /**
  * The page's recording with the side panel's laid over its right edge while
- * the panel is shown (`panelShown`), as Chrome draws it beside the page.
+ * the panel is shown (`panelShown`), as Chrome draws it beside the page, and
+ * an Auto Apply tab's (`layers`) over the rest while that tab is in front.
  */
 function withPanel(pageRaw, sideRaw, out) {
-  if (!sideRaw || !panelShown.length) return pageRaw;
-  const x = Math.round((1920 * NARROW.width) / SIZE.width);
-  const on = panelShown.map(([a, b]) => `between(t,${a / 1000},${(b ?? 1e9) / 1000})`).join("+");
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", pageRaw, "-i", sideRaw, "-filter_complex",
-    `[1:v]drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill[s];[0:v][s]overlay=x=${x}:y=0:enable='${on}':eof_action=pass,format=yuv420p[v]`,
-    "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
+  const span = ([a, b]) => `between(t,${a / 1000},${(b ?? 1e9) / 1000})`;
+  const over = layers.map((l) => ({ raw: l.raw, x: 0, on: span([l.from, l.to]) }));
+  if (sideRaw && panelShown.length) over.push({ raw: sideRaw, x: overWidth(NARROW.width), on: panelShown.map(span).join("+"), edge: true });
+  if (!over.length) return pageRaw;
+  const graph = over.map(({ x, on, edge }, i) =>
+    `[${i + 1}:v]${edge ? "drawbox=x=0:y=0:w=2:h=ih:color=0xd9d9e3:t=fill" : "null"}[s${i}];` +
+    `[${i ? `v${i - 1}` : "0:v"}][s${i}]overlay=x=${x}:y=0:enable='${on}':eof_action=pass[v${i}]`).join(";");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", pageRaw, ...over.flatMap((o) => ["-i", o.raw]), "-filter_complex",
+    `${graph};[v${over.length - 1}]format=yuv420p[v]`, "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
   return out;
+}
+
+function overWidth(css) {
+  return Math.round((1920 * css) / SIZE.width);
 }
 
 /**
@@ -524,24 +694,27 @@ function makeMp4(raw, mp4) {
     return out;
   };
   const dir = fs.mkdtempSync(path.join(OUT, ".parts-"));
-  const list = keep.map(([a, b], i) => {
+  const parts = keep.map(([a, b], i) => {
     const part = path.join(dir, `${i}.mp4`);
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(a / 1000), ...(b === null ? [] : ["-to", String(b / 1000)]),
       "-i", raw, "-an", "-vf", "scale=1920:-2:flags=lanczos,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-tune", "stillimage", part]);
-    return `file '${part}'`;
+    return part;
   });
-  fs.writeFileSync(path.join(dir, "list.txt"), list.join("\n"));
   const silent = path.join(dir, "silent.mp4");
+  fs.writeFileSync(path.join(dir, "list.txt"), parts.map((part) => `file '${part}'`).join("\n"));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", path.join(dir, "list.txt"), "-c", "copy", silent]);
   const clips = spoken.filter((s) => voice[s.key]);
   if (!clips.length) {
     fs.renameSync(silent, mp4);
   } else {
     const inputs = clips.flatMap((s) => ["-i", path.join(voiceDir, `${s.key}.wav`)]);
-    const delays = clips.map((s, i) => `[${i + 1}:a]adelay=${Math.round(place(s.at))}:all=1[a${i}]`);
-    const graph = `${delays.join(";")};${clips.map((_, i) => `[a${i}]`).join("")}amix=inputs=${clips.length}:normalize=0,apad[aout]`;
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", silent, ...inputs, "-filter_complex", graph,
-      "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", mp4]);
+    const delays = clips.map((s, i) => `[${i}:a]adelay=${Math.round(place(s.at))}:all=1[a${i}]`);
+    const length = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", silent]).toString().trim();
+    const graph = `${delays.join(";")};${clips.map((_, i) => `[a${i}]`).join("")}amix=inputs=${clips.length}:normalize=0,apad=whole_dur=${length}[aout]`;
+    const mix = path.join(dir, "voice.wav");
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", graph, "-map", "[aout]", "-t", length, mix], { timeout: 120000 });
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", silent, "-i", mix, "-map", "0:v", "-map", "1:a",
+      "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "96k", "-movflags", "+faststart", mp4], { timeout: 120000 });
   }
   fs.rmSync(dir, { recursive: true, force: true });
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", "4", "-i", mp4, "-frames:v", "1", "-q:v", "4",

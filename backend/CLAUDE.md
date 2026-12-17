@@ -299,7 +299,10 @@ what the account may do. It never hashes a password or signs a token. Read
   `.reset()` for tests. In use: `/autofill/session` (5 failures per email per
   15 minutes, 30 per client address) and `PUT /applicants/{id}/gmail/app-password`
   (5 Gmail refusals per applicant per 10 minutes; each try logs in to Gmail
-  from the server's address). Count only real failures, never a 503. The state
+  from the server's address). Count only real failures, never a 503. Call
+  `.check()` then `.begin()` with no `await` between, and `.forgive()` the try
+  when it was not refused (it worked, or never reached the other side): a
+  `.failed()` after the `await` lets tries sent at once all pass. The state
   is **per process** and resets on restart: fine for the single-API
   self-hosted stack, wrong if the API ever runs as several workers. Keep the
   per-address cap wide: callers behind one NAT share an address, and so does
@@ -406,6 +409,10 @@ catalog of boards is `../scraper/boards.csv`.
   imports none of the scraper's code. `feed.json` must validate against
   `app/schemas/jobs.py`; refresh the snapshot in the same change as any
   schema change.
+- **`job_postings.form_url` is the form a feed row names** (iCIMS behind a
+  company's careers site), nullable, never a match key. `FORM_URL` in
+  `queries/jobs/filters.py` uses it only when its host is a supported hiring
+  system, and `posting_for_page` matches a page on it to its posting.
 - **Description and salary columns are non-null.** Clearing one aborts the
   whole batch; keep the stored value when a page has none.
 - Design: `../docs/job-pipeline.md`, `../scraper/CLAUDE.md`.

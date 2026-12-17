@@ -178,7 +178,10 @@ async function storeSession(s) {
   if (s.email) await local.set({ email: s.email });
 }
 
+let sessionsEnded = 0;
+
 async function clearSession() {
+  sessionsEnded += 1;
   // Auto Apply's queue tabs were the signed-out person's: their marks come
   // off, and the next person's queue starts empty.
   const { queueTabs = {} } = await session.get("queueTabs");
@@ -268,7 +271,9 @@ async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
   const key = q.toString();
   const cached = await session.get(["bundle", "bundleAt", "bundleKey"]);
   if (!fresh && cached.bundle && cached.bundleKey === key && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
+  const asked = sessionsEnded;
   const data = await api(key ? `/autofill/me?${key}` : "/autofill/me");
+  if (asked !== sessionsEnded) throw new ApiError("Sign in from the HireLoop side panel first.", 401);
   await session.set({ bundle: data, bundleAt: Date.now(), bundleKey: key });
   return data;
 }
@@ -386,6 +391,16 @@ async function inject(tabId) {
   }
 }
 
+async function injectLateFrames(tabId) {
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: () => ({ url: location.href, ready: Boolean(globalThis.__jfh && globalThis.__jfh.fill) }),
+  });
+  const frameIds = frames.filter((f) => f.frameId && f.result && !f.result.ready && isHiringHost(new URL(f.result.url).hostname)).map((f) => f.frameId);
+  if (frameIds.length) await chrome.scripting.executeScript({ target: { tabId, frameIds }, files: CONTENT_FILES });
+  return frameIds.length;
+}
+
 async function status() {
   const { apiUrl, webUrl, refreshToken, email } = await settings();
   return {
@@ -482,7 +497,7 @@ const markTracked = (url) => markLink("trackedLinks", url, PENDING_MS);
 const unmarkTracked = (url) => unmarkLink("trackedLinks", url);
 
 async function startForm(tabId, job) {
-  if (!(await autoTrackOn()) || (await queue.isQueueTab(tabId))) return false;
+  if (!(await autoTrackOn()) || (await queue.isQueueTab(tabId, job.page))) return false;
   const { trackedLinks = {} } = await session.get("trackedLinks");
   if (trackedLinks[job.url]) return false;
   if (!(await markLink("startedLinks", job.url, STARTED_MS))) return false;
@@ -510,8 +525,8 @@ function rememberJob(url, jobId) {
   });
 }
 
-async function openJobId(tabId, url) {
-  const queued = await queue.openJob(tabId);
+async function openJobId(tabId, { url, page }) {
+  const queued = await queue.openJob(tabId, page);
   if (queued) return queued;
   const { startedJobs = {} } = await session.get("startedJobs");
   return startedJobs[url] || null;
@@ -529,7 +544,7 @@ async function draftOf(applicant, jobId) {
 
 async function draftFor(tabId, job) {
   if (!(await autoTrackOn())) return [];
-  const jobId = await openJobId(tabId, job.url);
+  const jobId = await openJobId(tabId, job);
   if (!jobId) return [];
   try {
     return await draftOf(await applicantId(), jobId);
@@ -543,7 +558,7 @@ function saveDraft(tabId, job, reported, emptied) {
     if (!(await autoTrackOn())) return false;
     const { trackedLinks = {} } = await session.get("trackedLinks");
     if (trackedLinks[job.url]) return false;
-    const jobId = await openJobId(tabId, job.url);
+    const jobId = await openJobId(tabId, job);
     if (!jobId) return false;
     const { drafts = {} } = await session.get("drafts");
     let mine = drafts[tabId];
@@ -621,7 +636,7 @@ async function notePending(tabId, job, reported, attached, attempt = null) {
 function submittedJob(message, sender) {
   if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
   const job = message.job || {};
-  return __jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || "");
+  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || ""), page: sender.tab.url || sender.url || "" };
 }
 
 /** Adds the job to the tracker and marks it applied; the server keeps one per link. Answers the job's id. */
@@ -671,8 +686,8 @@ function badge(tabId, text, title) {
 async function confirmSubmit(tabId, fallback) {
   // A queue tab: the server's own application finishes as submitted, which
   // also sends the applicant's Gmail notice (POST .../finish).
-  if (tabId != null && (await queue.isQueueTab(tabId))) {
-    const noted = (await pendingSubmits())[tabId] || {};
+  const noted = (tabId != null && (await pendingSubmits())[tabId]) || {};
+  if (tabId != null && (await queue.isQueueTab(tabId, (noted.job || fallback || {}).page))) {
     const kept = noted.answers;
     await setPending(tabId, null);
     await dropDraft(tabId);
@@ -891,7 +906,7 @@ async function fromWebApp(message, sender) {
 function countsOf(message) {
   const c = (message && message.counts) || {};
   const n = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(10000, Math.floor(Number(v)))) : 0);
-  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account) };
+  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true };
 }
 
 chrome.runtime.onStartup.addListener(() => {
@@ -1033,11 +1048,14 @@ async function handle(message, sender) {
     case "autoApplyAllowed":
       await ensureBridge();
       return autoApplyStatus();
+    case "fillFrames":
+      if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+      return injectLateFrames(sender.tab.id);
     case "webApp":
       return fromWebApp(message.message, sender);
     case "queueFill":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
-      return queue.filled(sender.tab.id, countsOf(message), Number.isInteger(sender.frameId) ? sender.frameId : 0);
+      return queue.filled(sender.tab.id, countsOf(message), Number.isInteger(sender.frameId) ? sender.frameId : 0, sender.tab.url || sender.url || "");
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":

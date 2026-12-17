@@ -229,18 +229,24 @@ async def sign_in(body: PasswordSignIn, request: Request) -> HelperSession:
     ip = client_address(request)
     failed_sign_ins.check(key)
     failed_sign_ins_by_ip.check(ip)
+    # Counted as failed until Supabase answers, so guesses sent at once
+    # cannot all pass the checks above while the first is still out.
+    at_key, at_ip = failed_sign_ins.begin(key), failed_sign_ins_by_ip.begin(ip)
     try:
         code, data = await request_tokens("password", {"email": body.email, "password": body.password})
-    except AuthUnavailable:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in is unavailable right now. Try again.")
+    except BaseException as exc:
+        failed_sign_ins.forgive(key, at_key)
+        failed_sign_ins_by_ip.forgive(ip, at_ip)
+        if isinstance(exc, AuthUnavailable):
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in is unavailable right now. Try again.")
+        raise
     if code != 200:
-        failed_sign_ins.failed(key)
-        failed_sign_ins_by_ip.failed(ip)
         said = str(data.get("error_code") or data.get("error") or "")
         if "not_confirmed" in said:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email first, then sign in.")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_PASSWORD)
     failed_sign_ins.succeeded(key)
+    failed_sign_ins_by_ip.forgive(ip, at_ip)
     return _session(data)
 
 
