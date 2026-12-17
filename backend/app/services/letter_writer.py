@@ -13,7 +13,7 @@ import datetime
 import logging
 import uuid
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
@@ -234,7 +234,9 @@ async def save_claude_letter(db: AsyncSession, applicant_id: uuid.UUID, request:
         job_id = None
         if request.page_url:
             job_id = await db.scalar(select(Job_Post.id).where(
-                Job_Post.apply_url == request.page_url, postings.LISTED))
+                or_(Job_Post.apply_url == request.page_url, Job_Post.form_url.in_(helper.named_form_links(request.page_url))),
+                postings.LISTED,
+            ).order_by(Job_Post.id).limit(1))
         row = Cover_Letter(
             id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(request.company, request.title),
             source="claude", job_id=job_id, company=request.company, title=request.title,

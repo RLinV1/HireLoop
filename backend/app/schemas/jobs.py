@@ -128,8 +128,8 @@ class JobListing(BaseModel):
 
     # The employer's form auto apply opens (KAN-376; queries/jobs/filters.py
     # FORM_URL): apply_url on a hiring system the extension fills, or the
-    # form a job board's posting names. None when there is none, and in
-    # feed.json, which has no such key.
+    # form a job board's posting names. None when there is none. In feed.json,
+    # the form the employer's own job list names (iCIMS behind its careers site).
     form_url: str | None = None
 
     # Whether auto apply takes this job posting: it has a form on a hiring

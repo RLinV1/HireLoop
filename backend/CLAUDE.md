@@ -409,6 +409,10 @@ catalog of boards is `../scraper/boards.csv`.
   imports none of the scraper's code. `feed.json` must validate against
   `app/schemas/jobs.py`; refresh the snapshot in the same change as any
   schema change.
+- **`job_postings.form_url` is the form a feed row names** (iCIMS behind a
+  company's careers site), nullable, never a match key. `FORM_URL` in
+  `queries/jobs/filters.py` uses it only when its host is a supported hiring
+  system, and `posting_for_page` matches a page on it to its posting.
 - **Description and salary columns are non-null.** Clearing one aborts the
   whole batch; keep the stored value when a page has none.
 - Design: `../docs/job-pipeline.md`, `../scraper/CLAUDE.md`.

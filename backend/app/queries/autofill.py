@@ -14,7 +14,12 @@ from app.models.built_resume import Built_Resume
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
-from app.services.autofill import ResumeRow, UploadRow, page_url_candidates
+from app.services.autofill import (
+    ResumeRow,
+    UploadRow,
+    named_form_links,
+    page_url_candidates,
+)
 from app.services.postings import LISTED, tracked_by
 
 
@@ -70,7 +75,13 @@ async def posting_for_page(db: AsyncSession, applicant_id: uuid.UUID, page_url: 
         return None
     rows = await db.scalars(
         select(Job_Post)
-        .where(Job_Post.apply_url.in_(candidates), or_(LISTED, tracked_by(applicant_id)))
+        .where(
+            or_(
+                Job_Post.apply_url.in_(candidates),
+                Job_Post.form_url.in_(named_form_links(page_url or "")),
+            ),
+            or_(LISTED, tracked_by(applicant_id)),
+        )
         .options(undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash))
     )
     found = list(rows)

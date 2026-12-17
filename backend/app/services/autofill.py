@@ -229,6 +229,13 @@ def page_url_candidates(url: str) -> list[str]:
     return found[:40]
 
 
+def named_form_links(url: str) -> list[str]:
+    """The addresses a saved posting's `form_url` may have for a page: its
+    `page_url_candidates`, and iCIMS's `/login` step under each."""
+    pages = page_url_candidates(url)
+    return [*pages, *(f"{page}/login" for page in pages if not page.endswith("/"))]
+
+
 class FailedSignIns(FailedAttempts):
     """Failed password sign-ins per key (an email, or a client address) in a
     sliding window. A brake on guessing through this API, which Supabase Auth

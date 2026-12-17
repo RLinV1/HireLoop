@@ -67,12 +67,14 @@ from app.services.role_resolver import title_pattern
 
 # The form auto apply opens for a job posting (KAN-376): its apply_url when
 # that is on a hiring system the extension fills (app/auto_apply/hosts.py,
-# where JobListing.auto_apply reads the same pattern); for a job board's
+# where JobListing.auto_apply reads the same pattern); else the form its own
+# job list names (form_url, iCIMS behind a company's careers site); for a job board's
 # posting (LinkedIn, Indeed), the employer's own form its text names; else
 # NULL. A company's own careers page is never followed through its text.
 # Only a job board's row reads its description, so the feed stays light.
 FORM_URL = case(
     (Job_Post.apply_url.op("~*")(AUTO_APPLY_URL_PATTERN), Job_Post.apply_url),
+    (Job_Post.form_url.op("~*")(AUTO_APPLY_URL_PATTERN), Job_Post.form_url),
     (
         Job_Post.apply_url.op("~*")(JOB_BOARD_URL_PATTERN),
         func.replace(func.substring(Job_Post.description, NAMED_FORM_PATTERN), "&amp;", "&"),

@@ -114,8 +114,12 @@ Tests: `tests/test_more_providers.py`.
   `ats_code: icims` are kept. Jibe sites publish `Crawl-delay: 5`. A site can list
   a posting twice, so the rows served must add up to the count and a twice-listed
   posting is kept once. A site over `JIBE_MAX` (5,000) is skipped after its first
-  page. Its postings carry the tenant's icims.com form as `apply_url`, so a
-  company with both a `jibe` and an `icims` row would list each job twice.
+  page. A posting's `apply_url` is its careers-site address
+  (`?icims=1`). The direct form the site's list names
+  (`https://<tenant>.icims.com/jobs/<id>/login`) is kept as `form_url`, an https
+  `icims.com` form only and never an `internal-` site, so Auto Apply can open
+  it (about 2,800 postings of 83 companies). `apply_url` does not change, so no
+  posting is added or duplicated.
 - **SuccessFactors** is read from a career site's search page
   (`/search/?q=&startrow=N`), HTML, plus each kept posting's page. The board is the
   host marked `?ats=successfactors`. **Sort by title**: in its default order a

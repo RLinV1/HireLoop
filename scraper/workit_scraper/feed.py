@@ -52,6 +52,7 @@ def row(
         "title": role.title,
         "company": role.company,
         "apply_url": role.apply_url,
+        "form_url": role.form_url,
         # Who it is for, and how it is set up (KAN-233): an internship is the
         # job type internship for a student, whatever hours it states.
         "experience_level": "student" if Tag.INTERN in role.tags else "new_grad",
