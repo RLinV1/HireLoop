@@ -57,6 +57,7 @@ def test_row_shape(resolver, role_resolver):
         "start_term": None,
         "sponsorship": None,
         "source": None,
+        "form_url": None,
         # No pay stated: the NOT NULL columns keep their defaults, amounts empty.
         "salary": None,
         "salary_min": None,
@@ -78,6 +79,12 @@ def test_card_facts_are_kept(resolver, role_resolver):
         dto.job_type.internship, "Summer 2027", 1)
     assert (row["salary"], row["salary_currency"], row["salary_period"]) == (
         7500, "USD", dto.salary_period.month)
+
+
+def test_the_form_a_job_list_names_is_kept(resolver, role_resolver):
+    form = "https://careers-acme.icims.com/jobs/7/login"
+    prepared = prepare([listing("https://careers.acme.com/jobs/7?icims=1", form_url=form)], resolver, role_resolver)
+    assert prepared.rows[0]["form_url"] == form
 
 
 def test_sponsorship_is_kept(resolver, role_resolver):

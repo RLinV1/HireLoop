@@ -78,6 +78,36 @@ class TestJibe:
         assert "At AMD, we believe technology" in (intern.description or "")
         assert len(jobs) == 2
 
+    def test_a_posting_keeps_the_icims_form_its_list_names(self, monkeypatch) -> None:
+        payload = fixture("icims-jibe-list.json")
+        monkeypatch.setattr(providers.fetch, "_get_json", lambda url: payload)
+        assert [job.form_url for job in providers.jibe("careers.amd.com", "AMD")] == [
+            "https://campus-amd.icims.com/jobs/92522/login",
+            "https://careers-amd.icims.com/jobs/93961/login",
+        ]
+
+    @pytest.mark.parametrize(
+        "named",
+        [
+            None,
+            "",
+            7,
+            "http://careers-amd.icims.com/jobs/1/login",
+            "https://careers-amd.icims.com.example.com/jobs/1/login",
+            "https://example.com/?u=https://careers-amd.icims.com/jobs/1/login",
+            "https://user@careers-amd.icims.com/jobs/1/login",
+            "https://internal-careers-amd.icims.com/jobs/1/login",
+        ],
+    )
+    def test_any_other_link_is_no_form(self, monkeypatch, named) -> None:
+        payload = fixture("icims-jibe-list.json")
+        for row in payload["jobs"]:
+            row["data"]["apply_url"] = named
+        monkeypatch.setattr(providers.fetch, "_get_json", lambda url: payload)
+        jobs = providers.jibe("careers.amd.com", "AMD")
+        assert len(jobs) == 2
+        assert {job.form_url for job in jobs} == {None}
+
     def test_a_posting_listed_twice_is_kept_once(self, monkeypatch) -> None:
         payload = fixture("icims-jibe-list.json")
         payload["jobs"].append(payload["jobs"][0])

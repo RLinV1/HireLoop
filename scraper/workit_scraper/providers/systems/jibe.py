@@ -27,6 +27,13 @@ JIBE_PAGE = 100
 #: runs on 2026-10-30 hit the workflow's 60-minute timeout and imported nothing.
 JIBE_MAX = 5000
 
+ICIMS_FORM = re.compile(r"https://(?!internal)[a-z0-9-]+\.icims\.com/jobs/\d+/[^\s?#]+", re.I)
+
+
+def _form_url(row: dict) -> str | None:
+    url = row.get("apply_url")
+    return url if isinstance(url, str) and ICIMS_FORM.fullmatch(url) else None
+
 
 def jibe(token: str, company: str, *, pace: Callable[[str], None] = lambda url: None) -> list[Job]:
     """Every iCIMS posting on a company's Jibe careers site, read whole or not at
@@ -79,6 +86,7 @@ def jibe(token: str, company: str, *, pace: Callable[[str], None] = lambda url: 
                 # The posting on the company's site, as the curated lists link it;
                 # its Apply goes on to the tenant's icims.com form.
                 apply_url=f"https://{token}/jobs/{slug}?icims=1",
+                form_url=_form_url(row),
                 location=_place(row.get("city"), row.get("state"), row.get("country"))
                 or row.get("full_location")
                 or None,

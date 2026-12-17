@@ -119,7 +119,7 @@
     if (!file || file.error) return `Couldn't get that resume's file${file && file.error ? ` (${file.error})` : ""}; attach it yourself.`;
     let done = 0;
     for (const r of fields) {
-      if (ns.fill.setFile(r.d.el, file)) {
+      if (await ns.fill.attach(r.d.el, file, ns.fill.wait, true)) {
         done++;
         Object.assign(r, { status: "filled", value: file.name, reason: undefined });
         ns.fill.mark(r.d, "filled");
@@ -265,12 +265,14 @@
    * Ashby's form (Ramp, 2026-12-13) appears only after that.
    */
   async function fieldsSoon(ms = 10000) {
+    const drawn = () => !ns.workday || ns.workday.drawn(document);
+    if (!drawn()) ms = 30000;
     let fields = ns.scan.scan(document);
-    if (fields.length || !document.body) return fields;
+    if ((fields.length && drawn()) || !document.body) return fields;
     await new Promise((resolve) => {
       let timer = null;
       const observer = new MutationObserver(() => {
-        if (!ns.scan.scan(document).length) return;
+        if (!drawn() || !ns.scan.scan(document).length) return;
         observer.disconnect();
         clearTimeout(timer);
         // A moment more for the rest of the form to follow its first field.
@@ -304,19 +306,39 @@
     if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
   }
 
+  const FRAMES_MS = 60000;
+
+  function followFrames() {
+    if (ns.stopFrames) return;
+    const fillFrames = () => ask({ type: "fillFrames" });
+    ns.stopFrames = ns.scan.watchEmbedded(document, fillFrames);
+    setTimeout(() => {
+      ns.stopFrames();
+      ns.stopFrames = null;
+    }, FRAMES_MS);
+    if (ns.scan.embeddedForms(document).length) fillFrames();
+  }
+
   async function runOnce() {
     const isTop = window.top === window;
+    const isForm = isTop || ns.scan.isFormAddress(location.href);
     if (isTop) {
       // Watch the applicant's own Submit from the start, so a press while
       // the page settles still counts.
       watchSubmit();
-      await pageSettled();
+      followFrames();
     }
+    if (isForm) await pageSettled();
     ns.questionButton.remove();
     if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
-    const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
+    const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
+    if (isTop && ns.job.closedPosting(location.href, pageText())) {
+      ns.review.show({ job: currentJob(), embedded: [], targetOf: ns.fill.targetOf, onRefill: () => run(), onClose: () => {}, error: "This job posting is closed." });
+      ask({ type: "queueFill", counts: { total: 0, needs: 0, questions: 0, account: false, closed: true } });
+      return;
+    }
 
     watchSubmit();
     const job = currentJob();
@@ -335,6 +357,7 @@
     const bundle = await ask({ type: "bundle" });
     if (!bundle.ok) {
       ns.review.show({ ...base, error: bundle.error || "Couldn't read your saved data." });
+      ask({ type: "queueFill", counts: { total: fields.length, needs: fields.length, questions: 0, account: false } });
       return;
     }
     const data = bundle.data;
@@ -357,7 +380,7 @@
     const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile })),
     ];
     if (workday && isTop) followWorkday();
 
@@ -460,9 +483,14 @@
     ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.
-    ask({ type: "queueFill", counts: fillCounts(results, account) });
+    const counts = ns.fill.countLeft(results, account);
+    const report = () => ask({ type: "queueFill", counts });
+    if (!counts.total && base.embedded.length) setTimeout(report, FRAME_REPORT_MS);
+    else report();
     keepAnswers(results, account, view);
   }
+
+  const FRAME_REPORT_MS = 45000;
 
   async function keepAnswers(results, account, view) {
     if (!ns.answers || !ns.answers.starts(results, account)) return;
@@ -484,16 +512,6 @@
     } catch {
       return;
     }
-  }
-
-  /** What one fill left for the applicant: required fields, written questions, an account form. */
-  function fillCounts(results, account) {
-    return {
-      total: results.length + (account ? account.results.length : 0),
-      needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
-      questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
-      account: Boolean(account),
-    };
   }
 
   run();

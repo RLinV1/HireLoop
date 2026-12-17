@@ -115,6 +115,7 @@ class Job:
     #: The work model its list states, for a provider whose posting's own page does
     #: not (Rippling): the page's facts are read with it (`describe_rippling`).
     work_style: str | None = None
+    form_url: str | None = None
 
     @property
     def board_key(self) -> str:

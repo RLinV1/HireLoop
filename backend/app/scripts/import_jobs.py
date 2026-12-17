@@ -132,7 +132,7 @@ _FEED_COLUMNS = (
     "salary", "salary_min", "salary_max", "salary_currency", "salary_period",
     # A board's import writes None, so the employer's own board claims a job
     # a list added under the same link (app/scraper/lists.py).
-    "source",
+    "source", "form_url",
 )
 # The logo columns: a feed that names none keeps what is stored. A list's job
 # and a board read before its logo page carry none, and the logo backfill
@@ -302,6 +302,7 @@ def prepare(
             "start_term": listing.start_term,
             "sponsorship": listing.sponsorship,
             "source": listing.source,
+            "form_url": listing.form_url,
             **_pay(listing),
         })
     return Prepared(rows, places, role_tags, unresolved, untagged, no_place, duplicates)

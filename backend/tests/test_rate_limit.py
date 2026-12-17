@@ -48,3 +48,16 @@ def test_check_raises_429_with_retry_after():
     assert err.value.status_code == 429
     assert err.value.headers["Retry-After"] == "60"
     assert "1 minute" in err.value.detail
+
+
+def test_a_try_counts_from_its_start_and_can_be_forgiven():
+    lim, now = make()
+    first = lim.begin("a")
+    now[0] = 1
+    lim.begin("a")
+    assert lim.blocked("a")
+    lim.forgive("a", first)
+    assert not lim.blocked("a")
+    lim.forgive("a", first)  # forgiving twice takes back nothing more
+    assert lim._recent("a") == 1
+    lim.forgive("nobody", 0.0)
