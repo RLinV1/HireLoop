@@ -111,6 +111,14 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
+     A question that only looks like a saved answer is left to you, not guessed:
+     work authorization or sponsorship for another country (or on a job that
+     looks to be outside the United States, unless the question names it), a
+     GPA, school, degree or location box that asks something else, and a
+     box that asks two questions at once. "Without sponsorship" wording is
+     answered by its meaning, a finished degree and a degree under way are
+     different answers, and a required preferred name gets your first name,
+     marked to check. Search boxes are never touched.
    - **Written questions**: a plain list of the form's written questions.
      Click one to scroll to its field. The panel drafts nothing and inserts
      nothing. The answer comes from the button on the page (below).
