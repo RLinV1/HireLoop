@@ -35,7 +35,7 @@ function world({ queued = 3, signedIn = true, permitted = () => true, inject = a
       const m = /\/applications\/([^/]+)\/(fill|finish)$/.exec(url.pathname);
       if (m) {
         const a = queue.find((x) => x.job.id === m[1]);
-        if (m[2] === "finish") a.stage = { submitted: "applied", failed: "failed" }[options.body.outcome];
+        if (m[2] === "finish") a.stage = { submitted: "applied", failed: "failed", closed: "skipped" }[options.body.outcome];
         return { job_id: m[1], stage: a.stage };
       }
       throw new Error(`unexpected ${path}`);
@@ -220,6 +220,66 @@ test("a submit the server didn't take leaves the tab as it was and says so", asy
   assert.equal(await w.q.submitted(tab), true);
   assert.equal((await w.q.status()).jobs[0].state, "filling");
   assert.match(w.badges.at(-1).title, /couldn't tell your server/);
+});
+
+test("the worker passes on a closed posting", async () => {
+  const send = worker(serverFake([]));
+  send.store.session.queueTabs = { 7: { jobId: job(1), url: "https://jobs.example.test/apply", state: "filling" } };
+  await send({ type: "queueFill", counts: { total: 0, needs: 0, questions: 0, closed: true } }, 7);
+  assert.equal(send.store.session.queueTabs[7].state, "closed");
+});
+
+test("a posting its hiring system says is closed is known, and only then", () => {
+  const { closedPosting } = require("../src/content/job.js");
+  const lever = "Sorry, we couldn't find anything here The job posting you're looking for might have closed, or it has been removed. (404 error).";
+  assert.equal(closedPosting("https://jobs.lever.co/acme/1/apply", lever), true);
+  assert.equal(closedPosting("https://jobs.ashbyhq.com/acme/1/application", "Job not found The job you requested was not found."), true);
+  assert.equal(closedPosting("https://apply.workable.com/acme/?not_found=true", "Current openings"), true);
+  assert.equal(closedPosting("https://jobs.ashbyhq.com/acme/1/application", "Page not found The page you requested was not found"), true);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme?error=true", "The job you are looking for is no longer open."), true);
+  assert.equal(closedPosting("https://acme.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1", "ABOUT US This job is no longer available. You may also VIEW ALL JOBS."), true);
+  assert.equal(closedPosting("https://evil.test/acme", lever), false);
+  assert.equal(closedPosting("https://jobs.lever.co/acme/1/apply", "Submit your application"), false);
+});
+
+test("a server that can't name the applicant leaves no tab filling, and says when a submit wasn't saved", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open();
+  const [first, second] = [...w.tabs.keys()];
+  w.deps.applicantId = async () => {
+    throw new Error("Couldn't reach your server.");
+  };
+  assert.equal(await w.q.filled(first, { total: 5, needs: 0, questions: 0 }), "ready");
+  assert.equal(await w.q.submitted(second), true);
+  assert.match(w.badges.at(-1).title, /couldn't tell your server/);
+  assert.equal((await w.q.status()).jobs.find((j) => j.jobId === job(2)).state, "filling");
+});
+
+test("a fill state the server missed is sent again with the next report", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open();
+  const [tab] = w.tabs.keys();
+  const api = w.deps.api;
+  w.deps.api = async () => {
+    throw new Error("500");
+  };
+  await w.q.filled(tab, { total: 5, needs: 1, questions: 0 });
+  w.deps.api = api;
+  const before = w.calls.length;
+  await w.q.filled(tab, { total: 5, needs: 1, questions: 0 });
+  await w.q.filled(tab, { total: 5, needs: 1, questions: 0 });
+  assert.deepEqual(w.calls.slice(before).map((c) => c.body), [{ state: "needs_you" }]);
+});
+
+test("a posting the hiring system says is closed leaves the queue", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open();
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 0, needs: 0, questions: 0, closed: true }), "closed");
+  assert.deepEqual(w.calls.at(-1).body, { outcome: "closed" });
+  assert.match(w.badges.at(-1).title, /closed/i);
+  assert.deepEqual((await w.q.status()).jobs, []);
+  assert.equal(await w.q.filled(tab, { total: 4, needs: 1 }), null);
 });
 
 test("a tab the applicant closes before submitting shows as closed; run/close and submitted tabs don't", async () => {

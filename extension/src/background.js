@@ -891,7 +891,7 @@ async function fromWebApp(message, sender) {
 function countsOf(message) {
   const c = (message && message.counts) || {};
   const n = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(10000, Math.floor(Number(v)))) : 0);
-  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account) };
+  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true };
 }
 
 chrome.runtime.onStartup.addListener(() => {

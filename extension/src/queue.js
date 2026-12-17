@@ -218,10 +218,10 @@
 
     /** run/status: each queue tab's job and state, and the jobs whose tab was closed unsubmitted. */
     async function status() {
-      const all = await tabs();
+      const all = Object.values(await tabs()).filter((t) => t.state !== "closed");
       return {
-        jobIds: Object.values(all).map((t) => t.jobId),
-        jobs: Object.values(all).map((t) => ({ jobId: t.jobId, state: t.state })),
+        jobIds: all.map((t) => t.jobId),
+        jobs: all.map((t) => ({ jobId: t.jobId, state: t.state })),
         closed: await closed(),
       };
     }
@@ -284,12 +284,12 @@
       }
     }
 
-    async function setState(tabId, state) {
+    async function setState(tabId, state, synced = true) {
       const all = await tabs();
       if (!all[tabId]) return null;
-      all[tabId].state = state;
+      Object.assign(all[tabId], { state, synced });
       await saveTabs(all);
-      const labels = { ready: ["✓", "Ready for you to review and submit"], needs_you: ["!", "Needs you: some fields are empty"], failed: ["×", "Couldn't fill this form"], applied: ["✓", "Submitted"] };
+      const labels = { ready: ["✓", "Ready for you to review and submit"], needs_you: ["!", "Needs you: some fields are empty"], failed: ["×", "Couldn't fill this form"], closed: ["×", "This job posting is closed"], applied: ["✓", "Submitted"] };
       const [text, title] = labels[state] || ["", ""];
       if (text) deps.badge(tabId, text, `HireLoop Auto Apply: ${title}`);
       return all[tabId];
@@ -344,6 +344,13 @@
       }
     }
 
+    async function closePosting(tabId, entry) {
+      const applicant = await deps.applicantId().catch(() => null);
+      const ok = Boolean(applicant) && (await finish(applicant, entry.jobId, "closed"));
+      await setState(tabId, ok ? "closed" : "needs_you", ok);
+      return ok ? "closed" : "needs_you";
+    }
+
     /** One frame's count of what its fill left empty; the tab's state comes from every frame's. */
     function filled(tabId, counts, frameId = 0) {
       return serial(async () => {
@@ -351,6 +358,7 @@
         const entry = all[tabId];
         if (!entry || !OPEN_STATES.has(entry.state)) return null;
         const frames = { ...(entry.frames || {}), [Number.isInteger(frameId) ? frameId : 0]: counts };
+        if (counts && counts.closed) return closePosting(tabId, entry);
         all[tabId] = { ...entry, frames };
         await saveTabs(all);
         let state = fillState(combine(Object.values(frames)));
@@ -359,14 +367,11 @@
           if (entry.state !== "filling") return entry.state;
           state = "needs_you";
         }
-        if (state === entry.state) return state;
-        const applicant = await deps.applicantId();
-        try {
-          await deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state } });
-        } catch {
-          /* The tab still shows it; the server's stage catches up on the next fill. */
-        }
-        await setState(tabId, state);
+        if (state === entry.state && entry.synced) return state;
+        const synced = await deps.applicantId()
+          .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state } }))
+          .then(() => true, () => false);
+        await setState(tabId, state, synced);
         return state;
       });
     }
@@ -377,8 +382,9 @@
         const entry = (await tabs())[tabId];
         if (!entry) return false;
         if (entry.state === "applied") return true;
-        const ok = await finish(await deps.applicantId(), entry.jobId, "submitted");
-        await setState(tabId, ok ? "applied" : entry.state);
+        const applicant = await deps.applicantId().catch(() => null);
+        const ok = Boolean(applicant) && (await finish(applicant, entry.jobId, "submitted"));
+        await setState(tabId, ok ? "applied" : entry.state, entry.synced);
         if (!ok) deps.badge(tabId, "!", "HireLoop couldn't tell your server this was submitted. Mark it on the Auto Apply page.");
         return true;
       });
