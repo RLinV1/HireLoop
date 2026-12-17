@@ -98,5 +98,24 @@
     return { company: company.trim(), title: title.trim(), system: system ? system.name : null };
   }
 
-  return { guessJob, systemOf, pretty, titleFrom, HEADING };
+  const CLOSED = [
+    { host: /^jobs\.(eu\.)?lever\.co$/, text: /\bjob posting you['’]re looking for might have closed, or it has been removed\b/i },
+    { host: /^jobs\.ashbyhq\.com$/, text: /^\s*(Job|Page) not found\s+The (job|page) you requested was not found\b/i },
+    { host: /^(job-)?boards\.(eu\.)?greenhouse\.io$/, text: /\bjob you are looking for is no longer open\b/i },
+    { host: /\.oraclecloud\.com$/, text: /\bThis job is no longer available\b/i },
+    { host: /^apply\.workable\.com$/, query: /[?&]not_found=true\b/ },
+  ];
+
+  function closedPosting(url, text) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch {
+      return false;
+    }
+    const system = CLOSED.find((c) => c.host.test(u.hostname));
+    return Boolean(system && (system.query ? system.query.test(u.search) : system.text.test(text || "")));
+  }
+
+  return { closedPosting, guessJob, systemOf, pretty, titleFrom, HEADING };
 });

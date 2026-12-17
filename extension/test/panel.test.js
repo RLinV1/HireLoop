@@ -113,3 +113,28 @@ test("the panel shows no track box and no connections box, even when old hooks a
   assert.equal(shadow.querySelector(".people, .track"), null);
   panel.remove(doc);
 });
+
+test("an embedded form that loads after the page is noticed, other frames are not", async () => {
+  const { JSDOM } = require("jsdom");
+  const { watchEmbedded } = require("../src/content/scan.js");
+  const dom = new JSDOM("<body></body>");
+  const doc = dom.window.document;
+  let seen = 0;
+  const stop = watchEmbedded(doc, () => (seen += 1));
+  const add = (src) => {
+    const frame = doc.createElement("iframe");
+    frame.setAttribute("src", src);
+    doc.body.append(frame);
+    return frame;
+  };
+  const late = add("https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1");
+  const ad = add("https://ads.example.test/");
+  await new Promise((r) => setTimeout(r, 0));
+  ad.dispatchEvent(new dom.window.Event("load"));
+  assert.equal(seen, 0);
+  late.dispatchEvent(new dom.window.Event("load"));
+  assert.equal(seen, 1);
+  stop();
+  late.dispatchEvent(new dom.window.Event("load"));
+  assert.equal(seen, 1);
+});
