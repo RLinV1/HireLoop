@@ -85,6 +85,14 @@ test("formUrl: the employer's form first, http(s) only, no user name in it", () 
   assert.equal(formUrl({ job: { apply_url: "not a url" } }), null);
 });
 
+test("formUrl: a TikTok posting opens on its application", () => {
+  const at = (apply_url) => formUrl({ job: { apply_url } });
+  assert.equal(at("https://lifeattiktok.com/search/7669945763074164997"), "https://lifeattiktok.com/resume/7669945763074164997/apply");
+  assert.equal(at("https://lifeattiktok.com/search/7669945763074164997?spread=X1"), "https://lifeattiktok.com/resume/7669945763074164997/apply?spread=X1");
+  assert.equal(at("https://lifeattiktok.com/resume/7669945763074164997/apply"), "https://lifeattiktok.com/resume/7669945763074164997/apply");
+  assert.equal(at("https://lifeattiktok.com/search"), "https://lifeattiktok.com/search");
+});
+
 test("formUrl: a Workday posting opens on its application, whatever its address looks like", () => {
   const open = (apply_url) => formUrl({ job: { apply_url } });
   const job = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/Austin-TX/Data-Analyst-I---Entry-Level_JR105872-1";
