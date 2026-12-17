@@ -1104,6 +1104,7 @@ class Role:
     #: whole, with `work_style` and `job_type` as the card shows them: stated, or
     #: inferred (see `_work_style` and `_job_type`).
     facts: Facts = field(default_factory=Facts)
+    form_url: str | None = None
 
     @property
     def category(self) -> Tag:
@@ -1166,6 +1167,7 @@ def pick(jobs: list[Job], *, is_new: Callable[[Job], bool]) -> list[Role]:
                 title=lead.title,
                 company=lead.company,
                 apply_url=lead.apply_url,
+                form_url=lead.form_url,
                 ats=lead.ats,
                 board_key=lead.board_key,
                 tags=tags,

@@ -120,14 +120,19 @@ async def connect_app_password(
     address = str(body.address).strip().lower()
     key = str(applicant_id)
     failed_app_passwords.check(key)
+    # Counted as refused until Gmail answers, so tries sent at once cannot all
+    # pass the check above while the first is still out.
+    at = failed_app_passwords.begin(key)
     try:
         gmail.encrypt("")  # 503 before Google sees anything
         await gmail.check_app_password(address, password)
-    except gmail.GmailNotConfigured as exc:
-        raise _unavailable(exc) from exc
     except gmail.GmailRefused as exc:
-        failed_app_passwords.failed(key)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except BaseException as exc:
+        failed_app_passwords.forgive(key, at)
+        if isinstance(exc, gmail.GmailNotConfigured):
+            raise _unavailable(exc) from exc
+        raise
     failed_app_passwords.succeeded(key)
     return _status(await _save(session, applicant_id, "smtp", address, password))
 
@@ -201,9 +206,13 @@ async def send_test(
     applicant_id: uuid.UUID = Depends(owned_applicant),
     session: AsyncSession = Depends(get_session),
 ) -> TestResult:
+    """Counts against GMAIL_TEST_DAILY_CAP (429 past it), so a loop can't make
+    the applicant's own Gmail send without end."""
     row = await session.get(GmailConnection, applicant_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected.")
+    # Counted in this session; send_and_record's commit keeps it with the send.
+    await take_daily(session, applicant_id, Capped.GMAIL_TEST)
     error = await gmail.send_and_record(session, row, gmail.build_notice("test"))
     return TestResult(sent=error is None, error=error)
 

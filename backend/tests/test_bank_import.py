@@ -2273,6 +2273,20 @@ def test_a_field_the_seam_put_the_name_in_takes_the_resumes_own_words():
     assert award.title == "[name]"
 
 
+def test_a_place_written_as_the_organization_is_only_the_place():
+    from app.schemas.bank import DraftEntry
+    from app.services.bank_import import tidy_drafts
+
+    school = DraftEntry(
+        section="education", title="North Carolina State University",
+        organization="Raleigh, NC", location="Raleigh, NC", bullets=[],
+    )
+    [tidied] = tidy_drafts([school])
+    assert tidied.title == "North Carolina State University"
+    assert tidied.organization is None
+    assert tidied.location == "Raleigh, NC"
+
+
 def test_a_role_splits_from_a_group_that_repeats_its_organization():
     from app.services.bank_import import tidy_drafts
 

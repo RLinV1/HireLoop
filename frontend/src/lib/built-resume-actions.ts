@@ -276,6 +276,10 @@ export async function downloadResumeFile(
   resumeId: string,
   format: "docx" | "tex",
 ): Promise<Result<ResumeFile>> {
+  // Any page script can call this action with any argument: only these two go into the path.
+  if (format !== "docx" && format !== "tex") {
+    return { data: null, error: "Pick Word or LaTeX.", status: null };
+  }
   return call<ResumeFile>(`/${id(resumeId)}/${format}`, undefined, async (res) => ({
     data: Buffer.from(await res.arrayBuffer()).toString("base64"),
     contentType: res.headers.get("content-type") ?? "application/octet-stream",

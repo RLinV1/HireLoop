@@ -285,3 +285,21 @@ def test_reveal_window_slides(monkeypatch):
     site_accounts._spend_reveal(uuid.uuid4(), "web")  # another student is unaffected
     clock[0] += site_accounts.REVEAL_WINDOW
     site_accounts._spend_reveal(who, "web")
+
+
+async def test_edit_that_loses_a_race_for_a_login_answers_409(student, monkeypatch):
+    """Fault (2026-12-16 audit): two edits at once could both pass the duplicate check, and the second commit's
+    unique-index error came back as a 500. The check here is made to miss, as it does in that race."""
+    first = (await student.post("/site-accounts", json={"site": WORKDAY, "login": "a@example.com", "password": "Pw-one-1"})).json()
+    second = (await student.post("/site-accounts", json={"site": WORKDAY, "login": "b@example.com", "password": "Pw-two-2"})).json()
+    assert first.get("account") and second.get("account"), (first, second)
+
+    async def no_duplicate_seen(self, *args, **kwargs):
+        return None
+
+    monkeypatch.setattr(site_accounts.AsyncSession, "scalar", no_duplicate_seen)
+    res = await student.patch(f"/site-accounts/{second['account']['id']}", json={"login": "a@example.com"})
+    monkeypatch.undo()
+    assert res.status_code == 409, res.text
+    logins = sorted(a["login"] for a in (await student.get("/site-accounts")).json())
+    assert logins == ["a@example.com", "b@example.com"]

@@ -78,6 +78,10 @@ becomes an ordinary scraped job. See `adr/0008-unlisted-job-postings.md`.
 
 - `apply_url` is unique. It is how the import matches a scraped job on the
   next run.
+- `form_url` is nullable and not unique: the direct iCIMS form a company's
+  own job list names for a posting on its careers site. It never replaces
+  `apply_url`. Auto Apply opens it when its host is a supported hiring
+  system.
 - Salary amounts are never negative, and `salary_min <= salary_max`.
 - The feed's index (`job_postings_feed_idx`) covers only listed jobs:
   scraped, published, not added by a user. A query uses it only when its

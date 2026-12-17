@@ -4,6 +4,7 @@ routes that need no database: config, sign-in and refresh, with Supabase
 Auth stood in by a patched `request_tokens`.
 """
 
+import asyncio
 import datetime
 import uuid
 
@@ -234,6 +235,41 @@ async def test_one_address_is_stopped_across_many_emails(client, auth):
         assert (await client.post("/autofill/session", json=body)).status_code == 401
     fourth = await client.post("/autofill/session", json={"email": "u9@example.com", "password": "nope"})
     assert fourth.status_code == 429 and "Retry-After" in fourth.headers
+
+
+async def test_guesses_sent_at_once_cannot_all_pass_the_brake(client, monkeypatch):
+    # Supabase holds every answer until all the guesses are in, so each one
+    # passed the check before any failure was counted (audit, 2026-12-16).
+    monkeypatch.setattr(routes, "failed_sign_ins", helper.FailedSignIns(limit=2))
+    monkeypatch.setattr(routes, "failed_sign_ins_by_ip", helper.FailedSignIns(limit=30))
+    sent = 0
+    held = asyncio.Event()
+
+    async def slow(grant, body):
+        nonlocal sent
+        sent += 1
+        await held.wait()
+        return 400, {"error_code": "invalid_credentials"}
+
+    monkeypatch.setattr(routes, "request_tokens", slow)
+    body = {"email": "sam@example.com", "password": "nope"}
+    tries = [asyncio.create_task(client.post("/autofill/session", json=body)) for _ in range(6)]
+    await asyncio.sleep(0.2)
+    held.set()
+    codes = sorted(r.status_code for r in await asyncio.gather(*tries))
+    assert codes == [401, 401, 429, 429, 429, 429]
+    assert sent == 2
+
+
+async def test_a_sign_in_that_works_or_cannot_reach_auth_counts_nothing(client, auth):
+    _, replies = auth
+    replies += [(200, TOKENS), routes.AuthUnavailable(), routes.AuthUnavailable()]
+    body = {"email": "sam@example.com", "password": "pw"}
+    assert (await client.post("/autofill/session", json=body)).status_code == 200
+    assert (await client.post("/autofill/session", json=body)).status_code == 502
+    assert (await client.post("/autofill/session", json=body)).status_code == 502
+    assert not routes.failed_sign_ins.blocked("sam@example.com")
+    assert not routes.failed_sign_ins_by_ip._seen
 
 
 async def test_an_unconfirmed_email_says_so(client, auth):

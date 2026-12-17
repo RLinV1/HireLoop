@@ -255,6 +255,25 @@ async def test_listed_by_link_names_the_job_and_stage_and_saves_nothing(student,
     assert res.status_code == 404
 
 
+async def test_the_form_a_job_list_names_is_the_listed_job(student, database):
+    client, _ = student
+    async with database() as session:
+        job = await session.scalar(
+            text(
+                "INSERT INTO job_postings (id, title, status, company_name, apply_url, form_url, experience_level)"
+                " VALUES (gen_random_uuid(), 'Intern', 'published', 'Acme', 'https://careers.acme.com/jobs/7?icims=1',"
+                " 'https://careers-acme.icims.com/jobs/7/login', 'student') RETURNING id"
+            )
+        )
+        await session.commit()
+
+    for page in ("login?mobile=false&width=1140", "intern/candidate"):
+        res = await client.post("/jobs/listed-by-link", json={"url": f"https://careers-acme.icims.com/jobs/7/{page}"})
+        assert (res.status_code, res.json()["job_id"]) == (200, str(job)), page
+    res = await client.post("/jobs/listed-by-link", json={"url": "https://careers-acme.icims.com/jobs/8/login"})
+    assert res.status_code == 404
+
+
 async def test_a_bare_link_two_listed_jobs_share_names_neither(student, database):
     # Two postings told apart only by their query (?gh_jid=...): a page with another query is neither, never the first.
     client, _ = student

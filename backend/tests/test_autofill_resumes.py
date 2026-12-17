@@ -125,6 +125,26 @@ async def test_a_resume_tailored_to_the_pages_posting_is_picked(student):
     assert other["picked"]["id"] == student.built_id
 
 
+async def test_the_form_a_job_list_names_is_its_posting(student):
+    posting = await _posting(student.database)
+    async with student.database() as session:
+        await session.execute(
+            text("UPDATE job_postings SET form_url = 'https://careers-acme.icims.com/jobs/7/login' WHERE id = :id"),
+            {"id": posting},
+        )
+        await session.commit()
+
+    for page in ("login?mobile=false&width=1140", "data-engineer/candidate", "login"):
+        body = (await student.get("/autofill/resumes", params={
+            "page_url": f"https://careers-acme.icims.com/jobs/7/{page}",
+        })).json()
+        assert body["job_posting_id"] == posting, page
+    other = (await student.get("/autofill/resumes", params={
+        "page_url": "https://careers-acme.icims.com/jobs/8/login",
+    })).json()
+    assert other["job_posting_id"] is None
+
+
 async def test_the_apply_page_is_scored_against_its_saved_posting(student):
     await _posting(student.database)
 

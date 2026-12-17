@@ -32,6 +32,7 @@ import {
   type Choice,
 } from "./resume-picker";
 import { rememberStage } from "./shown-list";
+import { externalHref } from "@/lib/path-segment";
 
 /** "Did You Apply?"'s own choice: the student applied without a resume. */
 const NO_RESUME = "none";
@@ -130,7 +131,7 @@ export function ApplyButton({
           same click: a link click opens the tab itself, so no popup blocker
           stops it. The hidden steps are at the end of this file. */}
       <a
-        href={applyUrl}
+        href={externalHref(applyUrl) ?? undefined}
         target="_blank"
         rel="noopener noreferrer"
         className={buttonClasses({ size: "sm", variant, className })}

@@ -22,6 +22,67 @@
   const MAX_CLOSED = 50;
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const OPEN_STATES = new Set(["filling", "ready", "needs_you"]);
+  /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
+  const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
+
+  const POSTINGS = [
+    { host: /(^|\.)greenhouse\.io$/, id: /\/jobs\/(\d+)|[?&](?:token|gh_jid)=(\d+)/ },
+    { host: /(^|\.)(lever\.co|ashbyhq\.com|rippling\.com)$/, id: /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i },
+    { host: /(^|\.)workable\.com$/, id: /\/j\/(\w+)/ },
+    { host: /(^|\.)icims\.com$/, id: /\/jobs\/(\d+)/ },
+    { host: /(^|\.)oraclecloud\.com$/, id: /\/job\/(\w+)/ },
+    { host: /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/, id: /\/job\/(?:[^?#]*\/)?[^/?#]*_([^/?#_]+)/ },
+  ];
+
+  function postingOf(url) {
+    const host = hostOf(url);
+    const system = POSTINGS.find((s) => s.host.test(host));
+    const m = system && system.id.exec(url);
+    return m ? (m[1] || m[2]).toLowerCase() : null;
+  }
+
+  function ownsPage(entry, url) {
+    const host = hostOf(url);
+    if (!host) return true;
+    const site = siteOf(host);
+    const sites = Array.isArray(entry.sites) ? entry.sites : [siteOf(hostOf(entry.url))];
+    if (!sites.includes(site)) return false;
+    const kept = entry.postings ? entry.postings[site] : siteOf(hostOf(entry.url)) === site ? postingOf(entry.url) : null;
+    const here = postingOf(url);
+    return !kept || !here || kept === here;
+  }
+
+  /**
+   * The part of a host name one company owns: careers.example.com and
+   * jobs.example.com are both example.com. A rough rule without the public
+   * suffix list; an IP address is its own site.
+   */
+  function siteOf(host) {
+    const name = String(host || "").toLowerCase().replace(/\.$/, "");
+    if (!name || /^[\d.]+$/.test(name) || name.includes(":")) return name;
+    const labels = name.split(".");
+    if (labels.length <= 2) return name;
+    const [second, top] = labels.slice(-2);
+    return labels.slice(top.length === 2 && SECOND_LEVEL.has(second) ? -3 : -2).join(".");
+  }
+
+  function hostOf(url) {
+    try {
+      return new URL(url).hostname.toLowerCase();
+    } catch {
+      return "";
+    }
+  }
+
+  /**
+   * One report per frame with a form: a careers page and the hiring
+   * system's form inside it each say what they left empty, and the tab
+   * needs you when any of them does.
+   */
+  function combine(reports) {
+    const sum = (k) => reports.reduce((n, c) => n + ((c && c[k]) || 0), 0);
+    return { total: sum("total"), needs: sum("needs"), questions: sum("questions"), account: reports.some((c) => c && c.account) };
+  }
 
   /**
    * How a fill left a form: needs_you while a field it needs is empty
@@ -36,6 +97,17 @@
     return "ready";
   }
 
+  const FORM_PAGES = [
+    { host: /\.(myworkdayjobs|myworkdaysite)\.com$/, posting: /\/job\/(?:[^/]+\/)?[^/]+_[^/]+(?:\/apply)?\/?$/, cut: /(\/apply)?\/?$/, form: "/apply/applyManually" },
+    { host: /^lifeattiktok\.com$/, posting: /^\/search\/\d+\/?$/, swap: [/^\/search\/(\d+)\/?$/, "/resume/$1"], form: "/apply" },
+    { host: /^jobs\.(eu\.)?lever\.co$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
+    { host: /^jobs\.ashbyhq\.com$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/application" },
+    { host: /^ats\.rippling\.com$/, posting: /^\/(?:[a-z]{2}-[a-z]{2}\/)?[^/]+\/jobs\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
+    { host: /^apply\.workable\.com$/, posting: /^\/(?:[^/]+\/)?j\/[0-9a-z]+\/?$/i, form: "/apply/" },
+    { host: /\.oraclecloud\.com$/, posting: /^\/hcmUI\/CandidateExperience\/.*\/job\/\w+\/?$/, form: "/apply/email" },
+    { host: /\.icims\.com$/, posting: /^\/jobs\/\d+\/[^/]+\/job\/?$/, cut: /\/job\/?$/, form: "/login" },
+  ];
+
   /** The address a queued application opens: the employer's form when the posting names one. */
   function formUrl(application) {
     const job = (application && application.job) || {};
@@ -48,6 +120,8 @@
     }
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     if (url.username || url.password) return null;
+    const page = FORM_PAGES.find((p) => p.host.test(url.hostname) && p.posting.test(url.pathname));
+    if (page) url.pathname = url.pathname.replace(...(page.swap || [page.cut || /\/$/, ""])) + page.form;
     return url.href;
   }
 
@@ -153,7 +227,11 @@
           // Saved at once, over what is stored now: a fast page can finish
           // loading (and a broken one fail) while the rest still open.
           const now = await tabs();
-          now[tab.id] = { jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "" };
+          now[tab.id] = {
+            jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "",
+            // The sites this tab may fill: the form's own, and the page it first lands on.
+            sites: [siteOf(hostOf(url))],
+          };
           await saveTabs(now);
           started.push(jobId);
           free--;
@@ -180,10 +258,10 @@
 
     /** run/status: each queue tab's job and state, and the jobs whose tab was closed unsubmitted. */
     async function status() {
-      const all = await tabs();
+      const all = Object.values(await tabs()).filter((t) => t.state !== "closed");
       return {
-        jobIds: Object.values(all).map((t) => t.jobId),
-        jobs: Object.values(all).map((t) => ({ jobId: t.jobId, state: t.state })),
+        jobIds: all.map((t) => t.jobId),
+        jobs: all.map((t) => ({ jobId: t.jobId, state: t.state })),
         closed: await closed(),
       };
     }
@@ -246,21 +324,51 @@
       }
     }
 
-    async function setState(tabId, state) {
+    async function setState(tabId, state, synced = true) {
       const all = await tabs();
       if (!all[tabId]) return null;
-      all[tabId].state = state;
+      Object.assign(all[tabId], { state, synced });
       await saveTabs(all);
-      const labels = { ready: ["✓", "Ready for you to review and submit"], needs_you: ["!", "Needs you: some fields are empty"], failed: ["×", "Couldn't fill this form"], applied: ["✓", "Submitted"] };
+      const labels = { ready: ["✓", "Ready for you to review and submit"], needs_you: ["!", "Needs you: some fields are empty"], failed: ["×", "Couldn't fill this form"], closed: ["×", "This job posting is closed"], applied: ["✓", "Submitted"] };
       const [text, title] = labels[state] || ["", ""];
       if (text) deps.badge(tabId, text, `HireLoop Auto Apply: ${title}`);
       return all[tabId];
     }
 
-    /** A queue tab finished loading a page: fill it, unless it is done with. */
+    /**
+     * Whether a page the tab loaded is still the job's form: the form's own
+     * site, a hiring system's, or the page the posting's address first lands
+     * on. Anywhere else the applicant went is left alone, so their details
+     * never fill another site's form. A page it fills starts its reports afresh.
+     */
+    function pageAllowed(tabId, url) {
+      return serial(async () => {
+        const all = await tabs();
+        const entry = all[tabId];
+        if (!entry || !OPEN_STATES.has(entry.state)) return false;
+        const host = hostOf(url);
+        const sites = Array.isArray(entry.sites) ? entry.sites : [siteOf(hostOf(entry.url))];
+        const postings = { ...(entry.postings || { [siteOf(hostOf(entry.url))]: postingOf(entry.url) }) };
+        let ok = !url; // No address to read: Chrome itself keeps the fill to sites the extension may enter.
+        if (host) {
+          const site = siteOf(host);
+          ok = !entry.landed || (sites.includes(site) ? ownsPage(entry, url) : Boolean(deps.hiringHost && deps.hiringHost(host)));
+          if (ok && !sites.includes(site)) sites.push(site);
+          if (ok) postings[site] = postingOf(url) || (entry.landed && postings[site]) || null;
+        }
+        if (!ok) return false;
+        all[tabId] = { ...entry, sites, postings, landed: true, frames: {} };
+        await saveTabs(all);
+        return true;
+      });
+    }
+
+    /** A queue tab finished loading a page: fill it, unless it is done with or somewhere else. */
     async function loaded(tabId) {
       const entry = (await tabs())[tabId];
       if (!entry || !OPEN_STATES.has(entry.state)) return;
+      const tab = await getTab(tabId);
+      if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) return;
       try {
         await deps.inject(tabId);
       } catch {
@@ -278,25 +386,34 @@
       }
     }
 
-    /** The content script's count of what one fill left empty (top frame only). */
-    function filled(tabId, counts) {
+    async function closePosting(tabId, entry) {
+      const applicant = await deps.applicantId().catch(() => null);
+      const ok = Boolean(applicant) && (await finish(applicant, entry.jobId, "closed"));
+      await setState(tabId, ok ? "closed" : "needs_you", ok);
+      return ok ? "closed" : "needs_you";
+    }
+
+    /** One frame's count of what its fill left empty; the tab's state comes from every frame's. */
+    function filled(tabId, counts, frameId = 0, page = "") {
       return serial(async () => {
-        const entry = (await tabs())[tabId];
-        if (!entry || !OPEN_STATES.has(entry.state)) return null;
-        let state = fillState(counts);
+        const all = await tabs();
+        const entry = all[tabId];
+        if (!entry || !OPEN_STATES.has(entry.state) || !ownsPage(entry, page)) return null;
+        const frames = { ...(entry.frames || {}), [Number.isInteger(frameId) ? frameId : 0]: counts };
+        if (counts && counts.closed) return closePosting(tabId, entry);
+        all[tabId] = { ...entry, frames };
+        await saveTabs(all);
+        let state = fillState(combine(Object.values(frames)));
         // A page with no form (a posting whose Apply button leads to it): the applicant goes on.
         if (!state) {
           if (entry.state !== "filling") return entry.state;
           state = "needs_you";
         }
-        if (state === entry.state) return state;
-        const applicant = await deps.applicantId();
-        try {
-          await deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state } });
-        } catch {
-          /* The tab still shows it; the server's stage catches up on the next fill. */
-        }
-        await setState(tabId, state);
+        if (state === entry.state && entry.synced) return state;
+        const synced = await deps.applicantId()
+          .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state } }))
+          .then(() => true, () => false);
+        await setState(tabId, state, synced);
         return state;
       });
     }
@@ -307,8 +424,9 @@
         const entry = (await tabs())[tabId];
         if (!entry) return false;
         if (entry.state === "applied") return true;
-        const ok = await finish(await deps.applicantId(), entry.jobId, "submitted");
-        await setState(tabId, ok ? "applied" : entry.state);
+        const applicant = await deps.applicantId().catch(() => null);
+        const ok = Boolean(applicant) && (await finish(applicant, entry.jobId, "submitted"));
+        await setState(tabId, ok ? "applied" : entry.state, entry.synced);
         if (!ok) deps.badge(tabId, "!", "HireLoop couldn't tell your server this was submitted. Mark it on the Auto Apply page.");
         return true;
       });
@@ -319,13 +437,13 @@
       return serial(() => forget(tabId, true));
     }
 
-    async function isQueueTab(tabId) {
-      return Boolean((await tabs())[tabId]);
+    async function isQueueTab(tabId, page = "") {
+      return Boolean(await openJob(tabId, page));
     }
 
-    async function openJob(tabId) {
+    async function openJob(tabId, page = "") {
       const entry = (await tabs())[tabId];
-      return entry ? entry.jobId : null;
+      return entry && ownsPage(entry, page) ? entry.jobId : null;
     }
 
     async function appliedJob(tabId) {

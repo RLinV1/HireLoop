@@ -34,6 +34,43 @@ posting SHALL NOT be added when Simplify lists the same company and title.
 - **WHEN** a board read finds a posting a list added earlier, under another link
 - **THEN** the next round closes the list's copy with reason `replaced`
 
+### Requirement: A Jibe posting keeps the iCIMS form its list names
+
+When a company's own job list names a direct iCIMS form for a posting, the scraper SHALL keep it as the posting's `form_url`: an https `icims.com` address only, and never an internal-employee site. The posting's `apply_url` SHALL NOT change.
+
+#### Scenario: A list names the form
+
+- **WHEN** a Jibe site's list names `https://acme.icims.com/jobs/123/login` for a posting
+- **THEN** the posting keeps its careers-site `apply_url` and gains that `form_url`
+
+#### Scenario: An internal site or another host
+
+- **WHEN** the list names an `internal-` iCIMS site, an http address, or another host
+- **THEN** the posting has no `form_url`
+
+### Requirement: Auto Apply opens the form a posting's own list names
+
+When a posting's `apply_url` is not on a hiring system the extension fills but its `form_url` is, the form Auto Apply opens SHALL be `form_url`. No posting or application SHALL be added for it.
+
+#### Scenario: A posting on a careers site
+
+- **WHEN** a posting's `apply_url` is on a company's careers site and its `form_url` is an iCIMS form
+- **THEN** the posting is taken by Auto Apply and opens on that form, and the job list still has one posting
+
+### Requirement: A page on that form is matched to its posting
+
+The resume and ATS score lookup, saving or tracking a job by its link, and linking a cover letter SHALL match a page on a posting's `form_url`, with or without its `/login` step, to that posting.
+
+#### Scenario: The applicant opens the form
+
+- **WHEN** the applicant opens the iCIMS form of a listed posting
+- **THEN** the lookup finds that posting for its resume and ATS score
+
+#### Scenario: The applicant tracks the job from the form
+
+- **WHEN** the applicant saves or tracks the job while on that form
+- **THEN** the listed posting is saved, and no second posting is added
+
 ### Requirement: Only a whole list read closes its postings
 
 A list posting SHALL close (`gone_from_board`) only when its list was read whole
@@ -174,3 +211,28 @@ before the window.
 #### Scenario: A board that gives no dates
 - **WHEN** a board lists a posting with no date that the scraper first saw today
 - **THEN** the feed keeps it
+
+### Requirement: A job a student added shows each student their own text
+When two or more students add the same link by hand, HireLoop SHALL keep one
+job posting for it and SHALL show and use, for each student, the company and
+title that student typed, never another student's, everywhere that student
+sees or uses the job: the tracker, the Written Answers and Cover Letters
+pages, saved answers, AI drafts, Gmail notices, cover letters, possible
+connections and company briefs.
+
+#### Scenario: A second student adds the same link
+- **WHEN** one student adds a job by link with one company and title, and a second student then adds the same link with their own
+- **THEN** the second student's notices, drafts, answers pages, letters and connections name the second student's company and title
+
+#### Scenario: The feed lists the job later
+- **WHEN** the feed import starts listing the job a student added
+- **THEN** every student sees the feed's company and title
+
+### Requirement: A job's link out is a web address
+
+The web app SHALL make a job's apply address, and a named fact's source, a clickable link only when it is an http or https address with no user name or password in it. Any other value SHALL show without a link.
+
+#### Scenario: A posting whose address is not a web address
+
+- **WHEN** a job's apply address is `javascript:alert(1)` or `data:text/html,hi`
+- **THEN** its Apply Now, the job page's posting links and Tailor's Open Application button lead nowhere, and nothing runs when they are pressed

@@ -65,10 +65,11 @@ button[aria-haspopup]{text-align:left;min-width:220px}
 (function () {
   "use strict";
   var values = {};            // what Workday would save, per field id
-  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
-  var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["LinkedIn", "Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
+  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], invalidDates: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
+  var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["LinkedIn", "Linkedin corporate page", "Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
   var SCHOOLS = ["Stony Brook University", "State University of New York at Buffalo", "Stanford University", "Massachusetts Institute of Technology", "University of Michigan", "Ohio State University", "Columbia University"];
   var FIELDS = ["Computer Science", "Computer Engineering", "Data Science", "Mathematics", "Economics", "Electrical Engineering", "Nursing"];
+  W.majors = FIELDS;
   var SKILLS = ["Python", "Python (Programming Language)", "SQL", "PostgreSQL", "Java", "JavaScript", "React.js", "Kubernetes", "Docker", "Go (Programming Language)"];
   var PHONE_CODES = ["Canada (+1)", "United States of America (+1)", "India (+91)", "United Kingdom (+44)"];
   var STATES = ["Alabama", "Arizona", "California", "Massachusetts", "New York", "North Carolina", "Ohio", "Oregon", "Pennsylvania", "Texas", "Washington"];
@@ -242,6 +243,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     wrap.appendChild(labelEl(f, id));
     var group = el("div", { role: "group", "data-automation-id": "dateInputWrapper", "aria-labelledby": id + "-label", id: id });
     var LIMIT = { Month: [1, 12, 2], Day: [1, 31, 2], Year: [1900, 2100, 4] };
+    var committed = "";
     f.parts.forEach(function (p) {
       var pid = id + "-dateSection" + p;
       var s = el("input", { type: "text", role: "spinbutton", "aria-label": p, placeholder: p === "Year" ? "YYYY" : p === "Month" ? "MM" : "DD", id: pid, "data-automation-id": "dateSection" + p + "-input", "aria-valuemin": String(LIMIT[p][0]), "aria-valuemax": String(LIMIT[p][1]), inputmode: "numeric" });
@@ -254,9 +256,12 @@ button[aria-haspopup]{text-align:left;min-width:220px}
         if (s.value !== digits) s.value = digits;
         if (ok) s.setAttribute("aria-valuenow", String(n)); else s.removeAttribute("aria-valuenow");
         values[id] = f.parts.map(function (q) { return values[id + "-dateSection" + q] || ""; }).join("/");
+        var now = values[id];
+        setTimeout(function () { committed = now; }, 0);
       }
       s.addEventListener("input", save);
       s.addEventListener("blur", function () { save(); if (values[pid] && p !== "Year") s.value = values[pid]; });
+      s.addEventListener("focusout", function () { if (committed.split("/").length !== f.parts.length || committed.split("/").some(function (q) { return !q; })) W.invalidDates.push(id + " " + committed); });
       group.appendChild(s);
     });
     wrap.appendChild(group);
@@ -296,11 +301,12 @@ button[aria-haspopup]{text-align:left;min-width:220px}
       items.forEach(function (it) {
         var name = typeof it === "string" ? it : it.name;
         var leaf = typeof it === "string" || !it.children;
-        var row = el("div", { role: "option", "data-automation-id": leaf ? "promptLeafNode" : "promptOption", "data-automation-label": name, "aria-selected": String(values[id].indexOf(name) >= 0) });
+        var row = el("div", { role: "option", "data-automation-id": leaf ? "menuItem" : "promptOption", "aria-label": leaf ? name + " not checked" : name, "aria-selected": String(values[id].indexOf(name) >= 0) });
         if (leaf) row.appendChild(el("input", { type: f.multi ? "checkbox" : "radio", tabindex: "-1", "aria-hidden": "true" }));
         row.appendChild(el("div", { "data-automation-id": "promptOption", "data-automation-label": name }, name));
         if (!leaf) row.appendChild(el("span", { "data-automation-id": "promptChevron", "aria-hidden": "true" }, "›"));
-        row.addEventListener("click", function () {
+        row.addEventListener("click", function (e) {
+          if (e.target === row) return;
           if (leaf) choose(name);
           else show(it.children, true);
         });

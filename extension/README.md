@@ -22,7 +22,10 @@ You stay in charge of every application.
 - It **never presses Submit**, Next, Create Account or Sign In. It never
   touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
   details into someone else's fields (references, emergency contacts,
-  referrers).
+  referrers). A block about a reference or an emergency contact is found by
+  its heading (References, Emergency Contact) or by a Relationship box, and is
+  left blank. A job or school question a form repeats is filled once; the
+  later ones are left for you.
 - When a job site makes you **create an account** first (Workday, iCIMS,
   Taleo, SuccessFactors), it fills your email and a strong password your
   server makes and saves first. On that site's **sign-in** page it fills
@@ -111,6 +114,14 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
+     A question that only looks like a saved answer is left to you, not guessed:
+     work authorization or sponsorship for another country (or on a job that
+     looks to be outside the United States, unless the question names it), a
+     GPA, school, degree or location box that asks something else, and a
+     box that asks two questions at once. "Without sponsorship" wording is
+     answered by its meaning, a finished degree and a degree under way are
+     different answers, and a required preferred name gets your first name,
+     marked to check. Search boxes are never touched.
    - **Written questions**: a plain list of the form's written questions.
      Click one to scroll to its field. The panel drafts nothing and inserts
      nothing. The answer comes from the button on the page (below).
@@ -129,13 +140,26 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      scroll to the field. Check each one.
 4. On Workday, fill once on the first step. After you press **Save and
    Continue**, the next step fills by itself (closing the panel stops this).
+   On a Workday application page the extension waits up to 30 seconds for
+   Workday to draw the application itself, not just the page's header,
+   before it reads the page. You still sign in or press **Create Account**
+   yourself; the extension never does. Real Workday pages can show their own
+   security check, which HireLoop does not work around: you pass it.
    On My Experience it adds one Work Experience panel per job and one
    Education panel per school from your experience bank (with Workday's own
-   **Add** button, which only adds an empty panel), types the dates into the
-   month and year boxes, searches Workday's school, field of study and skills
-   lists, and adds your GitHub or website under Websites. If Workday already
-   read your resume into those panels, it leaves them as they are. On other
-   multi-step forms, press **Fill again** after each step.
+   **Add** button, which only adds an empty panel), types each date's parts
+   into the month and year boxes and leaves only the last one (Workday checks
+   a date when a box loses focus), searches Workday's school, field of study
+   and skills lists, and adds your GitHub or website under Websites. If
+   Workday already read your resume into those panels, it leaves them as they
+   are. A major is tried by its exact name first, then Workday's own name for
+   it ("Computer and Information Sciences"). Workday's list options, which it
+   words "LinkedIn not checked" and sometimes lists twice, are matched by their
+   own text. Its question lists all say "Select One Required", so the question
+   above names them. Phone Device Type gets Mobile when a phone is saved, to
+   check. Your resume counts as attached once the page shows its name (up to
+   about 5 seconds), and a file the page already shows is not uploaded again.
+   On other multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
 6. **Auto-track.** Turned on by **Track my applications and save my answers**
    in the side panel's Settings (on by default). Off means none of what
@@ -158,7 +182,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      across a multi-step form. When the page then says the application went
      in (a thank-you message, or a hiring system's confirmation address
      such as Greenhouse's `/confirmation` or Lever's `/thanks`), the job
-     becomes **Applied**, dated today, and those answers replace the draft,
+     becomes **Applied**. Words the page already had when you pressed Submit
+     (help text such as "once you've successfully submitted") and words in
+     another site's frame (an ad) don't count, so a Submit that failed
+     validation is never tracked. It is dated today, and those answers replace the draft,
      with which resume and cover letter the form took. They show under
      **What You Sent** on its page. The save is
      tried twice. If it fails, the toolbar icon shows `!` and the reason.
@@ -204,18 +231,39 @@ you, blue is a written question.
 ## Auto Apply: your queue, opened and filled in tabs
 
 The web app's **Auto Apply** page keeps a queue of jobs you picked. Pick
-rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications in
+rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications (each on the page that
+holds its form: Lever `/apply`, Ashby `/application`, Rippling `/apply`,
+Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`, Workday
+`/apply/applyManually` (a locale or query in the address stays; an address
+already inside the application is left alone), TikTok
+`/resume/<id>/apply` (it asks you to sign in to TikTok; the extension
+never does); any other
+address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
-  press Submit yourself.
+  press Submit yourself. A page where nothing was filled, where only its
+  own pickers (language, country, location, city, state) were, or only an
+  email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
   question, or a job-site account form is left for you. Your server emails
-  you once if you connected Gmail (`../docs/gmail-notifications.md`).
+  you once if you connected Gmail (`../docs/gmail-notifications.md`). A tab
+  also needs you when the extension can't read your saved data, and a page
+  that only holds an embedded form reports after 45 seconds so the form
+  speaks first.
 - **Failed** (`×`): the job has no web address, or its page didn't load.
   Your server marks it failed and emails you.
+- **Closed** (`×`): the hiring system itself says the posting is closed
+  (Lever, Ashby, Greenhouse, Workable, Oracle, iCIMS, and a Workday job's
+  own address whose page says it doesn't exist). A posting iCIMS sends to its
+  job search with `notFound=1`, or Greenhouse to the company's board with
+  `error=true`, counts too; a Greenhouse job page never does. Your server hears it is
+  closed, and the tab leaves the Auto Apply page's list. A state your server
+  didn't take is sent again with the next report; a submit it didn't take
+  leaves the tab as it was and the badge asks you to mark it on the Auto
+  Apply page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
@@ -227,6 +275,23 @@ closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
 Continue, and the tab's mark follows. The extension never presses Submit,
 Next or Create Account for you.
+
+A tab's mark counts every frame with a form, so a careers page that embeds
+the hiring system's form shows **Needs you** while that form has gaps, even
+if the page's own small form filled. A queue tab fills only its form's
+site, a hiring system's site, and the page the job's link first lands on;
+follow a link from it to anywhere else and nothing of yours is typed there.
+A queue tab speaks for its job only on that job's own pages: a site the
+queue let it fill and, on hiring systems whose address names the job posting
+(Greenhouse, Lever, Ashby, Rippling, Workable, iCIMS, Oracle, Workday), the
+same posting. Move the tab to another posting or site and the extension
+treats it like a tab outside the queue: drafts, saved answers, fill counts
+and a Submit go by the page's own link, never to the queued job, and
+another posting on the same hiring system is not filled for you. The page at
+the moment you press Submit decides, so a thank-you page on another site
+still finishes the job. Known limit: a move from one hiring system to a
+different one still counts as the job's own form, because careers pages
+lead there on purpose. Signing out forgets the queue's tabs and the Tab Closed list.
 
 Auto Apply needs two things the rest of the extension doesn't:
 
@@ -327,7 +392,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   signed straight back out. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
   removes every host permission the extension holds: your server's, your
-  web app's and Auto Apply's `https://*/*`. `test/security.test.js` and
+  web app's and Auto Apply's `https://*/*`. A request for your data that
+  was still on its way when you signed out is refused when it answers: it
+  is never cached or handed to a page, so the next person on a shared
+  browser profile never gets your profile. `test/security.test.js` and
   `test/no-remote.test.js` check this.
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
@@ -375,6 +443,10 @@ Routes (`backend/app/routers/site_accounts.py`):
 - A form inside another site's frame cannot be reached with `activeTab`. The
   panel links the embedded form so you can open it in its own tab. A frame
   from the same site is filled and gets its own panel.
+  A careers page that loads its hiring system's form in a frame after the
+  page opened is watched for 60 seconds: a frame of a hiring system (only
+  those hosts) that shows up in that time is filled too, once its fields have
+  settled, when Chrome lets the extension into it.
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the field is left for you. Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
@@ -394,8 +466,15 @@ Routes (`backend/app/routers/site_accounts.py`):
   computer to check a real one (below). On Workday, "How did you hear about
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
-  "Phone Device Type", "previously worked here" and the terms box are
-  left for you. A date the helper can't place is left too. A box labelled
+  "previously worked here" and the terms box are left for you, and so are
+  felony, relatives, earlier employment, confidentiality and salary range
+  questions. "18 or older" is Yes when you saved no answer, to check.
+  Sponsorship asked as "I do not need any sponsorship" is answered from your
+  saved answer, or left blank when your saved facts do not settle it. A menu
+  in the page's header is not a field. The first real Workday application was
+  filled through My Information, My Experience and Application Questions 1 of
+  2 (2026-12-17); later steps, and the pick of LinkedIn and Mobile by HireLoop
+  itself, are not checked live yet. A date the helper can't place is left too. A box labelled
   "Today's date", "Date signed" or "Signature date" gets today's date,
   marked to check. Skills are searched one by one (at most 15) and only an exact match
   is picked. Workday hides its required star from screen readers; the
@@ -442,6 +521,12 @@ The content scripts read a page's fields (`scan`), match each to your data
 (`matcher`, `options`, `profile`), fill what is safe (`fill`) and hand the
 review to the side panel (`review`), which draws it (`panel`). `job` finds the company and title for tracking;
 `submitted` watches for your own Submit and the page that confirms it.
+
+The scan also reads what forms draw in their own way: a drop-down drawn as a
+plain box (`role="combobox"` with no input inside) is a list; checkboxes in
+one `fieldset` or `role="group"` are one question, named by the group; a
+list named only "Select" or "Search" is named by the question above it; and
+month, day and year boxes carry the question above them.
 
 The service worker changes a session storage value it read (each tab's
 resume pick, pending submits, tracked links) inside `locked(key, ...)`, so two
@@ -547,14 +632,31 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
+- `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
+  postings through Auto Apply in test Chrome against a running local stack,
+  with a fresh test applicant. `jobs.json` is a list of
+  `{"id": "<job id on the stack>", "system": "<name for the files>"}`.
+  It queues five at a time, waits up to 150 seconds for each group, and
+  writes `<n>-<system>.json` (the tab's state, the fields filled, the
+  required ones left blank, and filled ones the page lost), a
+  `<n>-<system>.jpg` screenshot, `summary.json`, and `blocked.txt`. Like
+  `live.mjs`, it blocks every request to a job site that is not a GET, HEAD,
+  OPTIONS or a read-only GraphQL `query`, so nothing is submitted or
+  uploaded. Environment: `CHROME_PATH` (Chromium or Chrome for Testing),
+  `HIRELOOP_API` (the API, default `http://127.0.0.1:8000`), `PERSONA`
+  (`citizen`, `student` or `canadian`: which saved work answers the
+  applicant has; default `citizen`) and `MAILPIT` (the stack's mail catcher,
+  for a stack that wants the signup confirmed: the script opens the
+  confirmation link it finds there).
+
 - `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
   video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
   beside the page while the extension works, against a running stack (with
   Local AI turned on and a pulled
-  model): resume reading, the Jobs page, the ATS score, Tailor, a cover
-  letter, and the extension filling a practice application and Create
-  Account page. It never presses Submit or Create Account. Setup and model
-  waits are cut; `DEMO_TTS_PYTHON` and `DEMO_TTS_MODELS` add a local voice.
+  model): a resume uploaded and tailored, Auto Apply filling the real
+  postings `DEMO_POSTINGS` names, a drafted answer, and the Tracker. It
+  blocks every request that would send data to a job site and never presses
+  Submit. Setup and model waits are cut; `DEMO_TTS_PYTHON` and `DEMO_TTS_MODELS` add a local voice.
   `frontend/docs/demo-video.md` has the steps. `live.mjs` takes `RECORD` (an .mp4) to
   film a fill on a real posting, page and side panel side by side.
 - `test:workday-live <Workday posting URL>` (`test/browser/workday-live.mjs`)

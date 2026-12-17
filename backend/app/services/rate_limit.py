@@ -47,8 +47,30 @@ class FailedAttempts:
         return max(1, math.ceil(oldest_that_counts + self.window - self._clock()))
 
     def failed(self, key: str) -> None:
+        self.begin(key)
+
+    def begin(self, key: str) -> float:
+        """Count a try as failed before it is made, and answer when, for
+        `forgive`. Check, then begin, with no await between: tries sent at
+        once then each see the others, so they cannot all pass `check`
+        while the first is still out."""
         self._recent(key)
-        self._seen.setdefault(key, deque()).append(self._clock())
+        at = self._clock()
+        self._seen.setdefault(key, deque()).append(at)
+        return at
+
+    def forgive(self, key: str, at: float) -> None:
+        """Take back one try counted by `begin` at `at`: it was not refused
+        (it signed in, or never reached the other side)."""
+        times = self._seen.get(key)
+        if times is None:
+            return
+        try:
+            times.remove(at)
+        except ValueError:
+            return
+        if not times:
+            del self._seen[key]
 
     def succeeded(self, key: str) -> None:
         self._seen.pop(key, None)

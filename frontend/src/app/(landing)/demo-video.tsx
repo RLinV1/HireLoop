@@ -21,8 +21,8 @@ const VIDEO_HTML = [
  * linked from the footer's Product column. It sat under the home page's hero
  * until the user moved it to a page of its own (2026-12-12). Made by
  * `extension/test/browser/demo.mjs` on a real local stack (resume reading,
- * the Jobs page, the ATS score, Tailor and a cover letter on a local model,
- * the extension filling an application and stopping before Submit) and
+ * the Jobs page, Tailor on a local model, Auto Apply with the extension
+ * filling real applications and stopping before Submit, the Tracker) and
  * saved as `public/demo/hireloop-demo.mp4` with a poster frame
  * (`frontend/docs/demo-video.md` says how to record it again). It plays
  * muted, looping, with its captions burned in, so it reads without sound.
@@ -36,8 +36,8 @@ export function DemoVideo({ heading: Heading = "h2" }: { heading?: "h1" | "h2" }
           See HireLoop work
         </Heading>
         <p className={cn(TYPE.lead, "text-ink-muted mx-auto mt-4 max-w-2xl")}>
-          A minute and a half on a real install: read a resume, score it for a job, tailor it, write
-          a cover letter, then let the extension fill an application and stop before Submit.
+          One application from start to end: upload a resume, tailor it and press Auto Apply. The
+          extension fills the real form and stops before Submit, and the Tracker keeps up.
         </p>
         <div
           className="border-border mx-auto mt-10 aspect-[16/10] w-full max-w-5xl overflow-hidden rounded-2xl border bg-black shadow-[var(--mk-shadow-float)]"

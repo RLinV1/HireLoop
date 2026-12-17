@@ -38,6 +38,54 @@ def typed_text(posting_column, typed_column):
     return case((ADDED, func.coalesce(typed_column, posting_column)), else_=posting_column).label(posting_column.key)
 
 
+def typed_logo(posting_column):
+    """The posting's logo source (company_domain or company_logo_url) as one
+    student sees it: on an added job (ADDED) whose company that student typed
+    differently, none, since the posting's logo was found for the first
+    adder's company (services/added_logos.py); else the posting's own. The
+    caller may fill a missing logo from the link (added_logos.own_site).
+    Needs own_application's join, as typed_text does."""
+    differs = func.lower(func.trim(Job_Application.company_name)) != func.lower(func.trim(Job_Post.company_name))
+    return case((and_(ADDED, differs), None), else_=posting_column).label(posting_column.key)
+
+
+def seen_logo(job: Job_Post, company: str | None) -> tuple[str | None, str | None]:
+    """typed_logo for a loaded posting: its (company_domain, company_logo_url)
+    for a student who sees it under `company` (seen_text). On an added job
+    under another company than the posting's, the employer's own site from
+    its link, if any, never the first adder's company's logo."""
+    added = getattr(job, "company_id", None) is None and getattr(job, "added_by_student", False)
+    same = (company or "").strip().casefold() == (job.company_name or "").strip().casefold()
+    if not added or same or not company:
+        return job.company_domain, job.company_logo_url
+    from app.services.added_logos import own_site
+
+    return own_site(job.apply_url) or (None, None)
+
+
+def own_application(applicant_id: uuid.UUID):
+    """The ON clause that joins this applicant's own application to a
+    posting (outer join it), so typed_text can read their typed text."""
+    return and_(Job_Application.job_id == Job_Post.id, Job_Application.applicant_id == applicant_id)
+
+
+async def seen_text(session: AsyncSession, applicant_id: uuid.UUID, job: Job_Post) -> tuple[str | None, str | None]:
+    """The company and title of `job` as this applicant sees them
+    (typed_text): on a job they added, what they typed, never the text of
+    the student who added the same link first. Every reader of a job that a
+    student may have added (postings.reachable) shows and prompts with
+    these, not job.company_name and job.title."""
+    if getattr(job, "company_id", None) is not None or not getattr(job, "added_by_student", False):
+        return job.company_name, job.title
+    row = (await session.execute(
+        select(Job_Application.company_name, Job_Application.title)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job.id)
+    )).first()
+    if row is None:
+        return job.company_name, job.title
+    return row.company_name or job.company_name, row.title or job.title
+
+
 async def listed(session: AsyncSession, posting_id: uuid.UUID, *, keywords: bool = False) -> Job_Post | None:
     """The listed posting with this id, or None (unknown, draft, paused,
     closed, or a company's own). `keywords` loads the cached keywords too."""
