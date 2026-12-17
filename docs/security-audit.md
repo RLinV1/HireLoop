@@ -192,6 +192,13 @@ manifest's CSP and that it exposes nothing to pages. Status: run, passes
 popup-only check, or taking the password's address from the message) made
 four of them fail.
 
+**Finding, fixed 2026-12-16 (Low to Medium):** a `GET /autofill/me` answer
+that arrived after sign-out was cached and handed to the page, so the
+next page or user on a shared browser profile could get the signed-out
+person's profile. Now each sign-out is counted and a late answer is
+refused and never cached (`bundle` in `extension/src/background.js`).
+Test: "data still on its way when the applicant signs out is never kept".
+
 ### Not covered by a new test
 
 - File uploads: size and type are checked by magic bytes and tested in the

@@ -44,6 +44,34 @@ so while the page has another file field for the resume.
 - **WHEN** a page has an unlabelled file field in a box reading "Autofill from resume. Upload your resume here to autofill key application fields." and a file field labelled "Resume"
 - **THEN** the first is not matched and nothing is attached to it, and the second gets the resume
 
+### Requirement: A hiring system's form that loads late is filled
+
+After a fill on a page, the extension SHALL watch that page for 60 seconds and fill an iframe of a hiring system that loads in that time, and one already there. It SHALL notice and fill only frames on a hiring system's host.
+
+#### Scenario: A careers page loads its form late
+
+- **WHEN** a company's careers page adds a Greenhouse application iframe ten seconds after the page opened
+- **THEN** the extension fills that frame
+
+#### Scenario: Another site's frame
+
+- **WHEN** an iframe from an ad host loads on the page
+- **THEN** the extension does not fill it
+
+#### Scenario: A frame already filled
+
+- **WHEN** a hiring system's frame already has the extension's scripts running
+- **THEN** the extension does not start them a second time
+
+### Requirement: A hiring system's frame waits for its fields to settle
+
+A frame on a hiring system's host SHALL wait for its page and its fields to settle before it scans, as the top page does.
+
+#### Scenario: A form still drawing
+
+- **WHEN** a hiring system's frame has just loaded and its fields are still being drawn
+- **THEN** the frame scans after they settle
+
 ### Requirement: The review panel lists only optional blank fields it can name
 
 The review panel SHALL leave out of "Optional fields left blank" any field that has no label, aria label, placeholder, name or known meaning.
@@ -292,6 +320,30 @@ When the applicant presses Start on the web app's Auto Apply page, the extension
 - **WHEN** a queued job has no http or https address, or its page does not load
 - **THEN** the extension tells the server the job failed and fills the next one
 
+### Requirement: A queued job opens on the page that holds its form
+
+When the posting's hiring system keeps its application form on a page of its own, Auto Apply SHALL open the queued job on that page: Lever `/apply`, Ashby `/application`, Rippling `/apply`, Workable `/apply/`, Oracle `/apply/email` and iCIMS `/login`. Any other address SHALL open as given.
+
+#### Scenario: A Lever posting
+
+- **WHEN** a queued job's address is a Lever posting such as `https://jobs.lever.co/acme/<id>`
+- **THEN** its tab opens on `https://jobs.lever.co/acme/<id>/apply`
+
+#### Scenario: An iCIMS posting with a query
+
+- **WHEN** a queued job's address is an iCIMS posting ending in `/job?mobile=false`
+- **THEN** its tab opens on the same page ending in `/login?mobile=false`
+
+#### Scenario: The address already is the form
+
+- **WHEN** a queued job's address already ends in the form page, such as `/apply` on Lever or `/apply/email` on Oracle
+- **THEN** its tab opens on that address unchanged
+
+#### Scenario: Not a hiring system's posting
+
+- **WHEN** a queued job's address is a company page, a hiring system's list of jobs, or a host that only looks like a hiring system
+- **THEN** its tab opens on that address unchanged
+
 ### Requirement: The applicant's own submit finishes a queue job
 
 When the applicant submits a queue tab's form themselves and the page confirms it, the extension SHALL tell the server the job was submitted, once, and the server sends the Submitted email. A queue tab the applicant closes unsubmitted SHALL show as Tab Closed; one closed from the web app SHALL not.
@@ -300,6 +352,71 @@ When the applicant submits a queue tab's form themselves and the page confirms i
 
 - **WHEN** the applicant presses Submit in a queue tab and the page thanks them
 - **THEN** the server records the job as submitted once, and the extension sends no second notice
+
+### Requirement: A closed posting leaves the Auto Apply queue
+
+When a queue tab's page is its hiring system's own notice that the posting is closed (Lever, Ashby, Greenhouse, Workable or Oracle), the extension SHALL tell the server the job is closed, set the tab's badge to say so, and leave the tab out of the web app's list of tabs.
+
+#### Scenario: Lever says the posting is closed
+
+- **WHEN** a queue tab shows Lever's notice that the job posting might have closed
+- **THEN** the server is told the job is closed, the badge says the posting is closed, and the web app's list no longer shows that tab
+
+#### Scenario: The server does not take it
+
+- **WHEN** the server cannot be told that the posting is closed
+- **THEN** the tab shows needs you and stays in the list
+
+#### Scenario: Other wording on other sites
+
+- **WHEN** a page on a site that is not one of these hiring systems says a job is closed
+- **THEN** the extension does not report the job as closed
+
+### Requirement: A state or submit the server did not take is not forgotten
+
+The extension SHALL send a queue tab's fill state again with its next report when the server did not take it, also when the server could not name the applicant. When the server does not take a submit, the tab SHALL keep its state and its badge SHALL tell the applicant to mark the job on the Auto Apply page.
+
+#### Scenario: A fill state fails once
+
+- **WHEN** the server refuses a tab's needs you state and the form is reported again
+- **THEN** the state is sent again once, and not again after the server takes it
+
+#### Scenario: A submit fails
+
+- **WHEN** the page confirms a submit and the server cannot be told
+- **THEN** the tab stays as it was and its badge says to mark it on the Auto Apply page
+
+### Requirement: A queue tab that cannot read the applicant's data needs you
+
+When the extension cannot read the applicant's saved data, a queue tab SHALL NOT stay on filling. The tab SHALL report needs you, with the reason shown in the side panel.
+
+#### Scenario: The saved data cannot be read
+
+- **WHEN** a queue tab's form is scanned and the saved data cannot be read
+- **THEN** the side panel says it could not read the data, and the tab reports needs you
+
+### Requirement: Nothing filled, or only an email box, is never Ready
+
+A queue tab SHALL NOT be Ready when its fill touched no field, or when the only field it filled was an email box. The first counts as a page with no form and the second as an account step the applicant sends.
+
+#### Scenario: A page where nothing matched
+
+- **WHEN** a fill finds only fields it does not touch
+- **THEN** the page counts as having no form, and a tab still on filling shows needs you
+
+#### Scenario: Only an email box
+
+- **WHEN** a first step asks only for an email and the fill fills it
+- **THEN** the tab shows needs you
+
+### Requirement: An embedded form speaks before its page
+
+When a page has an embedded form and no fields of its own, the extension SHALL wait 45 seconds before it reports to the queue, so the embedded form's own report comes first.
+
+#### Scenario: A careers page around a form
+
+- **WHEN** a careers page has an embedded form and no fields of its own
+- **THEN** the page reports after 45 seconds, and the embedded form reports as soon as it is filled
 
 ### Requirement: Only the web app's own address can start Auto Apply
 
@@ -476,6 +593,57 @@ checkbox as one question with two choices.
 - **WHEN** a form asks a question with Yes and No buttons and a hidden checkbox
 - **THEN** the review shows one question, and a saved answer presses one button once
 
+### Requirement: A drop-down drawn as a plain box is a list
+
+The scan SHALL read an element with `role="combobox"` as a list to pick from when it is not an input, select or text box, is not editable and holds no input of its own, in the same way as a button with `aria-haspopup="listbox"`.
+
+#### Scenario: A plain box with a label
+
+- **WHEN** a page draws a Gender drop-down as a `div` with `role="combobox"` that shows "Select..."
+- **THEN** the scan reports a list named Gender that is not yet filled
+
+#### Scenario: A combobox that holds an input
+
+- **WHEN** a `role="combobox"` box holds a text input labelled City
+- **THEN** the scan reports a text field named City, not a list
+
+### Requirement: Checkboxes in one named group are one question
+
+The scan SHALL read a `fieldset` or `role="group"` that holds two or more checkboxes and no other control as one question named by the group, whatever name each box has. The question SHALL be required when any box or the group's label is.
+
+#### Scenario: Boxes with different names
+
+- **WHEN** a group "Employment Type Desired" holds two required checkboxes named 1 and 2
+- **THEN** the scan reports one required question with the options Full-Time and Part-time
+
+#### Scenario: A lone checkbox
+
+- **WHEN** a single checkbox "I agree to the terms" is on the page, outside any group
+- **THEN** the scan reports it as one checkbox, as before
+
+### Requirement: A list named only Select or Search takes the question above it
+
+When a list or box has no name but "Select", "Search" or "Choose", the scan SHALL name it by the question above it, and keep the old name only when no question is found.
+
+#### Scenario: A list called Select
+
+- **WHEN** a drawn list is labelled only "Select" and a question reads "I can start in June." above it
+- **THEN** the scan names the list "I can start in June."
+
+#### Scenario: A real search box
+
+- **WHEN** a text box is labelled "Search jobs"
+- **THEN** the scan keeps that name
+
+### Requirement: Month, day and year boxes carry the question above them
+
+When three boxes labelled month, day and year sit together, the scan SHALL record the question above them on each box.
+
+#### Scenario: An earliest start date
+
+- **WHEN** a page asks "What is your earliest start date?" above month, day and year boxes
+- **THEN** each of the three boxes carries that question
+
 ### Requirement: The job title is never the company's name
 The extension SHALL NOT take the company's name, with or without a legal or
 business suffix, as the job title.
@@ -607,6 +775,30 @@ A queue tab's state SHALL come from every frame that reported a form, and needs_
 - **WHEN** the applicant signs out while queue tabs are open
 - **THEN** the extension forgets those tabs and the Tab Closed list, takes their badges off, and fills none of them for the next person who signs in
 
+### Requirement: A queue tab speaks only for its own job posting
+
+A queue tab SHALL speak for its job only on that job's own pages: a site the queue let it fill and, on a hiring system whose address names the job posting, the same posting. On any other page the extension SHALL treat the tab as one outside the queue. The page at the time of the Submit press decides which job the submit finishes.
+
+#### Scenario: The tab moves to another job posting
+
+- **WHEN** the applicant moves a queue tab to another job posting on the same hiring system and fills a form there
+- **THEN** that page is not filled for the queue, its fill counts are not credited to the queued job, and the queued job's drafts and saved answers are not used
+
+#### Scenario: A submit on another job posting
+
+- **WHEN** the applicant presses Submit on another job posting in a queue tab and the page confirms it
+- **THEN** the queued job is not finished as submitted, and the application is tracked by its own link
+
+#### Scenario: A thank-you page on another site
+
+- **WHEN** the applicant presses Submit on the queued job's form and the confirmation loads on another site
+- **THEN** the queued job is finished as submitted
+
+#### Scenario: A different page of the same posting
+
+- **WHEN** a queue tab moves from the job's form to that posting's confirmation page, or the same posting under another address of its hiring system
+- **THEN** the tab still speaks for the queued job
+
 ### Requirement: Sign-in guesses sent at once count against the brake
 
 The server SHALL count a password sign-in try against its per-email and per-address limits from the moment the try starts, so tries sent at the same time cannot all pass the limit. A try that signs in, or that never reaches the sign-in service, SHALL NOT count as a failure.
@@ -620,3 +812,17 @@ The server SHALL count a password sign-in try against its per-email and per-addr
 
 - **WHEN** a sign-in cannot reach the sign-in service and answers 502
 - **THEN** the try is not counted as a failure
+
+### Requirement: A signed-out applicant's data is never kept or served
+
+The extension SHALL refuse an answer to a request for the applicant's data that began before a sign-out. It SHALL NOT cache that answer or hand it to a page, and SHALL answer "Sign in from the HireLoop side panel first." instead.
+
+#### Scenario: Sign out while the profile is on its way
+
+- **WHEN** the applicant signs out after the extension asked the server for their data and before the server answered
+- **THEN** the late answer is refused with "Sign in from the HireLoop side panel first.", none of the profile reaches the page, and nothing is saved in the session cache
+
+#### Scenario: The next request after that sign-out
+
+- **WHEN** a page asks for the applicant's data after that sign-out and nobody has signed in
+- **THEN** the request is refused until someone signs in

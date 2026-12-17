@@ -207,18 +207,31 @@ you, blue is a written question.
 ## Auto Apply: your queue, opened and filled in tabs
 
 The web app's **Auto Apply** page keeps a queue of jobs you picked. Pick
-rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications in
+rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications (each on the page that
+holds its form: Lever `/apply`, Ashby `/application`, Rippling `/apply`,
+Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`; any other
+address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
-  press Submit yourself.
+  press Submit yourself. A page where nothing was filled, or only an email
+  box, is never Ready.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
   question, or a job-site account form is left for you. Your server emails
-  you once if you connected Gmail (`../docs/gmail-notifications.md`).
+  you once if you connected Gmail (`../docs/gmail-notifications.md`). A tab
+  also needs you when the extension can't read your saved data, and a page
+  that only holds an embedded form reports after 45 seconds so the form
+  speaks first.
 - **Failed** (`×`): the job has no web address, or its page didn't load.
   Your server marks it failed and emails you.
+- **Closed** (`×`): the hiring system itself says the posting is closed
+  (Lever, Ashby, Greenhouse, Workable, Oracle). Your server hears it is
+  closed, and the tab leaves the Auto Apply page's list. A state your server
+  didn't take is sent again with the next report; a submit it didn't take
+  leaves the tab as it was and the badge asks you to mark it on the Auto
+  Apply page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
@@ -236,7 +249,17 @@ the hiring system's form shows **Needs you** while that form has gaps, even
 if the page's own small form filled. A queue tab fills only its form's
 site, a hiring system's site, and the page the job's link first lands on;
 follow a link from it to anywhere else and nothing of yours is typed there.
-Signing out forgets the queue's tabs and the Tab Closed list.
+A queue tab speaks for its job only on that job's own pages: a site the
+queue let it fill and, on hiring systems whose address names the job posting
+(Greenhouse, Lever, Ashby, Rippling, Workable, iCIMS, Oracle, Workday), the
+same posting. Move the tab to another posting or site and the extension
+treats it like a tab outside the queue: drafts, saved answers, fill counts
+and a Submit go by the page's own link, never to the queued job, and
+another posting on the same hiring system is not filled for you. The page at
+the moment you press Submit decides, so a thank-you page on another site
+still finishes the job. Known limit: a move from one hiring system to a
+different one still counts as the job's own form, because careers pages
+lead there on purpose. Signing out forgets the queue's tabs and the Tab Closed list.
 
 Auto Apply needs two things the rest of the extension doesn't:
 
@@ -337,7 +360,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   signed straight back out. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
   removes every host permission the extension holds: your server's, your
-  web app's and Auto Apply's `https://*/*`. `test/security.test.js` and
+  web app's and Auto Apply's `https://*/*`. A request for your data that
+  was still on its way when you signed out is refused when it answers: it
+  is never cached or handed to a page, so the next person on a shared
+  browser profile never gets your profile. `test/security.test.js` and
   `test/no-remote.test.js` check this.
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
@@ -385,6 +411,10 @@ Routes (`backend/app/routers/site_accounts.py`):
 - A form inside another site's frame cannot be reached with `activeTab`. The
   panel links the embedded form so you can open it in its own tab. A frame
   from the same site is filled and gets its own panel.
+  A careers page that loads its hiring system's form in a frame after the
+  page opened is watched for 60 seconds: a frame of a hiring system (only
+  those hosts) that shows up in that time is filled too, once its fields have
+  settled, when Chrome lets the extension into it.
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the field is left for you. Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
@@ -452,6 +482,12 @@ The content scripts read a page's fields (`scan`), match each to your data
 (`matcher`, `options`, `profile`), fill what is safe (`fill`) and hand the
 review to the side panel (`review`), which draws it (`panel`). `job` finds the company and title for tracking;
 `submitted` watches for your own Submit and the page that confirms it.
+
+The scan also reads what forms draw in their own way: a drop-down drawn as a
+plain box (`role="combobox"` with no input inside) is a list; checkboxes in
+one `fieldset` or `role="group"` are one question, named by the group; a
+list named only "Select" or "Search" is named by the question above it; and
+month, day and year boxes carry the question above them.
 
 The service worker changes a session storage value it read (each tab's
 resume pick, pending submits, tracked links) inside `locked(key, ...)`, so two

@@ -593,8 +593,21 @@
     }
   }
 
+  /** What one fill left for the applicant: required fields, written questions, an account form. */
+  function countLeft(results, account) {
+    const done = results.filter((r) => ["filled", "kept", "review"].includes(r.status));
+    const onlyEmail = done.length > 0 && done.every((r) => r.key === "email");
+    const touched = results.some((r) => !["never", "unmatched"].includes(r.status));
+    return {
+      total: (touched ? results.filter((r) => r.status !== "never").length : 0) + (account ? account.results.length : 0),
+      needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
+      questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
+      account: Boolean(account) || onlyEmail,
+    };
+  }
+
   return {
-    fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
+    countLeft, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
     setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });
