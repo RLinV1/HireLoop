@@ -11,7 +11,7 @@ test("a company with nothing to show has no Company tab", () => {
   assert.equal(
     hasCompanyContent({
       ...none,
-      company: { company: "A", website: "javascript:alert(1)", facts: [] },
+      company: { website: "javascript:alert(1)", facts: [] },
       connections: { contacts: [], searches: [] },
     }),
     false,
@@ -19,7 +19,7 @@ test("a company with nothing to show has no Company tab", () => {
 });
 
 test("any one of facts, posting text, a website or connections keeps the tab", () => {
-  const company = { company: "A", website: null, facts: [] };
+  const company = { website: null, facts: [] };
   assert.equal(hasCompanyContent({ ...none, company: { ...company, facts: [fact] } }), true);
   assert.equal(hasCompanyContent({ ...none, about: true }), true);
   assert.equal(
