@@ -283,15 +283,22 @@
     return Array.from(map.values()).filter((p) => Object.values(p.els).flat().some((el) => fill.shown(el) || el.type === "hidden"));
   }
 
-  function hasContent(panel) {
-    return Object.values(panel.els).flat().some((el) => {
-      if (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio")) return el.checked;
-      if (el.tagName === "INPUT" && isPrompt(el)) return pills(el).length > 0;
-      if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return Boolean(el.value && el.value.trim());
-      if (el.getAttribute("aria-haspopup") === "listbox") return !/^(select one)?$/i.test(cleanLabel(el.textContent || ""));
-      return false;
-    });
+  function filled(el) {
+    if (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio")) return el.checked;
+    if (el.tagName === "INPUT" && isPrompt(el)) return pills(el).length > 0;
+    if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return Boolean(el.value && el.value.trim());
+    if (el.getAttribute("aria-haspopup") === "listbox") return !/^(select one)?$/i.test(cleanLabel(el.textContent || ""));
+    return false;
   }
+
+  function hasContent(panel) {
+    return Object.values(panel.els).flat().some(filled);
+  }
+
+  const PANEL_BOX = /^(workExperience|education|webAddress)-\d+--/;
+
+  /** Anything inside one of Workday's repeatable panels, decided by its id. */
+  const inPanel = (el) => PANEL_BOX.test(el.id || "");
 
   function addButton(doc, kind) {
     const title = SECTIONS[kind].title;
@@ -337,6 +344,7 @@
     const el = first(panel, ...names);
     if (!el || value == null || value === "") return;
     const label = `${title}: ${labelOf(el) || names[0]}`;
+    if (filled(el)) return results.push({ d: desc(el, "text", label), key, status: "kept" });
     if (isPrompt(el)) {
       results.push(await fillPrompt(el, label, key, value, {}, results.ctx));
       return;
@@ -353,13 +361,17 @@
     results.push({ d, key, status: "filled", value: String(value) });
   }
 
+  function dateBoxes(panel, name) {
+    const els = [];
+    for (const h of panel.els[name] || []) els.push(...(h.matches("input") ? [h] : dateInputsUnder(h)));
+    if (!els.length) els.push(...Array.from(panel.doc.querySelectorAll(`[id^="${panel.prefix}${name}-"]`)).filter((e) => e.tagName === "INPUT"));
+    return els;
+  }
+
   async function panelDate(results, panel, title, name, want) {
     if (halted(results.ctx)) return;
     const holders = panel.els[name] || [];
-    const doc = panel.doc;
-    const els = [];
-    for (const h of holders) els.push(...(h.matches("input") ? [h] : dateInputsUnder(h)));
-    if (!els.length) els.push(...Array.from(doc.querySelectorAll(`[id^="${panel.prefix}${name}-"]`)).filter((e) => e.tagName === "INPUT"));
+    const els = dateBoxes(panel, name);
     const parts = dateParts(els.filter((e) => fill.shown(e)));
     if (!Object.keys(parts).length) return;
     const group = parts.Month ? parts.Month.closest("[role='group']") : null;
@@ -394,7 +406,8 @@
     await panelText(results, panel, title, ["companyName", "company"], e.organization, "current_company");
     await panelText(results, panel, title, ["location"], e.location, "location");
     const current = first(panel, "currentlyWorkHere");
-    if (current && e.end_kind === "present" && !current.checked) {
+    const ended = dateBoxes(panel, "endDate").some((x) => x.value);
+    if (current && e.end_kind === "present" && !current.checked && !ended) {
       fill.check(current);
       results.push({ d: desc(current, "checkbox", `${title}: I currently work here`), key: "current", status: current.checked ? "filled" : "needs", value: current.checked ? "Checked" : undefined, reason: current.checked ? undefined : "Wouldn't take a click" });
       await wait(results.ctx, 150);
@@ -414,24 +427,67 @@
     await panelDate(results, panel, title, "lastYearAttended", { Year: year(e.end_month) });
   }
 
+  const ENDINGS = /\b(inc|incorporated|corp|corporation|co|company|llc|ltd|limited|the)\b/g;
+  const squash = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(ENDINGS, " ").replace(/\s+/g, " ").trim();
+  const site = (v) => String(v || "").toLowerCase().replace(/^\s*[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[?#].*$/, "").replace(/\/+$/, "").trim();
+
+  function shown(panel, ...names) {
+    const el = first(panel, ...names);
+    if (!el) return "";
+    if (isPrompt(el)) return pills(el).map(pillText).join(" ");
+    if (el.getAttribute("aria-haspopup") === "listbox") return filled(el) ? cleanLabel(el.textContent || "") : "";
+    return el.value || "";
+  }
+
+  const IDENTITY = {
+    workExperience: {
+      panel: (p) => [squash(shown(p, "jobTitle")), squash(shown(p, "companyName", "company"))],
+      entry: (e) => [squash(e.title), squash(e.organization)],
+    },
+    education: {
+      panel: (p) => [squash(shown(p, "school", "schoolName"))],
+      entry: (e) => [squash(e.organization || e.title)],
+    },
+    webAddress: { panel: (p) => [site(shown(p, "url"))], entry: (u) => [site(u)] },
+  };
+
+  const sameEntry = (have, want) => have.some(Boolean) && have.every((v, i) => !v || v === want[i]);
+
   async function fillSection(doc, kind, list, results, filler) {
     if (!list.length || halted(results.ctx)) return;
     const existing = panelsOf(doc, kind);
-    if (existing.some(hasContent)) {
-      // Workday read the resume (or the applicant typed) into these already.
-      const el = Object.values(existing[0].els).flat()[0];
-      results.push({ d: desc(el, "section", SECTIONS[kind].one), key: kind, status: "kept", reason: "Already filled on the page; check each entry" });
-      existing.forEach((p) => Object.values(p.els).flat().forEach((x) => results.handled.add(x)));
-      return;
-    }
     if (!addButton(doc, kind) && !existing.length) return;
-    const panels = await ensurePanels(doc, kind, list.length, results.ctx);
-    for (let i = 0; i < panels.length && i < list.length && !halted(results.ctx); i++) {
-      await filler(results, panels[i], i, list[i]);
+    const id = IDENTITY[kind];
+    const entries = list.map((entry) => ({ entry, key: id.entry(entry) }));
+    const used = new Set();
+    let stray = 0;
+    const named = existing.filter(hasContent).map((panel) => ({ panel, have: id.panel(panel) }));
+    named.sort((x, y) => Number(y.have.some(Boolean)) - Number(x.have.some(Boolean)));
+    for (const { panel, have } of named) {
+      if (halted(results.ctx)) return;
+      const hit = entries.find((x) => !used.has(x) && sameEntry(have, x.key)) || entries.find((x) => sameEntry(have, x.key))
+        || (have.some(Boolean) ? null : entries.find((x) => !used.has(x)));
+      if (!hit) { stray++; continue; }
+      used.add(hit);
+      await filler(results, panel, existing.indexOf(panel), hit.entry);
     }
-    if (panels.length < list.length) {
-      const el = Object.values((panels[0] || { els: {} }).els).flat()[0] || addButton(doc, kind);
-      if (el) results.push({ d: desc(el, "section", SECTIONS[kind].one), key: kind, status: "needs", reason: `Only ${panels.length} of your ${list.length} entries fit; add the rest yourself` });
+    const missing = entries.filter((x) => !used.has(x));
+    if (stray) {
+      if (missing.length) {
+        const el = Object.values(existing[0].els).flat()[0];
+        results.push({ d: desc(el, "section", SECTIONS[kind].one), key: kind, status: "needs", reason: `${missing.length} of your ${list.length} saved entries weren't found among the ones already on the page; check it for missing entries` });
+      }
+    } else if (missing.length) {
+      const blank = existing.filter((p) => !hasContent(p)).length;
+      const panels = await ensurePanels(doc, kind, existing.length + Math.max(0, missing.length - blank), results.ctx);
+      const open = panels.filter((p) => !hasContent(p));
+      for (let i = 0; i < open.length && i < missing.length && !halted(results.ctx); i++) {
+        await filler(results, open[i], panels.indexOf(open[i]), missing[i].entry);
+      }
+      if (open.length < missing.length) {
+        const el = Object.values((panels[0] || { els: {} }).els).flat()[0] || addButton(doc, kind);
+        if (el) results.push({ d: desc(el, "section", SECTIONS[kind].one), key: kind, status: "needs", reason: `Only ${panels.length} of your ${list.length} entries fit; add the rest yourself` });
+      }
     }
     panelsOf(doc, kind).forEach((p) => Object.values(p.els).flat().forEach((x) => {
       results.handled.add(x);
@@ -581,5 +637,5 @@
     };
   }
 
-  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, addButton, isPrompt };
+  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, inPanel, addButton, isPrompt };
 });

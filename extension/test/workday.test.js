@@ -40,7 +40,7 @@ async function flow(edit = () => {}) {
   Object.defineProperty(dom.window.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
   async function run(extra = {}) {
     const wd = await workday.fillWorkday(doc, data, facts, { now: "2026-12-11T12:00:00", ...extra });
-    const own = (d) => !wd.handled.has(d.el) && !(d.els || []).some((el) => wd.handled.has(el));
+    const own = (d) => !wd.handled.has(d.el) && !(d.els || []).some((el) => wd.handled.has(el)) && ![d.el, ...(d.els || [])].some(workday.inPanel);
     const rest = await fill.fillPage(() => scan(doc).filter(own), facts, { wait: () => Promise.resolve(), getResume: async () => RESUME, ...extra });
     return [...wd.results, ...rest];
   }
@@ -216,6 +216,122 @@ test("Workday's resume parse already filled the panels: left as they are", async
   assert.equal(workday.panelsOf(doc, "workExperience").length, 1);
   assert.equal(title.value, "Parsed Title");
   assert.equal(doc.getElementById(`${panel.prefix}companyName`).value, "");
+});
+
+const ANSWERED = { "source--source": ["LinkedIn"], candidateIsPreviousWorker: "No", "name--legalName--firstName": "Sam", "name--legalName--lastName": "Seeker", "address--addressLine1": "1", "address--city": "x", "address--countryRegion": "Ohio", "address--postalCode": "1", "phoneNumber--phoneType": "Mobile", "phoneNumber--phoneNumber": "1" };
+
+/** My Experience with saved drafts already in a section, as Workday's resume parse leaves them. */
+async function drafts(kind, list, edit) {
+  const f = await flow(edit);
+  Object.assign(f.W.values, ANSWERED);
+  await f.next(1);
+  for (const values of list) {
+    const before = workday.panelsOf(f.doc, kind).length;
+    f.doc.querySelector(`[data-automation-id='${kind}Section'] [data-automation-id='add-button']`).click();
+    for (let i = 0; i < 20 && workday.panelsOf(f.doc, kind).length === before; i++) await wait(50);
+    const panels = workday.panelsOf(f.doc, kind);
+    const prefix = panels[panels.length - 1].prefix;
+    for (const k of Object.keys(values)) f.W.values[prefix + k] = values[k];
+    f.W.render();
+  }
+  f.W.counts[kind] = 0;
+  return f;
+}
+
+test("a saved draft of one job is kept, its empty boxes filled, and the other job added", async () => {
+  const { doc, W, run } = await drafts("workExperience", [{ jobTitle: "software intern", companyName: "Acme, Inc." }]);
+  await run();
+  const jobs = workday.panelsOf(doc, "workExperience");
+  assert.equal(jobs.length, 2);
+  const at = (n, f) => doc.getElementById(`${jobs[n].prefix}${f}`);
+  assert.equal(at(0, "jobTitle").value, "software intern");
+  assert.equal(at(0, "companyName").value, "Acme, Inc.");
+  assert.equal(at(0, "location").value, "New York, NY");
+  assert.equal(at(0, "currentlyWorkHere").checked, true);
+  assert.equal(at(1, "jobTitle").value, "Tutor");
+  assert.equal(W.counts.workExperience, 1);
+  const again = await run();
+  assert.equal(workday.panelsOf(doc, "workExperience").length, 2);
+  assert.equal(W.counts.workExperience, 1, "a second fill adds nothing");
+  assert.equal(again.filter((r) => r.status === "needs" && r.key === "workExperience").length, 0);
+  assert.equal(W.presses, 1, "only the applicant's Save and Continue press");
+});
+
+test("a draft job that has an end date is not ticked as the current job", async () => {
+  const { doc, run } = await drafts("workExperience", [{ jobTitle: "Software Intern", companyName: "Acme", "endDate-dateSectionMonth": "08", "endDate-dateSectionYear": "2025" }]);
+  await run();
+  const [first] = workday.panelsOf(doc, "workExperience");
+  assert.equal(doc.getElementById(`${first.prefix}currentlyWorkHere`).checked, false);
+  assert.equal(doc.getElementById(`${first.prefix}endDate-dateSectionYear`).value, "2025");
+});
+
+test("a draft school keeps what it has, gets its empty field of study, and the other school is added", async () => {
+  const { doc, W, run } = await drafts("education", [{ school: ["Stony Brook University"], degree: "Master's Degree", gradeAverage: "3.9" }]);
+  await run();
+  const schools = workday.panelsOf(doc, "education");
+  assert.equal(schools.length, 2);
+  const at = (n, f) => doc.getElementById(`${schools[n].prefix}${f}`);
+  assert.equal(at(0, "degree").textContent, "Master's Degree");
+  assert.equal(at(0, "gradeAverage").value, "3.9");
+  assert.deepEqual(Array.from(W.values[`${schools[0].prefix}fieldOfStudy`]), ["Computer Science"]);
+  assert.equal(W.counts.education, 1);
+  await run();
+  assert.equal(W.counts.education, 1, "a second fill adds nothing");
+});
+
+test("a filled panel that matches no saved entry stays alone and nothing is added", async () => {
+  const { doc, W, run } = await drafts("workExperience", [{ jobTitle: "Barista", companyName: "Cafe Zed", location: "Buffalo" }]);
+  const results = await run();
+  const jobs = workday.panelsOf(doc, "workExperience");
+  assert.equal(jobs.length, 1);
+  assert.equal(doc.getElementById(`${jobs[0].prefix}jobTitle`).value, "Barista");
+  assert.equal(doc.getElementById(`${jobs[0].prefix}roleDescription`).value, "");
+  assert.equal(W.counts.workExperience, 0);
+  const needs = results.filter((r) => r.status === "needs" && r.key === "workExperience");
+  assert.equal(needs.length, 1);
+  assert.match(needs[0].reason, /2 .*saved/);
+});
+
+test("an empty panel the applicant added gets the other saved job, never a copy of the first", async () => {
+  const { doc, W, run } = await drafts("workExperience", [{ jobTitle: "Software Intern", companyName: "Acme", location: "New York, NY", roleDescription: "x" }, {}]);
+  await run();
+  const [one, two] = workday.panelsOf(doc, "workExperience");
+  assert.equal(workday.panelsOf(doc, "workExperience").length, 2);
+  const at = (p, f) => doc.getElementById(`${p.prefix}${f}`);
+  assert.equal(at(one, "jobTitle").value, "Software Intern");
+  assert.equal(at(two, "jobTitle").value, "Tutor");
+  assert.equal(at(two, "companyName").value, "Library");
+  assert.equal(at(two, "location").value, "");
+  assert.equal(at(two, "startDate-dateSectionMonth").value, "01");
+  assert.equal(at(two, "startDate-dateSectionYear").value, "2023");
+  assert.equal(at(two, "endDate-dateSectionMonth").value, "05");
+  assert.equal(at(two, "endDate-dateSectionYear").value, "2024");
+  assert.equal(W.counts.workExperience, 0);
+});
+
+test("an empty panel stays empty when every saved job has a panel", async () => {
+  const { doc, run } = await drafts("workExperience", [{ jobTitle: "Software Intern", companyName: "Acme" }, { jobTitle: "Tutor", companyName: "Library" }, {}]);
+  await run();
+  const [, , blank] = workday.panelsOf(doc, "workExperience");
+  assert.equal(workday.panelsOf(doc, "workExperience").length, 3);
+  for (const f of ["jobTitle", "companyName", "location", "startDate-dateSectionMonth", "startDate-dateSectionYear", "endDate-dateSectionYear"]) assert.equal(doc.getElementById(`${blank.prefix}${f}`).value, "", f);
+});
+
+test("two panels of the same saved job are both left, and the missing job is still added", async () => {
+  const { doc, W, run } = await drafts("workExperience", [{ jobTitle: "Software Intern", companyName: "Acme" }, { jobTitle: "Software Intern", companyName: "Acme" }]);
+  const results = await run();
+  const jobs = workday.panelsOf(doc, "workExperience");
+  assert.equal(jobs.length, 3);
+  assert.equal(doc.getElementById(`${jobs[2].prefix}jobTitle`).value, "Tutor");
+  assert.equal(W.counts.workExperience, 1);
+  assert.equal(results.filter((r) => r.status === "needs" && r.key === "workExperience").length, 0);
+});
+
+test("a website already in Websites is not added twice", async () => {
+  const { doc, W, run } = await drafts("webAddress", [{ url: "http://www.GitHub.com/sam/" }]);
+  await run();
+  assert.equal(workday.panelsOf(doc, "webAddress").length, 1);
+  assert.equal(W.counts.webAddress, 0);
 });
 
 test("followSteps calls back once per new step, after Workday draws it", async () => {

@@ -451,6 +451,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     document.getElementById("next-filter").setAttribute("aria-label", last ? "Submit" : "Save and Continue");
     if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
   }
+  W.render = render;
   function missing() {
     return stepFields(W.step).filter(function (x) {
       var f = x.f, v = values[x.id];
