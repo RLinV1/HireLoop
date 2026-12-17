@@ -82,6 +82,9 @@ export type Application = {
    *  progress; null once the posting has closed or when it is not an http or
    *  https address. */
   continueHref?: string | null;
+  /** Its posting's apply link while the posting is open, when it is an http
+   *  or https address: where a job with no description sends the reader. */
+  postingHref?: string | null;
   /** False once its job posting has closed. Scraped postings state no
    *  closing date, so this is all the tracker knows about closing. */
   open?: boolean;

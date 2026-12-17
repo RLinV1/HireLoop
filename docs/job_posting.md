@@ -87,3 +87,10 @@ becomes an ordinary scraped job. See `adr/0008-unlisted-job-postings.md`.
   scraped, published, not added by a user. A query uses it only when its
   `WHERE` implies that condition (`services/postings.py`, `LISTED`).
 - Authorization is in FastAPI. The tables have RLS on with no policies.
+
+A job a user added or the extension tracked has no description and is not
+on the Jobs page, so `GET /jobs/{id}` answers 404 for it. The application
+page (`/applications/[jobId]`) must not read that 404 as "closed": the
+tracker's `open` flag decides. Only `open: false` shows "This posting has
+closed"; otherwise the Overview tab says HireLoop has no description and
+links to the posting's apply link.
