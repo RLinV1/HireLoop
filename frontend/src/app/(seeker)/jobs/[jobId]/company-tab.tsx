@@ -23,8 +23,8 @@ const CATEGORIES: [string, string][] = [
   ["team", "Team"],
 ];
 
-/** Null when it can't be read: the tab then says it has nothing, as a company
- *  no student has researched does. */
+/** Null when it can't be read: the tab then has no brief, as a company no
+ *  student has researched has none. */
 export async function getCompany(jobId: string): Promise<JobCompany | null> {
   try {
     const response = await apiGet(`/jobs/${encodeURIComponent(jobId)}/company`);
@@ -110,43 +110,38 @@ export function CompanyTab({
           <div className="mt-2">{about}</div>
         </section>
       )}
-      {facts.length === 0
-        ? // With the posting's words above, "no notes" only said less.
-          !about && (
-            <p className="text-body text-ink-meta mt-3">HireLoop has no notes on {name} yet.</p>
-          )
-        : CATEGORIES.map(([category, heading]) => {
-            const inCategory = facts.filter((fact) => fact.category === category);
-            if (inCategory.length === 0) return null;
-            return (
-              <section key={category} className="text-body mt-5">
-                <h3 className="text-label text-ink">{heading}</h3>
-                <ul className="mt-2 flex list-disc flex-col gap-2 pl-5">
-                  {inCategory.map((fact) => {
-                    const source = safeHref(fact.url);
-                    return (
-                      <li key={fact.url + fact.fact} className="text-body text-ink">
-                        {fact.fact}
-                        {source && (
-                          <>
-                            {" "}
-                            <a
-                              href={source}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-brand hover:text-brand-hover underline decoration-current underline-offset-2"
-                            >
-                              Source<span className="sr-only"> (opens in a new tab)</span>
-                            </a>
-                          </>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
+      {CATEGORIES.map(([category, heading]) => {
+        const inCategory = facts.filter((fact) => fact.category === category);
+        if (inCategory.length === 0) return null;
+        return (
+          <section key={category} className="text-body mt-5">
+            <h3 className="text-label text-ink">{heading}</h3>
+            <ul className="mt-2 flex list-disc flex-col gap-2 pl-5">
+              {inCategory.map((fact) => {
+                const source = safeHref(fact.url);
+                return (
+                  <li key={fact.url + fact.fact} className="text-body text-ink">
+                    {fact.fact}
+                    {source && (
+                      <>
+                        {" "}
+                        <a
+                          href={source}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-brand hover:text-brand-hover underline decoration-current underline-offset-2"
+                        >
+                          Source<span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
       <ConnectionsSection jobId={jobId} connections={connections} canDraft={canDraft} />
     </section>
   );
