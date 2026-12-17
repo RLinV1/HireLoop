@@ -292,6 +292,30 @@ When the applicant presses Start on the web app's Auto Apply page, the extension
 - **WHEN** a queued job has no http or https address, or its page does not load
 - **THEN** the extension tells the server the job failed and fills the next one
 
+### Requirement: A queued job opens on the page that holds its form
+
+When the posting's hiring system keeps its application form on a page of its own, Auto Apply SHALL open the queued job on that page: Lever `/apply`, Ashby `/application`, Rippling `/apply`, Workable `/apply/`, Oracle `/apply/email` and iCIMS `/login`. Any other address SHALL open as given.
+
+#### Scenario: A Lever posting
+
+- **WHEN** a queued job's address is a Lever posting such as `https://jobs.lever.co/acme/<id>`
+- **THEN** its tab opens on `https://jobs.lever.co/acme/<id>/apply`
+
+#### Scenario: An iCIMS posting with a query
+
+- **WHEN** a queued job's address is an iCIMS posting ending in `/job?mobile=false`
+- **THEN** its tab opens on the same page ending in `/login?mobile=false`
+
+#### Scenario: The address already is the form
+
+- **WHEN** a queued job's address already ends in the form page, such as `/apply` on Lever or `/apply/email` on Oracle
+- **THEN** its tab opens on that address unchanged
+
+#### Scenario: Not a hiring system's posting
+
+- **WHEN** a queued job's address is a company page, a hiring system's list of jobs, or a host that only looks like a hiring system
+- **THEN** its tab opens on that address unchanged
+
 ### Requirement: The applicant's own submit finishes a queue job
 
 When the applicant submits a queue tab's form themselves and the page confirms it, the extension SHALL tell the server the job was submitted, once, and the server sends the Submitted email. A queue tab the applicant closes unsubmitted SHALL show as Tab Closed; one closed from the web app SHALL not.
