@@ -6,11 +6,14 @@ scraper found one. Otherwise it asks this API for the icon of the company's
 own website, by the registered domain the scraper stored
 (`job_postings.company_domain`). The first ask reads the site's home page,
 picks its best icon (`apple-touch-icon`, then the largest `<link rel=icon>`,
-then `/favicon.ico`) and keeps the bytes; every later ask is served from the
+then `/favicon.ico`) and keeps the bytes; when no home page can be read (a
+403, or a bare domain whose robots.txt redirects to www) it also tries
+`/favicon.ico` on `www.<domain>`, which has its own robots.txt; every later ask is served from the
 table. So a browser never asks Google, Brandfetch or anyone else for a logo,
 and each website is read at most once a month (`HIT_DAYS`). A site with no
 usable icon is remembered as a miss and tried again after `MISS_DAYS`; the
-page shows the company's initials meanwhile.
+page shows the company's initials meanwhile. A miss stored before
+`WWW_ICON_FROM` counts as stale, so it is read again once.
 
 A read that could not reach the site (a timeout, a dropped connection, a 5xx,
 an unreachable robots.txt, the whole read running past `DEADLINE_S`) is not a
@@ -73,6 +76,7 @@ logger = logging.getLogger(__name__)
 
 HIT_DAYS = 30
 MISS_DAYS = 7
+WWW_ICON_FROM = datetime.datetime(2026, 12, 18, tzinfo=datetime.UTC)
 # A site we could not reach is asked again after this long, not after a week.
 RETRY_S = 15 * 60
 MAX_BYTES = 512 * 1024
@@ -327,7 +331,10 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
             trouble = None
         else:
             page, base = "", f"https://{domain}/"
-        for link in icon_links(page, base)[:5]:
+        links = icon_links(page, base)
+        if not home:
+            links.append(f"https://www.{domain}/favicon.ico")
+        for link in links[:5]:
             got = reader.get(link, MAX_BYTES)
             if got and (kind := sniff(got[0])):
                 return got[0], kind
@@ -347,7 +354,8 @@ async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] |
     now = datetime.datetime.now(tz=datetime.UTC)
     if row is not None:
         days = HIT_DAYS if row.content else MISS_DAYS
-        if row.fetched_at > now - datetime.timedelta(days=days):
+        stale_miss = not row.content and row.fetched_at < WWW_ICON_FROM
+        if not stale_miss and row.fetched_at > now - datetime.timedelta(days=days):
             return (row.content, row.content_type) if row.content and row.content_type else None
     if not logos_enabled():
         return None

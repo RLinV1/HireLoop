@@ -441,6 +441,13 @@ reached is not a miss**: a timeout, network error, 5xx or unreadable
 robots.txt raises `Unreachable`, stores nothing, answers 404 `no-store`, and is
 tried again after `RETRY_S` (15 minutes). Storing those as misses kept cards on
 initials for a week after one slow first load (2026-12-12).
+**No home page, try www** (2026-12-17): when neither the bare domain nor `www.`
+gives a home page (oracle.com and keysight.com: 403, and the bare domain's
+robots.txt redirects to www, a cross-origin redirect the reader refuses),
+`fetch_icon` also tries `/favicon.ico` on `www.<domain>`, with that host's own
+robots.txt. Never get around a 403 (a site that blocks its icon too, like
+gdmissionsystems.com behind a WAF challenge, stays on initials). A miss stored
+before `WWW_ICON_FROM` counts as stale.
 Before this the Jobs page had no logos at all: the worker wrote `logo_url` and
 `company_domain` as None, and the inherited fallbacks were Brandfetch (needs a
 client ID) and Google.
