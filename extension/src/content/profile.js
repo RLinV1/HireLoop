@@ -15,6 +15,13 @@
     return entry.end_kind === "present";
   }
 
+  function studentNow(school) {
+    if (!school || !school.end_kind) return null;
+    if (school.end_kind === "month") return "no";
+    const end = month(school.end_month);
+    return school.end_kind === "expected" && end && end < new Date().toISOString().slice(0, 7) ? null : "yes";
+  }
+
   function finishedDegree(entries) {
     const done = entries.filter((e) => e.section === "education" && e.degree && e.end_kind === "month");
     done.sort((a, b) => String(b.end_month || "").localeCompare(String(a.end_month || "")));
@@ -131,7 +138,7 @@
       school: school && (school.organization || school.title),
       degree: school && school.degree,
       degree_completed: finishedDegree(entries),
-      is_student: school ? (school.end_kind === "month" ? "no" : school.end_kind ? "yes" : null) : null,
+      is_student: studentNow(school),
       field_of_study: school && school.field_of_study,
       gpa: school && school.gpa != null ? String(school.gpa) : null,
       graduation: school && month(school.end_month),

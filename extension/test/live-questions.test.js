@@ -333,3 +333,79 @@ test("a month, day or year box is named by the date question above it", () => {
   assert.equal(box("Year", "Please share your anticipated graduation date."), "graduation_year");
   assert.equal(box("Month", "Date you left your last job"), null);
 });
+
+test("a question turned round by not, non or unable is left to the applicant", () => {
+  for (const facts of [applicant(), needsVisa]) {
+    table([
+      "Are you a non-US citizen?", "Are you not a US citizen?", "Are you a non-U.S. person?",
+      "Are you neither a US citizen nor a permanent resident?",
+      "Is there any reason you would be unable to work in the US without sponsorship?",
+      "Are you unable to work in the US without sponsorship?",
+      "Do you not require visa sponsorship?", "Please confirm you are not in need of sponsorship",
+      "I will not now or in the future require sponsorship",
+      "Are you not willing to relocate?", "Are you unwilling to relocate?", "Would you be unable to relocate?", "Are you unable to work onsite?",
+    ].map((label) => [label, null, { facts }]));
+  }
+  table([["Non-citizens are not eligible. Are you a US citizen?", "Yes"], ["Are you a US citizen? (Non-citizens will not be eligible to move forward.)", "Yes"]]);
+});
+
+test("currently doing something in the United States is not living there", () => {
+  const facts = applicant({ security_clearance: "none" });
+  table([
+    ["Do you currently hold an active clearance in the US?", "No", { facts }],
+    ...["Are you currently on probation in the United States?", "Are you currently under indictment in the United States?",
+      "Are you currently employed in the United States?", "Are you currently studying in the United States?"].map((label) => [label, null]),
+    ["Are you currently serving in the US military?", "No"],
+    ["Are you open to working at other locations for which you did not apply, meaning you may have to relocate?", "Yes"],
+    ["If you do not currently live in the city listed, would you plan to relocate for the internship?", "Yes"],
+    ["Are you currently in the United States?", "Yes"],
+    ["Are you currently located in the US?", "Yes"],
+  ]);
+});
+
+test("details of a work permit, and other countries by name, get no plain yes", () => {
+  const text = { kind: "text" };
+  table([
+    ...["Do you have OPT work authorization?", "Do you have H-1B work authorization?", "Are you authorized to work in the US for a limited time only?",
+      "Is your US work authorization tied to a specific employer?", "Is your work authorization temporary?", "Will your work authorization expire within the next 12 months?",
+      "Do you have permanent work authorization in the US?", "Are you eligible to work in Ukraine?", "Are you legally authorized to work in Estonia?",
+      "Do you require sponsorship to work in Luxembourg?"].map((label) => [label, null]),
+    ["Work authorization type", null, text],
+    ["Work authorization expiration", null, text],
+    ["Are you legally authorized to work in the U.S.?", "Yes"],
+    ["Are You Legally Authorized To Work In The United States?", "Yes"],
+    ["ARE YOU AUTHORIZED TO WORK IN THE UNITED STATES?", "Yes"],
+    ["Are you a permanent resident or citizen of the United States?", "Yes", { facts: applicant({ work_authorization_status: "permanent_resident" }) }],
+  ]);
+});
+
+test("school, pay and date look-alikes found in review stay blank", () => {
+  const text = { kind: "text" };
+  const area = { kind: "textarea" };
+  const paid = { kind: "text", facts: applicant({ expected_hourly_pay: "30" }) };
+  table([
+    ["Are you a student at MIT?", null],
+    ["Are you a student at a college or university?", "Yes"],
+    ["When do you expect to complete your current degree?", "05/2027", text],
+    ["Which year did you start your degree?", null, text],
+    ["Date degree awarded", null, text],
+    ["Please share which school you attended for your Masters?", null, text],
+    ["Please describe your graduation plans", null, area],
+    ["Employment start date", null, text],
+    ["Current hourly rate", null, paid],
+    ["What is the hourly rate you earned at your last job?", null, paid],
+    ["Do you require a hybrid schedule as an accommodation?", null],
+    ["Do you work in the office full-time at your current job?", null],
+    ["Equal Employment Opportunity Statement. Are you authorized to work in the United States?", null, { options: ["Yes, I acknowledge."] }],
+  ]);
+  for (const section of ["Volunteer experience", "Leadership experience", "Research experience"]) {
+    assert.equal(match({ kind: "number", label: "Start year", section }).key, null, section);
+  }
+});
+
+test("a student whose expected graduation has passed is not called a student now", () => {
+  const data = sampleData();
+  const school = data.bank.entries.find((e) => e.end_kind === "expected");
+  school.end_month = "2024-05-01";
+  assert.notEqual(buildFacts(data).is_student, "yes");
+});

@@ -280,6 +280,7 @@
     if (Array.isArray(value)) value = value[0];
 
     if (profile.YES_NO.has(key)) {
+      if (real.some((w) => /\backnowledge\b/.test(w))) return -1;
       const said = byPattern(real, CHOICES.yesno[value] || { any: /$^/ });
       const status = CHOICES.work_authorization_status[facts.work_authorization_status];
       if (said < 0 && STATUS_KEYS.has(key) && status && !real.some((w) => YES.test(w) || NO.test(w))) return byPattern(real, status);
