@@ -6,7 +6,7 @@ import { signInWithOAuth, type OAuthProvider } from "@/lib/oauth-actions";
 import { BUTTON_SHAPE, BUTTON_SIZES } from "./buttons";
 import { site } from "./data";
 import { OAuthForm, OAuthSubmit } from "./oauth-form";
-import { ProviderGate } from "./provider-gate";
+import { OrWhenProviders, ProviderGate } from "./provider-gate";
 
 /**
  * The way in for a student with neither account, under every pair of
@@ -16,8 +16,8 @@ import { ProviderGate } from "./provider-gate";
  */
 export function EmailSignUpLink() {
   return (
-    <p className="text-ink-meta text-sm">
-      Or{" "}
+    <p className="text-ink-meta text-sm first-letter:uppercase">
+      <OrWhenProviders />
       <Link
         href={site.primaryCta.href}
         className="text-ink relative font-medium underline decoration-slate-300 underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:decoration-current"

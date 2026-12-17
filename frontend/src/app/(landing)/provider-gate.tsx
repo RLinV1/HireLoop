@@ -37,3 +37,18 @@ export function ProviderGate({
   }, [provider]);
   return shown ? children : null;
 }
+
+/** The "Or" before the email link, dropped once the server says no social button can show. */
+export function OrWhenProviders() {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    let live = true;
+    ask().then((flags) => {
+      if (live && flags && !flags.google && !flags.linkedin_oidc) setShown(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return shown ? "Or " : null;
+}
