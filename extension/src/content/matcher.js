@@ -17,6 +17,14 @@
   // (norm keeps apostrophes: "manager's" stays one word.)
   const OTHER_PERSON =
     /\b(emergency|references?|referee|referr(er|ers|ing|al|als|ed)|supervisor'?s?|manager'?s?|recruiter'?s?|parent'?s?|guardian'?s?|spouse'?s?|friend'?s?|relatives?'?|family members?|members? of your family|employee'?s? name|name of (the |your |a |an )?(employee|person|contact|colleague)|who (referred|told|recommended|introduced)|employee who)\b/;
+  const OTHERS_SECTION = /^(?!.*\bjob\b).*(\bemergency contacts?\b|\breferences\b|\breferees?\b|\breference( (\d|one|two|three))?$)/;
+  const RELATIONSHIP = /^relationship( to (you|applicant|candidate|the applicant|the candidate|reference))?$/;
+  const NAME_KEYS = new Set(["full_name", "first_name", "last_name"]);
+  const CONTACT_KEYS = new Set(["email", "phone", "current_company", "current_title"]);
+  const BACKGROUND_KEYS = new Set([
+    "current_company", "current_title", "job_start_year", "job_start_month", "school", "degree", "field_of_study", "gpa",
+    "graduation", "graduation_year", "graduation_month", "school_start_year", "school_start_month",
+  ]);
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|coupon|promo)\b/;
   const SEARCH = /\bsearch\b/;
@@ -175,7 +183,7 @@
     { key: "school", any: /\b(which|what) (university|college|school)\b.*\battend/, not: /\bmasters?\b|\bph ?d\b|\bhigh ?school\b/, kinds: ["select", "combobox", "listbox", "text"] },
     { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\b(major|minor)\b|\bhigh ?school\b|\bsecondary school\b|\bgraduate school\b|\bgpa\b|\bgrade point\b|\bdegree\b.*\bgraduat|\bcity\b|\bmasters?\b|\bph ?d\b|^(are|is|do|does|did|currently) /, kinds: TEXTUAL },
     { key: "is_student", any: /^(are you )?currently in (school|college|university) ?\??$|^are you (currently |presently )?(attending|enrolled in) (school|college|university) ?\??$|^are you (currently |presently )?(a |an )?((full time|active|registered|enrolled|college|university|current) )*student(?! (at|in|of) (?!an? (accredited )?(college|university)\b))\b|^are you (currently |presently )?(enrolled|attending)( as a student)? (in|at) (an? )?(accredited )?(college|university|degree program)\b/, not: /\b(ph ?d|doctora\w*|masters?|mba|graduate|law|major\w*|related|in (the )?(uk|canada)|during|at the time)\b/, kinds: CHOICE },
-    { key: "degree_completed", any: /\b(degree|education)\b.*\b(completed|earned|attained|achieved|obtained)\b|\b(completed|earned|attained|achieved|obtained)\b.*\b(degree|level of education)\b/, not: /\bpursuing\b|\bin progress or\b.*\bhighest\b/, kinds: ["select", "radio", "combobox", "listbox", "buttons", "text"] },
+    { key: "degree_completed", any: /\b(degree|education)\b.*\b(completed|earned|attained|achieved|obtained)\b|\b(completed|earned|attained|achieved|obtained)\b.*\b(degree|level of education)\b/, not: /\b(final|overall) (grade|mark|score)\b|\bpursuing\b|\bin progress or\b.*\bhighest\b/, kinds: ["select", "radio", "combobox", "listbox", "buttons", "text"] },
     { key: "degree", any: /\bdegree\b|\blevel of education\b|\beducation level\b|\bhighest (level of |degree of )?education\b/, not: /^(?!.*\bhighest degree of education\b).*\bdegree of\b|\bother degree|\bgraduat|\bgrades?\b|\bclass\b|\b(award|conferred|awarded)\b|\b(completion|grad) (date|year)\b/ },
     { key: "field_of_study", strict: true, any: /\b(major|field of study|discipline|area of study|concentration|course of study|program of study|degree program)\b|^program$/, not: /\bdegree\b.*\bgraduat|\bgpa\b|\bgrade point\b/ },
     { key: "gpa", any: /\bgpa\b|\bgrade point\b/, not: /^(?!.*\bundergrad).*\b(graduate|doctorate|doctoral|ph ?d|master'?s?)\b|\bhigh ?school\b|\b(major|minor)\b|\b(5|10|20|100)( 0)?( point)? scale\b/, kinds: TEXTUAL },
@@ -269,6 +277,56 @@
    * it), "never" (passwords, captchas, search) or null (unknown).
    */
   function match(d) {
+    const found = matchField(d);
+    const personal = NAME_KEYS.has(found.key) || CONTACT_KEYS.has(found.key);
+    return personal && OTHERS_SECTION.test(norm(d.section || "")) ? { key: null, via: "other-person" } : found;
+  }
+
+  function matchAll(fields) {
+    const found = fields.map(match);
+    const label = fields.map((d) => norm(d.label || d.aria || d.placeholder || ""));
+    const keyAt = (i) => (found[i] ? found[i].key : null);
+    const before = (i, test) => found.slice(0, Math.max(0, i)).some((m) => test(m.key));
+    const ownPage = found.some((m) => m.key === "resume");
+    const theirs = (i) => (found[i] = { key: null, via: "other-person" });
+
+    fields.forEach((d, i) => {
+      const related = RELATIONSHIP.test(label[i]);
+      if (!related && !(found[i].via === "other-person" && /\bname\b/.test(label[i]))) return;
+      const block = new Set();
+      let first = i;
+      let named = !related;
+      if (related) {
+        while (CONTACT_KEYS.has(keyAt(first - 1)) && !block.has(keyAt(first - 1))) block.add(keyAt(--first));
+        named = Boolean(found[first - 1]) && found[first - 1].via === "other-person";
+        if (keyAt(first - 1) === "full_name") {
+          first -= 1;
+          named = !ownPage || before(first, (k) => NAME_KEYS.has(k));
+        } else {
+          while (["first_name", "last_name"].includes(keyAt(first - 1)) && !block.has(keyAt(first - 1))) {
+            block.add(keyAt(--first));
+            named = !ownPage || before(first, (k) => NAME_KEYS.has(k));
+          }
+        }
+        if (!named) return;
+      }
+      const start = first;
+      let last = i;
+      while (CONTACT_KEYS.has(keyAt(last + 1)) && !block.has(keyAt(last + 1)) && ((related && !ownPage) || before(start, (k) => k === keyAt(last + 1)))) block.add(keyAt(++last));
+      for (let j = start; j <= last; j++) if (j !== i) theirs(j);
+    });
+
+    const asked = new Set();
+    found.forEach((m, i) => {
+      if (!BACKGROUND_KEYS.has(m.key)) return;
+      const id = `${m.key}|${label[i]}`;
+      if (asked.has(id)) found[i] = { key: null, via: "repeat" };
+      asked.add(id);
+    });
+    return found;
+  }
+
+  function matchField(d) {
     const h = hay(d);
     if (NEVER_TOUCH.test(h.all) || SEARCH.test(h.primary || h.secondary) || d.kind === "password") return { key: "never", via: "rule" };
     if (BOT_TRAP.test(h.all)) return { key: "never", via: "bot-trap" };
@@ -383,5 +441,5 @@
     return either(ELSEWHERE, PLACES_ELSEWHERE).test(norm(text || "")) || labels.some((l) => WORK_ELSEWHERE.test(l));
   }
 
-  return { match, abroad, inUnitedStates, RULES, AUTOCOMPLETE, hay };
+  return { match, matchAll, abroad, inUnitedStates, RULES, AUTOCOMPLETE, hay };
 });
