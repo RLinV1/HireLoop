@@ -31,3 +31,36 @@ answer SHALL be the same whether or not the email already has an account.
 #### Scenario: The stack sends no confirmation email
 - **WHEN** the user signs up on a stack with `AUTH_AUTOCONFIRM=true`
 - **THEN** the page says they can sign in now and links to sign-in
+
+### Requirement: A sign-in provider's button is shown only when it can work
+HireLoop SHALL draw the Google and LinkedIn buttons only for a provider that is switched on: Google when HireLoop's own Google callback is set up or the auth service has it on, LinkedIn when the auth service has it on. When the auth service's settings cannot be read, it SHALL draw both.
+
+#### Scenario: Both providers are off
+- **WHEN** the auth service reports Google and LinkedIn off and no own Google callback is set up
+- **THEN** /login and /signup show only the email form, with no gap and no "or sign in with email" line
+
+#### Scenario: One provider is on
+- **WHEN** the auth service reports only LinkedIn on
+- **THEN** the pages draw the LinkedIn button alone, above the email divider
+
+#### Scenario: The settings cannot be read
+- **WHEN** the auth service does not answer within 2 seconds
+- **THEN** both buttons are drawn and the email form works as before
+
+### Requirement: Marketing pages and Settings follow the same rule
+The marketing sign-up buttons SHALL be removed once the server says their provider cannot work, and Settings > Security SHALL list a provider only when it can work or is already connected. Only which buttons to show SHALL reach the browser.
+
+#### Scenario: A marketing page on a stack with Google off
+- **WHEN** a visitor opens the home page and the server reports Google off
+- **THEN** the Google button is removed and the LinkedIn button, if on, stays
+
+#### Scenario: A connected provider that is now off
+- **WHEN** an account has Google connected and Google is switched off
+- **THEN** Settings still lists Google, so the user can disconnect it
+
+### Requirement: The failure message names only the providers shown
+When a sign-in with a provider fails, /login SHALL say so in words that name only the providers drawn.
+
+#### Scenario: Only Google is shown
+- **WHEN** /login opens with `error=oauth` and only Google is on
+- **THEN** the message says "We couldn't sign you in with Google. Try again, or sign in with your email."
