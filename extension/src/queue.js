@@ -70,6 +70,15 @@
     return "ready";
   }
 
+  const FORM_PAGES = [
+    { host: /^jobs\.(eu\.)?lever\.co$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
+    { host: /^jobs\.ashbyhq\.com$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/application" },
+    { host: /^ats\.rippling\.com$/, posting: /^\/(?:[a-z]{2}-[a-z]{2}\/)?[^/]+\/jobs\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
+    { host: /^apply\.workable\.com$/, posting: /^\/(?:[^/]+\/)?j\/[0-9a-z]+\/?$/i, form: "/apply/" },
+    { host: /\.oraclecloud\.com$/, posting: /^\/hcmUI\/CandidateExperience\/.*\/job\/\w+\/?$/, form: "/apply/email" },
+    { host: /\.icims\.com$/, posting: /^\/jobs\/\d+\/[^/]+\/job\/?$/, cut: /\/job\/?$/, form: "/login" },
+  ];
+
   /** The address a queued application opens: the employer's form when the posting names one. */
   function formUrl(application) {
     const job = (application && application.job) || {};
@@ -82,6 +91,8 @@
     }
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     if (url.username || url.password) return null;
+    const page = FORM_PAGES.find((p) => p.host.test(url.hostname) && p.posting.test(url.pathname));
+    if (page) url.pathname = url.pathname.replace(page.cut || /\/$/, "") + page.form;
     return url.href;
   }
 
