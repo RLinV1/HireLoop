@@ -483,6 +483,12 @@ The content scripts read a page's fields (`scan`), match each to your data
 review to the side panel (`review`), which draws it (`panel`). `job` finds the company and title for tracking;
 `submitted` watches for your own Submit and the page that confirms it.
 
+The scan also reads what forms draw in their own way: a drop-down drawn as a
+plain box (`role="combobox"` with no input inside) is a list; checkboxes in
+one `fieldset` or `role="group"` are one question, named by the group; a
+list named only "Select" or "Search" is named by the question above it; and
+month, day and year boxes carry the question above them.
+
 The service worker changes a session storage value it read (each tab's
 resume pick, pending submits, tracked links) inside `locked(key, ...)`, so two
 messages handled at once can't both read the old value and lose one change.
