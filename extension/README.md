@@ -411,6 +411,10 @@ Routes (`backend/app/routers/site_accounts.py`):
 - A form inside another site's frame cannot be reached with `activeTab`. The
   panel links the embedded form so you can open it in its own tab. A frame
   from the same site is filled and gets its own panel.
+  A careers page that loads its hiring system's form in a frame after the
+  page opened is watched for 60 seconds: a frame of a hiring system (only
+  those hosts) that shows up in that time is filled too, once its fields have
+  settled, when Chrome lets the extension into it.
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the field is left for you. Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's

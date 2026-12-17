@@ -482,6 +482,18 @@ test("signing out takes the queue's tabs and closed jobs away with the session",
   assert.deepEqual(cleared, [{ tabId: 41, text: "" }], "the tab's Ready or Needs you mark comes off");
 });
 
+test("the worker fills a form frame that arrived after the page", async () => {
+  const send = worker(serverFake([]), { chromeExtra: { scripting: { executeScript: async (o) => {
+    if (o.func) return [{ frameId: 0, result: { url: "https://careers.acme.test/", ready: true } }, { frameId: 4, result: { url: "https://job-boards.greenhouse.io/embed/job_app?token=1", ready: false } },
+      { frameId: 5, result: { url: "https://jobs.lever.co/x", ready: true } }, { frameId: 6, result: { url: "https://ads.example.test/", ready: false } }];
+    injected.push(o.target);
+    return [];
+  } } } });
+  const injected = [];
+  assert.equal((await send({ type: "fillFrames" }, 7)).ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(injected)), [{ tabId: 7, frameIds: [4] }]);
+});
+
 test("the worker passes each frame's id with its fill report", async () => {
   const seen = [];
   const send = worker(serverFake(seen));
