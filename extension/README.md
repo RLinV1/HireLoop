@@ -106,7 +106,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    `chrome://extensions/shortcuts`).
 3. The side panel shows the review. Each tab keeps its own review, so
    switching tabs switches it, and an unfinished draft stays with its form.
-   Opened as its own browser tab (`chrome-extension://<id>/src/popup/popup.html`),
+   Opened as its own browser tab and active (`chrome-extension://<id>/src/popup/popup.html`),
    there is no job page to fill, so it opens on Settings; **Back to review** switches.
    The top counts (Filled, Needs you, Questions) jump to their section:
    - **Resume and ATS score**: the resume this form gets (the one tailored

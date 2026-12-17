@@ -126,3 +126,10 @@ test("the page opened as its own tab opens on Settings, and the side panel next 
   assert.equal(document.getElementById("reviews").hidden, false);
   assert.match(asPanel.shadow().textContent, /Open a job to fill it\./);
 });
+
+test("an extension tab with another tab active beside it keeps the review", async () => {
+  const tabs = { 1: { id: 1, url: "https://example.com/blog", title: "Blog" }, 2: { id: 2, url: "chrome-extension://me/src/popup/popup.html" } };
+  await setup({ tabs, own: tabs[2] });
+  assert.equal(document.getElementById("home").hidden, true);
+  assert.equal(document.getElementById("reviews").hidden, false);
+});

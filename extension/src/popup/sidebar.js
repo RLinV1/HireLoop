@@ -12,7 +12,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
   let windowId;
   let active;
   let settings = false;
-  let ownTab = false;
+  let ownTab = null;
   let signedIn = false;
   let previewKey = null;
   let declined = null;
@@ -231,7 +231,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
 
   function activate(tabId) {
     active = tabId;
-    settings = ownTab;
+    settings = ownTab === tabId;
     resetPage();
     draw();
     // This reaches only frames already injected by a user gesture.
@@ -251,7 +251,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
     for (const r of reviews.values()) if (r.tabId === id) drop(r);
   });
   Promise.all([chrome.tabs.query({ active: true, currentWindow: true }), chrome.tabs.getCurrent()]).then(([[tab], own]) => {
-    ownTab = Boolean(own);
+    ownTab = own?.id ?? null;
     if (!tab) return;
     windowId = tab.windowId;
     activate(tab.id);
@@ -263,7 +263,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
       previewKey = null;
       scores.clear();
       for (const r of reviews.values()) drop(r);
-      settings = ownTab;
+      settings = ownTab === active;
     }
     draw();
   };
