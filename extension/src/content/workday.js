@@ -558,7 +558,7 @@
     const groups = new Set();
     for (const el of doc.querySelectorAll("input[data-automation-id^='dateSection']")) {
       if (results.handled.has(el)) continue;
-      const g = el.closest("[data-automation-id^='formField-'], [role='group'], [data-automation-id='dateInputWrapper']") || el.parentElement;
+      const g = el.closest("[data-automation-id^='formField-']") || el.closest("[role='group'], [data-automation-id='dateInputWrapper']") || el.parentElement;
       if (g) groups.add(g);
     }
     for (const g of groups) {
@@ -567,7 +567,9 @@
       if (!els.length) continue;
       els.forEach((e) => results.handled.add(e));
       const own = els[0].labels && els[0].labels[0];
-      const label = labelOf(g) || cleanLabel((own || g.querySelector("label, legend") || {}).textContent || "");
+      const field = g.querySelector("label, legend") || own;
+      const named = labelOf(g);
+      const label = cleanLabel(field ? field.textContent : "") || (/^current value is/i.test(named) ? "" : named);
       const parts = dateParts(els);
       const d = desc(parts.Month || els[0], "date", label, { els });
       if (els.some((e) => e.value)) {
@@ -575,7 +577,8 @@
         continue;
       }
       const asked = words(text.display(label).replace(/\((mm.*|required|optional)\)|,\s*required\b|:/gi, " "));
-      if (TODAY_LABEL.test(asked)) {
+      const signId = /date ?signed|signature ?date/i.test(`${g.getAttribute("data-automation-id") || ""} ${els[0].id}`);
+      if (signId || TODAY_LABEL.test(asked)) {
         const want = {};
         for (const p of Object.keys(parts)) want[p] = today(ctx)[p];
         const ok = await setDate(parts, want, ctx);

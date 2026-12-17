@@ -16,6 +16,16 @@ next to Name was left empty.
 - The plain `<input type=date>` and MM/DD/YYYY text path already worked
   (`key: today`, `fill.test.js`); unchanged.
 
+## Recorded real shape
+
+The real Self Identify date is `formField-dateSignedOn` (label "Date*") around
+an inner `role=group` `dateInputWrapper` whose own aria text is "current
+value is MM/DD/YYYY", with a Calendar button. The date is now grouped by the
+`formField-*` wrapper first, its label comes from the wrapper's own label
+element, and "current value is ..." text is never a label. A field id
+`dateSignedOn` or `signatureDate` counts as a signing date whatever the label
+says. A test builds this shape (it failed on the first commit).
+
 ## Not known
 
 The live DOM was not inspected; the fix covers wrapper and label shapes

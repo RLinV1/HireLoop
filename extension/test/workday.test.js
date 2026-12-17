@@ -548,3 +548,16 @@ test("a date that is not the day of signing never gets today's date (2026-12-17)
   for (const id of ["b1", "b2", "b3", "b4"]) assert.equal(typed(doc, id), "//", id);
   assert.equal(results.filter((r) => r.status === "review").length, 0);
 });
+
+test("the signing date in Workday's recorded Self Identify shape gets today's date (2026-12-17)", async () => {
+  const id = "selfIdentifiedDisabilityData--dateSignedOn";
+  const box = (p) => `<input type="text" role="spinbutton" aria-label="${p}" id="${id}-dateSection${p}-input" data-automation-id="dateSection${p}-input">`;
+  const doc = dateStep(`<div data-automation-id="formField-dateSignedOn"><label>Date<span>*</span></label><span id="cv">current value is MM/DD/YYYY</span>
+    <div role="group" id="${id}" data-automation-id="dateInputWrapper" aria-labelledby="cv" aria-label="current value is MM/DD/YYYY">${box("Month")}${box("Day")}${box("Year")}
+    <div role="button" data-automation-id="dateIcon" aria-label="Calendar"></div></div></div>
+    <div data-automation-id="formField-dob"><label>Date of Birth*</label><div role="group" data-automation-id="dateInputWrapper" aria-label="current value is MM/DD/YYYY">${parts("dob")}</div></div>`);
+  const { results } = await workday.fillWorkday(doc, sampleData(), buildFacts(sampleData()), { now: "2026-12-11T12:00:00", wait: () => Promise.resolve() });
+  assert.deepEqual(["Month", "Day", "Year"].map((p) => doc.getElementById(`${id}-dateSection${p}-input`).value), ["12", "11", "2026"]);
+  assert.equal(typed(doc, "dob"), "//");
+  assert.equal(results.filter((r) => r.status === "review").length, 1);
+});
