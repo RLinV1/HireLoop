@@ -7,6 +7,8 @@ import { AuthAlternatives } from "@/components/auth-alternatives";
 import { AuthCard } from "@/components/auth-card";
 import { TextLink } from "@/components/ui/text-link";
 import { redirectIfSignedIn } from "@/lib/session";
+import { failureMessage } from "@/lib/sign-in-providers";
+import { signInProviders } from "@/lib/sign-in-providers-server";
 import { withNext } from "@/lib/sign-in-next";
 
 import { LoginForm } from "./login-form";
@@ -36,6 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { next, error } = await searchParams;
   const badLink = error === "confirm_failed" || error === "invalid_link";
   const oauthFailed = error === "oauth";
+  const providers = await signInProviders();
 
   return (
     <AuthCard
@@ -70,12 +73,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           className="text-label text-danger bg-danger-tint rounded-control mt-4 flex items-start gap-2 px-3 py-2"
         >
           <WarningCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
-          We couldn&apos;t sign you in with Google or LinkedIn. Try again, or sign in with your
-          email.
+          {failureMessage(providers)}
         </p>
       )}
 
       <AuthAlternatives
+        providers={providers}
         next={typeof next === "string" ? next : undefined}
         label="Or sign in with email"
       />

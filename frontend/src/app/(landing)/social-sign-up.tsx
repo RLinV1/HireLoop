@@ -6,6 +6,7 @@ import { signInWithOAuth, type OAuthProvider } from "@/lib/oauth-actions";
 import { BUTTON_SHAPE, BUTTON_SIZES } from "./buttons";
 import { site } from "./data";
 import { OAuthForm, OAuthSubmit } from "./oauth-form";
+import { OrWhenProviders, ProviderGate } from "./provider-gate";
 
 /**
  * The way in for a student with neither account, under every pair of
@@ -15,8 +16,8 @@ import { OAuthForm, OAuthSubmit } from "./oauth-form";
  */
 export function EmailSignUpLink() {
   return (
-    <p className="text-ink-meta text-sm">
-      Or{" "}
+    <p className="text-ink-meta text-sm first-letter:uppercase">
+      <OrWhenProviders />
       <Link
         href={site.primaryCta.href}
         className="text-ink relative font-medium underline decoration-slate-300 underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:decoration-current"
@@ -51,6 +52,7 @@ export function SocialSignUpButton({
   verb = "Sign up",
   next = null,
   wide,
+  known,
 }: {
   provider: OAuthProvider;
   /** "Continue" on the auth screens, where the same button signs a
@@ -60,10 +62,13 @@ export function SocialSignUpButton({
   next?: string | null;
   /** The button fills its column: the auth screens stack the pair. */
   wide?: boolean;
+  /** The caller already left out a provider that cannot work (the auth
+   *  screens do, on the server); otherwise the button asks after it loads. */
+  known?: boolean;
 }) {
   const google = provider === "google";
   const name = google ? "Google" : "LinkedIn";
-  return (
+  const button = (
     <OAuthForm
       action={signInWithOAuth.bind(null, provider, next)}
       className={wide ? "w-full" : "w-full max-w-72 sm:w-auto"}
@@ -111,4 +116,5 @@ export function SocialSignUpButton({
       />
     </OAuthForm>
   );
+  return known ? button : <ProviderGate provider={provider}>{button}</ProviderGate>;
 }

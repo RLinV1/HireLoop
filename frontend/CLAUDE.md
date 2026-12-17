@@ -214,6 +214,12 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   password sign-in that had already set the session stayed half signed in
   (2026-12-12). A failure after Supabase set the session signs it out with
   `signOutHere` (`lib/sign-out-here.ts`), as `lib/oauth-finish.ts` does.
+- **A Google or LinkedIn button is drawn only when its provider can work**
+  (`lib/sign-in-providers-server.ts`, from Auth's `/auth/v1/settings`).
+  A new place that draws a provider button must use it: server pages call
+  `signInProviders()`, prerendered pages wrap the button in `ProviderGate`.
+  Unreadable settings show both. Never send a setting value to the browser,
+  only the two flags (`docs/auth.md`).
 - **`/login` and `/signup` send a signed-in visitor home**
   (`redirectIfSignedIn` in `lib/session.ts`). Every sign-in path picks its
   destination with `homePath` (`lib/auth.ts`).
