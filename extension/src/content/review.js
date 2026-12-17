@@ -69,7 +69,6 @@
         setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
         return;
       }
-      case "close": return clear();
       case "refill": return view.onRefill();
       case "write": return view.onWriteLetter();
       case "lookup": return view.onLetterLookup(arg);
@@ -90,6 +89,15 @@
       return false;
     }
     if (!trusted(sender)) return false;
+    if (message.type === "stopFill") {
+      if (ns.stopFill) ns.stopFill();
+      respond({ ok: true });
+      return false;
+    }
+    if (message.type === "fillState") {
+      respond({ busy: running });
+      return false;
+    }
     if (message.type === "getReview") {
       announce();
       respond(true);
@@ -101,6 +109,15 @@
       (err) => respond({ ok: false, error: err.message }),
     );
     return true;
+  });
+  let running = false;
+  Object.defineProperty(ns, "running", {
+    configurable: true,
+    get: () => running,
+    set(value) {
+      running = Boolean(value);
+      chrome.runtime.sendMessage({ type: "fillBusy", busy: running }).catch(() => {});
+    },
   });
   ns.review = { show };
 })();

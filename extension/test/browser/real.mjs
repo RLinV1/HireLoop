@@ -353,7 +353,7 @@ await check("frames: a same-site frame is filled, another site's frame is untouc
   await assertValues(cross, { "#ff-first": "", "#ff-email": "" });
   assert.equal(await fileOf(cross, "#ff-resume"), null);
   assert.equal(await val(page, "#news"), "", "a newsletter signup isn't the application's email");
-  assert.match(await panelText(page), /embeds an application form from another site/);
+  assert.match(await panelText(page), /This form is from another site/);
 });
 
 await check("workday multi-step: each step filled after the applicant moves on; never submitted", async () => {
@@ -808,6 +808,7 @@ await check("sign out: tokens gone here and the refresh token is spent at the se
   await popup.bringToFront();
   await popup.reload();
   await popup.waitForSelector("#ready:not([hidden])");
+  if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
   await popup.click("#sign-out");
   await popup.waitForSelector("#sign-in:not([hidden])");
   const local = await worker.evaluate(() => chrome.storage.local.get(null));

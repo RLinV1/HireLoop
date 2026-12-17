@@ -579,6 +579,8 @@
    * answer. Answers one result per field: {d, key, status, value, reason}.
    * Statuses: filled, review, kept, needs, question, unmatched, never.
    */
+  const STOPPED = "Not filled: you stopped it";
+
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
@@ -586,6 +588,11 @@
       const m = matches[i];
       if (m.key === "never") {
         results.push({ d, key: "never", status: "never" });
+        continue;
+      }
+      if (ctx.stopped && ctx.stopped()) {
+        const left = d.filled ? { status: "kept" } : d.required ? { status: "needs", reason: STOPPED } : { status: "unmatched" };
+        results.push({ d, key: m.key, via: m.via, ...left });
         continue;
       }
       let r;
@@ -615,13 +622,14 @@
     const seen = new Set();
     const results = [];
     for (let pass = 0; pass < passes; pass++) {
+      if (pass && ctx.stopped && ctx.stopped()) break;
       if (pass) await (ctx.wait || wait)(300);
       const fresh = scanFn().filter((d) => !seen.has(d.el) && !(pass && d.filled));
       if (!fresh.length) break;
       fresh.forEach((d) => seen.add(d.el));
       results.push(...(await fillAll(fresh, facts, ctx)));
     }
-    await refillLost(results, ctx);
+    if (!(ctx.stopped && ctx.stopped())) await refillLost(results, ctx);
     return results;
   }
 
@@ -636,6 +644,7 @@
       && r.d && r.d.el && r.d.el.tagName !== "SELECT" && ["text", "email", "tel", "url", "number", "textarea"].includes(r.d.kind));
     for (let n = 0; n < tries && typed.length; n++) {
       await (ctx.wait || wait)(1200);
+      if (ctx.stopped && ctx.stopped()) return;
       const lost = typed.filter((r) => r.d.el.isConnected && !String(r.d.el.value || "").trim());
       if (!lost.length) return;
       for (const r of lost) setText(r.d.el, r.value);

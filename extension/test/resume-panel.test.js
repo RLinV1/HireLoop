@@ -118,8 +118,74 @@ test("a page with no description says so instead of scoring keywords", async () 
     onScore: async () => score("Base Resume", { job_posting_id: null, keywords: [], suggestions: [] }),
   });
   await tick(); await tick(); await tick();
-  assert.match(shadow.textContent, /doesn't show the job's description/);
+  assert.match(shadow.textContent, /No job description on this page/);
   assert.equal(shadow.querySelector("select"), null, "one resume: nothing to switch to");
+  panel.remove(doc);
+});
+
+test("before a fill, a page with no saved posting shows no score, only a line to fill", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, {
+    results: [], job: {}, preview: true,
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: null }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume", { job_posting_id: null, keywords: [], suggestions: [], score: 12 }),
+  });
+  await tick(); await tick(); await tick();
+  assert.match(shadow.textContent, /Fill to see your ATS score/);
+  assert.doesNotMatch(shadow.textContent, /\/100|Scored against this page/);
+  panel.remove(doc);
+});
+
+test("before a fill, a saved job that only this applicant tracks gets its score and one true line", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  let titled = null;
+  const shadow = panel.render(doc, {
+    results: [], job: {}, preview: true,
+    onJobTitle: (t) => { titled = t; },
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: ID(9) }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume", { job_posting_id: null, job_title: "Data Engineer" }),
+  });
+  await tick(); await tick(); await tick();
+  assert.match(shadow.textContent, /72\/100/);
+  assert.doesNotMatch(shadow.textContent, /Fill to see your ATS score/);
+  assert.equal(titled, "Data Engineer");
+  panel.remove(doc);
+});
+
+test("a saved job with no description says so once, and the panel does not also ask to fill", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, {
+    results: [], job: {}, preview: true,
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: ID(9) }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume", { job_posting_id: null, keywords: [], suggestions: [] }),
+  });
+  await tick(); await tick(); await tick();
+  assert.match(shadow.textContent, /saved job has no description/);
+  assert.doesNotMatch(shadow.textContent, /Fill to see your ATS score|No job description on this page/);
+  panel.remove(doc);
+});
+
+test("before a fill, a saved posting's score is shown", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, {
+    results: [], job: {}, preview: true,
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: ID(9) }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume"),
+  });
+  await tick(); await tick(); await tick();
+  assert.match(shadow.textContent, /72\/100/);
+  panel.remove(doc);
+});
+
+test("a page address the panel cannot read gets the toolbar line and no resume box", () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, { results: [], preview: true, noPage: true, job: {} });
+  assert.match(shadow.textContent, /Allow HireLoop on job sites/);
+  assert.equal(shadow.querySelector(".resume"), null);
   panel.remove(doc);
 });
 
@@ -132,7 +198,7 @@ test("with no resume saved the box says how to add one", async () => {
     onScore: async () => { throw new Error("not called"); },
   });
   await tick(); await tick();
-  assert.match(shadow.textContent, /Upload or build a resume in HireLoop/);
+  assert.match(shadow.textContent, /Add a resume in HireLoop/);
   panel.remove(doc);
 });
 

@@ -91,11 +91,17 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    SmartRecruiters or a company's own page.
 2. Click the toolbar icon. HireLoop opens in Chrome's own side panel,
    docked beside the page (the page makes room; nothing covers the form).
-   Under **Resume for this job**, pick the resume this job gets (the one
-   tailored for it, else your starred one, is picked to start). The form
-   attaches it and your AI writes the form's answers from it. The pick
-   holds for this tab only.
-   Press **Fill this page** there, or press **Alt+Shift+F** on the page,
+   It shows the review layout at once: the job, the counts at 0 and the
+   **Resume and ATS score** box, where you pick the resume this job gets
+   (the one tailored for it, else your starred one, is picked to start).
+   The form attaches it and your AI writes the form's answers from it. The
+   pick holds for this tab only. Opening the panel never fills or changes
+   the page. The one big **Fill** button sits right under the counts; while a fill
+   runs it is greyed and reads **Filling…**, and after it, **Fill again**.
+   If a fill takes more than 5 seconds, **Cancel** appears beside it. It stops
+   the fill: what was filled stays, the rest is listed under **Needs you**,
+   and **Fill again** finishes it. There is no End review button: the review ends when you close the panel
+   or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
 3. The side panel shows the review. Each tab keeps its own review, so
@@ -298,10 +304,11 @@ lead there on purpose. Signing out forgets the queue's tabs and the Tab Closed l
 Auto Apply needs two things the rest of the extension doesn't:
 
 - **Permission to fill job sites you didn't click on.** The queue opens
-  sites for you, so the side panel's Auto Apply section asks once, in a
-  click, for `https://*/*` (plus your web app's address). Until then the
+  sites for you, so the **Work on every job site** checkbox in the side panel's Settings
+  asks once, in its click, for `https://*/*` (plus your web app's address). Until then the
   queue opens nothing and the Auto Apply page says so. Remove it in
-  Chrome's extension settings, or with **Forget server**, which removes it
+  Chrome's extension settings, by unticking that checkbox (your server's
+  own permission stays), or with **Forget server**, which removes it
   and the web app's address too; filling a tab you opened yourself still
   works through the toolbar button.
 - **A link to the web app.** Once you connect to your server, the extension
@@ -329,7 +336,7 @@ it uses one Tailor run. Nothing goes anywhere but your own server
 ## Job site accounts and the Password Manager
 
 Some job sites ask you to create an account before you apply. When you
-press **Fill this page** on such a page:
+press **Fill** on such a page:
 
 - **Create Account form** (two password boxes, a "Verify password" box,
   `autocomplete="new-password"`, or a Create Account / Register button):
@@ -495,7 +502,7 @@ Routes (`backend/app/routers/site_accounts.py`):
   phrase added there.
 - Chrome gives the side panel no page access of its own (no `activeTab`
   grant for clicks inside it). The toolbar icon and Alt+Shift+F grant it
-  for the open tab, so **Fill this page** in the side panel works after one
+  for the open tab, so **Fill** in the side panel works after one
   of them on that tab; otherwise the side panel says to click the icon.
   Don't move filling to a button-only flow in the side panel: it fails on
   every new tab.

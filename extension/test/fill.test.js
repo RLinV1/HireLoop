@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
-const { fillAll, attach } = require("../src/content/fill.js");
+const { fillAll, fillPage, attach } = require("../src/content/fill.js");
 const { buildFacts } = require("../src/content/profile.js");
 const { display } = require("../src/content/text.js");
 
@@ -21,6 +21,25 @@ async function fillFixture(name, facts = buildFacts(sampleData())) {
   const status = Object.fromEntries(results.map((r) => [display(r.d.label || r.d.placeholder || r.d.automation), r.status]));
   return { dom, doc, results, status, submits };
 }
+
+test("stopping mid-form keeps the earlier fields, types no later ones, and Fill again finishes", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const facts = buildFacts(sampleData());
+  let calls = 0;
+  const first = await fillPage(() => scan(doc), facts, { wait: () => Promise.resolve(), stopped: () => ++calls > 2 });
+  const filled = first.filter((r) => r.status === "filled");
+  assert.ok(filled.length >= 1 && filled.length <= 2, "only the fields before the stop are filled");
+  const typed = Array.from(doc.querySelectorAll("input, textarea")).map((e) => e.value).join("|");
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(Array.from(doc.querySelectorAll("input, textarea")).map((e) => e.value).join("|"), typed);
+  const left = first.filter((r) => r.reason === "Not filled: you stopped it");
+  assert.ok(left.length >= 1 && left.every((r) => r.status === "needs" && r.d.required));
+  const again = await fillPage(() => scan(doc), facts, { wait: () => Promise.resolve() });
+  assert.ok(again.filter((r) => r.status === "filled").length >= 1);
+  assert.equal(doc.querySelector("#first_name").value, "Sam");
+  assert.equal(doc.querySelector("#last_name").value, "Seeker");
+});
 
 test("greenhouse-like: fills facts, picks EEO options, leaves the rest", async () => {
   const { doc, status, submits } = await fillFixture("greenhouse-like.html");

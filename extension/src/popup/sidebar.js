@@ -2,9 +2,10 @@
 // across tab switches so unfinished drafts stay with their own form.
 "use strict";
 
-function sidebar({ resetPage, say, send }) {
+function sidebar({ resetPage, say, send, fill, allow }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
+  const filling = new Map();
   const picker = document.createElement("select");
   picker.setAttribute("aria-label", "Form to review");
   $("reviews").appendChild(picker);
@@ -12,6 +13,112 @@ function sidebar({ resetPage, say, send }) {
   let active;
   let settings = false;
   let signedIn = false;
+  let previewKey = null;
+  let declined = null;
+  const scores = new Map();
+  let setPreviewBusy = null;
+  const preview = document.createElement("div");
+  preview.className = "review";
+  $("reviews").appendChild(preview);
+
+  const activeBusy = () => {
+    const found = [...filling].find(([k]) => k.startsWith(`${active}:`));
+    return found ? found[1] : null;
+  };
+  const STOP_WAIT_MS = 3000;
+
+  function cancelFill() {
+    const keys = [...filling.keys()].filter((k) => k.startsWith(`${active}:`));
+    for (const k of keys) filling.get(k).stopping = true;
+    chrome.tabs.sendMessage(active, { type: "stopFill" }).catch(() => {});
+    draw();
+    setTimeout(() => {
+      for (const k of keys) if (filling.get(k)?.stopping) filling.delete(k);
+      draw();
+    }, STOP_WAIT_MS);
+  }
+  let watch = null;
+
+  function checkFilling() {
+    if (!filling.size) {
+      clearInterval(watch);
+      watch = null;
+      return;
+    }
+    for (const key of [...filling.keys()]) {
+      const [tabId, frameId] = key.split(":").map(Number);
+      chrome.tabs.sendMessage(tabId, { type: "fillState" }, { frameId })
+        .then((reply) => reply?.busy || Promise.reject(new Error("idle")))
+        .catch(() => { filling.delete(key); draw(); });
+    }
+  }
+
+  async function drawPreview() {
+    if (!signedIn || active == null) return;
+    const tab = await chrome.tabs.get(active).catch(() => null);
+    if (!tab || tab.id !== active) return;
+    const key = `${tab.id}:${tab.url || ""}:${tab.title || ""}`;
+    if (key === previewKey) return;
+    previewKey = key;
+    const { job, panel } = globalThis.__jfh;
+    const press = (needsAccess) => async () => {
+      const id = active;
+      const access = needsAccess ? allow() : null;
+      if (access && !(await access)) {
+        declined = id;
+        previewKey = null;
+        say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
+        return draw();
+      }
+      if (access) {
+        declined = null;
+        previewKey = null;
+        draw();
+      }
+      setPreviewBusy?.({ since: Date.now() });
+      if (!(await fill(id))) return draw();
+      setTimeout(draw, 1500);
+    };
+    const common = {
+      results: [], preview: true, idle: "Fill",
+      onRefill: press(!tab.url),
+      onBusy: (set) => { setPreviewBusy = set; set(activeBusy()); },
+      onCancel: cancelFill,
+    };
+    if (!tab.url) {
+      panel.render(document, { ...common, noPage: true, declined: declined === tab.id, job: {} }, preview);
+      return;
+    }
+    const hiring = job.systemOf(tab.url) || (await send({ type: "hiringHost", url: tab.url })).data === true;
+    if (!hiring) {
+      panel.render(document, { ...common, notJob: true, job: {} }, preview);
+      return;
+    }
+    const found = job.previewJob(tab.url, tab.title || "");
+    const ask = async (message) => {
+      const reply = await send({ ...message, tabId: tab.id, pageUrl: tab.url || "" });
+      if (!reply.ok) throw new Error(reply.error);
+      return reply.data;
+    };
+    panel.render(document, {
+      ...common, job: found,
+      onResumes: () => ask({ type: "resumes" }),
+      onChooseResume: async (option) => {
+        await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
+        return `Using ${option.name} on this tab.`;
+      },
+      onScore: async ({ resume, refine }) => {
+        const at = `${tab.url}|${resume.kind}:${resume.id}`;
+        const kept = scores.get(at);
+        if (kept && (!refine || kept.refined)) return kept;
+        const result = await ask({
+          type: "atsScore", ...globalThis.jfhAts.pageRequest({ title: found.title, text: "" }), resume, refine: Boolean(refine),
+        });
+        scores.set(at, result);
+        return result;
+      },
+    }, preview);
+  }
 
   function draw() {
     const forms = [...reviews.values()].filter((r) => r.tabId === active).sort((a, b) => a.frameId - b.frameId);
@@ -20,11 +127,14 @@ function sidebar({ resetPage, say, send }) {
     picker.replaceChildren(...forms.map((r, i) => new Option(r.frameId ? `Embedded form ${i}` : "Main page", r.key)));
     if (selected) picker.value = selected.key;
     for (const r of reviews.values()) r.container.hidden = r !== selected;
-    $("reviews").hidden = !selected || settings;
-    $("home").hidden = !$("reviews").hidden;
-    $("settings").hidden = !signedIn || !selected;
+    preview.hidden = Boolean(selected);
+    $("reviews").hidden = settings;
+    $("home").hidden = !settings;
+    $("settings").hidden = !signedIn;
     $("settings").textContent = settings ? "Back to review" : "Settings";
-    $("start").hidden = Boolean(selected);
+    setPreviewBusy?.(activeBusy());
+    for (const r of reviews.values()) r.setBusy?.(filling.get(r.key) || null);
+    if (!selected && !settings) drawPreview();
   }
 
   picker.onchange = draw;
@@ -39,10 +149,27 @@ function sidebar({ resetPage, say, send }) {
     reviews.delete(r.key);
     r.container.remove();
     r.port.disconnect();
+    filling.delete(r.key);
+    draw();
+  }
+
+  function busyChanged(message, sender) {
+    if (sender.id !== chrome.runtime.id || !sender.tab || sender.tab.windowId !== windowId) return;
+    const key = `${sender.tab.id}:${sender.frameId}`;
+    if (message.busy) {
+      if (!filling.has(key)) filling.set(key, { since: Date.now() });
+      watch ??= setInterval(checkFilling, 3000);
+    } else filling.delete(key);
     draw();
   }
 
   function receive(message, sender) {
+    if (message?.type === "fillBusy") return busyChanged(message, sender);
+    if (message?.type === "iconClicked" && sender.id === chrome.runtime.id && !sender.tab) {
+      previewKey = null;
+      draw();
+      return;
+    }
     if (message?.type !== "reviewReady" || sender.id !== chrome.runtime.id ||
         !sender.tab || sender.tab.windowId !== windowId || !sender.documentId) return;
     const { documentId, frameId } = sender;
@@ -74,7 +201,8 @@ function sidebar({ resetPage, say, send }) {
       ...message,
       onShow: (index) => call("show", index).catch(report),
       onRefill: () => call("refill").catch(report),
-      onClose: () => { call("close").catch(report); drop(r); },
+      onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },
+      onCancel: cancelFill,
       onWriteLetter: () => call("write"),
       onLetterLookup: (id) => call("lookup", id),
       onUseLetter: (letter) => call("use", letter),
@@ -114,7 +242,9 @@ function sidebar({ resetPage, say, send }) {
     if (info.windowId === windowId) activate(info.tabId);
   });
   chrome.tabs.onUpdated.addListener((id, info) => {
+    if (info.status === "loading") for (const k of [...filling.keys()]) if (k.startsWith(`${id}:`)) filling.delete(k);
     if (id === active && (info.status === "loading" || info.url)) resetPage();
+    if (id === active && (info.url || info.title || info.status === "complete")) draw();
   });
   chrome.tabs.onRemoved.addListener((id) => {
     for (const r of reviews.values()) if (r.tabId === id) drop(r);
@@ -128,6 +258,8 @@ function sidebar({ resetPage, say, send }) {
   return (ready) => {
     signedIn = ready;
     if (!ready) {
+      previewKey = null;
+      scores.clear();
       for (const r of reviews.values()) drop(r);
       settings = false;
     }

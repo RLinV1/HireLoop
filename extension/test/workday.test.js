@@ -38,10 +38,10 @@ async function flow(edit = () => {}) {
   const facts = buildFacts(data);
   // jsdom draws nothing, so every element would count as hidden by checkVisibility.
   Object.defineProperty(dom.window.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
-  async function run() {
-    const wd = await workday.fillWorkday(doc, data, facts, { now: "2026-12-11T12:00:00" });
+  async function run(extra = {}) {
+    const wd = await workday.fillWorkday(doc, data, facts, { now: "2026-12-11T12:00:00", ...extra });
     const own = (d) => !wd.handled.has(d.el) && !(d.els || []).some((el) => wd.handled.has(el));
-    const rest = await fill.fillPage(() => scan(doc).filter(own), facts, { wait: () => Promise.resolve(), getResume: async () => RESUME });
+    const rest = await fill.fillPage(() => scan(doc).filter(own), facts, { wait: () => Promise.resolve(), getResume: async () => RESUME, ...extra });
     return [...wd.results, ...rest];
   }
   async function next(want) {
@@ -296,6 +296,22 @@ test("Computer Science becomes Computer and Information Science on a list withou
   await run();
   const [school] = workday.panelsOf(doc, "education");
   assert.deepEqual(pills(`${school.prefix}fieldOfStudy`), ["Computer and Information Science"]);
+});
+
+test("stopping a Workday fill types nothing more, lists what is left, and Fill again finishes it", async () => {
+  const { doc, W, run, v } = await flow();
+  const values = () => Array.from(doc.querySelectorAll("input, textarea")).map((e) => e.value).join("|");
+  let calls = 0;
+  const results = await run({ stopped: () => ++calls > 4 });
+  const after = values();
+  await wait(200);
+  assert.equal(values(), after, "nothing is typed after the stop");
+  assert.equal(W.presses, 0);
+  assert.ok(results.some((r) => r.status === "needs" && r.reason === "Not filled: you stopped it"), "required fields not reached are listed");
+  assert.notEqual(v("emailAddress--emailAddress"), "sam@example.com");
+  await run();
+  assert.equal(v("emailAddress--emailAddress"), "sam@example.com");
+  assert.equal(v("name--legalName--firstName"), "Sam");
 });
 
 async function majorOn(list, saved) {

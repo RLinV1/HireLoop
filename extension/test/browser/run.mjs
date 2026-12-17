@@ -201,15 +201,111 @@ try {
     return page;
   }
 
+  await check("a failed fill gives back an enabled Fill button", async () => {
+    const page = await context.newPage();
+    await page.goto("chrome://version/");
+    await page.bringToFront();
+    await popup.waitForTimeout(500);
+    const button = popup.locator(".review:not([hidden]) .act button.primary");
+    await popup.waitForFunction(() => /Allow HireLoop on job sites/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    await popup.screenshot({ path: path.join(work, "no-address.png") });
+    await popup.evaluate(() => { chrome.permissions.request = async () => false; });
+    await button.click();
+    await popup.waitForFunction(() => /Can't fill this page/.test(document.getElementById("message").textContent));
+    await popup.waitForFunction(() => {
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary");
+      return !b.disabled && b.textContent === "Fill";
+    });
+    await page.close();
+    await popup.bringToFront();
+  });
+
+  await check("Filling… survives a tab switch and ends when the fill ends", async () => {
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${PAGE_PORT}/no-form.html`);
+    await page.bringToFront();
+    const button = popup.locator(".review:not([hidden]) .act button.primary");
+    await popup.waitForFunction(() => /Open a job to fill it/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    await button.click();
+    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").textContent === "Filling…");
+    const other = await context.newPage();
+    await other.goto("chrome://version/");
+    await other.bringToFront();
+    await popup.waitForTimeout(500);
+    await page.bringToFront();
+    await popup.waitForTimeout(500);
+    assert.equal(await button.textContent(), "Filling…", "the state is back after switching tabs");
+    assert.equal(await button.isDisabled(), true);
+    await popup.waitForFunction(() => {
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary");
+      return !b.disabled && b.textContent === "Fill again";
+    }, null, { timeout: 25000 });
+    await other.close();
+    await page.close();
+    await popup.bringToFront();
+  });
+
+  await check("Cancel shows after 5 seconds of a slow fill and stops it", async () => {
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${PAGE_PORT}/no-form.html`);
+    await page.bringToFront();
+    const text = () => popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".act .mainrow")?.innerText || "");
+    const state = () => popup.evaluate(() => {
+      const s = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot;
+      const main = s.querySelector(".act button.primary");
+      const cancel = s.querySelector(".act .quiet");
+      return { main: main.textContent, disabled: main.disabled, cancel: !cancel.hidden, top: main.getBoundingClientRect().top, h: cancel.getBoundingClientRect().height };
+    });
+    await popup.waitForFunction(() => /Open a job to fill it/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    const idle = await state();
+    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").click());
+    await popup.waitForTimeout(1500);
+    const early = await state();
+    assert.equal(early.main, "Filling…");
+    assert.equal(early.cancel, false, "no Cancel in the first seconds");
+    await popup.waitForFunction(() => !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act .quiet").hidden, null, { timeout: 8000 });
+    const late = await state();
+    assert.equal(late.disabled, true);
+    assert.ok(late.h >= 44, "Cancel is at least 44px high");
+    assert.equal(Math.round(late.top), Math.round(idle.top), "the main button's top edge does not move");
+    for (const width of [360, 320]) {
+      await popup.setViewportSize({ width, height: 640 });
+      await popup.screenshot({ path: path.join(work, `cancel-${width}.png`) });
+    }
+    await popup.setViewportSize({ width: 320, height: 550 });
+    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act .quiet").click());
+    assert.match(await text(), /Stopping…/);
+    await popup.waitForFunction(() => {
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary");
+      return !b.disabled && /^Fill/.test(b.textContent);
+    }, null, { timeout: 8000 });
+    await page.close();
+    await popup.bringToFront();
+  });
+
   await check("the sidebar lists the questions and a real press of the page button answers one", async () => {
     await popup.screenshot({ path: path.join(work, "ready.png") });
+    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
     assert.equal((await popup.locator("#auto-track").boundingBox()).width, 16);
+    await popup.click("#settings");
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?sidebar`);
     await page.bringToFront();
-    await popup.click("#fill");
     const review = popup.locator(".review:not([hidden])");
-    await review.locator(".ats").waitFor({ timeout: 8000 });
+    const start = review.locator(".act button.primary");
+    await start.waitFor();
+    assert.equal((await start.textContent()).trim(), "Fill", "before a fill the one big button reads Fill");
+    const before = await start.boundingBox();
+    assert.ok(before.height >= 44 && before.width > 250, "Fill is one big button");
+    await popup.screenshot({ path: path.join(work, "before-fill.png") });
+    const wide = popup.viewportSize();
+    await popup.setViewportSize({ width: 320, height: wide.height });
+    await popup.screenshot({ path: path.join(work, "before-fill-320.png") });
+    await popup.setViewportSize(wide);
+    await start.click();
+    await review.locator("button.chip.ask").waitFor({ timeout: 8000 });
+    const after = await review.locator(".act button.primary").boundingBox();
+    assert.equal(Math.round(after.y + after.height), Math.round(before.y + before.height), "the button stays where it was");
     await popup.screenshot({ path: path.join(work, "sidebar.png") });
     assert.equal(await page.locator("#jfh-panel-host").count(), 0);
     await review.locator(".chip.ask").click();
@@ -225,13 +321,22 @@ try {
     assert.equal(await page.locator("#first_name").evaluate((el) => el.value), "Sam");
     const other = await context.newPage();
     await other.bringToFront();
-    await popup.waitForSelector("#fill");
+    await popup.waitForSelector(".review:not([hidden]) .act button.primary");
     await page.bringToFront();
     await popup.setViewportSize({ width: 320, height: 550 });
     assert.equal(await popup.evaluate(() => document.documentElement.scrollWidth), 320);
-    await review.getByText("End review").click();
-    await popup.waitForSelector("#fill");
-    assert.equal(await page.locator("[data-jfh]").count(), 0);
+    assert.equal(await review.getByText("End review").count(), 0, "a review has no End review button");
+    const again = review.locator(".act button.primary");
+    const foot = await again.boundingBox();
+    assert.ok(foot.height >= 44 && foot.width > 250, "Fill again is one big button");
+    await popup.screenshot({ path: path.join(work, "review-320.png") });
+    await popup.setViewportSize({ width: 320, height: 300 });
+    await popup.screenshot({ path: path.join(work, "review-short.png") });
+    assert.ok((await again.boundingBox()).height >= 44, "the button keeps its size in a short window");
+    await popup.setViewportSize({ width: 320, height: 550 });
+    await again.click();
+    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".act button.primary")?.textContent === "Fill again" &&
+      !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").disabled, null, { timeout: 15000 });
     await page.close();
     await other.close();
   });
@@ -604,6 +709,7 @@ try {
     await popup.bringToFront();
     await popup.reload();
     await popup.waitForSelector("#ready:not([hidden])");
+    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
     assert.equal(await popup.isChecked("#auto-track"), true, "on by default");
     await popup.uncheck("#auto-track");
     await popup.waitForTimeout(200);
@@ -626,7 +732,9 @@ try {
     assert.equal(appliedCalls().length, before);
     await page.close();
     await popup.bringToFront();
+    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
     await popup.check("#auto-track");
+    await popup.click("#settings");
   });
 
   await check("Chrome opens a native side panel that can fill and review an active tab", async () => {
@@ -645,9 +753,9 @@ try {
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?native`);
     await page.bringToFront();
-    await popup.evaluate(() => chrome.extension.getViews().find((w) => w !== window).document.getElementById("fill").click());
+    await popup.evaluate(() => chrome.extension.getViews().find((w) => w !== window).document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").click());
     await popup.waitForFunction(() => chrome.extension.getViews().some((w) =>
-      w !== window && w.document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".ats")),
+      w !== window && w.document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector("button.chip.ask")),
       null, { timeout: 10000 });
     assert.equal(await page.inputValue("#first_name"), "Sam");
     assert.equal(await page.locator("#jfh-panel-host").count(), 0);
@@ -671,6 +779,7 @@ try {
     await popup.bringToFront();
     await popup.reload();
     await popup.waitForSelector("#ready:not([hidden])");
+    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
     await popup.click("#sign-out");
     await popup.waitForSelector("#sign-in:not([hidden])");
     const stored = await worker.evaluate(() => chrome.storage.local.get(null));

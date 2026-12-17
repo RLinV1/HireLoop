@@ -22,8 +22,8 @@ Tectonic cannot make it).
 `{kind, id, name}` per tab in `chrome.storage.session` (pages cannot read
 it) and drops it when the tab closes. Three places set it:
 
-- the side panel's **Resume for this job**, before a fill
-  (`extension/src/popup/resume-pick.js`);
+- the side panel's **Resume and ATS score** box, before a fill (the panel
+  draws it from the tab's address and title, `extension/src/popup/sidebar.js`);
 - the review panel's switch, after one; switching re-attaches the file to
   every resume field the fill already dealt with;
 - Auto Apply, when the queue opens a job whose application names a resume

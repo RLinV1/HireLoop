@@ -430,6 +430,8 @@ for (const key of personas) {
   if (process.env.DRAFTS === "1") draft = await draftOne(key, seeded);
   report.personas.push({ slug: seeded.slug, file: key.file, seconds: seeded.seconds, read_by: readBy(seeded), saved, sites, draft });
 
+  if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
+
   await popup.click("#sign-out");
   await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });
 }

@@ -22,7 +22,7 @@
         <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
         <button type="submit" class="primary big">Connect</button>
       </form>
-      <p class="hint">Chrome will ask to let the extension reach this one address. It reaches no other server.</p>
+      <p class="hint">The extension reaches only this address.</p>
     </section>
 
     <section id="sign-in" hidden>
@@ -41,55 +41,26 @@
     <section id="ready" hidden>
       <div id="reviews" hidden></div>
       <div id="home">
-        <div id="start">
-          <h2>Fill an application</h2>
-          <p>Open a job application, then fill the empty fields from your resume and profile.</p>
-          <div id="resume-choice" class="resume-choice" hidden>
-            <label for="resume-pick">Resume for this job</label>
-            <select id="resume-pick"></select>
-            <p class="hint" id="resume-note">The form gets this resume, and HireLoop AI writes its answers from it.</p>
-          </div>
-          <button type="button" class="primary big" id="fill">Fill this page <kbd id="shortcut">Alt+Shift+F</kbd></button>
-          <p class="hint">Review the results here. Only you can submit.</p>
-        </div>
-        <details id="ats">
-        <summary>ATS score for this job</summary>
-        <p class="hint">Check how well your chosen resume matches this job. Your HireLoop server calculates the score.</p>
-        <p class="row">
-          <button type="button" id="ats-check">Check this page</button>
-          <button type="button" id="ats-refine" hidden>Get HireLoop AI suggestions</button>
-        </p>
-        <div id="ats-result" hidden>
-          <p class="ats-score"><strong id="ats-number"></strong>/100 <span id="ats-band"></span></p>
-          <p class="hint" id="ats-for"></p>
-          <p class="hint" id="ats-keywords"></p>
-          <ul id="ats-tips"></ul>
-        </div>
-      </details>
       <div class="tracking">
         <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track my applications and save my answers</label>
-        <p class="hint">A job you start filling shows as In Progress in HireLoop, and your answers are saved to your own HireLoop as you fill in the form, so nothing is lost if you leave. When the site confirms your submission, it becomes Applied and the answers and files you sent are kept with it. Turn this off here and none of it happens.</p>
+        <p class="hint">Saves your answers and files to your own HireLoop.</p>
         <label class="check" for="auto-draft"><input type="checkbox" id="auto-draft" checked> Show Autofill with HireLoop AI on job questions</label>
-        <p class="hint">On by default. After a fill, each written question gets a button in its box. Press it and HireLoop AI writes an answer for that job from its posting and your resume. Read and edit each one. Only you submit.</p>
-      </div>
-      <div class="auto-apply" id="auto-apply">
-        <h2>Auto Apply</h2>
-        <p class="hint" id="auto-apply-state">Fill your Auto Apply queue in tabs, from the Auto Apply page in HireLoop.</p>
-        <p class="row">
-          <button type="button" id="auto-apply-allow" hidden>Allow Auto Apply</button>
-          <a id="auto-apply-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Auto Apply</a>
-        </p>
+        <p class="hint">Adds a button that drafts an answer for you to edit.</p>
+        <div id="auto-apply-row" hidden>
+          <label class="check" for="auto-apply-on"><input type="checkbox" id="auto-apply-on"> Work on every job site</label>
+          <p class="hint">Fills without clicking the toolbar icon, and lets Auto Apply open your queue. <a id="auto-apply-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Auto Apply</a></p>
+        </div>
       </div>
       <details id="claude">
         <summary>Connect Claude</summary>
-        <p class="hint">Let your own Claude (Claude Desktop or Claude Code, on your plan) read your HireLoop profile and answer a form's written questions when you press Autofill with HireLoop AI. No API key needed. To pick a local model instead, open AI settings.</p>
+        <p class="hint">Lets your own Claude read your profile and answer questions. No API key needed.</p>
         <p class="hint" id="claude-state"></p>
         <p class="row">
           <button type="button" id="claude-new">Make a Claude token</button>
           <button type="button" class="link" id="claude-revoke" hidden>Revoke token</button>
         </p>
         <div id="claude-setup" hidden>
-          <p class="hint">Copy these settings now. A new token replaces this one.</p>
+          <p class="hint">Copy these now. A new token replaces this one.</p>
           <label for="claude-token">Your token</label>
           <textarea id="claude-token" readonly rows="2"></textarea>
           <button type="button" data-copy="claude-token">Copy</button>
@@ -99,7 +70,7 @@
           <label for="claude-desktop">Claude Desktop: add to claude_desktop_config.json</label>
           <textarea id="claude-desktop" readonly rows="9"></textarea>
           <button type="button" data-copy="claude-desktop">Copy</button>
-          <p class="hint">Claude Desktop runs the bridge in your API container. Check its name with <kbd>docker ps</kbd> and change <kbd>hireloop-api-1</kbd> if it differs.</p>
+          <p class="hint">Check the container name with <kbd>docker ps</kbd>. Change <kbd>hireloop-api-1</kbd> if it differs.</p>
         </div>
       </details>
       <footer>
@@ -123,7 +94,6 @@
   <script src="../content/text.js"></script>
   <script src="../content/profile.js"></script>
   <script src="../content/panel.js"></script>
-  <script src="resume-pick.js"></script>
   <script src="resume-view.js"></script>
   <script src="sidebar.js"></script>
   <script src="popup.js"></script>

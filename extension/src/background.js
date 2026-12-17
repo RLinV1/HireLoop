@@ -414,7 +414,7 @@ async function status() {
 }
 
 const POPUP_ONLY = new Set([
-  "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "autoApply", "autoApplyAllowed",
+  "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile",
@@ -1043,6 +1043,12 @@ async function handle(message, sender) {
     case "fillTab":
       await inject(message.tabId);
       return true;
+    case "hiringHost":
+      try {
+        return isHiringHost(new URL(String(message.url || "")).hostname);
+      } catch {
+        return false;
+      }
     case "autoApply":
       return autoApplyStatus();
     case "autoApplyAllowed":
@@ -1184,7 +1190,7 @@ async function handle(message, sender) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
-  if (message.type === "reviewReady") return false; // Addressed to the side panel.
+  if (message.type === "reviewReady" || message.type === "fillBusy") return false; // Addressed to the side panel.
   handle(message, sender).then(
     (data) => sendResponse({ ok: true, data }),
     (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err), status: err && err.status }),
@@ -1196,6 +1202,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // activeTab there even when the window's side panel is already open.
 chrome.action.onClicked.addListener((tab) => {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  chrome.runtime.sendMessage({ type: "iconClicked" }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {
