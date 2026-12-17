@@ -103,6 +103,7 @@
     { host: /^jobs\.ashbyhq\.com$/, text: /^\s*(Job|Page) not found\s+The (job|page) you requested was not found\b/i },
     { host: /^(job-)?boards\.(eu\.)?greenhouse\.io$/, text: /\bjob you are looking for is no longer open\b/i },
     { host: /\.oraclecloud\.com$/, text: /\bThis job is no longer available\b/i },
+    { host: /\.(myworkdayjobs|myworkdaysite)\.com$/, path: /\/job\//, text: /\bThe page you are looking for doesn['’]t exist\b/i },
     { host: /^apply\.workable\.com$/, query: /[?&]not_found=true\b/ },
   ];
 
@@ -113,7 +114,7 @@
     } catch {
       return false;
     }
-    const system = CLOSED.find((c) => c.host.test(u.hostname));
+    const system = CLOSED.find((c) => c.host.test(u.hostname) && (!c.path || c.path.test(u.pathname)));
     return Boolean(system && (system.query ? system.query.test(u.search) : system.text.test(text || "")));
   }
 

@@ -137,6 +137,11 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      scroll to the field. Check each one.
 4. On Workday, fill once on the first step. After you press **Save and
    Continue**, the next step fills by itself (closing the panel stops this).
+   On a Workday application page the extension waits up to 30 seconds for
+   Workday to draw the application itself, not just the page's header,
+   before it reads the page. You still sign in or press **Create Account**
+   yourself; the extension never does. Real Workday pages can show their own
+   security check, which HireLoop does not work around: you pass it.
    On My Experience it adds one Work Experience panel per job and one
    Education panel per school from your experience bank (with Workday's own
    **Add** button, which only adds an empty panel), types the dates into the
@@ -217,7 +222,9 @@ you, blue is a written question.
 The web app's **Auto Apply** page keeps a queue of jobs you picked. Pick
 rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications (each on the page that
 holds its form: Lever `/apply`, Ashby `/application`, Rippling `/apply`,
-Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`; any other
+Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`, Workday
+`/apply/applyManually` (a locale or query in the address stays; an address
+already inside the application is left alone); any other
 address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
@@ -235,7 +242,8 @@ Next** gets that resume, for its file and its AI answers:
 - **Failed** (`×`): the job has no web address, or its page didn't load.
   Your server marks it failed and emails you.
 - **Closed** (`×`): the hiring system itself says the posting is closed
-  (Lever, Ashby, Greenhouse, Workable, Oracle). Your server hears it is
+  (Lever, Ashby, Greenhouse, Workable, Oracle, and a Workday job's own
+  address whose page says it doesn't exist). Your server hears it is
   closed, and the tab leaves the Auto Apply page's list. A state your server
   didn't take is sent again with the next report; a submit it didn't take
   leaves the tab as it was and the badge asks you to mark it on the Auto

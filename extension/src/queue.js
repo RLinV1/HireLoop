@@ -98,6 +98,7 @@
   }
 
   const FORM_PAGES = [
+    { host: /\.(myworkdayjobs|myworkdaysite)\.com$/, posting: /\/job\/(?:[^/]+\/)?[^/]+_[^/]+(?:\/apply)?\/?$/, cut: /(\/apply)?\/?$/, form: "/apply/applyManually" },
     { host: /^jobs\.(eu\.)?lever\.co$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
     { host: /^jobs\.ashbyhq\.com$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/application" },
     { host: /^ats\.rippling\.com$/, posting: /^\/(?:[a-z]{2}-[a-z]{2}\/)?[^/]+\/jobs\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
