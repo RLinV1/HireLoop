@@ -435,8 +435,8 @@
       results,
       account,
       notice: [
-        data.resume && (data.from_resume || []).length ? `Your name and contact details come from ${data.resume.filename}.` : null,
-        workday ? "Workday: after you press Save and Continue, the next step fills itself. You press Save and Continue and Submit." : null,
+        data.resume && (data.from_resume || []).length ? `Details from ${data.resume.filename}.` : null,
+        workday ? "Each next step fills itself." : null,
       ].filter(Boolean).join(" ") || undefined,
       webUrl: profileUrl,
       onWriteLetter: async () => {

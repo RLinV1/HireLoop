@@ -1,3 +1,54 @@
+## MODIFIED Requirements
+
+### Requirement: The extension lives in Chrome's side panel
+The extension SHALL open in Chrome's own side panel, docked beside the page,
+from the toolbar icon and from its keyboard shortcut. It SHALL draw nothing
+over the job site's page except the Autofill with HireLoop AI button and
+note in a written question's empty box. The side panel SHALL offer connecting to the server, signing in, the review
+with its Fill button, and a Settings view (tracking, Autofill button and Auto
+Apply checkboxes, Connect Claude, account links).
+
+#### Scenario: Open from the toolbar
+- **WHEN** the user clicks the HireLoop toolbar icon
+- **THEN** Chrome's side panel opens beside the page, and the page is not covered
+
+#### Scenario: Fill with the shortcut
+- **WHEN** the user presses Alt+Shift+F on an application
+- **THEN** the side panel opens and the page is filled, with its review in the side panel
+
+### Requirement: The review is shown in the side panel
+The side panel SHALL show the page's review, also before a fill (counts at 0): the resume
+and its ATS score, Needs you, the written questions as a list, the cover letter,
+what was filled, and one Fill or Fill again button. It SHALL NOT show an Ask Claude box, a Draft
+answer or Insert into form button, a Track this application button or
+Possible connections. The page's fields SHALL stay in the page; the side
+panel SHALL get only what it shows and SHALL ask the page to act.
+
+#### Scenario: Switch tabs
+- **WHEN** the user fills two applications in two tabs and switches between them
+- **THEN** the side panel shows each tab's own review
+
+#### Scenario: Show a field
+- **WHEN** the user clicks a field's name, or a written question, in the review
+- **THEN** the page scrolls to that field and highlights it
+
+#### Scenario: Insert a draft
+- **WHEN** the form has a written question
+- **THEN** the panel only lists it, with no Draft answer or Insert into form button, and the draft comes from the button in the page's own box
+
+### Requirement: The resume is picked before the fill
+The review SHALL offer, before a fill, the applicant's resumes for the
+active tab with the one its form gets selected, and SHALL keep a pick for
+that tab only, so the fill attaches the picked resume.
+
+#### Scenario: Picking another resume before pressing Fill
+- **WHEN** the applicant picks "backend.pdf" in the Resume and ATS score box and presses Fill
+- **THEN** the form's resume field gets backend.pdf and its text fields are filled from that resume
+
+#### Scenario: Another tab
+- **WHEN** the applicant picked a resume on one tab
+- **THEN** a form in another tab still gets its own resume (tailored, else starred)
+
 ## ADDED Requirements
 
 ### Requirement: One screen and one big Fill button

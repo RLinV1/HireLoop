@@ -201,6 +201,22 @@ try {
     return page;
   }
 
+  await check("a failed fill gives back an enabled Fill button", async () => {
+    const page = await context.newPage();
+    await page.goto("chrome://version/");
+    await page.bringToFront();
+    await popup.waitForTimeout(500);
+    const button = popup.locator(".review:not([hidden]) .foot button.primary");
+    await button.click();
+    await popup.waitForFunction(() => /Can't fill this page/.test(document.getElementById("message").textContent));
+    await popup.waitForFunction(() => {
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
+      return !b.disabled && b.textContent === "Fill";
+    });
+    await page.close();
+    await popup.bringToFront();
+  });
+
   await check("the sidebar lists the questions and a real press of the page button answers one", async () => {
     await popup.screenshot({ path: path.join(work, "ready.png") });
     if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");

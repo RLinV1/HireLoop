@@ -14,6 +14,7 @@ function sidebar({ resetPage, say, send, fill }) {
   let settings = false;
   let signedIn = false;
   let previewKey = null;
+  const scores = new Map();
   let setPreviewBusy = null;
   const preview = document.createElement("div");
   preview.className = "review";
@@ -45,9 +46,16 @@ function sidebar({ resetPage, say, send, fill }) {
         await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
         return `Using ${option.name} on this tab.`;
       },
-      onScore: async ({ resume, refine }) => ask({
-        type: "atsScore", ...globalThis.jfhAts.pageRequest({ title: found.title, text: "" }), resume, refine: Boolean(refine),
-      }),
+      onScore: async ({ resume, refine }) => {
+        const at = `${tab.url}|${resume.kind}:${resume.id}`;
+        const kept = scores.get(at);
+        if (kept && (!refine || kept.refined)) return kept;
+        const result = await ask({
+          type: "atsScore", ...globalThis.jfhAts.pageRequest({ title: found.title, text: "" }), resume, refine: Boolean(refine),
+        });
+        scores.set(at, result);
+        return result;
+      },
     }, preview);
   }
 
@@ -182,6 +190,7 @@ function sidebar({ resetPage, say, send, fill }) {
     signedIn = ready;
     if (!ready) {
       previewKey = null;
+      scores.clear();
       for (const r of reviews.values()) drop(r);
       settings = false;
     }

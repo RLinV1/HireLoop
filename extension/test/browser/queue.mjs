@@ -215,6 +215,34 @@ try {
     assert.equal(await popup.getAttribute("#auto-apply-link", "href"), `${WEB}/auto-apply`);
   });
 
+  await check("Settings at 360px, Auto Apply on and off, and the permission rules of its checkbox", async () => {
+    await popup.setViewportSize({ width: 360, height: 800 });
+    await popup.screenshot({ path: path.join(work, "settings-on.png") });
+    await popup.focus("#auto-apply-on");
+    await popup.keyboard.press("Tab");
+    await popup.keyboard.press("Shift+Tab");
+    await popup.screenshot({ path: path.join(work, "settings-focus.png") });
+    await popup.evaluate(() => {
+      window.removed = [];
+      chrome.permissions.remove = async (p) => { window.removed.push(...p.origins); return true; };
+      chrome.permissions.request = async () => false;
+    });
+    await popup.uncheck("#auto-apply-on");
+    await popup.waitForFunction(() => window.removed.length >= 1);
+    const server = "http://localhost/*";
+    const removed = await popup.evaluate(() => window.removed);
+    assert.ok(removed.includes("https://*/*"), "unticking gives back the job sites");
+    assert.ok(!removed.includes(server), "the server's own permission is kept");
+    await popup.waitForSelector("#auto-apply-on:checked", { timeout: 5000 });
+    await popup.evaluate(() => { document.getElementById("auto-apply-on").checked = false; });
+    await popup.screenshot({ path: path.join(work, "settings-off.png") });
+    await popup.check("#auto-apply-on", { force: true }).catch(() => {});
+    await popup.waitForFunction(() => !document.getElementById("auto-apply-on").checked, null, { timeout: 5000 });
+    assert.match(await popup.textContent("#message"), /Auto Apply needs to fill the job sites/);
+    await popup.reload();
+    await popup.waitForSelector("#ready:not([hidden])");
+  });
+
   const app = await context.newPage();
   app.on("pageerror", (e) => console.log(`# web app error: ${e.message}`));
   await app.goto(`${WEB}/auto-apply`);

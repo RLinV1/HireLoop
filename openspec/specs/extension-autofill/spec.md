@@ -210,10 +210,9 @@ answers".
 The extension SHALL open in Chrome's own side panel, docked beside the page,
 from the toolbar icon and from its keyboard shortcut. It SHALL draw nothing
 over the job site's page except the Autofill with HireLoop AI button and
-note in a written question's empty box. The side panel SHALL offer
-everything the toolbar popup offered: connecting to the server, signing in,
-Fill this page, the ATS score, the tracking and Autofill button switches,
-Connect Claude and the account links.
+note in a written question's empty box. The side panel SHALL offer connecting to the server, signing in, the review
+with its Fill button, and a Settings view (tracking, Autofill button and Auto
+Apply checkboxes, Connect Claude, account links).
 
 #### Scenario: Open from the toolbar
 - **WHEN** the user clicks the HireLoop toolbar icon
@@ -224,9 +223,9 @@ Connect Claude and the account links.
 - **THEN** the side panel opens and the page is filled, with its review in the side panel
 
 ### Requirement: The review is shown in the side panel
-After a fill, the side panel SHALL show that page's review: the resume and
-its ATS score, Needs you, the written questions as a list, the cover letter,
-what was filled and Fill again. It SHALL NOT show an Ask Claude box, a Draft
+The side panel SHALL show the page's review, also before a fill (counts at 0): the resume
+and its ATS score, Needs you, the written questions as a list, the cover letter,
+what was filled, and one Fill or Fill again button. It SHALL NOT show an Ask Claude box, a Draft
 answer or Insert into form button, a Track this application button or
 Possible connections. The page's fields SHALL stay in the page; the side
 panel SHALL get only what it shows and SHALL ask the page to act.
@@ -660,12 +659,12 @@ The extension SHALL answer Auto Apply's messages (`ping`, `run/open`, `run/statu
 - **THEN** nothing answers and no tab opens
 
 ### Requirement: The resume is picked before the fill
-The side panel SHALL offer, before a fill, the applicant's resumes for the
+The review SHALL offer, before a fill, the applicant's resumes for the
 active tab with the one its form gets selected, and SHALL keep a pick for
 that tab only, so the fill attaches the picked resume.
 
 #### Scenario: Picking another resume before pressing Fill
-- **WHEN** the applicant picks "backend.pdf" under "Resume for this job" and presses Fill
+- **WHEN** the applicant picks "backend.pdf" in the Resume and ATS score box and presses Fill
 - **THEN** the form's resume field gets backend.pdf and its text fields are filled from that resume
 
 #### Scenario: Another tab

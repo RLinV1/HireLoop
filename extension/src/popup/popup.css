@@ -59,3 +59,4 @@ textarea { width: 100%; font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, mon
 
 label.check { display: flex; gap: 9px; align-items: center; font-weight: 600; margin: 0; cursor: pointer; }
 label.check input { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--mint); }
+#auto-apply-link { display: block; margin-top: 2px; }
