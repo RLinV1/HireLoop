@@ -85,6 +85,25 @@ test("formUrl: the employer's form first, http(s) only, no user name in it", () 
   assert.equal(formUrl({ job: { apply_url: "not a url" } }), null);
 });
 
+test("formUrl: a posting whose form is one page further opens on the form", () => {
+  const open = (apply_url) => formUrl({ job: { apply_url } });
+  const oracle = "https://eczy.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/45246";
+  assert.equal(open(oracle), `${oracle}/apply/email`);
+  assert.equal(open(`${oracle}/apply/email`), `${oracle}/apply/email`);
+  assert.equal(open("https://careers-usu.icims.com/jobs/10910/program-coordinator/job?mobile=false"), "https://careers-usu.icims.com/jobs/10910/program-coordinator/login?mobile=false");
+  const id = "9f4c8aa1-4956-468f-9e3a-519a7941c459";
+  assert.equal(open(`https://jobs.lever.co/acme/${id}`), `https://jobs.lever.co/acme/${id}/apply`);
+  assert.equal(open(`https://jobs.eu.lever.co/acme/${id}/?lever-source=x`), `https://jobs.eu.lever.co/acme/${id}/apply?lever-source=x`);
+  assert.equal(open(`https://jobs.lever.co/acme/${id}/apply`), `https://jobs.lever.co/acme/${id}/apply`);
+  assert.equal(open(`https://jobs.ashbyhq.com/acme/${id}`), `https://jobs.ashbyhq.com/acme/${id}/application`);
+  assert.equal(open(`https://ats.rippling.com/acme/jobs/${id}`), `https://ats.rippling.com/acme/jobs/${id}/apply`);
+  assert.equal(open(`https://ats.rippling.com/en-GB/acme/jobs/${id}`), `https://ats.rippling.com/en-GB/acme/jobs/${id}/apply`);
+  assert.equal(open("https://apply.workable.com/j/207F2F6631"), "https://apply.workable.com/j/207F2F6631/apply/");
+  assert.equal(open("https://apply.workable.com/acme/j/207F2F6631/"), "https://apply.workable.com/acme/j/207F2F6631/apply/");
+  assert.equal(open("https://jobs.lever.co/acme"), "https://jobs.lever.co/acme");
+  assert.equal(open(`https://jobs.lever.co.evil.test/acme/${id}`), `https://jobs.lever.co.evil.test/acme/${id}`);
+});
+
 test("run/open opens the queue's jobs in background tabs, oldest first, at most five", async () => {
   const w = world({ queued: 7 });
   const r = await w.q.open({ windowId: 3 });

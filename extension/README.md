@@ -207,7 +207,10 @@ you, blue is a written question.
 ## Auto Apply: your queue, opened and filled in tabs
 
 The web app's **Auto Apply** page keeps a queue of jobs you picked. Pick
-rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications in
+rows on **Up Next**, press **Auto Apply**, and the extension opens the queued applications (each on the page that
+holds its form: Lever `/apply`, Ashby `/application`, Rippling `/apply`,
+Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`; any other
+address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
