@@ -22,10 +22,12 @@
 - Undo of a move from a saved, queued or needs_you card goes back to
   `in_progress`, not the old stored stage (all show in In Progress).
 
+- The Tracker reads a sent date only from Applied on (`sentOn` in
+  `applications/tracker-stage.ts`, used by `toApplication`), so a card moved
+  back to In Progress shows "Added", not "Sent". `applied_at` stays stored.
+
 ## Open
 
-- A moved-back card still shows "Sent <date>" in In Progress, since the list
-  read keeps `applied_at`. Hide it if that confuses.
 - Backend database tests skip without Postgres; CI runs them.
 - Android only counts stages (`StatsScreen.kt`); it has no move rule.
 

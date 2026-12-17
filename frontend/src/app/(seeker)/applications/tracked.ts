@@ -20,7 +20,7 @@ import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "..
 import type { Application, ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
 import { continueLinkOf } from "../continue-link";
-import { trackerStage } from "./tracker-stage";
+import { sentOn, trackerStage } from "./tracker-stage";
 
 /** The stages the tracker lists: everything not sent yet, shown as In
  *  Progress (`trackerStage`), applied and every stage after it (KAN-413).
@@ -325,7 +325,7 @@ function toApplication(
     match: match ?? null,
     highlights: highlights ?? [],
     savedOn: added_at,
-    appliedOn: applied_at,
+    appliedOn: sentOn(stage, applied_at),
     applyBy: apply_by ?? null,
     closesAt: closes_at ?? null,
     events,

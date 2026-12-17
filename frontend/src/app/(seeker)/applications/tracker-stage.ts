@@ -10,3 +10,9 @@ export function trackerStage(stored: Exclude<ApplicationStage, "skipped">): Stag
 export function canRemove(stored: ApplicationStage): boolean {
   return stored === "saved" || stored === "in_progress";
 }
+
+export function sentOn(stored: ApplicationStage, appliedAt: string | null): string | null {
+  return trackerStage(stored as Exclude<ApplicationStage, "skipped">) === "in_progress"
+    ? null
+    : appliedAt;
+}
