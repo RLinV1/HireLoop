@@ -51,7 +51,9 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
   button (same row, same top edge, 48px, quiet). It sends `stopFill` with
   `chrome.tabs.sendMessage` to every frame of the tab; `review.js` accepts it
   only from `popup.html` of this extension, so a page cannot.
-- `main.js` keeps one stop flag per run (`control`). `fillAll` checks it
+- `main.js` keeps one stop flag per run (`ns.control`, shared by every load of the
+  script: the panel's Fill injects `main.js` again, and a flag inside one load
+  was lost, so Fill did nothing after a Cancel). `fillAll` checks it
   before each field, `fillPage` before each pass and `refillLost`,
   `fillWorkday` before each section, panel, prompt, date and field. Fields
   not reached are listed (required ones as "Not filled: you stopped it").
@@ -64,7 +66,6 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
 
 ## Left
 
-- `main.js` lines 438-439 still build the long intro ("Your name and contact
-  details come from X. Workday: after you press Save and Continue ..."). Suggested:
-  `Details from ${filename}.` and `Workday fills each next step after you press Save and Continue.`
+- Cancel in the middle of a real form, and unticking Auto Apply on an https
+  server, are not tested in a browser.
 - Open the panel on a page with no job: it shows the same screen with the page title.

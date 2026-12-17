@@ -82,3 +82,44 @@ test("only the side panel can stop a fill; a web page or another extension canno
   assert.deepEqual(reply, { ok: true });
   assert.equal(ns.stopped, true);
 });
+
+test("Fill works after a stop even though Fill loads the page script again, and the old run shows nothing", async () => {
+  const bundles = [];
+  const shown = [];
+  const dom = load("greenhouse-like.html").window;
+  const ns = {
+    scan: { scan: () => [], watchEmbedded: () => () => {}, embeddedForms: () => [], isFormAddress: () => true },
+    job: { closedPosting: () => false, guessJob: () => ({}) },
+    questionButton: { remove() {} },
+    fill: { targetOf() {}, clearMarks() {} },
+    review: { show: (view) => shown.push(view) },
+  };
+  const chrome = {
+    runtime: {
+      sendMessage: (message, reply) => {
+        if (message.type === "bundle") bundles.push(reply);
+        else if (reply) reply({ ok: true, data: null });
+      },
+    },
+  };
+  const code = fs.readFileSync(path.join(__dirname, "../src/content/main.js"), "utf8");
+  const inject = () => new Function("chrome", "globalThis", "window", "document", "location", "performance", "setTimeout", "MutationObserver", code)(
+    chrome, { __jfh: ns }, dom, dom.document, dom.location, { now: () => 1e9, getEntriesByType: () => [] }, (fn) => setTimeout(fn, 0), dom.MutationObserver);
+  const until = async (n) => { for (let i = 0; i < 200 && bundles.length < n; i++) await tick(5); };
+  inject();
+  await until(1);
+  assert.equal(bundles.length, 1);
+  inject();
+  await tick(50);
+  assert.equal(bundles.length, 1);
+  ns.stopFill();
+  inject();
+  await until(2);
+  assert.equal(bundles.length, 2);
+  bundles[0]({ ok: false, error: "old run" });
+  await tick(20);
+  assert.deepEqual(shown, []);
+  bundles[1]({ ok: false, error: "new run" });
+  await tick(20);
+  assert.deepEqual(shown.map((v) => v.error), ["new run"]);
+});

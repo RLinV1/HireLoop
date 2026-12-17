@@ -248,23 +248,23 @@
     });
   }
 
-  let control = { stopped: false };
+  ns.control ||= { stopped: false };
   ns.stopFill = () => {
-    control.stopped = true;
+    ns.control.stopped = true;
     if (ns.stopFollowing) ns.stopFollowing();
   };
 
   async function run() {
     // One fill at a time per frame: a second injection while one runs is a no-op,
     // unless that one was stopped and has not finished yet.
-    if (ns.running && !control.stopped) return;
+    if (ns.running && !ns.control.stopped) return;
     const mine = { stopped: false };
-    control = mine;
+    ns.control = mine;
     ns.running = true;
     try {
       await runOnce(mine);
     } finally {
-      if (control === mine) ns.running = false;
+      if (ns.control === mine) ns.running = false;
     }
   }
 
@@ -344,7 +344,7 @@
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
     if (isTop && ns.job.closedPosting(location.href, pageText())) {
-      if (ctl !== control) return;
+      if (ctl !== ns.control) return;
       ns.review.show({ job: currentJob(), embedded: [], targetOf: ns.fill.targetOf, onRefill: () => run(), onClose: () => {}, error: "This job posting is closed." });
       ask({ type: "queueFill", counts: { total: 0, needs: 0, questions: 0, account: false, closed: true } });
       return;
@@ -365,7 +365,7 @@
     };
 
     const bundle = await ask({ type: "bundle" });
-    if (ctl !== control) return;
+    if (ctl !== ns.control) return;
     if (!bundle.ok) {
       ns.review.show({ ...base, error: bundle.error || "Couldn't read your saved data." });
       ask({ type: "queueFill", counts: { total: fields.length, needs: fields.length, questions: 0, account: false } });
@@ -394,7 +394,7 @@
       ...(workday ? workday.results : []),
       ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped })),
     ];
-    if (ctl !== control) return;
+    if (ctl !== ns.control) return;
     if (workday && isTop && !ctl.stopped) followWorkday();
 
     const writer = {
