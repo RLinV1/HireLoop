@@ -17,7 +17,7 @@
     /\b(decline|declined|prefer not|rather not|don t wish|do not wish|not wish to|choose not|not (to )?(say|answer|disclose|specify|self identify)|i don t want|do not want to answer)\b/;
 
   const YES = /^(yes|y|true)\b/;
-  const NO = /^(no|n|false)\b/;
+  const NO = /^(no|n(?! a\b)|false)\b/;
 
   // Each option key of the Application answers, as forms word it. `not`
   // vetoes an option that also mentions the words of another answer.
@@ -39,7 +39,7 @@
     },
     race: {
       american_indian_alaska_native: { any: /american indian|alaska/ },
-      asian: { any: /\basian\b/ },
+      asian: { any: /\basian\b/, not: /\bwhite\b/ },
       black_african_american: { any: /\bblack\b|african american/ },
       native_hawaiian_pacific_islander: { any: /hawaiian|pacific islander/ },
       white: { any: /\bwhite\b|caucasian/ },
@@ -61,7 +61,7 @@
       declined: { any: DECLINE },
     },
     work_authorization_status: {
-      us_citizen: { any: /\bu ?s citizen\b|\bcitizen of the united states\b|^citizen$|\bus national\b/ },
+      us_citizen: { any: /\bu ?s citizen\b|\bcitizen of the united states\b|^citizen$|\bus national\b/, not: /\bnot\b/ },
       permanent_resident: { any: /\bpermanent resident\b|\bgreen card\b|\blawful permanent\b/ },
       f1_student: { any: /\bf ?1\b|\bstudent visa\b|\bopt\b|\bcpt\b/ },
       h1b: { any: /\bh ?1 ?b\b/ },
@@ -108,6 +108,8 @@
   ];
 
   const STATES = profile.STATES;
+  const STATUS_KEYS = new Set(["work_authorized_us", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person"]);
+  const PRONOUN_WORDS = { he_him: "he/him", she_her: "she/her", they_them: "they/them" };
 
   function isPlaceholder(label) {
     const w = words(label);
@@ -140,6 +142,8 @@
     const want = words(value);
     if (!want) return -1;
     let i = only(labels, (w) => w === want);
+    if (i >= 0) return i;
+    i = only(labels, (w) => w.replace(/ /g, "") === want.replace(/ /g, ""));
     if (i >= 0) return i;
     i = only(labels, (w) => w.startsWith(want + " ") || want.startsWith(w + " "));
     if (i >= 0) return i;
@@ -181,6 +185,20 @@
     return only(labels, (w) => (w === city || w.startsWith(city + " ")) && (!state || state.test(w.slice(city.length))));
   }
 
+  const US_NAMES = /^(the )?(united states( of america)?|usa|us|u s a|u s)( \(?(usa|us|u s a|u s)\)?)?$/;
+
+  function chooseCountry(labels, value) {
+    const want = words(value);
+    return only(labels, (w) => w === want || (US_NAMES.test(want) && US_NAMES.test(w)));
+  }
+
+  function degreeInitials(w) {
+    const named = /\b(bachelor|master|associate)s? (?:of|in) (?:applied )?(science|arts|engineering)\b/.exec(w);
+    if (named) return named[1][0] + named[2][0];
+    const short = /\b([bma]) ?([sa]|eng)\b/.exec(w);
+    return short ? short[1] + short[2][0] : "";
+  }
+
   function chooseDegree(labels, value) {
     const have = words(value);
     // "Master of Business Administration (M.B.A.)" and "Doctor of Medicine
@@ -199,13 +217,14 @@
         const phd = only(labels, (w) => theirs.test(w) && !OTHER_DOCTOR.test(w));
         if (phd >= 0) return phd;
       }
-      return only(labels, (w) => theirs.test(w) && !MBA.test(w));
+      const level = only(labels, (w) => theirs.test(w) && !MBA.test(w));
+      return level >= 0 ? level : only(labels, (w) => degreeInitials(w) !== "" && degreeInitials(w) === degreeInitials(have));
     }
     return byText(labels, value);
   }
 
   const HISPANIC = /\bhispanic\b|\blatin[oax]\b/;
-  const NOT_HISPANIC = /\b(not|non) (hispanic|latin[oax])\b/;
+  const NOT_HISPANIC = /\b(not|non) (of )?(hispanic|latin[oax])\b/;
   const saysHispanic = (w) => HISPANIC.test(w) && !NOT_HISPANIC.test(w);
 
   /**
@@ -225,17 +244,14 @@
       const own = only(labels, saysHispanic);
       if (own >= 0) return own;
     }
+    const named = labels.filter((w) => w && w !== "\u0000" && !DECLINE.test(w));
+    if (hispanic === "no" && named.length === 2 && named.some(saysHispanic)) return only(labels, (w) => NOT_HISPANIC.test(w));
     return only(labels, (w) => spec.any.test(w) && !(spec.not && spec.not.test(w))
       && !saysHispanic(w) && (hispanic === "no" || !NOT_HISPANIC.test(w)));
   }
 
-  /**
-   * The option to pick for fact `key` with value `value` among `options`
-   * (each {label}). Answers its index, or -1 to leave the field alone.
-   * `facts` is the applicant's other facts, for answers that depend on two
-   * (race and Hispanic or Latino).
-   */
   const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+  const SEASONS = [null, null, "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", null];
 
   /**
    * Month `m` (1-12) in a list of months: by name ("May", "Jun") or, in a
@@ -250,6 +266,12 @@
     return only(labels, (w) => /^\d{1,2}$/.test(w) && Number(w) === m);
   }
 
+  /**
+   * The option to pick for fact `key` with value `value` among `options`
+   * (each {label}). Answers its index, or -1 to leave the field alone.
+   * `facts` is the applicant's other facts, for answers that depend on two
+   * (race and Hispanic or Latino).
+   */
   function choose(key, value, options, facts = {}) {
     if (value == null || value === "" || !options || !options.length) return -1;
     const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
@@ -257,7 +279,13 @@
 
     if (Array.isArray(value)) value = value[0];
 
-    if (profile.YES_NO.has(key)) return byPattern(real, CHOICES.yesno[value] || { any: /$^/ });
+    if (profile.YES_NO.has(key)) {
+      const said = byPattern(real, CHOICES.yesno[value] || { any: /$^/ });
+      const status = CHOICES.work_authorization_status[facts.work_authorization_status];
+      if (said < 0 && STATUS_KEYS.has(key) && status && !real.some((w) => YES.test(w) || NO.test(w))) return byPattern(real, status);
+      if (said < 0 && key === "near_or_relocate" && value === "yes") return only(real, (w) => /\b(would be|am|be) (willing|open|able) to relocat/.test(w) && !/\bnot\b/.test(w));
+      return said;
+    }
 
     if (key === "race") return chooseRace(real, value, facts.hispanic_latino);
     if (key === "veteran_status" && value === "not_veteran") {
@@ -268,16 +296,24 @@
     if (CHOICES[key]) return byPattern(real, CHOICES[key][value] || { any: /$^/ });
 
     if (key === "state") return chooseState(real, value);
+    if (key === "country") {
+      const country = chooseCountry(real, value);
+      if (country >= 0) return country;
+    }
     if (key === "location" || key === "city") {
       const place = chooseLocation(real, value, facts);
       if (place >= 0) return place;
+      if (key === "location" && facts.country) return chooseCountry(real, facts.country);
     }
-    if (key === "degree") return chooseDegree(real, value);
-    if (key === "graduation" || key === "graduation_year") {
-      const year = String(value).slice(0, 4);
-      return only(real, (w) => w === year);
+    if (key === "degree" || key === "degree_completed") return chooseDegree(real, value);
+    if (key === "graduation" || /_year$/.test(key)) {
+      const [year, m] = String(value).split("-");
+      const exact = only(real, (w) => w === year);
+      if (exact >= 0 || !m) return exact;
+      const named = only(real, (w) => w === `${MONTHS[m - 1]} ${year}` || w === `${MONTHS[m - 1].slice(0, 3)} ${year}`);
+      return named >= 0 || !SEASONS[m - 1] ? named : only(real, (w) => w === `${SEASONS[m - 1]} ${year}`);
     }
-    if (key === "graduation_month") return chooseMonth(real, Number(value));
+    if (/_month$/.test(key)) return chooseMonth(real, Number(value));
     return byText(real, String(value));
   }
 
@@ -303,7 +339,7 @@
     const labels = options.map((o) => (isPlaceholder(o.label) ? "\u0000" : words(o.label)));
     const out = [];
     const race = chooseRace(labels, value, "no");
-    if (race >= 0 && !NOT_HISPANIC.test(labels[race])) out.push(race);
+    if (race >= 0 && (facts.hispanic_latino === "no" || !NOT_HISPANIC.test(labels[race]))) out.push(race);
     if (facts.hispanic_latino === "yes") {
       const own = only(labels, saysHispanic);
       if (own >= 0) out.push(own);
@@ -322,7 +358,9 @@
     if (/DD\/MM\/YYYY/.test(hint)) return day ? `${day}/${m}/${y}` : null;
     if (/MM\/DD\/YYYY/.test(hint)) return day ? `${m}/${day}/${y}` : null;
     if (/MM\/YY(?!YY)/.test(hint)) return `${m}/${y.slice(2)}`;
+    if (d.kind === "number") return /\bYEAR\b/.test(String(d.label || "").toUpperCase()) ? y : null;
     if (/YYYY/.test(hint) && !/MM/.test(hint)) return y;
+    if (/\b(WHAT|WHICH) YEAR\b|\bGRADUATION YEAR\b|\bYEAR OF GRADUATION\b/.test(String(d.label || "").toUpperCase())) return y;
     if (/MM\/YYYY|MM-YYYY/.test(hint)) return `${m}/${y}`;
     return day ? `${m}/${day}/${y}` : `${m}/${y}`;
   }
@@ -341,6 +379,7 @@
     const value = facts[key];
     if (value == null) return null;
     if (profile.YES_NO.has(key)) return value === "yes" ? "Yes" : value === "no" ? "No" : null;
+    if (key === "pronouns") return PRONOUN_WORDS[value] || null;
     if (profile.CHOICE_KEYS.has(key)) return null;
     if (key === "graduation" || key === "earliest_start" || key === "today") return formatDate(value, d);
     if (Array.isArray(value)) return value.join(", ");
