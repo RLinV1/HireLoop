@@ -33,6 +33,7 @@ import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
 import { getEmailsOnce, getNow, getTracker } from "../data";
 import { EmailsTab } from "./emails-tab";
+import { noDescription } from "./no-description";
 import { ApplicationTabs, TabPanes } from "./tab-panes";
 import { YourApplication, type SentAnswer, type SentAnswers } from "./your-application";
 
@@ -180,6 +181,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
   const app = applications.find((a) => a.id === jobId);
   if (!app) notFound();
   const base = `/applications/${encodeURIComponent(jobId)}`;
+  const missing = noDescription(app);
   // A saved or queued job with an open posting still has something to do:
   // Apply, Tailor, Save. The tabs sit beside Back either way, as the job page's do.
   const unstarted = app.storedStage === "saved" || app.storedStage === "queued";
@@ -267,7 +269,28 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
           ) : (
             <Section title="Overview">
               <p className="text-body text-ink-meta mt-3">
-                This posting has closed, so its description is no longer on HireLoop.
+                {missing.closed ? (
+                  "This posting has closed, so its description is no longer on HireLoop."
+                ) : (
+                  <>
+                    HireLoop doesn&apos;t have this job&apos;s description.
+                    {missing.href && (
+                      <>
+                        {" "}
+                        <a
+                          href={missing.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-brand hover:text-brand-hover underline"
+                        >
+                          Open the posting
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>{" "}
+                        to read it.
+                      </>
+                    )}
+                  </>
+                )}
               </p>
             </Section>
           )
@@ -293,7 +316,7 @@ function closedPosting(app: Application): JobPosting {
     id: app.id,
     companyName: app.company,
     title: app.role,
-    status: "Closed",
+    status: app.open === false ? "Closed" : "Open",
     jobType: "",
     workStyle: "",
     level: "",

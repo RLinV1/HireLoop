@@ -460,3 +460,4 @@ only hides links. A new admin page registers in `admin/pages.ts` and shows
   `src/lib/route-gates.test.ts` checks known paths, not new ones.
 - **Landing-page copy** may still carry upstream wording. Check it against the
   product name and the self-hosted setup.
+- A job the extension tracked or a user added has no description and no `GET /jobs/{id}` (it is not listed). The application page must not read that 404 as a closed posting: `open === false` alone says closed (`applications/[jobId]/no-description.ts`).

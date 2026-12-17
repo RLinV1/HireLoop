@@ -315,6 +315,7 @@ function toApplication(
     track: job.job_type ? formatJobType(job.job_type) : null,
     source: sourceOf(job.apply_url),
     continueHref: continueLinkOf(job.apply_url, open),
+    postingHref: continueLinkOf(job.apply_url, open),
     pay: payOf(job),
     payPerYear: payPerYearOf(job),
     resume: sent?.name ?? null,
