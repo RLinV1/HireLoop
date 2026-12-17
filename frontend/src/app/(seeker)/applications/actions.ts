@@ -12,9 +12,9 @@ import { applicantCall, encodeId } from "@/lib/applicant-call";
  * change everywhere at once (the list, the Calendar, Home).
  */
 
-/** The stage menu's picks: applied or later. A record never goes back to a
- *  bookmark or the queue. */
-export type PickableStage = "applied" | "interviewing" | "offer" | "rejected";
+/** The stage menu's picks: every column of the board. A record never goes
+ *  back to a bookmark or the queue, but In Progress takes any job back. */
+export type PickableStage = "in_progress" | "applied" | "interviewing" | "offer" | "rejected";
 
 /** Create Event's kinds, as the API names them. A confirmation only comes from
  *  an email, so it is not one. */

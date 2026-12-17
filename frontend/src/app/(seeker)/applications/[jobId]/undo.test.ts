@@ -3,21 +3,7 @@ import { test } from "node:test";
 
 import type { ApplicationEvent } from "../../tracker";
 
-import { asksFirst, readdEvent, undoStage } from "./undo.ts";
-
-test("a stage pick's Undo goes back to the stage before it", () => {
-  assert.equal(undoStage("applied"), "applied");
-  assert.equal(undoStage("interviewing"), "interviewing");
-  assert.equal(undoStage("offer"), "offer");
-  assert.equal(undoStage("rejected"), "rejected");
-});
-
-test("a saved or in progress job has no Undo, so its pick asks first", () => {
-  assert.equal(undoStage("in_progress"), null);
-  assert.equal(asksFirst("in_progress"), true);
-  assert.equal(asksFirst("applied"), false);
-  assert.equal(asksFirst("rejected"), false);
-});
+import { readdEvent } from "./undo.ts";
 
 const event = (fields: Partial<ApplicationEvent>): ApplicationEvent => ({
   id: "e1",

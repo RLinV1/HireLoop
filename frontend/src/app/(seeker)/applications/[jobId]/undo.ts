@@ -1,24 +1,13 @@
-import type { StageKey } from "../../stage-colors";
 import type { ApplicationEvent } from "../../tracker";
-import type { NewEvent, NewEventKind, PickableStage } from "../actions";
+import type { NewEvent, NewEventKind } from "../actions";
 
 /**
  * What the tracker's Undo toasts put back (KAN-577), apart from the
  * components so the rules can be tested.
  *
- * A stage pick's Undo is the same PUT with the old stage. The API takes any
- * stage from Applied on, any way, but never In Progress
- * (`StageChange`, a record never goes back to a bookmark or to a form
- * started), so such a job has no Undo: the menu asks first instead
- * (`asksFirst`).
+ * A stage pick's Undo is the same PUT with the old stage: the API takes any
+ * stage, any way, so a stage move never asks first.
  */
-export function undoStage(from: StageKey): PickableStage | null {
-  return from === "in_progress" ? null : from;
-}
-
-/** Whether a pick from `from` asks before it writes: only an in
- *  progress job's, the moves Undo cannot take back. */
-export const asksFirst = (from: StageKey) => undoStage(from) == null;
 
 const BARE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 

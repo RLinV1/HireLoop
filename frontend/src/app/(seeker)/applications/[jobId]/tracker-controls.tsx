@@ -1,19 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useTransition } from "react";
 
 import { CalendarIcon, ExternalLinkIcon, TrashIcon } from "@/components/icons";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/shadcn/dialog";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Section } from "@/components/ui/section";
 import { SelectField } from "@/components/ui/select-field";
@@ -41,7 +31,7 @@ import {
 import { CreateEventDialog } from "../create-event";
 
 import { EmptySlot } from "./empty-slot";
-import { asksFirst, readdEvent, undoStage } from "./undo";
+import { readdEvent } from "./undo";
 
 /**
  * The Applications Tracker's own controls on an application's page
@@ -52,22 +42,20 @@ import { asksFirst, readdEvent, undoStage } from "./undo";
  * the change on the card, the timeline, the list, the Calendar and the
  * Home alike; nothing here keeps a second copy of the stage or the
  * events. Each write says it worked in a toast with Undo (KAN-577,
- * ./undo.ts), or asks first where Undo cannot take it back.
+ * ./undo.ts).
  */
 
-const PICKABLE: PickableStage[] = ["applied", "interviewing", "offer", "rejected"];
+const PICKABLE: PickableStage[] = ["in_progress", "applied", "interviewing", "offer", "rejected"];
 
 /**
- * The stage menu: Applied, Interviewing, Offer or Rejected, any way, each
- * in its glyph and colour as the Tracker's Status filter draws it. A saved
- * or in progress job has no pick yet, since saved is a bookmark and in
- * progress a form started, which the menu never goes back to. An interview, offer or rejection added below moves the stage
+ * The stage menu: In Progress, Applied, Interviewing, Offer or Rejected,
+ * any way, each in its glyph and colour as the Tracker's Status filter
+ * draws it. An interview, offer or rejection added below moves the stage
  * forward by itself; this is for everything else.
  *
- * A pick writes at once and says so in a toast ("Moved to Offer.") whose
- * Undo puts the stage before it back. A saved or in progress job's pick
- * asks first: the API never moves a job back to either, so it has no Undo. The menu is off
- * while a write runs.
+ * A pick writes at once, never asking first, and says so in a toast
+ * ("Moved to Offer.") whose Undo puts the stage before it back. The menu is
+ * off while a write runs.
  *
  * The Tracker's list rows and cards carry it too, so a stage changes where
  * the application is seen. An in progress
@@ -93,11 +81,9 @@ export function StageMenu({
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [asking, setAsking] = useState<PickableStage | null>(null);
-  const unpicked = stage === "in_progress";
 
   function move(next: PickableStage) {
-    const back = undoStage(stage);
+    const back = stage;
     start(async () => {
       const { error } = await setApplicationStage(jobId, next);
       if (error) {
@@ -107,19 +93,17 @@ export function StageMenu({
       router.refresh();
       toast.show({
         message: `Moved to ${STAGE_LABEL[next]}.`,
-        action: back
-          ? {
-              label: "Undo",
-              onClick: async () => {
-                const undone = await setApplicationStage(jobId, back);
-                if (undone.error) {
-                  toast.show({ message: `Couldn't move it back. ${undone.error}` });
-                  return;
-                }
-                router.refresh();
-              },
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            const undone = await setApplicationStage(jobId, back);
+            if (undone.error) {
+              toast.show({ message: `Couldn't move it back. ${undone.error}` });
+              return;
             }
-          : undefined,
+            router.refresh();
+          },
+        },
       });
     });
   }
@@ -130,16 +114,7 @@ export function StageMenu({
         id={id}
         label="Stage"
         hideLabel
-        value={unpicked ? "" : stage}
-        placeholder={STAGE_LABEL.in_progress}
-        // In Progress is not a pick, so its menu draws the
-        // stage's own glyph beside its placeholder, as every picked stage
-        // wears its own.
-        placeholderIcon={
-          unpicked
-            ? { Icon: STAGE_ICON[stage], iconClassName: STAGE_COLOR[stage].onTint }
-            : undefined
-        }
+        value={stage}
         options={PICKABLE.map((value) => ({
           value,
           label: STAGE_LABEL[value],
@@ -157,33 +132,10 @@ export function StageMenu({
         }
         onValueChange={(next) => {
           if (!next || next === stage || pending) return;
-          if (asksFirst(stage)) setAsking(next as PickableStage);
-          else move(next as PickableStage);
+          move(next as PickableStage);
         }}
         className={className}
       />
-      <Dialog open={asking != null} onOpenChange={(open) => !open && setAsking(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Move to {asking && STAGE_LABEL[asking]}?</DialogTitle>
-            <DialogDescription>
-              Once it moves, it can&apos;t go back to {STAGE_LABEL[stage]}. It takes today as its
-              applied date if it has none.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="secondary">Cancel</Button>} />
-            <Button
-              onClick={() => {
-                if (asking) move(asking);
-                setAsking(null);
-              }}
-            >
-              Move to {asking && STAGE_LABEL[asking]}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

@@ -94,7 +94,7 @@ async def test_the_stage_menu_and_events_move_it_forward(student, database):  # 
     await _put(database, me, job, "in_progress")
 
     assert (await client.put(f"/applicants/{me}/applications/{job}/stage", json={"stage": "in_progress"})
-            ).status_code == 422
+            ).status_code == 200
 
     res = await client.post(f"/applicants/{me}/applications/{job}/events",
                             json={"kind": "interview", "title": "Phone screen", "on_day": "2026-12-20"})

@@ -48,9 +48,14 @@ async def fetch_applied_at(
 
 async def fetch_applied(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> AppliedMark:
     '''when this applicant marked this job as applied and the sent resume it
-    names; both None with no application'''
+    names; both None with no application. A job moved back to a stage before
+    applied keeps its date in the row but reads None here, as one never
+    applied does'''
     row = (await db.execute(
-        select(Job_Application.applied_at, Job_Application.sent_resume_id).where(
+        select(
+            case((Job_Application.stage.in_(BEFORE_APPLIED), None), else_=Job_Application.applied_at),
+            Job_Application.sent_resume_id,
+        ).where(
             Job_Application.applicant_id == applicant_id,
             Job_Application.job_id == job_id,
         )

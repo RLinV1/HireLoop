@@ -16,14 +16,12 @@ import { SelectionAction, SelectionBar, SelectionMenu } from "@/components/selec
 import { DropdownMenuItem } from "@/components/shadcn/dropdown-menu";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/shadcn/dialog";
-import { Button } from "@/components/ui/button";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { useToast } from "@/components/ui/toast";
 
@@ -33,10 +31,9 @@ import { unsaveJob } from "../jobs/actions";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { StatusIcon } from "./icons";
 import { canRemove } from "./tracker-stage";
-import { asksFirst, undoStage } from "./[jobId]/undo";
 
 /** The stages a pick can move to: the stage menu's (`StageMenu`). */
-const PICKABLE: PickableStage[] = ["applied", "interviewing", "offer", "rejected"];
+const PICKABLE: PickableStage[] = ["in_progress", "applied", "interviewing", "offer", "rejected"];
 
 type Picked = Pick<Application, "id" | "role" | "stage" | "storedStage">;
 
@@ -88,7 +85,6 @@ export function TrackerSelectionBar() {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [asking, setAsking] = useState<PickableStage | null>(null);
   const [removing, setRemoving] = useState(false);
   const rows = shown.filter((row) => picked.has(row.id));
   if (rows.length === 0) return null;
@@ -103,10 +99,9 @@ export function TrackerSelectionBar() {
       const failed = results.filter((result) => result.error).length;
       clear();
       router.refresh();
-      const back = moving.flatMap((row, i) => {
-        const from = undoStage(row.stage);
-        return from && !results[i].error ? [{ id: row.id, from }] : [];
-      });
+      const back = moving.flatMap((row, i) =>
+        results[i].error ? [] : [{ id: row.id, from: row.stage }],
+      );
       toast.show({
         message:
           failed === 0
@@ -153,13 +148,7 @@ export function TrackerSelectionBar() {
           {PICKABLE.map((stage) => {
             const Icon = STAGE_ICON[stage];
             return (
-              <DropdownMenuItem
-                key={stage}
-                onClick={() => {
-                  if (rows.some((row) => asksFirst(row.stage))) setAsking(stage);
-                  else move(stage);
-                }}
-              >
+              <DropdownMenuItem key={stage} onClick={() => move(stage)}>
                 <Icon className={`size-4 ${STAGE_COLOR[stage].onTint}`} />
                 {STAGE_LABEL[stage]}
               </DropdownMenuItem>
@@ -177,32 +166,6 @@ export function TrackerSelectionBar() {
           />
         )}
       </SelectionBar>
-
-      {/* As the stage menu asks (./[jobId]/tracker-controls.tsx). */}
-      <Dialog open={asking != null} onOpenChange={(open) => !open && setAsking(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              Move {rows.length} to {asking && STAGE_LABEL[asking]}?
-            </DialogTitle>
-            <DialogDescription>
-              A saved or in progress job that moves can&apos;t go back. It takes today as its
-              applied date if it has none.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="secondary">Cancel</Button>} />
-            <Button
-              onClick={() => {
-                if (asking) move(asking);
-                setAsking(null);
-              }}
-            >
-              Move to {asking && STAGE_LABEL[asking]}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* As a closed posting's Remove All asks (./closed-saved.tsx). */}
       <Dialog open={removing} onOpenChange={setRemoving}>

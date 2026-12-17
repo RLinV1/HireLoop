@@ -5,8 +5,8 @@ it. The tracker's read of the applications themselves is auto apply's list,
 GET /applicants/{id}/applications (routers/auto_apply.py).
 
 PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
-       The stage menu: applied, interviewing, offer or rejected, any
-       direction (a saved or queued job can go straight to one). Answers
+       The stage menu: in_progress, applied, interviewing, offer or
+       rejected, any direction (a saved or queued job can go straight to one). Answers
        StageSet. An application with no applied date gets today's.
        Optional "applied_on": "2026-10-17" sets the applied date to that
        day instead, also over a date set already (the Tracker Sheet
@@ -15,9 +15,12 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
        (KAN-544) also sets needs_you (a Handoff, a missing fact or a
        held application) on an application that is not applied: its
        applied date stays empty. 409 when it is applied or later; the
-       stage stays. saved, in_progress, skipped and queued are 422 (queued
-       is the batch apply queue: the extension would fill the application;
-       in_progress is set by the extension when the form is started).
+       stage stays. "in_progress" moves any job back to the board's first
+       column (the extension sets it too when a form is started): only the
+       stage changes, so the applied date, sent resume and events stay,
+       though GET /jobs/{id}/applied reads no date until it is applied
+       again. saved, skipped and queued are 422 (queued is the batch apply
+       queue: the extension would fill the application).
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
