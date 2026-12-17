@@ -49,7 +49,8 @@ export function JobTabs() {
   );
 }
 
-/** The pane for the tab shown, of the two the server drew. */
+/** The pane for the tab shown, of the two the server drew. A company with
+ *  nothing to show draws no Company pane, so ?tab=company opens the Overview. */
 export function JobTabPanes({ overview, company }: { overview: ReactNode; company: ReactNode }) {
-  return useCompanyTab() ? company : overview;
+  return useCompanyTab() && company ? company : overview;
 }

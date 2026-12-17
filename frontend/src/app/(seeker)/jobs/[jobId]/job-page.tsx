@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { SEEKER_GUTTER } from "../../gutter";
 import { ListingsError } from "../listing-card";
 import { JobActionBar } from "./action-bar";
+import { hasCompanyContent } from "./company-content";
 import { CompanyTab } from "./company-tab";
 import { companyFromPosting } from "./description";
 import { JobTabPanes, JobTabs } from "./job-tabs";
@@ -55,6 +56,13 @@ export async function JobPage({
     notFound();
   }
 
+  const about = job.description ? companyFromPosting(job.description, job.company) : null;
+  const hasCompany = hasCompanyContent({
+    company: view.company,
+    about: about != null,
+    connections: view.connections,
+  });
+
   // The actions, header and body are ./job-view's, which the application's
   // own page (/applications/[jobId]) draws too.
   return (
@@ -76,19 +84,21 @@ export async function JobPage({
               match={view.match}
             />
           }
-          tabs={<JobTabs />}
+          tabs={hasCompany ? <JobTabs /> : undefined}
         >
           <JobTabPanes
             overview={<JobViewBody view={view} job={job} />}
             company={
-              <CompanyTab
-                name={job.company}
-                company={view.company}
-                jobId={job.id}
-                connections={view.connections}
-                canDraft={view.applied != null}
-                about={job.description ? companyFromPosting(job.description, job.company) : null}
-              />
+              hasCompany && (
+                <CompanyTab
+                  name={job.company}
+                  company={view.company}
+                  jobId={job.id}
+                  connections={view.connections}
+                  canDraft={view.applied != null}
+                  about={about}
+                />
+              )
             }
           />
         </JobPanel>
