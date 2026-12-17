@@ -304,17 +304,32 @@
     if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
   }
 
+  const FRAMES_MS = 60000;
+
+  function followFrames() {
+    if (ns.stopFrames) return;
+    const fillFrames = () => ask({ type: "fillFrames" });
+    ns.stopFrames = ns.scan.watchEmbedded(document, fillFrames);
+    setTimeout(() => {
+      ns.stopFrames();
+      ns.stopFrames = null;
+    }, FRAMES_MS);
+    if (ns.scan.embeddedForms(document).length) fillFrames();
+  }
+
   async function runOnce() {
     const isTop = window.top === window;
+    const isForm = isTop || ns.scan.isFormAddress(location.href);
     if (isTop) {
       // Watch the applicant's own Submit from the start, so a press while
       // the page settles still counts.
       watchSubmit();
-      await pageSettled();
+      followFrames();
     }
+    if (isForm) await pageSettled();
     ns.questionButton.remove();
     if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
-    const fields = isTop ? await fieldsSoon() : ns.scan.scan(document);
+    const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
 

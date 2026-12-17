@@ -386,6 +386,16 @@ async function inject(tabId) {
   }
 }
 
+async function injectLateFrames(tabId) {
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: () => ({ url: location.href, ready: Boolean(globalThis.__jfh && globalThis.__jfh.fill) }),
+  });
+  const frameIds = frames.filter((f) => f.frameId && f.result && !f.result.ready && isHiringHost(new URL(f.result.url).hostname)).map((f) => f.frameId);
+  if (frameIds.length) await chrome.scripting.executeScript({ target: { tabId, frameIds }, files: CONTENT_FILES });
+  return frameIds.length;
+}
+
 async function status() {
   const { apiUrl, webUrl, refreshToken, email } = await settings();
   return {
@@ -1033,6 +1043,9 @@ async function handle(message, sender) {
     case "autoApplyAllowed":
       await ensureBridge();
       return autoApplyStatus();
+    case "fillFrames":
+      if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+      return injectLateFrames(sender.tab.id);
     case "webApp":
       return fromWebApp(message.message, sender);
     case "queueFill":

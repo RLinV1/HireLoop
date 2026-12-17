@@ -472,17 +472,25 @@
 
   /** Frames on the page that look like an embedded application form: http(s) only, by host name. */
   function embeddedForms(doc) {
-    return Array.from(doc.querySelectorAll("iframe[src]"))
-      .map((f) => f.src)
-      .filter((src) => {
-        try {
-          const u = new URL(src);
-          return (u.protocol === "https:" || u.protocol === "http:") && JOB_SYSTEM_HOSTS.test(u.hostname);
-        } catch {
-          return false;
-        }
-      });
+    return Array.from(doc.querySelectorAll("iframe[src]")).map((f) => f.src).filter(isFormAddress);
   }
 
-  return { scan, labelFor, precedingText, embeddedForms, visible, PANEL_HOST_ID, QUESTION_HOST_ID };
+  function isFormAddress(src) {
+    try {
+      const u = new URL(src);
+      return (u.protocol === "https:" || u.protocol === "http:") && JOB_SYSTEM_HOSTS.test(u.hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  function watchEmbedded(doc, onLoad) {
+    const loaded = (event) => {
+      if (event.target.tagName === "IFRAME" && isFormAddress(event.target.src)) onLoad();
+    };
+    doc.addEventListener("load", loaded, true);
+    return () => doc.removeEventListener("load", loaded, true);
+  }
+
+  return { scan, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, PANEL_HOST_ID, QUESTION_HOST_ID };
 });
