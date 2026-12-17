@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { choose, chooseMany, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
+const { workdayMajors, choose, chooseMany, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
 
 const opts = (...labels) => labels.map((label) => ({ label }));
 const pick = (key, value, labels) => {
@@ -195,6 +195,13 @@ test("a major takes its own name first, then the name Workday's list gives it", 
   assert.equal(pick("field_of_study", "Computer Science", ["Computer and Information Science", "Computer Science"]), "Computer Science");
   assert.equal(pick("field_of_study", "Computer Science", ["Applied Computer Science", "Computer and Information Science"]), "Computer and Information Science");
   assert.equal(pick("field_of_study", "Computer Science", ["Computer Engineering", "Information Science"]), null);
+});
+
+test("Workday's order for a Computer Science major covers its spellings only", () => {
+  const want = ["Computer and Information Science", "Computer and Information Sciences", "Computer Science"];
+  for (const saved of ["Computer Science", "computer science (BS)", "B.S. Computer Science", "CS"]) assert.deepEqual(workdayMajors("field_of_study", saved), want);
+  for (const saved of ["Computer Science and Engineering", "Computer Engineering", "Data Science", "Computer Science and Mathematics"]) assert.deepEqual(workdayMajors("field_of_study", saved), []);
+  assert.deepEqual(workdayMajors("degree", "Computer Science"), []);
 });
 
 test("a phone type is the mobile option, never a work phone", () => {

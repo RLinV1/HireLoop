@@ -1084,12 +1084,22 @@ The extension SHALL type every part of a Workday date first and leave only the l
 
 ### Requirement: A major is answered by its own name first
 
-The extension SHALL try a major's exact name, then "Computer and Information Science(s)" for Computer Science, then a close match.
+On Workday, the extension SHALL answer a Computer Science major (also "Computer Science (BS)", "B.S. Computer Science", "CS") with "Computer and Information Science", then "Computer and Information Sciences", then "Computer Science", each only as an exact option name, then a close match. Other forms try the saved name first.
 
 #### Scenario: Computer Science
 
-- **WHEN** a list has "Applied Computer Science" and "Computer and Information Sciences" and the saved major is Computer Science
-- **THEN** the extension picks "Computer and Information Sciences"
+- **WHEN** a Workday list has "Computer Science" and "Computer and Information Science" and the saved major is Computer Science
+- **THEN** the extension picks "Computer and Information Science"
+
+#### Scenario: Computer Science without either
+
+- **WHEN** a Workday list has "Applied Computer Science" and "Computer Science" and the saved major is Computer Science
+- **THEN** the extension picks "Computer Science"
+
+#### Scenario: Another form
+
+- **WHEN** a form outside Workday has "Computer Science" and "Computer and Information Science" and the saved major is Computer Science
+- **THEN** the extension picks "Computer Science"
 
 ### Requirement: Phone Device Type gets Mobile to check
 

@@ -149,8 +149,8 @@
     const before = pills(input).length;
     const choose = (list) => {
       const labels = list.map(promptOptionText);
-      const i = list.length ? options.choose(key, value, labels.map((label) => ({ label })), facts) : -1;
-      return names && i >= 0 && !names.includes(words(labels[i])) ? -1 : i;
+      if (names) return list.length ? names.map((n) => labels.findIndex((l) => words(l) === n)).find((i) => i >= 0) ?? -1 : -1;
+      return list.length ? options.choose(key, value, labels.map((label) => ({ label })), facts) : -1;
     };
     fill.pointerClick(input);
     input.focus && input.focus();
@@ -206,9 +206,8 @@
         : { d, key, status: "needs", soft: true, reason: "None of your saved skills is on Workday's list; pick them yourself" };
     }
     let picked = null;
-    const others = options.otherNames(key, values[0]);
-    const names = [values[0], ...others];
-    for (const search of others.length ? names : []) {
+    const names = options.workdayMajors(key, values[0]);
+    for (const search of names) {
       picked = picked || await pickInPrompt(input, key, values[0], facts, ctx, search, names.map(words));
     }
     picked = picked || await pickInPrompt(input, key, values[0], facts, ctx);
