@@ -6,11 +6,11 @@ scraper found one. Otherwise it asks this API for the icon of the company's
 own website, by the registered domain the scraper stored
 (`job_postings.company_domain`). The first ask reads the site's home page,
 picks its best icon (`apple-touch-icon`, then the largest `<link rel=icon>`,
-then `/favicon.ico`) and keeps the bytes; when no home page can be read (a
-403, or a bare domain whose robots.txt redirects to www) it also tries
-`/favicon.ico` on `www.<domain>`, which has its own robots.txt; every later ask is served from the
-table. So a browser never asks Google, Brandfetch or anyone else for a logo,
-and each website is read at most once a month (`HIT_DAYS`). A site with no
+then `/favicon.ico`) and keeps the bytes; every later ask is served from the
+table. When no home page can be read (a 403, or a bare domain whose robots.txt
+redirects to www), it also tries `/favicon.ico` on `www.<domain>`, under that
+host's own robots.txt. So a browser never asks Google, Brandfetch or anyone
+else for a logo, and each website is read at most once a month (`HIT_DAYS`). A site with no
 usable icon is remembered as a miss and tried again after `MISS_DAYS`; the
 page shows the company's initials meanwhile. A miss stored before
 `WWW_ICON_FROM` counts as stale, so it is read again once.
