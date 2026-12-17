@@ -4,7 +4,7 @@ Branch `test/realistic-mock-resume`. OpenSpec change `realistic-mock-resume` (no
 
 ## What changed
 
-The test applicant Jordan Rivera's resume PDF (`resumePdf` in `extension/test/browser/stack.mjs`) now reads like a real one: Times fonts, a centered name and contact line, ruled section headings, bold company and title rows with dates right-aligned, dashed bullets, and a Projects section. It fits one Letter page.
+The test applicant Jordan Rivera's resume PDF (`resumePdf` in `extension/test/browser/stack.mjs`) follows the Jake's Resume template: Times fonts, a large bold centered name, one centered contact line (phone | email | LinkedIn | GitHub), bold ruled uppercase headings (Education, Experience, Projects, Technical Skills), bold organization with place on the first line and italic role with dates on the second, bullet (•) lines and labelled skill rows. It fits one Letter page with 0.5 in margins. This fixes the heading that ran onto the link line and the skills line cut off at the right edge.
 
 ## Decisions
 

@@ -59,26 +59,30 @@ const TIMES = {
   r: [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541],
   b: [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520],
 };
-const PAGE = { w: 612, h: 792, margin: 40 };
+const PAGE = { w: 612, h: 792, margin: 36 };
+const FONTS = { r: "F1", b: "F2", i: "F3" };
+const WIN_ANSI = { "\u2022": "\\225", "\u2013": "\\226" };
 
 function textWidth(font, size, text) {
   let w = 0;
-  for (const ch of text) w += TIMES[font][ch.charCodeAt(0) - 32] ?? 500;
+  for (const ch of text) w += ch === "\u2022" ? 350 : (TIMES[font === "i" ? "r" : font][ch.charCodeAt(0) - 32] ?? 500);
   return (w * size) / 1000;
 }
 
 /**
- * A one-page resume PDF, made with no browser and no library so every run
- * gives the same bytes. Rows are { name }, { contact }, { head }, { segs, right },
- * { bullet } and { gap }; text is real, selectable and in reading order.
+ * A one-page resume PDF in the layout of Jake's Resume (the popular one-page
+ * LaTeX template), made with no browser and no library so every run gives the
+ * same bytes. Rows are { name }, { contact }, { head }, { segs, right },
+ * { bullet } and { gap }; segs are [font, text] with font r, b or i. Text is
+ * real, selectable and in reading order.
  */
 export function resumePdf(rows) {
-  const esc = (s) => s.replace(/[\\()]/g, (c) => `\\${c}`);
+  const esc = (s) => s.replace(/[\\()]/g, (c) => `\\${c}`).replace(/[\u2022\u2013]/g, (c) => WIN_ANSI[c]);
   const left = PAGE.margin;
   const right = PAGE.w - PAGE.margin;
   const ops = [];
   let y = PAGE.h - PAGE.margin;
-  const put = (x, font, size, text) => ops.push(`BT /${font === "b" ? "F2" : "F1"} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${esc(text)}) Tj ET`);
+  const put = (x, font, size, text) => ops.push(`BT /${FONTS[font]} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${esc(text)}) Tj ET`);
   const fit = (font, size, text, room) => {
     if (textWidth(font, size, text) > room) throw new Error(`Resume line too long: ${text}`);
   };
@@ -86,26 +90,26 @@ export function resumePdf(rows) {
     if (row.gap) y -= row.gap;
     else if (row.name) {
       y -= 20;
-      put((PAGE.w - textWidth("b", 20, row.name)) / 2, "b", 20, row.name);
-      y -= 6;
+      put((PAGE.w - textWidth("b", 22, row.name)) / 2, "b", 22, row.name);
+      y -= 4;
     } else if (row.contact) {
       y -= 9;
-      fit("r", 8.5, row.contact, right - left);
-      put((PAGE.w - textWidth("r", 8.5, row.contact)) / 2, "r", 8.5, row.contact);
-      y -= 3;
-    } else if (row.head) {
-      y -= 21;
-      put(left, "b", 11.5, row.head);
+      fit("r", 9, row.contact, right - left);
+      put((PAGE.w - textWidth("r", 9, row.contact)) / 2, "r", 9, row.contact);
       y -= 4;
-      ops.push(`0.6 w ${left} ${y.toFixed(2)} m ${right} ${y.toFixed(2)} l S`);
+    } else if (row.head) {
+      y -= 18;
+      put(left, "b", 12, row.head.toUpperCase());
       y -= 3;
+      ops.push(`0.5 w ${left} ${y.toFixed(2)} m ${right} ${y.toFixed(2)} l S`);
+      y -= 1;
     } else if (row.bullet) {
-      y -= 12.5;
-      fit("r", 10, row.bullet, right - left - 28);
-      put(left + 10, "r", 10, "-");
-      put(left + 18, "r", 10, row.bullet);
+      y -= 12;
+      fit("r", 9.5, row.bullet, right - left - 26);
+      put(left + 12, "r", 9.5, "\u2022");
+      put(left + 22, "r", 9.5, row.bullet);
     } else {
-      y -= 13.5;
+      y -= 12;
       let x = left;
       for (const [font, text] of row.segs) {
         put(x, font, 10, text);
@@ -123,10 +127,11 @@ export function resumePdf(rows) {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>",
   ];
   let out = "%PDF-1.4\n";
   const offsets = [];
@@ -220,38 +225,37 @@ export async function seedApplicant(api, person = PERSON) {
   // take, 2026-12-12: the phone came out as the email's digits, the score 10).
   const B = (t) => ["b", t];
   const R = (t) => ["r", t];
+  const I = (t) => ["i", t];
   const pdf = resumePdf([
     { name: `${person.first} ${person.middle} ${person.last}` },
-    { contact: [person.location, person.phone, person.email].join(" | ") },
-    { contact: [person.linkedin, person.github, person.portfolio].map((v) => v.replace("https://", "")).join(" | ") },
+    { contact: [person.phone, person.email, person.linkedin, person.github].map((v) => v.replace("https://www.", "").replace("https://", "")).join(" | ") },
     { head: "Education" },
-    { segs: [B("Stony Brook University"), R(" | Stony Brook, NY")] },
-    { segs: [R("B.S. in Computer Science | GPA: 3.7")], right: "Expected May 2027" },
-    { segs: [R("Courses: Algorithms, Data Structures, Databases, Operating Systems, Computer Networks, Machine Learning")] },
-    { head: "Technical Skills" },
-    { segs: [B("Languages: "), R("Python, TypeScript, JavaScript, Java, SQL, Bash")] },
-    { segs: [B("Frameworks: "), R("FastAPI, React, Node.js, Express")] },
-    { segs: [B("Databases: "), R("PostgreSQL, Redis, SQLite")] },
-    { segs: [B("Cloud & DevOps: "), R("Docker, AWS, Git, GitHub Actions, Linux")] },
-    { head: "Work Experience" },
-    { segs: [B("Globex Corporation - Software Engineering Intern"), R(" | New York, NY")], right: "Jun 2026 - Present" },
+    { segs: [B("Stony Brook University")], right: "Stony Brook, NY" },
+    { segs: [I("B.S. in Computer Science, GPA: 3.7")], right: "Sep 2023 \u2013 May 2027 (expected)" },
+    { head: "Experience" },
+    { segs: [B("Globex Corporation")], right: "New York, NY" },
+    { segs: [I("Software Engineering Intern")], right: "Jun 2026 \u2013 Present" },
     { bullet: "Built a Python billing service that handles 2 million invoices a month." },
     { bullet: "Cut p95 API latency from 900 ms to 250 ms with Postgres indexes." },
     { bullet: "Moved CI to Docker and GitHub Actions, which cut build time by 40 percent." },
-    { gap: 5 },
-    { segs: [B("Stony Brook University - Teaching Assistant"), R(" | Stony Brook, NY")], right: "Jan 2025 - May 2026" },
+    { gap: 4 },
+    { segs: [B("Stony Brook University")], right: "Stony Brook, NY" },
+    { segs: [I("Teaching Assistant, Data Structures")], right: "Jan 2025 \u2013 May 2026" },
     { bullet: "Ran weekly labs on data structures for 40 students." },
     { bullet: "Graded assignments and held weekly office hours for the course." },
     { head: "Projects" },
-    { segs: [B("Trail Notes"), R(" | Python, FastAPI, PostgreSQL, React, TypeScript, Docker")] },
+    { segs: [B("Trail Notes"), R(" | "), I("Python, FastAPI, PostgreSQL, React, TypeScript, Docker")], right: "Jan 2026 \u2013 Present" },
     { bullet: "Built a hiking journal app with photo uploads and offline-friendly search for about 200 users." },
     { bullet: "Added full-text search over trail names and notes with Postgres." },
-    { gap: 5 },
-    { segs: [B("Campus Rides"), R(" | TypeScript, Node.js, Redis, Docker")] },
+    { gap: 4 },
+    { segs: [B("Campus Rides"), R(" | "), I("TypeScript, Node.js, Redis, Docker")], right: "Sep 2025 \u2013 Dec 2025" },
     { bullet: "Matched student drivers and riders in real time with Redis queues and WebSockets." },
     { bullet: "Shipped tested containers with GitHub Actions for every pull request." },
-    { head: "Certifications & Training" },
-    { bullet: "AWS Cloud Practitioner | March 2026" },
+    { head: "Technical Skills" },
+    { segs: [B("Languages: "), R("Python, TypeScript, JavaScript, Java, SQL, Bash")] },
+    { segs: [B("Frameworks: "), R("FastAPI, React, Node.js, Express")] },
+    { segs: [B("Developer Tools: "), R("Docker, AWS, Git, GitHub Actions, Linux, PostgreSQL, Redis")] },
+    { segs: [B("Libraries: "), R("SQLAlchemy, pytest, Jest, Playwright")] },
   ]);
   const form = new FormData();
   form.append("file", new Blob([pdf], { type: "application/pdf" }), "Jordan_Rivera_Resume.pdf");
