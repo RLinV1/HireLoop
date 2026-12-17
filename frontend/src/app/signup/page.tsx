@@ -7,6 +7,7 @@ import { AuthCard } from "@/components/auth-card";
 import { TextLink } from "@/components/ui/text-link";
 import { getSessionUser, redirectIfSignedIn } from "@/lib/session";
 import { signInNext, withNext } from "@/lib/sign-in-next";
+import { signInProviders } from "@/lib/sign-in-providers-server";
 
 import { SignupForm } from "./signup-form";
 
@@ -60,7 +61,11 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
         </>
       }
     >
-      <AuthAlternatives label="Or sign up with email" next={back ?? undefined} />
+      <AuthAlternatives
+        providers={await signInProviders()}
+        label="Or sign up with email"
+        next={back ?? undefined}
+      />
 
       <SignupForm formId={FORM_ID} />
     </AuthCard>

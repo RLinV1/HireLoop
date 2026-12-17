@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { next, error } = await searchParams;
   const badLink = error === "confirm_failed" || error === "invalid_link";
   const oauthFailed = error === "oauth";
-  const providers = oauthFailed ? await signInProviders() : null;
+  const providers = await signInProviders();
 
   return (
     <AuthCard
@@ -73,11 +73,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           className="text-label text-danger bg-danger-tint rounded-control mt-4 flex items-start gap-2 px-3 py-2"
         >
           <WarningCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
-          {providers && failureMessage(providers)}
+          {failureMessage(providers)}
         </p>
       )}
 
       <AuthAlternatives
+        providers={providers}
         next={typeof next === "string" ? next : undefined}
         label="Or sign in with email"
       />

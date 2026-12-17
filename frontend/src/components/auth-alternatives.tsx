@@ -1,6 +1,6 @@
 import { SocialSignUpButton } from "@/app/(landing)/social-sign-up";
 import { Badge } from "@/components/ui/badge";
-import { signInProviders } from "@/lib/sign-in-providers-server";
+import type { SignInProviders } from "@/lib/sign-in-providers";
 
 /**
  * "Soon", on a control that is shown but not built yet: Join a Company on the
@@ -36,14 +36,23 @@ export function SoonBadge() {
  * and starts on onboarding; see that route. `next` is /login's or /signup's:
  * a returning sign-in goes back there too (lib/sign-in-next.ts).
  *
- * A button is drawn only when its provider can work (lib/sign-in-providers.ts);
+ * A button is drawn only when its provider can work (`providers`, read by
+ * the page with signInProviders(); this file also holds a client component's
+ * `SoonBadge`, so it cannot import that server module);
  * with neither, nothing is drawn, not even the line.
  *
  * The pair is `auth-rows`: each button rises on its own as the screen
  * arrives (components/auth-card.tsx).
  */
-export async function AuthAlternatives({ next, label }: { next?: string; label: string }) {
-  const providers = await signInProviders();
+export function AuthAlternatives({
+  next,
+  label,
+  providers,
+}: {
+  next?: string;
+  label: string;
+  providers: SignInProviders;
+}) {
   if (!providers.google && !providers.linkedin_oidc) return null;
   return (
     <>
