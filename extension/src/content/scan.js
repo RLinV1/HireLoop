@@ -152,9 +152,22 @@
         /* an id CSS can't escape */
       }
     }
-    const aria = el.getAttribute("aria-label");
-    if (aria) return cleanLabel(aria);
-    return precedingText(el);
+    const aria = cleanLabel(el.getAttribute("aria-label") || "");
+    if (aria && UNNAMED.test(aria)) return precedingText(el, 10) || aria;
+    return aria || precedingText(el);
+  }
+
+  const UNNAMED = /^(select|search|choose)( one| an option)?(\.\.\.|…)?$/i;
+
+  function dateQuestion(el, label) {
+    if (!/^(month|day|year)$/i.test(label)) return "";
+    let box = el.parentElement;
+    for (let i = 0; box && i < 6; i++, box = box.parentElement) {
+      const parts = box.querySelectorAll("input[aria-label='month' i], input[aria-label='day' i], input[aria-label='year' i]");
+      if (parts.length > 3) return "";
+      if (parts.length === 3) return precedingText(box, 10);
+    }
+    return "";
   }
 
   /**
@@ -313,18 +326,20 @@
   }
 
   function base(el, kind, label) {
+    const aria = cleanLabel(el.getAttribute("aria-label") || "");
     return {
       kind,
       inputType: el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase(),
       el,
       label,
-      aria: el.getAttribute("aria-label") && cleanLabel(el.getAttribute("aria-label")) !== label ? cleanLabel(el.getAttribute("aria-label")) : "",
+      aria: aria !== label && !UNNAMED.test(aria) ? aria : "",
       name: el.getAttribute("name") || "",
       id: el.id || "",
       placeholder: el.getAttribute("placeholder") || "",
       autocomplete: el.getAttribute("autocomplete") || "",
       automation: automationOf(el),
       section: sectionOf(el),
+      asks: dateQuestion(el, label),
       required: isRequired(el, label),
       options: [],
       filled: false,
@@ -342,6 +357,18 @@
     if (el.value && el.value.trim()) return true;
     const box = el.closest("[class*='container'], [class*='control']") || el.parentElement;
     return Boolean(box && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue']"));
+  }
+
+  function drawnList(el) {
+    return el.getAttribute("role") === "combobox" && !["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)
+      && !el.isContentEditable && !el.querySelector("input:not([type='hidden']), select, textarea");
+  }
+
+  function checkboxGroup(el) {
+    const box = el.closest("fieldset, [role='group']");
+    if (!box) return null;
+    const controls = Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea"));
+    return controls.length > 1 && controls.every((c) => c.type === "checkbox") ? box : null;
   }
 
   const BUTTON_ANSWERS = /^(yes|no|y|n|true|false|i do|i don t|i am|i am not|decline|prefer not to say)$/;
@@ -375,7 +402,8 @@
         if (type === "radio" || type === "checkbox") {
           if (el.disabled || answerGroups.has(el.parentElement)) continue;
           const form = el.form || el.closest("form") || doc;
-          const key = el.name ? `${type}:${el.name}` : `${type}:#${out.length}:${Math.random()}`;
+          const box = type === "checkbox" && checkboxGroup(el);
+          const key = box ? box : el.name ? `${type}:${el.name}` : `${type}:#${out.length}:${Math.random()}`;
           let bucket = grouped.get(form);
           if (!bucket) grouped.set(form, (bucket = new Map()));
           if (!bucket.has(key)) bucket.set(key, { type, els: [], at: out.length });
@@ -408,7 +436,7 @@
         d.filled = Boolean(el.value && el.value.trim());
         d.maxLength = el.maxLength > 0 ? el.maxLength : null;
         out.push(d);
-      } else if (tag === "BUTTON" && el.getAttribute("aria-haspopup") === "listbox") {
+      } else if ((tag === "BUTTON" && el.getAttribute("aria-haspopup") === "listbox") || drawnList(el)) {
         if (!visible(el) || !usable(el)) continue;
         const d = base(el, "listbox", labelFor(el));
         const shown = words(textOf(el));
@@ -457,6 +485,7 @@
       const d = base(g.els[0], g.type === "radio" ? "radio" : "checkboxes", label);
       d.aria = "";
       d.id = "";
+      if (new Set(g.els.map((e) => e.name)).size > 1) Object.assign(d, { name: "", automation: "" });
       d.els = g.els;
       d.required = d.required || g.els.some((e) => e.required) || /[*✱]/.test(label);
       d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
