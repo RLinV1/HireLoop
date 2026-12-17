@@ -389,7 +389,7 @@
     // the general fill leaves every element they dealt with alone.
     const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
-    const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el));
+    const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
       ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped })),
