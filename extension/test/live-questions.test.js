@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { JSDOM } = require("jsdom");
 const { sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
-const { match } = require("../src/content/matcher.js");
+const { match, matchAll } = require("../src/content/matcher.js");
 const { choose, textFor, factFor } = require("../src/content/options.js");
 const { buildFacts } = require("../src/content/profile.js");
 const { fillAll } = require("../src/content/fill.js");
@@ -445,4 +445,60 @@ test("needing authorization later and being authorized for good are not today's 
     ["Do you have any additional notes about your visa sponsorship?", null, { kind: "text", facts: needsVisa }],
     ["Our roles require authorization to work in the United States. Are you authorized to work in the United States?", "Yes", yesNo],
   ]);
+});
+
+function keysOf(rows) {
+  return matchAll(rows.map(([label, section = "", kind = "textarea"]) => ({ kind, label, section, options: [], name: "", id: "" }))).map((m) => m.key);
+}
+const THEIRS = new Set([null, "question"]);
+const OWN = [["Full name", "", "text"], ["Email", "", "email"], ["Phone", "", "tel"], ["Current company", "", "text"]];
+
+test("a reference's block that ends in Relationship is never the applicant's own details", () => {
+  const block = [["First name"], ["Last Name"], ["Email"], ["Phone"], ["Employer Name"], ["Title"], ["Relationship"]];
+  const keys = keysOf([...OWN, ["Job Title"], ["Employer Name"], ["School Name"], ...block, ...block]);
+  assert.deepEqual(keys.slice(0, 7), ["full_name", "email", "phone", "current_company", "current_title", "current_company", "school"]);
+  assert.ok(keys.slice(7).every((k) => THEIRS.has(k)), keys.join());
+});
+
+test("a reference's block with Relationship in the middle is theirs on both sides", () => {
+  const keys = keysOf([...OWN, ["LinkedIn URL", "", "text"], ["Name"], ["Relationship to you"], ["Phone"], ["Email"], ["LinkedIn URL", "", "text"]]);
+  assert.ok(keys.slice(5, 9).every((k) => THEIRS.has(k)), keys.join());
+  assert.deepEqual([keys[4], keys[9]], ["linkedin_url", "linkedin_url"]);
+});
+
+test("references on a step of their own are theirs from the first one", () => {
+  for (const rows of [
+    [["Name"], ["Email"], ["Phone"], ["Relationship"]],
+    [["Name"], ["Relationship"], ["Email"], ["Phone"]],
+    [["First name"], ["Last name"], ["Email"], ["Relationship"], ["First name"], ["Last name"], ["Email"], ["Relationship"]],
+  ]) assert.ok(keysOf(rows).every((k) => THEIRS.has(k)), keysOf(rows).join());
+});
+
+test("a section of references or an emergency contact is theirs, and other sections are not", () => {
+  for (const section of ["Professional References", "Reference 1", "Emergency Contact", "Emergency contact information"]) {
+    assert.deepEqual(keysOf([["First name", section, "text"], ["Email", section, "email"], ["Phone", section, "tel"]]), [null, null, null], section);
+  }
+  for (const section of ["Personal information", "Job reference: R-10293", "Preferences", "Reference number 4411"]) {
+    assert.deepEqual(keysOf([["First name", section, "text"], ["Email", section, "email"]]), ["first_name", "email"], section);
+  }
+});
+
+test("the phone after an emergency contact's name is theirs only once the applicant gave their own", () => {
+  assert.deepEqual(keysOf([...OWN, ["Emergency contact name", "", "text"], ["Phone", "", "tel"]]).slice(4), [null, null]);
+  assert.deepEqual(keysOf([["Full name", "", "text"], ["Emergency contact name", "", "text"], ["Phone", "", "tel"]]), ["full_name", null, "phone"]);
+});
+
+test("a question about a relationship leaves the applicant's own fields before it alone", () => {
+  const keys = keysOf([...OWN, ["What is your relationship to the company?"]]);
+  assert.deepEqual(keys.slice(0, 4), ["full_name", "email", "phone", "current_company"]);
+  assert.deepEqual(keysOf([["Resume", "", "file"], ...OWN, ["Relationship"]]).slice(1, 5), ["full_name", "email", "phone", "current_company"]);
+});
+
+test("a second job or school block is left for the applicant, not filled with the first again", () => {
+  const keys = keysOf([["School"], ["Degree", "", "combobox"], ["Employer Name"], ["School"], ["Degree", "", "combobox"], ["Employer Name"]]);
+  assert.deepEqual(keys, ["school", "degree", "current_company", null, null, null]);
+});
+
+test("a degree's final grade is not the degree", () => {
+  assert.deepEqual(keysOf([["If obtained (or soon to be obtained), could you specify the final grade (in points) of your bachelor's degree?", "", "text"]]), ["question"]);
 });

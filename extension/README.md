@@ -22,7 +22,10 @@ You stay in charge of every application.
 - It **never presses Submit**, Next, Create Account or Sign In. It never
   touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
   details into someone else's fields (references, emergency contacts,
-  referrers).
+  referrers). A block about a reference or an emergency contact is found by
+  its heading (References, Emergency Contact) or by a Relationship box, and is
+  left blank. A job or school question a form repeats is filled once; the
+  later ones are left for you.
 - When a job site makes you **create an account** first (Workday, iCIMS,
   Taleo, SuccessFactors), it fills your email and a strong password your
   server makes and saves first. On that site's **sign-in** page it fills

@@ -445,6 +445,11 @@
   const US_WORK_KEYS = new Set(["work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "work_authorization_status"]);
 
   /** Fills one field. Answers what happened, for the review panel. */
+  const BLANK_REASONS = {
+    "other-person": "About someone else: fill it in yourself",
+    repeat: "Another job or school: fill it in yourself",
+  };
+
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
     if (key === "resume") {
@@ -470,7 +475,7 @@
       return d.filled ? { status: "kept" } : { status: "question", reason: "Written question: draft an answer and review it" };
     }
     if (key === null) {
-      return d.required ? { status: "needs", reason: "Required, and not in your saved data" } : { status: "unmatched" };
+      return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }
     if (d.filled) return { status: "kept" };
 
@@ -544,8 +549,9 @@
    */
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
-    for (const d of fields) {
-      const m = matcher.match(d);
+    const matches = matcher.matchAll(fields);
+    for (const [i, d] of fields.entries()) {
+      const m = matches[i];
       if (m.key === "never") {
         results.push({ d, key: "never", status: "never" });
         continue;
