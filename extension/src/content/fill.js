@@ -609,16 +609,19 @@
     }
   }
 
+  const CONTACT_STEP = new Set(["email", "phone", "phone_country"]);
+  const SITE_PICKERS = new Set(["languages", "country", "location", "city", "state"]);
+
   /** What one fill left for the applicant: required fields, written questions, an account form. */
   function countLeft(results, account) {
     const done = results.filter((r) => ["filled", "kept", "review"].includes(r.status));
-    const onlyEmail = done.length > 0 && done.every((r) => r.key === "email");
-    const touched = results.some((r) => !["never", "unmatched"].includes(r.status));
+    const onlyContact = done.some((r) => r.key === "email") && done.every((r) => CONTACT_STEP.has(r.key));
+    const touched = results.some((r) => !["never", "unmatched"].includes(r.status) && !(done.includes(r) && SITE_PICKERS.has(r.key)));
     return {
       total: (touched ? results.filter((r) => r.status !== "never").length : 0) + (account ? account.results.length : 0),
       needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
       questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
-      account: Boolean(account) || onlyEmail,
+      account: Boolean(account) || onlyContact,
     };
   }
 

@@ -99,6 +99,7 @@
 
   const FORM_PAGES = [
     { host: /\.(myworkdayjobs|myworkdaysite)\.com$/, posting: /\/job\/(?:[^/]+\/)?[^/]+_[^/]+(?:\/apply)?\/?$/, cut: /(\/apply)?\/?$/, form: "/apply/applyManually" },
+    { host: /^lifeattiktok\.com$/, posting: /^\/search\/\d+\/?$/, swap: [/^\/search\/(\d+)\/?$/, "/resume/$1"], form: "/apply" },
     { host: /^jobs\.(eu\.)?lever\.co$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
     { host: /^jobs\.ashbyhq\.com$/, posting: /^\/[^/]+\/[0-9a-f-]{36}\/?$/i, form: "/application" },
     { host: /^ats\.rippling\.com$/, posting: /^\/(?:[a-z]{2}-[a-z]{2}\/)?[^/]+\/jobs\/[0-9a-f-]{36}\/?$/i, form: "/apply" },
@@ -120,7 +121,7 @@
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     if (url.username || url.password) return null;
     const page = FORM_PAGES.find((p) => p.host.test(url.hostname) && p.posting.test(url.pathname));
-    if (page) url.pathname = url.pathname.replace(page.cut || /\/$/, "") + page.form;
+    if (page) url.pathname = url.pathname.replace(...(page.swap || [page.cut || /\/$/, ""])) + page.form;
     return url.href;
   }
 

@@ -427,3 +427,19 @@ test("countLeft: a first step that only asks for an email is not an application 
   assert.equal(countLeft([email, { status: "unmatched", key: null, d: {} }], null).account, true);
   assert.equal(countLeft([email, { status: "filled", key: "resume", d: {} }], null).account, false);
 });
+
+test("countLeft: a page whose only answers are its own pickers holds no application", () => {
+  const { countLeft } = require("../src/content/fill.js");
+  const language = { status: "kept", key: "languages", d: {} };
+  assert.equal(countLeft([language, { status: "never", d: {} }], null).total, 0);
+  assert.equal(countLeft([{ status: "filled", key: "location", d: {} }, { status: "kept", key: "country", d: {} }, { status: "unmatched", key: null, d: {} }], null).total, 0);
+  assert.ok(countLeft([language, { status: "filled", key: "first_name", d: {} }], null).total > 0);
+  assert.ok(countLeft([{ status: "filled", key: "city", d: {} }, { status: "needs", key: null, d: { required: true } }], null).total > 0);
+});
+
+test("countLeft: a first step that only asks how to reach the applicant is not ready to submit", () => {
+  const { countLeft } = require("../src/content/fill.js");
+  const step = [{ status: "filled", key: "email", d: {} }, { status: "kept", key: "phone_country", d: {} }, { status: "filled", key: "phone", d: {} }];
+  assert.equal(countLeft(step, null).account, true);
+  assert.equal(countLeft([...step, { status: "filled", key: "first_name", d: {} }], null).account, false);
+});

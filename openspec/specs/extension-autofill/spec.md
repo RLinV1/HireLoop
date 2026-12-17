@@ -524,7 +524,7 @@ When the applicant presses Start on the web app's Auto Apply page, the extension
 
 ### Requirement: A queued job opens on the page that holds its form
 
-When the posting's hiring system keeps its application form on a page of its own, Auto Apply SHALL open the queued job on that page: Lever `/apply`, Ashby `/application`, Rippling `/apply`, Workable `/apply/`, Oracle `/apply/email` and iCIMS `/login`. Any other address SHALL open as given.
+When the posting's site keeps its application form on a page of its own, Auto Apply SHALL open the queued job on that page: Lever `/apply`, Ashby `/application`, Rippling `/apply`, Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login` and TikTok `/resume/<id>/apply`. Any other address SHALL open as given.
 
 #### Scenario: A Lever posting
 
@@ -535,6 +535,11 @@ When the posting's hiring system keeps its application form on a page of its own
 
 - **WHEN** a queued job's address is an iCIMS posting ending in `/job?mobile=false`
 - **THEN** its tab opens on the same page ending in `/login?mobile=false`
+
+#### Scenario: A TikTok posting
+
+- **WHEN** a queued job's address is `https://lifeattiktok.com/search/<id>`
+- **THEN** its tab opens on `https://lifeattiktok.com/resume/<id>/apply`, which asks the applicant to sign in to TikTok, and the extension does not sign in
 
 #### Scenario: The address already is the form
 
@@ -609,7 +614,7 @@ When the extension cannot read the applicant's saved data, a queue tab SHALL NOT
 
 ### Requirement: Nothing filled, or only an email box, is never Ready
 
-A queue tab SHALL NOT be Ready when its fill touched no field, or when the only field it filled was an email box. The first counts as a page with no form and the second as an account step the applicant sends.
+A queue tab SHALL NOT be Ready when its fill touched no field, when the only fields it filled were the page's own pickers (language, country, location, city, state), or when it filled only email and phone boxes. The first two count as a page with no form and the last as a sign-in step the applicant sends.
 
 #### Scenario: A page where nothing matched
 
@@ -620,6 +625,16 @@ A queue tab SHALL NOT be Ready when its fill touched no field, or when the only 
 
 - **WHEN** a first step asks only for an email and the fill fills it
 - **THEN** the tab shows needs you
+
+#### Scenario: A language picker in the footer
+
+- **WHEN** a job description's only filled field is the language picker in its footer
+- **THEN** the page counts as having no form, and the tab shows needs you
+
+#### Scenario: Email and phone only
+
+- **WHEN** a first step asks only for an email and a phone and the fill fills both
+- **THEN** the tab shows needs you, and shows Ready once a field such as a first name is also filled
 
 ### Requirement: An embedded form speaks before its page
 
