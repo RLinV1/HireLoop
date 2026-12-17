@@ -19,6 +19,7 @@
   const { text, profile, ats } = deps;
 
   const HOST_ID = "jfh-panel-host";
+  const CANCEL_AFTER_MS = 5000;
   const CSS = `
     :host { display: block; height: 100%; }
     *, *::before, *::after { box-sizing: border-box; }
@@ -77,7 +78,9 @@
     .warn { font-size: 12px; color: #92400e; margin-top: 4px; }
     .error { color: #b91c1c; }
     .foot { position: sticky; bottom: 0; background: #fff; padding: 12px 18px 14px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
-    .foot button.primary { display: block; width: 100%; min-height: 48px; margin: 0 0 8px; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
+    .mainrow { display: flex; gap: 8px; margin: 0 0 8px; }
+    .foot .quiet { flex: none; min-height: 48px; padding: 0 16px; font-size: 14px; border-radius: 10px; background: #fff; color: var(--ink); }
+    .foot button.primary { display: block; flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
     .foot button.primary:disabled { opacity: 1; background: #e7e9ee; border-color: #e7e9ee; color: var(--muted); box-shadow: none; }
     a { color: var(--brand-dark); }
     .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f4f6ff; }
@@ -247,14 +250,23 @@
     const idle = view.idle || "Fill again";
     const again = h(doc, "button", { class: "primary", onclick: () => view.onRefill?.(), title: "Scan and fill this page" }, idle);
     const status = h(doc, "span", { class: "sr", role: "status" });
+    const cancel = h(doc, "button", { class: "quiet", hidden: true, title: "Stop filling this page", onclick: () => view.onCancel?.() }, "Cancel");
+    let later = null;
     if (view.onBusy) {
       view.onBusy((busy) => {
-        again.disabled = busy;
-        again.textContent = busy ? "Filling…" : idle;
-        status.textContent = busy ? "Filling…" : "";
+        const word = busy ? (busy.stopping ? "Stopping…" : "Filling…") : idle;
+        again.disabled = Boolean(busy);
+        again.textContent = word;
+        status.textContent = busy ? word : "";
+        doc.defaultView.clearTimeout(later);
+        cancel.hidden = true;
+        if (busy && !busy.stopping && view.onCancel) {
+          const wait = Math.max(0, CANCEL_AFTER_MS - (Date.now() - (busy.since || Date.now())));
+          later = doc.defaultView.setTimeout(() => { cancel.hidden = false; }, wait);
+        }
       });
     }
-    panel.appendChild(h(doc, "div", { class: "foot" }, again,
+    panel.appendChild(h(doc, "div", { class: "foot" }, h(doc, "div", { class: "mainrow" }, again, cancel),
       h(doc, "div", {}, "Review every field. This helper never submits."), status));
     shadow.appendChild(panel);
     return shadow;

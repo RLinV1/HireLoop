@@ -244,6 +244,44 @@ try {
     await popup.bringToFront();
   });
 
+  await check("Cancel shows after 5 seconds of a slow fill and stops it", async () => {
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${PAGE_PORT}/no-form.html`);
+    await page.bringToFront();
+    const text = () => popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".foot .mainrow")?.innerText || "");
+    const state = () => popup.evaluate(() => {
+      const s = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot;
+      const main = s.querySelector(".foot button.primary");
+      const cancel = s.querySelector(".foot .quiet");
+      return { main: main.textContent, disabled: main.disabled, cancel: !cancel.hidden, top: main.getBoundingClientRect().top, h: cancel.getBoundingClientRect().height };
+    });
+    await popup.waitForFunction(() => /Nothing to fill/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    const idle = await state();
+    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary").click());
+    await popup.waitForTimeout(1500);
+    const early = await state();
+    assert.equal(early.main, "Filling…");
+    assert.equal(early.cancel, false, "no Cancel in the first seconds");
+    await popup.waitForFunction(() => !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot .quiet").hidden, null, { timeout: 8000 });
+    const late = await state();
+    assert.equal(late.disabled, true);
+    assert.ok(late.h >= 44, "Cancel is at least 44px high");
+    assert.equal(Math.round(late.top), Math.round(idle.top), "the main button's top edge does not move");
+    for (const width of [360, 320]) {
+      await popup.setViewportSize({ width, height: 640 });
+      await popup.screenshot({ path: path.join(work, `cancel-${width}.png`) });
+    }
+    await popup.setViewportSize({ width: 320, height: 550 });
+    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot .quiet").click());
+    assert.match(await text(), /Stopping…/);
+    await popup.waitForFunction(() => {
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
+      return !b.disabled && /^Fill/.test(b.textContent);
+    }, null, { timeout: 8000 });
+    await page.close();
+    await popup.bringToFront();
+  });
+
   await check("the sidebar lists the questions and a real press of the page button answers one", async () => {
     await popup.screenshot({ path: path.join(work, "ready.png") });
     if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");

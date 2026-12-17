@@ -56,6 +56,7 @@
     return Boolean(spin && !spin.hidden && fill.shown(spin));
   }
 
+  const halted = (ctx) => Boolean(ctx && ctx.stopped && ctx.stopped());
   const wait = (ctx, ms) => (ctx.wait || fill.wait)(ms);
 
   async function until(ctx, test, ms = 3000, step = 100) {
@@ -333,6 +334,7 @@
   }
 
   async function panelText(results, panel, title, names, value, key) {
+    if (halted(results.ctx)) return;
     const el = first(panel, ...names);
     if (!el || value == null || value === "") return;
     const label = `${title}: ${labelOf(el) || names[0]}`;
@@ -353,6 +355,7 @@
   }
 
   async function panelDate(results, panel, title, name, want) {
+    if (halted(results.ctx)) return;
     const holders = panel.els[name] || [];
     const doc = panel.doc;
     const els = [];
@@ -413,7 +416,7 @@
   }
 
   async function fillSection(doc, kind, list, results, filler) {
-    if (!list.length) return;
+    if (!list.length || halted(results.ctx)) return;
     const existing = panelsOf(doc, kind);
     if (existing.some(hasContent)) {
       // Workday read the resume (or the applicant typed) into these already.
@@ -424,7 +427,7 @@
     }
     if (!addButton(doc, kind) && !existing.length) return;
     const panels = await ensurePanels(doc, kind, list.length, results.ctx);
-    for (let i = 0; i < panels.length && i < list.length; i++) {
+    for (let i = 0; i < panels.length && i < list.length && !halted(results.ctx); i++) {
       await filler(results, panels[i], i, list[i]);
     }
     if (panels.length < list.length) {
@@ -462,6 +465,7 @@
       if (g) groups.add(g);
     }
     for (const g of groups) {
+      if (halted(ctx)) return;
       const els = dateInputsUnder(g).filter((e) => fill.shown(e));
       if (!els.length) continue;
       els.forEach((e) => results.handled.add(e));
@@ -488,6 +492,7 @@
   /** A question asked as separate checkboxes under one legend, where one answer is ticked (disability). */
   async function checkboxSets(doc, facts, results, ctx) {
     for (const set of doc.querySelectorAll("fieldset, [role='group']")) {
+      if (halted(ctx)) return;
       const boxes = Array.from(set.querySelectorAll("input[type='checkbox']")).filter((b) => !b.name && !results.handled.has(b));
       if (boxes.length < 2 || set.querySelector("fieldset") || boxes.some((b) => b.closest("fieldset, [role='group']") !== set)) continue;
       const labels = boxes.map((b) => cleanLabel((b.labels && b.labels[0] && b.labels[0].textContent) || ""));
@@ -508,6 +513,7 @@
 
   async function prompts(doc, facts, results, ctx) {
     for (const input of doc.querySelectorAll("input")) {
+      if (halted(ctx)) return;
       if (!isPrompt(input) || results.handled.has(input) || !fill.shown(input)) continue;
       results.handled.add(input);
       const label = labelOf(input);

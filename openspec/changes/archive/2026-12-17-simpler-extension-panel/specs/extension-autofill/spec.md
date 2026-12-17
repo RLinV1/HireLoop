@@ -74,3 +74,19 @@ The side panel SHALL show the review layout as its main screen, with one full-wi
 #### Scenario: Settings
 - **WHEN** the user opens Settings
 - **THEN** it holds the Track, Autofill button and Auto Apply checkboxes, and unticking Auto Apply gives back the job-site permission but not the server's
+
+### Requirement: Cancel stops a slow fill
+
+After a fill has run for 5 seconds the panel SHALL show Cancel beside the grey Filling… button. Cancel SHALL stop the fill in every frame of the tab, on a message only the side panel can send: nothing more is typed, filled fields stay, required fields not reached are listed as "Not filled: you stopped it", no later Workday step fills itself, and a queue tab is not reported ready. The button reads Stopping… until the page says it stopped, or 3 seconds.
+
+#### Scenario: A fill takes too long
+- **WHEN** a fill has run for 5 seconds
+- **THEN** Cancel appears beside Filling…, at least 44px high, and the main button does not move
+
+#### Scenario: Cancel pressed mid-form
+- **WHEN** the user presses Cancel after some fields were filled
+- **THEN** those stay filled, no later field is typed, the rest stand under Needs you, the panel says "Stopped. Press Fill again to finish.", and Fill again finishes the rest
+
+#### Scenario: A web page sends the stop message
+- **WHEN** a web page or another extension sends the stop message
+- **THEN** the fill goes on

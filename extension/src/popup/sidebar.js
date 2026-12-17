@@ -5,7 +5,7 @@
 function sidebar({ resetPage, say, send, fill }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
-  const filling = new Set();
+  const filling = new Map();
   const picker = document.createElement("select");
   picker.setAttribute("aria-label", "Form to review");
   $("reviews").appendChild(picker);
@@ -20,7 +20,22 @@ function sidebar({ resetPage, say, send, fill }) {
   preview.className = "review";
   $("reviews").appendChild(preview);
 
-  const activeBusy = () => [...filling].some((k) => k.startsWith(`${active}:`));
+  const activeBusy = () => {
+    const found = [...filling].find(([k]) => k.startsWith(`${active}:`));
+    return found ? found[1] : null;
+  };
+  const STOP_WAIT_MS = 3000;
+
+  function cancelFill() {
+    const keys = [...filling.keys()].filter((k) => k.startsWith(`${active}:`));
+    for (const k of keys) filling.get(k).stopping = true;
+    chrome.tabs.sendMessage(active, { type: "stopFill" }).catch(() => {});
+    draw();
+    setTimeout(() => {
+      for (const k of keys) if (filling.get(k)?.stopping) filling.delete(k);
+      draw();
+    }, STOP_WAIT_MS);
+  }
   let watch = null;
 
   function checkFilling() {
@@ -29,7 +44,7 @@ function sidebar({ resetPage, say, send, fill }) {
       watch = null;
       return;
     }
-    for (const key of [...filling]) {
+    for (const key of [...filling.keys()]) {
       const [tabId, frameId] = key.split(":").map(Number);
       chrome.tabs.sendMessage(tabId, { type: "fillState" }, { frameId })
         .then((reply) => reply?.busy || Promise.reject(new Error("idle")))
@@ -48,11 +63,12 @@ function sidebar({ resetPage, say, send, fill }) {
     const common = {
       results: [], preview: true, idle: "Fill",
       onRefill: async () => {
-        setPreviewBusy?.(true);
+        setPreviewBusy?.({ since: Date.now() });
         if (!(await fill())) return draw();
         setTimeout(draw, 1500);
       },
       onBusy: (set) => { setPreviewBusy = set; set(activeBusy()); },
+      onCancel: cancelFill,
     };
     if (!tab.url) {
       panel.render(document, { ...common, noPage: true, job: {} }, preview);
@@ -97,7 +113,7 @@ function sidebar({ resetPage, say, send, fill }) {
     $("settings").hidden = !signedIn;
     $("settings").textContent = settings ? "Back to review" : "Settings";
     setPreviewBusy?.(activeBusy());
-    for (const r of reviews.values()) r.setBusy?.(filling.has(r.key));
+    for (const r of reviews.values()) r.setBusy?.(filling.get(r.key) || null);
     if (!selected && !settings) drawPreview();
   }
 
@@ -121,7 +137,7 @@ function sidebar({ resetPage, say, send, fill }) {
     if (sender.id !== chrome.runtime.id || !sender.tab || sender.tab.windowId !== windowId) return;
     const key = `${sender.tab.id}:${sender.frameId}`;
     if (message.busy) {
-      filling.add(key);
+      if (!filling.has(key)) filling.set(key, { since: Date.now() });
       watch ??= setInterval(checkFilling, 3000);
     } else filling.delete(key);
     draw();
@@ -165,7 +181,8 @@ function sidebar({ resetPage, say, send, fill }) {
       ...message,
       onShow: (index) => call("show", index).catch(report),
       onRefill: () => call("refill").catch(report),
-      onBusy: (set) => { r.setBusy = set; set(filling.has(key)); },
+      onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },
+      onCancel: cancelFill,
       onWriteLetter: () => call("write"),
       onLetterLookup: (id) => call("lookup", id),
       onUseLetter: (letter) => call("use", letter),
@@ -205,7 +222,7 @@ function sidebar({ resetPage, say, send, fill }) {
     if (info.windowId === windowId) activate(info.tabId);
   });
   chrome.tabs.onUpdated.addListener((id, info) => {
-    if (info.status === "loading") for (const k of [...filling]) if (k.startsWith(`${id}:`)) filling.delete(k);
+    if (info.status === "loading") for (const k of [...filling.keys()]) if (k.startsWith(`${id}:`)) filling.delete(k);
     if (id === active && (info.status === "loading" || info.url)) resetPage();
     if (id === active && (info.url || info.title || info.status === "complete")) draw();
   });

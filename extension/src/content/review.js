@@ -89,6 +89,11 @@
       return false;
     }
     if (!trusted(sender)) return false;
+    if (message.type === "stopFill") {
+      if (ns.stopFill) ns.stopFill();
+      respond({ ok: true });
+      return false;
+    }
     if (message.type === "fillState") {
       respond({ busy: running });
       return false;

@@ -98,7 +98,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    pick holds for this tab only. Opening the panel never fills or changes
    the page. The one big **Fill** button sits at the bottom; while a fill
    runs it is greyed and reads **Filling…**, and after it, **Fill again**.
-   There is no End review button: the review ends when you close the panel
+   If a fill takes more than 5 seconds, **Cancel** appears beside it. It stops
+   the fill: what was filled stays, the rest is listed under **Needs you**,
+   and **Fill again** finishes it. There is no End review button: the review ends when you close the panel
    or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).

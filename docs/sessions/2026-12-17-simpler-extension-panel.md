@@ -45,6 +45,23 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
 - The test harness runs a local http server, so unticking on an https server
   is not tested; the test shows the shared localhost pattern is kept.
 
+## Cancel
+
+- After 5 seconds of a fill the footer shows **Cancel** beside the grey
+  button (same row, same top edge, 48px, quiet). It sends `stopFill` with
+  `chrome.tabs.sendMessage` to every frame of the tab; `review.js` accepts it
+  only from `popup.html` of this extension, so a page cannot.
+- `main.js` keeps one stop flag per run (`control`). `fillAll` checks it
+  before each field, `fillPage` before each pass and `refillLost`,
+  `fillWorkday` before each section, panel, prompt, date and field. Fields
+  not reached are listed (required ones as "Not filled: you stopped it").
+  The account step and Workday fill are skipped when it is set. A stopped run
+  never overwrites a newer run's review, and a new Fill may start while the
+  stopped one is still in a long wait.
+- A queue tab that was stopped reports at least one thing left, never ready.
+- The panel shows "Stopping…" until the page says it stopped (`fillBusy`
+  false), or 3 seconds (a lost frame).
+
 ## Left
 
 - `main.js` lines 438-439 still build the long intro ("Your name and contact

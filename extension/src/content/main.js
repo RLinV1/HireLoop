@@ -248,14 +248,23 @@
     });
   }
 
+  let control = { stopped: false };
+  ns.stopFill = () => {
+    control.stopped = true;
+    if (ns.stopFollowing) ns.stopFollowing();
+  };
+
   async function run() {
-    // One fill at a time per frame: a second injection while one runs is a no-op.
-    if (ns.running) return;
+    // One fill at a time per frame: a second injection while one runs is a no-op,
+    // unless that one was stopped and has not finished yet.
+    if (ns.running && !control.stopped) return;
+    const mine = { stopped: false };
+    control = mine;
     ns.running = true;
     try {
-      await runOnce();
+      await runOnce(mine);
     } finally {
-      ns.running = false;
+      if (control === mine) ns.running = false;
     }
   }
 
@@ -319,7 +328,7 @@
     if (ns.scan.embeddedForms(document).length) fillFrames();
   }
 
-  async function runOnce() {
+  async function runOnce(ctl) {
     const isTop = window.top === window;
     const isForm = isTop || ns.scan.isFormAddress(location.href);
     if (isTop) {
@@ -335,6 +344,7 @@
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
     if (isTop && ns.job.closedPosting(location.href, pageText())) {
+      if (ctl !== control) return;
       ns.review.show({ job: currentJob(), embedded: [], targetOf: ns.fill.targetOf, onRefill: () => run(), onClose: () => {}, error: "This job posting is closed." });
       ask({ type: "queueFill", counts: { total: 0, needs: 0, questions: 0, account: false, closed: true } });
       return;
@@ -355,6 +365,7 @@
     };
 
     const bundle = await ask({ type: "bundle" });
+    if (ctl !== control) return;
     if (!bundle.ok) {
       ns.review.show({ ...base, error: bundle.error || "Couldn't read your saved data." });
       ask({ type: "queueFill", counts: { total: fields.length, needs: fields.length, questions: 0, account: false } });
@@ -371,18 +382,20 @@
     // The job system's own account form first (Create Account, Sign In):
     // its boxes are filled from the account saved on the applicant's server
     // and left out of the general fill below.
-    const account = await fillAccount(job);
+    const stopped = () => ctl.stopped;
+    const account = ctl.stopped ? null : await fillAccount(job);
     const skip = new Set(account ? account.results.map((r) => r.d.el) : []);
     // Workday's own parts first (repeatable panels, prompts, split dates);
     // the general fill leaves every element they dealt with alone.
-    const workday = ns.workday && ns.workday.isWorkday(document) ? await ns.workday.fillWorkday(document, data, facts) : null;
+    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
     const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped })),
     ];
-    if (workday && isTop) followWorkday();
+    if (ctl !== control) return;
+    if (workday && isTop && !ctl.stopped) followWorkday();
 
     const writer = {
       draft: async (r) => {
@@ -437,6 +450,7 @@
       notice: [
         data.resume && (data.from_resume || []).length ? `Details from ${data.resume.filename}.` : null,
         workday ? "Each next step fills itself." : null,
+        ctl.stopped ? "Stopped. Press Fill again to finish." : null,
       ].filter(Boolean).join(" ") || undefined,
       webUrl: profileUrl,
       onWriteLetter: async () => {
@@ -484,6 +498,7 @@
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.
     const counts = ns.fill.countLeft(results, account);
+    if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
     const report = () => ask({ type: "queueFill", counts });
     if (!counts.total && base.embedded.length) setTimeout(report, FRAME_REPORT_MS);
     else report();
