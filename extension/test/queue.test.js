@@ -184,6 +184,19 @@ test("without permission for job sites it opens nothing and says how to allow it
   assert.equal(w.tabs.size, 0);
 });
 
+test("a long queue on sites not allowed yet asks for Allow, never sending more than 100 jobs to skip", async () => {
+  const w = world({ queued: 0, permitted: () => false });
+  for (let i = 0; i < 150; i++) {
+    const id = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+    w.queue.push({ job: { id, title: "Role", company: "Co", apply_url: `https://boards.example.test/jobs/${i}` }, stage: "queued" });
+  }
+  await assert.rejects(w.q.open({}), /press Allow under Auto Apply/);
+  const nexts = w.calls.filter((c) => c.path.includes("/applications/next"));
+  assert.ok(nexts.length > 0);
+  for (const c of nexts) assert.ok(new URL(c.path, "http://api.test").searchParams.getAll("skip").length <= 100);
+  assert.equal(w.tabs.size, 0);
+});
+
 test("a job on a site the extension may not open is skipped, stays queued, and the next one opens", async () => {
   const w = world({ queued: 3, permitted: (url) => !url.endsWith("/jobs/1") });
   const r = await w.q.open({});
