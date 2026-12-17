@@ -25,6 +25,33 @@
   /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
   const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
 
+  const POSTINGS = [
+    { host: /(^|\.)greenhouse\.io$/, id: /\/jobs\/(\d+)|[?&](?:token|gh_jid)=(\d+)/ },
+    { host: /(^|\.)(lever\.co|ashbyhq\.com|rippling\.com)$/, id: /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i },
+    { host: /(^|\.)workable\.com$/, id: /\/j\/(\w+)/ },
+    { host: /(^|\.)icims\.com$/, id: /\/jobs\/(\d+)/ },
+    { host: /(^|\.)oraclecloud\.com$/, id: /\/job\/(\w+)/ },
+    { host: /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/, id: /\/job\/(?:[^?#]*\/)?[^/?#]*_([^/?#_]+)/ },
+  ];
+
+  function postingOf(url) {
+    const host = hostOf(url);
+    const system = POSTINGS.find((s) => s.host.test(host));
+    const m = system && system.id.exec(url);
+    return m ? (m[1] || m[2]).toLowerCase() : null;
+  }
+
+  function ownsPage(entry, url) {
+    const host = hostOf(url);
+    if (!host) return true;
+    const site = siteOf(host);
+    const sites = Array.isArray(entry.sites) ? entry.sites : [siteOf(hostOf(entry.url))];
+    if (!sites.includes(site)) return false;
+    const kept = entry.postings ? entry.postings[site] : siteOf(hostOf(entry.url)) === site ? postingOf(entry.url) : null;
+    const here = postingOf(url);
+    return !kept || !here || kept === here;
+  }
+
   /**
    * The part of a host name one company owns: careers.example.com and
    * jobs.example.com are both example.com. A rough rule without the public
@@ -308,14 +335,16 @@
         if (!entry || !OPEN_STATES.has(entry.state)) return false;
         const host = hostOf(url);
         const sites = Array.isArray(entry.sites) ? entry.sites : [siteOf(hostOf(entry.url))];
+        const postings = { ...(entry.postings || { [siteOf(hostOf(entry.url))]: postingOf(entry.url) }) };
         let ok = !url; // No address to read: Chrome itself keeps the fill to sites the extension may enter.
         if (host) {
           const site = siteOf(host);
-          ok = sites.includes(site) || Boolean(deps.hiringHost && deps.hiringHost(host)) || !entry.landed;
+          ok = !entry.landed || (sites.includes(site) ? ownsPage(entry, url) : Boolean(deps.hiringHost && deps.hiringHost(host)));
           if (ok && !sites.includes(site)) sites.push(site);
+          if (ok) postings[site] = postingOf(url) || (entry.landed && postings[site]) || null;
         }
         if (!ok) return false;
-        all[tabId] = { ...entry, sites, landed: true, frames: {} };
+        all[tabId] = { ...entry, sites, postings, landed: true, frames: {} };
         await saveTabs(all);
         return true;
       });
@@ -345,11 +374,11 @@
     }
 
     /** One frame's count of what its fill left empty; the tab's state comes from every frame's. */
-    function filled(tabId, counts, frameId = 0) {
+    function filled(tabId, counts, frameId = 0, page = "") {
       return serial(async () => {
         const all = await tabs();
         const entry = all[tabId];
-        if (!entry || !OPEN_STATES.has(entry.state)) return null;
+        if (!entry || !OPEN_STATES.has(entry.state) || !ownsPage(entry, page)) return null;
         const frames = { ...(entry.frames || {}), [Number.isInteger(frameId) ? frameId : 0]: counts };
         all[tabId] = { ...entry, frames };
         await saveTabs(all);
@@ -389,13 +418,13 @@
       return serial(() => forget(tabId, true));
     }
 
-    async function isQueueTab(tabId) {
-      return Boolean((await tabs())[tabId]);
+    async function isQueueTab(tabId, page = "") {
+      return Boolean(await openJob(tabId, page));
     }
 
-    async function openJob(tabId) {
+    async function openJob(tabId, page = "") {
       const entry = (await tabs())[tabId];
-      return entry ? entry.jobId : null;
+      return entry && ownsPage(entry, page) ? entry.jobId : null;
     }
 
     async function appliedJob(tabId) {

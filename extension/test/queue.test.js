@@ -414,3 +414,57 @@ test("the worker passes each frame's id with its fill report", async () => {
   assert.equal(send.store.session.queueTabs[7].state, "needs_you", "the top page's small form doesn't hide the frame's gaps");
   assert.deepEqual(Object.keys(send.store.session.queueTabs[7].frames).sort(), ["0", "3"]);
 });
+
+test("a queue tab moved to another posting or site no longer speaks for its job", async () => {
+  const injected = [];
+  const w = world({ queued: 1, inject: async (id) => injected.push(w.tabs.get(id).url) });
+  w.queue[0].job.apply_url = "https://job-boards.greenhouse.io/acme/jobs/111";
+  w.deps.hiringHost = (host) => host.endsWith("greenhouse.io") || host === "jobs.lever.co";
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const visit = async (url) => {
+    w.tabs.get(tab).url = url;
+    await w.q.loaded(tab);
+  };
+  const form = "https://job-boards.greenhouse.io/acme/jobs/111";
+  const other = "https://job-boards.greenhouse.io/acme/jobs/222";
+  const elsewhere = "https://careers.other.test/apply";
+  await visit(form);
+  await visit(other);
+  assert.deepEqual(injected, [form]);
+  assert.equal(await w.q.openJob(tab, form), job(1));
+  assert.equal(await w.q.openJob(tab, `${form}/confirmation`), job(1));
+  assert.equal(await w.q.openJob(tab, "https://boards.greenhouse.io/embed/job_app?for=acme&token=111"), job(1));
+  assert.equal(await w.q.openJob(tab, other), null);
+  assert.equal(await w.q.openJob(tab, elsewhere), null);
+  assert.equal(await w.q.openJob(tab, ""), job(1));
+  assert.equal(await w.q.isQueueTab(tab, other), false);
+  assert.equal(await w.q.filled(tab, { total: 5, needs: 0, questions: 0 }, 0, other), null);
+  assert.equal(await w.q.filled(tab, { total: 5, needs: 0, questions: 0 }, 0, form), "ready");
+  await visit("https://jobs.lever.co/acme/00000000-0000-4000-8000-0000000000aa/apply");
+  assert.equal(await w.q.openJob(tab, "https://jobs.lever.co/acme/00000000-0000-4000-8000-0000000000aa/thanks"), job(1));
+  assert.equal(await w.q.openJob(tab, "https://jobs.lever.co/acme/00000000-0000-4000-8000-0000000000bb/apply"), null);
+});
+
+test("a submit on another posting in a queue tab never marks the queued job as submitted", async () => {
+  const queued = { jobId: job(1), url: "https://job-boards.greenhouse.io/acme/jobs/111", state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
+  const submitOn = async (url) => {
+    const asked = [];
+    const answers = { "/autofill/me": { applicant_id: APPLICANT }, "/jobs/added-by-link": { job_id: job(9) } };
+    const send = worker(async (address) => {
+      const { pathname } = new URL(address);
+      asked.push(pathname);
+      return new Response(JSON.stringify(answers[pathname] || {}), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    send.store.session.queueTabs = { 5: structuredClone(queued) };
+    const tab = { tab: { id: 5, windowId: 7, url } };
+    await send({ type: "submitAttempt", job: { company: "Acme", title: "Role" } }, 5, url, tab);
+    await send({ type: "submitConfirmed", job: { company: "Acme", title: "Role" } }, 5, url, tab);
+    return asked;
+  };
+  const own = await submitOn("https://job-boards.greenhouse.io/acme/jobs/111");
+  assert.ok(own.some((p) => p.endsWith(`${job(1)}/finish`)));
+  const other = await submitOn("https://job-boards.greenhouse.io/acme/jobs/222");
+  assert.equal(other.some((p) => p.includes(job(1))), false);
+  assert.ok(other.includes(`/jobs/${job(9)}/applied`));
+});
