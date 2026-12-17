@@ -56,6 +56,25 @@ The extension SHALL leave a school, grade, degree, graduation or location box bl
 - **WHEN** a form asks for a preferred or desired location, or the office the applicant is applying to
 - **THEN** the extension does not fill the applicant's own city
 
+### Requirement: A question turned round is left to the applicant
+
+A yes or no question that says "not", "non", "unable" or "unwilling", or that asks about the details of a work permit, SHALL NOT get the saved yes or no answer, because the same word would then say the opposite.
+
+#### Scenario: A negated question
+
+- **WHEN** a form asks "Are you a non-US citizen?" or "Are you unable to work in the US without sponsorship?"
+- **THEN** the extension leaves it blank for the applicant
+
+#### Scenario: A negation beside the question
+
+- **WHEN** a form asks "Are you a US citizen? (Non-citizens will not be eligible to move forward.)"
+- **THEN** the extension answers from the saved status
+
+#### Scenario: A legal statement
+
+- **WHEN** the only choice offered is "Yes, I acknowledge"
+- **THEN** the extension leaves it for the applicant
+
 ### Requirement: A finished degree and a degree under way are different facts
 
 The extension SHALL answer "highest degree earned" from the latest education entry that has an end month, "the degree you are pursuing" from the education entry under way, and "currently a student" from whether an entry is still under way.

@@ -7,6 +7,7 @@
 - [x] 1.5 Split a finished degree, a degree under way and "currently a student" into separate facts
 - [x] 1.6 Understand the more common wordings in `matcher.js`, `options.js` and `profile.js`
 - [x] 1.7 Fill a required preferred name with the first name, marked for review
+- [x] 1.8 Leave negated questions, work permit details and "I acknowledge" options to the applicant
 
 ## 2. Tests and docs
 

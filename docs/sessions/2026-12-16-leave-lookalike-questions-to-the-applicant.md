@@ -34,6 +34,11 @@ with a saved answer. The fix is mostly in `extension/src/content/matcher.js`,
   pronouns as words, the United States under its names, degree initials
   (BS, MA), graduation as "Spring 2027", options that differ only by
   spaces, and "not Hispanic or Latino" wordings.
+- **Questions turned round.** "Are you a non-US citizen?" or "unable to
+  work" would get the opposite of the truth, so `fitsFact` leaves them
+  blank. It reads only the sentence that asks, so a note beside the question
+  changes nothing. Permit details, countries missing from the list and "I
+  acknowledge" options are left blank too. A code review found these.
 - **Preferred name.** A required preferred name gets the first name (the
   full name when the label says full), as a "review" result. An optional one
   stays blank.
