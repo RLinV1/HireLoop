@@ -1184,7 +1184,7 @@ async function handle(message, sender) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
-  if (message.type === "reviewReady") return false; // Addressed to the side panel.
+  if (message.type === "reviewReady" || message.type === "fillBusy") return false; // Addressed to the side panel.
   handle(message, sender).then(
     (data) => sendResponse({ ok: true, data }),
     (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err), status: err && err.status }),

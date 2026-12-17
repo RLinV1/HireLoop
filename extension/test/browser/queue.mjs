@@ -209,9 +209,9 @@ try {
   });
 
   await check("the side panel says Auto Apply is on and links to the web app", async () => {
+    await popup.click("#settings");
     await popup.waitForSelector("#auto-apply-link:not([hidden])", { timeout: 5000 });
-    assert.equal(await popup.isHidden("#auto-apply-allow"), true, "no Allow button once job sites are allowed");
-    assert.match(await popup.textContent("#auto-apply-state"), /^On\./);
+    assert.equal(await popup.isChecked("#auto-apply-on"), true, "Auto Apply is ticked once job sites are allowed");
     assert.equal(await popup.getAttribute("#auto-apply-link", "href"), `${WEB}/auto-apply`);
   });
 
@@ -375,6 +375,7 @@ try {
 
   await check("signed out, Start says so and opens nothing", async () => {
     await popup.bringToFront();
+    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
     await popup.click("#sign-out");
     await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 10000 });
     const tabsBefore = context.pages().length;

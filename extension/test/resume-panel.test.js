@@ -118,7 +118,7 @@ test("a page with no description says so instead of scoring keywords", async () 
     onScore: async () => score("Base Resume", { job_posting_id: null, keywords: [], suggestions: [] }),
   });
   await tick(); await tick(); await tick();
-  assert.match(shadow.textContent, /doesn't show the job's description/);
+  assert.match(shadow.textContent, /No job description on this page/);
   assert.equal(shadow.querySelector("select"), null, "one resume: nothing to switch to");
   panel.remove(doc);
 });
@@ -132,7 +132,7 @@ test("with no resume saved the box says how to add one", async () => {
     onScore: async () => { throw new Error("not called"); },
   });
   await tick(); await tick();
-  assert.match(shadow.textContent, /Upload or build a resume in HireLoop/);
+  assert.match(shadow.textContent, /Add a resume in HireLoop/);
   panel.remove(doc);
 });
 

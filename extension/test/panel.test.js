@@ -8,6 +8,25 @@ const { fillAll } = require("../src/content/fill.js");
 const { buildFacts } = require("../src/content/profile.js");
 const panel = require("../src/content/panel.js");
 
+test("the one big button reads Filling… and is disabled while a fill runs, and there is no End review", () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  let set;
+  const shadow = panel.render(doc, { results: [], onBusy: (fn) => { set = fn; } });
+  const button = shadow.querySelector(".foot button.primary");
+  assert.equal(button.textContent, "Fill again");
+  assert.equal(shadow.querySelector(".foot").children[1].textContent, "Review every field. This helper never submits.");
+  assert.doesNotMatch(shadow.textContent, /End review/);
+  set(true);
+  assert.equal(button.disabled, true);
+  assert.equal(button.textContent, "Filling…");
+  assert.equal(shadow.querySelector(".foot [role=status]").textContent, "Filling…");
+  set(false);
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, "Fill again");
+  panel.remove(doc);
+});
+
 test("the panel lists filled, needs-you and questions, and shows page text as text", async () => {
   const dom = load("greenhouse-like.html");
   const doc = dom.window.document;

@@ -1,6 +1,6 @@
 // The side panel: connect to the self-hosted server (asking Chrome for that one
 // host permission), sign in, and fill the current tab.
-/* global jfhServer, jfhAts, jfhResumePick */
+/* global jfhServer */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -41,6 +41,8 @@ async function busy(button, work) {
   }
 }
 
+let serverPattern = "";
+
 function draw(status) {
   $("server-a").textContent = status.apiUrl;
   $("server-b").textContent = status.apiUrl;
@@ -70,44 +72,46 @@ function draw(status) {
       link.hidden = true;
       ai.hidden = true;
     }
+    serverPattern = jfhServer.normalizeServer(status.apiUrl || "").pattern;
     show("ready");
     drawAutoApply();
-    resumePick.draw().catch(() => {});
   }
 }
 
 // Auto Apply: the queue's tabs open job sites the applicant never clicked
-// on, so it needs Chrome's permission for every https site, asked here in a
-// click, together with the web app's address (src/queue.js).
+// on, so it needs Chrome's permission for every https site, asked in this
+// checkbox's click, together with the web app's address (src/queue.js).
 async function drawAutoApply() {
   const reply = await send({ type: "autoApply" });
   if (!reply.ok) return;
   const s = reply.data;
   const on = s.jobSites && s.webApp;
-  $("auto-apply-allow").hidden = on || !s.webPattern;
-  $("auto-apply-state").textContent = !s.webPattern
-    ? "Your server didn't say where its web app is, so Auto Apply can't start from it."
-    : on
-      ? "On. Start it from the Auto Apply page: queued jobs open in tabs here, filled for you to check and submit."
-      : "Allow HireLoop to fill the job sites your queue opens. You still check and submit each application yourself.";
+  $("auto-apply-row").hidden = !s.webPattern;
+  $("auto-apply-on").checked = on;
+  $("auto-apply-on").dataset.web = s.webPattern || "";
   const link = $("auto-apply-link");
   link.hidden = !on || !s.autoApplyUrl;
   if (s.autoApplyUrl) link.href = s.autoApplyUrl;
-  $("auto-apply-allow").dataset.web = s.webPattern || "";
 }
 
-$("auto-apply-allow").addEventListener("click", (event) => {
-  const button = event.currentTarget;
-  busy(button, async () => {
-    // Asked here, in the click: Chrome only shows the prompt for a user gesture.
-    const origins = ["https://*/*", button.dataset.web].filter(Boolean);
-    const granted = await chrome.permissions.request({ origins });
-    if (!granted) return say("Auto Apply needs to fill the job sites in your queue.", true);
-    const reply = await send({ type: "autoApplyAllowed" });
-    if (!reply.ok) return say(reply.error, true);
-    say("Auto Apply is on. Reload the Auto Apply page if it is open.");
-    drawAutoApply();
-  });
+$("auto-apply-on").addEventListener("change", async (event) => {
+  const box = event.currentTarget;
+  const web = box.dataset.web;
+  if (box.checked) {
+    const granted = await chrome.permissions.request({ origins: ["https://*/*", web].filter(Boolean) });
+    if (!granted) {
+      box.checked = false;
+      return say("Auto Apply needs to fill the job sites in your queue.", true);
+    }
+  } else {
+    for (const origin of new Set(["https://*/*", web])) {
+      if (origin && origin !== serverPattern) await chrome.permissions.remove({ origins: [origin] }).catch(() => false);
+    }
+  }
+  const reply = await send({ type: "autoApplyAllowed" });
+  if (!reply.ok) return say(reply.error, true);
+  say(box.checked ? "Auto Apply is on. Reload the Auto Apply page if it is open." : "Auto Apply is off.");
+  drawAutoApply();
 });
 
 async function refresh() {
@@ -145,15 +149,17 @@ $("sign-in-form").addEventListener("submit", (event) => {
   });
 });
 
-$("fill").addEventListener("click", (event) => {
-  busy(event.currentTarget, async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab || tab.id == null) return say("No tab to fill.", true);
-    say("Filling this page…");
-    const reply = await send({ type: "fillTab", tabId: tab.id });
-    if (!reply.ok) say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
-  });
-});
+async function fillActive() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || tab.id == null) {
+    say("No tab to fill.", true);
+    return false;
+  }
+  say("");
+  const reply = await send({ type: "fillTab", tabId: tab.id });
+  if (!reply.ok) say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
+  return reply.ok;
+}
 
 $("sign-out").addEventListener("click", async () => {
   const reply = await send({ type: "signOut" });
@@ -256,83 +262,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
-// The ATS score, for the job on this tab, of the resume this tab's form gets
-// (the one switched to in its panel, else the starred one; docs/ats_score.md). The side panel reads the page's title and text itself,
-// with the activeTab grant this click gives; the page sees nothing.
-function readJobPage() {
-  const meta = (name) => document.querySelector(`meta[property="${name}"]`)?.content || "";
-  const h1 = document.querySelector("h1");
-  return {
-    url: location.href,
-    pageTitle: document.title,
-    siteName: meta("og:site_name"),
-    ogTitle: meta("og:title"),
-    heading: h1 ? h1.innerText.trim() : "",
-    text: document.body ? document.body.innerText : "",
-  };
-}
-
-// "Resume for this job" (src/popup/resume-pick.js): picked before a fill,
-// kept for the tab; the fill attaches it and the AI answers from it.
-const resumePick = jfhResumePick.mount(
-  { box: $("resume-choice"), select: $("resume-pick"), note: $("resume-note") },
-  {
-    send,
-    activeTab: async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0] || null,
-  },
-);
-
-let atsPage = null;
-let pageVersion = 0;
-const showReviews = sidebar({ say, send, resetPage() {
-  resumePick.draw().catch(() => {});
-  pageVersion++;
-  atsPage = null;
-  $("ats-result").hidden = true;
-  $("ats-refine").hidden = true;
-  say("");
-} });
-
-function drawAts(result) {
-  const s = jfhAts.summary(result);
-  $("ats-number").textContent = String(s.score);
-  $("ats-band").textContent = s.band;
-  $("ats-for").textContent = `${s.resume}. Keywords: ${s.found} of ${s.total}.`;
-  $("ats-keywords").textContent = s.missing.length ? `Missing: ${s.missing.slice(0, 8).join(", ")}` : "";
-  const list = $("ats-tips");
-  list.replaceChildren(...s.tips.map((tip) => Object.assign(document.createElement("li"), { textContent: tip })));
-  if (result.refine_note) list.append(Object.assign(document.createElement("li"), { textContent: result.refine_note }));
-  $("ats-result").hidden = false;
-  $("ats-refine").hidden = result.refined;
-}
-
-async function scoreAts(refine) {
-  const version = pageVersion;
-  if (!atsPage) {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab || tab.id == null) return say("No tab to read.", true);
-    let read;
-    try {
-      [read] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readJobPage });
-    } catch {
-      return say("Can't read this page.", true);
-    }
-    if (version !== pageVersion) return;
-    const page = read && read.result;
-    if (!page || !page.text.trim()) return say("This page has no text to score.", true);
-    const job = globalThis.__jfh.job.guessJob(page);
-    atsPage = { ...jfhAts.pageRequest({ title: job.title, text: page.text }), pageUrl: page.url, tabId: tab.id };
-  }
-  say(refine ? "Asking HireLoop AI..." : "Scoring...");
-  const reply = await send({ type: "atsScore", ...atsPage, refine });
-  if (version !== pageVersion) return;
-  if (!reply.ok) return say(reply.error, true);
-  say("");
-  drawAts(reply.data);
-}
-
-$("ats-check").addEventListener("click", (event) => busy(event.currentTarget, () => scoreAts(false)));
-$("ats-refine").addEventListener("click", (event) => busy(event.currentTarget, () => scoreAts(true)));
+const showReviews = sidebar({ say, send, fill: fillActive, resetPage() { say(""); } });
 
 // Auto-track (openspec/specs/extension-autofill): on unless turned off here.
 chrome.storage.local.get("autoTrack").then(({ autoTrack }) => {
@@ -353,10 +283,5 @@ $("auto-draft").addEventListener("change", (event) => {
 
 $("disconnect").addEventListener("click", forget);
 $("change-server").addEventListener("click", forget);
-
-chrome.commands.getAll((commands) => {
-  const fill = commands.find((c) => c.name === "fill-form");
-  if (fill && fill.shortcut) $("shortcut").textContent = fill.shortcut;
-});
 
 refresh();

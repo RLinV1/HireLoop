@@ -2,9 +2,10 @@
 // across tab switches so unfinished drafts stay with their own form.
 "use strict";
 
-function sidebar({ resetPage, say, send }) {
+function sidebar({ resetPage, say, send, fill }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
+  const filling = new Set();
   const picker = document.createElement("select");
   picker.setAttribute("aria-label", "Form to review");
   $("reviews").appendChild(picker);
@@ -12,6 +13,43 @@ function sidebar({ resetPage, say, send }) {
   let active;
   let settings = false;
   let signedIn = false;
+  let previewKey = null;
+  let setPreviewBusy = null;
+  const preview = document.createElement("div");
+  preview.className = "review";
+  $("reviews").appendChild(preview);
+
+  async function drawPreview() {
+    if (!signedIn || active == null) return;
+    const tab = await chrome.tabs.get(active).catch(() => null);
+    if (!tab || tab.id !== active) return;
+    const key = `${tab.id}:${tab.url}:${tab.title}`;
+    if (key === previewKey) return;
+    previewKey = key;
+    const { job, panel } = globalThis.__jfh;
+    const found = job.guessJob({ url: tab.url || "", pageTitle: tab.title || "" });
+    const ask = async (message) => {
+      const reply = await send({ ...message, tabId: tab.id, pageUrl: tab.url || "" });
+      if (!reply.ok) throw new Error(reply.error);
+      return reply.data;
+    };
+    panel.render(document, {
+      results: [], preview: true, idle: "Fill", job: found,
+      onRefill: async () => {
+        setPreviewBusy?.(true);
+        if (!(await fill())) draw();
+      },
+      onBusy: (set) => { setPreviewBusy = set; },
+      onResumes: () => ask({ type: "resumes" }),
+      onChooseResume: async (option) => {
+        await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
+        return `Using ${option.name} on this tab.`;
+      },
+      onScore: async ({ resume, refine }) => ask({
+        type: "atsScore", ...globalThis.jfhAts.pageRequest({ title: found.title, text: "" }), resume, refine: Boolean(refine),
+      }),
+    }, preview);
+  }
 
   function draw() {
     const forms = [...reviews.values()].filter((r) => r.tabId === active).sort((a, b) => a.frameId - b.frameId);
@@ -20,11 +58,14 @@ function sidebar({ resetPage, say, send }) {
     picker.replaceChildren(...forms.map((r, i) => new Option(r.frameId ? `Embedded form ${i}` : "Main page", r.key)));
     if (selected) picker.value = selected.key;
     for (const r of reviews.values()) r.container.hidden = r !== selected;
-    $("reviews").hidden = !selected || settings;
-    $("home").hidden = !$("reviews").hidden;
-    $("settings").hidden = !signedIn || !selected;
+    preview.hidden = Boolean(selected);
+    $("reviews").hidden = settings;
+    $("home").hidden = !settings;
+    $("settings").hidden = !signedIn;
     $("settings").textContent = settings ? "Back to review" : "Settings";
-    $("start").hidden = Boolean(selected);
+    setPreviewBusy?.([...filling].some((k) => k.startsWith(`${active}:`)));
+    for (const r of reviews.values()) r.setBusy?.(filling.has(r.key));
+    if (!selected && !settings) drawPreview();
   }
 
   picker.onchange = draw;
@@ -39,10 +80,20 @@ function sidebar({ resetPage, say, send }) {
     reviews.delete(r.key);
     r.container.remove();
     r.port.disconnect();
+    filling.delete(r.key);
+    draw();
+  }
+
+  function busyChanged(message, sender) {
+    if (sender.id !== chrome.runtime.id || !sender.tab || sender.tab.windowId !== windowId) return;
+    const key = `${sender.tab.id}:${sender.frameId}`;
+    if (message.busy) filling.add(key);
+    else filling.delete(key);
     draw();
   }
 
   function receive(message, sender) {
+    if (message?.type === "fillBusy") return busyChanged(message, sender);
     if (message?.type !== "reviewReady" || sender.id !== chrome.runtime.id ||
         !sender.tab || sender.tab.windowId !== windowId || !sender.documentId) return;
     const { documentId, frameId } = sender;
@@ -74,7 +125,7 @@ function sidebar({ resetPage, say, send }) {
       ...message,
       onShow: (index) => call("show", index).catch(report),
       onRefill: () => call("refill").catch(report),
-      onClose: () => { call("close").catch(report); drop(r); },
+      onBusy: (set) => { r.setBusy = set; set(filling.has(key)); },
       onWriteLetter: () => call("write"),
       onLetterLookup: (id) => call("lookup", id),
       onUseLetter: (letter) => call("use", letter),
@@ -114,7 +165,9 @@ function sidebar({ resetPage, say, send }) {
     if (info.windowId === windowId) activate(info.tabId);
   });
   chrome.tabs.onUpdated.addListener((id, info) => {
+    if (info.status === "loading") for (const k of [...filling]) if (k.startsWith(`${id}:`)) filling.delete(k);
     if (id === active && (info.status === "loading" || info.url)) resetPage();
+    if (id === active && (info.url || info.title || info.status === "complete")) draw();
   });
   chrome.tabs.onRemoved.addListener((id) => {
     for (const r of reviews.values()) if (r.tabId === id) drop(r);
@@ -128,6 +181,7 @@ function sidebar({ resetPage, say, send }) {
   return (ready) => {
     signedIn = ready;
     if (!ready) {
+      previewKey = null;
       for (const r of reviews.values()) drop(r);
       settings = false;
     }

@@ -75,10 +75,9 @@
     .note { font-size: 12px; color: var(--muted); }
     .warn { font-size: 12px; color: #92400e; margin-top: 4px; }
     .error { color: #b91c1c; }
-    .foot { padding: 12px 18px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
-    .foot .actions { margin: 0 0 7px; gap: 8px; }
-    .foot button { padding: 9px 12px; font-size: 13px; }
-    .foot button.primary { flex: 1; }
+    .foot { position: sticky; bottom: 0; background: #fff; padding: 12px 18px 14px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
+    .foot button.primary { display: block; width: 100%; min-height: 48px; margin: 0 0 8px; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
+    .foot button.primary:disabled { opacity: 1; background: #e7e9ee; border-color: #e7e9ee; color: var(--muted); box-shadow: none; }
     a { color: var(--brand-dark); }
     .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f4f6ff; }
     .resume .pick { display: flex; align-items: center; gap: 8px; }
@@ -191,11 +190,11 @@
       body.appendChild(h(doc, "p", { class: "summary sr", role: "status" },
         `Filled ${filledCount} · needs you ${needs.length} · questions ${questions.length}`
         + (kept.length ? ` · already filled ${kept.length}` : "")));
-      if (!results.length && !view.account) {
+      if (!results.length && !view.account && !view.preview) {
         body.appendChild(h(doc, "p", {}, "No form fields found on this page."));
       }
       if (view.embedded && view.embedded.length) {
-        body.appendChild(h(doc, "p", { class: "note" }, "This page embeds an application form from another site. Open it in its own tab, then fill it there: ",
+        body.appendChild(h(doc, "p", { class: "note" }, "This form is from another site. Open it in its own tab: ",
           ...view.embedded.slice(0, 3).map((src) => h(doc, "a", { href: src, target: "_blank", rel: "noopener noreferrer" }, "open form "))));
       }
       if (view.notice) body.appendChild(h(doc, "p", { class: "note" }, view.notice));
@@ -243,11 +242,18 @@
       }
     }
     panel.appendChild(body);
-    panel.appendChild(h(doc, "div", { class: "foot" },
-      h(doc, "div", { class: "actions" },
-        view.onClose ? h(doc, "button", { onclick: view.onClose }, "End review") : null,
-        h(doc, "button", { class: "primary", onclick: () => view.onRefill?.(), title: "Scan and fill this page again" }, "Fill again")),
-      h(doc, "div", {}, "Review every field. This helper never submits.")));
+    const idle = view.idle || "Fill again";
+    const again = h(doc, "button", { class: "primary", onclick: () => view.onRefill?.(), title: "Scan and fill this page" }, idle);
+    const status = h(doc, "span", { class: "sr", role: "status" });
+    if (view.onBusy) {
+      view.onBusy((busy) => {
+        again.disabled = busy;
+        again.textContent = busy ? "Filling…" : idle;
+        status.textContent = busy ? "Filling…" : "";
+      });
+    }
+    panel.appendChild(h(doc, "div", { class: "foot" }, again,
+      h(doc, "div", {}, "Review every field. This helper never submits."), status));
     shadow.appendChild(panel);
     return shadow;
   }
@@ -477,7 +483,7 @@
       if (s.total) {
         parts.push(h(doc, "div", { class: "note" }, `Keywords: ${s.found} of ${s.total}.` + (s.missing.length ? ` Missing: ${s.missing.slice(0, 8).join(", ")}` : "")));
       } else if (!result.job_posting_id) {
-        parts.push(h(doc, "div", { class: "warn" }, "This page doesn't show the job's description, so keywords aren't scored. Open the job posting and press Fill there, or save the job in HireLoop."));
+        parts.push(h(doc, "div", { class: "warn" }, "No job description on this page, so keywords aren't scored."));
       }
       if (s.tips.length) parts.push(h(doc, "ul", { class: "tips" }, s.tips.map((t) => h(doc, "li", {}, t))));
       if (result.refine_note) parts.push(h(doc, "div", { class: "note" }, result.refine_note));
@@ -506,7 +512,7 @@
       if (!host.isConnected) return;
       status.textContent = current
         ? (matched ? "This page matches a job you saved in HireLoop." : "")
-        : "Upload or build a resume in HireLoop to attach one and see its score.";
+        : "Add a resume in HireLoop to see its score.";
       drawPick();
       await drawScore(false);
     })();
