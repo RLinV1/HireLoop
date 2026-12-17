@@ -25,8 +25,7 @@ import { at } from "./scene-at";
  * the Chrome extension, and self-hosting. Every section is on the drafting
  * grid's white ground with HireLoop's blends on its plates, as before; the
  * self-host section is the page's one dark panel. The sections they
- * replaced (problems.tsx, why-exists.tsx, product-sections.tsx) are
- * unmounted and their files kept. No label above a heading (the user had
+ * replaced were deleted on 2026-12-16. No label above a heading (the user had
  * those removed in KAN-923); a plate's "FIG." mark is a drafting note, not
  * a heading's label.
  *

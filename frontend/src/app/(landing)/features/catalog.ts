@@ -13,7 +13,7 @@ import { FEATURE_MARKS } from "./feature-marks";
  * this list, so a page added or renamed here moves everywhere at once.
  * Each page's copy lives in its own file under `content/`, never here.
  *
- * The colours are the home tour's (product-tour.tsx reads them from here):
+ * The colours are the products' own across the site:
  * the advanced blue for resumes, positive green for matching (the app's
  * own colour for a fit; violet until 2026-11-21, since violet is the
  * brand's, then a peach orange until 2026-11-23, which drifted into the
@@ -118,8 +118,7 @@ export function backdrop({ tint, glow }: Pick<Feature, "tint" | "glow">) {
 /**
  * A feature page deep dive's anchor, from its title: "Tailored to each job
  * posting" is `#tailored-to-each-job-posting`. The feature page sets it on
- * the deep dive (feature-page.tsx) and the home page's product rows link to
- * it (product-accordion.tsx), so both read this one function.
+ * the deep dive (feature-page.tsx).
  */
 export function deepDiveAnchor(title: string) {
   return title

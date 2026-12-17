@@ -25,8 +25,7 @@ const COLUMNS = [
 ];
 
 /**
- * A light grey rounded panel inset from the window (`--mk-mist`, as the
- * problems band), that opens on the site's tagline set large and closes on
+ * A light grey rounded panel inset from the window (`--mk-mist`), that opens on the site's tagline set large and closes on
  * "hireloop", the logo's own outline (`LOGO_WORD`), still and in one flat
  * tone (slate at 6%), cropped by the panel's foot (KAN-923, the user's
  * pick). It was dark (ink, then a near-black) until the rest of the page

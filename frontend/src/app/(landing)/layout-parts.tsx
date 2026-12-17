@@ -38,15 +38,6 @@ export const PANEL_INSET = "px-2 sm:px-6";
 export const PANEL = "rounded-[1.5rem] sm:rounded-[1.75rem]";
 
 /**
- * How long the pinned tour's panel takes to turn into the hiring-systems
- * section's, in vh, from lg up with motion: the tour keeps that much pin after
- * its last stop, and the section starts pinned, unseen, for that stretch
- * (KAN-540). One number for both, or the tour unpins under the section or
- * the section leaves a gap.
- */
-export const TOUR_COVER_VH = 100;
-
-/**
  * The marketing pages' type scale (KAN-923, after Calendly's): each step
  * has one job, and the steps carry the hierarchy, not the weight, so every
  * heading is weight 500. Plus Jakarta Sans for the hero and each chapter
@@ -137,7 +128,7 @@ export function SectionHeading({
  * pink at a glance. Written at full strength; `studioGround` mixes each
  * toward white (`STRENGTH`).
  */
-export const MESH: Record<string, [ground: string, low: string, high: string, light: string]> = {
+const MESH: Record<string, [ground: string, low: string, high: string, light: string]> = {
   // Resume Builder: blue, with cyan below and periwinkle above.
   "var(--color-advanced)": ["#3f8cf0", "#2fd6dc", "#8d86f4", "#a8d6f8"],
   // Job Matching: green, with lime below and teal above.

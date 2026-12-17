@@ -1,7 +1,6 @@
 /**
- * Copy and sample data for the landing page's product tour
- * (product-tour.tsx): the feature list and the data each feature's
- * animation uses. The candidate and resumes are fictional. Every stop
+ * Copy and sample data for the landing page's feature animations and
+ * the feature pages: the data each feature's animation uses. The candidate and resumes are fictional. Every stop
  * names real employers the scraper reads, like the hero's cards; the
  * Auto Apply and Updates stops take theirs from the applications board
  * (./board-data.ts), so the sections match.
@@ -10,53 +9,6 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { HeadsetIcon, PresentationIcon } from "@phosphor-icons/react/ssr";
 
 import { stages } from "./board-data";
-
-export type FeatureId = "matching" | "resumes" | "auto-apply" | "updates";
-
-/**
- * The carousel's features, in the hero's pipeline order: Tailored (resumes),
- * Matched, Applied (auto apply), Tracked (updates). `seconds` is how long each
- * shows before auto-advancing.
- */
-export const features: {
-  id: FeatureId;
-  title: string;
-  description: string;
-  seconds: number;
-  /** Not built yet: the stop says "Coming soon" (`SoonChip`). */
-  soon?: boolean;
-}[] = [
-  {
-    id: "resumes",
-    title: "A resume for every job",
-    description:
-      "Put everything you’ve done in one experience bank, or upload the resume you have. Pick a template and HireLoop writes the resume, then tailors it to each job posting.",
-    seconds: 10,
-  },
-  {
-    id: "matching",
-    title: "Matched on your skills",
-    description:
-      "HireLoop scores every job posting against your experience bank, on your skills, past titles and experience, and puts the best fits first.",
-    seconds: 7,
-  },
-  {
-    id: "auto-apply",
-    title: "Auto apply to your best matches",
-    description:
-      "HireLoop queues the jobs that fit you best, fills in every field of each application and attaches the resume tailored to it. You check each one and click Submit.",
-    seconds: 7,
-  },
-  {
-    id: "updates",
-    title: "Know the moment they reply",
-    description:
-      "A view, a recruiter’s message, an interview invite, an offer: each one lands on your tracker the moment it happens, and moves the application along.",
-    seconds: 9,
-    // The tracker stores no employer replies yet.
-    soon: true,
-  },
-];
 
 /**
  * The one job the home page follows from the hero to the offer: the hero's
