@@ -15,12 +15,12 @@ MCP or your own Anthropic or OpenAI API key, never a model the site runs
 
 ## See it work
 
-[![HireLoop demo: sign up, read a resume, ATS score, tailor, cover letter, and the extension filling an application](frontend/public/demo/hireloop-demo-poster.jpg)](frontend/public/demo/hireloop-demo.mp4)
+[![HireLoop demo: upload a resume, tailor it, Auto Apply fills a real application, and the Tracker shows it](frontend/public/demo/hireloop-demo-poster.jpg)](frontend/public/demo/hireloop-demo.mp4)
 
-A narrated, 85-second run on a local install with a local model: resume
-reading, the Jobs page, the ATS score, Tailor My Resume, a cover letter, and
-the extension filling an application from its side panel and stopping
-before Submit. It has captions, and it plays muted on the app's See HireLoop work page (`/demo`). How it is made:
+A narrated run on a local install with a local model: upload a resume, tailor
+it to a real job posting, and press Auto Apply. The extension fills the real
+applications and stops before Submit, and the Tracker shows them In Progress.
+The applicant is made up and nothing is sent. It has captions, and it plays muted on the app's See HireLoop work page (`/demo`). How it is made:
 [frontend/docs/demo-video.md](frontend/docs/demo-video.md).
 
 ## Quick start

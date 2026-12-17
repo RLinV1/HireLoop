@@ -234,6 +234,13 @@ API call.** The sign-in, signup and OAuth flows on this side are in
 - **A profile link becomes an href only through `safeHref`**
   (`lib/profile-links.ts`), which allows http(s) alone. Older saved links may
   hold any text, `javascript:` included.
+- **Any other link out from API data (a job's `apply_url`, a named fact's
+  `url`) goes through `externalHref`** (`lib/path-segment.ts`): http(s) only,
+  no user name, localhost allowed. Null renders the text without a link.
+- **An id or other value in an API path goes through `pathSegment`**
+  (`encodeId` in `lib/applicant-call.ts` is the same). `encodeURIComponent`
+  leaves `.` and `..`, which fetch resolves up a level; `pathSegment` sends
+  `-` for them.
 - **The upload limit lives in three places that must agree:** the API's
   `MAX_UPLOAD_BYTES`, `MAX_AVATAR_BYTES` in `lib/avatar-rules.ts`, and
   `serverActions.bodySizeLimit` in `next.config.ts`. The last must stay above
@@ -391,7 +398,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   `../selfhost/NO-PHONE-HOME.md`), and every edit to either page bumps
   `LEGAL_UPDATED` in `legal-page.tsx`. Never describe a hosted HireLoop there.
 - **Never render an unsafe URL or raw HTML from the API.** Links go through
-  `safeHref`; there is no `dangerouslySetInnerHTML` outside vetted spots.
+  `safeHref` or `externalHref`; there is no `dangerouslySetInnerHTML` outside vetted spots.
 - **Cross-platform scripts.** The team works on macOS, Linux and Windows.
   Every npm script is a single binary call (use `--prefix` to reach other
   folders). A script that needs more steps becomes a Node script under

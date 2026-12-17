@@ -47,6 +47,11 @@ def feed_row(r: Role) -> dict[str, object]:
 
 
 class TestRow:
+    def test_the_form_its_job_list_names_is_passed_through(self) -> None:
+        form = "https://careers-amd.icims.com/jobs/93961/login"
+        assert feed_row(role())["form_url"] is None
+        assert feed_row(role(form_url=form))["form_url"] == form
+
     def test_logo_is_looked_up_by_board(self) -> None:
         assert feed_row(role())["logo_url"] == LOGO
         assert feed_row(role(board_key="lever/nologo"))["logo_url"] is None

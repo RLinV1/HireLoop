@@ -540,3 +540,88 @@ def test_a_choices_option_with_a_semicolon_in_it_is_one_pick():
     assert picked(question, "Backend; Data") == ("Backend; Data", [])
     assert picked(question, "Backend; APIs") == ("Backend; APIs", [])
     assert picked(question, "APIs; Data")[1]  # "APIs" alone is no option
+
+
+async def test_a_full_client_list_drops_clients_that_never_signed_anyone_in(running, applicant, database, monkeypatch):
+    """/register is open and capped, so 200 registrations nobody finished
+    used to fill the list for good and no student could connect Claude
+    again. At the cap, clients older than a sign-in's ten minutes that hold
+    no live token and no sign-in go; a client a student uses stays."""
+    import datetime
+
+    from sqlalchemy import func, select, update
+
+    from app.connector import oauth
+    from app.models.connector import Connector_Client
+
+    monkeypatch.setattr(oauth, "MAX_CLIENTS", 3)
+
+    async def register() -> int:
+        async with _api() as api:
+            return (await api.post("/register", json={"client_name": "Claude", "redirect_uris": [REDIRECT]})).status_code
+
+    used = await _connect_a_client(applicant)
+    assert [await register(), await register()] == [201, 201]
+    # Three fresh clients: the list is full and none is old enough to drop.
+    assert await register() == 400
+
+    async with database() as session:
+        await session.execute(update(Connector_Client).values(
+            created_at=func.now() - datetime.timedelta(hours=1)))
+        await session.commit()
+    assert await register() == 201
+
+    async with database() as session:
+        kept = set(await session.scalars(select(Connector_Client.client_id)))
+    assert used in kept
+    # The two that never signed anyone in went; the new one is there.
+    assert len(kept) == 2
+
+
+async def _connect_a_client(applicant: uuid.UUID) -> str:
+    """Registers a client and has the student approve it: it holds tokens."""
+    import base64
+    import hashlib
+
+    verifier = "v" * 64
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    async with _api() as api:
+        meta = (await api.post("/register", json={"client_name": "Claude", "redirect_uris": [REDIRECT]})).json()
+        res = await api.get("/authorize", params={
+            "client_id": meta["client_id"], "redirect_uri": REDIRECT, "response_type": "code",
+            "code_challenge": challenge, "code_challenge_method": "S256",
+        })
+        request = parse_qs(urlparse(res.headers["location"]).query)["request"][0]
+        _signed_in_as(applicant)
+        back = (await api.post(f"/connector/requests/{request}/approve")).json()["redirect_to"]
+        code = parse_qs(urlparse(back).query)["code"][0]
+        token = await api.post("/token", data={
+            "grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT,
+            "client_id": meta["client_id"], "client_secret": meta.get("client_secret", ""),
+            "code_verifier": verifier,
+        })
+    assert token.status_code == 200, token.text
+    return meta["client_id"]
+
+
+async def test_one_address_can_register_and_start_sign_ins_only_so_often(running, applicant, monkeypatch):
+    """/register and /authorize take no sign-in, so anyone could call them
+    without end, each call a row in the database. One address gets a few
+    an hour, far more than setting up Claude takes, then a 429."""
+    from app.connector import server
+
+    monkeypatch.setattr(server, "registrations", server.Brake(limit=2, window_seconds=3600))
+    monkeypatch.setattr(server, "sign_in_starts", server.Brake(limit=2, window_seconds=600))
+
+    async with _api() as api:
+        made = [await api.post("/register", json={"client_name": "Claude", "redirect_uris": [REDIRECT]})
+                for _ in range(3)]
+        client_id = made[0].json()["client_id"]
+        started = [await api.get("/authorize", params={
+            "client_id": client_id, "redirect_uri": REDIRECT, "response_type": "code",
+            "code_challenge": "x" * 43, "code_challenge_method": "S256",
+        }) for _ in range(3)]
+
+    assert [r.status_code for r in made] == [201, 201, 429]
+    assert int(made[2].headers["retry-after"]) > 0
+    assert [r.status_code for r in started] == [302, 302, 429]

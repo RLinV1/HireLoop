@@ -36,18 +36,44 @@ export async function screencast(context, page, dir, { maxWidth = 2880, maxHeigh
     if (!frames.length) return null;
     // Chrome sends a frame only when the tab changes: each one holds until
     // the next. The first holds from 0, so times match t0.
-    const lines = [];
+    const runs = [];
     frames.forEach(([file], i) => {
       const from = i === 0 ? 0 : frames[i][1];
       const to = i + 1 < frames.length ? frames[i + 1][1] : end;
-      lines.push(`file '${file}'`, `duration ${Math.max(0.001, (to - from) / 1000).toFixed(3)}`);
+      const size = jpegSize(file);
+      let run = runs[runs.length - 1];
+      if (!run || run.size !== size) runs.push((run = { size, from, lines: [] }));
+      run.to = to;
+      run.lines.push(`file '${file}'`, `duration ${Math.max(0.001, (to - from) / 1000).toFixed(3)}`);
     });
-    lines.push(`file '${frames[frames.length - 1][0]}'`);
-    const list = path.join(dir, "frames.txt");
-    fs.writeFileSync(list, lines.join("\n"));
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
-      "-vf", `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:0:0:white,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", out]);
+    const cutOff = runs.find(({ size, from, to }) => to - from > 3000 && Number(size.split("x")[0]) < maxWidth * 0.35);
+    if (cutOff) throw new Error(`${out}: the tab was recorded at ${cutOff.size} from ${cutOff.from} ms to ${cutOff.to} ms`);
+    const tick = (ms) => Math.round((ms * 25) / 1000);
+    const parts = [];
+    runs.forEach((run, i) => {
+      const count = tick(run.to) - tick(run.from);
+      if (count < 1) return;
+      const list = path.join(dir, `run-${i}.txt`);
+      const part = path.join(dir, `run-${i}.mp4`);
+      fs.writeFileSync(list, [...run.lines, run.lines[run.lines.length - 2]].join("\n"));
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
+        "-vf", `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:0:0:white,setsar=1,fps=25,tpad=stop_mode=clone:stop=-1,format=yuv420p`,
+        "-frames:v", String(count), "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", part]);
+      parts.push(`file '${part}'`);
+    });
+    const joined = path.join(dir, "runs.txt");
+    fs.writeFileSync(joined, parts.join("\n"));
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", joined, "-c", "copy", out]);
     return out;
   }
   return { t0, stop };
+}
+
+function jpegSize(file) {
+  const b = fs.readFileSync(file);
+  for (let at = 2; at < b.length; at += 2 + b.readUInt16BE(at + 2)) {
+    const marker = b[at + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return `${b.readUInt16BE(at + 7)}x${b.readUInt16BE(at + 5)}`;
+  }
+  throw new Error(`no size in ${file}`);
 }

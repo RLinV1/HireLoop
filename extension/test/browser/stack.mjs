@@ -123,9 +123,23 @@ export class Api {
   }
 }
 
+export async function confirmEmail(mailpit, email) {
+  for (let n = 0; n < 20; n++) {
+    const { messages } = await (await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
+    if (messages.length) {
+      const { Text } = await (await fetch(`${mailpit}/api/v1/message/${messages[0].ID}`)).json();
+      const link = /https?:\/\/[^\s)]+\/auth\/confirm\?[^\s)]+/.exec(Text);
+      if (link) return fetch(link[0].replace("//localhost", "//127.0.0.1"));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`No confirmation email for ${email} in ${mailpit}`);
+}
+
 /** Makes the applicant and saves everything a form can ask. Answers their id. */
 export async function seedApplicant(api, person = PERSON) {
   const created = await api.signUp(person);
+  if (process.env.MAILPIT) await confirmEmail(process.env.MAILPIT, person.email);
   await api.signIn(person.email, person.password);
   const id = created.data.id;
   await api.call(`/applicants/${id}/profile`, {

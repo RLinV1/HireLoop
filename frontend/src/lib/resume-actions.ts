@@ -2,6 +2,7 @@
 
 import { apiUpload, apiGet, apiDelete } from "@/lib/api";
 import { apiFetch, errorMessage, extractErrorMessage } from "@/lib/auth";
+import { pathSegment } from "@/lib/path-segment";
 import type { EntryFields, ImportResult } from "@/lib/bank-actions";
 import { resumesChanged } from "@/lib/resume-revalidate";
 import { getApplicantSession } from "@/lib/session";
@@ -21,10 +22,10 @@ export type ResumeItem = {
 };
 
 // A server action is an endpoint any page script can call with any argument.
-// Encoding the id keeps a crafted one ("../avatar") from walking the request
-// onto another API route, which fetch would otherwise resolve before sending.
+// Encoding the id keeps a crafted one ("../avatar", "..") from walking the
+// request onto another API route, which fetch would otherwise resolve before sending.
 function resumePath(applicantId: string, resumeId: string) {
-  return `/applicants/${applicantId}/resumes/${encodeURIComponent(resumeId)}`;
+  return `/applicants/${applicantId}/resumes/${pathSegment(resumeId)}`;
 }
 
 export async function listResumes(): Promise<{ resumes: ResumeItem[]; error: string | null }> {

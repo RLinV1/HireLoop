@@ -377,11 +377,12 @@ await check("workday multi-step: each step filled after the applicant moves on; 
   });
   assert.equal(await page.textContent("#addressSection_countryRegion"), "New York");
   assert.equal(await page.textContent("#country"), "United States of America");
-  for (const sel of ["#source", "#phone-device-type", "#prevWorker0"]) assert.equal(await mark(page, sel), "needs", sel);
+  for (const sel of ["#source", "#prevWorker0"]) assert.equal(await mark(page, sel), "needs", sel);
+  assert.equal(await page.textContent("#phone-device-type"), "Mobile");
+  assert.equal(await mark(page, "#phone-device-type"), "review");
   // The applicant answers the rest and moves on.
   await page.fill("#source", "LinkedIn");
   await page.check("#prevWorker1");
-  await choose("phone-device-type", "Mobile");
   await next(1);
 
   await fill(page);

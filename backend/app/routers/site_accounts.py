@@ -273,7 +273,14 @@ async def edit(
             raise HTTPException(status.HTTP_409_CONFLICT, "You already saved an account with that email for this site.")
         row.login = body.login
     row.updated_at = func.now()
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        # A concurrent request saved the same site and login between the check above and this commit.
+        await session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "You already saved an account with that email for this site."
+        ) from None
     await session.refresh(row)
     return row
 

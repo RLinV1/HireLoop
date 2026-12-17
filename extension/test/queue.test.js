@@ -35,7 +35,7 @@ function world({ queued = 3, signedIn = true, permitted = () => true, inject = a
       const m = /\/applications\/([^/]+)\/(fill|finish)$/.exec(url.pathname);
       if (m) {
         const a = queue.find((x) => x.job.id === m[1]);
-        if (m[2] === "finish") a.stage = { submitted: "applied", failed: "failed" }[options.body.outcome];
+        if (m[2] === "finish") a.stage = { submitted: "applied", failed: "failed", closed: "skipped" }[options.body.outcome];
         return { job_id: m[1], stage: a.stage };
       }
       throw new Error(`unexpected ${path}`);
@@ -83,6 +83,44 @@ test("formUrl: the employer's form first, http(s) only, no user name in it", () 
   assert.equal(formUrl({ job: { apply_url: "javascript:alert(1)" } }), null);
   assert.equal(formUrl({ job: { apply_url: "https://me:pw@evil.test/" } }), null);
   assert.equal(formUrl({ job: { apply_url: "not a url" } }), null);
+});
+
+test("formUrl: a TikTok posting opens on its application", () => {
+  const at = (apply_url) => formUrl({ job: { apply_url } });
+  assert.equal(at("https://lifeattiktok.com/search/7669945763074164997"), "https://lifeattiktok.com/resume/7669945763074164997/apply");
+  assert.equal(at("https://lifeattiktok.com/search/7669945763074164997?spread=X1"), "https://lifeattiktok.com/resume/7669945763074164997/apply?spread=X1");
+  assert.equal(at("https://lifeattiktok.com/resume/7669945763074164997/apply"), "https://lifeattiktok.com/resume/7669945763074164997/apply");
+  assert.equal(at("https://lifeattiktok.com/search"), "https://lifeattiktok.com/search");
+});
+
+test("formUrl: a Workday posting opens on its application, whatever its address looks like", () => {
+  const open = (apply_url) => formUrl({ job: { apply_url } });
+  const job = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/Austin-TX/Data-Analyst-I---Entry-Level_JR105872-1";
+  assert.equal(open(job), `${job}/apply/applyManually`);
+  assert.equal(open(`${job}/?source=LinkedIn`), `${job}/apply/applyManually?source=LinkedIn`);
+  assert.equal(open(`${job}/apply`), `${job}/apply/applyManually`);
+  assert.equal(open("https://acme.wd1.myworkdayjobs.com/careers/job/Analyst_R1"), "https://acme.wd1.myworkdayjobs.com/careers/job/Analyst_R1/apply/applyManually");
+  assert.equal(open("https://wd5.myworkdaysite.com/recruiting/acme/careers/job/Austin/Analyst_R1"), "https://wd5.myworkdaysite.com/recruiting/acme/careers/job/Austin/Analyst_R1/apply/applyManually");
+  for (const other of [`${job}/apply/applyManually`, `${job}/apply/useMyLastApplication`, "https://acme.wd5.myworkdayjobs.com/careers"]) assert.equal(open(other), other);
+});
+
+test("formUrl: a posting whose form is one page further opens on the form", () => {
+  const open = (apply_url) => formUrl({ job: { apply_url } });
+  const oracle = "https://eczy.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/45246";
+  assert.equal(open(oracle), `${oracle}/apply/email`);
+  assert.equal(open(`${oracle}/apply/email`), `${oracle}/apply/email`);
+  assert.equal(open("https://careers-usu.icims.com/jobs/10910/program-coordinator/job?mobile=false"), "https://careers-usu.icims.com/jobs/10910/program-coordinator/login?mobile=false");
+  const id = "9f4c8aa1-4956-468f-9e3a-519a7941c459";
+  assert.equal(open(`https://jobs.lever.co/acme/${id}`), `https://jobs.lever.co/acme/${id}/apply`);
+  assert.equal(open(`https://jobs.eu.lever.co/acme/${id}/?lever-source=x`), `https://jobs.eu.lever.co/acme/${id}/apply?lever-source=x`);
+  assert.equal(open(`https://jobs.lever.co/acme/${id}/apply`), `https://jobs.lever.co/acme/${id}/apply`);
+  assert.equal(open(`https://jobs.ashbyhq.com/acme/${id}`), `https://jobs.ashbyhq.com/acme/${id}/application`);
+  assert.equal(open(`https://ats.rippling.com/acme/jobs/${id}`), `https://ats.rippling.com/acme/jobs/${id}/apply`);
+  assert.equal(open(`https://ats.rippling.com/en-GB/acme/jobs/${id}`), `https://ats.rippling.com/en-GB/acme/jobs/${id}/apply`);
+  assert.equal(open("https://apply.workable.com/j/207F2F6631"), "https://apply.workable.com/j/207F2F6631/apply/");
+  assert.equal(open("https://apply.workable.com/acme/j/207F2F6631/"), "https://apply.workable.com/acme/j/207F2F6631/apply/");
+  assert.equal(open("https://jobs.lever.co/acme"), "https://jobs.lever.co/acme");
+  assert.equal(open(`https://jobs.lever.co.evil.test/acme/${id}`), `https://jobs.lever.co.evil.test/acme/${id}`);
 });
 
 test("run/open opens the queue's jobs in background tabs, oldest first, at most five", async () => {
@@ -222,6 +260,74 @@ test("a submit the server didn't take leaves the tab as it was and says so", asy
   assert.match(w.badges.at(-1).title, /couldn't tell your server/);
 });
 
+test("the worker passes on a closed posting", async () => {
+  const send = worker(serverFake([]));
+  send.store.session.queueTabs = { 7: { jobId: job(1), url: "https://jobs.example.test/apply", state: "filling" } };
+  await send({ type: "queueFill", counts: { total: 0, needs: 0, questions: 0, closed: true } }, 7);
+  assert.equal(send.store.session.queueTabs[7].state, "closed");
+});
+
+test("a posting its hiring system says is closed is known, and only then", () => {
+  const { closedPosting } = require("../src/content/job.js");
+  const lever = "Sorry, we couldn't find anything here The job posting you're looking for might have closed, or it has been removed. (404 error).";
+  assert.equal(closedPosting("https://jobs.lever.co/acme/1/apply", lever), true);
+  assert.equal(closedPosting("https://jobs.ashbyhq.com/acme/1/application", "Job not found The job you requested was not found."), true);
+  assert.equal(closedPosting("https://apply.workable.com/acme/?not_found=true", "Current openings"), true);
+  assert.equal(closedPosting("https://jobs.ashbyhq.com/acme/1/application", "Page not found The page you requested was not found"), true);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme?error=true", "The job you are looking for is no longer open."), true);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme?error=true", "Current Openings @ Acme"), true);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme/jobs/1", "Apply for this job"), false);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme/jobs/1?error=true", "Apply for this job"), false);
+  assert.equal(closedPosting("https://careers-acme.icims.com/jobs/search?ss=1&notFound=1&mobile=false", "Welcome page"), true);
+  assert.equal(closedPosting("https://careers-acme.icims.com/jobs/search?ss=1", "Welcome page"), false);
+  assert.equal(closedPosting("https://acme.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1", "ABOUT US This job is no longer available. You may also VIEW ALL JOBS."), true);
+  const gone = "English Sign In Search for Jobs The page you are looking for doesn't exist. Search for Jobs Follow Us";
+  assert.equal(closedPosting("https://acme.wd1.myworkdayjobs.com/careers/job/Austin-TX/Analyst_R1/apply/applyManually", gone), true);
+  assert.equal(closedPosting("https://acme.wd1.myworkdayjobs.com/careers", gone), false);
+  assert.equal(closedPosting("https://evil.test/acme", lever), false);
+  assert.equal(closedPosting("https://jobs.lever.co/acme/1/apply", "Submit your application"), false);
+});
+
+test("a server that can't name the applicant leaves no tab filling, and says when a submit wasn't saved", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open();
+  const [first, second] = [...w.tabs.keys()];
+  w.deps.applicantId = async () => {
+    throw new Error("Couldn't reach your server.");
+  };
+  assert.equal(await w.q.filled(first, { total: 5, needs: 0, questions: 0 }), "ready");
+  assert.equal(await w.q.submitted(second), true);
+  assert.match(w.badges.at(-1).title, /couldn't tell your server/);
+  assert.equal((await w.q.status()).jobs.find((j) => j.jobId === job(2)).state, "filling");
+});
+
+test("a fill state the server missed is sent again with the next report", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open();
+  const [tab] = w.tabs.keys();
+  const api = w.deps.api;
+  w.deps.api = async () => {
+    throw new Error("500");
+  };
+  await w.q.filled(tab, { total: 5, needs: 1, questions: 0 });
+  w.deps.api = api;
+  const before = w.calls.length;
+  await w.q.filled(tab, { total: 5, needs: 1, questions: 0 });
+  await w.q.filled(tab, { total: 5, needs: 1, questions: 0 });
+  assert.deepEqual(w.calls.slice(before).map((c) => c.body), [{ state: "needs_you" }]);
+});
+
+test("a posting the hiring system says is closed leaves the queue", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open();
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 0, needs: 0, questions: 0, closed: true }), "closed");
+  assert.deepEqual(w.calls.at(-1).body, { outcome: "closed" });
+  assert.match(w.badges.at(-1).title, /closed/i);
+  assert.deepEqual((await w.q.status()).jobs, []);
+  assert.equal(await w.q.filled(tab, { total: 4, needs: 1 }), null);
+});
+
 test("a tab the applicant closes before submitting shows as closed; run/close and submitted tabs don't", async () => {
   const w = world({ queued: 3 });
   await w.q.open({});
@@ -333,4 +439,150 @@ test("a tab that fails while run/open is still opening others stays failed", asy
   const status = await q.status();
   assert.deepEqual(status.jobs.map((t) => t.state), ["failed", "failed", "failed"]);
   assert.equal(w.calls.filter((c) => c.path.endsWith("/finish")).length, 3, "each failed once");
+});
+
+// --- A tab's state from every frame, the sites a queue tab fills, and sign-out ---
+
+test("a tab's state comes from every frame's fill: the careers page's ready doesn't hide its form frame's gaps", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  // The hiring system's form in a frame left two fields empty, then the top page reported its own small form.
+  assert.equal(await w.q.filled(tab, { total: 8, needs: 2, questions: 0 }, 5), "needs_you");
+  assert.equal(await w.q.filled(tab, { total: 2, needs: 0, questions: 0 }, 0), "needs_you");
+  // The frame's form filled again with nothing left: now the tab is ready.
+  assert.equal(await w.q.filled(tab, { total: 8, needs: 0, questions: 0 }, 5), "ready");
+  // An account form in any frame is the applicant's to send.
+  assert.equal(await w.q.filled(tab, { total: 3, needs: 0, questions: 0, account: true }, 9), "needs_you");
+});
+
+test("a new page in the tab starts the frames' reports afresh", async () => {
+  const w = world({ queued: 1, status: "complete" });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 8, needs: 2, questions: 0 }, 5), "needs_you");
+  // The next step of the form, on the same site: the old frame's gaps are gone with its page.
+  w.tabs.get(tab).url = "https://boards.example.test/jobs/1/step-2";
+  await w.q.loaded(tab);
+  assert.equal(await w.q.filled(tab, { total: 6, needs: 0, questions: 0 }, 0), "ready");
+});
+
+test("a queue tab fills the form's site, a hiring system and the page it lands on, and nowhere else", async () => {
+  const injected = [];
+  const w = world({ queued: 1, inject: async (id) => injected.push(w.tabs.get(id).url) });
+  w.deps.hiringHost = (host) => host === "myworkdayjobs.com" || host.endsWith(".myworkdayjobs.com");
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const visit = async (url) => {
+    w.tabs.get(tab).url = url;
+    await w.q.loaded(tab);
+  };
+  // The posting's address sent the tab to the company's careers page first.
+  await visit("https://careers.acme.test/jobs/1");
+  await visit("https://jobs.acme.test/apply/1"); // Another page of the same company.
+  await visit("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/1/apply"); // Its hiring system.
+  await visit("https://boards.example.test/jobs/1"); // The form's own site.
+  // The applicant followed a link elsewhere: nothing of theirs fills it.
+  await visit("https://news.other.test/article");
+  await visit("https://mail.example.org/inbox");
+  assert.deepEqual(injected, [
+    "https://careers.acme.test/jobs/1",
+    "https://jobs.acme.test/apply/1",
+    "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/1/apply",
+    "https://boards.example.test/jobs/1",
+  ]);
+  // Back on the form, it fills again.
+  await visit("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/1/apply/step-2");
+  assert.equal(injected.length, 5);
+});
+
+test("signing out takes the queue's tabs and closed jobs away with the session", async () => {
+  const seen = [];
+  const cleared = [];
+  const send = worker(serverFake(seen), { chromeExtra: { action: { setBadgeText: async ({ tabId, text }) => cleared.push({ tabId, text }) } } });
+  send.store.session.queueTabs = { 41: { jobId: job(1), url: "https://boards.example.test/jobs/1", state: "needs_you" } };
+  send.store.session.queueClosed = [job(2)];
+  const r = await send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html", { tab: undefined });
+  assert.equal(r.ok, true);
+  assert.equal("queueTabs" in send.store.session, false);
+  assert.equal("queueClosed" in send.store.session, false);
+  assert.deepEqual(cleared, [{ tabId: 41, text: "" }], "the tab's Ready or Needs you mark comes off");
+});
+
+test("the worker fills a form frame that arrived after the page", async () => {
+  const send = worker(serverFake([]), { chromeExtra: { scripting: { executeScript: async (o) => {
+    if (o.func) return [{ frameId: 0, result: { url: "https://careers.acme.test/", ready: true } }, { frameId: 4, result: { url: "https://job-boards.greenhouse.io/embed/job_app?token=1", ready: false } },
+      { frameId: 5, result: { url: "https://jobs.lever.co/x", ready: true } }, { frameId: 6, result: { url: "https://ads.example.test/", ready: false } }];
+    injected.push(o.target);
+    return [];
+  } } } });
+  const injected = [];
+  assert.equal((await send({ type: "fillFrames" }, 7)).ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(injected)), [{ tabId: 7, frameIds: [4] }]);
+});
+
+test("the worker passes each frame's id with its fill report", async () => {
+  const seen = [];
+  const send = worker(serverFake(seen));
+  send.store.session.queueTabs = { 7: { jobId: job(1), url: "https://jobs.example.test/apply", state: "filling" } };
+  const frameUrl = "https://boards.greenhouse.io/acme/jobs/1";
+  const top = "https://jobs.example.test/apply";
+  await send({ type: "queueFill", counts: { total: 8, needs: 2, questions: 0 } }, 7, frameUrl, { frameId: 3, tab: { id: 7, url: top } });
+  await send({ type: "queueFill", counts: { total: 2, needs: 0, questions: 0 } }, 7, top, { frameId: 0, tab: { id: 7, url: top } });
+  assert.equal(send.store.session.queueTabs[7].state, "needs_you", "the top page's small form doesn't hide the frame's gaps");
+  assert.deepEqual(Object.keys(send.store.session.queueTabs[7].frames).sort(), ["0", "3"]);
+});
+
+test("a queue tab moved to another posting or site no longer speaks for its job", async () => {
+  const injected = [];
+  const w = world({ queued: 1, inject: async (id) => injected.push(w.tabs.get(id).url) });
+  w.queue[0].job.apply_url = "https://job-boards.greenhouse.io/acme/jobs/111";
+  w.deps.hiringHost = (host) => host.endsWith("greenhouse.io") || host === "jobs.lever.co";
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const visit = async (url) => {
+    w.tabs.get(tab).url = url;
+    await w.q.loaded(tab);
+  };
+  const form = "https://job-boards.greenhouse.io/acme/jobs/111";
+  const other = "https://job-boards.greenhouse.io/acme/jobs/222";
+  const elsewhere = "https://careers.other.test/apply";
+  await visit(form);
+  await visit(other);
+  assert.deepEqual(injected, [form]);
+  assert.equal(await w.q.openJob(tab, form), job(1));
+  assert.equal(await w.q.openJob(tab, `${form}/confirmation`), job(1));
+  assert.equal(await w.q.openJob(tab, "https://boards.greenhouse.io/embed/job_app?for=acme&token=111"), job(1));
+  assert.equal(await w.q.openJob(tab, other), null);
+  assert.equal(await w.q.openJob(tab, elsewhere), null);
+  assert.equal(await w.q.openJob(tab, ""), job(1));
+  assert.equal(await w.q.isQueueTab(tab, other), false);
+  assert.equal(await w.q.filled(tab, { total: 5, needs: 0, questions: 0 }, 0, other), null);
+  assert.equal(await w.q.filled(tab, { total: 5, needs: 0, questions: 0 }, 0, form), "ready");
+  await visit("https://jobs.lever.co/acme/00000000-0000-4000-8000-0000000000aa/apply");
+  assert.equal(await w.q.openJob(tab, "https://jobs.lever.co/acme/00000000-0000-4000-8000-0000000000aa/thanks"), job(1));
+  assert.equal(await w.q.openJob(tab, "https://jobs.lever.co/acme/00000000-0000-4000-8000-0000000000bb/apply"), null);
+});
+
+test("a submit on another posting in a queue tab never marks the queued job as submitted", async () => {
+  const queued = { jobId: job(1), url: "https://job-boards.greenhouse.io/acme/jobs/111", state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
+  const submitOn = async (url) => {
+    const asked = [];
+    const answers = { "/autofill/me": { applicant_id: APPLICANT }, "/jobs/added-by-link": { job_id: job(9) } };
+    const send = worker(async (address) => {
+      const { pathname } = new URL(address);
+      asked.push(pathname);
+      return new Response(JSON.stringify(answers[pathname] || {}), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    send.store.session.queueTabs = { 5: structuredClone(queued) };
+    const tab = { tab: { id: 5, windowId: 7, url } };
+    await send({ type: "submitAttempt", job: { company: "Acme", title: "Role" } }, 5, url, tab);
+    await send({ type: "submitConfirmed", job: { company: "Acme", title: "Role" } }, 5, url, tab);
+    return asked;
+  };
+  const own = await submitOn("https://job-boards.greenhouse.io/acme/jobs/111");
+  assert.ok(own.some((p) => p.endsWith(`${job(1)}/finish`)));
+  const other = await submitOn("https://job-boards.greenhouse.io/acme/jobs/222");
+  assert.equal(other.some((p) => p.includes(job(1))), false);
+  assert.ok(other.includes(`/jobs/${job(9)}/applied`));
 });

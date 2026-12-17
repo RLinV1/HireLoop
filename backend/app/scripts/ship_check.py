@@ -128,7 +128,7 @@ def stub(folder: Path, chat: int) -> Iterator[tools.MCPServer]:
         app = apps[named[job_id]]
         return SimpleNamespace(job=SimpleNamespace(id=job_id, company=app["company"], title=app["title"]))
 
-    async def posting_text(db, job_id):
+    async def posting_text(db, job_id, applicant_id):
         app = apps[named[job_id]]
         return app["company"], app["title"], app["posting"]
 

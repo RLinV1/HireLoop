@@ -270,7 +270,8 @@ apply stays in.
 | `GET /jobs/{id}/match` | Signed-in: its match score and reasons |
 | `POST /jobs/{id}/applied`, `POST` / `DELETE /jobs/{id}/saved` | Applicants only: mark applied, save, unsave |
 
-Every posting carries `auto_apply`, true when its `apply_url` is on a hiring system
+Every posting carries `auto_apply`, true when its `apply_url`, or the `form_url` its
+own job list names (iCIMS behind a company's careers site), is on a hiring system
 the extension can fill (worked out from the URL, never stored: every hiring system the fill engine fills,
 `SYSTEM_HOSTS` in `backend/app/auto_apply/hosts.py`).
 
