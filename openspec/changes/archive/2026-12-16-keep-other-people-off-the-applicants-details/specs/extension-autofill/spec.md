@@ -19,6 +19,10 @@ The extension SHALL leave the name, email, phone, employer and title boxes of a 
 - **WHEN** a phone box follows a box for an emergency contact's name and the applicant's own phone was already asked
 - **THEN** that phone box is left blank
 
+#### Scenario: References on a step of their own
+- **WHEN** a step has no heading and only blocks of name, email, phone and Relationship
+- **THEN** every box is left for the applicant, the first block's too
+
 ### Requirement: A repeated job or school question is filled once
 
 When a form repeats the same job or school question, the extension SHALL fill only the first with the saved job or school, and SHALL leave the later ones for the applicant.
