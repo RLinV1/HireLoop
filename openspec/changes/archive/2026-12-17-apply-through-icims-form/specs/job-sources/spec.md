@@ -25,9 +25,14 @@ When a posting's `apply_url` is not on a hiring system the extension fills but i
 
 ### Requirement: A page on that form is matched to its posting
 
-The resume and ATS score lookup for a page SHALL match a page on a posting's `form_url`, with or without its `/login` step, to that posting.
+The resume and ATS score lookup, saving or tracking a job by its link, and linking a cover letter SHALL match a page on a posting's `form_url`, with or without its `/login` step, to that posting.
 
 #### Scenario: The applicant opens the form
 
 - **WHEN** the applicant opens the iCIMS form of a listed posting
 - **THEN** the lookup finds that posting for its resume and ATS score
+
+#### Scenario: The applicant tracks the job from the form
+
+- **WHEN** the applicant saves or tracks the job while on that form
+- **THEN** the listed posting is saved, and no second posting is added
