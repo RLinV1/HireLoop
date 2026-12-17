@@ -488,8 +488,7 @@ Routes (`backend/app/routers/site_accounts.py`):
   2 (2026-12-17); later steps, and the pick of LinkedIn and Mobile by HireLoop
   itself, are not checked live yet. A date the helper can't place is left too. A box labelled
   "Today's date", "Date signed" or "Signature date" gets today's date,
-  marked to check. Skills are searched one by one (at most 15) and only an exact match
-  is picked. Workday hides its required star from screen readers; the
+  marked to check. Skills are searched one by one (at most 15), each waiting up to about 6 seconds for its own results; only the same name, or the same name with a bracketed note such as "Python (Programming Language)", is picked. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
 - Dates split into month, day and year boxes outside Workday are left for

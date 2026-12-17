@@ -189,22 +189,64 @@
     return null;
   }
 
+  const skillName = (s) => String(s).toLowerCase().replace(/\s+/g, " ").trim();
+  const sameSkill = (option, skill) => option === skill || (option.startsWith(`${skill} (`) && option.endsWith(")") && !/[()]/.test(option.slice(skill.length + 2, -1)));
+  const hasSkill = (input, skill) => pills(input).some((p) => sameSkill(skillName(pillText(p)), skillName(skill)));
+
+  /** Searches one skill and picks the option that is that skill, with or without a bracketed note. Answers whether it is on the page now. */
+  async function addSkill(input, skill, ctx) {
+    const doc = input.ownerDocument;
+    const want = skillName(skill);
+    const noItems = () => Array.from(doc.querySelectorAll("[data-automation-id='promptNoItems']")).filter(fill.shown);
+    const staleOptions = new Set(promptOptions(input));
+    const staleNone = new Set(noItems());
+    const rows = (fresh) => promptOptions(input)
+      .filter((o) => o.getAttribute("data-automation-id") !== "promptNoItems" && !(fresh && staleOptions.has(o)))
+      .map((o) => ({ o, name: skillName(promptOptionText(o)) }));
+    const best = (fresh) => { const r = rows(fresh); return r.find((x) => x.name === want) || r.find((x) => sameSkill(x.name, want)); };
+    if (input.value) fill.typeInto(input, "");
+    closePrompt(input);
+    fill.pointerClick(input);
+    input.focus && input.focus();
+    fill.typeInto(input, skill);
+    if (!searchEnter(input)) return false;
+    let others = 0;
+    const answered = () => noItems().some((n) => !staleNone.has(n)) || (rows(true).length && ++others > 5);
+    const hit = await until(ctx, () => best(true) || (answered() ? "none" : null), 6000, 100);
+    const row = hit === "none" ? null : hit || best(false);
+    if (!row) return false;
+    const mark = row.o.getAttribute("aria-label") || "";
+    if (/checked$/i.test(mark) && !/not checked$/i.test(mark)) return true;
+    fill.pointerClick(row.o.querySelector("[data-automation-id='promptOption']") || row.o);
+    await until(ctx, () => hasSkill(input, skill), 2000);
+    return hasSkill(input, skill);
+  }
+
+  async function fillSkills(input, d, key, values, ctx) {
+    const before = pills(input).map(pillText);
+    for (const v of values.slice(0, MAX_SKILLS)) {
+      if (hasSkill(input, v)) continue;
+      await addSkill(input, v, ctx).catch(() => false);
+    }
+    if (input.value) fill.typeInto(input, "");
+    closePrompt(input);
+    const now = pills(input).map(pillText);
+    const missed = values.filter((v) => !hasSkill(input, v));
+    const reason = missed.length ? `Not added: ${missed.join(", ")}; add them yourself` : undefined;
+    if (!now.some((n) => !before.includes(n))) return missed.length ? { d, key, status: "needs", soft: true, reason } : { d, key, status: "kept", value: now.join("; ") };
+    return { d, key, status: "filled", value: now.join("; "), reason };
+  }
+
   async function fillPrompt(input, label, key, value, facts, ctx) {
     const d = desc(input, "prompt", label);
+    if (key === "skills") {
+      const saved = (Array.isArray(value) ? value : [value]).filter((v) => v != null && v !== "");
+      if (saved.length) return fillSkills(input, d, key, saved, ctx);
+    }
     if (pills(input).length) return { d, key, status: "kept", value: pills(input).map(pillText).join("; ") };
     const values = Array.isArray(value) ? value : [value];
     if (!values.length || values[0] == null || values[0] === "") {
       return { d, key, status: d.required ? "needs" : "unmatched", reason: d.required ? "Required, and not in your saved data" : undefined };
-    }
-    if (key === "skills") {
-      const got = [];
-      for (const v of values.slice(0, MAX_SKILLS)) {
-        const picked = await pickInPrompt(input, "skills", v, facts, ctx);
-        if (picked) got.push(picked);
-      }
-      return got.length
-        ? { d, key, status: "filled", value: got.join("; "), reason: got.length < values.length ? `Workday had ${got.length} of your ${values.length} skills; add others yourself` : undefined }
-        : { d, key, status: "needs", soft: true, reason: "None of your saved skills is on Workday's list; pick them yourself" };
     }
     let picked = null;
     const names = options.workdayMajors(key, values[0]);
