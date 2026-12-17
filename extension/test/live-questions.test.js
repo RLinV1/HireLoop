@@ -433,3 +433,16 @@ test("near misses from a larger live sample", () => {
     ["Do you have a bachelor's degree?", null],
   ]);
 });
+
+test("needing authorization later and being authorized for good are not today's authorization", () => {
+  const yesNo = { kind: "buttons", options: ["Yes", "No"] };
+  table([
+    ["Will you in the future require authorization to legally work in the United States?", "No", yesNo],
+    ["Are you permanently authorized to work for any employer in the United States?", "Yes", yesNo],
+    ["Are you legally authorized to work in the United States?", "Yes", yesNo],
+    ["Will you in the future require authorization to legally work in the United States?", "Yes", { ...yesNo, facts: needsVisa }],
+    ["Are you permanently authorized to work for any employer in the United States?", "No", { ...yesNo, facts: needsVisa }],
+    ["Do you have any additional notes about your visa sponsorship?", null, { kind: "text", facts: needsVisa }],
+    ["Our roles require authorization to work in the United States. Are you authorized to work in the United States?", "Yes", yesNo],
+  ]);
+});
