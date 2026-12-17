@@ -310,7 +310,7 @@
     const el = d.el;
     const facts = ctx.facts || {};
     const searchable = d.kind === "combobox" && el.tagName === "INPUT";
-    const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && !/^graduation/.test(key) && typeof value === "string" ? value : "";
+    const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && !/^graduation|_(year|month)$/.test(key) && typeof value === "string" ? value : "";
     const close = () => fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
     const pick = async (found) => {
       const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts);
@@ -442,6 +442,8 @@
       : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
   }
 
+  const US_WORK_KEYS = new Set(["work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "work_authorization_status"]);
+
   /** Fills one field. Answers what happened, for the review panel. */
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
@@ -472,7 +474,15 @@
     }
     if (d.filled) return { status: "kept" };
 
+    if (ctx.abroad && US_WORK_KEYS.has(key) && !/\bunited states\b|\bu\.?s\.?a?\b/i.test(d.label)) {
+      return { status: "needs", reason: "Your saved answer is about the United States; this job looks to be elsewhere" };
+    }
     const value = options.factFor(key, facts);
+    if (value == null && key === "preferred_name" && d.required && TEXT_KINDS.has(d.kind) && facts.first_name) {
+      const name = /\bfull\b/i.test(d.label) ? [facts.first_name, facts.last_name].filter(Boolean).join(" ") : facts.first_name;
+      setText(d.el, name);
+      return { status: "review", value: name, reason: "Your own name: change it if you go by another" };
+    }
     if (value == null || value === "" || (Array.isArray(value) && !value.length)) {
       return { status: "needs", soft: true, reason: "Not in your saved data" };
     }

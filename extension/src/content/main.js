@@ -380,7 +380,7 @@
     const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile })),
     ];
     if (workday && isTop) followWorkday();
 

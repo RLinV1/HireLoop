@@ -216,7 +216,7 @@ test("a graduation date that mentions the degree asks for the date, not the degr
   // Before the fix this matched "degree" and got "B.S." typed into a date picker.
   assert.equal(match(d("Graduation Date or Anticipated Graduation Date For most recent or in progress degree.")).key, "graduation");
   assert.equal(match(d("Expected completion date of your degree")).key, "graduation");
-  assert.equal(match(d("Highest degree earned", { kind: "select" })).key, "degree");
+  assert.equal(match(d("Highest degree earned", { kind: "select" })).key, "degree_completed");
 });
 
 test("a hiring system's own 'Autofill from resume' upload is left alone (Ashby)", () => {
@@ -278,7 +278,7 @@ test("common questions seen on live postings map to saved answers (Greenhouse, L
   assert.equal(match(d("How did you hear about this job?", "text")).key, "how_heard");
   assert.equal(match(d("Are you currently located in the US?", "combobox")).key, "located_in_us");
   assert.equal(match(d("Do you currently reside in the United States?", "radio")).key, "located_in_us");
-  assert.equal(match(d("Are you currently based in or willing to relocate to the Bay Area for this position?", "combobox")).key, "willing_to_relocate");
+  assert.equal(match(d("Are you currently based in or willing to relocate to the Bay Area for this position?", "combobox")).key, "near_or_relocate");
   assert.equal(match(d("Which university are you currently attending or did you last attend? Please select \"Other\" if your university is not listed.")).key, "school");
 });
 

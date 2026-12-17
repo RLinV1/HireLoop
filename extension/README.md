@@ -111,6 +111,14 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
+     A question that only looks like a saved answer is left to you, not guessed:
+     work authorization or sponsorship for another country (or on a job that
+     looks to be outside the United States, unless the question names it), a
+     GPA, school, degree or location box that asks something else, and a
+     box that asks two questions at once. "Without sponsorship" wording is
+     answered by its meaning, a finished degree and a degree under way are
+     different answers, and a required preferred name gets your first name,
+     marked to check. Search boxes are never touched.
    - **Written questions**: a plain list of the form's written questions.
      Click one to scroll to its field. The panel drafts nothing and inserts
      nothing. The answer comes from the button on the page (below).
@@ -600,6 +608,23 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   `SHOT` the screenshot path. On Windows, where Node resolves `localhost` to
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
+
+- `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
+  postings through Auto Apply in test Chrome against a running local stack,
+  with a fresh test applicant. `jobs.json` is a list of
+  `{"id": "<job id on the stack>", "system": "<name for the files>"}`.
+  It queues five at a time, waits up to 150 seconds for each group, and
+  writes `<n>-<system>.json` (the tab's state, the fields filled, the
+  required ones left blank, and filled ones the page lost), a
+  `<n>-<system>.jpg` screenshot, `summary.json`, and `blocked.txt`. Like
+  `live.mjs`, it blocks every request to a job site that is not a GET, HEAD,
+  OPTIONS or a read-only GraphQL `query`, so nothing is submitted or
+  uploaded. Environment: `CHROME_PATH` (Chromium or Chrome for Testing),
+  `HIRELOOP_API` (the API, default `http://127.0.0.1:8000`), `PERSONA`
+  (`citizen`, `student` or `canadian`: which saved work answers the
+  applicant has; default `citizen`) and `MAILPIT` (the stack's mail catcher,
+  for a stack that wants the signup confirmed: the script opens the
+  confirmation link it finds there).
 
 - `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
   video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
