@@ -502,6 +502,11 @@
     if (key === "question") {
       return d.filled ? { status: "kept" } : { status: "question", reason: "Written question: draft an answer and review it" };
     }
+    if (key === null && d.kind === "file" && m.via !== "site-autofill") {
+      if (d.filled) return { status: "kept" };
+      const asked = (d.near || d.label || "").trim();
+      return { status: "needs", reason: `Not your resume: attach this document yourself (${asked ? asked.slice(0, 120) : "upload"})` };
+    }
     if (key === null) {
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }

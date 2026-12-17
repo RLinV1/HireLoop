@@ -136,6 +136,12 @@
     return parts.join(" ");
   }
 
+  function nearText(el) {
+    let box = el;
+    for (let i = 0; i < 4 && box.parentElement && !box.parentElement.querySelector("input:not([type='file']):not([type='hidden']), select, textarea, input[type='file'] ~ input[type='file']") && box.parentElement.querySelectorAll("input[type='file']").length < 2; i++) box = box.parentElement;
+    return cleanLabel((box.textContent || "").replace(/\s+/g, " ")).slice(0, 300);
+  }
+
   function labelFor(el) {
     const fromIds = byIds(el, "aria-labelledby");
     if (fromIds) return fromIds;
@@ -412,6 +418,7 @@
           d.filled = Boolean(el.files && el.files.length);
           d.accept = el.getAttribute("accept") || "";
           d.siteAutofill = siteAutofill(el);
+          d.near = nearText(el);
           out.push(d);
           continue;
         }

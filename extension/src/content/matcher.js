@@ -337,9 +337,12 @@
       if (d.siteAutofill || /\bauto-?fill\b/.test(h.primary)) return { key: null, via: "site-autofill" };
       const rule = firstRule(h.primary, d, h.all) || firstRule(h.secondary, d, h.all);
       if (rule) return { key: rule.key, via: "label" };
-      // A lone file input on a form, labelled "Attach" or not at all, is
-      // usually the resume; anything naming another document is not.
-      if (!/\b(transcript|portfolio|photo|picture|image|avatar|writing sample|other|additional|supporting)\b/.test(h.all)) {
+      // An upload says it wants the resume in its label, its question or the
+      // heading above it ("Select files" under a transcript question does
+      // not); any other document is the applicant's to attach.
+      const context = norm([d.near, d.section].filter(Boolean).join(" "));
+      const bare = !norm(String(d.near || "").replace(/\b(attach|upload|select|choose|browse|files?|drop|here|or|a|your|documents?)\b/gi, " ")).trim() && !/\b(transcript|portfolio|photo|picture|image|avatar|writing sample|other|additional|supporting)\b/.test(h.all);
+      if (bare || (/\b(resume|résumé|cv|curriculum vitae)\b/.test(context) && !/\b(cover|transcript|portfolio|photo|picture|image|avatar|writing sample|other|additional|supporting)\b/.test(context))) {
         return { key: "resume", via: "guess" };
       }
       return { key: null, via: "none" };
