@@ -178,7 +178,10 @@ async function storeSession(s) {
   if (s.email) await local.set({ email: s.email });
 }
 
+let sessionsEnded = 0;
+
 async function clearSession() {
+  sessionsEnded += 1;
   // Auto Apply's queue tabs were the signed-out person's: their marks come
   // off, and the next person's queue starts empty.
   const { queueTabs = {} } = await session.get("queueTabs");
@@ -268,7 +271,9 @@ async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
   const key = q.toString();
   const cached = await session.get(["bundle", "bundleAt", "bundleKey"]);
   if (!fresh && cached.bundle && cached.bundleKey === key && Date.now() - cached.bundleAt < BUNDLE_TTL_MS) return cached.bundle;
+  const asked = sessionsEnded;
   const data = await api(key ? `/autofill/me?${key}` : "/autofill/me");
+  if (asked !== sessionsEnded) throw new ApiError("Sign in from the HireLoop side panel first.", 401);
   await session.set({ bundle: data, bundleAt: Date.now(), bundleKey: key });
   return data;
 }

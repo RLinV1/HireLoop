@@ -108,7 +108,7 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
     const { apiUrl: savedApiUrl } = await chrome.storage.local.get("apiUrl");
     fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined, savedApiUrl });
     const { pathname } = new URL(url);
-    const body = pathname in answers ? answers[pathname] : {};
+    const body = pathname in answers ? await answers[pathname] : {};
     const status = statuses[pathname] || 200;
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   }
@@ -424,4 +424,20 @@ test("one submit confirmed twice at once is tracked once", async () => {
   ]);
   assert.deepEqual(answers.map((a) => a.data).sort(), [false, true]);
   assert.equal(w.fetches.filter((f) => f.url.endsWith("/jobs/added-by-link")).length, 1);
+});
+
+test("data still on its way when the applicant signs out is never kept", async () => {
+  let answerMe;
+  const me = new Promise((resolve) => (answerMe = resolve));
+  const w = worker({ answers: { "/autofill/me": me }, timers: false });
+  const asked = send(w, { type: "bundle" }, page("https://boards.greenhouse.io/acme/jobs/1"));
+  while (!w.fetches.some((f) => f.url.includes("/autofill/me"))) await new Promise((r) => setImmediate(r));
+  await send(w, { type: "signOut" }, POPUP);
+  answerMe({ applicant_id: "00000000-0000-4000-8000-000000000001", profile: { full_name: "Old Applicant" } });
+  const late = await asked;
+  assert.equal(late.ok, false);
+  assert.equal(JSON.stringify(late).includes("Old Applicant"), false);
+  assert.equal((await w.chrome.storage.session.get("bundle")).bundle, undefined);
+  const after = await send(w, { type: "bundle" }, page("https://boards.greenhouse.io/acme/jobs/1", 8));
+  assert.equal(after.ok, false);
 });

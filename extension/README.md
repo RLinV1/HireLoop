@@ -337,7 +337,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   signed straight back out. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
   removes every host permission the extension holds: your server's, your
-  web app's and Auto Apply's `https://*/*`. `test/security.test.js` and
+  web app's and Auto Apply's `https://*/*`. A request for your data that
+  was still on its way when you signed out is refused when it answers: it
+  is never cached or handed to a page, so the next person on a shared
+  browser profile never gets your profile. `test/security.test.js` and
   `test/no-remote.test.js` check this.
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
