@@ -55,16 +55,78 @@ export const ENTRIES = [
 
 export const SKILLS = ["Python", "PostgreSQL", "TypeScript", "Docker"];
 
-/** A one-page PDF whose text a PDF reader can extract. */
-export function resumePdf(lines) {
+const TIMES = {
+  r: [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541],
+  b: [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520],
+};
+const PAGE = { w: 612, h: 792, margin: 40 };
+
+function textWidth(font, size, text) {
+  let w = 0;
+  for (const ch of text) w += TIMES[font][ch.charCodeAt(0) - 32] ?? 500;
+  return (w * size) / 1000;
+}
+
+/**
+ * A one-page resume PDF, made with no browser and no library so every run
+ * gives the same bytes. Rows are { name }, { contact }, { head }, { segs, right },
+ * { bullet } and { gap }; text is real, selectable and in reading order.
+ */
+export function resumePdf(rows) {
   const esc = (s) => s.replace(/[\\()]/g, (c) => `\\${c}`);
-  const stream = ["BT", "/F1 12 Tf", "14 TL", "72 720 Td", ...lines.map((l) => `(${esc(l)}) Tj T*`), "ET"].join("\n");
+  const left = PAGE.margin;
+  const right = PAGE.w - PAGE.margin;
+  const ops = [];
+  let y = PAGE.h - PAGE.margin;
+  const put = (x, font, size, text) => ops.push(`BT /${font === "b" ? "F2" : "F1"} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${esc(text)}) Tj ET`);
+  const fit = (font, size, text, room) => {
+    if (textWidth(font, size, text) > room) throw new Error(`Resume line too long: ${text}`);
+  };
+  for (const row of rows) {
+    if (row.gap) y -= row.gap;
+    else if (row.name) {
+      y -= 20;
+      put((PAGE.w - textWidth("b", 20, row.name)) / 2, "b", 20, row.name);
+      y -= 6;
+    } else if (row.contact) {
+      y -= 9;
+      fit("r", 8.5, row.contact, right - left);
+      put((PAGE.w - textWidth("r", 8.5, row.contact)) / 2, "r", 8.5, row.contact);
+      y -= 3;
+    } else if (row.head) {
+      y -= 21;
+      put(left, "b", 11.5, row.head);
+      y -= 4;
+      ops.push(`0.6 w ${left} ${y.toFixed(2)} m ${right} ${y.toFixed(2)} l S`);
+      y -= 3;
+    } else if (row.bullet) {
+      y -= 12.5;
+      fit("r", 10, row.bullet, right - left - 28);
+      put(left + 10, "r", 10, "-");
+      put(left + 18, "r", 10, row.bullet);
+    } else {
+      y -= 13.5;
+      let x = left;
+      for (const [font, text] of row.segs) {
+        put(x, font, 10, text);
+        x += textWidth(font, 10, text);
+      }
+      if (row.right) {
+        const room = right - textWidth("r", 10, row.right) - x;
+        if (room < 6) throw new Error(`Resume row too long: ${row.segs.map((s) => s[1]).join("")}`);
+        put(right - textWidth("r", 10, row.right), "r", 10, row.right);
+      }
+    }
+  }
+  if (y < PAGE.margin) throw new Error("Resume is longer than one page");
+  const stream = ops.join("\n");
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>",
   ];
   let out = "%PDF-1.4\n";
   const offsets = [];
@@ -156,19 +218,39 @@ export async function seedApplicant(api, person = PERSON) {
   // the contact details the fill takes from it are right, and enough
   // experience that a job's ATS score isn't near zero on camera (live Ashby
   // take, 2026-12-12: the phone came out as the email's digits, the score 10).
+  const B = (t) => ["b", t];
+  const R = (t) => ["r", t];
   const pdf = resumePdf([
-    `${person.first} ${person.middle} ${person.last}`,
-    `${person.location} | ${person.phone} | ${person.email} | ${person.linkedin.replace("https://", "")}`,
-    "EXPERIENCE",
-    "Software Engineering Intern, Globex Corporation, May 2026 to present",
-    "Built REST APIs in Python and FastAPI over PostgreSQL, serving 2 million requests a day.",
-    "Wrote React and TypeScript features for the customer dashboard, with unit and end-to-end tests.",
-    "Moved CI to Docker and GitHub Actions; cut build time by 40 percent.",
-    "Teaching Assistant, Data Structures, Stony Brook University, 2025 to 2026",
-    "EDUCATION",
-    "B.S. Computer Science, Stony Brook University, expected May 2027, GPA 3.8",
-    "SKILLS",
-    "Python, Java, TypeScript, JavaScript, React, Node.js, SQL, PostgreSQL, Docker, AWS, Git, Linux, REST APIs",
+    { name: `${person.first} ${person.middle} ${person.last}` },
+    { contact: [person.location, person.phone, person.email, person.linkedin, person.github, person.portfolio].map((v) => v.replace("https://", "")).join(" | ") },
+    { head: "Education" },
+    { segs: [B("Stony Brook University"), R(" | Stony Brook, NY")] },
+    { segs: [R("B.S. in Computer Science | GPA: 3.7")], right: "Expected May 2027" },
+    { segs: [R("Courses: Algorithms, Data Structures, Databases, Operating Systems, Computer Networks, Machine Learning")] },
+    { head: "Technical Skills" },
+    { segs: [B("Languages: "), R("Python, TypeScript, JavaScript, Java, SQL, Bash")] },
+    { segs: [B("Frameworks: "), R("FastAPI, React, Node.js, Express")] },
+    { segs: [B("Databases: "), R("PostgreSQL, Redis, SQLite")] },
+    { segs: [B("Cloud & DevOps: "), R("Docker, AWS, Git, GitHub Actions, Linux")] },
+    { head: "Work Experience" },
+    { segs: [B("Globex Corporation - Software Engineering Intern"), R(" | New York, NY")], right: "Jun 2026 - Present" },
+    { bullet: "Built a Python billing service that handles 2 million invoices a month." },
+    { bullet: "Cut p95 API latency from 900 ms to 250 ms with Postgres indexes." },
+    { bullet: "Moved CI to Docker and GitHub Actions, which cut build time by 40 percent." },
+    { gap: 5 },
+    { segs: [B("Stony Brook University - Teaching Assistant"), R(" | Stony Brook, NY")], right: "Jan 2025 - May 2026" },
+    { bullet: "Ran weekly labs on data structures for 40 students." },
+    { bullet: "Graded assignments and held weekly office hours for the course." },
+    { head: "Projects" },
+    { segs: [B("Trail Notes"), R(" | Python, FastAPI, PostgreSQL, React, TypeScript, Docker")] },
+    { bullet: "Built a hiking journal app with photo uploads and offline-friendly search for about 200 users." },
+    { bullet: "Added a Postgres full-text search index that returns results in under 100 ms." },
+    { gap: 5 },
+    { segs: [B("Campus Rides"), R(" | TypeScript, Node.js, Redis, Docker")] },
+    { bullet: "Matched student drivers and riders in real time with Redis queues and WebSockets." },
+    { bullet: "Shipped tested containers with GitHub Actions for every pull request." },
+    { head: "Certifications & Training" },
+    { bullet: "AWS Cloud Practitioner | March 2026" },
   ]);
   const form = new FormData();
   form.append("file", new Blob([pdf], { type: "application/pdf" }), "Jordan_Rivera_Resume.pdf");
