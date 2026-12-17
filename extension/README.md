@@ -224,15 +224,18 @@ rows on **Up Next**, press **Auto Apply**, and the extension opens the queued ap
 holds its form: Lever `/apply`, Ashby `/application`, Rippling `/apply`,
 Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`, Workday
 `/apply/applyManually` (a locale or query in the address stays; an address
-already inside the application is left alone); any other
+already inside the application is left alone), TikTok
+`/resume/<id>/apply` (it asks you to sign in to TikTok; the extension
+never does); any other
 address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
-  press Submit yourself. A page where nothing was filled, or only an email
-  box, is never Ready.
+  press Submit yourself. A page where nothing was filled, where only its
+  own pickers (language, country, location, city, state) were, or only an
+  email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
   question, or a job-site account form is left for you. Your server emails
   you once if you connected Gmail (`../docs/gmail-notifications.md`). A tab
