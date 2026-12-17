@@ -153,11 +153,26 @@
       }
     }
     const aria = cleanLabel(el.getAttribute("aria-label") || "");
-    if (aria && UNNAMED.test(aria)) return precedingText(el, 10) || aria;
+    if (aria && UNNAMED.test(aria)) return ownLegend([el]) || precedingText(el, 10) || aria;
+    if (aria && saysValue(el, aria)) return ownLegend([el]) || aria;
     return aria || precedingText(el);
   }
 
-  const UNNAMED = /^(select|search|choose)( one| an option)?(\.\.\.|…)?$/i;
+  const UNNAMED = /^(select|search|choose)( one| an option)?(\.\.\.|…)?( required)?$/i;
+
+  function saysValue(el, aria) {
+    return el.tagName === "BUTTON" && / required$/i.test(aria) && aria.replace(/ required$/i, "") === textOf(el);
+  }
+
+  function ownLegend(els) {
+    for (let set = els[0].closest("fieldset"); set; set = set.parentElement && set.parentElement.closest("fieldset")) {
+      const controls = Array.from(set.querySelectorAll("input:not([type='hidden']), select, textarea, button[aria-haspopup='listbox']"));
+      if (controls.some((c) => !els.includes(c) && visible(c))) return "";
+      const legend = set.querySelector(":scope > legend");
+      if (legend) return labelText(legend);
+    }
+    return "";
+  }
 
   function dateQuestion(el, label) {
     if (!/^(month|day|year)$/i.test(label)) return "";
@@ -286,7 +301,7 @@
       const named = byIds(set, "aria-labelledby") || cleanLabel(set.getAttribute("aria-label") || "");
       if (named) return named;
     }
-    return precedingText(els[0], 1, box) || precedingText(box, 3);
+    return ownLegend(els) || precedingText(els[0], 1, box) || precedingText(box, 3);
   }
 
   /**
@@ -332,7 +347,7 @@
       inputType: el.tagName === "INPUT" ? (el.type || "text").toLowerCase() : el.tagName.toLowerCase(),
       el,
       label,
-      aria: aria !== label && !UNNAMED.test(aria) ? aria : "",
+      aria: aria !== label && !UNNAMED.test(aria) && !saysValue(el, aria) ? aria : "",
       name: el.getAttribute("name") || "",
       id: el.id || "",
       placeholder: el.getAttribute("placeholder") || "",
@@ -355,8 +370,9 @@
 
   function comboFilled(el) {
     if (el.value && el.value.trim()) return true;
-    const box = el.closest("[class*='container'], [class*='control']") || el.parentElement;
-    return Boolean(box && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue']"));
+    const boxes = [el.parentElement && el.parentElement.closest("[class*='control']"), el.closest("[class*='container']"), el.parentElement];
+    const own = (box) => !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea")).some((c) => c !== el && visible(c));
+    return boxes.some((box) => box && own(box) && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']"));
   }
 
   function drawnList(el) {
@@ -437,6 +453,7 @@
         d.maxLength = el.maxLength > 0 ? el.maxLength : null;
         out.push(d);
       } else if ((tag === "BUTTON" && el.getAttribute("aria-haspopup") === "listbox") || drawnList(el)) {
+        if (el.closest("[data-automation-id='header'], [role='banner'], nav")) continue;
         if (!visible(el) || !usable(el)) continue;
         const d = base(el, "listbox", labelFor(el));
         const shown = words(textOf(el));

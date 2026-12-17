@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
-const { fillAll } = require("../src/content/fill.js");
+const { fillAll, attach } = require("../src/content/fill.js");
 const { buildFacts } = require("../src/content/profile.js");
 const { display } = require("../src/content/text.js");
 
@@ -442,4 +442,126 @@ test("countLeft: a first step that only asks how to reach the applicant is not r
   const step = [{ status: "filled", key: "email", d: {} }, { status: "kept", key: "phone_country", d: {} }, { status: "filled", key: "phone", d: {} }];
   assert.equal(countLeft(step, null).account, true);
   assert.equal(countLeft([...step, { status: "filled", key: "first_name", d: {} }], null).account, false);
+});
+
+function uploadPage(onFile) {
+  const dom = load("generic.html");
+  const doc = dom.window.document;
+  doc.body.innerHTML = `<header data-automation-id="header"><button aria-haspopup="listbox" id="settings">Settings</button></header>
+    <div id="one"><label for="cv">Resume/CV</label><input type="file" id="cv"></div>
+    <div id="two"><label for="other">Writing sample</label><input type="file" id="other"></div>`;
+  const W = dom.window;
+  W.DataTransfer = class { constructor() { this.files = []; this.items = { add: (f) => this.files.push(f) }; } };
+  const cv = doc.getElementById("cv");
+  let held = [];
+  let uploads = 0;
+  Object.defineProperty(cv, "files", { get: () => held, set: (f) => { held = f; } });
+  cv.addEventListener("change", () => {
+    uploads++;
+    const [file] = held;
+    held = [];
+    onFile(doc, file);
+  });
+  const run = () => fillAll(scan(doc), buildFacts(sampleData()), { wait: () => new Promise((resolve) => setTimeout(resolve, 1)), getResume: async () => ({ name: "Sam_Seeker_Resume.pdf", bytes: new Uint8Array([1]) }) });
+  return { doc, run, uploads: () => uploads };
+}
+
+test("an upload box that empties itself counts as attached once the page shows the file, and never twice", async () => {
+  const { run, uploads } = uploadPage((doc, file) => {
+    setTimeout(() => doc.getElementById("one").insertAdjacentHTML("beforeend", `<p>${file.name}</p>`), 0);
+  });
+  const status = async () => (await run()).find((r) => r.key === "resume").status;
+  assert.equal(await status(), "filled");
+  assert.equal(await status(), "kept");
+  assert.equal(uploads(), 1);
+});
+
+test("switching resumes sends the new file even when both have the same name", async () => {
+  const { doc, run, uploads } = uploadPage((page, file) => page.getElementById("one").insertAdjacentHTML("beforeend", `<p>${file.name}</p>`));
+  await run();
+  const file = { name: "Sam_Seeker_Resume.pdf", bytes: new Uint8Array([2]) };
+  assert.equal(await attach(doc.getElementById("cv"), file, () => Promise.resolve(), true), "filled");
+  assert.equal(uploads(), 2);
+});
+
+test("an upload box that empties itself and shows nothing still needs the applicant", async () => {
+  const { run } = uploadPage(() => {});
+  assert.equal((await run()).find((r) => r.key === "resume").status, "needs");
+});
+
+test("a menu in the page's header is not a form field", () => {
+  const { doc } = uploadPage(() => {});
+  assert.ok(!scan(doc).some((d) => d.el.id === "settings"));
+});
+
+test("a dropdown named 'Select One Required' is asked by its legend, and so is a checkbox set inside it", () => {
+  const doc = load("workday-questions.html").window.document;
+  const fields = Object.fromEntries(scan(doc).map((d) => [d.el.id, d]));
+  assert.equal(display(fields.age.label), "Are you currently 18 years of age or older?");
+  assert.equal(fields.age.required, true);
+  assert.match(fields.rel0.label, /^If you have a relative employed by Initech/);
+  assert.equal(fields.rel0.kind, "checkboxes");
+  doc.getElementById("age").textContent = "Yes";
+  doc.getElementById("age").setAttribute("aria-label", " Yes Required");
+  const age = scan(doc).find((d) => d.el.id === "age");
+  assert.equal(display(age.label), "Are you currently 18 years of age or older?");
+  assert.equal(age.filled, true);
+});
+
+test("18 or older is Yes unless the applicant saved another answer, and stands for them to check", async () => {
+  const ask = async (saved) => {
+    const doc = load("generic.html").window.document;
+    doc.body.innerHTML = `<label for="age">Are you 18 years of age or older?*</label><select id="age"><option value="">Select</option><option>Yes</option><option>No</option></select>`;
+    const data = sampleData();
+    data.answers.age_18_or_over = saved;
+    const [r] = await fillAll(scan(doc), buildFacts(data), {});
+    return [doc.getElementById("age").value, r.status];
+  };
+  assert.deepEqual(await ask(null), ["Yes", "review"]);
+  assert.deepEqual(await ask("yes"), ["Yes", "filled"]);
+  assert.deepEqual(await ask("no"), ["No", "filled"]);
+});
+
+test("a question that only holds the number 18 gets no age answer", () => {
+  const { match } = require("../src/content/matcher.js");
+  for (const q of ["Do you have 18+ months of experience with Python?", "Have you completed 18 or more credits?", "Do you have at least 18 hours/week availability?"]) {
+    assert.notEqual(match({ kind: "select", label: q, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "", options: [] }).key, "age_18_or_over", q);
+  }
+});
+
+test("a chosen react-select value counts as filled, so Fill again leaves it", () => {
+  const doc = load("generic.html").window.document;
+  doc.body.innerHTML = `<label for="city">Location (City)</label><div class="select__container"><div class="select__control"><div class="select__value-container">
+    <div class="select__single-value">Stony Brook, New York, United States</div><div class="select__input-container"><input id="city" role="combobox" class="select__input"></div></div></div></div>`;
+  assert.equal(scan(doc).find((d) => d.el.id === "city").filled, true);
+  doc.querySelector(".select__single-value").remove();
+  assert.equal(scan(doc).find((d) => d.el.id === "city").filled, false);
+});
+
+test("a file name elsewhere on the page, or inside a longer one, is not an attached resume", async () => {
+  for (const where of ["far", "near"]) {
+    const { doc, run, uploads } = uploadPage((page, file) => page.getElementById("one").insertAdjacentHTML("beforeend", `<p>${file.name}</p>`));
+    doc.getElementById("two").remove();
+    if (where === "far") {
+      const cv = doc.getElementById("one");
+      for (let i = 0; i < 6; i++) { const wrap = doc.createElement("div"); cv.parentElement.insertBefore(wrap, cv); wrap.append(cv); if (i) wrap.append(wrap.firstChild); }
+      doc.body.insertAdjacentHTML("beforeend", "<p>Recently used: Sam_Seeker_Resume.pdf</p>");
+    } else doc.getElementById("one").insertAdjacentHTML("beforeend", "<p>old_Sam_Seeker_Resume.pdf</p>");
+    await run();
+    assert.equal(uploads(), 1, where);
+  }
+});
+
+test("an empty list beside a chosen one is still empty", () => {
+  const doc = load("generic.html").window.document;
+  doc.body.innerHTML = `<div class="form-container"><div><div class="x-control"><div class="singleValue">Austin</div><input id="a" role="combobox" aria-label="City"></div></div>
+    <div><div class="x-control"><input id="b" role="combobox" aria-label="State"></div></div></div>`;
+  const filled = Object.fromEntries(scan(doc).map((d) => [d.el.id, d.filled]));
+  assert.deepEqual(filled, { a: true, b: false });
+});
+
+test("two lists under one legend keep their own names", () => {
+  const doc = load("generic.html").window.document;
+  doc.body.innerHTML = `<fieldset><legend>Graduation date</legend><button id="m" aria-haspopup="listbox" aria-label="Month Required">Month</button><button id="y" aria-haspopup="listbox" aria-label="Year Required">Year</button></fieldset>`;
+  assert.deepEqual(scan(doc).map((d) => d.label), ["Month Required", "Year Required"]);
 });

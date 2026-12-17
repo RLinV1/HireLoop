@@ -167,7 +167,7 @@
       not: either(ELSEWHERE, PLACES_ELSEWHERE, /\b(are|do) you (currently )?(live|living|local|located|based|reside|residing)\b|\bcommut\w+ distance\b|\btravel|\bever\b|\bemployed by\b|\bas an accommodation\b|\bcurrent job\b|\bworked\b|\blocation requirement|\btransportation\b|\bhow (long|far)\b|\bcurrently\b[^?]*\bcommut/),
       kinds: ANSWER_BOX,
     },
-    { key: "age_18_or_over", any: /\b(18|eighteen)\b(?! (months?|weeks?|days?|hours?|minutes?)\b)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, not: /\b(under|younger|below|less than)\b/, kinds: CHOICE },
+    { key: "age_18_or_over", any: /\b(18|eighteen)\b(?! (months?|weeks?|days?|hours?|minutes?)\b)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, not: /\b(under|younger|below|less than|experience|credits?)\b|\b18\W*(or more |plus )?(months?|weeks?|days?|hours?)\b/, kinds: CHOICE },
     { key: "pronouns", any: /\bpronoun/, kinds: ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "text"] },
     { key: "transgender", any: /\btransgender\b|\btrans\b/, kinds: EEO },
     { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, kinds: EEO },

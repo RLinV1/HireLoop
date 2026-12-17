@@ -262,3 +262,38 @@ test("an application page counts as drawn once its own part is there, not at the
   const other = new JSDOM("<body></body>", { url: "https://example.test/apply" }).window.document;
   assert.equal(drawn(other), true);
 });
+
+test("a prompt whose options say 'not checked' and stand twice is answered with the saved one", async () => {
+  const { run, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+  const results = await run();
+  assert.deepEqual(pills("source--source"), ["LinkedIn"]);
+  const source = results.find((r) => r.d.el.id === "source--source");
+  assert.deepEqual([source.status, source.value], ["filled", "LinkedIn"]);
+});
+
+test("a phone device type is set to Mobile for the applicant to check", async () => {
+  const { run, t } = await flow();
+  const results = await run();
+  assert.equal(t("phoneNumber--phoneType"), "Mobile");
+  assert.equal(results.find((r) => r.key === "phone_type").status, "review");
+});
+
+test("a date is left only once every part of it is typed and kept", async () => {
+  const { W, run, next } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+  await run();
+  W.values.candidateIsPreviousWorker = "No";
+  await next(1);
+  await run();
+  assert.deepEqual(Array.from(W.invalidDates), []);
+});
+
+test("Computer Science becomes Computer and Information Science on a list without it", async () => {
+  const { doc, W, run, next, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+  W.majors.splice(W.majors.indexOf("Computer Science"), 1, "Applied Computer Science", "Computer and Information Science", "Computer Engineering");
+  await run();
+  W.values.candidateIsPreviousWorker = "No";
+  await next(1);
+  await run();
+  const [school] = workday.panelsOf(doc, "education");
+  assert.deepEqual(pills(`${school.prefix}fieldOfStudy`), ["Computer and Information Science"]);
+});

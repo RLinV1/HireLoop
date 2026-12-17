@@ -147,11 +147,19 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    security check, which HireLoop does not work around: you pass it.
    On My Experience it adds one Work Experience panel per job and one
    Education panel per school from your experience bank (with Workday's own
-   **Add** button, which only adds an empty panel), types the dates into the
-   month and year boxes, searches Workday's school, field of study and skills
-   lists, and adds your GitHub or website under Websites. If Workday already
-   read your resume into those panels, it leaves them as they are. On other
-   multi-step forms, press **Fill again** after each step.
+   **Add** button, which only adds an empty panel), types each date's parts
+   into the month and year boxes and leaves only the last one (Workday checks
+   a date when a box loses focus), searches Workday's school, field of study
+   and skills lists, and adds your GitHub or website under Websites. If
+   Workday already read your resume into those panels, it leaves them as they
+   are. A major is tried by its exact name first, then Workday's own name for
+   it ("Computer and Information Sciences"). Workday's list options, which it
+   words "LinkedIn not checked" and sometimes lists twice, are matched by their
+   own text. Its question lists all say "Select One Required", so the question
+   above names them. Phone Device Type gets Mobile when a phone is saved, to
+   check. Your resume counts as attached once the page shows its name (up to
+   about 5 seconds), and a file the page already shows is not uploaded again.
+   On other multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
 6. **Auto-track.** Turned on by **Track my applications and save my answers**
    in the side panel's Settings (on by default). Off means none of what
@@ -458,8 +466,15 @@ Routes (`backend/app/routers/site_accounts.py`):
   computer to check a real one (below). On Workday, "How did you hear about
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
-  "Phone Device Type", "previously worked here" and the terms box are
-  left for you. A date the helper can't place is left too. A box labelled
+  "previously worked here" and the terms box are left for you, and so are
+  felony, relatives, earlier employment, confidentiality and salary range
+  questions. "18 or older" is Yes when you saved no answer, to check.
+  Sponsorship asked as "I do not need any sponsorship" is answered from your
+  saved answer, or left blank when your saved facts do not settle it. A menu
+  in the page's header is not a field. The first real Workday application was
+  filled through My Information, My Experience and Application Questions 1 of
+  2 (2026-12-17); later steps, and the pick of LinkedIn and Mobile by HireLoop
+  itself, are not checked live yet. A date the helper can't place is left too. A box labelled
   "Today's date", "Date signed" or "Signature date" gets today's date,
   marked to check. Skills are searched one by one (at most 15) and only an exact match
   is picked. Workday hides its required star from screen readers; the

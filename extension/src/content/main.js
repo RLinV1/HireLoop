@@ -119,7 +119,7 @@
     if (!file || file.error) return `Couldn't get that resume's file${file && file.error ? ` (${file.error})` : ""}; attach it yourself.`;
     let done = 0;
     for (const r of fields) {
-      if (ns.fill.setFile(r.d.el, file)) {
+      if (await ns.fill.attach(r.d.el, file, ns.fill.wait, true)) {
         done++;
         Object.assign(r, { status: "filled", value: file.name, reason: undefined });
         ns.fill.mark(r.d, "filled");
