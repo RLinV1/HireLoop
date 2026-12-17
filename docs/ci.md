@@ -25,6 +25,7 @@ each one yourself.
 | OpenSpec (`openspec.yml`) | every pull request and push to `main` | `openspec validate --all --strict` |
 | Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release-notes tidy-up's tests (`docs/releases.md`) |
 | Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
+| Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |

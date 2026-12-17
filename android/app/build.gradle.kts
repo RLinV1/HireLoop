@@ -14,6 +14,13 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
+        // The emulator tests (android/CLAUDE.md, "Emulator tests"). They read the
+        // test server's address and throwaway accounts from runner arguments.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    testOptions {
+        animationsDisabled = true
     }
 
     buildTypes {
@@ -59,5 +66,14 @@ dependencies {
     // The HireLoop tab's in-app view: saving files the website makes, on its own origin only.
     implementation("androidx.webkit:webkit:1.13.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    // The emulator tests: Compose's test rule, and Espresso Web for the HireLoop tab's page.
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.test.espresso:espresso-web:3.6.1")
     implementation("androidx.compose.ui:ui-tooling-preview")
 }

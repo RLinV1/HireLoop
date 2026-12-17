@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -182,6 +183,8 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
         Box(
             Modifier
                 .fillMaxSize()
+                // The emulator tests drag this card (android/CLAUDE.md).
+                .testTag("swipe-card")
                 .graphicsLayer {
                     translationX = offsetX.value
                     translationY = offsetY.value

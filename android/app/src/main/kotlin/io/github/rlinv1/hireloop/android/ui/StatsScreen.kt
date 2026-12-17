@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,6 +90,7 @@ private fun percent(rate: Double?) = rate?.let { "${(it * 100).roundToInt()}%" }
 private fun Tile(label: String, value: String, note: String, modifier: Modifier = Modifier, accent: Boolean = false) {
     Column(
         modifier
+            .testTag("tile:$label")
             .clip(RoundedCornerShape(12.dp))
             .background(if (accent) Brand.Tint else Color.White)
             .border(1.dp, Brand.Line, RoundedCornerShape(12.dp))
@@ -118,7 +120,7 @@ private fun Panel(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun StageRow(label: String, count: Int, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.testTag("stage:$label"), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(end = 10.dp).clip(RoundedCornerShape(99.dp)).background(color).padding(5.dp))
         Text(label, modifier = Modifier.weight(1f))
         Text(count.toString(), fontWeight = FontWeight.SemiBold)
