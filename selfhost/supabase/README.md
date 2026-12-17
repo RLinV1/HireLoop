@@ -113,6 +113,11 @@ Off by default. It is the one setting here that talks to a third party. Set
 `GOOGLE_AUTH_ENABLED=true`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
 `selfhost/.env` (see `docs/auth.md`).
 
+The sign-in pages draw a provider's button only when it is on. With Google
+off and no LinkedIn setting (the Compose file has none), `/login` and `/signup`
+show only the email form. The web app learns this from Auth's public
+`/auth/v1/settings`.
+
 ## Known limits
 
 - **Signed Storage URLs.** The Supabase client signs links on

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { OAuthProvider } from "@/lib/oauth-actions";
 import { getSessionUser, getSignInProviders } from "@/lib/session";
+import { signInProviders } from "@/lib/sign-in-providers-server";
 
 import { EmailButton } from "./email-step";
 import { SecurityNotice } from "./notice";
@@ -40,9 +41,16 @@ const PROVIDERS: {
  * button, with no heading that says "Sign Out" twice.
  */
 export async function SecuritySection() {
-  const [user, providers] = await Promise.all([getSessionUser(), getSignInProviders()]);
+  const [user, providers, available] = await Promise.all([
+    getSessionUser(),
+    getSignInProviders(),
+    signInProviders(),
+  ]);
   const email = user?.email ?? "";
   const hasPassword = providers.includes("email");
+  const methods = PROVIDERS.filter(
+    ({ provider }) => providers.includes(provider) || available[provider],
+  );
 
   return (
     <>
@@ -66,37 +74,39 @@ export async function SecuritySection() {
         </ul>
       </Card>
 
-      <Card as="section" aria-labelledby="methods" className="flex flex-col gap-4">
-        <SectionHeading as="h3" id="methods">
-          Sign-In Methods
-        </SectionHeading>
-        <ul className="divide-border-subtle flex flex-col divide-y">
-          {PROVIDERS.map(({ provider, name, Icon }) => {
-            const connected = providers.includes(provider);
-            return (
-              <Row
-                key={provider}
-                Icon={Icon}
-                label={name}
-                value={
-                  connected ? (
-                    <Badge tone="positive">Connected</Badge>
-                  ) : (
-                    `Sign in with your ${name} account`
-                  )
-                }
-              >
-                <ProviderButton
-                  provider={provider}
-                  name={name}
-                  connected={connected}
-                  canDisconnect={providers.length > 1}
-                />
-              </Row>
-            );
-          })}
-        </ul>
-      </Card>
+      {methods.length > 0 && (
+        <Card as="section" aria-labelledby="methods" className="flex flex-col gap-4">
+          <SectionHeading as="h3" id="methods">
+            Sign-In Methods
+          </SectionHeading>
+          <ul className="divide-border-subtle flex flex-col divide-y">
+            {methods.map(({ provider, name, Icon }) => {
+              const connected = providers.includes(provider);
+              return (
+                <Row
+                  key={provider}
+                  Icon={Icon}
+                  label={name}
+                  value={
+                    connected ? (
+                      <Badge tone="positive">Connected</Badge>
+                    ) : (
+                      `Sign in with your ${name} account`
+                    )
+                  }
+                >
+                  <ProviderButton
+                    provider={provider}
+                    name={name}
+                    connected={connected}
+                    canDisconnect={providers.length > 1}
+                  />
+                </Row>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <Card as="section" aria-label="Sign Out" className="flex items-center gap-4">
         <p className="text-body text-ink-muted min-w-0 flex-1">

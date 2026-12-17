@@ -1,5 +1,6 @@
 import { SocialSignUpButton } from "@/app/(landing)/social-sign-up";
 import { Badge } from "@/components/ui/badge";
+import { signInProviders } from "@/lib/sign-in-providers-server";
 
 /**
  * "Soon", on a control that is shown but not built yet: Join a Company on the
@@ -35,15 +36,30 @@ export function SoonBadge() {
  * and starts on onboarding; see that route. `next` is /login's or /signup's:
  * a returning sign-in goes back there too (lib/sign-in-next.ts).
  *
+ * A button is drawn only when its provider can work (lib/sign-in-providers.ts);
+ * with neither, nothing is drawn, not even the line.
+ *
  * The pair is `auth-rows`: each button rises on its own as the screen
  * arrives (components/auth-card.tsx).
  */
-export function AuthAlternatives({ next, label }: { next?: string; label: string }) {
+export async function AuthAlternatives({ next, label }: { next?: string; label: string }) {
+  const providers = await signInProviders();
+  if (!providers.google && !providers.linkedin_oidc) return null;
   return (
     <>
       <div className="auth-rows mt-7 grid gap-2">
-        <SocialSignUpButton provider="google" verb="Continue" next={next ?? null} wide />
-        <SocialSignUpButton provider="linkedin_oidc" verb="Continue" next={next ?? null} wide />
+        {providers.google && (
+          <SocialSignUpButton provider="google" verb="Continue" next={next ?? null} wide known />
+        )}
+        {providers.linkedin_oidc && (
+          <SocialSignUpButton
+            provider="linkedin_oidc"
+            verb="Continue"
+            next={next ?? null}
+            wide
+            known
+          />
+        )}
       </div>
 
       <div className="mt-5 flex items-center gap-3">
