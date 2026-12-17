@@ -27,6 +27,24 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
 - Descriptions cut to one sentence. The old pre-fill resume picker and ATS
   card are removed (`resume-pick.js`, its test).
 
+## Review fixes
+
+- Before a fill the score shows only when the server scored a saved posting
+  (`job_posting_id`); otherwise "Fill to see your ATS score." No number from
+  an empty page text. One score request per page and resume (cached in the panel).
+- A tab whose address the panel cannot read (no `tabs` permission, icon not
+  clicked) shows the layout with "Click the HireLoop icon in the toolbar to
+  use this page." and sends nothing; the background tells the panel when the
+  icon is clicked so it redraws.
+- The preview applies the current fill state right after it draws. While a
+  fill state is held, the panel asks the page (`fillState`) every 3 seconds and
+  clears it if the frame is gone or idle. After `fillTab` returns, it redraws
+  once so a fill that never started gives back an enabled button.
+- The Auto Apply row also shows while `https://*/*` is held with no web app
+  address, so it can be unticked.
+- The test harness runs a local http server, so unticking on an https server
+  is not tested; the test shows the shared localhost pattern is kept.
+
 ## Left
 
 - `main.js` lines 438-439 still build the long intro ("Your name and contact

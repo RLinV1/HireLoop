@@ -86,8 +86,8 @@ async function drawAutoApply() {
   if (!reply.ok) return;
   const s = reply.data;
   const on = s.jobSites && s.webApp;
-  $("auto-apply-row").hidden = !s.webPattern;
-  $("auto-apply-on").checked = on;
+  $("auto-apply-row").hidden = !s.webPattern && !s.jobSites;
+  $("auto-apply-on").checked = s.webPattern ? on : s.jobSites;
   $("auto-apply-on").dataset.web = s.webPattern || "";
   const link = $("auto-apply-link");
   link.hidden = !on || !s.autoApplyUrl;

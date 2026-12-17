@@ -123,6 +123,41 @@ test("a page with no description says so instead of scoring keywords", async () 
   panel.remove(doc);
 });
 
+test("before a fill, a page with no saved posting shows no score, only a line to fill", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, {
+    results: [], job: {}, preview: true,
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: null }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume", { job_posting_id: null, keywords: [], suggestions: [], score: 12 }),
+  });
+  await tick(); await tick(); await tick();
+  assert.match(shadow.textContent, /Fill to see your ATS score/);
+  assert.doesNotMatch(shadow.textContent, /\/100|Scored against this page/);
+  panel.remove(doc);
+});
+
+test("before a fill, a saved posting's score is shown", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, {
+    results: [], job: {}, preview: true,
+    onResumes: async () => ({ resumes: [RESUMES[1]], chosen: RESUMES[1], job_posting_id: ID(9) }),
+    onChooseResume: async () => "",
+    onScore: async () => score("Base Resume"),
+  });
+  await tick(); await tick(); await tick();
+  assert.match(shadow.textContent, /72\/100/);
+  panel.remove(doc);
+});
+
+test("a page address the panel cannot read gets the toolbar line and no resume box", () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const shadow = panel.render(doc, { results: [], preview: true, noPage: true, job: {} });
+  assert.match(shadow.textContent, /Click the HireLoop icon in the toolbar to use this page\./);
+  assert.equal(shadow.querySelector(".resume"), null);
+  panel.remove(doc);
+});
+
 test("with no resume saved the box says how to add one", async () => {
   const doc = load("greenhouse-like.html").window.document;
   const shadow = panel.render(doc, {

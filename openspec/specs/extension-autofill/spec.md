@@ -1152,6 +1152,14 @@ The side panel SHALL show the review layout as its main screen, with one full-wi
 - **WHEN** a fill runs, including a Workday step that fills itself
 - **THEN** the same button is disabled and reads Filling…, then reads Fill again, also when the fill fails
 
+#### Scenario: No score before a fill without a saved posting
+- **WHEN** the panel is open before a fill and no saved posting matches the page
+- **THEN** it shows "Fill to see your ATS score." with no number, and asks for a model pass only when the user presses its button
+
+#### Scenario: The panel cannot read the page address
+- **WHEN** the active tab's address and title are not available to the panel
+- **THEN** it shows the same layout with "Click the HireLoop icon in the toolbar to use this page.", sends nothing to the server, and redraws after the icon is clicked
+
 #### Scenario: Settings
 - **WHEN** the user opens Settings
 - **THEN** it holds the Track, Autofill button and Auto Apply checkboxes, and unticking Auto Apply gives back the job-site permission but not the server's

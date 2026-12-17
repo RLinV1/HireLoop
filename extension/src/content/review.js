@@ -89,6 +89,10 @@
       return false;
     }
     if (!trusted(sender)) return false;
+    if (message.type === "fillState") {
+      respond({ busy: running });
+      return false;
+    }
     if (message.type === "getReview") {
       announce();
       respond(true);

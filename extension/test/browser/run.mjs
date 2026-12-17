@@ -207,12 +207,39 @@ try {
     await page.bringToFront();
     await popup.waitForTimeout(500);
     const button = popup.locator(".review:not([hidden]) .foot button.primary");
+    await popup.waitForFunction(() => /Click the HireLoop icon in the toolbar to use this page\./.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    await popup.screenshot({ path: path.join(work, "no-address.png") });
     await button.click();
     await popup.waitForFunction(() => /Can't fill this page/.test(document.getElementById("message").textContent));
     await popup.waitForFunction(() => {
       const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
       return !b.disabled && b.textContent === "Fill";
     });
+    await page.close();
+    await popup.bringToFront();
+  });
+
+  await check("Filling… survives a tab switch and ends when the fill ends", async () => {
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${PAGE_PORT}/no-form.html`);
+    await page.bringToFront();
+    const button = popup.locator(".review:not([hidden]) .foot button.primary");
+    await popup.waitForFunction(() => /Nothing to fill/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    await button.click();
+    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary").textContent === "Filling…");
+    const other = await context.newPage();
+    await other.goto("chrome://version/");
+    await other.bringToFront();
+    await popup.waitForTimeout(500);
+    await page.bringToFront();
+    await popup.waitForTimeout(500);
+    assert.equal(await button.textContent(), "Filling…", "the state is back after switching tabs");
+    assert.equal(await button.isDisabled(), true);
+    await popup.waitForFunction(() => {
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
+      return !b.disabled && b.textContent === "Fill again";
+    }, null, { timeout: 25000 });
+    await other.close();
     await page.close();
     await popup.bringToFront();
   });

@@ -31,6 +31,7 @@
     .job .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand); }
     .job .title { margin-top: 2px; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .job .title.wrap { white-space: normal; font-size: 14px; }
     .job .company { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     button { font: inherit; font-weight: 500; cursor: pointer; border: 1px solid #d5d7e0; background: #fff; color: var(--ink);
       border-radius: 7px; padding: 6px 10px; }
@@ -168,7 +169,8 @@
     const unmatched = by("unmatched").filter(named);
 
     const panel = h(doc, "aside", { class: "panel", "aria-label": "HireLoop" });
-    const jobTitle = (view.job && (view.job.title || view.job.company)) || "Review what was filled";
+    const jobTitle = view.noPage ? "Click the HireLoop icon in the toolbar to use this page."
+      : (view.job && (view.job.title || view.job.company)) || "Review what was filled";
     const jobCompany = view.job && view.job.title ? view.job.company || "" : "";
     const chips = h(doc, "div", { class: "chips" });
     const filledCount = filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length;
@@ -176,7 +178,7 @@
       const total = filledCount + needs.length + questions.length;
       panel.appendChild(h(doc, "div", { class: "job" },
         h(doc, "div", { class: "eyebrow" }, "Application review"),
-        h(doc, "div", { class: "title", title: jobTitle }, jobTitle),
+        h(doc, "div", { class: view.noPage ? "title wrap" : "title", title: jobTitle }, jobTitle),
         jobCompany ? h(doc, "div", { class: "company", title: jobCompany }, jobCompany) : null));
       panel.appendChild(h(doc, "div", { class: "stats" }, chips,
         h(doc, "div", { class: "bar", role: "progressbar", "aria-label": "Filled", "aria-valuemin": "0", "aria-valuemax": String(total || 1), "aria-valuenow": String(filledCount) },
@@ -471,6 +473,10 @@
         return;
       }
       if (!host.isConnected) return;
+      if (view.preview && !result.job_posting_id) {
+        score.replaceChildren(h(doc, "div", { class: "note" }, "Fill to see your ATS score."));
+        return;
+      }
       const s = ats.summary(result);
       const tone = s.score >= 80 ? "strong" : s.score >= 60 ? "fair" : "weak";
       const against = result.job_posting_id

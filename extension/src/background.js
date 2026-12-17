@@ -1196,6 +1196,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // activeTab there even when the window's side panel is already open.
 chrome.action.onClicked.addListener((tab) => {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  chrome.runtime.sendMessage({ type: "iconClicked" }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {

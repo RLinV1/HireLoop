@@ -20,27 +20,52 @@ function sidebar({ resetPage, say, send, fill }) {
   preview.className = "review";
   $("reviews").appendChild(preview);
 
+  const activeBusy = () => [...filling].some((k) => k.startsWith(`${active}:`));
+  let watch = null;
+
+  function checkFilling() {
+    if (!filling.size) {
+      clearInterval(watch);
+      watch = null;
+      return;
+    }
+    for (const key of [...filling]) {
+      const [tabId, frameId] = key.split(":").map(Number);
+      chrome.tabs.sendMessage(tabId, { type: "fillState" }, { frameId })
+        .then((reply) => reply?.busy || Promise.reject(new Error("idle")))
+        .catch(() => { filling.delete(key); draw(); });
+    }
+  }
+
   async function drawPreview() {
     if (!signedIn || active == null) return;
     const tab = await chrome.tabs.get(active).catch(() => null);
     if (!tab || tab.id !== active) return;
-    const key = `${tab.id}:${tab.url}:${tab.title}`;
+    const key = `${tab.id}:${tab.url || ""}:${tab.title || ""}`;
     if (key === previewKey) return;
     previewKey = key;
     const { job, panel } = globalThis.__jfh;
-    const found = job.guessJob({ url: tab.url || "", pageTitle: tab.title || "" });
+    const common = {
+      results: [], preview: true, idle: "Fill",
+      onRefill: async () => {
+        setPreviewBusy?.(true);
+        if (!(await fill())) return draw();
+        setTimeout(draw, 1500);
+      },
+      onBusy: (set) => { setPreviewBusy = set; set(activeBusy()); },
+    };
+    if (!tab.url) {
+      panel.render(document, { ...common, noPage: true, job: {} }, preview);
+      return;
+    }
+    const found = job.guessJob({ url: tab.url, pageTitle: tab.title || "" });
     const ask = async (message) => {
       const reply = await send({ ...message, tabId: tab.id, pageUrl: tab.url || "" });
       if (!reply.ok) throw new Error(reply.error);
       return reply.data;
     };
     panel.render(document, {
-      results: [], preview: true, idle: "Fill", job: found,
-      onRefill: async () => {
-        setPreviewBusy?.(true);
-        if (!(await fill())) draw();
-      },
-      onBusy: (set) => { setPreviewBusy = set; },
+      ...common, job: found,
       onResumes: () => ask({ type: "resumes" }),
       onChooseResume: async (option) => {
         await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
@@ -71,7 +96,7 @@ function sidebar({ resetPage, say, send, fill }) {
     $("home").hidden = !settings;
     $("settings").hidden = !signedIn;
     $("settings").textContent = settings ? "Back to review" : "Settings";
-    setPreviewBusy?.([...filling].some((k) => k.startsWith(`${active}:`)));
+    setPreviewBusy?.(activeBusy());
     for (const r of reviews.values()) r.setBusy?.(filling.has(r.key));
     if (!selected && !settings) drawPreview();
   }
@@ -95,13 +120,20 @@ function sidebar({ resetPage, say, send, fill }) {
   function busyChanged(message, sender) {
     if (sender.id !== chrome.runtime.id || !sender.tab || sender.tab.windowId !== windowId) return;
     const key = `${sender.tab.id}:${sender.frameId}`;
-    if (message.busy) filling.add(key);
-    else filling.delete(key);
+    if (message.busy) {
+      filling.add(key);
+      watch ??= setInterval(checkFilling, 3000);
+    } else filling.delete(key);
     draw();
   }
 
   function receive(message, sender) {
     if (message?.type === "fillBusy") return busyChanged(message, sender);
+    if (message?.type === "iconClicked" && sender.id === chrome.runtime.id && !sender.tab) {
+      previewKey = null;
+      draw();
+      return;
+    }
     if (message?.type !== "reviewReady" || sender.id !== chrome.runtime.id ||
         !sender.tab || sender.tab.windowId !== windowId || !sender.documentId) return;
     const { documentId, frameId } = sender;
