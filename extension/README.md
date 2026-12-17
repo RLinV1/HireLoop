@@ -557,6 +557,23 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
+- `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
+  postings through Auto Apply in test Chrome against a running local stack,
+  with a fresh test applicant. `jobs.json` is a list of
+  `{"id": "<job id on the stack>", "system": "<name for the files>"}`.
+  It queues five at a time, waits up to 150 seconds for each group, and
+  writes `<n>-<system>.json` (the tab's state, the fields filled, the
+  required ones left blank, and filled ones the page lost), a
+  `<n>-<system>.jpg` screenshot, `summary.json`, and `blocked.txt`. Like
+  `live.mjs`, it blocks every request to a job site that is not a GET, HEAD,
+  OPTIONS or a read-only GraphQL `query`, so nothing is submitted or
+  uploaded. Environment: `CHROME_PATH` (Chromium or Chrome for Testing),
+  `HIRELOOP_API` (the API, default `http://127.0.0.1:8000`), `PERSONA`
+  (`citizen`, `student` or `canadian`: which saved work answers the
+  applicant has; default `citizen`) and `MAILPIT` (the stack's mail catcher,
+  for a stack that wants the signup confirmed: the script opens the
+  confirmation link it finds there).
+
 - `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
   video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
   beside the page while the extension works, against a running stack (with
