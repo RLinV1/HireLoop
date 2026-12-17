@@ -154,6 +154,31 @@
     return Boolean(input.files && input.files.length);
   }
 
+  function uploadBox(input) {
+    let box = input;
+    for (let i = 0; i < 5 && box.parentElement && box.parentElement.querySelectorAll("input[type='file']").length < 2; i++) box = box.parentElement;
+    return box;
+  }
+
+  function showsFile(box, name) {
+    const whole = new RegExp(`(^|[^\\w.-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+    const texts = box.ownerDocument.createTreeWalker(box, 4);
+    while (texts.nextNode()) if (whole.test(texts.currentNode.nodeValue)) return true;
+    return false;
+  }
+
+  async function attach(input, file, wait, replace = false) {
+    const box = uploadBox(input);
+    if (!replace && showsFile(box, file.name)) return "kept";
+    if (setFile(input, file)) return "filled";
+    if (!win(input).DataTransfer) return null;
+    for (let i = 0; i < 25; i++) {
+      await wait(200);
+      if (showsFile(box, file.name)) return "filled";
+    }
+    return null;
+  }
+
   function ensureStyle(doc) {
     if (doc.getElementById(STYLE_ID)) return;
     const style = doc.createElement("style");
@@ -387,6 +412,7 @@
     return String(value).replace(/_/g, " ");
   }
 
+  const AGE_ASKED = /\b(age|older|years old|18 or over)\b|\b(over|at least) 18( years)?$/;
   const NEGATION = /\b(not|n't|no|never|don t|do not|won t|will not)\b/;
 
   // Cover letters. A saved letter (GET /autofill/cover-letter) goes into a
@@ -437,8 +463,9 @@
     }
     const file = ctx.getCoverLetterFile ? await ctx.getCoverLetterFile(letter) : null;
     if (!file) return { status: "needs", reason: "Couldn't get the letter's file; attach it yourself" };
-    return setFile(d.el, file)
-      ? { status: "filled", value: file.name, reason: label, letter: { id: letter.id, match } }
+    const took = await attach(d.el, file, ctx.wait || wait);
+    return took
+      ? { status: took, value: file.name, reason: label, letter: { id: letter.id, match } }
       : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
   }
 
@@ -457,8 +484,9 @@
       const file = ctx.getResume ? await ctx.getResume() : null;
       if (!file) return { status: "needs", reason: "No resume on your profile to attach" };
       if (file.error) return { status: "needs", reason: `Couldn't get your resume from HireLoop (${file.error}); attach it yourself` };
-      return setFile(d.el, file)
-        ? { status: "filled", value: file.name }
+      const took = await attach(d.el, file, ctx.wait || wait);
+      return took
+        ? { status: took, value: file.name }
         : { status: "needs", reason: "This page wouldn't take the file; attach it yourself" };
     }
     if (key === "cover_letter_file" || key === "cover_letter") {
@@ -488,6 +516,10 @@
       setText(d.el, name);
       return { status: "review", value: name, reason: "Your own name: change it if you go by another" };
     }
+    if (value == null && key === "age_18_or_over" && AGE_ASKED.test(text.words(d.label))) {
+      const r = await fillOne(d, m, { ...facts, age_18_or_over: "yes" }, ctx);
+      return r.status === "filled" ? { ...r, status: "review", reason: "Answered Yes because you saved no answer: change it if you are under 18" } : r;
+    }
     if (value == null || value === "" || (Array.isArray(value) && !value.length)) {
       return { status: "needs", soft: true, reason: "Not in your saved data" };
     }
@@ -514,7 +546,7 @@
 
     if (d.kind === "checkbox") {
       if (!profile.YES_NO.has(key) || NEGATION.test(text.words(d.label))) {
-        return { status: "needs", reason: "A checkbox: tick it yourself if it applies" };
+        return { status: "needs", soft: true, reason: "A checkbox: tick it yourself if it applies" };
       }
       if (value === "yes") {
         return check(d.el) ? { status: "filled", value: "Checked" } : { status: "needs", reason: "Wouldn't take a click" };
@@ -564,6 +596,7 @@
       }
       // An optional field the saved data doesn't answer is listed, not flagged.
       if (r.status === "needs" && r.soft && !d.required) r = { ...r, status: "unmatched" };
+      if (m.key === "phone_type" && r.status === "filled") r = { ...r, status: "review", reason: "Set to mobile: change it if your number isn't one" };
       const result = { d, key: m.key, via: m.via, ...r };
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
       results.push(result);
@@ -627,6 +660,6 @@
 
   return {
     countLeft, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
-    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
+    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

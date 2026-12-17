@@ -18,10 +18,17 @@
 
   const YES = /^(yes|y|true)\b/;
   const NO = /^(no|n(?! a\b)|false)\b/;
+  const SPONSOR = /^i (do |will |would )?(not |don t |won t )?(need|require)\b.*\bsponsor/;
+  const NO_SPONSOR = /^i (do not|don t|will not|won t|would not) (need|require)\b.*\bsponsor/;
+
+  const MAJOR_NAMES = { "computer science": ["Computer and Information Science", "Computer and Information Sciences"] };
 
   // Each option key of the Application answers, as forms word it. `not`
   // vetoes an option that also mentions the words of another answer.
   const CHOICES = {
+    phone_type: {
+      Mobile: { any: /\b(mobile|cell|cellular|cellphone)\b/, not: /\b(work|business)\b/ },
+    },
     yesno: {
       yes: { any: YES },
       no: { any: NO },
@@ -149,6 +156,10 @@
     if (i >= 0) return i;
     if (want.length >= 4) return only(labels, (w) => w.includes(want));
     return -1;
+  }
+
+  function otherNames(key, value) {
+    return (key === "field_of_study" && MAJOR_NAMES[words(value)]) || [];
   }
 
   function chooseState(labels, value) {
@@ -281,6 +292,12 @@
 
     if (profile.YES_NO.has(key)) {
       if (real.some((w) => /\backnowledge\b/.test(w))) return -1;
+      if ((key === "us_work_unsponsored" || key === "needs_sponsorship") && real.some((w) => NO_SPONSOR.test(w)) && real.some((w) => SPONSOR.test(w) && !NO_SPONSOR.test(w))) {
+        const free = key === "needs_sponsorship" ? value === "no" : value === "yes";
+        if (free) return only(real, (w) => NO_SPONSOR.test(w));
+        const needs = key === "needs_sponsorship" ? value : facts.needs_sponsorship;
+        return needs === "yes" ? only(real, (w) => SPONSOR.test(w) && !NO_SPONSOR.test(w)) : -1;
+      }
       const said = byPattern(real, CHOICES.yesno[value] || { any: /$^/ });
       const status = CHOICES.work_authorization_status[facts.work_authorization_status];
       if (said < 0 && STATUS_KEYS.has(key) && status && !real.some((w) => YES.test(w) || NO.test(w))) return byPattern(real, status);
@@ -315,6 +332,11 @@
       return named >= 0 || !SEASONS[m - 1] ? named : only(real, (w) => w === `${SEASONS[m - 1]} ${year}`);
     }
     if (/_month$/.test(key)) return chooseMonth(real, Number(value));
+    const others = otherNames(key, value);
+    for (const name of others.length ? [value, ...others] : []) {
+      const i = only(real, (w) => w === words(name));
+      if (i >= 0) return i;
+    }
     return byText(real, String(value));
   }
 
@@ -393,5 +415,5 @@
     return facts[key];
   }
 
-  return { choose, chooseMany, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
+  return { choose, otherNames, chooseMany, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
 });

@@ -122,7 +122,7 @@
   }
 
   function promptOptionText(o) {
-    return cleanLabel(o.getAttribute("data-automation-label") || fill.optionText(o));
+    return cleanLabel(o.getAttribute("data-automation-label") || fill.optionText(o)).replace(/\s+(not )?checked$/i, "");
   }
 
   /**
@@ -145,28 +145,35 @@
    * type, search with Enter; pick the option that clearly says it (opening
    * a category when that's what matched). Answers the picked label or null.
    */
-  async function pickInPrompt(input, key, value, facts, ctx) {
+  async function pickInPrompt(input, key, value, facts, ctx, search = value, names = null) {
     const before = pills(input).length;
+    const choose = (list) => {
+      const labels = list.map(promptOptionText);
+      const i = list.length ? options.choose(key, value, labels.map((label) => ({ label })), facts) : -1;
+      return names && i >= 0 && !names.includes(words(labels[i])) ? -1 : i;
+    };
     fill.pointerClick(input);
     input.focus && input.focus();
-    fill.typeInto(input, value);
+    fill.typeInto(input, search);
     const real = (list) => list.filter((o) => o.getAttribute("data-automation-id") !== "promptNoItems");
     let found = real(await until(ctx, () => { const f = promptOptions(input); return f.length ? f : null; }, 500) || []);
-    let index = found.length ? options.choose(key, value, found.map((o) => ({ label: promptOptionText(o) })), facts) : -1;
+    let index = choose(found);
     if (index < 0) {
       // The list on screen before Enter is stale until the search answers:
       // wait for a new one (Adobe keeps its categories up while you type).
       const stale = new Set(found);
+      const shownNow = (list) => list.map(promptOptionText).join("|");
+      const was = shownNow(found);
       if (searchEnter(input)) {
-        const fresh = await until(ctx, () => { const f = promptOptions(input); return f.some((o) => !stale.has(o)) ? f : null; }, 4000);
+        const fresh = await until(ctx, () => { const f = promptOptions(input); return f.some((o) => !stale.has(o)) || (f.length && shownNow(f) !== was) ? f : null; }, 4000);
         found = real(fresh || promptOptions(input));
-        index = found.length ? options.choose(key, value, found.map((o) => ({ label: promptOptionText(o) })), facts) : -1;
+        index = choose(found);
       }
     }
     for (let depth = 0; depth < 3 && index >= 0; depth++) {
       const chosen = found[index];
       const label = promptOptionText(chosen);
-      if (!fill.pointerClick(chosen)) break;
+      if (!fill.pointerClick(chosen.querySelector("[data-automation-id='promptOption']") || chosen)) break;
       const done = await until(ctx, () => pills(input).length > before, 800);
       if (done) {
         closePrompt(input);
@@ -174,7 +181,7 @@
       }
       // A category: its own list opened in place of the first.
       found = real(await until(ctx, () => { const f = promptOptions(input).filter((o) => o !== chosen); return f.length ? f : null; }, 800) || []);
-      index = found.length ? options.choose(key, value, found.map((o) => ({ label: promptOptionText(o) })), facts) : -1;
+      index = choose(found);
     }
     if (input.value) fill.typeInto(input, "");
     closePrompt(input);
@@ -198,7 +205,13 @@
         ? { d, key, status: "filled", value: got.join("; "), reason: got.length < values.length ? `Workday had ${got.length} of your ${values.length} skills; add others yourself` : undefined }
         : { d, key, status: "needs", soft: true, reason: "None of your saved skills is on Workday's list; pick them yourself" };
     }
-    const picked = await pickInPrompt(input, key, values[0], facts, ctx);
+    let picked = null;
+    const others = options.otherNames(key, values[0]);
+    const names = [values[0], ...others];
+    for (const search of others.length ? names : []) {
+      picked = picked || await pickInPrompt(input, key, values[0], facts, ctx, search, names.map(words));
+    }
+    picked = picked || await pickInPrompt(input, key, values[0], facts, ctx);
     if (picked) return { d, key, status: "filled", value: picked };
     return { d, key, status: "needs", reason: `No option clearly matches your saved answer (${values[0]}); pick it yourself` };
   }
@@ -221,8 +234,9 @@
   }
 
   /** Types each part ({Month: "06", Year: "2025"}); answers whether every part took. */
-  function setDate(parts, want) {
+  async function setDate(parts, want, ctx) {
     let ok = true;
+    let last = null;
     for (const [part, v] of Object.entries(want)) {
       const el = parts[part];
       if (!el) continue;
@@ -230,9 +244,18 @@
         ok = false;
         continue;
       }
-      fill.setText(el, v);
+      fill.fire(el, "focus", "FocusEvent", { bubbles: false });
+      fill.fire(el, "focusin", "FocusEvent");
+      fill.typeInto(el, v);
+      fill.fire(el, "change");
+      last = el;
+      await wait(ctx, 50);
       const got = String(el.value || "").replace(/\D/g, "");
       if (Number(got) !== Number(v)) ok = false;
+    }
+    if (last) {
+      fill.fire(last, "blur", "FocusEvent", { bubbles: false });
+      fill.fire(last, "focusout", "FocusEvent");
     }
     return ok;
   }
@@ -329,7 +352,7 @@
     results.push({ d, key, status: "filled", value: String(value) });
   }
 
-  function panelDate(results, panel, title, name, want) {
+  async function panelDate(results, panel, title, name, want) {
     const holders = panel.els[name] || [];
     const doc = panel.doc;
     const els = [];
@@ -346,7 +369,7 @@
     if (!Object.values(asked).every(Boolean)) {
       return results.push({ d, key: "date", status: d.required ? "needs" : "unmatched", soft: true, reason: "Not in your saved data" });
     }
-    const ok = setDate(parts, asked);
+    const ok = await setDate(parts, asked, results.ctx);
     results.push(ok
       ? { d, key: "date", status: "filled", value: [asked.Month, asked.Day, asked.Year].filter(Boolean).join("/") }
       : { d, key: "date", status: "needs", reason: "Workday wouldn't take the date as typed; type it yourself" });
@@ -374,8 +397,8 @@
       results.push({ d: desc(current, "checkbox", `${title}: I currently work here`), key: "current", status: current.checked ? "filled" : "needs", value: current.checked ? "Checked" : undefined, reason: current.checked ? undefined : "Wouldn't take a click" });
       await wait(results.ctx, 150);
     }
-    panelDate(results, panel, title, "startDate", { Month: month(e.start_month), Year: year(e.start_month) });
-    if (e.end_kind !== "present") panelDate(results, panel, title, "endDate", { Month: month(e.end_month), Year: year(e.end_month) });
+    await panelDate(results, panel, title, "startDate", { Month: month(e.start_month), Year: year(e.start_month) });
+    if (e.end_kind !== "present") await panelDate(results, panel, title, "endDate", { Month: month(e.end_month), Year: year(e.end_month) });
     await panelText(results, panel, title, ["roleDescription", "description"], bullets(e), "description");
   }
 
@@ -385,8 +408,8 @@
     await panelText(results, panel, title, ["degree"], e.degree, "degree");
     await panelText(results, panel, title, ["fieldOfStudy"], e.field_of_study, "field_of_study");
     await panelText(results, panel, title, ["gradeAverage", "overallResult"], e.gpa != null ? String(e.gpa) : null, "gpa");
-    panelDate(results, panel, title, "firstYearAttended", { Year: year(e.start_month) });
-    panelDate(results, panel, title, "lastYearAttended", { Year: year(e.end_month) });
+    await panelDate(results, panel, title, "firstYearAttended", { Year: year(e.start_month) });
+    await panelDate(results, panel, title, "lastYearAttended", { Year: year(e.end_month) });
   }
 
   async function fillSection(doc, kind, list, results, filler) {
@@ -431,7 +454,7 @@
     return { Month: String(d.getMonth() + 1).padStart(2, "0"), Day: String(d.getDate()).padStart(2, "0"), Year: String(d.getFullYear()) };
   }
 
-  function loneDates(doc, results, ctx) {
+  async function loneDates(doc, results, ctx) {
     const groups = new Set();
     for (const el of doc.querySelectorAll("input[data-automation-id^='dateSection']")) {
       if (results.handled.has(el)) continue;
@@ -452,7 +475,7 @@
       if (TODAY_LABEL.test(words(text.display(label)))) {
         const want = {};
         for (const p of Object.keys(parts)) want[p] = today(ctx)[p];
-        const ok = setDate(parts, want);
+        const ok = await setDate(parts, want, ctx);
         results.push(ok
           ? { d, key: "date", status: "review", value: [want.Month, want.Day, want.Year].filter(Boolean).join("/"), reason: "Today's date; check it" }
           : { d, key: "date", status: "needs", reason: "Workday wouldn't take the date as typed; type it yourself" });
@@ -513,7 +536,7 @@
       await panelText(res, panel, `Website ${n + 1}`, ["url"], url, "portfolio_url");
     });
     await prompts(doc, facts, results, ctx);
-    loneDates(doc, results, ctx);
+    await loneDates(doc, results, ctx);
     await checkboxSets(doc, facts, results, ctx);
     const out = results.filter((r) => r && r.d);
     for (const r of out) {

@@ -119,6 +119,7 @@
       full_name: fullName,
       email: p.contact_email || p.email,
       phone: p.phone_number,
+      phone_type: p.phone_number ? "Mobile" : null,
       linkedin_url: p.linkedin_url,
       github_url: p.github_url,
       portfolio_url: p.portfolio_url || p.other_url,
