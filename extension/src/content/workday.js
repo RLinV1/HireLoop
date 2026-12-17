@@ -36,6 +36,14 @@
     return HOSTS.test(host) || Boolean(doc.querySelector(MARKERS));
   }
 
+  function drawn(doc) {
+    const at = doc.location || {};
+    if (!HOSTS.test(at.hostname || "") || !/\/apply(\/|$)/.test(at.pathname || "")) return true;
+    if (loading(doc)) return false;
+    return Boolean(doc.querySelector("[data-automation-id='errorContainer'], [data-automation-id='errorMessage']"))
+      || Array.from(doc.querySelectorAll("[data-automation-id='applyFlowPage']")).some((page) => page.querySelector("input, select, textarea, button"));
+  }
+
   /** The name of the step on screen ("My Experience"), or "" between steps. */
   function stepName(doc) {
     if (loading(doc)) return "";
@@ -545,5 +553,5 @@
     };
   }
 
-  return { isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, addButton, isPrompt };
+  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, addButton, isPrompt };
 });

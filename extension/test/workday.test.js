@@ -247,3 +247,18 @@ test("a saved 'how did you hear' answer listed twice in Workday's search is pick
   assert.deepEqual(Array.from(W.searches).filter((s) => s.id === "source--source").map((s) => s.q), ["LinkedIn"], "searched with Enter once");
   assert.equal(W.presses, 0);
 });
+
+test("an application page counts as drawn once its own part is there, not at the header's first control", () => {
+  const { drawn } = require("../src/content/workday.js");
+  const { JSDOM } = require("jsdom");
+  const at = (body, path = "/careers/job/Austin/Analyst_R1/apply/applyManually") =>
+    new JSDOM(`<body><button data-automation-id="utilityButtonSignIn">Sign In</button><input aria-label="Careers">${body}</body>`, { url: `https://acme.wd1.myworkdayjobs.com${path}` }).window.document;
+  assert.equal(drawn(at("")), false);
+  assert.equal(drawn(at('<div data-automation-id="applyFlowPage"></div>')), false);
+  assert.equal(drawn(at('<div data-automation-id="applyFlowPage"><input data-automation-id="email"></div>')), true);
+  assert.equal(drawn(at('<div data-automation-id="applyFlowPage"><button data-automation-id="SignInWithEmailButton">Sign in with email</button></div>')), true);
+  assert.equal(drawn(at('<div data-automation-id="errorContainer">The page you are looking for doesn\'t exist.</div>')), true);
+  assert.equal(drawn(at("", "/careers/job/Austin/Analyst_R1")), true);
+  const other = new JSDOM("<body></body>", { url: "https://example.test/apply" }).window.document;
+  assert.equal(drawn(other), true);
+});

@@ -265,12 +265,14 @@
    * Ashby's form (Ramp, 2026-12-13) appears only after that.
    */
   async function fieldsSoon(ms = 10000) {
+    const drawn = () => !ns.workday || ns.workday.drawn(document);
+    if (!drawn()) ms = 30000;
     let fields = ns.scan.scan(document);
-    if (fields.length || !document.body) return fields;
+    if ((fields.length && drawn()) || !document.body) return fields;
     await new Promise((resolve) => {
       let timer = null;
       const observer = new MutationObserver(() => {
-        if (!ns.scan.scan(document).length) return;
+        if (!drawn() || !ns.scan.scan(document).length) return;
         observer.disconnect();
         clearTimeout(timer);
         // A moment more for the rest of the form to follow its first field.
