@@ -18,6 +18,8 @@
 
   /** The most queue tabs filling or waiting at once. */
   const MAX_TABS = 5;
+  // The most jobs /applications/next takes to skip (the server refuses more).
+  const MAX_SKIP = 100;
   /** The most closed jobs remembered for the web app's Tab Closed row. */
   const MAX_CLOSED = 50;
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -202,7 +204,9 @@
         let free = MAX_TABS - openJobs(all).length;
         const skip = openJobs(all).map((t) => t.jobId);
         let blocked = 0;
-        while (free > 0) {
+        // The server takes at most MAX_SKIP jobs to skip: past that, a queue of
+        // jobs on sites not allowed yet stops here instead of failing.
+        while (free > 0 && skip.length < MAX_SKIP) {
           const application = await next(applicant, skip, picked);
           if (!application || !application.job || !JOB_ID.test(String(application.job.id))) break;
           const jobId = application.job.id;

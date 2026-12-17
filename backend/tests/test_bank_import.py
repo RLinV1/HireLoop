@@ -1488,6 +1488,28 @@ async def test_a_skill_removed_in_the_preview_is_not_saved_or_read_in_later(stud
     assert _skill_names((await client.get(bank)).json()) == ["MATLAB"]
 
 
+async def test_an_upload_with_too_many_removed_skills_is_refused(student, upload):
+    client, applicant_id, _ = student
+    res = await upload(client, applicant_id, RESUME_TEXT, removed_skills=[f"Skill {i}" for i in range(501)])
+    assert res.status_code == 422
+    assert upload.bucket.files == {}
+    assert (await client.get(f"/applicants/{applicant_id}/resumes")).json() == []
+
+
+async def test_an_upload_with_a_removed_skill_too_long_is_refused(student, upload):
+    client, applicant_id, _ = student
+    res = await upload(client, applicant_id, RESUME_TEXT, removed_skills=["x" * 201])
+    assert res.status_code == 422
+
+
+async def test_an_upload_is_kept_under_its_name_without_the_folder(student, upload):
+    client, applicant_id, _ = student
+    res = await upload(client, applicant_id, RESUME_TEXT, filename="C:\\Users\\sam\\" + "r" * 300 + ".pdf")
+    assert res.status_code == 200, res.text
+    name = res.json()["original_filename"]
+    assert name.endswith("r.pdf") and len(name) == 255 and "\\" not in name
+
+
 # --- What Gemini 3.5 Flash-Lite answered for the parser's fixtures (2026-11-08),
 # each a way the model's reading lost what the parser keeps. ---
 

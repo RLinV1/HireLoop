@@ -26,8 +26,12 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   separately: `await asyncio.to_thread(fn, a, b)`.
 - **Validate at the boundary.** Check file type and size before any upload or
   database write. Read with `file.read(MAX_SIZE + 1)` so an oversized file is
-  never loaded whole. Size-cap client JSON that is stored as given. A resume's
-  facts are never client-supplied: the upload is read on the server.
+  never loaded whole. Size-cap client JSON that is stored as given, and give
+  a repeated form or query field a most (`Query([], max_length=N)`, or a check
+  in the body for a `Form` list). Keep an upload's name with
+  `stored_files.upload_name`: no folder path, no control characters, at most
+  255 characters. A resume's facts are never client-supplied: the upload is
+  read on the server.
 - **Clean up on failure.** If the commit fails after a Storage upload, delete
   the orphaned file before returning the error.
 - **Storage buckets** are made by the Compose `supabase-buckets` service, not

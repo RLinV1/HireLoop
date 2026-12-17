@@ -265,8 +265,9 @@ async def list_applications(
 @router.get("/applications/next", response_model=Application | None)
 async def next_application(
     applicant_id: uuid.UUID,
-    skip: list[uuid.UUID] = Query([]),
-    only: list[uuid.UUID] = Query([]),
+    # The extension sends its open tabs (five) and the jobs picked on Up Next (50).
+    skip: list[uuid.UUID] = Query([], max_length=100),
+    only: list[uuid.UUID] = Query([], max_length=100),
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> Application | None:
