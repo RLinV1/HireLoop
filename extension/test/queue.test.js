@@ -85,6 +85,17 @@ test("formUrl: the employer's form first, http(s) only, no user name in it", () 
   assert.equal(formUrl({ job: { apply_url: "not a url" } }), null);
 });
 
+test("formUrl: a Workday posting opens on its application, whatever its address looks like", () => {
+  const open = (apply_url) => formUrl({ job: { apply_url } });
+  const job = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/Austin-TX/Data-Analyst-I---Entry-Level_JR105872-1";
+  assert.equal(open(job), `${job}/apply/applyManually`);
+  assert.equal(open(`${job}/?source=LinkedIn`), `${job}/apply/applyManually?source=LinkedIn`);
+  assert.equal(open(`${job}/apply`), `${job}/apply/applyManually`);
+  assert.equal(open("https://acme.wd1.myworkdayjobs.com/careers/job/Analyst_R1"), "https://acme.wd1.myworkdayjobs.com/careers/job/Analyst_R1/apply/applyManually");
+  assert.equal(open("https://wd5.myworkdaysite.com/recruiting/acme/careers/job/Austin/Analyst_R1"), "https://wd5.myworkdaysite.com/recruiting/acme/careers/job/Austin/Analyst_R1/apply/applyManually");
+  for (const other of [`${job}/apply/applyManually`, `${job}/apply/useMyLastApplication`, "https://acme.wd5.myworkdayjobs.com/careers"]) assert.equal(open(other), other);
+});
+
 test("formUrl: a posting whose form is one page further opens on the form", () => {
   const open = (apply_url) => formUrl({ job: { apply_url } });
   const oracle = "https://eczy.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/45246";
@@ -257,6 +268,9 @@ test("a posting its hiring system says is closed is known, and only then", () =>
   assert.equal(closedPosting("https://jobs.ashbyhq.com/acme/1/application", "Page not found The page you requested was not found"), true);
   assert.equal(closedPosting("https://job-boards.greenhouse.io/acme?error=true", "The job you are looking for is no longer open."), true);
   assert.equal(closedPosting("https://acme.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1", "ABOUT US This job is no longer available. You may also VIEW ALL JOBS."), true);
+  const gone = "English Sign In Search for Jobs The page you are looking for doesn't exist. Search for Jobs Follow Us";
+  assert.equal(closedPosting("https://acme.wd1.myworkdayjobs.com/careers/job/Austin-TX/Analyst_R1/apply/applyManually", gone), true);
+  assert.equal(closedPosting("https://acme.wd1.myworkdayjobs.com/careers", gone), false);
   assert.equal(closedPosting("https://evil.test/acme", lever), false);
   assert.equal(closedPosting("https://jobs.lever.co/acme/1/apply", "Submit your application"), false);
 });
