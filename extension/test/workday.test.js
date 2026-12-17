@@ -297,3 +297,30 @@ test("Computer Science becomes Computer and Information Science on a list withou
   const [school] = workday.panelsOf(doc, "education");
   assert.deepEqual(pills(`${school.prefix}fieldOfStudy`), ["Computer and Information Science"]);
 });
+
+async function majorOn(list, saved) {
+  const { doc, W, run, next, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; if (saved) data.bank.entries.filter((e) => e.section === "education").forEach((e) => { e.field_of_study = saved; }); });
+  W.majors.splice(0, W.majors.length, ...list);
+  await run();
+  W.values.candidateIsPreviousWorker = "No";
+  await next(1);
+  await run();
+  const [school] = workday.panelsOf(doc, "education");
+  return pills(`${school.prefix}fieldOfStudy`);
+}
+
+test("Computer Science takes Computer and Information Science over its own name on Workday", async () => {
+  assert.deepEqual(await majorOn(["Computer Science", "Computer and Information Science", "Applied Computer Science"]), ["Computer and Information Science"]);
+});
+
+test("Computer Science takes Computer and Information Sciences next, then its own name, never Applied", async () => {
+  assert.deepEqual(await majorOn(["Applied Computer Science", "Computer Science", "Computer and Information Sciences"]), ["Computer and Information Sciences"]);
+  assert.deepEqual(await majorOn(["Applied Computer Science", "Computer Science", "Data Science"]), ["Computer Science"]);
+});
+
+test("a CS spelling of the major gets the same order, a different major does not", async () => {
+  const list = ["Computer Science", "Computer and Information Science", "Computer Engineering"];
+  assert.deepEqual(await majorOn(list, "B.S. Computer Science"), ["Computer and Information Science"]);
+  assert.deepEqual(await majorOn(list, "CS"), ["Computer and Information Science"]);
+  assert.deepEqual(await majorOn(list, "Computer Engineering"), ["Computer Engineering"]);
+});

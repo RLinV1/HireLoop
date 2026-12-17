@@ -22,6 +22,8 @@
   const NO_SPONSOR = /^i (do not|don t|will not|won t|would not) (need|require)\b.*\bsponsor/;
 
   const MAJOR_NAMES = { "computer science": ["Computer and Information Science", "Computer and Information Sciences"] };
+  const WORKDAY_MAJORS = [...MAJOR_NAMES["computer science"], "Computer Science"];
+  const CS_SAVED = ["computer science", "computer science bs", "b s computer science", "cs"];
 
   // Each option key of the Application answers, as forms word it. `not`
   // vetoes an option that also mentions the words of another answer.
@@ -160,6 +162,10 @@
 
   function otherNames(key, value) {
     return (key === "field_of_study" && MAJOR_NAMES[words(value)]) || [];
+  }
+
+  function workdayMajors(key, value) {
+    return key === "field_of_study" && CS_SAVED.includes(words(value)) ? WORKDAY_MAJORS : [];
   }
 
   function chooseState(labels, value) {
@@ -415,5 +421,5 @@
     return facts[key];
   }
 
-  return { choose, otherNames, chooseMany, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
+  return { choose, otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
 });
