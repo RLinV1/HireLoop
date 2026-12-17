@@ -242,8 +242,10 @@ Next** gets that resume, for its file and its AI answers:
 - **Failed** (`×`): the job has no web address, or its page didn't load.
   Your server marks it failed and emails you.
 - **Closed** (`×`): the hiring system itself says the posting is closed
-  (Lever, Ashby, Greenhouse, Workable, Oracle, and a Workday job's own
-  address whose page says it doesn't exist). Your server hears it is
+  (Lever, Ashby, Greenhouse, Workable, Oracle, iCIMS, and a Workday job's
+  own address whose page says it doesn't exist). A posting iCIMS sends to its
+  job search with `notFound=1`, or Greenhouse to the company's board with
+  `error=true`, counts too; a Greenhouse job page never does. Your server hears it is
   closed, and the tab leaves the Auto Apply page's list. A state your server
   didn't take is sent again with the next report; a submit it didn't take
   leaves the tab as it was and the badge asks you to mark it on the Auto

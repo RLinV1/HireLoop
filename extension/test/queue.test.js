@@ -267,6 +267,11 @@ test("a posting its hiring system says is closed is known, and only then", () =>
   assert.equal(closedPosting("https://apply.workable.com/acme/?not_found=true", "Current openings"), true);
   assert.equal(closedPosting("https://jobs.ashbyhq.com/acme/1/application", "Page not found The page you requested was not found"), true);
   assert.equal(closedPosting("https://job-boards.greenhouse.io/acme?error=true", "The job you are looking for is no longer open."), true);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme?error=true", "Current Openings @ Acme"), true);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme/jobs/1", "Apply for this job"), false);
+  assert.equal(closedPosting("https://job-boards.greenhouse.io/acme/jobs/1?error=true", "Apply for this job"), false);
+  assert.equal(closedPosting("https://careers-acme.icims.com/jobs/search?ss=1&notFound=1&mobile=false", "Welcome page"), true);
+  assert.equal(closedPosting("https://careers-acme.icims.com/jobs/search?ss=1", "Welcome page"), false);
   assert.equal(closedPosting("https://acme.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1", "ABOUT US This job is no longer available. You may also VIEW ALL JOBS."), true);
   const gone = "English Sign In Search for Jobs The page you are looking for doesn't exist. Search for Jobs Follow Us";
   assert.equal(closedPosting("https://acme.wd1.myworkdayjobs.com/careers/job/Austin-TX/Analyst_R1/apply/applyManually", gone), true);
