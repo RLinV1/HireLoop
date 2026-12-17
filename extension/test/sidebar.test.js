@@ -1,0 +1,112 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+
+const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
+const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+
+async function setup({ tabs, hiring = () => false }) {
+  const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { pretendToBeVisual: true });
+  const attach = dom.window.Element.prototype.attachShadow;
+  dom.window.Element.prototype.attachShadow = function open(init) { return attach.call(this, { ...init, mode: "open" }); };
+  const calls = { sent: [], request: [], fill: [], say: [], allowed: 0 };
+  let active = 1;
+  let pending = null;
+  const chrome = {
+    runtime: { id: "me", onMessage: { addListener() {} } },
+    tabs: {
+      query: async () => [{ id: active, windowId: 1 }],
+      get: async (id) => tabs[id],
+      sendMessage: async () => ({}),
+      onActivated: { addListener() {} },
+      onUpdated: { addListener() {} },
+      onRemoved: { addListener() {} },
+    },
+  };
+  Object.assign(globalThis, { document: dom.window.document, chrome, window: dom.window });
+  delete require.cache[require.resolve("../src/content/panel.js")];
+  delete require.cache[require.resolve("../src/content/job.js")];
+  globalThis.__jfh = {};
+  globalThis.__jfh.job = require("../src/content/job.js");
+  globalThis.__jfh.panel = require("../src/content/panel.js");
+  globalThis.__jfh.text = require("../src/content/text.js");
+  globalThis.jfhAts = require("../src/shared/ats.js");
+  const sidebar = new Function(`${src("src/popup/sidebar.js")}; return sidebar;`)();
+  const ready = sidebar({
+    say: (m) => calls.say.push(m),
+    resetPage() {},
+    send: async (message) => {
+      calls.sent.push(message.type);
+      if (message.type === "hiringHost") return { ok: true, data: hiring(message.url) };
+      if (message.type === "resumes") return { ok: true, data: { resumes: [], chosen: null, job_posting_id: null } };
+      return { ok: true, data: {} };
+    },
+    fill: async (id) => { calls.fill.push(id); return true; },
+    allow: () => {
+      calls.request.push("https://*/*");
+      pending = Promise.withResolvers();
+      return pending.promise.then((granted) => {
+        if (granted) calls.allowed++;
+        return granted;
+      });
+    },
+  });
+  ready(true);
+  await tick(20);
+  const shadow = () => document.querySelector("#jfh-panel-host").shadowRoot;
+  return {
+    calls, ready, shadow, tabs,
+    answer: async (granted) => { pending.resolve(granted); await tick(20); },
+    switchTo: (id) => { active = id; },
+    press: () => shadow().querySelector(".act button.primary").click(),
+  };
+}
+
+test("a tab the panel cannot read asks for nothing until Fill is pressed, then allows and fills that same tab", async () => {
+  const tabs = { 1: { id: 1 }, 2: { id: 2, url: "https://boards.greenhouse.io/initech/jobs/1", title: "Backend Intern - Initech" } };
+  const t = await setup({ tabs });
+  assert.equal(t.calls.request.length, 0, "no prompt without a press");
+  assert.match(t.shadow().textContent, /Allow HireLoop on job sites/);
+  assert.match(t.shadow().textContent, /Press Fill and choose Allow once\. Or click the HireLoop icon on each tab\./);
+  assert.deepEqual(t.calls.sent.filter((m) => m !== "hiringHost"), [], "nothing sent for a tab it cannot read");
+  t.press();
+  assert.equal(t.calls.request.length, 1, "the permission is asked in the click itself, before any await");
+  t.switchTo(2);
+  tabs[1] = { id: 1, url: "https://boards.greenhouse.io/initech/jobs/9", title: "Data Intern - Initech" };
+  await t.answer(true);
+  assert.deepEqual(t.calls.fill, [1], "the tab that was pressed is filled, not the one switched to");
+  assert.equal(t.calls.allowed, 1);
+});
+
+test("declining keeps the toolbar message, fills nothing, and asks again only on the next press", async () => {
+  const t = await setup({ tabs: { 1: { id: 1 } } });
+  t.press();
+  await t.answer(false);
+  assert.deepEqual(t.calls.fill, []);
+  assert.equal(t.calls.request.length, 1);
+  assert.ok(t.calls.say.some((m) => /toolbar icon/i.test(m)), "the toolbar-icon message is shown");
+  await tick(30);
+  assert.equal(t.calls.request.length, 1, "no new prompt without a press");
+  t.press();
+  assert.equal(t.calls.request.length, 2);
+  await t.answer(false);
+});
+
+test("a page that is not a job or hiring page sends nothing to the server, and Fill still works", async () => {
+  const t = await setup({ tabs: { 1: { id: 1, url: "https://example.com/blog/post", title: "A blog post" } } });
+  assert.match(t.shadow().textContent, /Open a job to fill it\./);
+  assert.deepEqual(t.calls.sent.filter((m) => m !== "hiringHost"), []);
+  t.press();
+  await tick(20);
+  assert.equal(t.calls.request.length, 0, "a readable tab needs no prompt");
+  assert.deepEqual(t.calls.fill, [1]);
+});
+
+test("a hiring page shows its job and reads the resumes", async () => {
+  const t = await setup({ tabs: { 1: { id: 1, url: "https://careers.example.com/x", title: "Engineer" } }, hiring: () => true });
+  assert.ok(t.calls.sent.includes("resumes"));
+});

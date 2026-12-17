@@ -10,7 +10,7 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
   the page. Resume and score use the existing `resumes`, `chooseResume` and
   `atsScore` messages (no page text before a fill, so the score uses the
   saved posting or the title).
-- The one button is pinned at the bottom, 48px tall. While a fill runs it is
+- The one button sits right under the counts, 48px tall. While a fill runs it is
   disabled, grey and reads **Filling…**. `review.js` wraps `ns.running` so
   every run, including a Workday step that fills itself, sends `fillBusy`
   to the panel without touching `main.js`.
@@ -33,8 +33,7 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
   (`job_posting_id`); otherwise "Fill to see your ATS score." No number from
   an empty page text. One score request per page and resume (cached in the panel).
 - A tab whose address the panel cannot read (no `tabs` permission, icon not
-  clicked) shows the layout with "Click the HireLoop icon in the toolbar to
-  use this page." and sends nothing; the background tells the panel when the
+  clicked) shows the layout headed "Allow HireLoop on job sites" and sends nothing; the background tells the panel when the
   icon is clicked so it redraws.
 - The preview applies the current fill state right after it draws. While a
   fill state is held, the panel asks the page (`fillState`) every 3 seconds and
@@ -47,7 +46,7 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
 
 ## Cancel
 
-- After 5 seconds of a fill the footer shows **Cancel** beside the grey
+- After 5 seconds of a fill the action row shows **Cancel** beside the grey
   button (same row, same top edge, 48px, quiet). It sends `stopFill` with
   `chrome.tabs.sendMessage` to every frame of the tab; `review.js` accepts it
   only from `popup.html` of this extension, so a page cannot.
@@ -69,3 +68,10 @@ Branch `feat/simpler-extension-panel`. OpenSpec change `simpler-extension-panel`
 - Cancel in the middle of a real form, and unticking Auto Apply on an https
   server, are not tested in a browser.
 - Open the panel on a page with no job: it shows the same screen with the page title.
+
+## Button under the counts, saved-job score, job-site access
+
+- The action row (Fill / Filling… / Stopping… / Cancel and the never-submits line) is under the counts and bar; the footer and its sticky CSS are gone.
+- A saved job the score route scored from text only (a tracked posting no longer listed) came back with no `job_posting_id`, so the panel said both "matches a saved job" and "Fill to see". The panel now trusts the match from `/autofill/resumes` and shows the score, or "This saved job has no description to score."
+- The preview title uses the saved job's title (from the score answer) when matched, else `previewJob` (job.js): the address's title, never a form step name such as Create Account. `guessJob` is unchanged, so tracking is unchanged. The server returns no company for a matched posting, so none is shown.
+- Pressing Fill on a tab the panel cannot read asks for `https://*/*` in the click (optional in the manifest), then fills the tab that was pressed. It is the same permission as the Settings row, now "Work on every job site"; `autoApplyAllowed` runs after a grant. With access, a page that is not a job or hiring page (`systemOf` or the service worker's `isHiringHost`) sends nothing and says "Open a job to fill it."

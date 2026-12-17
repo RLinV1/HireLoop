@@ -1,6 +1,6 @@
 ## 1. Panel
 
-- [x] 1.1 Pinned one-big-button footer in the review, with Filling… state and a status for screen readers
+- [x] 1.1 One-big-button row under the counts in the review, with Filling… state and a status for screen readers
 - [x] 1.2 Remove End review and its close action
 - [x] 1.3 Send the fill state from the page (`review.js`) to the side panel
 - [x] 1.4 Default review screen before a fill, from the tab's address and title only

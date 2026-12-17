@@ -1142,7 +1142,7 @@ The extension SHALL treat a react-select list that already shows a chosen value 
 
 ### Requirement: One screen and one big Fill button
 
-The side panel SHALL show the review layout as its main screen, with one full-width button pinned at its bottom: Fill before a fill, Fill again after. While a fill runs the button SHALL be disabled and read Filling…. The review SHALL have no End review button.
+The side panel SHALL show the review layout as its main screen, with one full-width button right under the counts: Fill before a fill, Fill again after. While a fill runs the button SHALL be disabled and read Filling…. The review SHALL have no End review button.
 
 #### Scenario: Before a fill
 - **WHEN** a job page is open and nothing was filled
@@ -1158,11 +1158,11 @@ The side panel SHALL show the review layout as its main screen, with one full-wi
 
 #### Scenario: The panel cannot read the page address
 - **WHEN** the active tab's address and title are not available to the panel
-- **THEN** it shows the same layout with "Click the HireLoop icon in the toolbar to use this page.", sends nothing to the server, and redraws after the icon is clicked
+- **THEN** it shows the same layout headed "Allow HireLoop on job sites", with one line to press Fill and choose Allow once or click the toolbar icon, and sends nothing to the server
 
 #### Scenario: Settings
 - **WHEN** the user opens Settings
-- **THEN** it holds the Track, Autofill button and Auto Apply checkboxes, and unticking Auto Apply gives back the job-site permission but not the server's
+- **THEN** it holds the Track, Autofill button and "Work on every job site" checkboxes, and unticking the last gives back the job-site permission but not the server's
 
 ### Requirement: Cancel stops a slow fill
 
@@ -1179,3 +1179,23 @@ After a fill has run for 5 seconds the panel SHALL show Cancel beside the grey F
 #### Scenario: A web page sends the stop message
 - **WHEN** a web page or another extension sends the stop message
 - **THEN** the fill goes on
+
+### Requirement: Fill asks for job-site access on a press, never before
+
+Pressing Fill on a tab the panel cannot read SHALL ask Chrome for `https://*/*` in the click, then show that job and fill that same tab. If declined, the toolbar-icon message stays and nothing is asked again until the next press. With that access the panel SHALL send nothing to the server for a page that is not a job or hiring page, and SHALL say "Open a job to fill it."
+
+#### Scenario: Allowed
+- **WHEN** the user presses Fill on a tab the panel cannot read and allows
+- **THEN** the panel shows that job and fills that tab, even if the user switched tabs while Chrome asked
+
+#### Scenario: Declined
+- **WHEN** the user declines
+- **THEN** nothing is filled, the toolbar-icon message shows, and Chrome is not asked again until the next press
+
+#### Scenario: Not a job page
+- **WHEN** the panel can read a page that is not a job or hiring page
+- **THEN** it says "Open a job to fill it." and sends nothing to the server, and Fill still works
+
+#### Scenario: A saved job with no score
+- **WHEN** the page matches a saved job
+- **THEN** the panel shows its score, or one line that the saved job has no description, never a request to fill

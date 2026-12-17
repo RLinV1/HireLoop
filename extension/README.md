@@ -96,7 +96,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    (the one tailored for it, else your starred one, is picked to start).
    The form attaches it and your AI writes the form's answers from it. The
    pick holds for this tab only. Opening the panel never fills or changes
-   the page. The one big **Fill** button sits at the bottom; while a fill
+   the page. The one big **Fill** button sits right under the counts; while a fill
    runs it is greyed and reads **Filling…**, and after it, **Fill again**.
    If a fill takes more than 5 seconds, **Cancel** appears beside it. It stops
    the fill: what was filled stays, the rest is listed under **Needs you**,
@@ -302,7 +302,7 @@ lead there on purpose. Signing out forgets the queue's tabs and the Tab Closed l
 Auto Apply needs two things the rest of the extension doesn't:
 
 - **Permission to fill job sites you didn't click on.** The queue opens
-  sites for you, so the **Auto Apply** checkbox in the side panel's Settings
+  sites for you, so the **Work on every job site** checkbox in the side panel's Settings
   asks once, in its click, for `https://*/*` (plus your web app's address). Until then the
   queue opens nothing and the Auto Apply page says so. Remove it in
   Chrome's extension settings, by unticking that checkbox (your server's

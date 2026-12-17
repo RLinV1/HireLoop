@@ -98,6 +98,25 @@
     return { company: company.trim(), title: title.trim(), system: system ? system.name : null };
   }
 
+  const STEP_NAME = /^(create account|sign in|log in|sign up|my information|my experience|application questions|voluntary disclosures|self identify|review|apply|job application|careers?)$/i;
+
+  /** The job an open page is for, before any fill: never the name of a form step. */
+  function previewJob(url, pageTitle) {
+    const found = guessJob({ url, pageTitle });
+    let title = STEP_NAME.test(found.title.trim()) ? "" : found.title;
+    if (!title && found.system === "Workday") {
+      let path = String(url || "");
+      try {
+        path = decodeURIComponent(path);
+      } catch {
+        path = String(url || "");
+      }
+      const m = path.match(/\/job\/[^/?#]+\/([^/?#]+?)(?:_[A-Za-z]*\d[\w-]*)?(?:[/?#]|$)/);
+      if (m) title = pretty(m[1]);
+    }
+    return { company: found.company, title };
+  }
+
   const CLOSED = [
     { host: /^jobs\.(eu\.)?lever\.co$/, text: /\bjob posting you['’]re looking for might have closed, or it has been removed\b/i },
     { host: /^jobs\.ashbyhq\.com$/, text: /^\s*(Job|Page) not found\s+The (job|page) you requested was not found\b/i },
@@ -119,5 +138,5 @@
     return CLOSED.some((c) => c.host.test(u.hostname) && (!c.path || c.path.test(u.pathname)) && (c.query ? c.query.test(u.search) : c.text.test(text || "")));
   }
 
-  return { closedPosting, guessJob, systemOf, pretty, titleFrom, HEADING };
+  return { closedPosting, guessJob, previewJob, systemOf, pretty, titleFrom, HEADING };
 });

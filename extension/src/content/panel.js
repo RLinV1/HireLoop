@@ -33,6 +33,8 @@
     .job .title { margin-top: 2px; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .job .title.wrap { white-space: normal; font-size: 14px; }
+    .job .company.wrapline { white-space: normal; }
+    .job .company { min-height: 19px; }
     .job .company { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     button { font: inherit; font-weight: 500; cursor: pointer; border: 1px solid #d5d7e0; background: #fff; color: var(--ink);
       border-radius: 7px; padding: 6px 10px; }
@@ -77,11 +79,11 @@
     .note { font-size: 12px; color: var(--muted); }
     .warn { font-size: 12px; color: #92400e; margin-top: 4px; }
     .error { color: #b91c1c; }
-    .foot { position: sticky; bottom: 0; background: #fff; padding: 12px 18px 14px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
+    .act { padding: 12px 18px 14px; border-bottom: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
     .mainrow { display: flex; gap: 8px; margin: 0 0 8px; }
-    .foot .quiet { flex: none; min-height: 48px; padding: 0 16px; font-size: 14px; border-radius: 10px; background: #fff; color: var(--ink); }
-    .foot button.primary { display: block; flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
-    .foot button.primary:disabled { opacity: 1; background: #e7e9ee; border-color: #e7e9ee; color: var(--muted); box-shadow: none; }
+    .act .quiet { flex: none; min-height: 48px; padding: 0 16px; font-size: 14px; border-radius: 10px; background: #fff; color: var(--ink); }
+    .act button.primary { display: block; flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
+    .act button.primary:disabled { opacity: 1; background: #e7e9ee; border-color: #e7e9ee; color: var(--muted); box-shadow: none; }
     a { color: var(--brand-dark); }
     .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: #f4f6ff; }
     .resume .pick { display: flex; align-items: center; gap: 8px; }
@@ -172,17 +174,25 @@
     const unmatched = by("unmatched").filter(named);
 
     const panel = h(doc, "aside", { class: "panel", "aria-label": "HireLoop" });
-    const jobTitle = view.noPage ? "Click the HireLoop icon in the toolbar to use this page."
-      : (view.job && (view.job.title || view.job.company)) || "Review what was filled";
+    const jobTitle = view.noPage ? "Allow HireLoop on job sites" : view.notJob ? "Open a job to fill it."
+      : (view.job && (view.job.title || view.job.company)) || (view.preview ? "This job" : "Review what was filled");
     const jobCompany = view.job && view.job.title ? view.job.company || "" : "";
+    const titleEl = h(doc, "div", { class: view.noPage ? "title wrap" : "title", title: jobTitle }, jobTitle);
+    const setTitle = (t) => {
+      if (!view.preview || !t) return;
+      titleEl.textContent = t;
+      titleEl.title = t;
+    };
     const chips = h(doc, "div", { class: "chips" });
     const filledCount = filled.length + ((view.account && view.account.results) || []).filter((r) => r.status === "filled").length;
     if (!view.error) {
       const total = filledCount + needs.length + questions.length;
       panel.appendChild(h(doc, "div", { class: "job" },
         h(doc, "div", { class: "eyebrow" }, "Application review"),
-        h(doc, "div", { class: view.noPage ? "title wrap" : "title", title: jobTitle }, jobTitle),
-        jobCompany ? h(doc, "div", { class: "company", title: jobCompany }, jobCompany) : null));
+        titleEl,
+        view.noPage && !view.declined
+          ? h(doc, "div", { class: "company wrapline" }, "Press Fill and choose Allow once. Or click the HireLoop icon on each tab.")
+          : h(doc, "div", { class: "company", title: jobCompany }, jobCompany)));
       panel.appendChild(h(doc, "div", { class: "stats" }, chips,
         h(doc, "div", { class: "bar", role: "progressbar", "aria-label": "Filled", "aria-valuemin": "0", "aria-valuemax": String(total || 1), "aria-valuenow": String(filledCount) },
           h(doc, "i", { style: `width:${total ? Math.round((filledCount / total) * 100) : 0}%` }))));
@@ -204,7 +214,7 @@
       }
       if (view.notice) body.appendChild(h(doc, "p", { class: "note" }, view.notice));
 
-      if (view.onResumes) body.appendChild(resumeBox(doc, view, host));
+      if (view.onResumes) body.appendChild(resumeBox(doc, view, host, setTitle));
       const account = view.account && accountBox(doc, view);
       if (account) body.appendChild(account);
 
@@ -266,8 +276,8 @@
         }
       });
     }
-    panel.appendChild(h(doc, "div", { class: "foot" }, h(doc, "div", { class: "mainrow" }, again, cancel),
-      h(doc, "div", {}, "Review every field. This helper never submits."), status));
+    panel.insertBefore(h(doc, "div", { class: "act" }, h(doc, "div", { class: "mainrow" }, again, cancel),
+      h(doc, "div", {}, "Review every field. This helper never submits."), status), body);
     shadow.appendChild(panel);
     return shadow;
   }
@@ -411,7 +421,7 @@
    * onScore({resume, refine}) -> Promise<AtsScoreResponse>. Loads after the
    * panel draws, so a slow server never holds the fill's review.
    */
-  function resumeBox(doc, view, host) {
+  function resumeBox(doc, view, host, setTitle) {
     const box = h(doc, "details", { class: "resume", open: true }, h(doc, "summary", {}, "Resume and ATS score"));
     const status = h(doc, "div", { class: "note" }, "Loading your resumes...");
     const pick = h(doc, "div", { class: "pick" });
@@ -485,13 +495,18 @@
         return;
       }
       if (!host.isConnected) return;
-      if (view.preview && !result.job_posting_id) {
+      const saved = result.job_posting_id || matched;
+      if (view.preview && !saved) {
         score.replaceChildren(h(doc, "div", { class: "note" }, "Fill to see your ATS score."));
         return;
       }
+      if (saved && result.job_title) {
+        setTitle(result.job_title);
+        view.onJobTitle?.(result.job_title);
+      }
       const s = ats.summary(result);
       const tone = s.score >= 80 ? "strong" : s.score >= 60 ? "fair" : "weak";
-      const against = result.job_posting_id
+      const against = saved
         ? `Scored against your saved posting "${result.job_title}".`
         : "Scored against this page's text.";
       const parts = [
@@ -500,7 +515,9 @@
       ];
       if (s.total) {
         parts.push(h(doc, "div", { class: "note" }, `Keywords: ${s.found} of ${s.total}.` + (s.missing.length ? ` Missing: ${s.missing.slice(0, 8).join(", ")}` : "")));
-      } else if (!result.job_posting_id) {
+      } else if (saved) {
+        parts.push(h(doc, "div", { class: "warn" }, "This saved job has no description to score."));
+      } else {
         parts.push(h(doc, "div", { class: "warn" }, "No job description on this page, so keywords aren't scored."));
       }
       if (s.tips.length) parts.push(h(doc, "ul", { class: "tips" }, s.tips.map((t) => h(doc, "li", {}, t))));
@@ -529,7 +546,7 @@
       }
       if (!host.isConnected) return;
       status.textContent = current
-        ? (matched ? "This page matches a job you saved in HireLoop." : "")
+        ? ""
         : "Add a resume in HireLoop to see its score.";
       drawPick();
       await drawScore(false);

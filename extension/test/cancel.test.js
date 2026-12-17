@@ -13,7 +13,7 @@ function drawn(view) {
   const doc = load("greenhouse-like.html").window.document;
   let set;
   const shadow = panel.render(doc, { results: [], onBusy: (fn) => { set = fn; }, ...view });
-  return { doc, shadow, set, cancel: shadow.querySelector(".foot .quiet"), main: shadow.querySelector(".foot button.primary") };
+  return { doc, shadow, set, cancel: shadow.querySelector(".act .quiet"), main: shadow.querySelector(".act button.primary") };
 }
 
 test("Cancel is hidden for the first 5 seconds of a fill, then appears beside the grey button", async () => {

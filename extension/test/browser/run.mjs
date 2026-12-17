@@ -206,13 +206,14 @@ try {
     await page.goto("chrome://version/");
     await page.bringToFront();
     await popup.waitForTimeout(500);
-    const button = popup.locator(".review:not([hidden]) .foot button.primary");
-    await popup.waitForFunction(() => /Click the HireLoop icon in the toolbar to use this page\./.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    const button = popup.locator(".review:not([hidden]) .act button.primary");
+    await popup.waitForFunction(() => /Allow HireLoop on job sites/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
     await popup.screenshot({ path: path.join(work, "no-address.png") });
+    await popup.evaluate(() => { chrome.permissions.request = async () => false; });
     await button.click();
     await popup.waitForFunction(() => /Can't fill this page/.test(document.getElementById("message").textContent));
     await popup.waitForFunction(() => {
-      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary");
       return !b.disabled && b.textContent === "Fill";
     });
     await page.close();
@@ -223,10 +224,10 @@ try {
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/no-form.html`);
     await page.bringToFront();
-    const button = popup.locator(".review:not([hidden]) .foot button.primary");
-    await popup.waitForFunction(() => /Nothing to fill/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    const button = popup.locator(".review:not([hidden]) .act button.primary");
+    await popup.waitForFunction(() => /Open a job to fill it/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
     await button.click();
-    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary").textContent === "Filling…");
+    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").textContent === "Filling…");
     const other = await context.newPage();
     await other.goto("chrome://version/");
     await other.bringToFront();
@@ -236,7 +237,7 @@ try {
     assert.equal(await button.textContent(), "Filling…", "the state is back after switching tabs");
     assert.equal(await button.isDisabled(), true);
     await popup.waitForFunction(() => {
-      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary");
       return !b.disabled && b.textContent === "Fill again";
     }, null, { timeout: 25000 });
     await other.close();
@@ -248,21 +249,21 @@ try {
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/no-form.html`);
     await page.bringToFront();
-    const text = () => popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".foot .mainrow")?.innerText || "");
+    const text = () => popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".act .mainrow")?.innerText || "");
     const state = () => popup.evaluate(() => {
       const s = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot;
-      const main = s.querySelector(".foot button.primary");
-      const cancel = s.querySelector(".foot .quiet");
+      const main = s.querySelector(".act button.primary");
+      const cancel = s.querySelector(".act .quiet");
       return { main: main.textContent, disabled: main.disabled, cancel: !cancel.hidden, top: main.getBoundingClientRect().top, h: cancel.getBoundingClientRect().height };
     });
-    await popup.waitForFunction(() => /Nothing to fill/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
+    await popup.waitForFunction(() => /Open a job to fill it/.test(document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.textContent || ""));
     const idle = await state();
-    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary").click());
+    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").click());
     await popup.waitForTimeout(1500);
     const early = await state();
     assert.equal(early.main, "Filling…");
     assert.equal(early.cancel, false, "no Cancel in the first seconds");
-    await popup.waitForFunction(() => !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot .quiet").hidden, null, { timeout: 8000 });
+    await popup.waitForFunction(() => !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act .quiet").hidden, null, { timeout: 8000 });
     const late = await state();
     assert.equal(late.disabled, true);
     assert.ok(late.h >= 44, "Cancel is at least 44px high");
@@ -272,10 +273,10 @@ try {
       await popup.screenshot({ path: path.join(work, `cancel-${width}.png`) });
     }
     await popup.setViewportSize({ width: 320, height: 550 });
-    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot .quiet").click());
+    await popup.evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act .quiet").click());
     assert.match(await text(), /Stopping…/);
     await popup.waitForFunction(() => {
-      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary");
+      const b = document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary");
       return !b.disabled && /^Fill/.test(b.textContent);
     }, null, { timeout: 8000 });
     await page.close();
@@ -291,15 +292,19 @@ try {
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?sidebar`);
     await page.bringToFront();
     const review = popup.locator(".review:not([hidden])");
-    const start = review.locator(".foot button.primary");
+    const start = review.locator(".act button.primary");
     await start.waitFor();
     assert.equal((await start.textContent()).trim(), "Fill", "before a fill the one big button reads Fill");
     const before = await start.boundingBox();
     assert.ok(before.height >= 44 && before.width > 250, "Fill is one big button");
     await popup.screenshot({ path: path.join(work, "before-fill.png") });
+    const wide = popup.viewportSize();
+    await popup.setViewportSize({ width: 320, height: wide.height });
+    await popup.screenshot({ path: path.join(work, "before-fill-320.png") });
+    await popup.setViewportSize(wide);
     await start.click();
     await review.locator("button.chip.ask").waitFor({ timeout: 8000 });
-    const after = await review.locator(".foot button.primary").boundingBox();
+    const after = await review.locator(".act button.primary").boundingBox();
     assert.equal(Math.round(after.y + after.height), Math.round(before.y + before.height), "the button stays where it was");
     await popup.screenshot({ path: path.join(work, "sidebar.png") });
     assert.equal(await page.locator("#jfh-panel-host").count(), 0);
@@ -316,12 +321,12 @@ try {
     assert.equal(await page.locator("#first_name").evaluate((el) => el.value), "Sam");
     const other = await context.newPage();
     await other.bringToFront();
-    await popup.waitForSelector(".review:not([hidden]) .foot button.primary");
+    await popup.waitForSelector(".review:not([hidden]) .act button.primary");
     await page.bringToFront();
     await popup.setViewportSize({ width: 320, height: 550 });
     assert.equal(await popup.evaluate(() => document.documentElement.scrollWidth), 320);
     assert.equal(await review.getByText("End review").count(), 0, "a review has no End review button");
-    const again = review.locator(".foot button.primary");
+    const again = review.locator(".act button.primary");
     const foot = await again.boundingBox();
     assert.ok(foot.height >= 44 && foot.width > 250, "Fill again is one big button");
     await popup.screenshot({ path: path.join(work, "review-320.png") });
@@ -330,8 +335,8 @@ try {
     assert.ok((await again.boundingBox()).height >= 44, "the button keeps its size in a short window");
     await popup.setViewportSize({ width: 320, height: 550 });
     await again.click();
-    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".foot button.primary")?.textContent === "Fill again" &&
-      !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary").disabled, null, { timeout: 15000 });
+    await popup.waitForFunction(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".act button.primary")?.textContent === "Fill again" &&
+      !document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").disabled, null, { timeout: 15000 });
     await page.close();
     await other.close();
   });
@@ -748,7 +753,7 @@ try {
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?native`);
     await page.bringToFront();
-    await popup.evaluate(() => chrome.extension.getViews().find((w) => w !== window).document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".foot button.primary").click());
+    await popup.evaluate(() => chrome.extension.getViews().find((w) => w !== window).document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").click());
     await popup.waitForFunction(() => chrome.extension.getViews().some((w) =>
       w !== window && w.document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector("button.chip.ask")),
       null, { timeout: 10000 });

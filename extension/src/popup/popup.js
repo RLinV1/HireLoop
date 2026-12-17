@@ -149,16 +149,24 @@ $("sign-in-form").addEventListener("submit", (event) => {
   });
 });
 
-async function fillActive() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || tab.id == null) {
-    say("No tab to fill.", true);
-    return false;
-  }
+async function fillTab(tabId) {
   say("");
-  const reply = await send({ type: "fillTab", tabId: tab.id });
+  const reply = await send({ type: "fillTab", tabId });
   if (!reply.ok) say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
   return reply.ok;
+}
+
+// Asked in the Fill press itself, before any await: Chrome only shows the
+// prompt for a user gesture. It is the same permission as the Auto Apply row.
+function requestAccess() {
+  const web = $("auto-apply-on").dataset.web;
+  return chrome.permissions.request({ origins: ["https://*/*", web].filter(Boolean) }).then(async (granted) => {
+    if (granted) {
+      await send({ type: "autoApplyAllowed" });
+      drawAutoApply();
+    }
+    return granted;
+  });
 }
 
 $("sign-out").addEventListener("click", async () => {
@@ -262,7 +270,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
-const showReviews = sidebar({ say, send, fill: fillActive, resetPage() { say(""); } });
+const showReviews = sidebar({ say, send, fill: fillTab, allow: requestAccess, resetPage() { say(""); } });
 
 // Auto-track (openspec/specs/extension-autofill): on unless turned off here.
 chrome.storage.local.get("autoTrack").then(({ autoTrack }) => {

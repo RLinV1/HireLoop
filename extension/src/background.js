@@ -414,7 +414,7 @@ async function status() {
 }
 
 const POPUP_ONLY = new Set([
-  "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "autoApply", "autoApplyAllowed",
+  "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile",
@@ -1043,6 +1043,12 @@ async function handle(message, sender) {
     case "fillTab":
       await inject(message.tabId);
       return true;
+    case "hiringHost":
+      try {
+        return isHiringHost(new URL(String(message.url || "")).hostname);
+      } catch {
+        return false;
+      }
     case "autoApply":
       return autoApplyStatus();
     case "autoApplyAllowed":

@@ -2,7 +2,7 @@
 // across tab switches so unfinished drafts stay with their own form.
 "use strict";
 
-function sidebar({ resetPage, say, send, fill }) {
+function sidebar({ resetPage, say, send, fill, allow }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
   const filling = new Map();
@@ -14,6 +14,7 @@ function sidebar({ resetPage, say, send, fill }) {
   let settings = false;
   let signedIn = false;
   let previewKey = null;
+  let declined = null;
   const scores = new Map();
   let setPreviewBusy = null;
   const preview = document.createElement("div");
@@ -60,21 +61,40 @@ function sidebar({ resetPage, say, send, fill }) {
     if (key === previewKey) return;
     previewKey = key;
     const { job, panel } = globalThis.__jfh;
+    const press = (needsAccess) => async () => {
+      const id = active;
+      const access = needsAccess ? allow() : null;
+      if (access && !(await access)) {
+        declined = id;
+        previewKey = null;
+        say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
+        return draw();
+      }
+      if (access) {
+        declined = null;
+        previewKey = null;
+        draw();
+      }
+      setPreviewBusy?.({ since: Date.now() });
+      if (!(await fill(id))) return draw();
+      setTimeout(draw, 1500);
+    };
     const common = {
       results: [], preview: true, idle: "Fill",
-      onRefill: async () => {
-        setPreviewBusy?.({ since: Date.now() });
-        if (!(await fill())) return draw();
-        setTimeout(draw, 1500);
-      },
+      onRefill: press(!tab.url),
       onBusy: (set) => { setPreviewBusy = set; set(activeBusy()); },
       onCancel: cancelFill,
     };
     if (!tab.url) {
-      panel.render(document, { ...common, noPage: true, job: {} }, preview);
+      panel.render(document, { ...common, noPage: true, declined: declined === tab.id, job: {} }, preview);
       return;
     }
-    const found = job.guessJob({ url: tab.url, pageTitle: tab.title || "" });
+    const hiring = job.systemOf(tab.url) || (await send({ type: "hiringHost", url: tab.url })).data === true;
+    if (!hiring) {
+      panel.render(document, { ...common, notJob: true, job: {} }, preview);
+      return;
+    }
+    const found = job.previewJob(tab.url, tab.title || "");
     const ask = async (message) => {
       const reply = await send({ ...message, tabId: tab.id, pageUrl: tab.url || "" });
       if (!reply.ok) throw new Error(reply.error);
