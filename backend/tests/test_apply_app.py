@@ -351,7 +351,7 @@ async def test_the_app_reads_its_profile_from_workit_and_keeps_the_students_answ
     assert profile["answered_questions"] == {"Why us?": "Boats.", "Which shift?": "Nights", "Skipped?": ""}
     assert profile["identity"]["preferred_first_name"] == "Sammy"  # a fact the engine read from an answer
     assert refused.status_code == 422  # a file's path is the Mac's, never HireLoop's
-    assert got.json()["policies"]["how_heard"]["text"] == "HireLoop" and got.json()["files"] == {}
+    assert got.json()["policies"]["how_heard"]["text"] == "LinkedIn" and got.json()["files"] == {}
 
 
 async def test_the_app_reads_its_story_bank_and_voice_from_workit_and_an_essay_facts_answer_stays_out_of_it(

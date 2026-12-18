@@ -201,7 +201,7 @@ await check("greenhouse-like: every saved fact filled, EEO picked, resume attach
     "#q_auth": "1", "#q_sponsor": "0", "#gender": "2", "#hispanic_ethnicity": "Yes",
     "#race": "4", // Hispanic or Latino: the applicant saved Hispanic yes
     "#veteran_status": "1", "#disability_status": "3",
-    "#preferred_name": "", "#q_why": "", "#q_hear": "", "#q_ref": "", "#g-recaptcha-response": "",
+    "#preferred_name": "", "#q_why": "", "#q_hear": "LinkedIn", "#q_ref": "", "#g-recaptcha-response": "",
   });
   assert.deepEqual(await fileOf(page, "#resume"), RESUME);
   assert.equal(await fileOf(page, "#cover_letter"), null, "the cover letter input gets no resume");
@@ -293,7 +293,7 @@ await check("React + react-select: React state updated, follow-up question answe
     first_name: "Jordan", last_name: "Rivera", email: PERSON.email, phone: PERSON.phone,
     location: "Stony Brook, New York, United States", resume: "Jordan_Rivera_Resume.pdf",
     q_linkedin: PERSON.linkedin, q_website: PERSON.portfolio,
-    q_auth: "1", q_adult: "1", q_sponsor: "0", q_start: "06/07/2027",
+    q_auth: "1", q_adult: "1", q_sponsor: "0", q_heard: "1", q_start: "06/07/2027",
     gender: "2", hispanic_ethnicity: "1", veteran_status: "1", disability_status: "3",
   });
   assert.deepEqual(await fileOf(page, "#resume"), RESUME);
@@ -373,15 +373,15 @@ await check("workday multi-step: each step filled after the applicant moves on; 
   await fill(page);
   await assertValues(page, {
     "#legalNameSection_firstName": "Jordan", "#legalNameSection_lastName": "Rivera", "#addressSection_addressLine1": ANSWERS.address_line1,
-    "#addressSection_city": "Stony Brook", "#addressSection_postalCode": "11790", "#email": PERSON.email, "#phone-number": PERSON.phone, "#source": "",
+    "#addressSection_city": "Stony Brook", "#addressSection_postalCode": "11790", "#email": PERSON.email, "#phone-number": PERSON.phone, "#source": "LinkedIn",
   });
   assert.equal(await page.textContent("#addressSection_countryRegion"), "New York");
   assert.equal(await page.textContent("#country"), "United States of America");
-  for (const sel of ["#source", "#prevWorker0"]) assert.equal(await mark(page, sel), "needs", sel);
+  assert.equal(await mark(page, "#source"), "filled");
+  assert.equal(await mark(page, "#prevWorker0"), "needs");
   assert.equal(await page.textContent("#phone-device-type"), "Mobile");
   assert.equal(await mark(page, "#phone-device-type"), "review");
   // The applicant answers the rest and moves on.
-  await page.fill("#source", "LinkedIn");
   await page.check("#prevWorker1");
   await next(1);
 

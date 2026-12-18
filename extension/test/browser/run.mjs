@@ -428,10 +428,8 @@ try {
     assert.equal(v["address--countryRegion"], "New York");
     assert.equal(v["phoneNumber--phoneNumber"], "631-555-0100");
     assert.deepEqual(await pills("phoneNumber--countryPhoneCode"), ["United States of America (+1)"]);
-    assert.equal(await page.getAttribute("[id='source--source']", "data-jfh"), "needs");
-    await page.click("[id='source--source']");
-    await page.click("[data-automation-label='Job Board']");
-    await page.click("[data-automation-label='LinkedIn']");
+    assert.equal(await page.getAttribute("[id='source--source']", "data-jfh"), "filled");
+    assert.deepEqual(await pills("source--source"), ["LinkedIn"]);
     await page.check("#candidateIsPreviousWorker-1");
     await page.click("[id='phoneNumber--phoneType']");
     await page.click("[data-automation-label='Mobile']");

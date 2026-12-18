@@ -101,7 +101,7 @@ const DISABILITY = { yes: /^yes/i, no: /^no\b/i, declined: /not (want|wish)|decl
 
 /** Whether `got` is right for `fact` given the truth `t`; [ok, want]. */
 function judge(fact, got, t, opts = {}) {
-  const want = t[fact];
+  const want = fact === "how_heard" ? t[fact] || "LinkedIn" : t[fact];
   const blank = norm(got) === "" || /^(select( one)?|select\.\.\.|choose one|\(select\)|month|year)$/i.test(norm(got));
   if (want == null || want === "") return [blank, "(blank)"];
   if (blank) return [false, want];
@@ -212,7 +212,7 @@ const SITES = {
   workday: { page: "workday-multistep.html", steps: [
     [["first_name", "value", "#legalNameSection_firstName"], ["last_name", "value", "#legalNameSection_lastName"], ["address_line1", "value", "#addressSection_addressLine1"],
       ["city", "value", "#addressSection_city"], ["state", "text", "#addressSection_countryRegion"], ["postal_code", "value", "#addressSection_postalCode"],
-      ["email", "value", "#email"], ["phone", "value", "#phone-number"], ["none", "value", "#source"]],
+      ["email", "value", "#email"], ["phone", "value", "#phone-number"], ["how_heard", "value", "#source"]],
     [["current_title", "value", "#jobTitle"], ["current_company", "value", "#companyName"], ["school", "value", "#schoolName"], ["degree", "text", "#degree"],
       ["field_of_study", "value", "#fieldOfStudy"], ["gpa", "value", "#gradeAverage"], ["linkedin", "value", "#linkedinQuestion"], ["file", "file", "#file-upload-input-ref"]],
     [["work_authorized_us", "text", "#q-auth"], ["needs_sponsorship", "text", "#q-sponsor"], ["age_18_or_over", "text", "#q-age"], ["none", "value", "#q-salary"]],
