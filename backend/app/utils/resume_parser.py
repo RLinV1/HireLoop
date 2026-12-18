@@ -523,9 +523,19 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 _BULLET_GLYPHS_RE = re.compile(r'[▪●◦·➢►▸➤✓✔\uf0b7\uf0a7\uf076\uf0d8]')
 
 
+_WORD_GAP_RE = re.compile(r'(?<=\S) +(?=\S)')
+
+
+def _single_spaced(text: str) -> str:
+    gaps = _WORD_GAP_RE.findall(text)
+    if sum(len(gap) > 1 for gap in gaps) * 2 <= len(gaps):
+        return text
+    return _WORD_GAP_RE.sub(lambda m: " " * max(1, len(m[0]) - 1), text)
+
+
 def _clean_text(text: str) -> str:
     # use library to clean up text
-    text = ftfy.fix_text(text)
+    text = _single_spaced(ftfy.fix_text(text))
     # before the bullets: a ring after a number is a degree sign
     text = fix_symbols(text)
     text = _BULLET_GLYPHS_RE.sub('•', text)
