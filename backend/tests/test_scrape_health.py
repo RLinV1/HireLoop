@@ -20,9 +20,6 @@ from app.schemas.auth import AccountType, AuthenticatedAccount
 pytestmark = pytest.mark.anyio
 
 ADMIN = "dev@example.com"
-NOW = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
-# Earlier than NOW and on the same UTC day, so a test of one day's counts holds just after midnight.
-EARLIER = NOW.replace(hour=0, minute=0, second=0)
 
 
 def _as(email: str) -> None:
@@ -31,7 +28,7 @@ def _as(email: str) -> None:
     )
 
 
-async def _board(session, ats, token, *, failures=0, last_read=NOW, rest_until=None, enabled=True) -> uuid.UUID:
+async def _board(session, ats, token, *, last_read, failures=0, rest_until=None, enabled=True) -> uuid.UUID:
     return (await session.execute(text(
         "INSERT INTO scraper_schedules (ats, token, company, enabled, last_read_at, consecutive_failures, rest_until)"
         " VALUES (:ats, :token, :token, :enabled, :last_read, :failures, :rest) RETURNING id"
@@ -39,7 +36,7 @@ async def _board(session, ats, token, *, failures=0, last_read=NOW, rest_until=N
         "rest": rest_until})).scalar_one()
 
 
-async def _task(session, schedule_id, status, *, seconds=10, error=None, at=NOW) -> None:
+async def _task(session, schedule_id, status, *, at, seconds=10, error=None) -> None:
     await session.execute(text(
         "INSERT INTO scraper_tasks (schedule_id, status, started_at, finished_at, error)"
         " VALUES (:s, :status, :start, :at, :error)"
@@ -47,20 +44,20 @@ async def _task(session, schedule_id, status, *, seconds=10, error=None, at=NOW)
         "error": error})
 
 
-async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(database, monkeypatch):
+async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(database, monkeypatch, now):
     monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     scrape_health.forget()
     async with database() as s:
-        good = await _board(s, "greenhouse", "acme")
-        bad = await _board(s, "greenhouse", "broken", failures=3,
-                           rest_until=NOW + datetime.timedelta(hours=1))
-        await _board(s, "lever", "old", last_read=NOW - datetime.timedelta(days=3))
-        await _board(s, "lever", "off", enabled=False, failures=9)  # disabled: counted nowhere
-        await _task(s, good, "done", seconds=10)
-        await _task(s, good, "done", seconds=20)
-        await _task(s, bad, "failed", error="HTTP 404", at=EARLIER)
-        await _task(s, bad, "failed", error="HTTP 500")
-        await _task(s, good, "done", at=NOW - datetime.timedelta(days=30))  # outside the window
+        good = await _board(s, "greenhouse", "acme", last_read=now)
+        bad = await _board(s, "greenhouse", "broken", last_read=now, failures=3,
+                           rest_until=now + datetime.timedelta(hours=1))
+        await _board(s, "lever", "old", last_read=now - datetime.timedelta(days=3))
+        await _board(s, "lever", "off", last_read=now, enabled=False, failures=9)  # disabled: counted nowhere
+        await _task(s, good, "done", at=now, seconds=10)
+        await _task(s, good, "done", at=now, seconds=20)
+        await _task(s, bad, "failed", error="HTTP 404", at=now.replace(hour=0, minute=0, second=0))
+        await _task(s, bad, "failed", at=now, error="HTTP 500")
+        await _task(s, good, "done", at=now - datetime.timedelta(days=30))  # outside the window
         # the backlog: one active task a board (scraper_tasks_active_schedule_idx)
         await s.execute(text("INSERT INTO scraper_tasks (schedule_id) VALUES (:g), (:b)"), {"g": good, "b": bad})
         await s.execute(text("INSERT INTO job_sources (schedule_id, apply_url) VALUES (:s, 'https://a/1'), (:s, 'https://a/2')"),
@@ -75,7 +72,7 @@ async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(da
             answer = (await api.get("/admin/scrape-health?days=7")).json()
             # Kept for 10 minutes: a board added now is not in the next answer.
             async with database() as s:
-                await _board(s, "ashby", "late")
+                await _board(s, "ashby", "late", last_read=now)
                 await s.commit()
             assert (await api.get("/admin/scrape-health?days=7")).json() == answer
     finally:
@@ -86,7 +83,7 @@ async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(da
     assert boards.pop("oldest_pending_at") is not None
     assert boards == {"boards": 3, "failing": 1, "resting": 1, "stale": 1, "pending": 2, "claimed": 0}
     assert [(r["ats"], r["boards"], r["read"]) for r in answer["systems"]] == [("greenhouse", 2, 2), ("lever", 1, 1)]
-    today = {r["ats"]: r for r in answer["days"] if r["day"] == NOW.date().isoformat()}
+    today = {r["ats"]: r for r in answer["days"] if r["day"] == now.date().isoformat()}
     assert today["greenhouse"]["done"] == 2
     assert today["greenhouse"]["failed"] == 2
     assert today["greenhouse"]["mean_seconds"] == pytest.approx(15)
@@ -97,20 +94,20 @@ async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(da
     ]
 
 
-async def test_scrape_health_groups_failed_reads_by_reason(database, monkeypatch):
+async def test_scrape_health_groups_failed_reads_by_reason(database, monkeypatch, now):
     monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     scrape_health.forget()
     minute = datetime.timedelta(minutes=1)
     async with database() as s:
-        acme = await _board(s, "ashby", "acme")
-        globex = await _board(s, "workday", "globex")
+        acme = await _board(s, "ashby", "acme", last_read=now)
+        globex = await _board(s, "workday", "globex", last_read=now)
         # One cause, two boards, three reads: the text after the reason differs per board.
-        await _task(s, acme, "failed", error="publish failed: boom on acme", at=NOW - 5 * minute)
-        await _task(s, acme, "failed", error="publish failed: boom on acme", at=NOW - 4 * minute)
-        await _task(s, globex, "failed", error="publish failed: boom on globex", at=NOW - 3 * minute)
-        await _task(s, globex, "failed", error="robots.txt", at=NOW - minute)
-        await _task(s, globex, "failed", error="timeout: old", at=NOW - datetime.timedelta(days=30))  # outside
-        await _task(s, acme, "done", at=NOW)  # a good read is in no group
+        await _task(s, acme, "failed", error="publish failed: boom on acme", at=now - 5 * minute)
+        await _task(s, acme, "failed", error="publish failed: boom on acme", at=now - 4 * minute)
+        await _task(s, globex, "failed", error="publish failed: boom on globex", at=now - 3 * minute)
+        await _task(s, globex, "failed", error="robots.txt", at=now - minute)
+        await _task(s, globex, "failed", error="timeout: old", at=now - datetime.timedelta(days=30))  # outside
+        await _task(s, acme, "done", at=now)  # a good read is in no group
         await s.commit()
 
     try:
@@ -124,4 +121,4 @@ async def test_scrape_health_groups_failed_reads_by_reason(database, monkeypatch
         ("publish failed", 2, 3, "globex", "publish failed: boom on globex"),
         ("robots.txt", 1, 1, "globex", "robots.txt"),
     ]
-    assert datetime.datetime.fromisoformat(answer["errors"][0]["last_at"]) == NOW - 3 * minute
+    assert datetime.datetime.fromisoformat(answer["errors"][0]["last_at"]) == now - 3 * minute

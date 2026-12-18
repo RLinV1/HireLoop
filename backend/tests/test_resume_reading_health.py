@@ -24,9 +24,6 @@ from app.services import reading_scores
 pytestmark = pytest.mark.anyio
 
 ADMIN = "dev@example.com"
-NOW = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
-# Earlier than NOW and on the same UTC day, so a day's counts hold just after midnight.
-EARLIER = NOW.replace(hour=0, minute=0, second=0)
 GEMINI, GPT = "gemini-3.5-flash-lite", "openai/gpt-oss-20b"
 
 
@@ -94,7 +91,7 @@ async def _student(session) -> uuid.UUID:
     return applicant_id
 
 
-async def _reading(session, applicant_id, *, at=NOW, read_by="model", reason=None, ms=4000, model=None,
+async def _reading(session, applicant_id, *, at, read_by="model", reason=None, ms=4000, model=None,
                    read=None, written=None, route="upload") -> None:
     await session.execute(
         text(
@@ -107,19 +104,19 @@ async def _reading(session, applicant_id, *, at=NOW, read_by="model", reason=Non
     )
 
 
-async def test_resume_reading_counts_the_log_for_admins_only(database, monkeypatch):
+async def test_resume_reading_counts_the_log_for_admins_only(database, monkeypatch, now):
     settings = get_settings()
     monkeypatch.setattr(settings, "hireloop_admins", ADMIN)
     monkeypatch.setattr(settings, "model_prices", json.dumps({GEMINI: [1.0, 2.0]}))
-    yesterday = NOW - datetime.timedelta(days=1)
+    yesterday = now - datetime.timedelta(days=1)
     async with database() as s:
         student = await _student(s)
         # Today: two model readings, one by each model, and two the parser made
-        await _reading(s, student, at=EARLIER, ms=2000, model=GEMINI, read=2000, written=500)
-        await _reading(s, student, ms=1000, model=GPT, read=1000, written=400)
-        await _reading(s, student, read_by="parser", reason="no_uses_left", ms=100, route="preview")
+        await _reading(s, student, at=now.replace(hour=0, minute=0, second=0), ms=2000, model=GEMINI, read=2000, written=500)
+        await _reading(s, student, at=now, ms=1000, model=GPT, read=1000, written=400)
+        await _reading(s, student, at=now, read_by="parser", reason="no_uses_left", ms=100, route="preview")
         # A reply that failed the schema was paid for, so its model and tokens count
-        await _reading(s, student, read_by="parser", reason="wrong_shape", ms=3000, model=GEMINI,
+        await _reading(s, student, at=now, read_by="parser", reason="wrong_shape", ms=3000, model=GEMINI,
                        read=1000, written=500)
         # Yesterday: a model reading from before the log held the model's name, and a timeout
         await _reading(s, student, at=yesterday, ms=6000)
@@ -130,12 +127,12 @@ async def test_resume_reading_counts_the_log_for_admins_only(database, monkeypat
         await _reading(s, student, at=yesterday.replace(hour=0, minute=0, second=0), read_by="parser",
                        reason="timeout", ms=20000)
         # Before the period asked for
-        await _reading(s, student, at=NOW - datetime.timedelta(days=30), model=GEMINI, read=9, written=9)
+        await _reading(s, student, at=now - datetime.timedelta(days=30), model=GEMINI, read=9, written=9)
         # Every student's AI readings today, and one student's own row, which is not the pool's
         await s.execute(text(
             "INSERT INTO ai_usage_counters (account_id, feature, day, count) VALUES"
             " (NULL, 'parsing', :day, 7), (:a, 'parsing', :day, 1), (NULL, 'tailor', :day, 40)"
-        ), {"day": NOW.date(), "a": student})
+        ), {"day": now.date(), "a": student})
         await s.commit()
 
     try:
@@ -153,7 +150,7 @@ async def test_resume_reading_counts_the_log_for_admins_only(database, monkeypat
     assert answer["today"] == {"used": 7, "cap": int(settings.ai_daily_pool * settings.ai_parsing_share)}
     assert answer["days"] == [
         {"day": yesterday.date().isoformat(), "ai": 1, "parser": 2},
-        {"day": NOW.date().isoformat(), "ai": 2, "parser": 2},
+        {"day": now.date().isoformat(), "ai": 2, "parser": 2},
     ]
     # Most first, then by name
     assert [(r["reason"], r["readings"]) for r in answer["reasons"]] == [
