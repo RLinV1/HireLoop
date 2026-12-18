@@ -19,13 +19,14 @@ elsewhere, or allowing Claude Code's loopback sign-in, changes no test.
 import asyncio
 import datetime
 import os
-import time
 import uuid
 from pathlib import Path
 
 import asyncpg
 import pytest
 from sqlalchemy.engine import make_url
+
+from tests.clock import day_safe_now
 
 DEFAULT_SERVER_URL = "postgresql://postgres:postgres@localhost:54330/postgres"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -159,18 +160,6 @@ def database(_migrated_database):
         # per-loop state; a fresh one per test keeps tests independent.
         get_sessionmaker.cache_clear()
         get_engine.cache_clear()
-
-
-MIDNIGHT_MARGIN = datetime.timedelta(minutes=2)
-
-
-def day_safe_now(clock=lambda: datetime.datetime.now(datetime.UTC), sleep=time.sleep) -> datetime.datetime:
-    now = clock()
-    midnight = datetime.datetime.combine(now.date() + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)
-    if midnight - now < MIDNIGHT_MARGIN:
-        sleep((midnight - now).total_seconds() + 1)
-        now = clock()
-    return now.replace(microsecond=0)
 
 
 @pytest.fixture
