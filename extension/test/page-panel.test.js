@@ -1,0 +1,109 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+
+const CODE = fs.readFileSync(path.join(__dirname, "..", "src/content/page-panel.js"), "utf8");
+const PANEL = "chrome-extension://me/src/popup/popup.html";
+
+function setup() {
+  const dom = new JSDOM("<!doctype html><body><form><input></form></body>", { url: "https://jobs.example.test/apply", runScripts: "outside-only" });
+  const { window } = dom;
+  const attach = window.Element.prototype.attachShadow;
+  const modes = [];
+  window.Element.prototype.attachShadow = function open(init) {
+    modes.push(init.mode);
+    return attach.call(this, { ...init, mode: "open" });
+  };
+  const sent = [];
+  let hear;
+  window.chrome = {
+    runtime: {
+      id: "me",
+      getURL: (p) => `chrome-extension://me/${p}`,
+      sendMessage: async (m) => { sent.push(m); },
+      onMessage: { addListener: (fn) => { hear = fn; } },
+    },
+  };
+  window.eval(CODE);
+  const shadow = () => window.document.getElementById("jfh-page-panel-host")?.shadowRoot;
+  return {
+    window, sent, modes, shadow,
+    again: () => window.eval(CODE),
+    panel: window.__jfh.pagePanel,
+    hear: (message, sender = { id: "me" }) => hear(message, sender),
+    icon: () => shadow().querySelector("button"),
+    frame: () => shadow().querySelector("iframe"),
+  };
+}
+
+test("shown folded, only the icon is on the page and no panel is loaded", () => {
+  const t = setup();
+  t.panel.show(false);
+  assert.deepEqual(t.modes, ["closed"]);
+  assert.equal(t.icon().hidden, false);
+  assert.equal(t.icon().getAttribute("aria-label"), "Open HireLoop");
+  assert.equal(t.icon().type, "button");
+  assert.equal(t.frame(), null);
+});
+
+test("opened, the panel takes the icon's place; folded, it stays loaded behind the icon", () => {
+  const t = setup();
+  t.panel.show(true);
+  const frame = t.frame();
+  assert.equal(frame.src, PANEL);
+  assert.equal(frame.title, "HireLoop");
+  assert.equal(frame.hidden, false);
+  assert.equal(t.icon().hidden, true);
+  t.hear({ type: "pagePanel", open: false });
+  assert.equal(t.frame(), frame, "an unfinished review is kept");
+  assert.equal(frame.hidden, true);
+  assert.equal(t.icon().hidden, false);
+  assert.deepEqual(t.sent.map((m) => `${m.type} ${m.open}`), ["pagePanelState true", "pagePanelState false"]);
+});
+
+test("a script's click on the icon does nothing", () => {
+  const t = setup();
+  t.panel.show(false);
+  t.icon().dispatchEvent(new t.window.MouseEvent("click", { bubbles: true }));
+  assert.equal(t.frame(), null);
+});
+
+test("the toolbar icon opens it, then folds it", () => {
+  const t = setup();
+  t.panel.toggle();
+  assert.equal(t.frame().hidden, false);
+  t.panel.toggle();
+  assert.equal(t.frame().hidden, true);
+});
+
+test("injected again it keeps the one panel, and a page that dropped it gets it back", () => {
+  const t = setup();
+  t.panel.show(true);
+  t.again();
+  t.window.__jfh.pagePanel.show(true);
+  assert.equal(t.window.document.querySelectorAll("#jfh-page-panel-host").length, 1);
+  t.shadow().host.remove();
+  t.panel.toggle();
+  assert.equal(t.frame().hidden, false);
+});
+
+test("only the extension moves it, and the side panel setting takes it off the page", () => {
+  const t = setup();
+  t.panel.show(true);
+  t.hear({ type: "pagePanelGone" }, { id: "other" });
+  assert.ok(t.shadow());
+  t.hear({ type: "pagePanelGone" });
+  assert.equal(t.shadow(), undefined);
+});
+
+test("a panel that comes back by itself leaves the cursor where the page put it", () => {
+  const t = setup();
+  const box = t.window.document.querySelector("input");
+  box.focus();
+  t.panel.show(true);
+  assert.equal(t.window.document.activeElement, box);
+});

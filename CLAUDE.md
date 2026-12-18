@@ -73,7 +73,10 @@ Python tooling.
   `uvx pytest`.
 - `extension/`: HireLoop's Manifest V3 Chrome extension. It fills job
   applications from the user's own HireLoop data for the user to review in
-  Chrome's own side panel. The review is never a card drawn over the page,
+  Chrome's own side panel, or, when the user picks it in Settings (Raymond
+  asked for this, 2026-12-18), in the same panel framed over the page's right
+  edge, which folds to a small icon (`src/content/page-panel.js`). Nothing
+  else is drawn over the page,
   with one narrow exception the user approved: after a fill, each written
   question's empty box gets a small **Autofill with HireLoop AI** button in
   its top right corner, and a note under it. One real press drafts that one

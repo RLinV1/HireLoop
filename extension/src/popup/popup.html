@@ -11,6 +11,7 @@
       <img src="../../icons/icon48.png" alt="" width="32" height="32">
       <h1>HireLoop <span id="version" class="version"></span></h1>
       <button type="button" id="settings" hidden>Settings</button>
+      <button type="button" id="fold" aria-label="Fold HireLoop to the side" title="Fold to the side" hidden></button>
     </header>
 
     <p id="message" role="status" aria-live="polite"></p>
@@ -51,6 +52,13 @@
           <p class="hint">Fills without clicking the toolbar icon, and lets Auto Apply open your queue. <a id="auto-apply-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Auto Apply</a></p>
         </div>
       </div>
+      <fieldset class="tracking" id="panel-place">
+        <legend>Where HireLoop opens</legend>
+        <label class="check" for="place-side"><input type="radio" name="panel-place" id="place-side" value="side" checked> In Chrome's side panel</label>
+        <p class="hint">Sits beside the page, which makes room for it.</p>
+        <label class="check" for="place-page"><input type="radio" name="panel-place" id="place-page" value="page"> On top of the page</label>
+        <p class="hint">Covers the page's right edge and folds to a small icon. If it does not show, click the HireLoop toolbar icon.</p>
+      </fieldset>
       <details id="claude">
         <summary>Connect Claude</summary>
         <p class="hint">Lets your own Claude read your profile and answer questions. No API key needed.</p>

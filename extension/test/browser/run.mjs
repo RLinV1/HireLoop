@@ -145,7 +145,7 @@ await new Promise((r) => pages.listen(PAGE_PORT, "127.0.0.1", r));
 // a test can't answer) and enters pages through activeTab (a toolbar click a
 // test can't make).
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work, { autoDraft: true });
+const { context, worker, extensionId } = await launch(copy, work, { autoDraft: true, args: ["--enable-unsafe-extension-debugging"] });
 
 let failures = 0;
 async function check(name, fn) {
@@ -189,6 +189,13 @@ try {
     assert.equal(await worker.evaluate(() => readSecret("refreshToken")), "refresh-1");
     assert.equal(stored.accessToken, undefined, "the access token is kept in session storage only");
   });
+
+  async function until(fn, what) {
+    for (const end = Date.now() + 15000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
+      if (await fn().catch(() => false)) return;
+    }
+    throw new Error(`timed out waiting for ${what}`);
+  }
 
   async function fill(fixture) {
     const page = await context.newPage();
@@ -757,6 +764,70 @@ try {
       null, { timeout: 10000 });
     assert.equal(await page.inputValue("#first_name"), "Sam");
     assert.equal(await page.locator("#jfh-panel-host").count(), 0);
+    await page.close();
+    await popup.bringToFront();
+  });
+
+  await check("set to open on top of the page: icon, fold, reload, fill and back to the side panel", async () => {
+    const url = `http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?onpage`;
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto(url);
+    await popup.bringToFront();
+    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
+    await popup.check("#place-page");
+    const sidePanels = () => worker.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] })).length);
+    await until(async () => (await sidePanels()) === 0, "Chrome's side panel to close");
+    await page.bringToFront();
+
+    const cdp = await context.browser().newBrowserCDPSession();
+    const toolbar = async () => {
+      const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
+      await cdp.send("Extensions.triggerAction", { id: extensionId, targetId: targetInfos.find((t) => t.url === page.url()).targetId });
+    };
+    const panel = () => page.frames().find((f) => f.url().endsWith("/src/popup/popup.html"));
+    const size = async () => (panel() ? panel().evaluate(() => [innerWidth, innerHeight]) : [0, 0]);
+    const shown = () => page.evaluate(() => document.elementFromPoint(900, 700)?.id === "jfh-page-panel-host");
+    const pressIcon = () => page.mouse.click(1200 - 22, 110);
+
+    await toolbar();
+    await until(shown, "the panel on the page");
+    assert.deepEqual(await size(), [380, 800], "it covers the right edge, top to bottom");
+    assert.equal(await sidePanels(), 0);
+    await panel().waitForSelector("#ready:not([hidden])");
+    assert.equal(await panel().isVisible("#home"), false, "it opens on the review, not Settings");
+
+    const mainButton = () => panel().evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host")?.shadowRoot.querySelector(".act button.primary")?.textContent);
+    await until(async () => (await mainButton()) === "Fill", "the Fill button");
+    await panel().evaluate(() => document.querySelector(".review:not([hidden]) #jfh-panel-host").shadowRoot.querySelector(".act button.primary").click());
+    await until(async () => (await mainButton()) === "Fill again", "the fill");
+    assert.equal(await page.inputValue("#first_name"), "Sam");
+    assert.equal(await panel().locator(".review[data-tab]").count(), 1, "the panel itself is never read as a form");
+    await page.screenshot({ path: path.join(work, "on-page-open.png") });
+
+    await panel().click("#fold");
+    await until(async () => !(await shown()), "the panel to fold");
+    await page.screenshot({ path: path.join(work, "on-page-folded.png") });
+    await pressIcon();
+    await until(shown, "the icon to open the panel");
+    assert.equal(await mainButton(), "Fill again", "folding keeps the review");
+
+    await page.reload();
+    await until(shown, "the panel after a reload");
+    await toolbar();
+    await until(async () => !(await shown()), "the toolbar icon to fold it");
+
+    await pressIcon();
+    await until(shown, "the panel again");
+    await panel().waitForSelector("#settings:not([hidden])");
+    await panel().click("#settings");
+    await page.screenshot({ path: path.join(work, "on-page-settings.png") });
+    for (const email of ["other@example.com", "sam@example.com"]) {
+      await worker.evaluate((email) => chrome.storage.local.set({ email }), email);
+      await until(async () => (await panel().textContent("#who")) === email, "the panel to follow a sign-in made in another tab");
+    }
+    await panel().click("#place-side");
+    await until(async () => !panel() && (await sidePanels()) === 1, "Chrome's side panel to come back");
     await page.close();
     await popup.bringToFront();
   });

@@ -109,6 +109,14 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
+   To have it on top of the page instead, open **Settings** and pick **On top
+   of the page** under **Where HireLoop opens**. The same panel then covers the
+   page's right edge. The arrow at its top folds it to a small HireLoop icon on
+   that edge; press the icon to open it again. The toolbar icon opens and folds
+   it too. The icon shows on a page once you clicked the toolbar icon there, and
+   on hiring systems' pages by itself when **Work on every job site** is on. On
+   Chrome's own pages, where no extension may draw, the toolbar icon opens
+   HireLoop in a tab.
 3. The side panel shows the review. Each tab keeps its own review, so
    switching tabs switches it, and an unfinished draft stays with its form.
    Opened as its own browser tab and active (`chrome-extension://<id>/src/popup/popup.html`),
@@ -230,8 +238,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
 question's empty box (a textarea, a rich text box or a long text line) has
 a small button in its top right corner (`src/content/question-button.js`).
 This is one narrow exception to "never a card drawn over the page", which
-the user approved: the review itself stays in Chrome's side panel, and the
-button and its note are the only things drawn on the page.
+the user approved: the review itself stays in HireLoop's panel, and the
+button and its note are the only other things drawn on the page.
 
 - A real press only counts. A script's click does nothing.
 - It uses your own API key first. Otherwise the writer you chose in Settings
@@ -442,7 +450,12 @@ Routes (`backend/app/routers/site_accounts.py`):
   the only `window` message listener and `postMessage` are the bridge's, which
   runs on your web app's address only and answers the queue messages above
   for that exact origin, and the review is drawn in the extension's own side
-  panel, never in the page. The one thing drawn on the page is the small
+  panel, never in the page's own document. With **On top of the page** that
+  panel is the extension's own page in a frame, inside a closed shadow root:
+  the page's scripts can't read it. `popup.html` is the one file the manifest
+  lets pages reach, under an address that changes each session
+  (`use_dynamic_url`), and the service worker refuses a framed panel in any
+  tab where it did not put one. The other thing drawn on the page is the small
   **Autofill with HireLoop AI** button and note in a written question's empty
   box, in a closed shadow root that only a real press moves. The page's content
   script keeps the fields and sends the side panel only what it shows
@@ -526,6 +539,16 @@ Routes (`backend/app/routers/site_accounts.py`):
   of them on that tab; otherwise the side panel says to click the icon.
   Don't move filling to a button-only flow in the side panel: it fails on
   every new tab.
+- The panel on top of the page stays when the tab loads another page of the
+  same site. On another site it needs a new click on the toolbar icon, unless
+  **Work on every job site** is on. A page's own full-screen dialog can cover it.
+- `sidePanel.open` works only inside the click, so the worker can't read the
+  setting first. With **On top of the page** Chrome's side panel is turned off,
+  the open fails, and only then is the setting read (`clickedOnPage`). Don't
+  move the read before the open: the side panel then never opens.
+- In a content script `chrome.runtime.getURL` gives `popup.html`'s changing
+  address. To check that a message comes from the panel, compare with
+  `chrome-extension://<id>/...`, as `review.js` does, or the panel is ignored.
 - Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
@@ -542,7 +565,8 @@ src/popup/             side panel: connect, sign in, fill, review, resume pick
 src/content/           injected on demand: text, profile, matcher, options,
                        job, scan, fill, account, workday, submitted,
                        review, main (panel.js draws the review in the
-                       side panel)
+                       side panel), page-panel (the panel and its icon
+                       on top of the page)
 test/                  unit tests, fixtures, browser runs
 ```
 

@@ -12,6 +12,9 @@ main { height: 100dvh; display: flex; flex-direction: column; }
 h1 { font-size: 15px; font-weight: 700; flex: 1; margin: 0; color: var(--ink); letter-spacing: -.02em; }
 .version { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 #settings { margin: 0; padding: 5px 12px; border-radius: 99px; border-color: var(--line); background: #fff; color: var(--ink); font-weight: 600; font-size: 12px; }
+#fold { flex: none; width: 30px; height: 30px; margin: 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; }
+#fold:hover { background: var(--tint); }
+#fold::before { content: ""; width: 8px; height: 8px; margin-left: -4px; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 #settings:hover { background: var(--tint); color: var(--brand-dark); }
 #connect, #sign-in, #home { padding: 16px; overflow: auto; }
 #ready, #reviews, .review, #home { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -21,6 +24,9 @@ h2 { font-size: 17px; margin: 0 0 6px; letter-spacing: -.025em; }
 button.primary:disabled { opacity: 1; background: #e7e9ee; border-color: #e7e9ee; color: var(--muted); box-shadow: none; }
 .tracking { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .tracking .check + .hint + .check { margin-top: 12px; }
+fieldset.tracking { margin-inline: 0; min-width: 0; }
+fieldset.tracking legend { padding: 0; float: left; width: 100%; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+fieldset.tracking legend + * { clear: both; }
 .tracking .hint { margin: 4px 0 0 25px; }
 #auto-apply-row { margin-top: 12px; }
 footer { padding: 14px; margin-top: 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }

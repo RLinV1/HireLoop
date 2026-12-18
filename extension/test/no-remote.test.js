@@ -43,6 +43,9 @@ test("the manifest asks for no host up front and no always-on content script", (
   assert.equal(m.side_panel.default_path, "src/popup/popup.html");
   assert.deepEqual(m.optional_host_permissions, ["http://*/*", "https://*/*"]);
   assert.equal(m.externally_connectable, undefined);
+  assert.deepEqual(m.web_accessible_resources, [
+    { resources: ["src/popup/popup.html"], matches: ["http://*/*", "https://*/*"], use_dynamic_url: true },
+  ]);
 });
 
 // One page may talk to the extension: HireLoop's own web app, for Auto
