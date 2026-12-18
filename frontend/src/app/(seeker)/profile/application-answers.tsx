@@ -12,7 +12,6 @@ import {
 } from "@/components/answer-fields";
 import { DateField } from "@/components/date-field";
 import { Card } from "@/components/ui/card";
-import { Missing } from "@/components/ui/missing";
 import { Chip } from "@/components/ui/chip";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
@@ -30,9 +29,8 @@ import {
 } from "@/lib/autofill-answers";
 import { saveAutofillAnswers } from "@/lib/autofill-answers-actions";
 import { cn } from "@/lib/cn";
-import { schoolYear, type SchoolYear } from "@/lib/school-year";
 
-import { FACT_LABEL, FACT_VALUE, GROUP_HEADING } from "./field-styles";
+import { GROUP_HEADING } from "./field-styles";
 import { useUnsavedChanges } from "../settings/unsaved-changes";
 import { AnsweredCount } from "../auto-apply/info/answered-count";
 import { INFO_CARD, InfoCardHead } from "../auto-apply/info/card-head";
@@ -54,9 +52,7 @@ const payOf = (answers: AutofillAnswers) =>
  * questions.tsx says why), with Settings' Save row pinned to the foot of
  * the screen, since the form runs past one. Groups: Availability, Start
  * Window, Relocation, Address, Languages, Age and Pay, More About You (role
- * interests, X profile, citizenship), Communities and Screener Facts, then
- * School Year, which HireLoop works out from the latest education entry
- * (lib/school-year) and never asks, so it is facts under the fields. Pay is
+ * interests, X profile, citizenship), Communities and Screener Facts. Pay is
  * only ever the student's own figure.
  *
  * Languages lists English until the student says otherwise: a suggestion,
@@ -67,13 +63,9 @@ const payOf = (answers: AutofillAnswers) =>
  */
 export function ApplicationAnswers({
   answers,
-  education,
   onSaved,
 }: {
   answers: AutofillAnswers;
-  /** The experience bank's entries (the page loads them); School Year reads
-   *  the education ones. */
-  education: { section: string; end_month: string | null }[];
   onSaved: (answers: AutofillAnswers) => void;
 }) {
   const toast = useToast();
@@ -86,10 +78,8 @@ export function ApplicationAnswers({
   const [payText, setPayText] = useState(() => payOf(answers));
 
   const set = (change: Partial<AutofillAnswers>) => setDraft((d) => ({ ...d, ...change }));
-  const year = schoolYear(education, new Date(), draft);
   // Which groups hold an answer, for the card's count (./answered-count.tsx).
-  // Languages counts once the student sets them, not while suggested; School
-  // Year is worked out, never asked, so it is not one of them.
+  // Languages counts once the student sets them, not while suggested.
   const groups = [
     AVAILABILITY.some((q) => answers[q.key] != null),
     !!(answers.earliest_start || answers.latest_end || answers.available_terms?.length),
@@ -351,7 +341,10 @@ export function ApplicationAnswers({
               value={draft.how_heard ?? ""}
               onChange={(e) => set({ how_heard: e.target.value || null })}
             />
-            <Note>Used for &ldquo;How did you hear about us?&rdquo; on applications.</Note>
+            <Note>
+              Used for &ldquo;How did you hear about us?&rdquo; on applications. HireLoop answers
+              LinkedIn until you set another.
+            </Note>
           </Group>
 
           <Group title="Communities" answered={groups[7]}>
@@ -389,50 +382,15 @@ export function ApplicationAnswers({
               </div>
             </Question>
           </Group>
-        </div>
 
-        <div className="mt-6">
           <Group title="Screener Facts" answered={groups[8]}>
             <ScreenerCard answers={draft} set={set} />
           </Group>
         </div>
 
-        {/* Worked out from the education entries and the start window
-              above, so it is facts, not fields. */}
-        <div className="border-border-subtle border-b">
-          <SchoolYearGroup year={year} />
-        </div>
-
         <SaveRow changed={isChanged} saving={saving} error={error} onDiscard={() => reset(base)} />
       </form>
     </Card>
-  );
-}
-
-/** School Year: worked out, never asked, so it is facts under the form's
- *  fields; the one line under it says where it comes from. */
-function SchoolYearGroup({ year }: { year: SchoolYear }) {
-  return (
-    <Group title="School Year">
-      <dl className="grid gap-3">
-        <Fact label="Class Year" value={year.classYear} empty="Unknown" />
-        <Fact
-          label="Back to School After the Internship"
-          value={year.returnsToSchool == null ? null : year.returnsToSchool ? "Yes" : "No"}
-          empty="Unknown"
-        />
-      </dl>
-      {/* Where the two come from, and what fills a gap, in the one note
-          line every group may end with. "Add a start window" sat in the
-          value's place, in ink, and read as a value. */}
-      <Note>
-        {!year.graduation
-          ? "From your education. Add your school's end date in Experiences to fill these in."
-          : year.returnsToSchool == null
-            ? `From your education: graduating ${month(year.graduation)}. Add a start window to answer Back to School.`
-            : `From your education: graduating ${month(year.graduation)}.`}
-      </Note>
-    </Group>
   );
 }
 
@@ -509,33 +467,6 @@ function Question({ id, label, children }: { id: string; label: string; children
   );
 }
 
-type FactRow = { label: string; value: string | null | undefined };
-
-/** A fact's name over its value (../../profile/field-styles.ts): the value
- *  in ink, a missing one a faint dash with its word for a screen reader. */
-function Fact({
-  label,
-  value,
-  empty = "Not answered",
-}: FactRow & {
-  /** What a screen reader hears for an empty value. */
-  empty?: string;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className={FACT_LABEL}>{label}</dt>
-      <dd className={FACT_VALUE}>{value || <Missing word={empty} />}</dd>
-    </div>
-  );
-}
-
 function Note({ children }: { children: ReactNode }) {
   return <p className="text-note text-ink-meta">{children}</p>;
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "2028-05" as "May 2028", the same on server and client. */
-function month(ym: string) {
-  return `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 }

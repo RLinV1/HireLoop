@@ -6,6 +6,7 @@ import { TailoredChip } from "@/components/tailored-chip";
 import { JobPostingCard, NOT_LISTED } from "@/components/job-posting-card";
 import { AskScoutButton } from "@/components/scout/scout-buttons";
 import { Skeleton } from "@/components/shadcn/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,6 +31,7 @@ import { MatchRail } from "./match-rail";
 import { NotInterestedButton } from "./not-interested-button";
 import { SaveJobButton } from "./save-job-button";
 import { jobLogo } from "@/lib/job-logo";
+import { jobSource } from "@/lib/job-source";
 
 /* The live feed's card, and the two states that stand in for a list of them.
  * Shared by /jobs and /search, so a role found by searching is the same card,
@@ -98,6 +100,7 @@ export function ListingCard({
   /** Takes the card off its list once the job is marked applied. */
   onApplied?: () => void;
 }) {
+  const source = jobSource(job.apply_url);
   return (
     <JobPostingCard
       job={{
@@ -135,7 +138,16 @@ export function ListingCard({
       // tailored resume. No Auto Apply chip (KAN-1028): Auto Apply fills
       // about 9 in 10 scraped jobs, so it marked nearly every card, and the
       // card's own Auto Apply button already says which jobs take it.
-      marks={tailored && <TailoredChip />}
+      marks={
+        <>
+          {source && (
+            <Badge variant="status" tone="inert">
+              {source}
+            </Badge>
+          )}
+          {tailored && <TailoredChip />}
+        </>
+      }
       /* One row of actions rather than a "⋯" up top as well: the menu had
          nothing in it, and two places to look for what a card can do is one
          too many. All sit at the row's right end, as on the mock cards: the

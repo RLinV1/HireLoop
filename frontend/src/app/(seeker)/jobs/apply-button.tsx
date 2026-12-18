@@ -3,7 +3,7 @@
 import { FileArrowDownIcon } from "@phosphor-icons/react/ssr";
 // import Link from "next/link"; (Pick a Resume, hidden for now)
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
 import { ExternalLinkIcon } from "@/components/icons";
 import {
@@ -17,11 +17,13 @@ import {
 } from "@/components/shadcn/dialog";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Radio } from "@/components/ui/radio-row";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { type ResumeItem } from "@/lib/resume-actions";
 import { applyWithResume } from "@/lib/sent-resume-actions";
+import { watchApplied } from "@/lib/watch-applied";
 
-import { markApplied } from "./actions";
+import { isApplied, markApplied } from "./actions";
 import { useResumeFileDownload } from "./resume-download";
 import {
   firstChoice,
@@ -225,6 +227,7 @@ export function DidYouApply({
   const [uploading, setUploading] = useState(false);
   const onUploadBusy = useCallback((busy: boolean) => setUploading(busy), []);
   const file = useResumeFileDownload();
+  const toast = useToast();
 
   /** Reads the list again without blanking it, so an upload in progress
    *  keeps its place. */
@@ -250,6 +253,17 @@ export function DidYouApply({
       live = false;
     };
   }, [jobId]);
+
+  const submitSeen = useEffectEvent(() => {
+    toast.show({ message: `${title} is marked applied. HireLoop saw you submit it.` });
+    rememberStage(jobId, "applied");
+    onApplied();
+  });
+
+  useEffect(() => {
+    if (busy || uploading) return;
+    return watchApplied(() => isApplied(jobId), submitSeen);
+  }, [jobId, busy, uploading]);
 
   // A file uploaded here (or the resume it duplicates) becomes the pick.
   async function uploaded(id: string) {

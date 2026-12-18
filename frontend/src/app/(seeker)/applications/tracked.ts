@@ -19,6 +19,7 @@ import {
 import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "../jobs/listings";
 import type { Application, ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
+import { jobSource } from "@/lib/job-source";
 import { continueLinkOf } from "../continue-link";
 import { sentOn, trackerStage } from "./tracker-stage";
 
@@ -234,29 +235,6 @@ function placeOf(job: JobListing) {
   return formatPlaces(job.location_label ?? job.location);
 }
 
-/** Each hiring system's name, by a piece of its hosts. The scraper reads
- *  these (scraper/workit_scraper/providers/); Workday's company job boards
- *  sit on myworkdayjobs.com. */
-const HIRING_SYSTEMS: [string, string][] = [
-  ["greenhouse.io", "Greenhouse"],
-  ["lever.co", "Lever"],
-  ["ashbyhq.com", "Ashby"],
-  ["myworkdayjobs.com", "Workday"],
-  ["workable.com", "Workable"],
-  ["smartrecruiters.com", "SmartRecruiters"],
-];
-
-/** The hiring system a posting's apply link is on, else "Company Site". */
-function sourceOf(applyUrl: string) {
-  let host: string;
-  try {
-    host = new URL(applyUrl).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-  return HIRING_SYSTEMS.find(([piece]) => host.includes(piece))?.[1] ?? "Company Site";
-}
-
 /** Its pay, as the Jobs page's card prints it ("$40 - $50/hr"); null when the
  *  posting states none. */
 function payOf(job: JobListing) {
@@ -313,7 +291,7 @@ function toApplication(
     places: placesOf(job.location_label ?? job.location),
     workModel: job.work_style ? formatWorkStyle(job.work_style) : null,
     track: job.job_type ? formatJobType(job.job_type) : null,
-    source: sourceOf(job.apply_url),
+    source: jobSource(job.apply_url),
     continueHref: continueLinkOf(job.apply_url, open),
     postingHref: continueLinkOf(job.apply_url, open),
     pay: payOf(job),

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { PROFILE_QUESTIONS, SELF_ID_KEYS, type AutofillAnswers } from "@/lib/autofill-answers";
-import type { BankEntry } from "@/lib/bank-actions";
 
 import { ApplicationAnswers } from "./application-answers";
 import { ApplicationQuestions } from "./application-questions";
@@ -30,14 +29,7 @@ const SELF_ID_QUESTIONS = PROFILE_QUESTIONS.filter((q) => SELF_ID_KEYS.includes(
  * has already passed when they arrive: the forward's hash is scrolled to
  * here, once, as they mount.
  */
-export function AnswerCards({
-  initial,
-  education,
-}: {
-  initial: AutofillAnswers;
-  /** The experience bank's entries; School Year reads the education ones. */
-  education: BankEntry[];
-}) {
+export function AnswerCards({ initial }: { initial: AutofillAnswers }) {
   const [answers, setAnswers] = useState(initial);
 
   useEffect(() => {
@@ -56,7 +48,7 @@ export function AnswerCards({
         answers={answers}
         onSaved={setAnswers}
       />
-      <ApplicationAnswers answers={answers} education={education} onSaved={setAnswers} />
+      <ApplicationAnswers answers={answers} onSaved={setAnswers} />
       <ApplicationQuestions
         id="self-identification"
         title="Voluntary Self-Identification"

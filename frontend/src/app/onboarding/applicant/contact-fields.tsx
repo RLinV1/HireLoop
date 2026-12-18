@@ -17,7 +17,7 @@ import { Field, fieldId } from "./role-step";
  * forms ask and a resume often leaves out. They save to the profile (PATCH
  * /applicants/{id}/profile), where My Profile edits them too, and the
  * autofiller reads them from there. Location is where the student lives,
- * as forms ask it ("Stony Brook, NY"); the places they want to work are
+ * as forms ask it ("New York, NY"); the places they want to work are
  * step 1's Location filter. Other Link stays on My Profile: forms ask for
  * these three by name.
  */
@@ -66,7 +66,7 @@ export function LocationField({
       <TextInput
         size="lg"
         aria-labelledby={labelledBy}
-        placeholder="Stony Brook, NY"
+        placeholder="New York, NY"
         maxLength={100}
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value)}
@@ -80,7 +80,7 @@ export function LocationField({
         size="lg"
         aria-labelledby={id}
         aria-describedby={`${id}-hint`}
-        placeholder="Stony Brook, NY"
+        placeholder="New York, NY"
         maxLength={100}
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value)}

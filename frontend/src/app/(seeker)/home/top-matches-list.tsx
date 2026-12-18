@@ -206,7 +206,7 @@ function TopMatchRowView({ row, canMarkApplied }: { row: TopMatchRow; canMarkApp
         {/* One slot wide enough for the split button, which Apply Now fills
             too, so Save and the match sit at one place down the list
             whichever Apply a row has. */}
-        <div className="flex @max-xl/main:flex-1 @xl/main:min-w-38">
+        <div className="flex flex-wrap gap-y-1 @max-xl/main:flex-1 @xl/main:min-w-38">
           {row.autoApply ? (
             <ApplySplitButton
               jobId={row.id}

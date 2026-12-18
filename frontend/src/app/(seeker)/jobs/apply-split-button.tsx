@@ -119,7 +119,10 @@ export function ApplySplitButton({
   return (
     <>
       {auto.error && (
-        <p role="alert" className="text-note text-ink-meta">
+        <p
+          role="alert"
+          className="text-note text-ink-meta order-last w-0 min-w-full text-right text-pretty"
+        >
           {auto.error}
         </p>
       )}
