@@ -1,12 +1,10 @@
 """robots.txt and pacing: the part of a scrape that keeps us a guest.
 
-Most origins a run will touch are known before the first request -- they are just
-the hosts of the URLs the caller is about to fetch -- so `Robots` reads those
-robots.txt files up front on the calling thread. An origin it was not given is read
-the first time a worker asks about it, once, paced like any other request: Workday
-gives each company its own host, ~1,500 of them, and a run reads only some of their
-boards (`Provider.budget_s`), so reading all of them up front would cost
-minutes for files the run never needs.
+`Robots` reads an origin's robots.txt the first time a worker asks about it, once,
+paced like any other request, so a slow site holds one worker of one lane and the
+run's deadlines still apply. A caller may name origins to read up front instead, one
+after another on its own thread: only for a few fixed hosts (`build_boards.py`),
+never for company hosts, whose outage then holds the whole run.
 """
 
 from __future__ import annotations

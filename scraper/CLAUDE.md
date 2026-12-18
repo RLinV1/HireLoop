@@ -297,9 +297,14 @@ cases the same way, including ones that must be rejected.
 
 Every request goes through `web.get`, behind `polite.Robots`.
 
-- `Robots` reads each origin's robots.txt once: up front for known origins, and
-  on first use (paced) for any other. A 4xx means no rules; a 5xx **or an
-  unreachable robots.txt** means complete disallow for the run.
+- `Robots` reads each origin's robots.txt once, on first use (paced). A 4xx
+  means no rules; a 5xx **or an unreachable robots.txt** means complete
+  disallow for the run.
+- **A run never gives `Robots` a list of hosts to read up front.** Those reads
+  go one at a time, before any deadline starts. On 2026-12-17 and 2026-12-18
+  the Jibe careers sites stopped answering the snapshot workflow: 183 hosts
+  took 51 minutes, then over an hour, and both runs were cancelled with
+  nothing published. Read inside its lane, a dead host holds one worker.
 - A host with case-blind paths has its robots.txt read case-blind too
   (`polite.FOLD_CASE`, Workday).
 - `Robots.pace()` paces **every** origin: a published `Crawl-delay`, else

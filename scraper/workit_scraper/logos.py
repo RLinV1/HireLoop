@@ -385,15 +385,7 @@ def fetch(
     left out of both, so the next run tries it again.
     """
     boards = [board for board in boards if reads_logo(board[0])]
-    # Each Workday company is its own host, so its robots.txt is read when a worker
-    # gets there, not up front. Only the API path is checked: its careers site was
-    # checked when the board was read (`providers.robots_urls`), or it has no jobs here.
-    robots = Robots(
-        [page_url(ats, token) for ats, token, _ in boards if ats != "workday"]
-        + [GREENHOUSE_JOBS.format(token) for ats, token, _ in boards if ats == "greenhouse"]
-        + [lever_jobs(token) for ats, token, _ in boards if ats == "lever"]
-        + [ASHBY_IMAGES]
-    )
+    robots = Robots()
 
     def read(url: str, timeout: float = 15) -> tuple[bytes | None, str | None]:
         """`(body, None)`, an empty body for a 404; `(None, where)` for a cross-origin

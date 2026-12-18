@@ -391,18 +391,7 @@ def main(argv: list[str] | None = None) -> int:
             boards = due
         else:
             print(f"scraping {len(boards)} boards\n")
-        # Every origin a run touches, so robots.txt is read once, up front. A
-        # posting's own page shares its board list's origin (`Provider.job_url`).
-        # Not a provider with a host per company (`Provider.subdomains`: Workday's
-        # ~1,500, iCIMS's ~300): those are read as their lane reaches each, in
-        # parallel, rather than one after another before the run starts.
-        robots = Robots(
-            url
-            for board in boards
-            if (provider := providers.PROVIDERS.get(board.ats))
-            and provider.subdomains is None
-            for url in providers.robots_urls(board.ats, board.token)
-        )
+        robots = Robots()
         before = {job.key: job for job in previous.jobs} if previous else {}
         scanned, stats, read, missing = scrape(boards, robots, before)
         # Store only what the page is about. Keeping all ~91,000 postings -- the sales,
