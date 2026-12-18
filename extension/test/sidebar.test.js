@@ -9,7 +9,7 @@ const { JSDOM } = require("jsdom");
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-async function setup({ tabs, hiring = () => false }) {
+async function setup({ tabs, hiring = () => false, own }) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { pretendToBeVisual: true });
   const attach = dom.window.Element.prototype.attachShadow;
   dom.window.Element.prototype.attachShadow = function open(init) { return attach.call(this, { ...init, mode: "open" }); };
@@ -21,6 +21,7 @@ async function setup({ tabs, hiring = () => false }) {
     tabs: {
       query: async () => [{ id: active, windowId: 1 }],
       get: async (id) => tabs[id],
+      getCurrent: async () => own,
       sendMessage: async () => ({}),
       onActivated: { addListener() {} },
       onUpdated: { addListener() {} },
@@ -109,4 +110,26 @@ test("a page that is not a job or hiring page sends nothing to the server, and F
 test("a hiring page shows its job and reads the resumes", async () => {
   const t = await setup({ tabs: { 1: { id: 1, url: "https://careers.example.com/x", title: "Engineer" } }, hiring: () => true });
   assert.ok(t.calls.sent.includes("resumes"));
+});
+
+test("the page opened as its own tab opens on Settings, and the side panel next to a page opens on the review", async () => {
+  const tabs = { 1: { id: 1, url: "chrome-extension://me/src/popup/popup.html", title: "HireLoop" } };
+  await setup({ tabs, own: tabs[1] });
+  assert.equal(document.getElementById("home").hidden, false);
+  assert.equal(document.getElementById("reviews").hidden, true);
+  assert.equal(document.getElementById("settings").textContent, "Back to review");
+  document.getElementById("settings").click();
+  assert.equal(document.getElementById("home").hidden, true);
+  assert.equal(document.getElementById("reviews").hidden, false);
+  const asPanel = await setup({ tabs: { 1: { id: 1, url: "https://example.com/blog", title: "Blog" } } });
+  assert.equal(document.getElementById("home").hidden, true);
+  assert.equal(document.getElementById("reviews").hidden, false);
+  assert.match(asPanel.shadow().textContent, /Open a job to fill it\./);
+});
+
+test("an extension tab with another tab active beside it keeps the review", async () => {
+  const tabs = { 1: { id: 1, url: "https://example.com/blog", title: "Blog" }, 2: { id: 2, url: "chrome-extension://me/src/popup/popup.html" } };
+  await setup({ tabs, own: tabs[2] });
+  assert.equal(document.getElementById("home").hidden, true);
+  assert.equal(document.getElementById("reviews").hidden, false);
 });
