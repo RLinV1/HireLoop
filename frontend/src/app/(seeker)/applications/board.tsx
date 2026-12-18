@@ -6,16 +6,6 @@ import { useState, type DragEvent } from "react";
 import Link from "@/components/intent-link";
 import { MatchBadge } from "@/components/match-badge";
 import { Reflow } from "@/components/reflow";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/shadcn/dialog";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -24,10 +14,10 @@ import { LocalDate } from "../local-time";
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, STAGE_ORDER, type StageKey } from "../stage-colors";
 import { isClosedSaved, sinceOf, type Application } from "../tracker";
 import { StageMenu } from "./[jobId]/tracker-controls";
-import { asksFirst, undoStage } from "./[jobId]/undo";
+import { undoStage } from "./[jobId]/undo";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { ApplicationTile } from "./application-tile";
-import { DROP_REFUSAL, moveOf } from "./board-moves";
+import { moveOf } from "./board-moves";
 import { ClosedSavedControl } from "./closed-saved";
 import { applicationHref, sortApplications } from "./query";
 import { useApplicationsQuery } from "./view-switcher";
@@ -55,14 +45,11 @@ const saveStage = (id: string, stage: PickableStage) =>
  * finger moves a card without dragging.
  *
  * DRAG AND DROP IS NATIVE (no library), and a mouse's alone: touch has the
- * menu. The rules are the stage menu's, from ./[jobId]/undo.ts through
- * ./board-moves.ts: Applied, Interviewing, Offer and Rejected take a drop; In
- * Progress never does (a record never goes back to a job not sent), so while
- * a card is dragged that column dims and says why. A drop shows the move at once, writes it with
- * `setApplicationStage`, and on a failure puts the card back and toasts the
- * API's message, as the menu does. Dragging an in progress card asks
- * first, since the move has no Undo; every other move toasts "Moved to ..."
- * with Undo.
+ * menu. Every column takes a drop from any other (./board-moves.ts), In
+ * Progress too: the API moves a job to any stage and keeps its data. A drop
+ * shows the move at once, writes it with `setApplicationStage`, and on a
+ * failure puts the card back and toasts the API's message, as the menu does.
+ * Every move toasts "Moved to ..." with Undo and never asks first.
  *
  * `moved` holds the cards shown in their new column until the server's read
  * arrives (a new `applications` prop), so a card never flashes back to its
@@ -131,7 +118,7 @@ function ApplicationCard({
         {closed ? (
           <ClosedSavedControl app={item} />
         ) : (
-          <StageMenu jobId={item.id} stage={item.stage} compact />
+          <StageMenu jobId={item.id} stage={item.stage} stored={item.storedStage} compact />
         )}
       </div>
     </Card>
@@ -148,7 +135,6 @@ export function ApplicationsBoard({ applications }: { applications: Application[
   });
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<StageKey | null>(null);
-  const [asking, setAsking] = useState<{ app: Application; to: PickableStage } | null>(null);
 
   if (moved.source !== applications) setMoved({ source: applications, to: {} });
 
@@ -167,7 +153,7 @@ export function ApplicationsBoard({ applications }: { applications: Application[
   }
 
   async function move(app: Application, to: PickableStage) {
-    const back = undoStage(app.stage);
+    const back = undoStage(app.storedStage);
     setMoved((now) => ({ ...now, to: { ...now.to, [app.id]: to } }));
     const { error } = await saveStage(app.id, to);
     if (error) {
@@ -199,8 +185,7 @@ export function ApplicationsBoard({ applications }: { applications: Application[
     setDragId(null);
     setOver(null);
     if (!app || moveOf(app.stage, stage) !== "move") return;
-    if (asksFirst(app.stage)) setAsking({ app, to: stage as PickableStage });
-    else void move(app, stage as PickableStage);
+    void move(app, stage);
   }
 
   return (
@@ -219,17 +204,13 @@ export function ApplicationsBoard({ applications }: { applications: Application[
           const title = STAGE_LABEL[stage];
           const items = shown.filter((item) => item.stage === stage);
           const verdict = dragged ? moveOf(dragged.stage, stage) : null;
-          const refused = verdict === "refused";
 
           return (
             <section
               key={stage}
               aria-labelledby={`col-${stage}`}
               onDragOver={(event) => {
-                if (verdict == null || refused) {
-                  if (refused) event.dataTransfer.dropEffect = "none";
-                  return;
-                }
+                if (verdict == null) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
                 if (verdict === "move") setOver(stage);
@@ -246,7 +227,6 @@ export function ApplicationsBoard({ applications }: { applications: Application[
               className={cn(
                 "rounded-card border p-2 transition-[opacity,box-shadow] duration-150",
                 STAGE_COLOR[stage].panel,
-                refused && "border-dashed opacity-60",
                 over === stage && "ring-brand-ring ring-2",
               )}
             >
@@ -272,12 +252,6 @@ export function ApplicationsBoard({ applications }: { applications: Application[
                   {items.length}
                 </span>
               </header>
-
-              {refused && (
-                <p className="text-note text-ink-muted px-1 pb-2 font-medium">
-                  Can&apos;t drop here. {DROP_REFUSAL}
-                </p>
-              )}
 
               {items.length > 0 ? (
                 <ul className="flex flex-col gap-2">
@@ -317,29 +291,6 @@ export function ApplicationsBoard({ applications }: { applications: Application[
           );
         })}
       </div>
-
-      <Dialog open={asking != null} onOpenChange={(open) => !open && setAsking(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Move to {asking && STAGE_LABEL[asking.to]}?</DialogTitle>
-            <DialogDescription>
-              Once it moves, it can&apos;t go back to {asking && STAGE_LABEL[asking.app.stage]}. It
-              takes today as its applied date if it has none.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="secondary">Cancel</Button>} />
-            <Button
-              onClick={() => {
-                if (asking) void move(asking.app, asking.to);
-                setAsking(null);
-              }}
-            >
-              Move to {asking && STAGE_LABEL[asking.to]}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

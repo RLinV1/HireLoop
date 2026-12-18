@@ -25,10 +25,17 @@ in the user's own database.
   extension, not yet submitted), `queued`, `needs_you`, `skipped` and
   `applied`. Each of the three counts as applied (`dto.APPLIED_STAGES`): the
   Jobs page hides the job, and the Applied button never moves one back.
-- **The stage menu** on the Applications Tracker sets Applied, Interviewing,
-  Offer or Rejected in any direction
-  (`PUT /applicants/{id}/applications/{job_id}/stage`). It never moves a job
-  back to Saved: `saved`, `skipped` and `queued` answer 422. A saved job's
+- **The stage menu** on the Applications Tracker sets In Progress, Applied,
+  Interviewing, Offer or Rejected in any direction
+  (`PUT /applicants/{id}/applications/{job_id}/stage`), and so does a drop on
+  the board. No move asks first; each toasts with Undo. `in_progress` changes
+  only the stage: the applied date, sent resume, saved answers and events
+  stay, and moving the job on again keeps its first applied date.
+  `GET /jobs/{id}/applied` reads no date while the job is before applied, so
+  the Applied button does not call it applied. In Progress is the one way
+  back: `saved`, `skipped` and `queued` still answer 422, so a move from a
+  saved, queued, skipped or needs_you job has no Undo (Undo goes to the
+  stored stage, `undoStage` in `applications/[jobId]/undo.ts`). A saved job's
   own Apply By date is `PUT .../{job_id}/apply-by`.
 - **Events typed by hand.** `application_events` holds one dated thing on one
   application: an interview, an assessment's due date, an offer, a rejection, a

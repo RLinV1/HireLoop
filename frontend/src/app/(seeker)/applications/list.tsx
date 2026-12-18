@@ -233,7 +233,13 @@ const CELL: Record<ColumnId, (app: Application) => ReactNode> = {
     isClosedSaved(app) ? (
       <ClosedSavedControl app={app} />
     ) : (
-      <StageMenu jobId={app.id} stage={app.stage} className="w-full" compact />
+      <StageMenu
+        jobId={app.id}
+        stage={app.stage}
+        stored={app.storedStage}
+        className="w-full"
+        compact
+      />
     ),
   applied: (app) => (
     <FactValue

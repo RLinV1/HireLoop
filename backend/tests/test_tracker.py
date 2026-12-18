@@ -122,6 +122,25 @@ async def test_the_stage_menu_moves_an_application_any_way_from_applied_on(stude
         assert (await _row(database, me, job))[0] == pick
 
 
+async def test_the_stage_menu_moves_an_applied_job_back_to_in_progress_and_keeps_its_data(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    applied_at = (await _row(database, me, job))[1]
+    event = await client.post(f"/applicants/{me}/applications/{job}/events", json=INTERVIEW)
+    assert event.status_code == 201
+
+    res = await client.put(f"/applicants/{me}/applications/{job}/stage", json={"stage": "in_progress"})
+    assert res.status_code == 200
+    assert res.json() == {"job_id": job, "stage": "in_progress"}
+    assert await _row(database, me, job) == ("in_progress", applied_at)
+    assert (await client.get(f"/applicants/{me}/events")).json()[0]["title"] == "Technical Interview"
+    assert (await client.get(f"/jobs/{job}/applied")).json()["applied_at"] is None
+
+    res = await client.put(f"/applicants/{me}/applications/{job}/stage", json={"stage": "applied"})
+    assert res.status_code == 200
+    assert await _row(database, me, job) == ("applied", applied_at)
+
+
 async def test_a_saved_job_moved_on_by_hand_gets_dated(student, database):
     client, me = student
     job = await _seed_posting(database)

@@ -604,6 +604,10 @@ applications for them. The consent page is in the web app
   sends it when the applicant presses Fill on an application form. A new
   application starts there and a saved one moves there; queued, needs_you,
   skipped and applied or later stay.
+  The stage route (`PUT .../applications/{job_id}/stage`) also takes
+  `in_progress` from any stage (the Tracker's board moves a job back): it
+  changes only the stage, so applied_at, the sent resume, answers and
+  events stay, and `fetch_applied` reads no date before applied.
 - **Saved answers** (`routers/sent_applications.py`). While the application
   is in progress, queued or needs_you, the extension saves the form's answers
   as a draft (`draft: true`), each replacing the last. Once the site confirms

@@ -109,10 +109,12 @@ async def set_stage(
     '''
     the stage menu: moves the application to `stage`, any direction, and
     answers it; None when there is no application. `stage` is applied or
-    later, or (Apply, KAN-544) needs_you, which only an application not
+    later, in_progress (the board's first column takes any job back; only
+    the stage changes, so the applied date, the sent resume and the events
+    stay), or (Apply, KAN-544) needs_you, which only an application not
     applied yet takes: AlreadyApplied otherwise, so a record never goes
-    back to needs_you. needs_you leaves applied_at as it
-    is (null: the application was never applied) and ignore `applied_on`.
+    back to needs_you. in_progress and needs_you leave applied_at as it
+    is and ignore `applied_on`.
     `applied_on`, when given, becomes its applied date (the Tracker Sheet
     import, KAN-545)
     '''
@@ -122,8 +124,8 @@ async def set_stage(
     if stage in APPLIED_STAGES:
         await _move(db, applicant_id, job_id, stage, applied_on)
     else:
-        assert stage == application_stage.needs_you
-        if current in APPLIED_STAGES:
+        assert stage in (application_stage.needs_you, application_stage.in_progress)
+        if stage == application_stage.needs_you and current in APPLIED_STAGES:
             raise AlreadyApplied(current)
         await db.execute(
             update(Job_Application)

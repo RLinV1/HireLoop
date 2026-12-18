@@ -15,7 +15,9 @@ test("a drop on the card's own column changes nothing", () => {
   assert.equal(moveOf("in_progress", "in_progress"), "same");
 });
 
-test("In Progress is never a drop target", () => {
-  assert.equal(moveOf("applied", "in_progress"), "refused");
-  assert.equal(moveOf("offer", "in_progress"), "refused");
+test("In Progress takes a drop from any later stage", () => {
+  assert.equal(moveOf("applied", "in_progress"), "move");
+  assert.equal(moveOf("interviewing", "in_progress"), "move");
+  assert.equal(moveOf("offer", "in_progress"), "move");
+  assert.equal(moveOf("rejected", "in_progress"), "move");
 });
