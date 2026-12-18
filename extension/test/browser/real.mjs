@@ -595,12 +595,14 @@ await check("track: a fill puts the job at in_progress; the applicant's confirme
   await page.waitForSelector("text=Thank you for applying");
   const path = `/applicants/${seeded.id}/applications/${tracked.job_id}/sent`;
   let kept = null;
-  for (let i = 0; i < 30 && !kept; i++) {
+  let stage = null;
+  for (let i = 0; i < 30 && !(kept && kept.draft === false && stage === "applied"); i++) {
     await page.waitForTimeout(500);
     kept = await api.call(path).then((r) => r.data, () => null);
+    stage = (await probe()).stage;
   }
   assert.ok(kept, "the answers were saved");
-  assert.equal((await probe()).stage, "applied");
+  assert.equal(stage, "applied");
   const byQuestion = Object.fromEntries(kept.answers.map((a) => [a.question, a]));
   assert.equal(byQuestion["First name"].answer, "Samuel");
   assert.equal(byQuestion["Why do you want this job?"].answer, "I wrote this myself.");
