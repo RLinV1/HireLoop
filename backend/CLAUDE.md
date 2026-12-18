@@ -694,6 +694,11 @@ without a decision, and do not delete them in passing:
   fails with "operator does not exist".
 - **Without a database the tests skip**, with a message saying how to start
   one. When `CI` is set they fail instead.
+- **Never take "today" from a module-level now.** pytest imports a file minutes
+  before a worker runs its tests, so a run that crosses midnight UTC seeds rows
+  on one day while the endpoint counts another (CI, 2026-12-17 23:57 UTC). A test
+  that counts a day asks for the `now` fixture (`tests/conftest.py`), which waits
+  out the last two minutes of the UTC day.
 - **Write them `async def` with `pytestmark = pytest.mark.anyio`.** Call the
   API through `httpx.AsyncClient(transport=httpx.ASGITransport(app=app))`.
   Seed with `async with database() as s:` and `s.commit()` so the API's own
