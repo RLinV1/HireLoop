@@ -117,3 +117,32 @@ def test_leadership(name):
         for e in _read(name).leadership
     ]
     assert got == LEADERSHIP[name]
+
+
+DOUBLE_SPACED = """Sam  Seeker
+631-555-0100  |  sam@example.com
+
+Education
+
+Stony  Brook  University |  Stony  Brook,  NY
+Honors  B.S.  in  Computer  Science  |  GPA:  3.88  |  Dean's  List  6x  |  Expected  May  2027
+Courses:  Algorithms,  Graph  Theory,  Data  Structures
+
+Experience
+
+Software  Engineer  Intern   May  2025  –  Aug  2025
+Acme  Corp   New  York,  NY
+•  Built  a  search  service  in  Python
+"""
+
+
+def test_a_pdf_with_two_spaces_between_all_words_keeps_the_whole_major():
+    school = parse_resume(DOUBLE_SPACED).education[0]
+    assert school.degree == "B.S."
+    assert school.field_of_study == "Computer Science"
+
+
+def test_a_pdf_with_two_spaces_between_all_words_keeps_its_wider_column_gaps():
+    role = parse_resume(DOUBLE_SPACED).experience[0]
+    assert role.start_date is not None
+    assert "May" not in role.title
