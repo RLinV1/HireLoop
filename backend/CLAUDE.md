@@ -698,7 +698,12 @@ without a decision, and do not delete them in passing:
   before a worker runs its tests, so a run that crosses midnight UTC seeds rows
   on one day while the endpoint counts another (CI, 2026-12-17 23:57 UTC). A test
   that counts a day asks for the `now` fixture (`tests/conftest.py`), which waits
-  out the last two minutes of the UTC day.
+  out the last two minutes of the UTC day; its clock is `tests/clock.py`.
+- **Never import `tests/conftest.py` from a test.** Loading it a second time
+  picks a new random test database name and points `DATABASE_URL` at it, a
+  database nobody created, so every later database test fails with "database
+  does not exist" (CI, 2026-12-18: 1,134 errors). Put a helper a test needs in
+  its own module under `tests/` and import it from both.
 - **Write them `async def` with `pytestmark = pytest.mark.anyio`.** Call the
   API through `httpx.AsyncClient(transport=httpx.ASGITransport(app=app))`.
   Seed with `async with database() as s:` and `s.commit()` so the API's own

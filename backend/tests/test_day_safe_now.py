@@ -1,6 +1,6 @@
 import datetime
 
-from tests.conftest import day_safe_now
+from tests.clock import day_safe_now
 
 UTC = datetime.UTC
 
