@@ -303,3 +303,24 @@ async def test_edit_that_loses_a_race_for_a_login_answers_409(student, monkeypat
     assert res.status_code == 409, res.text
     logins = sorted(a["login"] for a in (await student.get("/site-accounts")).json())
     assert logins == ["a@example.com", "b@example.com"]
+
+
+async def test_a_typed_sign_in_is_saved_beside_the_old_one_and_fills_first(student):
+    old = (await student.post("/site-accounts/for-page", json={"url": WORKDAY})).json()["account"]
+    res = await student.post("/site-accounts/typed", json={"url": WORKDAY, "login": "new@example.com", "password": "Mine-123!"})
+    assert res.status_code == 200, res.text
+    assert "password" not in res.json()
+    filled = (await student.post("/site-accounts/sign-in", json={"url": WORKDAY})).json()
+    assert [(a["login"], a["password"]) for a in filled] == [("new@example.com", "Mine-123!"), (old["login"], old["password"])]
+
+
+async def test_a_typed_password_replaces_the_one_saved_for_that_email(student):
+    old = (await student.post("/site-accounts/for-page", json={"url": WORKDAY})).json()["account"]
+    res = await student.post("/site-accounts/typed", json={"url": WORKDAY, "login": old["login"].upper(), "password": "Mine-123!"})
+    assert res.json()["id"] == old["id"]
+    assert (await student.get(f"/site-accounts/{old['id']}/password")).json()["password"] == "Mine-123!"
+
+
+async def test_a_typed_sign_in_is_refused_off_https(student):
+    res = await student.post("/site-accounts/typed", json={"url": "http://acme.example/x", "login": "a@example.com", "password": "x"})
+    assert res.status_code == 400

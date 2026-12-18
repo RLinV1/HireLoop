@@ -112,7 +112,7 @@ test("school, GPA and degree boxes get their own fact or nothing", () => {
     ["What school or university are you currently attending or from which you recently graduated? Please note: Rippling collects this information to understand where applicants come from.", "Stony Brook University", text],
     ["Are you currently enrolled in an undergraduate or graduate degree program?", null, text],
     ["What year are you expected to graduate?", "2027", { kind: "textarea" }],
-    ["When do you plan to graduate?", "05/2027", text],
+    ["When do you plan to graduate?", "05/01/2027", text],
   ]);
 });
 
@@ -277,7 +277,7 @@ test("near misses from the fourth live sample", () => {
     ["Latest internship completion date possible", null, text],
     ["Are you currently legally authorized to work in Czechia or Slovakia?", null],
     ["Are you subject to any conditions, whether or not tied to your current visa status, that would require you to depart the United States for a certain period of time in the future?", null],
-    ["Expected completion date", "05/2027", text],
+    ["Expected completion date", "05/01/2027", text],
     ["Current Location (City, State)", "Stony Brook, NY", text],
   ]);
 });
@@ -395,7 +395,7 @@ test("school, pay and date look-alikes found in review stay blank", () => {
   table([
     ["Are you a student at MIT?", null],
     ["Are you a student at a college or university?", "Yes"],
-    ["When do you expect to complete your current degree?", "05/2027", text],
+    ["When do you expect to complete your current degree?", "05/01/2027", text],
     ["Which year did you start your degree?", null, text],
     ["Date degree awarded", null, text],
     ["Please share which school you attended for your Masters?", null, text],

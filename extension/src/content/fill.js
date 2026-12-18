@@ -318,7 +318,7 @@
   }
 
   /** What to type to search a list for `value`: the whole of it, then for a place its city alone. */
-  function searchesFor(key, value) {
+  function searchesFor(key, value, facts) {
     // A state saved as its code ("NC") is searched by its name too: a list
     // that filters as you type finds nothing for "NC" (persona run, 2026-12-10).
     const name = key === "state" && options.STATES[String(value).toLowerCase()];
@@ -328,8 +328,11 @@
       const city = value.split(",")[0].trim();
       if (city.length >= 3) out.push(city);
     }
+    if ((key === "location" || key === "city") && options.inNewYorkCity(value, facts)) out.push("New York City", "New York");
     return out;
   }
+
+  const nearReason = (key, value) => `Closest option to your saved answer (${display(key, value)}); check it`;
 
   async function pickFromList(d, key, value, ctx) {
     const el = d.el;
@@ -337,13 +340,13 @@
     const searchable = d.kind === "combobox" && el.tagName === "INPUT";
     const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && !/^graduation|_(year|month)$/.test(key) && typeof value === "string" ? value : "";
     const close = () => fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
-    const pick = async (found) => {
-      const index = options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts);
+    const pick = async (found, near = false) => {
+      const index = options[near ? "closest" : "choose"](key, value, found.map((o) => ({ label: optionText(o) })), facts);
       if (index < 0) return null;
       const label = optionText(found[index]);
       if (!pointerClick(found[index])) return null;
       await (ctx.wait || wait)(100);
-      return { status: "filled", value: label };
+      return near ? { status: "review", value: label, reason: nearReason(key, value) } : { status: "filled", value: label };
     };
     const prior = el.ownerDocument.activeElement;
     el.focus && el.focus();
@@ -351,6 +354,7 @@
     if (typed) {
       // A search box: type, pick the option that says the saved answer.
       let sawOptions = false;
+      let nearSearch = null;
       // A list the field before left open (Greenhouse's phone country beside
       // Location (City), live 2026-12-13) keeps the focus, and this box's
       // search never runs: close it and move on, as a person tabs away.
@@ -366,7 +370,7 @@
       // Greenhouse's react-select searches its server only once the list is
       // open, so press it first, as a person would click into it.
       if (d.kind === "combobox") pointerClick(el);
-      for (const search of searchesFor(key, typed)) {
+      for (const search of searchesFor(key, typed, facts)) {
         typeInto(el, search);
         // A list that searches the hiring system's server (Greenhouse's schools
         // and disciplines) takes a second or two to answer.
@@ -374,6 +378,7 @@
         sawOptions = sawOptions || found.length > 0;
         const done = found.length ? await pick(found) : null;
         if (done) return done;
+        if (nearSearch === null && options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0) nearSearch = search;
       }
       // No option to pick. Some boxes keep free text; others (react-select)
       // drop it when they lose focus. Leave the words only where they stay.
@@ -386,6 +391,15 @@
         return { status: "review", value: typed, reason: sawOptions ? "Typed in; no suggestion matched, so check it" : "Typed in; check the suggestion list" };
       }
       if (el.value) typeInto(el, "");
+      if (sawOptions || key === "how_heard") {
+        el.focus && el.focus();
+        if (d.kind === "combobox") pointerClick(el);
+        typeInto(el, nearSearch || "");
+        const near = await pick(await waitForOptions(el, ctx, 14), true);
+        if (near) return near;
+        if (el.value) typeInto(el, "");
+        close();
+      }
       return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)}); pick it yourself` };
     }
 
@@ -401,7 +415,7 @@
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
     }
-    const done = await pick(found);
+    const done = (await pick(found)) || (await pick(found, true));
     if (done) return done;
     close();
     return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -539,14 +553,15 @@
     }
 
     if (PICK_KINDS.has(d.kind)) {
-      const index = options.choose(key, value, d.options, facts);
+      const exact = options.choose(key, value, d.options, facts);
+      const index = exact >= 0 ? exact : options.closest(key, value, d.options, facts);
       if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
       const opt = d.options[index];
       if (d.kind === "select") selectOption(d.el, opt.el);
       else if (d.kind === "buttons") {
         if (!pointerClick(opt.el)) return { status: "needs", reason: "That choice is a button that could send the form; pick it yourself" };
       } else if (!check(opt.el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
-      return { status: "filled", value: opt.label };
+      return exact >= 0 ? { status: "filled", value: opt.label } : { status: "review", value: opt.label, reason: nearReason(key, value) };
     }
 
     if (d.kind === "checkbox") {
@@ -574,6 +589,17 @@
       // Quora posting, 2026-12-12), so only take the focus away: the date
       // stays, and the calendar may stay open until the person moves on.
       if ((key === "graduation" || key === "earliest_start" || key === "today") && d.el.blur) d.el.blur();
+      if (key === "graduation" && /^\d{4}-\d{2}$/.test(value) && /\d\D\d+\D\d/.test(words)) {
+        await (ctx.wait || wait)(100);
+        if (d.el.value) return { status: "review", value: words, reason: "You saved only the month, so this says the 1st: check the day" };
+        const [year, month] = value.split("-");
+        const monthYear = `${month}/${year}`;
+        setText(d.el, monthYear);
+        d.el.blur();
+        await (ctx.wait || wait)(100);
+        if (!d.el.value) return { status: "needs", reason: "This box wouldn't take your graduation date; type it yourself" };
+        return { status: "filled", value: monthYear };
+      }
       return { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };

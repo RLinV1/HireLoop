@@ -69,6 +69,11 @@
         setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
         return;
       }
+      case "password": {
+        const row = rows[arg];
+        if (row?.key !== "account_password") throw new Error("That box is not a password this filled.");
+        return row.d.el.value;
+      }
       case "refill": return view.onRefill();
       case "write": return view.onWriteLetter();
       case "lookup": return view.onLetterLookup(arg);

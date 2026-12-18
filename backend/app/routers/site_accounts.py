@@ -25,6 +25,12 @@ POST   /site-accounts/for-page        ForPage -> ForPageReply: the account for
                                       else a new one, saved before it is
                                       returned so a filled password is never
                                       lost.
+POST   /site-accounts/typed           TypedSignIn -> SiteAccountSummary: the
+                                      email and password the student typed on
+                                      a Create Account form themself, saved
+                                      when they press its button. Replaces
+                                      the password of that site and email, or
+                                      adds the account.
 POST   /site-accounts/sign-in         SignInPage -> [SiteAccountSecret]: the
                                       site's saved accounts, for its Sign In
                                       form; stamps last_filled_at.
@@ -69,6 +75,7 @@ from app.schemas.site_accounts import (
     SiteAccountSecret,
     SiteAccountSummary,
     SitePassword,
+    TypedSignIn,
 )
 from app.services import site_secrets
 
@@ -361,6 +368,48 @@ async def for_page(
         return ForPageReply(account=_secret(key, winner), created=False)
     await session.refresh(row)
     return ForPageReply(account=_secret(key, row), created=True)
+
+
+@router.post("/typed", response_model=SiteAccountSummary)
+async def typed(
+    body: TypedSignIn,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> Site_Account:
+    applicant_id = _applicant(account)
+    key = _key()
+    site = _site(body.url)
+    row = await session.scalar(
+        select(Site_Account)
+        .where(
+            Site_Account.applicant_id == applicant_id,
+            Site_Account.site == site,
+            func.lower(Site_Account.login) == body.login.lower(),
+        )
+        .order_by(Site_Account.created_at)
+        .limit(1)
+    )
+    if row is None:
+        row = Site_Account(
+            id=uuid.uuid4(),
+            applicant_id=applicant_id,
+            site=site,
+            label=body.label or site,
+            login=body.login,
+            sign_in_url=site_secrets.clean_sign_in_url(body.url),
+        )
+        session.add(row)
+    row.password_sealed = site_secrets.seal(key, body.password, row.id, applicant_id)
+    row.key_version = site_secrets.KEY_VERSION
+    row.last_filled_at = func.now()
+    row.updated_at = func.now()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Couldn't save the account. Try again.") from None
+    await session.refresh(row)
+    return row
 
 
 @router.post("/sign-in", response_model=list[SiteAccountSecret])

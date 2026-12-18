@@ -69,6 +69,10 @@
     .row { display: flex; gap: 8px; align-items: baseline; }
     .label { flex: 1; min-width: 0; padding: 0; background: none; border: none; font-weight: 400; text-align: left; }
     .label:hover { color: var(--brand-dark); text-decoration: underline; background: none; }
+    .secret { display: flex; gap: 8px; align-items: baseline; max-width: 70%; }
+    .secret .value { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+    .reveal { flex: none; padding: 0; background: none; border: none; color: var(--brand); font-weight: 500; }
+    .reveal:hover { background: none; text-decoration: underline; }
     .value { color: #13733e; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
     .reason { color: #92400e; font-size: 12px; margin: 2px 0 0 16px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; transform: translateY(-1px); }
@@ -298,6 +302,7 @@
       lines.push(a.created
         ? `Filled your email (${a.login}) and a new strong password. The password is saved in HireLoop in the Password Manager, so you can sign in again later.`
         : `You already have a saved account for ${a.site}: filled its email (${a.login}) and saved password. If the site says the account exists, use its Sign In page instead.`);
+      lines.push("Want another email or password? Type it on the page: HireLoop saves what you typed when you press Create Account.");
       lines.push("Tick the terms box yourself if you agree, then press the site's Create Account button. If it shows a CAPTCHA or emails you a code, do that step yourself.");
     } else if (a.count) {
       title = "Sign in";
@@ -309,11 +314,30 @@
     }
     const rows = (a.results || []).map((r) => h(doc, "li", {},
       h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r),
-        r.value ? h(doc, "span", { class: "value", title: r.key === "account_password" ? "" : r.value }, r.value) : null),
+        r.key === "account_password" && r.status === "filled" ? password(doc, view, r)
+          : r.value ? h(doc, "span", { class: "value", title: r.value }, r.value) : null),
       r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null));
     return h(doc, "details", { open: true }, h(doc, "summary", {}, title),
       ...lines.map((t) => h(doc, "p", { class: a.error ? "error" : "note" }, t)),
       rows.length ? h(doc, "ul", {}, rows) : null);
+  }
+
+  function password(doc, view, r) {
+    const value = h(doc, "span", { class: "value password" }, r.value);
+    if (!view.onPassword) return value;
+    const toggle = h(doc, "button", {
+      type: "button", class: "reveal", "aria-label": `Show ${fieldName(r)}`, "aria-pressed": "false",
+      onclick: async () => {
+        const hide = toggle.getAttribute("aria-pressed") === "true";
+        const shown = hide ? null : await view.onPassword(r.d.index);
+        if (!hide && !shown) return;
+        value.textContent = hide ? r.value : shown;
+        toggle.textContent = hide ? "Show" : "Hide";
+        toggle.setAttribute("aria-label", `${hide ? "Show" : "Hide"} ${fieldName(r)}`);
+        toggle.setAttribute("aria-pressed", String(!hide));
+      },
+    }, "Show");
+    return h(doc, "span", { class: "secret" }, value, toggle);
   }
 
   function label(doc, view, r) {

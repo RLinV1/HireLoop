@@ -172,6 +172,12 @@
       view.created = reply.data.created;
       view.login = reply.data.account.login;
       view.results = ns.account.fill(found, reply.data.account, ns.fill.setText);
+      if (ns.stopWatchingAccount) ns.stopWatchingAccount();
+      ns.stopWatchingAccount = ns.account.watch(document, reply.data.account, {
+        read: () => ns.account.find(ns.scan.scan(document), document),
+        isSubmitControl: ns.fill.isSubmitControl,
+        onTyped: (typed) => ask({ type: "siteAccountTyped", label: job.company || "", ...typed }),
+      });
     } else {
       const reply = await ask({ type: "siteAccountsForSignIn" });
       if (!reply.ok) return { ...view, error: reply.error || "Couldn't read your saved accounts." };

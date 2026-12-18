@@ -327,6 +327,17 @@ try {
     assert.ok(JSON.parse(sent[0].body).answers.some((a) => a.question === "Email"));
   });
 
+  await check("the queue's tabs sit in one group named HireLoop", async () => {
+    const groups = await worker.evaluate(async () => {
+      const grouped = (await chrome.tabs.query({})).filter((t) => t.groupId >= 0);
+      const ids = [...new Set(grouped.map((t) => t.groupId))];
+      return Promise.all(ids.map(async (id) => ({ title: (await chrome.tabGroups.get(id)).title, tabs: grouped.filter((t) => t.groupId === id).length })));
+    });
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].title, "HireLoop");
+    assert.ok(groups[0].tabs >= 2);
+  });
+
   await check("Show switches to a job's tab", async () => {
     assert.equal(await app.evaluate((id) => window.webApp.showRunTab(id), job(3)), true);
     const active = await worker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].url);

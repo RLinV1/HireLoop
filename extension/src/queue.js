@@ -193,6 +193,23 @@
       return { opened: true, jobId: open[0].jobId, jobIds: open.map((t) => t.jobId), url: open[0].url, fill };
     }
 
+    async function group(tab, others) {
+      if (!deps.tabs.group) return;
+      try {
+        for (const id of others) {
+          const other = await getTab(Number(id));
+          if (other && other.groupId >= 0 && other.windowId === tab.windowId) {
+            await deps.tabs.group({ tabIds: [tab.id], groupId: other.groupId });
+            return;
+          }
+        }
+        const groupId = await deps.tabs.group({ tabIds: [tab.id], createProperties: { windowId: tab.windowId } });
+        await deps.tabGroups.update(groupId, { title: "HireLoop", color: "purple" });
+      } catch {
+        return;
+      }
+    }
+
     /** run/open: fills the free tabs from the queue (the picked jobs first, and only them when given). */
     function open({ jobIds = [], windowId } = {}) {
       return serial(async () => {
@@ -224,6 +241,7 @@
             continue;
           }
           const tab = await deps.tabs.create({ url, active: false, ...(Number.isInteger(windowId) ? { windowId } : {}) });
+          await group(tab, Object.keys(await tabs()));
           // Up Next's resume for this job, set before the tab is filled: the
           // fill attaches it and the AI answers from it.
           const resume = resumeOf(application);
@@ -244,7 +262,7 @@
           if (loadedTab && loadedTab.status === "complete") loaded(tab.id).catch(() => {});
         }
         if (!started.length && blocked) {
-          throw new Error("HireLoop isn't allowed to fill job sites yet. Open the HireLoop side panel and press Allow under Auto Apply.");
+          throw new Error("HireLoop isn't allowed to fill job sites yet. Open Settings in the HireLoop side panel and tick Work on every job site.");
         }
         if (started.length) await saveClosed((await closed()).filter((id) => !started.includes(id)));
         const reply = answer(await tabs(), started.length ? "started" : "kept");

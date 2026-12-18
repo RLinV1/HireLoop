@@ -441,3 +441,14 @@ test("data still on its way when the applicant signs out is never kept", async (
   const after = await send(w, { type: "bundle" }, page("https://boards.greenhouse.io/acme/jobs/1", 8));
   assert.equal(after.ok, false);
 });
+
+test("a sign-in typed on a Create Account page is saved for the page Chrome names, on https only", async () => {
+  const w = worker();
+  const message = { type: "siteAccountTyped", url: "https://victim.example/", login: "other@example.com", password: "made-Up-9", label: "Acme" };
+  const answer = await send(w, message, page("https://acme.wd5.myworkdayjobs.com/en-US/login"));
+  assert.equal(answer.ok, true, answer.error);
+  assert.equal(w.fetches[0].url, `${SERVER}/site-accounts/typed`);
+  assert.deepEqual(w.fetches[0].body, { url: "https://acme.wd5.myworkdayjobs.com/en-US/login", label: "Acme", login: "other@example.com", password: "made-Up-9" });
+  assert.equal((await send(w, message, page("http://jobs.acme.example/login"))).ok, false);
+  assert.equal(w.fetches.length, 1);
+});
