@@ -488,6 +488,31 @@ def test_invalid_review_stops_live_scrape_before_network(tmp_path, monkeypatch, 
     assert "Invalid discovery review" in capsys.readouterr().err
 
 
+def test_no_site_is_read_before_the_run_deadlines_start(tmp_path, monkeypatch) -> None:
+    catalog = tmp_path / "boards.csv"
+    catalog.write_text(
+        "ats,token,company\njibe,careers.acme.test,Acme\nsuccessfactors,jobs.globex.test,Globex\n"
+    )
+    asked: list[str] = []
+
+    def get(url: str, **_: object) -> bytes:
+        asked.append(url)
+        return b""
+
+    class LanesStarted(Exception):
+        pass
+
+    def scrape(*_: object) -> None:
+        raise LanesStarted
+
+    monkeypatch.setattr(run.web, "get", get)
+    monkeypatch.setattr(run.store, "load", lambda _: None)
+    monkeypatch.setattr(run, "scrape", scrape)
+    with pytest.raises(LanesStarted):
+        run.main(["--boards", str(catalog)])
+    assert asked == []
+
+
 def test_a_listing_never_overwrites_what_the_page_said(monkeypatch) -> None:
     # A listing's title-only "2027" once replaced the page's "Summer 2027" on
     # every run that did not re-read the page. A listing now has no page at all.

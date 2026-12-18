@@ -7,6 +7,7 @@ another day.
 from __future__ import annotations
 
 import json
+import threading
 import urllib.error
 from dataclasses import replace
 from pathlib import Path
@@ -344,6 +345,20 @@ class TestFetch:
 
     def test_an_unreadable_board_is_left_for_the_next_run(self) -> None:
         assert fetch_both(("lever", "gone", "Gone"), {}) == ({}, {})
+
+
+def test_slow_sites_do_not_wait_for_each_other() -> None:
+    callers: list[int] = []
+
+    def get(url: str, **_: object) -> bytes:
+        callers.append(threading.get_ident())
+        raise TimeoutError
+
+    boards = [("bamboohr", "acme", "Acme"), ("bamboohr", "globex", "Globex")]
+    with mock.patch.object(logos.web, "get", get):
+        assert logos.fetch(boards) == ({}, {})
+    assert len(callers) == 2
+    assert threading.get_ident() not in callers
 
 
 class TestWebsiteBesideAnUpload:
