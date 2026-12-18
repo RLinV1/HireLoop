@@ -168,7 +168,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    words "LinkedIn not checked" and sometimes lists twice, are matched by their
    own text. Its question lists all say "Select One Required", so the question
    above names them. Phone Device Type gets Mobile when a phone is saved, to
-   check. Your resume counts as attached once the page shows its name (up to
+   check. The resume goes only into an upload that asks for a resume or CV (in
+   its label, the question beside it or the heading above it) or that names
+   nothing; a transcript, writing sample or any other upload is left empty and
+   listed as needing you. Your resume counts as attached once the page shows its name (up to
    about 5 seconds), and a file the page already shows is not uploaded again.
    On other multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
