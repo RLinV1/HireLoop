@@ -516,3 +516,48 @@ test("skills: one that Workday does not list is named, answered at once, and the
   assert.equal(box.value, "");
   assert.equal(open(), null);
 });
+
+function dateStep(html) {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(`<!doctype html><body>${html}</body>`, { url: "https://acme.wd1.myworkdayjobs.com/en-US/x/apply" }).window.document;
+  Object.defineProperty(doc.defaultView.Element.prototype, "checkVisibility", { value: () => true });
+  return doc;
+}
+const parts = (id) => ["Month", "Day", "Year"].map((p) => `<input type="text" role="spinbutton" aria-label="${p}" id="${id}-dateSection${p}" data-automation-id="dateSection${p}-input">`).join("");
+const typed = (doc, id) => ["Month", "Day", "Year"].map((p) => doc.getElementById(`${id}-dateSection${p}`).value).join("/");
+
+test("a signing date Workday draws without a group wrapper or a wrapper label gets today's date (2026-12-17)", async () => {
+  const doc = dateStep(`
+    <div data-automation-id="formField-name"><label for="nm">Name*</label><input id="nm"></div>
+    <div data-automation-id="formField-dateSignedOn"><label>Date<abbr>*</abbr></label><div><div>${parts("d1")}</div></div></div>
+    <div data-automation-id="formField-signed"><label for="d2-dateSectionMonth">Signature Date (MM/DD/YYYY)</label>${parts("d2")}</div>
+    <div><label for="d3-dateSectionMonth">Today's Date:</label>${parts("d3")}</div>
+    <div><label>Current Date, required</label>${parts("d4")}</div>`);
+  const { results } = await workday.fillWorkday(doc, sampleData(), buildFacts(sampleData()), { now: "2026-12-11T12:00:00", wait: () => Promise.resolve() });
+  for (const id of ["d1", "d2", "d3", "d4"]) assert.equal(typed(doc, id), "12/11/2026", id);
+  assert.equal(results.filter((r) => r.key === "date" && r.status === "review").length, 4);
+});
+
+test("a date that is not the day of signing never gets today's date (2026-12-17)", async () => {
+  const doc = dateStep(`
+    <div data-automation-id="formField-a"><label>Date of Birth*</label><div role="group">${parts("b1")}</div></div>
+    <div data-automation-id="formField-b"><label>Available start date</label><div role="group">${parts("b2")}</div></div>
+    <div data-automation-id="formField-c"><label>Date Available</label>${parts("b3")}</div>
+    <div data-automation-id="formField-d"><label>Graduation date*</label>${parts("b4")}</div>`);
+  const { results } = await workday.fillWorkday(doc, sampleData(), buildFacts(sampleData()), { now: "2026-12-11T12:00:00", wait: () => Promise.resolve() });
+  for (const id of ["b1", "b2", "b3", "b4"]) assert.equal(typed(doc, id), "//", id);
+  assert.equal(results.filter((r) => r.status === "review").length, 0);
+});
+
+test("the signing date in Workday's recorded Self Identify shape gets today's date (2026-12-17)", async () => {
+  const id = "selfIdentifiedDisabilityData--dateSignedOn";
+  const box = (p) => `<input type="text" role="spinbutton" aria-label="${p}" id="${id}-dateSection${p}-input" data-automation-id="dateSection${p}-input">`;
+  const doc = dateStep(`<div data-automation-id="formField-dateSignedOn"><label>Date<span>*</span></label><span id="cv">current value is MM/DD/YYYY</span>
+    <div role="group" id="${id}" data-automation-id="dateInputWrapper" aria-labelledby="cv" aria-label="current value is MM/DD/YYYY">${box("Month")}${box("Day")}${box("Year")}
+    <div role="button" data-automation-id="dateIcon" aria-label="Calendar"></div></div></div>
+    <div data-automation-id="formField-dob"><label>Date of Birth*</label><div role="group" data-automation-id="dateInputWrapper" aria-label="current value is MM/DD/YYYY">${parts("dob")}</div></div>`);
+  const { results } = await workday.fillWorkday(doc, sampleData(), buildFacts(sampleData()), { now: "2026-12-11T12:00:00", wait: () => Promise.resolve() });
+  assert.deepEqual(["Month", "Day", "Year"].map((p) => doc.getElementById(`${id}-dateSection${p}-input`).value), ["12", "11", "2026"]);
+  assert.equal(typed(doc, "dob"), "//");
+  assert.equal(results.filter((r) => r.status === "review").length, 1);
+});

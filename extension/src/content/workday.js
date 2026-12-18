@@ -547,7 +547,7 @@
   }
 
   /** A date the form asks to be today's (the signature date of a self-identification form). */
-  const TODAY_LABEL = /^(date|today s date|date signed|signature date|date of signature)$/;
+  const TODAY_LABEL = /^(date|today ?s date|current date|date signed|signature date|date of signature)$/;
 
   function today(ctx) {
     const d = ctx.now ? new Date(ctx.now) : new Date();
@@ -558,7 +558,7 @@
     const groups = new Set();
     for (const el of doc.querySelectorAll("input[data-automation-id^='dateSection']")) {
       if (results.handled.has(el)) continue;
-      const g = el.closest("[role='group'], [data-automation-id='dateInputWrapper']");
+      const g = el.closest("[data-automation-id^='formField-']") || el.closest("[role='group'], [data-automation-id='dateInputWrapper']") || el.parentElement;
       if (g) groups.add(g);
     }
     for (const g of groups) {
@@ -566,14 +566,19 @@
       const els = dateInputsUnder(g).filter((e) => fill.shown(e));
       if (!els.length) continue;
       els.forEach((e) => results.handled.add(e));
-      const label = labelOf(g);
+      const own = els[0].labels && els[0].labels[0];
+      const field = g.querySelector("label, legend") || own;
+      const named = labelOf(g);
+      const label = cleanLabel(field ? field.textContent : "") || (/^current value is/i.test(named) ? "" : named);
       const parts = dateParts(els);
       const d = desc(parts.Month || els[0], "date", label, { els });
       if (els.some((e) => e.value)) {
         results.push({ d, key: "date", status: "kept" });
         continue;
       }
-      if (TODAY_LABEL.test(words(text.display(label)))) {
+      const asked = words(text.display(label).replace(/\((mm.*|required|optional)\)|,\s*required\b|:/gi, " "));
+      const signId = /date ?signed|signature ?date/i.test(`${g.getAttribute("data-automation-id") || ""} ${els[0].id}`);
+      if (signId || TODAY_LABEL.test(asked)) {
         const want = {};
         for (const p of Object.keys(parts)) want[p] = today(ctx)[p];
         const ok = await setDate(parts, want, ctx);
