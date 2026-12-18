@@ -46,7 +46,7 @@ export default function ProfilePage() {
       }
       answers={
         <Suspense fallback={<ProfileAnswersSkeleton />}>
-          <ProfileAnswers bank={bank} />
+          <ProfileAnswers />
         </Suspense>
       }
     />

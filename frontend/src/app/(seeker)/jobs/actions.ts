@@ -6,7 +6,13 @@ import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import type { ApplicationStage } from "../auto-apply/actions";
 import { getApplicationStages } from "../auto-apply/applications";
 import { feedQuery, queryParams, readFilters, readQuery } from "./filter-query";
-import { getFeedPage, getRecommendedPage, viewerToken, type FeedPage } from "./listings";
+import {
+  getApplied,
+  getFeedPage,
+  getRecommendedPage,
+  viewerToken,
+  type FeedPage,
+} from "./listings";
 
 const SIGNED_OUT = "You're signed out. Sign in again to continue.";
 const UNREACHABLE = "Could not reach the server.";
@@ -79,6 +85,10 @@ export async function markApplied(
   } catch {
     return { appliedAt: null, error: UNREACHABLE };
   }
+}
+
+export async function isApplied(jobId: string): Promise<boolean> {
+  return (await getApplied(jobId))?.appliedAt != null;
 }
 
 /**

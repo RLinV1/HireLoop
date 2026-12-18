@@ -3,8 +3,6 @@ import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeadingSkeleton } from "@/components/ui/section-heading";
 import { getAutofillAnswers } from "@/lib/autofill-answers-actions";
-import type { Result } from "@/lib/applicant-call";
-import type { Bank } from "@/lib/bank-actions";
 
 import { INFO_CARD } from "../auto-apply/info/card-head";
 import { AnswerCards } from "./answer-cards";
@@ -12,17 +10,14 @@ import { FIELD_GRID } from "./field-styles";
 
 /**
  * My Profile's answer cards, read on the server (./answer-cards.tsx says
- * what they are and why they are here). The answers are read with the
- * experience bank the page already reads, whose education entries give
- * Application Answers' School Year (a failed bank read leaves School Year
- * unknown, not the cards). They stream in their own <Suspense>, so the
+ * what they are and why they are here). They stream in their own <Suspense>, so the
  * identity card and Contact & Links never wait on them.
  *
  * A failed answers read shows the failed read's card (KAN-819), never a
  * form of "Not Answered" that would pass for the user's real answers.
  */
-export async function ProfileAnswers({ bank }: { bank: Promise<Result<Bank>> }) {
-  const [answers, read] = await Promise.all([getAutofillAnswers(), bank]);
+export async function ProfileAnswers() {
+  const answers = await getAutofillAnswers();
   if (answers.error != null) {
     return (
       <LoadFailed
@@ -33,7 +28,7 @@ export async function ProfileAnswers({ bank }: { bank: Promise<Result<Bank>> }) 
       </LoadFailed>
     );
   }
-  return <AnswerCards initial={answers.answers} education={read.data?.entries ?? []} />;
+  return <AnswerCards initial={answers.answers} />;
 }
 
 /** The three answer cards as bars while they are read: each card's head,
