@@ -71,15 +71,20 @@ function fakeIndexedDB() {
 }
 
 /** background.js in a sandbox: its message listener and everything it touched. */
-function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}, session = null, local = {}, tabs = [], timers = true } = {}) {
+function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}, session = null, local = {}, tabs = [], timers = true, sidePanel = true, injectable = true } = {}) {
   const listeners = {};
-  const event = (name) => ({ addListener: (fn) => { listeners[name] = fn; } });
+  const event = (name) => ({ addListener: (fn) => {
+    const before = listeners[name];
+    listeners[name] = before ? (...args) => { before(...args); return fn(...args); } : fn;
+  } });
   const fetches = [];
   const injected = [];
   const removed = [];
   const tabMessages = [];
+  const created = [];
+  const panelOptions = [];
   const chrome = {
-    runtime: { id: ID, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
+    runtime: { id: ID, sendMessage: async () => {}, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
     storage: {
       local: area({ apiUrl, email: "sam@example.com", ...local }),
       session: area(session || { accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
@@ -90,18 +95,27 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
       onRemoved: event("removed"),
       onUpdated: event("updated"),
       query: async () => tabs,
+      get: async (id) => tabs.find((t) => t.id === id),
+      create: async ({ url }) => { created.push(url); },
       sendMessage: async (tabId, message) => {
         tabMessages.push({ tabId, message });
       },
     },
-    scripting: { executeScript: async (options) => (injected.push(options), []) },
+    scripting: { executeScript: async (options) => {
+      if (!injectable) throw new Error("Cannot access this page");
+      injected.push(options);
+      return [];
+    } },
     action: {
       onClicked: event("clicked"),
       setBadgeText: async () => {},
       setBadgeBackgroundColor: async () => {},
       setTitle: async () => {},
     },
-    sidePanel: { open: async () => {} },
+    sidePanel: {
+      open: async () => { if (!sidePanel) throw new Error("No active side panel"); },
+      setOptions: async (options) => { panelOptions.push(options); },
+    },
     commands: { onCommand: event("command") },
   };
   async function fetch(url, init = {}) {
@@ -122,7 +136,7 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
     setTimeout: timers ? setTimeout : () => 0, clearTimeout, URL, URLSearchParams, btoa, console,
   });
   vm.runInContext(BACKGROUND, context, { filename: "background.js" });
-  return { listener: listeners.message, listeners, fetches, injected, removed, tabMessages, chrome };
+  return { listener: listeners.message, listeners, fetches, injected, removed, tabMessages, created, panelOptions, chrome };
 }
 
 /** One message, as Chrome delivers it; resolves with the answer, or {dropped} when the worker never answers. */
@@ -292,9 +306,11 @@ test("extension pages run only the extension's own scripts", () => {
   assert.match(policy, /base-uri 'none'/);
 });
 
-test("the manifest exposes nothing to pages and updates only from the store", () => {
+test("the manifest exposes only the panel, under a changing address, and updates only from the store", () => {
   const m = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-  assert.equal(m.web_accessible_resources, undefined);
+  assert.equal(m.web_accessible_resources.length, 1);
+  assert.deepEqual(m.web_accessible_resources[0].resources, ["src/popup/popup.html"]);
+  assert.equal(m.web_accessible_resources[0].use_dynamic_url, true);
   assert.equal(m.externally_connectable, undefined);
   assert.equal(m.content_scripts, undefined);
   assert.equal(m.update_url, undefined);
@@ -451,4 +467,99 @@ test("a sign-in typed on a Create Account page is saved for the page Chrome name
   assert.deepEqual(w.fetches[0].body, { url: "https://acme.wd5.myworkdayjobs.com/en-US/login", label: "Acme", login: "other@example.com", password: "made-Up-9" });
   assert.equal((await send(w, message, page("http://jobs.acme.example/login"))).ok, false);
   assert.equal(w.fetches.length, 1);
+});
+
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const onPage = (options) => worker({ local: { panelPlace: "page" }, sidePanel: false, ...options });
+const placed = (w) => w.injected.filter((i) => i.files?.includes("src/content/page-panel.js")).map((i) => i.target.tabId);
+
+test("the side panel stays the default: the icon puts nothing on the page", async () => {
+  const w = worker();
+  w.listeners.clicked({ id: 7, windowId: 1 });
+  await settle();
+  assert.equal(w.injected.length, 0);
+  assert.equal(w.panelOptions.length, 0, "a waking worker never touches an open side panel");
+});
+
+test("set to open on the page, the icon puts the panel there and Chrome's side panel is off", async () => {
+  const w = onPage();
+  w.listeners.clicked({ id: 7, windowId: 1 });
+  await settle();
+  assert.equal(w.panelOptions.at(-1).enabled, false);
+  assert.deepEqual(placed(w), [7]);
+  assert.deepEqual({ ...w.injected[0].target }, { tabId: 7 }, "the top page only, never its frames");
+});
+
+test("where the panel can't go on the page, the icon opens it in its own tab", async () => {
+  const w = onPage({ injectable: false });
+  w.listeners.clicked({ id: 7, windowId: 1 });
+  await settle();
+  assert.deepEqual(w.created, [POPUP.url]);
+  assert.equal(7 in (await w.chrome.storage.session.get("pagePanels")).pagePanels, false);
+});
+
+test("the shortcut opens the panel on the page and fills", async () => {
+  const w = onPage();
+  w.listeners.command("fill-form", { id: 7, windowId: 1 });
+  await settle();
+  assert.deepEqual(placed(w), [7]);
+  assert.ok(w.injected.at(-1).files.includes("src/content/main.js"));
+});
+
+test("a loaded page gets the panel back where it was open, and a hiring site it may read gets the icon", async () => {
+  const tabs = [{ id: 1, url: "https://careers.acme.example/2" }, { id: 2, url: "https://boards.greenhouse.io/acme/jobs/1" }, { id: 3, url: "https://news.example/" }, { id: 4 }];
+  const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 1: true } };
+  const w = onPage({ tabs, session, timers: false });
+  for (const t of tabs) w.listeners.updated(t.id, { status: "complete" });
+  await settle();
+  assert.deepEqual(placed(w).sort(), [1, 2]);
+  const side = worker({ tabs, timers: false });
+  side.listeners.updated(2, { status: "complete" });
+  await settle();
+  assert.deepEqual(placed(side), []);
+});
+
+test("the setting moves the panel at once, both ways", async () => {
+  const w = worker({ tabs: [{ id: 5, url: "https://careers.acme.example/" }] });
+  await w.chrome.storage.local.set({ panelPlace: "page" });
+  w.listeners.storageChanged({ panelPlace: { newValue: "page" } }, "local");
+  await settle();
+  assert.deepEqual(placed(w), [5]);
+  assert.equal(w.panelOptions.at(-1).enabled, false);
+  await w.chrome.storage.local.set({ panelPlace: "side" });
+  w.listeners.storageChanged({ panelPlace: { newValue: "side" } }, "local");
+  await settle();
+  assert.equal(w.panelOptions.at(-1).enabled, true);
+  assert.equal(w.tabMessages.at(-1).tabId, 5);
+  assert.equal(w.tabMessages.at(-1).message.type, "pagePanelGone");
+  assert.equal((await w.chrome.storage.session.get("pagePanels")).pagePanels, undefined);
+});
+
+test("a page that frames the panel by itself gets nothing; the panel HireLoop put there works", async () => {
+  const framed = { ...POPUP, tab: { id: 7, url: "https://careers.acme.example/" }, frameId: 4 };
+  const w = onPage();
+  for (const type of ["status", "signOut", "claudeToken", "fillTab"]) {
+    const refused = await send(w, { type, tabId: 7 }, framed);
+    assert.equal(refused.ok, false, type);
+    assert.match(refused.error, /Not allowed/, type);
+  }
+  w.listeners.clicked({ id: 7, windowId: 1 });
+  await settle();
+  assert.equal((await send(w, { type: "status" }, framed)).ok, true);
+});
+
+test("a page's script can't mark its tab as holding the panel", async () => {
+  const w = onPage();
+  await send(w, { type: "pagePanelState", open: true }, page("https://careers.acme.example/"));
+  const { pagePanels = {} } = await w.chrome.storage.session.get("pagePanels");
+  assert.deepEqual(pagePanels, {});
+});
+
+test("the panel on the page asks about the page it names, not its own address", async () => {
+  const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 7: true } };
+  const w = onPage({ session, answers: { "/autofill/resumes": { resumes: [], picked: null } } });
+  const url = "https://boards.greenhouse.io/acme/jobs/1";
+  const answer = await send(w, { type: "resumes", tabId: 7, pageUrl: url }, { ...POPUP, tab: { id: 7, url }, frameId: 4 });
+  assert.equal(answer.ok, true, answer.error);
+  assert.equal(new URL(w.fetches[0].url).searchParams.get("page_url"), url);
 });

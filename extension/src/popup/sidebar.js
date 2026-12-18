@@ -2,7 +2,7 @@
 // across tab switches so unfinished drafts stay with their own form.
 "use strict";
 
-function sidebar({ resetPage, say, send, fill, allow }) {
+function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
   const filling = new Map();
@@ -154,8 +154,10 @@ function sidebar({ resetPage, say, send, fill, allow }) {
     draw();
   }
 
+  const ours = (tab) => Boolean(tab) && (framed ? tab.id === active : tab.windowId === windowId);
+
   function busyChanged(message, sender) {
-    if (sender.id !== chrome.runtime.id || !sender.tab || sender.tab.windowId !== windowId) return;
+    if (sender.id !== chrome.runtime.id || !ours(sender.tab)) return;
     const key = `${sender.tab.id}:${sender.frameId}`;
     if (message.busy) {
       if (!filling.has(key)) filling.set(key, { since: Date.now() });
@@ -172,7 +174,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
       return;
     }
     if (message?.type !== "reviewReady" || sender.id !== chrome.runtime.id ||
-        !sender.tab || sender.tab.windowId !== windowId || !sender.documentId) return;
+        !ours(sender.tab) || !sender.documentId) return;
     const { documentId, frameId } = sender;
     const tabId = sender.tab.id;
     const key = `${tabId}:${frameId}`;
@@ -241,7 +243,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
 
   chrome.runtime.onMessage.addListener(receive);
   chrome.tabs.onActivated.addListener((info) => {
-    if (info.windowId === windowId) activate(info.tabId);
+    if (!framed && info.windowId === windowId) activate(info.tabId);
   });
   chrome.tabs.onUpdated.addListener((id, info) => {
     if (info.status === "loading") for (const k of [...filling.keys()]) if (k.startsWith(`${id}:`)) filling.delete(k);
@@ -251,8 +253,9 @@ function sidebar({ resetPage, say, send, fill, allow }) {
   chrome.tabs.onRemoved.addListener((id) => {
     for (const r of reviews.values()) if (r.tabId === id) drop(r);
   });
-  Promise.all([chrome.tabs.query({ active: true, currentWindow: true }), chrome.tabs.getCurrent()]).then(([[tab], own]) => {
-    ownTab = own?.id ?? null;
+  Promise.all([chrome.tabs.query({ active: true, currentWindow: true }), chrome.tabs.getCurrent()]).then(([[front], own]) => {
+    const tab = framed ? own : front;
+    ownTab = framed ? null : own?.id ?? null;
     if (!tab) return;
     windowId = tab.windowId;
     activate(tab.id);

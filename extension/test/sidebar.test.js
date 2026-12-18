@@ -9,13 +9,14 @@ const { JSDOM } = require("jsdom");
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-async function setup({ tabs, hiring = () => false, own }) {
+async function setup({ tabs, hiring = () => false, own, framed = false }) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { pretendToBeVisual: true });
   const attach = dom.window.Element.prototype.attachShadow;
   dom.window.Element.prototype.attachShadow = function open(init) { return attach.call(this, { ...init, mode: "open" }); };
   const calls = { sent: [], request: [], fill: [], say: [], allowed: 0 };
   let active = 1;
   let pending = null;
+  let activated;
   const chrome = {
     runtime: { id: "me", onMessage: { addListener() {} } },
     tabs: {
@@ -23,7 +24,7 @@ async function setup({ tabs, hiring = () => false, own }) {
       get: async (id) => tabs[id],
       getCurrent: async () => own,
       sendMessage: async () => ({}),
-      onActivated: { addListener() {} },
+      onActivated: { addListener(fn) { activated = fn; } },
       onUpdated: { addListener() {} },
       onRemoved: { addListener() {} },
     },
@@ -38,6 +39,7 @@ async function setup({ tabs, hiring = () => false, own }) {
   globalThis.jfhAts = require("../src/shared/ats.js");
   const sidebar = new Function(`${src("src/popup/sidebar.js")}; return sidebar;`)();
   const ready = sidebar({
+    framed,
     say: (m) => calls.say.push(m),
     resetPage() {},
     send: async (message) => {
@@ -63,6 +65,7 @@ async function setup({ tabs, hiring = () => false, own }) {
     calls, ready, shadow, tabs,
     answer: async (granted) => { pending.resolve(granted); await tick(20); },
     switchTo: (id) => { active = id; },
+    activate: async (id) => { activated({ tabId: id, windowId: 1 }); await tick(20); },
     press: () => shadow().querySelector(".act button.primary").click(),
   };
 }
@@ -132,4 +135,16 @@ test("an extension tab with another tab active beside it keeps the review", asyn
   await setup({ tabs, own: tabs[2] });
   assert.equal(document.getElementById("home").hidden, true);
   assert.equal(document.getElementById("reviews").hidden, false);
+});
+
+test("the panel on a page stays with its own tab and opens on the review", async () => {
+  const tabs = { 1: { id: 1, url: "https://example.com/blog", title: "Blog" }, 2: { id: 2, windowId: 1, url: "https://boards.greenhouse.io/initech/jobs/1", title: "Backend Intern - Initech" } };
+  const t = await setup({ tabs, own: tabs[2], framed: true });
+  assert.equal(document.getElementById("home").hidden, true);
+  assert.match(t.shadow().textContent, /Initech/);
+  await t.activate(1);
+  assert.match(t.shadow().textContent, /Initech/);
+  t.press();
+  await tick(20);
+  assert.deepEqual(t.calls.fill, [2]);
 });

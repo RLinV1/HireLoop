@@ -84,6 +84,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
         onMessage: { addListener: (f) => { handler = f; } }, onStartup: { addListener() {} }, onInstalled: { addListener() {} },
       },
       windows: { update: async () => ({}) },
+      sidePanel: { open: async () => {}, setOptions: async () => {} },
       commands: { onCommand: { addListener() {} } },
       permissions: { contains: async () => true },
       scripting: { ...(chromeExtra.scripting || {}) },

@@ -371,13 +371,17 @@ async function resumeFile(kind, id) {
   return { type, base64: toBase64(await res.arrayBuffer()) };
 }
 
+function ownPage(sender) {
+  return String(sender.url || "").startsWith(chrome.runtime.getURL(""));
+}
+
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
 function pageOf(message, sender) {
-  return sender.tab ? sender.url || "" : String(message.pageUrl || "");
+  return sender.tab && !ownPage(sender) ? sender.url || "" : String(message.pageUrl || "");
 }
 
 function tabOf(message, sender) {
-  return sender.tab ? sender.tab.id : Number.isInteger(message.tabId) ? message.tabId : null;
+  return sender.tab && !ownPage(sender) ? sender.tab.id : Number.isInteger(message.tabId) ? message.tabId : null;
 }
 
 async function inject(tabId) {
@@ -390,6 +394,70 @@ async function inject(tabId) {
     await chrome.scripting.executeScript({ target: { tabId }, files });
   }
 }
+
+const PANEL_PATH = "src/popup/popup.html";
+
+async function panelOnPage() {
+  return (await local.get("panelPlace")).panelPlace === "page";
+}
+
+async function pagePanels() {
+  return (await session.get("pagePanels")).pagePanels || {};
+}
+
+function setPagePanel(tabId, open, onlyKnown = false) {
+  return locked("pagePanels", async () => {
+    const all = await pagePanels();
+    if (onlyKnown && !(tabId in all)) return;
+    if (open === null) delete all[tabId];
+    else all[tabId] = open;
+    await session.set({ pagePanels: all });
+  });
+}
+
+async function showPagePanel(tabId, how) {
+  if (!(tabId in (await pagePanels()))) await setPagePanel(tabId, false);
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["src/content/page-panel.js"] });
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (to) => (to === "toggle" ? globalThis.__jfh.pagePanel.toggle() : globalThis.__jfh.pagePanel.show(to)),
+      args: [how],
+    });
+  } catch (err) {
+    await setPagePanel(tabId, null);
+    throw err;
+  }
+}
+
+async function restorePagePanel(tabId) {
+  if (!(await panelOnPage())) return;
+  const open = (await pagePanels())[tabId];
+  if (open === undefined && !isHiringUrl((await chrome.tabs.get(tabId)).url)) return;
+  await showPagePanel(tabId, Boolean(open));
+}
+
+async function clickedOnPage(tab) {
+  if (!(await panelOnPage())) return;
+  await showPagePanel(tab.id, "toggle").catch(() => chrome.tabs.create({ url: chrome.runtime.getURL(PANEL_PATH) }));
+}
+
+async function movePanel() {
+  const onPage = await panelOnPage();
+  if (onPage) {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (tab) await showPagePanel(tab.id, true).catch(() => {});
+  } else {
+    for (const tab of await chrome.tabs.query({})) chrome.tabs.sendMessage(tab.id, { type: "pagePanelGone" }).catch(() => {});
+    await locked("pagePanels", () => session.remove("pagePanels"));
+  }
+  await chrome.sidePanel.setOptions({ path: PANEL_PATH, enabled: !onPage });
+}
+
+panelOnPage().then((on) => on && chrome.sidePanel.setOptions({ path: PANEL_PATH, enabled: false })).catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.panelPlace) movePanel().catch(() => {});
+});
 
 async function injectLateFrames(tabId) {
   const frames = await chrome.scripting.executeScript({
@@ -766,11 +834,13 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status !== "complete") return;
   checkTab(tabId).catch(() => {});
   queue.loaded(tabId).catch(() => {});
+  restorePagePanel(tabId).catch(() => {});
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   setPending(tabId, null).catch(() => {});
   dropDraft(tabId).catch(() => {});
   queue.removed(tabId).catch(() => {});
+  setPagePanel(tabId, null).catch(() => {});
 });
 
 // --- Auto Apply's queue (src/queue.js) and the web app's bridge to it ---
@@ -957,6 +1027,14 @@ function isHiringHost(host) {
   return HIRING_HOSTS.some((h) => name === h || name.endsWith(`.${h}`));
 }
 
+function isHiringUrl(url) {
+  try {
+    return isHiringHost(new URL(String(url || "")).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether a content script's frame may ask for the user's data. The top page
  * may; a frame inside it only when it is the same site as the tab or a known
@@ -981,7 +1059,10 @@ function frameAllowed(sender) {
 
 async function handle(message, sender) {
   // The side panel is an extension page; a content script's sender is the web page it runs in.
-  const fromPage = !String(sender.url || "").startsWith(chrome.runtime.getURL(""));
+  const fromPage = !ownPage(sender);
+  if (!fromPage && sender.tab && sender.frameId && !(sender.tab.id in (await pagePanels()))) {
+    throw new ApiError("Not allowed from this page.", 0);
+  }
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
   if (fromPage && !frameAllowed(sender)) throw new ApiError("Not allowed from a frame on this page.", 0);
   switch (message.type) {
@@ -1045,16 +1126,16 @@ async function handle(message, sender) {
       await inject(message.tabId);
       return true;
     case "hiringHost":
-      try {
-        return isHiringHost(new URL(String(message.url || "")).hostname);
-      } catch {
-        return false;
-      }
+      return isHiringUrl(message.url);
     case "autoApply":
       return autoApplyStatus();
     case "autoApplyAllowed":
       await ensureBridge();
       return autoApplyStatus();
+    case "pagePanelState":
+      if (!sender.tab || sender.frameId) throw new ApiError("Not allowed from here.", 0);
+      await setPagePanel(sender.tab.id, Boolean(message.open), true);
+      return true;
     case "fillFrames":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
       return injectLateFrames(sender.tab.id);
@@ -1210,13 +1291,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Open directly in the user gesture. Clicking the icon on a new tab grants
 // activeTab there even when the window's side panel is already open.
 chrome.action.onClicked.addListener((tab) => {
-  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => clickedOnPage(tab)).catch(() => {});
   chrome.runtime.sendMessage({ type: "iconClicked" }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command !== "fill-form" || tab?.id == null) return;
-  chrome.sidePanel.open({ windowId: tab.windowId }).then(() => inject(tab.id)).catch(() => {
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(async (err) => {
+    if (!(await panelOnPage())) throw err;
+    await showPagePanel(tab.id, true);
+  }).then(() => inject(tab.id)).catch(() => {
     chrome.action.setTitle({ tabId: tab.id, title: "HireLoop couldn't fill this page." });
   });
 });

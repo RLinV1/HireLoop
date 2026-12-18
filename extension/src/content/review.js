@@ -41,7 +41,7 @@
   }
 
   function trusted(sender) {
-    return sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL("src/popup/popup.html");
+    return sender.id === chrome.runtime.id && sender.url === `chrome-extension://${chrome.runtime.id}/src/popup/popup.html`;
   }
 
   // Chrome disconnects this port when the sidebar closes or the document

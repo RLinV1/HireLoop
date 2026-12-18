@@ -270,7 +270,8 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
-const showReviews = sidebar({ say, send, fill: fillTab, allow: requestAccess, resetPage() { say(""); } });
+const framed = window.top !== window;
+const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage() { say(""); } });
 
 // Auto-track (openspec/specs/extension-autofill): on unless turned off here.
 chrome.storage.local.get("autoTrack").then(({ autoTrack }) => {
@@ -287,6 +288,32 @@ chrome.storage.local.get("autoDraft").then(({ autoDraft }) => {
 });
 $("auto-draft").addEventListener("change", (event) => {
   chrome.storage.local.set({ autoDraft: event.currentTarget.checked });
+});
+
+let pageTab = null;
+if (framed) {
+  chrome.tabs.getCurrent().then((tab) => {
+    pageTab = tab.id;
+    $("fold").hidden = false;
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && (changes.email || changes.apiUrl)) refresh();
+  });
+}
+$("fold").addEventListener("click", (event) => {
+  chrome.tabs.sendMessage(pageTab, { type: "pagePanel", open: false, keyboard: event.detail === 0 }, { frameId: 0 }).catch(() => {});
+});
+
+chrome.storage.local.get("panelPlace").then(({ panelPlace }) => {
+  $(panelPlace === "page" ? "place-page" : "place-side").checked = true;
+});
+$("panel-place").addEventListener("change", (event) => {
+  const place = event.target.value;
+  if (place === "side" && pageTab !== null) {
+    chrome.sidePanel.setOptions({ path: "src/popup/popup.html", enabled: true });
+    chrome.sidePanel.open({ tabId: pageTab }).catch(() => {});
+  }
+  chrome.storage.local.set({ panelPlace: place });
 });
 
 $("disconnect").addEventListener("click", forget);
