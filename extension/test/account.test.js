@@ -7,8 +7,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
-const { find, fill, maxLength } = require("../src/content/account.js");
-const { setText, fillAll } = require("../src/content/fill.js");
+const { find, fill, maxLength, watch } = require("../src/content/account.js");
+const { setText, fillAll, isSubmitControl } = require("../src/content/fill.js");
 const { buildFacts } = require("../src/content/profile.js");
 
 const ACCOUNT = { login: "sam@example.com", password: "Xy7!kq9-Lm2@pR4zT8wa" };
@@ -100,4 +100,36 @@ test("a saved password longer than the box's maxlength is never cut, it is flagg
   const results = fill(found, ACCOUNT, setText); // 20 characters into maxlength=16
   assert.equal(doc.getElementById("rf-pw").value, "");
   assert.ok(results.filter((r) => r.key === "account_password").every((r) => r.status === "needs"));
+});
+
+function watched() {
+  const p = page("workday-create-account.html");
+  fill(p.found, ACCOUNT, setText);
+  const saved = [];
+  const stop = watch(p.doc, ACCOUNT, {
+    read: () => find(scan(p.doc), p.doc), isSubmitControl, trusted: () => true, onTyped: (a) => saved.push(a),
+  });
+  const button = Array.from(p.doc.querySelectorAll("button, [role=button]")).find((b) => /create account/i.test(b.textContent + b.getAttribute("aria-label")));
+  return { ...p, saved, stop, button, type: (id, v) => setText(p.doc.getElementById(id), v) };
+}
+
+test("an email and password changed by hand are given to save when Create Account is pressed", () => {
+  const w = watched();
+  w.type("wd-email", "other@example.com");
+  w.type("wd-pw", "My-own-1!");
+  w.type("wd-pw2", "My-own-1!");
+  assert.deepEqual(w.saved, [], "nothing before the press");
+  w.button.click();
+  w.button.click();
+  assert.deepEqual(w.saved, [{ login: "other@example.com", password: "My-own-1!" }], "once for the same sign-in");
+  w.stop();
+});
+
+test("an unchanged sign-in, or two passwords that differ, is not given to save", () => {
+  const w = watched();
+  w.button.click();
+  w.type("wd-pw", "My-own-1!");
+  w.button.click();
+  assert.deepEqual(w.saved, []);
+  w.stop();
 });

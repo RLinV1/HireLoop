@@ -98,4 +98,4 @@ def test_own_how_heard_answer_leads_the_policy():
     got = engine_policies({"answers": {"how_heard": "LinkedIn"}})["how_heard"]
     assert got["first"] == ["LinkedIn"]
     assert got["text"] == "LinkedIn"
-    assert engine_policies({"answers": {}})["how_heard"]["text"] == "HireLoop"
+    assert engine_policies({"answers": {}})["how_heard"]["text"] == "LinkedIn"

@@ -201,6 +201,7 @@ function sidebar({ resetPage, say, send, fill, allow }) {
     globalThis.__jfh.panel.render(document, {
       ...message,
       onShow: (index) => call("show", index).catch(report),
+      onPassword: (index) => call("password", index).catch(report),
       onRefill: () => call("refill").catch(report),
       onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },
       onCancel: cancelFill,

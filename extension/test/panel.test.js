@@ -2,6 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
 const { load, sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
 const { fillAll } = require("../src/content/fill.js");
@@ -166,4 +167,28 @@ test("an embedded form that loads after the page is noticed, other frames are no
   stop();
   late.dispatchEvent(new dom.window.Event("load"));
   assert.equal(seen, 1);
+});
+
+test("a filled password shows dots until Show is pressed, and Hide puts them back", async () => {
+  const doc = new JSDOM("<!doctype html><body></body>").window.document;
+  const asked = [];
+  const shadow = panel.render(doc, {
+    results: [], job: {},
+    account: { mode: "signup", created: true, login: "sam@example.com", site: "acme.example", results: [
+      { d: { label: "Password", index: 4 }, key: "account_password", status: "filled", value: "••••••••" },
+    ] },
+    onPassword: async (index) => { asked.push(index); return "made-Up-9"; },
+  });
+  const value = shadow.querySelector(".password");
+  const toggle = shadow.querySelector(".reveal");
+  assert.equal(value.textContent, "••••••••");
+  assert.deepEqual(asked, []);
+  toggle.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(value.textContent, "made-Up-9");
+  assert.deepEqual(asked, [4]);
+  toggle.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(value.textContent, "••••••••");
+  assert.deepEqual(asked, [4]);
 });

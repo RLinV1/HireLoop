@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { workdayMajors, choose, chooseMany, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
+const { closest, workdayMajors, choose, chooseMany, textFor, formatDate, isPlaceholder } = require("../src/content/options.js");
 
 const opts = (...labels) => labels.map((label) => ({ label }));
 const pick = (key, value, labels) => {
@@ -81,7 +81,9 @@ test("text boxes get words only where the fact has words", () => {
   assert.equal(textFor("expected_pay", facts, d({ label: "Desired hourly rate" })), "30");
   assert.equal(textFor("expected_pay", facts, d({ label: "Desired salary" })), null, "an hourly figure is not converted to a salary");
   assert.equal(textFor("graduation", facts, d({ kind: "month" })), "2027-05");
-  assert.equal(textFor("graduation", facts, d({ kind: "date" })), null, "no day was saved: none is invented");
+  assert.equal(textFor("graduation", facts, d({ kind: "date" })), "2027-05-01", "only a month was saved: the 1st");
+  assert.equal(textFor("graduation", facts, d({ placeholder: "Pick date..." })), "05/01/2027");
+  assert.equal(textFor("graduation", facts, d({ label: "Graduation month and year" })), "05/2027");
   assert.equal(textFor("earliest_start", facts, d({ kind: "date" })), "2027-06-01");
   assert.equal(textFor("earliest_start", facts, d({ placeholder: "MM/DD/YYYY" })), "06/01/2027");
   assert.equal(textFor("missing_fact", facts, d()), null);
@@ -219,4 +221,39 @@ test("sponsorship asked as 'need' and 'do not need' is answered from the saved a
   assert.equal(answer("needs_sponsorship", "no", {}), labels[1]);
   assert.equal(answer("needs_sponsorship", "yes", {}), labels[2]);
   assert.equal(answer("work_authorized_us", "yes", {}), null);
+});
+
+test("a New York borough falls back to New York City when the list doesn't name it", () => {
+  const at = (value, labels) => labels[choose("location", value, opts(...labels))] || null;
+  const city = ["New York City, New York, United States", "New Zealand", "New York, United States"];
+  assert.equal(at("Brooklyn, New York", city), city[0]);
+  assert.equal(at("The Bronx, NY", city), city[0]);
+  assert.equal(at("Brooklyn, New York", ["Brooklyn, New York, United States", ...city]), "Brooklyn, New York, United States");
+  assert.equal(at("Queens, NY", ["New York, NY, USA", "New York Mills, NY, USA"]), "New York, NY, USA");
+  assert.equal(at("Brooklyn, CT", city), null, "another state's Brooklyn is not in New York City");
+});
+
+test("B.S. is picked beside B.S.N.", () => {
+  const labels = ["B.A.", "B.S.", "B.S.N."];
+  assert.equal(labels[choose("degree", "B.S.", opts(...labels))], "B.S.");
+});
+
+test("closest: the nearest option to check, when none says the saved answer", () => {
+  const near = (key, value, labels, facts) => labels[closest(key, value, opts(...labels), facts)] || null;
+  assert.equal(near("field_of_study", "Computer", ["Computer Engineering", "Computer Science", "History"]), "Computer Science");
+  assert.equal(near("field_of_study", "Underwater Basketry", ["History", "Other"]), "Other");
+  assert.equal(near("degree", "B.S.", ["High School", "Bachelor of Fine Arts", "Bachelor of Law"]), "Bachelor of Fine Arts");
+  assert.equal(near("school", "Stony Brook University", ["Stony Point College", "SUNY at Stony Brook", "Brooklyn College"]), "SUNY at Stony Brook");
+  assert.equal(near("how_heard", "LinkedIn", ["Employee Referral", "Job Board", "Other"]), "Job Board");
+  assert.equal(near("location", "Buffalo, NY", ["New York City, New York, United States", "New York, United States", "New Jersey, United States"]), "New York, United States");
+  assert.equal(near("graduation", "2027-05", ["2026", "Class of 2027"]), "Class of 2027");
+});
+
+test("closest: nothing alike is left, and legal or demographic answers are never guessed", () => {
+  const near = (key, value, labels) => closest(key, value, opts(...labels));
+  assert.equal(near("school", "Stony Brook University", ["Cornell University", "Brooklyn College"]), -1);
+  assert.equal(near("degree", "B.S.", ["Master's Degree", "High School"]), -1);
+  for (const [key, value] of [["work_authorization_status", "f1_student"], ["needs_sponsorship", "yes"], ["race", "asian"], ["gender", "male"], ["veteran_status", "not_veteran"], ["disability_status", "no"], ["country", "United States"]]) {
+    assert.equal(near(key, value, ["Something", "Other"]), -1, key);
+  }
 });

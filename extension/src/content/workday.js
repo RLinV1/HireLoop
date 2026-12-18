@@ -146,12 +146,12 @@
    * type, search with Enter; pick the option that clearly says it (opening
    * a category when that's what matched). Answers the picked label or null.
    */
-  async function pickInPrompt(input, key, value, facts, ctx, search = value, names = null) {
+  async function pickInPrompt(input, key, value, facts, ctx, search = value, names = null, near = false) {
     const before = pills(input).length;
     const choose = (list) => {
       const labels = list.map(promptOptionText);
       if (names) return list.length ? names.map((n) => labels.findIndex((l) => words(l) === n)).find((i) => i >= 0) ?? -1 : -1;
-      return list.length ? options.choose(key, value, labels.map((label) => ({ label })), facts) : -1;
+      return list.length ? options[near ? "closest" : "choose"](key, value, labels.map((label) => ({ label })), facts) : -1;
     };
     fill.pointerClick(input);
     input.focus && input.focus();
@@ -255,6 +255,8 @@
     }
     picked = picked || await pickInPrompt(input, key, values[0], facts, ctx);
     if (picked) return { d, key, status: "filled", value: picked };
+    picked = await pickInPrompt(input, key, values[0], facts, ctx, values[0], null, true);
+    if (picked) return { d, key, status: "review", value: picked, reason: `Closest option to your saved answer (${values[0]}); check it` };
     return { d, key, status: "needs", reason: `No option clearly matches your saved answer (${values[0]}); pick it yourself` };
   }
 

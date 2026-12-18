@@ -59,7 +59,7 @@ CLASS_YEARS = ["4th Year Undergrad (Senior)", "3rd Year Undergrad (Junior)", "2n
                "1st Year Undergrad (Freshman)"]
 # How HireLoop answers what no student fact covers (the extension's POLICIES).
 POLICIES = {
-    "how_heard": {"first": ["HireLoop", "LinkedIn"], "prefer": ["job board", "other"], "text": "HireLoop"},
+    "how_heard": {"first": ["LinkedIn"], "prefer": ["job board", "other"], "text": "LinkedIn"},
     "marketing_opt_in": False,
     "sms_opt_in": False,
     "high_stakes_job_systems": [],

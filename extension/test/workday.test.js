@@ -91,9 +91,9 @@ test("workday apply flow: every step filled from the applicant's data, never mov
   assert.equal(v("phoneNumber--phoneNumber"), "631-555-0100");
   assert.equal(t("country--country"), "United States of America", "prefilled country kept");
   assert.deepEqual(pills("phoneNumber--countryPhoneCode"), ["United States of America (+1)"], "prefilled prompt kept");
-  assert.deepEqual(pills("source--source"), [], "how they heard isn't saved: left");
+  assert.deepEqual(pills("source--source"), ["LinkedIn"], "how they heard isn't saved: LinkedIn");
   const src = results.find((r) => r.d.el.id === "source--source");
-  assert.equal(src.status, "needs");
+  assert.equal(src.status, "filled");
   assert.equal(W.presses, 0);
   // The applicant answers the rest and presses Save and Continue.
   doc.getElementById("source--source").click();

@@ -61,7 +61,7 @@ test("greenhouse-like: fills facts, picks EEO options, leaves the rest", async (
   assert.equal(v("disability_status"), "2");
   assert.equal(v("preferred_name"), "", "no preferred name saved: never the first name");
   assert.equal(v("q_ref"), "", "someone else's email stays empty");
-  assert.equal(v("q_hear"), "");
+  assert.equal(v("q_hear"), "LinkedIn");
   assert.equal(v("q_why"), "", "written answers are drafted for review, never typed in unasked");
   assert.equal(status["Why do you want to work at Initech?"], "question");
   assert.equal(doc.getElementById("consent").checked, false, "consents are the applicant's to tick");
@@ -583,4 +583,83 @@ test("two lists under one legend keep their own names", () => {
   const doc = load("generic.html").window.document;
   doc.body.innerHTML = `<fieldset><legend>Graduation date</legend><button id="m" aria-haspopup="listbox" aria-label="Month Required">Month</button><button id="y" aria-haspopup="listbox" aria-label="Year Required">Year</button></fieldset>`;
   assert.deepEqual(scan(doc).map((d) => d.label), ["Month Required", "Year Required"]);
+});
+
+async function fillGraduation(reject) {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  doc.body.innerHTML = '<form><label for="g">Anticipated Graduation Date</label><input id="g" type="text" placeholder="Pick date..."></form>';
+  const box = doc.getElementById("g");
+  box.addEventListener("change", () => { if (reject.test(box.value)) box.value = ""; });
+  const [result] = await fillAll(scan(doc), buildFacts(sampleData()), quick);
+  return { box, result };
+}
+
+test("a graduation date box gets the full date first, flagged because only the month was saved", async () => {
+  const { box, result } = await fillGraduation(/^$/);
+  assert.equal(box.value, "05/01/2027");
+  assert.equal(result.status, "review");
+});
+
+test("a graduation date box that drops a full date gets month and year", async () => {
+  const { box, result } = await fillGraduation(/^\d+\/\d+\/\d+$/);
+  assert.equal(box.value, "05/2027");
+  assert.equal(result.status, "filled");
+});
+
+test("a graduation date box that keeps neither is left for the applicant", async () => {
+  const { box, result } = await fillGraduation(/./);
+  assert.equal(box.value, "");
+  assert.equal(result.status, "needs");
+});
+
+test("a borough's search types New York City after its own name finds nothing", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  doc.body.innerHTML = '<form><label for="loc">Location</label><input id="loc" type="text" role="combobox" aria-autocomplete="list" aria-controls="list"><ul id="list" role="listbox"></ul></form>';
+  const box = doc.getElementById("loc");
+  const list = doc.getElementById("list");
+  const typed = [];
+  box.addEventListener("input", () => {
+    typed.push(box.value);
+    list.innerHTML = box.value === "New York City" ? '<li role="option">New York City, New York, United States</li>' : "";
+    for (const o of list.children) o.addEventListener("click", () => { box.value = o.textContent; list.innerHTML = ""; });
+  });
+  const data = sampleData();
+  data.profile.location = "Brooklyn, New York";
+  const [result] = await fillAll(scan(doc), buildFacts(data), quick);
+  assert.deepEqual(typed.filter(Boolean).slice(0, 3), ["Brooklyn, New York", "Brooklyn", "New York City"]);
+  assert.equal(result.status, "filled");
+  assert.equal(box.value, "New York City, New York, United States");
+});
+
+test("with no saved answer, 'how did you hear' is LinkedIn", () => {
+  assert.equal(buildFacts(sampleData()).how_heard, "LinkedIn");
+});
+
+test("a list without the saved answer gets its closest option, marked to check", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  doc.body.innerHTML = '<form><label for="m">Major</label><select id="m"><option value="">Select...</option><option>Computer Engineering</option><option>Computer Science</option></select></form>';
+  const facts = { ...buildFacts(sampleData()), field_of_study: "Computer" };
+  const [result] = await fillAll(scan(doc), facts, quick);
+  assert.equal(doc.getElementById("m").value, "Computer Science");
+  assert.equal(result.status, "review");
+  assert.match(result.reason, /Closest option to your saved answer \(Computer\)/);
+});
+
+test("a search box that drops free text gets the closest suggestion, marked to check", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  doc.body.innerHTML = '<form><label for="s">School</label><input id="s" type="text" role="combobox" aria-autocomplete="list" aria-controls="list"><ul id="list" role="listbox"></ul></form>';
+  const box = doc.getElementById("s");
+  const list = doc.getElementById("list");
+  let picked = "";
+  box.addEventListener("input", () => {
+    list.innerHTML = box.value ? '<li role="option">Stony Point College</li><li role="option">SUNY at Stony Brook</li>' : "";
+    for (const o of list.children) o.addEventListener("click", () => { picked = box.value = o.textContent; list.innerHTML = ""; });
+  });
+  box.addEventListener("focusout", () => { if (box.value !== picked) box.value = ""; });
+  const facts = { ...buildFacts(sampleData()), school: "Stony Brook University" };
+  const [result] = await fillAll(scan(doc), facts, quick);
+  assert.equal(box.value, "SUNY at Stony Brook");
+  assert.equal(result.status, "review");
 });

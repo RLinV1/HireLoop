@@ -8,8 +8,12 @@ self-identification), your experience bank and your starred resume.
 You stay in charge of every application.
 
 - It fills only empty fields, and only with facts you saved. A field your data
-  does not answer stays blank and is listed under **Needs you**. It never
-  guesses.
+  does not answer stays blank and is listed under **Needs you**. Two
+  exceptions: with no saved answer, "How did you hear about us?" gets
+  LinkedIn (change it on your profile), and a list that lacks your school,
+  degree, major, location or graduation date gets its closest option, marked
+  for you to check. Work authorization, sponsorship and self-identification
+  answers are never guessed.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into
@@ -71,6 +75,7 @@ There is no build step. The extension is plain JavaScript.
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
+| `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
 It also puts a job on your tracker as **In Progress** when you press Fill on
@@ -357,6 +362,9 @@ press **Fill** on such a page:
   profile email, then the extension types both into the form. If the site
   already has a saved account, it fills that one instead: it never makes a
   second password for one site.
+  If you change the email or the password on the page, HireLoop saves what
+  you typed when you press the site's Create Account button. It saves nothing
+  before that press, or while the two password boxes differ.
 - **Sign In form** (one password box): it fills the saved email and
   password for this site, if there is one.
 - **Change password form** (current + new): left alone.
@@ -376,8 +384,8 @@ Safety rules:
   page. So a page can only ever receive its own site's password.
 - Passwords are filled on `https` pages only (`http` only on this computer,
   for tests).
-- A password never appears in the panel's text, the extension's storage
-  or its logs. The server sends it with `Cache-Control: no-store`.
+- The side panel shows dots for a password until you press **Show**. A
+  password never reaches the extension's storage or its logs. The server sends it with `Cache-Control: no-store`.
 
 Routes (`backend/app/routers/site_accounts.py`):
 
@@ -468,7 +476,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   those hosts) that shows up in that time is filled too, once its fields have
   settled, when Chrome lets the extension into it.
 - Custom dropdowns are best effort. If a list does not open or no option
-  clearly matches, the field is left for you. Lists are opened with a whole
+  clearly matches, the closest one is picked and marked to check for the
+  facts in `CLOSEST` (`src/content/options.js`); any other field is left for
+  you. A New York City borough also tries "New York City". Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
   live forms ignore a lone mousedown or ArrowDown, and a searching list is
   pressed open before typing, because Greenhouse searches its schools and
@@ -568,8 +578,8 @@ it on GitHub. Never edit `version` by hand: Release Please raises it in `manifes
 GitHub Release attaches the zip (`docs/releases.md`). The package script stops
 if `manifest.json` and `package.json` disagree.
 
-Keep the permissions as they are: `activeTab`, `scripting`, `sidePanel` and
-`storage`, plus optional `http`/`https` host permissions, asked at run time
+Keep the permissions as they are: `activeTab`, `scripting`, `sidePanel`,
+`storage` and `tabGroups` (it names Auto Apply's tab group), plus optional `http`/`https` host permissions, asked at run time
 for your server's address and, when you allow Auto Apply, for the job sites
 it opens.
 A new permission, a content script declared in the manifest or a host

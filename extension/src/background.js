@@ -792,6 +792,7 @@ const queue = jfhQueue.create({
   // A hiring system's form (Workday, Greenhouse and the like) a queue tab may reach and fill.
   hiringHost: (host) => isHiringHost(host),
   tabs: chrome.tabs,
+  tabGroups: chrome.tabGroups,
   windows: chrome.windows,
   store: {
     get: async (key) => (await session.get(key))[key],
@@ -1102,6 +1103,14 @@ async function handle(message, sender) {
         body: { url, label: String(message.label || "").slice(0, 200), login, max_length: max > 0 ? Math.min(max, 1000) : null },
       });
     }
+    case "siteAccountTyped":
+      return api("/site-accounts/typed", {
+        method: "POST",
+        body: {
+          url: senderPage(sender), label: String(message.label || "").slice(0, 200),
+          login: String(message.login || ""), password: String(message.password || ""),
+        },
+      });
     case "siteAccountsForSignIn":
       return api("/site-accounts/sign-in", { method: "POST", body: { url: senderPage(sender) } });
     case "claudeAsk":

@@ -30,7 +30,8 @@
     "activeTab",
     "scripting",
     "sidePanel",
-    "storage"
+    "storage",
+    "tabGroups"
   ],
   "optional_host_permissions": [
     "http://*/*",

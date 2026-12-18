@@ -57,6 +57,13 @@ class ForPageReply(BaseModel):
     created: bool
 
 
+class TypedSignIn(BaseModel):
+    url: Url
+    label: Label = ""
+    login: Login
+    password: str = Field(min_length=1, max_length=500)
+
+
 class SignInPage(BaseModel):
     url: Url
 

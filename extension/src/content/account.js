@@ -144,5 +144,37 @@
     return results;
   }
 
-  return { find, fill, maxLength, CONFIRM, SIGN_UP, SIGN_IN };
+  function typedIn(found) {
+    if (!found || found.mode !== "signup" || !found.login) return null;
+    const login = (found.login.el.value || "").trim();
+    const [password, ...rest] = found.passwords.map((d) => d.el.value);
+    return login && password && rest.every((p) => p === password) ? { login, password } : null;
+  }
+
+  function watch(doc, account, { read, isSubmitControl, onTyped, trusted = (e) => e.isTrusted }) {
+    let last = account;
+    const check = () => {
+      const now = typedIn(read());
+      if (!now || (now.password === last.password && now.login.toLowerCase() === last.login.toLowerCase())) return;
+      last = now;
+      onTyped(now);
+    };
+    const onClick = (event) => {
+      if (!trusted(event) || !event.target?.closest) return;
+      const el = event.target.closest("button, input, a, [role='button']");
+      const said = el ? text.words(el.textContent || el.getAttribute("aria-label") || el.value) : "";
+      if (el && isSubmitControl(el) && !(SIGN_IN.test(said) && !SIGN_UP.test(said))) check();
+    };
+    const onSubmit = (event) => {
+      if (trusted(event)) check();
+    };
+    doc.addEventListener("click", onClick, true);
+    doc.addEventListener("submit", onSubmit, true);
+    return () => {
+      doc.removeEventListener("click", onClick, true);
+      doc.removeEventListener("submit", onSubmit, true);
+    };
+  }
+
+  return { find, fill, watch, maxLength, CONFIRM, SIGN_UP, SIGN_IN };
 });

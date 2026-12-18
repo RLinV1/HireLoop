@@ -1,7 +1,8 @@
 // From a fact to what one field takes: the option to pick in a select, radio
 // group or button group, or the words to type in a text box. Pure. When no
-// option clearly says the applicant's answer, the answer is "none" (-1) and
-// the field is left for the applicant: never the closest guess.
+// option clearly says the applicant's answer, `choose` answers "none" (-1).
+// `closest` then names the nearest option for the few facts in CLOSEST, for
+// the applicant to check; every other field is left for them, never guessed.
 (function (root, factory) {
   const text = typeof require === "function" ? require("./text.js") : root.__jfh.text;
   const profile = typeof require === "function" ? require("./profile.js") : root.__jfh.profile;
@@ -202,6 +203,20 @@
     return only(labels, (w) => (w === city || w.startsWith(city + " ")) && (!state || state.test(w.slice(city.length))));
   }
 
+  const BOROUGH = /^(the )?(brooklyn|queens|bronx|manhattan|staten island)$/;
+
+  function inNewYorkCity(value, facts = {}) {
+    const [city, state] = String(value).split(",").map(words);
+    return BOROUGH.test(city || "") && /^(ny|new york)$/.test(state || words(facts.state || ""));
+  }
+
+  function choosePlace(labels, value, facts) {
+    const own = chooseLocation(labels, value, facts);
+    if (own >= 0 || !inNewYorkCity(value, facts)) return own;
+    const city = chooseLocation(labels, "New York City, NY", facts);
+    return city >= 0 ? city : chooseLocation(labels, "New York, NY", facts);
+  }
+
   const US_NAMES = /^(the )?(united states( of america)?|usa|us|u s a|u s)( \(?(usa|us|u s a|u s)\)?)?$/;
 
   function chooseCountry(labels, value) {
@@ -218,6 +233,8 @@
 
   function chooseDegree(labels, value) {
     const have = words(value);
+    const same = only(labels, (w) => w === have);
+    if (same >= 0) return same;
     // "Master of Business Administration (M.B.A.)" and "Doctor of Medicine
     // (M.D.)" sit beside "Master's Degree" and "Doctor of Philosophy (Ph.D.)"
     // on Greenhouse's list: neither is a master's of science or a PhD
@@ -325,7 +342,7 @@
       if (country >= 0) return country;
     }
     if (key === "location" || key === "city") {
-      const place = chooseLocation(real, value, facts);
+      const place = choosePlace(real, value, facts);
       if (place >= 0) return place;
       if (key === "location" && facts.country) return chooseCountry(real, facts.country);
     }
@@ -344,6 +361,55 @@
       if (i >= 0) return i;
     }
     return byText(real, String(value));
+  }
+
+  const CLOSEST = new Set(["school", "degree", "degree_completed", "field_of_study", "how_heard", "location", "graduation"]);
+  const PLAIN_WORDS = /^(university|college|school|institute|the|of|at|and|in|for)$/;
+  const OTHER = /^(other|not listed|my [a-z]+ (is not|isn t) listed)\b/;
+
+  function alike(a, b) {
+    const own = (w) => new Set(w.split(" ").filter((x) => x && !PLAIN_WORDS.test(x)));
+    const [x, y] = [own(a), own(b)];
+    const shared = [...x].filter((w) => y.has(w)).length;
+    return shared ? (2 * shared) / (x.size + y.size) : 0;
+  }
+
+  function closestByWords(labels, want) {
+    let best = -1;
+    let score = 0.5;
+    labels.forEach((w, i) => {
+      const now = alike(w, want);
+      if (now > score || (now === score && best >= 0 && w.length < labels[best].length)) [best, score] = [i, now];
+    });
+    return best;
+  }
+
+  function closest(key, value, options, facts = {}) {
+    if (!CLOSEST.has(key) || value == null || value === "" || Array.isArray(value)) return -1;
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
+    const want = words(value);
+    const other = labels.findIndex((w) => OTHER.test(w));
+    if (key === "graduation") {
+      const year = String(value).slice(0, 4);
+      return labels.findIndex((w) => w.split(" ").includes(year));
+    }
+    if (key === "location") {
+      const region = words(String(value).split(",")[1] || facts.state || "");
+      const state = STATES[region] || region;
+      const named = labels.findIndex((w) => state && w.startsWith(state) && (w === state || US_NAMES.test(w.slice(state.length + 1))));
+      return named >= 0 || !Object.values(STATES).includes(state) ? named : labels.findIndex((w) => US_NAMES.test(w));
+    }
+    if (key === "how_heard") {
+      const online = labels.findIndex((w) => /\b(job (board|site)s?|social media|online|internet)\b/.test(w));
+      return online >= 0 ? online : other;
+    }
+    if (key === "degree" || key === "degree_completed") {
+      const level = DEGREES.find(([mine]) => mine.test(want));
+      const same = level ? labels.findIndex((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : -1;
+      return same >= 0 ? same : other;
+    }
+    const near = closestByWords(labels, want);
+    return near >= 0 ? near : other;
   }
 
   /**
@@ -378,20 +444,20 @@
 
   /** A YYYY-MM or YYYY-MM-DD fact in the format a date-ish field asks for. */
   function formatDate(value, d) {
-    const [y, m, day] = String(value).split("-");
+    const [y, m, day = "01"] = String(value).split("-");
     if (!y || !m) return null;
     if (d.kind === "month" || d.inputType === "month") return `${y}-${m}`;
-    if (d.kind === "date" || d.inputType === "date") return day ? `${y}-${m}-${day}` : null;
+    if (d.kind === "date" || d.inputType === "date") return `${y}-${m}-${day}`;
     const hint = String(d.placeholder || d.label || "").toUpperCase();
-    if (/YYYY-MM-DD/.test(hint)) return day ? `${y}-${m}-${day}` : null;
-    if (/DD\/MM\/YYYY/.test(hint)) return day ? `${day}/${m}/${y}` : null;
-    if (/MM\/DD\/YYYY/.test(hint)) return day ? `${m}/${day}/${y}` : null;
+    if (/YYYY-MM-DD/.test(hint)) return `${y}-${m}-${day}`;
+    if (/DD\/MM\/YYYY/.test(hint)) return `${day}/${m}/${y}`;
+    if (/MM\/DD\/YYYY/.test(hint)) return `${m}/${day}/${y}`;
     if (/MM\/YY(?!YY)/.test(hint)) return `${m}/${y.slice(2)}`;
     if (d.kind === "number") return /\bYEAR\b/.test(String(d.label || "").toUpperCase()) ? y : null;
     if (/YYYY/.test(hint) && !/MM/.test(hint)) return y;
     if (/\b(WHAT|WHICH) YEAR\b|\bGRADUATION YEAR\b|\bYEAR OF GRADUATION\b/.test(String(d.label || "").toUpperCase())) return y;
-    if (/MM\/YYYY|MM-YYYY/.test(hint)) return `${m}/${y}`;
-    return day ? `${m}/${day}/${y}` : `${m}/${y}`;
+    if (/MM\/YYYY|MM-YYYY|\bMONTH\b.*\bYEAR\b/.test(hint)) return `${m}/${y}`;
+    return `${m}/${day}/${y}`;
   }
 
   /**
@@ -421,5 +487,5 @@
     return facts[key];
   }
 
-  return { choose, otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, CHOICES, STATES };
+  return { choose, closest, otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
 });

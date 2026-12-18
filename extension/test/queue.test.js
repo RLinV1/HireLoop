@@ -65,8 +65,36 @@ function world({ queued = 3, signedIn = true, permitted = () => true, inject = a
     store: { get: async (k) => store[k], set: async (v) => Object.assign(store, v) },
     badge: (tabId, text, title) => badges.push({ tabId, text, title }),
   };
-  return { q: create(deps), calls, queue, tabs, badges, deps };
+  const groups = [];
+  deps.tabs.group = async ({ tabIds, groupId, createProperties }) => {
+    const id = groupId ?? groups.push({ windowId: createProperties.windowId }) - 1;
+    for (const t of tabIds) tabs.get(t).groupId = id;
+    return id;
+  };
+  deps.tabGroups = { update: async (id, props) => Object.assign(groups[id], props) };
+  return { q: create(deps), calls, queue, tabs, badges, deps, groups };
 }
+
+test("the queue's tabs share one group named HireLoop, and later ones join it", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open({ jobIds: [job(1)], windowId: 7 });
+  await w.q.open({ windowId: 7 });
+  assert.deepEqual(w.groups, [{ windowId: 7, title: "HireLoop", color: "purple" }]);
+  assert.deepEqual([...w.tabs.values()].map((t) => t.groupId), [0, 0]);
+});
+
+test("another window's queue tabs get a group of their own", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open({ jobIds: [job(1)], windowId: 7 });
+  await w.q.open({ windowId: 8 });
+  assert.deepEqual(w.groups.map((g) => g.windowId), [7, 8]);
+});
+
+test("a browser that can't group tabs still opens the queue", async () => {
+  const w = world({ queued: 2 });
+  w.deps.tabs.group = async () => { throw new Error("Tabs can't be grouped here"); };
+  assert.equal((await w.q.open({ windowId: 7 })).jobIds.length, 2);
+});
 
 test("fillState: needs you while anything it needs is empty, else ready; nothing for a page with no form", () => {
   assert.equal(fillState({ total: 12, needs: 0, questions: 0, account: false }), "ready");
@@ -180,7 +208,7 @@ test("an empty queue, or a signed-out extension, opens nothing and says why", as
 
 test("without permission for job sites it opens nothing and says how to allow it", async () => {
   const w = world({ permitted: () => false });
-  await assert.rejects(w.q.open({}), /press Allow under Auto Apply/);
+  await assert.rejects(w.q.open({}), /Settings in the HireLoop side panel and tick Work on every job site/);
   assert.equal(w.tabs.size, 0);
 });
 
@@ -190,7 +218,7 @@ test("a long queue on sites not allowed yet asks for Allow, never sending more t
     const id = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
     w.queue.push({ job: { id, title: "Role", company: "Co", apply_url: `https://boards.example.test/jobs/${i}` }, stage: "queued" });
   }
-  await assert.rejects(w.q.open({}), /press Allow under Auto Apply/);
+  await assert.rejects(w.q.open({}), /Settings in the HireLoop side panel and tick Work on every job site/);
   const nexts = w.calls.filter((c) => c.path.includes("/applications/next"));
   assert.ok(nexts.length > 0);
   for (const c of nexts) assert.ok(new URL(c.path, "http://api.test").searchParams.getAll("skip").length <= 100);
