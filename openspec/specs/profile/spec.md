@@ -51,3 +51,10 @@ group is closed again.
 #### Scenario: Fix one answer
 - **WHEN** the user clicks the Start Window row and changes Earliest Start
 - **THEN** the Start Window fields open, and Save sends the new date even after the row is closed again
+
+### Requirement: Application Answers shows no School Year
+The Application Answers card SHALL NOT show a School Year section, and Screener Facts SHALL be one of the card's list of groups.
+
+#### Scenario: The user opens Application Answers
+- **WHEN** a signed-in user opens `/profile`
+- **THEN** Screener Facts follows Communities in the same list, and there is no School Year section
