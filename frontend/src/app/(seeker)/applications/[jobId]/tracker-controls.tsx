@@ -21,6 +21,7 @@ import {
   STAGE_LABEL,
   type StageKey,
 } from "../../stage-colors";
+import type { ApplicationStage } from "../../auto-apply/actions";
 import type { ApplicationEvent } from "../../tracker";
 import {
   addApplicationEvent,
@@ -31,7 +32,7 @@ import {
 import { CreateEventDialog } from "../create-event";
 
 import { EmptySlot } from "./empty-slot";
-import { readdEvent } from "./undo";
+import { readdEvent, undoStage } from "./undo";
 
 /**
  * The Applications Tracker's own controls on an application's page
@@ -66,11 +67,13 @@ const PICKABLE: PickableStage[] = ["in_progress", "applied", "interviewing", "of
 export function StageMenu({
   jobId,
   stage,
+  stored,
   className = "w-40",
   compact = false,
 }: {
   jobId: string;
   stage: StageKey;
+  stored: ApplicationStage;
   className?: string;
   /** A pill in the stage's tint, 30px tall, as the Tracker's table draws
    *  it (2026-11-10): a 42px bordered field on every row made the table
@@ -83,7 +86,7 @@ export function StageMenu({
   const [pending, start] = useTransition();
 
   function move(next: PickableStage) {
-    const back = stage;
+    const back = undoStage(stored);
     start(async () => {
       const { error } = await setApplicationStage(jobId, next);
       if (error) {
@@ -93,17 +96,19 @@ export function StageMenu({
       router.refresh();
       toast.show({
         message: `Moved to ${STAGE_LABEL[next]}.`,
-        action: {
-          label: "Undo",
-          onClick: async () => {
-            const undone = await setApplicationStage(jobId, back);
-            if (undone.error) {
-              toast.show({ message: `Couldn't move it back. ${undone.error}` });
-              return;
+        action: back
+          ? {
+              label: "Undo",
+              onClick: async () => {
+                const undone = await setApplicationStage(jobId, back);
+                if (undone.error) {
+                  toast.show({ message: `Couldn't move it back. ${undone.error}` });
+                  return;
+                }
+                router.refresh();
+              },
             }
-            router.refresh();
-          },
-        },
+          : undefined,
       });
     });
   }

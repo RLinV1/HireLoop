@@ -123,7 +123,13 @@ function ApplicationCard({
           {closed ? (
             <ClosedSavedControl app={item} className="w-40 shrink-0" />
           ) : (
-            <StageMenu jobId={item.id} stage={item.stage} className="shrink-0" compact />
+            <StageMenu
+              jobId={item.id}
+              stage={item.stage}
+              stored={item.storedStage}
+              className="shrink-0"
+              compact
+            />
           )}
         </div>
       </div>

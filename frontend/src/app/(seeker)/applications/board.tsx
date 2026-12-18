@@ -14,6 +14,7 @@ import { LocalDate } from "../local-time";
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL, STAGE_ORDER, type StageKey } from "../stage-colors";
 import { isClosedSaved, sinceOf, type Application } from "../tracker";
 import { StageMenu } from "./[jobId]/tracker-controls";
+import { undoStage } from "./[jobId]/undo";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { ApplicationTile } from "./application-tile";
 import { moveOf } from "./board-moves";
@@ -117,7 +118,7 @@ function ApplicationCard({
         {closed ? (
           <ClosedSavedControl app={item} />
         ) : (
-          <StageMenu jobId={item.id} stage={item.stage} compact />
+          <StageMenu jobId={item.id} stage={item.stage} stored={item.storedStage} compact />
         )}
       </div>
     </Card>
@@ -152,7 +153,7 @@ export function ApplicationsBoard({ applications }: { applications: Application[
   }
 
   async function move(app: Application, to: PickableStage) {
-    const back = app.stage;
+    const back = undoStage(app.storedStage);
     setMoved((now) => ({ ...now, to: { ...now.to, [app.id]: to } }));
     const { error } = await saveStage(app.id, to);
     if (error) {
@@ -163,17 +164,19 @@ export function ApplicationsBoard({ applications }: { applications: Application[
     router.refresh();
     toast.show({
       message: `Moved to ${STAGE_LABEL[to]}.`,
-      action: {
-        label: "Undo",
-        onClick: async () => {
-          const undone = await saveStage(app.id, back);
-          if (undone.error) {
-            toast.show({ message: `Couldn't move it back. ${undone.error}` });
-            return;
+      action: back
+        ? {
+            label: "Undo",
+            onClick: async () => {
+              const undone = await saveStage(app.id, back);
+              if (undone.error) {
+                toast.show({ message: `Couldn't move it back. ${undone.error}` });
+                return;
+              }
+              router.refresh();
+            },
           }
-          router.refresh();
-        },
-      },
+        : undefined,
     });
   }
 

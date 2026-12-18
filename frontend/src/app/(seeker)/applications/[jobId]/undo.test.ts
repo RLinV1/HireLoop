@@ -3,7 +3,19 @@ import { test } from "node:test";
 
 import type { ApplicationEvent } from "../../tracker";
 
-import { readdEvent } from "./undo.ts";
+import { readdEvent, undoStage } from "./undo.ts";
+
+test("a stage move's Undo goes back to the stored stage the API takes", () => {
+  for (const stored of ["in_progress", "applied", "interviewing", "offer", "rejected"] as const) {
+    assert.equal(undoStage(stored), stored);
+  }
+});
+
+test("a saved, queued, skipped or needs_you job's move has no Undo", () => {
+  for (const stored of ["saved", "queued", "skipped", "needs_you"] as const) {
+    assert.equal(undoStage(stored), null);
+  }
+});
 
 const event = (fields: Partial<ApplicationEvent>): ApplicationEvent => ({
   id: "e1",

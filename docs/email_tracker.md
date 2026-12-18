@@ -32,9 +32,11 @@ in the user's own database.
   only the stage: the applied date, sent resume, saved answers and events
   stay, and moving the job on again keeps its first applied date.
   `GET /jobs/{id}/applied` reads no date while the job is before applied, so
-  the Applied button does not call it applied. It never moves a job back to
-  Saved: `saved`, `skipped` and `queued` answer 422. A saved job's own Apply
-  By date is `PUT .../{job_id}/apply-by`.
+  the Applied button does not call it applied. In Progress is the one way
+  back: `saved`, `skipped` and `queued` still answer 422, so a move from a
+  saved, queued, skipped or needs_you job has no Undo (Undo goes to the
+  stored stage, `undoStage` in `applications/[jobId]/undo.ts`). A saved job's
+  own Apply By date is `PUT .../{job_id}/apply-by`.
 - **Events typed by hand.** `application_events` holds one dated thing on one
   application: an interview, an assessment's due date, an offer, a rejection, a
   follow-up. Create Event and Delete are on an application's page. Events feed

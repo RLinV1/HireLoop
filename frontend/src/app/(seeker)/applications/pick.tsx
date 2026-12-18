@@ -28,6 +28,7 @@ import { useToast } from "@/components/ui/toast";
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
 import type { Application } from "../tracker";
 import { unsaveJob } from "../jobs/actions";
+import { undoStage } from "./[jobId]/undo";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { StatusIcon } from "./icons";
 import { canRemove } from "./tracker-stage";
@@ -99,9 +100,10 @@ export function TrackerSelectionBar() {
       const failed = results.filter((result) => result.error).length;
       clear();
       router.refresh();
-      const back = moving.flatMap((row, i) =>
-        results[i].error ? [] : [{ id: row.id, from: row.stage }],
-      );
+      const back = moving.flatMap((row, i) => {
+        const from = undoStage(row.storedStage);
+        return from && !results[i].error ? [{ id: row.id, from }] : [];
+      });
       toast.show({
         message:
           failed === 0

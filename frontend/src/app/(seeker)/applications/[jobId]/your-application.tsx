@@ -184,7 +184,7 @@ export function YourApplication({
                 name, and the student says where it stands once the
                 employer answers. A disc and the stage's name sat before
                 it until KAN-824, so the card said the stage twice. */}
-            <StageMenu jobId={app.id} stage={app.stage} />
+            <StageMenu jobId={app.id} stage={app.stage} stored={app.storedStage} />
             <h2 className="text-title text-ink mt-3">{HEADLINE[app.stage]}</h2>
             {/* No applied date here: the days-since card and the timeline
                 both carry it. */}

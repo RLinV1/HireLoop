@@ -19,8 +19,10 @@
   applied date. To stop the Applied button reading it as applied,
   `fetch_applied` (GET /jobs/{id}/applied) returns no date before applied.
   Applying again still dates the job now (`mark_applied`, unchanged).
-- Undo of a move from a saved, queued or needs_you card goes back to
-  `in_progress`, not the old stored stage (all show in In Progress).
+- Undo goes to the stored stage (`undoStage`), not the board column. A move
+  from a saved, queued or needs_you card has no Undo, since the API refuses
+  those stages (an Undo to in_progress would drop a queued job from the
+  extension's queue). Applies to the menu, the board and the bulk bar.
 
 - The Tracker reads a sent date only from Applied on (`sentOn` in
   `applications/tracker-stage.ts`, used by `toApplication`), so a card moved
