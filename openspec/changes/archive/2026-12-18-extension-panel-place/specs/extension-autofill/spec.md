@@ -1,13 +1,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: The extension lives in Chrome's side panel
-The extension SHALL open in Chrome's own side panel, docked beside the page,
-from the toolbar icon and from its keyboard shortcut, unless the user chose
-to open it on top of the page. In the side panel it SHALL draw nothing
-over the job site's page except the Autofill with HireLoop AI button and
-note in a written question's empty box. The side panel SHALL offer connecting to the server, signing in, the review
-with its Fill button, and a Settings view (where HireLoop opens, tracking, Autofill button and Auto
-Apply checkboxes, Connect Claude, account links).
+The extension SHALL open in Chrome's own side panel, beside the page, from the
+toolbar icon and its keyboard shortcut, unless the user chose to open it on
+top of the page. In the side panel it SHALL draw nothing over the page except
+the Autofill with HireLoop AI button and note. The panel SHALL offer connecting
+to the server, signing in, the review with its Fill button, and Settings
+(where HireLoop opens, tracking, Autofill button, Auto Apply, Connect Claude,
+account links).
 
 #### Scenario: Open from the toolbar
 - **WHEN** the user clicks the HireLoop toolbar icon and never changed where it opens
