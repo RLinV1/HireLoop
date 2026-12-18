@@ -790,6 +790,15 @@ try {
     const shown = () => page.evaluate(() => document.elementFromPoint(900, 700)?.id === "jfh-page-panel-host");
     const pressIcon = () => page.mouse.click(1200 - 22, 110);
 
+    await page.goto("chrome://version/");
+    const opened = context.waitForEvent("page");
+    await toolbar();
+    const own = await opened;
+    await own.waitForSelector("#ready:not([hidden])", { timeout: 5000 });
+    await own.close();
+    await page.goto(url);
+    await page.bringToFront();
+
     await toolbar();
     await until(shown, "the panel on the page");
     assert.deepEqual(await size(), [380, 800], "it covers the right edge, top to bottom");

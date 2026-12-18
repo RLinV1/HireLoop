@@ -439,7 +439,7 @@ async function restorePagePanel(tabId) {
 
 async function clickedOnPage(tab) {
   if (!(await panelOnPage())) return;
-  await showPagePanel(tab.id, "toggle").catch(() => chrome.tabs.create({ url: chrome.runtime.getURL(PANEL_PATH) }));
+  await showPagePanel(tab.id, "toggle").catch(() => chrome.tabs.create({ url: PANEL_PATH }));
 }
 
 async function movePanel() {
