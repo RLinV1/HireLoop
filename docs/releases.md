@@ -20,7 +20,8 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    shouldn't be a whole new version"; this replaces the one-version-per-update
    rule of 2026-12-11). Every Monday at 15:00 UTC the same workflow merges the
    release pull request, then tags `vX.Y.Z`, makes the GitHub Release with the
-   same notes, and attaches `hireloop-extension-X.Y.Z.zip`. With no release
+   same notes, and attaches `hireloop-extension-X.Y.Z.zip`. Before the merge
+   it runs the checks `main` requires (below), which takes about 16 minutes. With no release
    pull request open, the weekly run does nothing. The merge uses the
    workflow's own token, so it starts no new run; the workflow's second
    Release Please step makes the release. It merges only a pull request from
@@ -30,8 +31,9 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    that check in `release.yml`, or the weekly merge quietly does nothing.
 4. **To release early**, run the Release workflow from the Actions tab (Run
    workflow on `main`): it does what the weekly run does. Raymond may also
-   merge the release pull request himself; the push run that follows makes
-   the release. Coding agents never merge or edit a release pull request.
+   merge the release pull request himself once its required checks have run
+   (approve its waiting runs first); the push run that follows makes the
+   release. Coding agents never merge or edit a release pull request.
 
 ## Each change listed once
 
@@ -111,11 +113,21 @@ repository's Settings > Actions > General > Workflow permissions, choose
 approve pull requests". Without it the Release workflow fails with
 "GitHub Actions is not permitted to create or approve pull requests".
 
-A pull request opened by that token does not start other workflows, so the
-release pull request shows no OpenSpec or Versions check, and the workflow's
-own merge starts no Release run. It needs no OpenSpec change: its changelog entry is the
-record. A branch protection rule that requires checks or reviews on `main`
-would stop the workflow's merge; HireLoop has none.
+A pull request opened by that token gets no check results of its own: GitHub
+holds its runs for approval. `main` requires checks (`docs/ci.md`, "Required
+checks"), and a personal repository cannot exempt GitHub Actions from that
+rule. So before the merge, `.github/scripts/run-release-checks.mjs` starts
+CI, OpenSpec and Versions on the release branch with `workflow_dispatch`
+(the job's `actions: write`) and waits up to 45 minutes. Their results count
+for the release commit. Secrets (gitleaks) is skipped on such a run, which
+GitHub counts as passed; every change in the release was scanned in its own
+pull request.
+
+The release is not merged when a check fails, or when `main` changed while the
+checks ran: the tag would then cover a change its notes do not list. Run the
+Release workflow again. The workflow's own merge starts no Release run. The
+release pull request needs no OpenSpec change: its changelog entry is the
+record.
 
 The Scrape jobs workflow (`.github/workflows/scrape-jobs.yml`) publishes the
 job postings snapshot to its own `job-postings` branch, never `main`, so it

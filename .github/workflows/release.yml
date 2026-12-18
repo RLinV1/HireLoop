@@ -31,6 +31,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
     outputs:
       release_created: ${{ steps.pr.outputs.release_created || steps.release.outputs.release_created }}
       tag_name: ${{ steps.pr.outputs.tag_name || steps.release.outputs.tag_name }}
@@ -94,6 +95,8 @@ jobs:
           NUMBER=$(jq -r .number <<<"$PR_JSON")
           TITLE=$(jq -r .title <<<"$PR_JSON")
           HEAD_SHA=$(jq -r .head.sha <<<"$PR_JSON")
+          BRANCH=$(jq -r .head.ref <<<"$PR_JSON")
+          node .github/scripts/run-release-checks.mjs "$BRANCH" "$HEAD_SHA"
           for attempt in 1 2 3 4 5; do
             if gh api -X PUT "repos/${{ github.repository }}/pulls/$NUMBER/merge" \
                 -f merge_method=squash -f sha="$HEAD_SHA" \
