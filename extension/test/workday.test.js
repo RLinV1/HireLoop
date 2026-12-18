@@ -136,7 +136,7 @@ test("workday apply flow: every step filled from the applicant's data, never mov
   assert.deepEqual(pills(`${schools[1].prefix}fieldOfStudy`), ["Mathematics"]);
 
   assert.deepEqual(pills("skills--skills"), ["Python", "SQL", "Kubernetes"]);
-  assert.match(results.find((r) => r.d.el.id === "skills--skills").reason, /3 of your 4/);
+  assert.match(results.find((r) => r.d.el.id === "skills--skills").reason, /Underwater Basket Weaving/);
   // jsdom has no DataTransfer to attach with; the browser run checks the file itself.
   assert.ok(results.some((r) => r.key === "resume" && r.d.el.id === "resumeAttachments--attachments"));
   assert.equal(v("socialNetworkAccounts--linkedInAccount"), "https://linkedin.com/in/sam");
@@ -455,4 +455,64 @@ test("a CS spelling of the major gets the same order, a different major does not
   assert.deepEqual(await majorOn(list, "B.S. Computer Science"), ["Computer and Information Science"]);
   assert.deepEqual(await majorOn(list, "CS"), ["Computer and Information Science"]);
   assert.deepEqual(await majorOn(list, "Computer Engineering"), ["Computer Engineering"]);
+});
+
+async function skillsPage({ saved, listed, pre, search }) {
+  const f = await flow((data) => { data.answers.how_heard = "LinkedIn"; data.bank.skills = saved.map((name) => ({ name })); });
+  await f.run();
+  f.W.values.candidateIsPreviousWorker = "No";
+  if (listed) f.W.skillList = listed;
+  if (pre) f.W.values["skills--skills"] = pre.slice();
+  if (search) Object.assign(f.W.search, search);
+  await f.next(1);
+  const results = await f.run();
+  const box = f.doc.getElementById("skills--skills");
+  return { ...f, box, result: results.find((r) => r.d.el.id === "skills--skills"), open: () => f.doc.querySelector("[data-automation-id=promptPopup]") };
+}
+const SAVED = ["Python", "PostgreSQL", "TypeScript", "Docker"];
+
+test("skills: one already on the page stays, and each saved skill that is missing is added", async () => {
+  const { pills, W, result, box, open } = await skillsPage({ saved: SAVED, listed: ["Python", "PostgreSQL", "TypeScript", "Docker", "Docker Swarm"], pre: ["postgresql"] });
+  assert.deepEqual(pills("skills--skills").sort(), ["Docker", "Python", "TypeScript", "postgresql"]);
+  assert.equal(result.reason, undefined);
+  assert.equal(box.value, "");
+  assert.equal(open(), null);
+  assert.equal(W.searches.filter((s) => s.id === "skills--skills").length, 3);
+});
+
+test("skills: a saved skill that is already a pill is neither searched nor removed", async () => {
+  const { pills, W, result } = await skillsPage({ saved: ["Python"], pre: ["Python"] });
+  assert.deepEqual(pills("skills--skills"), ["Python"]);
+  assert.equal(result.status, "kept");
+  assert.equal(W.searches.filter((s) => s.id === "skills--skills").length, 0);
+});
+
+test("skills: a slow search, a blank list first and the last results still showing do not stop the rest", async () => {
+  const { pills, result, box } = await skillsPage({ saved: ["SQL", "PostgreSQL", ...SAVED], search: { delay: 900, blank: 700, leftover: true } });
+  assert.deepEqual(pills("skills--skills").sort(), ["Docker", "PostgreSQL", "Python", "SQL", "TypeScript"]);
+  assert.equal(result.status, "filled");
+  assert.equal(box.value, "");
+});
+
+test("skills: only the same skill with a bracketed note is taken, never a longer or shorter name", async () => {
+  const { pills, result } = await skillsPage({
+    saved: ["Python", "Docker", "Java", "C", "Go"],
+    listed: ["Python (Programming Language)", "Docker Swarm", "Docker (Software)", "JavaScript", "C++", "Go Lang"],
+  });
+  assert.deepEqual(pills("skills--skills").sort(), ["Docker (Software)", "Python (Programming Language)"]);
+  assert.match(result.reason, /Java/);
+  assert.match(result.reason, /\bC\b/);
+  assert.match(result.reason, /Go/);
+  assert.doesNotMatch(result.reason, /Python|Docker/);
+});
+
+test("skills: one that Workday does not list is named, answered at once, and the rest are added", async () => {
+  const { pills, W, result, box, open } = await skillsPage({ saved: ["Python", "Underwater Basket Weaving", "SQL"] });
+  assert.deepEqual(pills("skills--skills"), ["Python", "SQL"]);
+  assert.match(result.reason, /Underwater Basket Weaving/);
+  const [, none, after] = W.searches.filter((s) => s.id === "skills--skills");
+  assert.equal(none.q, "Underwater Basket Weaving");
+  assert.ok(after.at - none.at < 2500, "a clear no-items answer ends the wait");
+  assert.equal(box.value, "");
+  assert.equal(open(), null);
 });

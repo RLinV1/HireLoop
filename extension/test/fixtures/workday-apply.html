@@ -65,12 +65,12 @@ button[aria-haspopup]{text-align:left;min-width:220px}
 (function () {
   "use strict";
   var values = {};            // what Workday would save, per field id
-  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], invalidDates: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
+  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], search: { delay: 300, blank: 0, leftover: false }, skillList: null, invalidDates: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
   var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["LinkedIn", "Linkedin corporate page", "Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
   var SCHOOLS = ["Stony Brook University", "State University of New York at Buffalo", "Stanford University", "Massachusetts Institute of Technology", "University of Michigan", "Ohio State University", "Columbia University"];
   var FIELDS = ["Computer Science", "Computer Engineering", "Data Science", "Mathematics", "Economics", "Electrical Engineering", "Nursing"];
   W.majors = FIELDS;
-  var SKILLS = ["Python", "Python (Programming Language)", "SQL", "PostgreSQL", "Java", "JavaScript", "React.js", "Kubernetes", "Docker", "Go (Programming Language)"];
+  var SKILLS = ["Python", "Python (Programming Language)", "SQL", "PostgreSQL", "Java", "JavaScript", "React.js", "Kubernetes", "Docker", "TypeScript", "Go (Programming Language)"];
   var PHONE_CODES = ["Canada (+1)", "United States of America (+1)", "India (+91)", "United Kingdom (+44)"];
   var STATES = ["Alabama", "Arizona", "California", "Massachusetts", "New York", "North Carolina", "Ohio", "Oregon", "Pennsylvania", "Texas", "Washington"];
   var DEGREES = ["High School or Equivalent", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "MBA", "Doctorate (PhD)", "Juris Doctor (JD)"];
@@ -152,7 +152,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     return n;
   }
   function closePopups() { document.querySelectorAll("[data-automation-id=activeListContainer],[data-automation-id=promptPopup]").forEach(function (p) { p.remove(); }); }
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePopups(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !W.search.leftover) closePopups(); });
   document.addEventListener("mousedown", function (e) { if (!e.target.closest("[data-automation-id=activeListContainer],[data-automation-id=promptPopup],[aria-haspopup],[data-automation-id=searchBox]")) closePopups(); });
   function place(popup, anchor) {
     var r = anchor.getBoundingClientRect();
@@ -288,20 +288,20 @@ button[aria-haspopup]{text-align:left;min-width:220px}
       });
     }
     function choose(v) {
-      if (f.multi) { if (values[id].indexOf(v) < 0) values[id].push(v); } else values[id] = [v];
+      if (f.multi) { if (values[id].indexOf(v) < 0) values[id].push(v); else values[id] = values[id].filter(function (q) { return q !== v; }); } else values[id] = [v];
       input.value = "";
       drawPills();
       if (!f.multi) closePopups();
     }
-    function show(items, isTree) {
+    function show(items, isTree, blank) {
       closePopups();
       var pop = el("div", { "data-automation-id": "promptPopup" });
       var list = el("div", { role: "listbox", id: id + "-prompt-list" });
-      if (!items.length) list.appendChild(el("div", { "data-automation-id": "promptNoItems" }, "No Items."));
+      if (!items.length && !blank) list.appendChild(el("div", { "data-automation-id": "promptNoItems" }, "No Items."));
       items.forEach(function (it) {
         var name = typeof it === "string" ? it : it.name;
         var leaf = typeof it === "string" || !it.children;
-        var row = el("div", { role: "option", "data-automation-id": leaf ? "menuItem" : "promptOption", "aria-label": leaf ? name + " not checked" : name, "aria-selected": String(values[id].indexOf(name) >= 0) });
+        var row = el("div", { role: "option", "data-automation-id": leaf ? "menuItem" : "promptOption", "aria-label": leaf ? name + (f.multi && values[id].indexOf(name) >= 0 ? " checked" : " not checked") : name, "aria-selected": String(values[id].indexOf(name) >= 0) });
         if (leaf) row.appendChild(el("input", { type: f.multi ? "checkbox" : "radio", tabindex: "-1", "aria-hidden": "true" }));
         row.appendChild(el("div", { "data-automation-id": "promptOption", "data-automation-label": name }, name));
         if (!leaf) row.appendChild(el("span", { "data-automation-id": "promptChevron", "aria-hidden": "true" }, "›"));
@@ -321,7 +321,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     }
     function search(q) {
       q = q.trim().toLowerCase();
-      var all = f.tree ? [].concat.apply([], Object.keys(f.tree).map(function (k) { return f.tree[k] || [k]; })) : f.list;
+      var all = f.tree ? [].concat.apply([], Object.keys(f.tree).map(function (k) { return f.tree[k] || [k]; })) : (f.multi && W.skillList) || f.list;
       return all.filter(function (o) { return o.toLowerCase().indexOf(q) >= 0; });
     }
     input.addEventListener("click", function () { if (!f.remote) show(f.tree ? tree() : f.list, Boolean(f.tree)); });
@@ -329,7 +329,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
       // A short list filters as you type; a long one (schools, skills) waits
       // for Enter. How Did You Hear About Us? keeps its categories on screen
       // while you type and searches only on Enter (Adobe, 2026-12-12).
-      if (f.remote) { closePopups(); return; }
+      if (f.remote) { if (!W.search.leftover) closePopups(); return; }
       if (f.enterOnly) return;
       if (!input.value.trim()) show(f.tree ? tree() : f.list, Boolean(f.tree));
       else show(search(input.value), false);
@@ -337,9 +337,10 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     input.addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
       e.preventDefault();
-      W.searches.push({ id: id, q: input.value });
+      W.searches.push({ id: id, q: input.value, at: Date.now() });
       var q = input.value;
-      setTimeout(function () { show(search(q), false); }, f.remote ? 300 : 0);   // the remote search answers a moment later
+      if (f.remote && W.search.blank) show([], false, true);
+      setTimeout(function () { show(search(q), false); }, f.remote ? W.search.delay + W.search.blank : 0);   // the remote search answers a moment later
     });
     box.appendChild(pills);
     box.appendChild(input);
