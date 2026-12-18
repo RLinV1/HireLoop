@@ -23,7 +23,7 @@ each one yourself.
 | Workflow | When | What it does |
 | --- | --- | --- |
 | OpenSpec (`openspec.yml`) | every pull request and push to `main` | `openspec validate --all --strict` |
-| Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release-notes tidy-up's tests (`docs/releases.md`) |
+| Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release scripts' tests (`docs/releases.md`) |
 | Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
@@ -31,6 +31,21 @@ each one yourself.
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
 | Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
+
+## Required checks
+
+`main` takes a merge only when these pass, for everyone (the `Main checks`
+ruleset in Settings > Rules, 2026-12-18): every job in `ci.yml`, `validate`
+(OpenSpec) and `check` (Versions). Before that, a pull request could merge
+while CI was red or still running, as #196 did.
+
+- **Renaming a required job blocks every merge** until the ruleset has the new
+  name. Add a new `ci.yml` job to the ruleset too, or it blocks nothing.
+- **Never require a workflow that runs only for some paths** (Android,
+  Extension in Chromium, Gmail, Infra plan): on other pull requests it never
+  reports, and they wait forever.
+- The release pull request gets its results from the Release workflow
+  (`docs/releases.md`, "One-time setup on GitHub").
 
 ## The Compose stack job
 
