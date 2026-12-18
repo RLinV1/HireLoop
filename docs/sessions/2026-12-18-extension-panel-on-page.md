@@ -21,3 +21,7 @@ Branch `feat/extension-panel-place`. OpenSpec change `extension-panel-place`.
 ## Pick up
 
 Not tried on a live hiring system yet. A page's own modal dialog can cover the panel.
+
+## Follow-up: the tab was blocked
+
+Branch `fix/extension-tab-blocked`. On a page Chrome protects, the toolbar icon opened a tab that said "is blocked". The worker built its address with `chrome.runtime.getURL`, which returns the changing address there too, and Chrome refuses that as a tab. It now uses the plain path. The unit test's fake `getURL` returned the fixed address, so only a real toolbar click on `chrome://version` shows this.

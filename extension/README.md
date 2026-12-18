@@ -546,8 +546,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   setting first. With **On top of the page** Chrome's side panel is turned off,
   the open fails, and only then is the setting read (`clickedOnPage`). Don't
   move the read before the open: the side panel then never opens.
-- In a content script `chrome.runtime.getURL` gives `popup.html`'s changing
-  address. To check that a message comes from the panel, compare with
+- `chrome.runtime.getURL` gives `popup.html`'s changing address, in the service
+  worker too. Chrome blocks that address as a tab (`ERR_BLOCKED_BY_CLIENT`), so
+  open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with
   `chrome-extension://<id>/...`, as `review.js` does, or the panel is ignored.
 - Fields inside closed shadow roots cannot be reached.
 - Accounts without a password (Google-only sign-in) must set one first.

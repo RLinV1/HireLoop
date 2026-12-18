@@ -494,7 +494,7 @@ test("where the panel can't go on the page, the icon opens it in its own tab", a
   const w = onPage({ injectable: false });
   w.listeners.clicked({ id: 7, windowId: 1 });
   await settle();
-  assert.deepEqual(w.created, [POPUP.url]);
+  assert.deepEqual(w.created, ["src/popup/popup.html"], "never getURL: its changing address is blocked as a tab");
   assert.equal(7 in (await w.chrome.storage.session.get("pagePanels")).pagePanels, false);
 });
 
