@@ -239,6 +239,8 @@ jobs:
       - name: Start the stack
         # Everything but Ollama: nothing asks it until a user turns Local AI
         # on, and its image is several GB.
+        env:
+          AUTH_AUTOCONFIRM: "false"
         run: $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0
       - name: Smoke test
         # selfhost/smoke_test.py over the running stack, plus the Jobs page
