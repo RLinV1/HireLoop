@@ -249,12 +249,24 @@
           // Saved at once, over what is stored now: a fast page can finish
           // loading (and a broken one fail) while the rest still open.
           const now = await tabs();
+          const replaced = Object.entries(now).filter(([, entry]) => entry.jobId === jobId);
+          for (const [id] of replaced) delete now[id];
           now[tab.id] = {
             jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "",
             // The sites this tab may fill: the form's own, and the page it first lands on.
             sites: [siteOf(hostOf(url))],
           };
           await saveTabs(now);
+          // The server can offer a job again if it never received the failure.
+          // Keep a tab the applicant has navigated elsewhere, without its old queue entry.
+          for (const [id, entry] of replaced) {
+            const old = await getTab(Number(id));
+            if (entry.state === "failed" && old?.url === entry.url && (!old.pendingUrl || old.pendingUrl === entry.url)) {
+              await deps.tabs.remove(old.id).catch(() => {});
+            } else if (old) {
+              deps.badge(old.id, "", "HireLoop");
+            }
+          }
           started.push(jobId);
           free--;
           // Chrome may have said "complete" before the tab was the queue's.
@@ -290,22 +302,25 @@
 
     async function tabOf(jobId) {
       const all = await tabs();
-      const entry = Object.entries(all).find(([, t]) => t.jobId === jobId);
+      const matches = Object.entries(all).filter(([, t]) => t.jobId === jobId);
+      const entry = matches.find(([, t]) => OPEN_STATES.has(t.state)) || matches.at(-1);
       return entry ? Number(entry[0]) : null;
     }
 
     /** run/show: switches to the job's tab. */
-    async function show(jobId) {
-      const tabId = await tabOf(jobId);
-      if (tabId == null) return false;
-      try {
-        const tab = await deps.tabs.update(tabId, { active: true });
-        if (tab && tab.windowId != null) await deps.windows.update(tab.windowId, { focused: true });
-        return true;
-      } catch {
-        await forget(tabId, false);
-        return false;
-      }
+    function show(jobId) {
+      return serial(async () => {
+        const tabId = await tabOf(jobId);
+        if (tabId == null) return false;
+        try {
+          const tab = await deps.tabs.update(tabId, { active: true });
+          if (tab && tab.windowId != null) await deps.windows.update(tab.windowId, { focused: true });
+          return true;
+        } catch {
+          await forget(tabId, false);
+          return false;
+        }
+      });
     }
 
     /** run/close: closes the job's tab; the application keeps its stage. */
