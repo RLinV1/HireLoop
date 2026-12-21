@@ -1,7 +1,7 @@
 """Resumes under /applicants/{applicant_id}/resumes: upload, list, delete.
 
-Upload (POST) extracts text from a PDF or DOCX into `raw_text`, always from
-the file, reads it (`services/resume_reading.py`: the model first while the
+Upload (POST) stores a PDF and extracts `raw_text` from the uploaded file.
+It reads the text (`services/resume_reading.py`: the model first while the
 student has an AI reading left today, the heuristic parser behind it;
 KAN-732, ADR 0007) and writes what it read into the experience bank with
 `services/bank.py`'s `import_upload`, as entries and skills the upload owns
@@ -92,8 +92,8 @@ from app.schemas.bank import (
     PreviewSkill,
     ResumePreview,
 )
-from app.schemas.profile import HeaderFill
-from app.schemas.resume import ResumeRename
+from app.schemas.profile import ResumeProfileChange
+from app.schemas.resume import PrimaryResumeUpdate, ResumeRename
 from app.services import (
     bank,
     bank_import,
@@ -101,11 +101,13 @@ from app.services import (
     header_fill,
     local_files,
     public_urls,
+    resume_conversion,
     sent_resumes,
     skill_catalog,
     stored_files,
 )
 from app.services.models import get_reading_llm
+from app.services.names import name_columns
 from app.services.resume_reading import read_upload
 from app.services.stored_files import BUCKET
 from app.services.text_extraction import UploadRejected
@@ -115,6 +117,20 @@ from app.services.usage import Feature, uses_left
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+async def _stored_file(
+    contents: bytes, ext: str, mime: str, filename: str | None,
+) -> tuple[bytes, str, str, str | None]:
+    name = stored_files.upload_name(filename)
+    if ext != ".docx":
+        return contents, ext, mime, name
+    try:
+        pdf = await resume_conversion.docx_to_pdf(contents)
+    except UploadRejected as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    return pdf, ".pdf", "application/pdf", stored_files.upload_name(f"{PurePosixPath(name or 'Resume').stem}.pdf")
+
 
 REMOVED_SKILLS_MAX = 500
 SKILL_NAME_MAX = 200
@@ -264,6 +280,7 @@ async def upload_resume(
         await built_resumes.check_room(session, applicant_id)
     except built_resumes.ResumeLimitReached as exc:
         raise HTTPException(409, str(exc))
+    contents, ext, mime, name = await _stored_file(contents, ext, mime, file.filename)
     # Before the Storage upload too: a reading that fails leaves no file, and
     # a failed Storage upload rolls the AI use back with everything else.
     if confirmed is not None:
@@ -294,7 +311,7 @@ async def upload_resume(
     resume = Resume(
         id=resume_id,
         applicant_id=applicant_id,
-        original_filename=stored_files.upload_name(file.filename),
+        original_filename=name,
         raw_text=raw_text,
         text_hash=digest,
         storage_path=storage_path,
@@ -311,8 +328,6 @@ async def upload_resume(
         await bank.remember_removed(session, applicant_id, removed_skills)
         imported = await bank.import_upload(
             session, applicant_id, resume.id, entries, skills, replace_matching=replace == "matching")
-        # The header fills the profile's empty fields, with the upload (KAN-436)
-        header = await header_fill.fill_from_header(session, applicant_id, raw_text)
         await built_resumes.default_if_only(session, applicant_id)
         default_id = await _default_id(session, applicant_id)
         await session.commit()
@@ -323,7 +338,7 @@ async def upload_resume(
         await _raise_if_raced(session, exc, applicant_id, digest)
         raise HTTPException(500, "Failed to save resume record")
 
-    return _imported(resume, resume.id == default_id, read, imported, left, header)
+    return _imported(resume, resume.id == default_id, read, imported, left)
 
 
 async def _raise_if_raced(
@@ -361,6 +376,7 @@ async def replace_resume(
     digest = text_hash(raw_text)
     if (same := await _duplicate_of(session, applicant_id, digest, besides=resume.id)) is not None:
         raise _duplicate(same)
+    contents, ext, mime, name = await _stored_file(contents, ext, mime, file.filename)
     # Read before anything is written or stored, as upload does.
     read, left = await read_upload(session, applicant_id, account, raw_text, llm, route="update")
     entries, skills = read.entries, read.skills
@@ -391,7 +407,7 @@ async def replace_resume(
         logger.exception("Storage upload failed", extra={"storage_path": storage_path})
         raise HTTPException(502, "File upload failed")
 
-    resume.original_filename = stored_files.upload_name(file.filename)
+    resume.original_filename = name
     resume.raw_text = raw_text
     resume.text_hash = digest
     resume.storage_path = storage_path
@@ -402,7 +418,6 @@ async def replace_resume(
     try:
         # A newer file: its reading replaces what the old one held (ADR 0005).
         imported = await bank.import_upload(session, applicant_id, resume.id, entries, skills)
-        header = await header_fill.fill_from_header(session, applicant_id, raw_text)
         default_id = await _default_id(session, applicant_id)
         await session.commit()
     except Exception as exc:
@@ -414,11 +429,11 @@ async def replace_resume(
     if old_path and not await sent_resumes.file_in_use(session, old_path):
         await stored_files.remove(get_supabase, old_path, "Failed to remove replaced resume file from Storage")
 
-    return _imported(resume, resume.id == default_id, read, imported, left, header)
+    return _imported(resume, resume.id == default_id, read, imported, left)
 
 
 def _imported(
-    resume: Resume, is_default: bool, read: bank_import.Reading, imported, left: int, header: HeaderFill,
+    resume: Resume, is_default: bool, read: bank_import.Reading, imported, left: int,
 ) -> dict:
     """An uploaded file's row and what its reading wrote into the bank."""
     return {
@@ -440,7 +455,6 @@ def _imported(
             read_model=read.model if read.read_by == "model" else None,
             read_reason=read.reason,
             uses_left=left,
-            header=header,
         ).model_dump(),
     }
 
@@ -484,13 +498,10 @@ def _item(r: Resume, default_id: uuid.UUID | None) -> dict:
 
 
 async def _get_owned_resume(
-    session: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID
+    session: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID, *, lock: bool = False,
 ) -> Resume:
-    resume = (
-        await session.execute(
-            select(Resume).where(Resume.id == resume_id, Resume.applicant_id == applicant_id)
-        )
-    ).scalar_one_or_none()
+    query = select(Resume).where(Resume.id == resume_id, Resume.applicant_id == applicant_id)
+    resume = await session.scalar(query.with_for_update() if lock else query)
     if not resume:
         raise HTTPException(404, "Resume not found")
     return resume
@@ -535,10 +546,24 @@ async def rename_resume(
     return _item(resume, await _default_id(session, applicant_id))
 
 
+@router.get("/applicants/{applicant_id}/resumes/{resume_id}/default/preview")
+async def preview_default_resume(
+    applicant_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> list[ResumeProfileChange]:
+    assert_applicant_owns(account, applicant_id)
+    resume = await _get_owned_resume(session, applicant_id, resume_id)
+    profile = await session.get(Applicant_Profile, applicant_id)
+    return header_fill.profile_changes(profile, resume.raw_text) if profile else []
+
+
 @router.put("/applicants/{applicant_id}/resumes/{resume_id}/default")
 async def set_default_resume(
     applicant_id: uuid.UUID,
     resume_id: uuid.UUID,
+    update: PrimaryResumeUpdate | None = None,
     account: AuthenticatedAccount = Depends(get_current_account),
     session: AsyncSession = Depends(get_session),
 ):
@@ -546,7 +571,16 @@ async def set_default_resume(
     (default_resume_id, ON DELETE SET NULL), so deleting the resume clears it;
     a base resume that was the default stops being it."""
     assert_applicant_owns(account, applicant_id)
-    resume = await _get_owned_resume(session, applicant_id, resume_id)
+    resume = await _get_owned_resume(session, applicant_id, resume_id, lock=True)
+    if update and update.changes:
+        profile = await session.get(Applicant_Profile, applicant_id, with_for_update=True)
+        changes = {change.field: change for change in header_fill.profile_changes(profile, resume.raw_text)} if profile else {}
+        if profile is None or any(changes.get(change.field) != change for change in update.changes):
+            raise HTTPException(409, "Your personal info or resume changed. Review the changes again.")
+        for change in update.changes:
+            fields = name_columns(change.value) if change.field == "full_name" else {change.field: change.value}
+            for field, value in fields.items():
+                setattr(profile, field, value)
     await built_resumes.set_default(session, applicant_id, uploaded_id=resume.id)
     try:
         await session.commit()

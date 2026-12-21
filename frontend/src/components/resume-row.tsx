@@ -787,11 +787,25 @@ export function PrimaryStar({
   name,
   primary,
   onMakePrimary,
+  onReview,
 }: {
   name: string;
   primary: boolean;
   onMakePrimary?: () => void;
+  onReview?: () => void;
 }) {
+  if (primary && onReview) {
+    return (
+      <IconButton
+        place="row"
+        label={`Review personal info from ${name}, your primary resume`}
+        tooltip="Review personal info"
+        onClick={onReview}
+      >
+        <StarIcon aria-hidden className="text-brand" weight="fill" />
+      </IconButton>
+    );
+  }
   if (primary)
     return (
       <span title="Primary resume" className="text-brand flex size-8 items-center justify-center">
@@ -1015,7 +1029,12 @@ export function ResumeRow({
 
   const actions = (
     <>
-      <PrimaryStar name={name} primary={resume.is_default} onMakePrimary={onMakePrimary} />
+      <PrimaryStar
+        name={name}
+        primary={resume.is_default}
+        onMakePrimary={onMakePrimary}
+        onReview={onMakePrimary}
+      />
       <div className={ROW_WIDE}>
         {onRename && (
           <IconButton place="row" label={`Rename ${name}`} tooltip={false} onClick={onRename}>

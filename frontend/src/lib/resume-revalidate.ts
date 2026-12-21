@@ -18,6 +18,7 @@ import { revalidatePath } from "next/cache";
  */
 export function resumesChanged() {
   revalidatePath("/resumes");
+  revalidatePath("/experiences");
 }
 
 /** `write`, then `resumesChanged` when it worked. */

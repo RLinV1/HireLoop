@@ -163,7 +163,12 @@ export function BankScreen({
   action?: ReactNode;
 }) {
   const [bank, setBank] = useState(initial);
-  const [pick, setPick] = useState<Pick>(() => openingPick(initial.resumes, resumeParam));
+  const [received, setReceived] = useState(initial);
+  if (received !== initial) {
+    setReceived(initial);
+    setBank(initial);
+  }
+  const [pick, setPick] = useState<Pick | undefined>(resumeParam);
   const [open, setOpen] = useState<Open>(null);
   // Where the focus goes as a dialog closes: the control that opened it, or
   // the next one named that is still on the page (a deleted section's card
@@ -213,6 +218,11 @@ export function BankScreen({
   // A resume deleted since the pick reads as the page's opening pick.
   const current = openingPick(bank.resumes, pick);
   const picked = bank.resumes.find((r) => r.id === current) ?? null;
+  const uploads = new Set(
+    bank.resumes.filter((resume) => resume.kind === "uploaded").map((resume) => resume.id),
+  );
+  const visible = (item: { resume_ids: string[] }) => shows(current, item, uploads);
+  const writeResumeId = picked?.kind === "uploaded" ? undefined : picked?.id;
   const ownsNothing =
     picked?.kind === "uploaded" &&
     !bank.entries.some((e) => e.resume_ids.includes(picked.id)) &&
@@ -225,7 +235,8 @@ export function BankScreen({
     if (pick === urlPick.current) return;
     urlPick.current = pick;
     const url = new URL(window.location.href);
-    url.searchParams.set("resume", pick);
+    if (pick) url.searchParams.set("resume", pick);
+    else url.searchParams.delete("resume");
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }, [pick]);
 
@@ -234,9 +245,7 @@ export function BankScreen({
   // the mark and the scroll land.
   const markedEntryRow = bank.entries.find((e) => e.id === marked?.entryId);
   const holder =
-    markedEntryRow && !shows(current, markedEntryRow)
-      ? holderOf(markedEntryRow, bank.resumes)
-      : null;
+    markedEntryRow && !visible(markedEntryRow) ? holderOf(markedEntryRow, bank.resumes) : null;
   // Set during render, as React's "adjusting state when a prop changes"
   // does: the next render's pick holds the entry, so this runs once.
   if (holder) setPick(holder);
@@ -275,16 +284,14 @@ export function BankScreen({
 
   // What the page draws now: a group's entries under the pick, its rows, and
   // the skills, each narrowed by the search box.
-  const entriesIn = (id: Section) =>
-    bank.entries.filter((e) => e.section === id && shows(current, e));
+  const entriesIn = (id: Section) => bank.entries.filter((e) => e.section === id && visible(e));
   const rowsIn = (id: Section, prefer?: string) =>
     rowsOf(current, entriesIn(id), bank.resumes, (e) => e.id === prefer).filter(
       (row) => !searching || rowMatches(row, query),
     );
-  const skillsNow = skillRows(
-    current,
-    bank.skills.filter((s) => shows(current, s)),
-  ).filter((s) => !searching || skillMatches(s, query));
+  const skillsNow = skillRows(current, bank.skills.filter(visible)).filter(
+    (s) => !searching || skillMatches(s, query),
+  );
   // Every group draws its card, empty too (KAN-814); a search draws the ones
   // it finds something in, and the one Scout is on
   const drawn = (id: Section) => !searching || rowsIn(id).length > 0 || marked?.section === id;
@@ -294,13 +301,11 @@ export function BankScreen({
   const customs = bank.sections.filter((section) => {
     const all = bank.entries.filter((e) => e.custom_section_id === section.id);
     return (
-      shows(current, section) ||
-      all.some((e) => shows(current, e)) ||
-      (section.resume_ids.length === 0 && all.length === 0)
+      visible(section) || all.some(visible) || (section.resume_ids.length === 0 && all.length === 0)
     );
   });
   const customEntries = (section: CustomSection) =>
-    bank.entries.filter((e) => e.custom_section_id === section.id && shows(current, e));
+    bank.entries.filter((e) => e.custom_section_id === section.id && visible(e));
   const customRows = (section: CustomSection) =>
     rowsOf(current, customEntries(section), bank.resumes).filter(
       (row) => !searching || rowMatches(row, query),
@@ -425,7 +430,7 @@ export function BankScreen({
         fields,
         bullets.map((b) => b.text),
         asNew,
-        picked?.id,
+        writeResumeId,
       );
       if (res.duplicate) return { duplicate: res.duplicate };
       if (!res.entry) return { error: res.error ?? "Your entry didn't save. Try again." };
@@ -521,10 +526,11 @@ export function BankScreen({
         },
       });
     }
-    if (current !== ALL && info.entries.length > 0) {
+    const heldEntries = info.entries.filter((entry) => shows(current, entry));
+    if (current !== ALL && heldEntries.length > 0) {
       const label = info.custom?.name ?? info.name;
       const { question, detail } = clearAllWords({
-        items: info.entries,
+        items: heldEntries,
         resumes: bank.resumes,
         noun: [`${label} entry`, `${label} entries`],
         bullets: true,
@@ -537,7 +543,7 @@ export function BankScreen({
         detail,
         actLabel: "Clear All",
         run: async () => {
-          const { error } = await deleteEntries(info.entries.map((e) => e.id));
+          const { error } = await deleteEntries(heldEntries.map((e) => e.id));
           if (error) return error;
           const reloadError = await reload();
           if (reloadError) setPageError(reloadError);
@@ -785,7 +791,7 @@ export function BankScreen({
 
       {addingSection && (
         <AddSection
-          resumeId={picked?.id}
+          resumeId={writeResumeId}
           taken={new Set(customs.map((s) => s.name.toLowerCase()))}
           onAdded={sectionAdded}
           onCancel={() => {
@@ -925,9 +931,9 @@ export function BankScreen({
 
       {skillsOpen && (
         <SkillsDialog
-          skills={bank.skills.filter((skill) => shows(current, skill))}
+          skills={bank.skills.filter(visible)}
           pick={current}
-          resumeId={picked?.id}
+          resumeId={writeResumeId}
           resumes={bank.resumes}
           adding={skillsOpen === "add"}
           reload={reload}

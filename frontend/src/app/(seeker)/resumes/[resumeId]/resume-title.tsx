@@ -6,8 +6,9 @@ import { PencilIcon } from "@/components/icons";
 import { PrimaryStar } from "@/components/resume-row";
 import { renameBuiltResume, setDefaultBuiltResume } from "@/lib/built-resume-actions";
 import { cn } from "@/lib/cn";
-import { renameResume, setPrimaryResume } from "@/lib/resume-actions";
+import { renameResume } from "@/lib/resume-actions";
 
+import { PrimaryResumeDialog } from "../primary-resume-dialog";
 import { TitleRowContext, type ResumeKind } from "./resume-menu";
 
 /** The title's box. A page's h1 is a sub-page's name (`text-heading`,
@@ -146,18 +147,20 @@ export function ResumeTitle({
   // The star shows a pick at once; the page's answer confirms it, and a
   // failure puts the old one back
   const [isPrimary, setIsPrimary] = useState(primary);
+  const [reviewing, setReviewing] = useState(false);
   const [wasPrimary, setWasPrimary] = useState(primary);
   if (primary !== wasPrimary) {
     setWasPrimary(primary);
     setIsPrimary(primary);
   }
   async function makePrimary() {
+    if (kind === "uploaded") {
+      setReviewing(true);
+      return;
+    }
     setError(null);
     setIsPrimary(true);
-    const { error } =
-      kind === "uploaded"
-        ? await setPrimaryResume(resumeId)
-        : await setDefaultBuiltResume(resumeId);
+    const { error } = await setDefaultBuiltResume(resumeId);
     if (!error) return;
     setIsPrimary(false);
     setError(error);
@@ -207,6 +210,7 @@ export function ResumeTitle({
               name={shown}
               primary={isPrimary}
               onMakePrimary={isPrimary ? undefined : makePrimary}
+              onReview={kind === "uploaded" ? () => setReviewing(true) : undefined}
             />
           )}
         </div>
@@ -215,6 +219,15 @@ export function ResumeTitle({
         <p role="alert" className="text-note text-danger">
           {error}
         </p>
+      )}
+      {reviewing && (
+        <PrimaryResumeDialog
+          id={resumeId}
+          name={shown}
+          primary={Boolean(isPrimary)}
+          onClose={() => setReviewing(false)}
+          onSaved={() => setIsPrimary(true)}
+        />
       )}
     </div>
   );

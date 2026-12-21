@@ -66,7 +66,15 @@ from app.schemas.built_resume import (
 )
 from app.services import fit_page, postings, tailor
 from app.services import keywords as kw
-from app.services.bank import Bank, NotFound, copy_key, get_entry, load_bank, skill_key
+from app.services.bank import (
+    Bank,
+    NotFound,
+    copy_key,
+    for_upload,
+    get_entry,
+    load_bank,
+    skill_key,
+)
 from app.services.fit_page import Cut
 from app.services.postings import LISTED
 from app.services.resume_render import (
@@ -175,7 +183,7 @@ async def generate_steps(
     refuse_duplicate: bool = False,
     blank: bool = False,
 ) -> AsyncIterator[GeneratePhase | Built_Resume]:
-    """A base resume of `base_choices`: the whole bank, each copy hidden.
+    """A base resume of `base_choices`: the primary upload and shared entries, or the bank.
     With no name it is "Resume #N" (`next_name`). Yields "checking" before
     the duplicate check (only with `refuse_duplicate`), "saving" before the
     writes, and last the resume. With `refuse_duplicate`, raises
@@ -187,6 +195,11 @@ async def generate_steps(
     # the new resume.
     everything = await load_bank(session, applicant_id, local_to=[r.id for r in resumes])
     bank = dataclasses.replace(everything, skills=[s for s in everything.skills if s.built_resume_id is None])
+    primary_upload = await session.scalar(
+        select(Applicant_Profile.default_resume_id).where(Applicant_Profile.id == applicant_id)
+    )
+    if primary_upload is not None:
+        bank = for_upload(bank, primary_upload)
     # A blank resume is new each time: no duplicate check
     choices = blank_choices(bank) if blank else base_choices(bank)
     if refuse_duplicate and not blank:
