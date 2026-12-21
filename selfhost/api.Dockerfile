@@ -26,6 +26,11 @@ ENV UV_PYTHON_PREFERENCE=only-system \
     UV_LINK_MODE=copy \
     PYTHONUNBUFFERED=1
 
+# Word uploads are rendered locally to PDF.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --create-home --uid 1000 api
 WORKDIR /app/backend
 

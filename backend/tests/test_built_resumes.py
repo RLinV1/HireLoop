@@ -286,10 +286,7 @@ def test_a_blank_resume_prints_its_header_alone():
     assert bullet.id in choices.bullets
 
 
-async def test_generate_shows_a_skill_two_uploads_hold_once(student, monkeypatch):
-    # KAN-504: each upload owns its skills (ADR 0005), so two uploads each
-    # held Python. Generate showed both, the resume printed it twice, and
-    # Fit to One Page then cut both, so Cut From Resume listed it twice.
+async def test_generate_uses_primary_upload_skills_and_deduplicates_shared_skills(student, monkeypatch):
     monkeypatch.setattr("app.routers.resumes.get_supabase", lambda: _FakeSupabase())
     monkeypatch.setattr("app.routers.resumes._extract", _no_text)
     client, me = student
@@ -298,21 +295,30 @@ async def test_generate_shows_a_skill_two_uploads_hold_once(student, monkeypatch
         res = await _upload(client, me)
         assert res.status_code == 200, res.text
         uploads.append(res.json()["id"])
-    for upload, name in zip(uploads, ("Python", "PYTHON")):
-        res = await client.post(f"{me}/bank/skills?resume_id={upload}", json={"name": name, "group": "Languages"})
+    skill_ids = {}
+    for name, scope in (("Python", ""), ("PYTHON", f"?resume_id={uploads[0]}"), ("Rust", f"?resume_id={uploads[1]}")):
+        res = await client.post(f"{me}/bank/skills{scope}", json={"name": name, "group": "Languages"})
         assert res.status_code == 201, res.text
+        skill_ids[name] = res.json()["id"]
+    assert (await client.put(f"{me}/resumes/{uploads[0]}/default")).status_code == 200
     resume_id = await _generate(client, me)
 
     lines = _docx_lines((await client.get(f"{me}/built-resumes/{resume_id}/docx")).content)
     assert [line.lower() for line in lines if line.startswith("Languages")] == ["languages: python"]
     choices = (await client.get(f"{me}/built-resumes/{resume_id}/choices")).json()
-    assert sorted(s["shown"] for s in choices["skills"]) == [False, True]
-    # The copy shown is the one with the lower id, on every read (KAN-444):
-    # the bank's order broke the tie at random, so a second Generate could
-    # show the other copy and miss that it was a duplicate.
-    assert next(s for s in choices["skills"] if s["shown"])["skill_id"] == min(s["skill_id"] for s in choices["skills"])
+    first_ids = sorted((skill_ids["Python"], skill_ids["PYTHON"]))
+    # The lower id wins the tie so repeated generation picks the same copy.
+    assert {s["skill_id"]: s["shown"] for s in choices["skills"]} == {first_ids[0]: True, first_ids[1]: False}
     res = await client.post(f"{me}/built-resumes", json={})
     assert (res.status_code, res.json()["detail"]["built_resume_id"]) == (409, resume_id)
+
+    assert (await client.put(f"{me}/resumes/{uploads[1]}/default")).status_code == 200
+    switched = await _generate(client, me, "Switched Resume")
+    choices = (await client.get(f"{me}/built-resumes/{switched}/choices")).json()
+    assert {s["skill_id"]: s["shown"] for s in choices["skills"]} == {
+        skill_ids["Python"]: True,
+        skill_ids["Rust"]: True,
+    }
 
 
 async def test_generate_refuses_a_resume_the_student_already_has(student):

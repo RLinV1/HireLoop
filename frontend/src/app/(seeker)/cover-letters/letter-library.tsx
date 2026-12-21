@@ -14,6 +14,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { Notice } from "@/components/ui/notice";
 import { useToast } from "@/components/ui/toast";
 import { listLetters, uploadLetter } from "@/lib/letter-actions";
+import { DocumentDrop } from "@/components/document-drop";
 import {
   filterLetters,
   hasPending,
@@ -68,6 +69,7 @@ export function LetterLibrary({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const uploadInFlight = useRef(false);
 
   const pending = hasPending(letters);
   useEffect(() => {
@@ -105,15 +107,23 @@ export function LetterLibrary({
   }
 
   async function upload(file: File) {
+    if (uploadInFlight.current) return;
+    uploadInFlight.current = true;
     setUploading(true);
     setUploadError(null);
     const formData = new FormData();
     formData.append("file", file);
-    const { data, error } = await uploadLetter(formData);
-    setUploading(false);
-    if (!data) return setUploadError(error);
-    added(data);
-    toast.show({ message: "Cover letter uploaded." });
+    try {
+      const { data, error } = await uploadLetter(formData);
+      if (!data) return setUploadError(error);
+      added(data);
+      toast.show({ message: "Cover letter uploaded." });
+    } catch {
+      setUploadError("Could not upload the cover letter. Try again.");
+    } finally {
+      uploadInFlight.current = false;
+      setUploading(false);
+    }
   }
 
   return (
@@ -164,6 +174,12 @@ export function LetterLibrary({
             </Button>
           </>
         }
+      />
+      <DocumentDrop
+        label="Drop a cover letter to upload"
+        disabled={uploading || writing || creating || open !== null}
+        onFile={(file) => void upload(file)}
+        onError={setUploadError}
       />
 
       <div className="mt-4 flex flex-col gap-3">

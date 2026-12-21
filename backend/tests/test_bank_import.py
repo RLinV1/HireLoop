@@ -11,9 +11,11 @@ backend/CLAUDE.md's Tests section has the setup.
 
 import json
 import uuid
+from io import BytesIO
 
 import httpx
 import pytest
+from docx import Document
 from openai import RateLimitError
 from sqlalchemy import text
 from workit_scout.llm import LLM
@@ -471,36 +473,66 @@ Open to relocation
 """
 
 
-async def test_an_upload_fills_the_profiles_empty_fields_from_its_header(student, upload):
+async def test_primary_resume_previews_header_changes_before_applying_them(student, upload):
     client, applicant_id, _ = student
     me = f"/applicants/{applicant_id}"
     assert (await client.patch(f"{me}/profile", json={"location": "Albany, NY"})).status_code == 200
 
     res = await upload(client, applicant_id, HEADER + RESUME_TEXT)
     assert res.status_code == 200, res.text
-    header = res.json()["bank"]["header"]
-    assert header["added"] == {
-        "phone_number": "(631) 555-0100", "linkedin_url": "https://linkedin.com/in/samseeker",
-        "portfolio_url": "https://samseeker.dev", "resume_header_extra": "Open to relocation",
-    }
-    # The location the profile had stays; the resume's is offered
-    assert header["offers"] == [{"field": "location", "value": "Stony Brook, NY"}]
+    assert res.json()["bank"]["header"] == {"added": {}, "offers": [], "overflow": False}
+    path = f"{me}/resumes/{res.json()['id']}/default"
+    preview = await client.get(f"{path}/preview")
+    assert preview.status_code == 200, preview.text
+    changes = {change["field"]: change for change in preview.json()}
+    assert changes["location"] == {"field": "location", "current": "Albany, NY", "value": "Stony Brook, NY"}
+    assert changes["phone_number"] == {"field": "phone_number", "current": None, "value": "(631) 555-0100"}
     profile = (await client.get(f"{me}/profile")).json()
-    assert (profile["location"], profile["phone_number"], profile["resume_header_extra"]) == (
-        "Albany, NY", "(631) 555-0100", "Open to relocation")
+    assert (profile["location"], profile["phone_number"], profile["resume_header_extra"]) == ("Albany, NY", None, None)
+    assert (await client.put(path, json={"changes": [changes["phone_number"]]})).status_code == 200
+    profile = (await client.get(f"{me}/profile")).json()
+    assert (profile["location"], profile["phone_number"]) == ("Albany, NY", "(631) 555-0100")
+    assert (await client.put(path, json={"changes": [changes["phone_number"]]})).status_code == 409
 
 
-async def test_import_again_reads_the_header_and_overwrites_nothing(student, database):
+async def test_word_resume_is_detected_and_stored_as_pdf(student, monkeypatch):
+    client, applicant_id, _ = student
+    doc = Document()
+    doc.add_paragraph("Sam Seeker")
+    doc.add_paragraph("Skills")
+    doc.add_paragraph("Python, Rust")
+    source = BytesIO()
+    doc.save(source)
+    bucket = _Bucket()
+    monkeypatch.setattr(resumes_router, "get_supabase", lambda: bucket)
+
+    async def convert(contents):
+        assert contents == source.getvalue()
+        return b"%PDF-1.7\n"
+
+    monkeypatch.setattr(resumes_router.resume_conversion, "docx_to_pdf", convert)
+    result = await client.post(
+        f"/applicants/{applicant_id}/resumes",
+        files={"file": ("Word resume.pdf", source.getvalue(), "application/octet-stream")},
+    )
+    assert result.status_code == 200, result.text
+    resume = result.json()
+    assert resume["original_filename"] == "Word resume.pdf"
+    assert resume["storage_path"].endswith(".pdf")
+    assert bucket.files[resume["storage_path"]] == b"%PDF-1.7\n"
+    assert "Python" in resume["raw_text"]
+
+
+async def test_import_again_leaves_personal_info_for_primary_resume_review(student, database):
     client, applicant_id, bank = student
     me = f"/applicants/{applicant_id}"
     resume_id = await _seed_resume(database, applicant_id, HEADER + RESUME_TEXT)
     assert (await client.patch(f"{me}/profile", json={"phone_number": "212-555-0199"})).status_code == 200
 
     body = (await client.post(f"{bank}/import", json={"resume_id": str(resume_id)})).json()
-    assert "phone_number" not in body["header"]["added"]
-    assert body["header"]["added"]["location"] == "Stony Brook, NY"
-    assert {"field": "phone_number", "value": "(631) 555-0100"} in body["header"]["offers"]
-    assert (await client.get(f"{me}/profile")).json()["phone_number"] == "212-555-0199"
+    assert body["header"] == {"added": {}, "offers": [], "overflow": False}
+    profile = (await client.get(f"{me}/profile")).json()
+    assert (profile["phone_number"], profile["location"]) == ("212-555-0199", None)
 
 
 # --- Import Again ---------------------------------------------------------------
@@ -997,13 +1029,7 @@ async def test_an_upload_is_read_by_the_model_and_checked_against_its_text(stude
     assert res.json()["bank"] == {
         "found": 5, "entries_added": 3, "skills_added": 2, "entries_replaced": 0, "skills_replaced": 0,
         "read_by": "model", "read_model": "model-0", "read_reason": None, "uses_left": 0,
-        # The header is the parser's alone (KAN-436): the street is never
-        # kept, only its city
-        "header": {
-            "added": {"contact_email": "sam.seeker@example.com", "phone_number": "(631) 555-0142",
-                      "location": "Riverside, CA"},
-            "offers": [], "overflow": False,
-        },
+        "header": {"added": {}, "offers": [], "overflow": False},
     }
 
     saved = (await client.get(bank)).json()

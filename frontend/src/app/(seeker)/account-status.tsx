@@ -1,4 +1,4 @@
-import { GearIcon, QuestionIcon } from "@phosphor-icons/react/ssr";
+import { GearIcon, QuestionIcon, UserIcon } from "@phosphor-icons/react/ssr";
 
 import { signOut } from "@/app/actions";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
@@ -52,6 +52,11 @@ const HELP_LIVE = false;
  *  group. Elements, not components, since they cross into the client menu
  *  (see `icon` in @/components/account-menu). */
 const MENU_ITEMS: AccountMenuItem[] = [
+  {
+    href: "/profile",
+    label: "Profile",
+    icon: <UserIcon aria-hidden className="size-4" />,
+  },
   {
     href: "/settings/personal",
     label: "Settings",

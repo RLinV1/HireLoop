@@ -144,6 +144,10 @@ class HeaderOffer(BaseModel):
     value: str
 
 
+class ResumeProfileChange(HeaderOffer):
+    current: str | None
+
+
 class HeaderFill(BaseModel):
     """What an upload's header did to the profile: each field it filled,
     with the value; what it offers in place of a value the profile already

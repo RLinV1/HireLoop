@@ -2,7 +2,7 @@ import type { BankResume } from "@/lib/bank-actions";
 
 /**
  * Which resume the Experiences view shows (KAN-343, docs/bank_by_resume.md):
- * ALL (All Experiences, the whole bank, where it opens, KAN-440) or a resume's
+ * ALL (All Experiences, the whole bank) or a resume's
  * id, picked in the resume filter (./resume-filter.tsx). A student with no
  * resume gets no filter. **Every item shows under
  * All Experiences**, which is why Not From an Upload could go (KAN-440): it
@@ -52,19 +52,20 @@ export function filterChoices(resumes: BankResume[]): FilterChoice[] {
 
 type Held = { resume_ids: string[] };
 
-/** The pick the page opens on: the URL's `resume` when the bank still lists
- *  it, else All Experiences. It
- *  also reads a pick against the bank, so a resume deleted since reads as
- *  All Experiences. */
+/** An explicit filter wins. Otherwise follow the primary resume. */
 export function openingPick(resumes: BankResume[], param: string | undefined): Pick {
+  if (param === ALL) return ALL;
   if (param && resumes.some((r) => r.id === param)) return param;
-  return ALL;
+  return resumes.find((r) => r.primary)?.id ?? ALL;
 }
 
 /** Whether the pick shows an entry or skill. */
-export function shows(pick: Pick, item: Held): boolean {
+export function shows(pick: Pick, item: Held, uploads?: ReadonlySet<string>): boolean {
   if (pick === ALL) return true;
-  return item.resume_ids.includes(pick);
+  return (
+    item.resume_ids.includes(pick) ||
+    Boolean(uploads && !item.resume_ids.some((id) => uploads.has(id)))
+  );
 }
 
 /** One row of the page: an entry, and the copies it stands for. */
