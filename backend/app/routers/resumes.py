@@ -501,7 +501,8 @@ async def _get_owned_resume(
     session: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID, *, lock: bool = False,
 ) -> Resume:
     query = select(Resume).where(Resume.id == resume_id, Resume.applicant_id == applicant_id)
-    resume = await session.scalar(query.with_for_update() if lock else query)
+    result = await session.execute(query.with_for_update() if lock else query)
+    resume = result.scalar_one_or_none()
     if not resume:
         raise HTTPException(404, "Resume not found")
     return resume
