@@ -102,14 +102,15 @@ test("a saved password longer than the box's maxlength is never cut, it is flagg
   assert.ok(results.filter((r) => r.key === "account_password").every((r) => r.status === "needs"));
 });
 
-function watched() {
-  const p = page("workday-create-account.html");
+function watched(name = "workday-create-account.html", reply = () => ({ ok: true })) {
+  const p = page(name);
   fill(p.found, ACCOUNT, setText);
   const saved = [];
   const stop = watch(p.doc, ACCOUNT, {
-    read: () => find(scan(p.doc), p.doc), isSubmitControl, trusted: () => true, onTyped: (a) => saved.push(a),
+    read: () => find(scan(p.doc), p.doc), isSubmitControl, trusted: () => true,
+    onTyped: (a) => { saved.push(a); return reply(); },
   });
-  const button = Array.from(p.doc.querySelectorAll("button, [role=button]")).find((b) => /create account/i.test(b.textContent + b.getAttribute("aria-label")));
+  const button = Array.from(p.doc.querySelectorAll("button, [role=button]")).find((b) => /create account|register/i.test(b.textContent + b.getAttribute("aria-label")));
   return { ...p, saved, stop, button, type: (id, v) => setText(p.doc.getElementById(id), v) };
 }
 
@@ -118,10 +119,50 @@ test("an email and password changed by hand are given to save when Create Accoun
   w.type("wd-email", "other@example.com");
   w.type("wd-pw", "My-own-1!");
   w.type("wd-pw2", "My-own-1!");
+  w.button.click();
+  assert.deepEqual(w.saved, [], "unchecked required terms block the save");
+  w.doc.getElementById("wd-terms").checked = true;
   assert.deepEqual(w.saved, [], "nothing before the press");
   w.button.click();
   w.button.click();
   assert.deepEqual(w.saved, [{ login: "other@example.com", password: "My-own-1!" }], "once for the same sign-in");
+  w.stop();
+});
+
+test("only a validated submit of the native registration form saves credentials", () => {
+  const w = watched("icims-register.html");
+  const { scope, login, confirmLogin, passwords } = w.found;
+  const accept = w.doc.createElement("input");
+  accept.type = "checkbox";
+  accept.required = true;
+  scope.append(accept);
+  const other = w.doc.createElement("form");
+  other.innerHTML = '<button type="submit">Save preferences</button>';
+  w.doc.body.append(other);
+  for (const d of [login, confirmLogin]) w.type(d.el.id, "other@example.com");
+  for (const d of passwords) w.type(d.el.id, "My-own-1!");
+  w.type("rf-first", "Sam");
+  w.type("rf-last", "Seeker");
+  other.querySelector("button").click();
+  w.button.click();
+  assert.deepEqual(w.saved, []);
+  accept.checked = true;
+  w.button.click();
+  assert.equal(w.saved.length, 1);
+  w.stop();
+});
+
+test("the same edited credentials can be retried after the server refuses the save", async () => {
+  let accepted = false;
+  const w = watched("workday-create-account.html", () => ({ ok: accepted }));
+  w.type("wd-pw", "My-own-1!");
+  w.type("wd-pw2", "My-own-1!");
+  w.doc.getElementById("wd-terms").checked = true;
+  w.button.click();
+  await Promise.resolve();
+  accepted = true;
+  w.button.click();
+  assert.equal(w.saved.length, 2);
   w.stop();
 });
 
