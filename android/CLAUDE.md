@@ -36,8 +36,8 @@ the run's artifact.
 `app/src/androidTest/` drives the real app on an Android emulator against a
 real HireLoop stack: sign-in (wrong password, a session that survives a
 relaunch, Sign out), swiping right and left and Undo, the
-buttons, Date Posted, the Statistics tab, and the HireLoop tab signing in to
-the website. `.github/workflows/android-emulator.yml` runs them:
+buttons, Date Posted, the Statistics tab, the HireLoop tab signing in to
+the website, a rotation keeping its page, and Back on another tab. `.github/workflows/android-emulator.yml` runs them:
 
 1. starts the Compose stack with no `jobs` service, so the only postings are
    the seeded ones, and `AUTH_AUTOCONFIRM=true`;
@@ -83,6 +83,15 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   fill) drops it with the server's sentence. Undo only takes back a swipe
   that changed the job's stage (`SwipeDeck`), so it never removes a job that
   was already queued or applied.
+- **A rotation keeps the activity.** `MainActivity` handles size and
+  orientation changes itself (`android:configChanges` in the manifest), so
+  the HireLoop tab's WebView and a form half filled in it survive; Compose
+  redraws for the new size. Don't drop a value from that list: Android
+  would recreate the activity, and the page would reload from `/home`.
+- **Back:** on Swipe or Statistics it goes to the HireLoop tab; there it
+  steps back through the website's pages; then it closes the app.
+- **Times are the phone's.** A posting's time with an offset counts on the
+  phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
 - **Every web app screen is the website's, not a copy.** The HireLoop tab
   (`app/.../ui/WebScreen.kt`) loads the website in a WebView, so a page
   added to `frontend/` reaches the phone with no change here. Native screens

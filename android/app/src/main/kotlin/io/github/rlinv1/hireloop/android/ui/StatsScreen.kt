@@ -76,6 +76,7 @@ private fun StatsBody(stats: Stats) {
     Panel("Applied per week") { WeekBars(stats) }
     Panel("Where your applications stand") {
         StageRow("Needs you", stats.needsYou, Brand.Skip)
+        StageRow("In progress", stats.inProgress, Brand.Indigo)
         StageRow("Interviewing", stats.interviewing, Brand.Indigo)
         StageRow("Offers", stats.offers, Brand.Mint)
         StageRow("Rejected", stats.rejected, Brand.Muted)
