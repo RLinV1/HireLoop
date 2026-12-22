@@ -193,7 +193,14 @@ final class HireLoopUITests: XCTestCase {
         tapTab("HireLoop")
         let heading = app.webViews.staticTexts["HireLoop website"]
         XCTAssertTrue(heading.waitForExistence(timeout: 20))
-        app.webViews.links["Jobs page"].tap()
-        XCTAssertTrue(app.webViews.staticTexts["The Jobs page"].waitForExistence(timeout: 15))
+        let link = app.webViews.links["Jobs page"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        let jobs = app.webViews.staticTexts["The Jobs page"]
+        if !jobs.waitForExistence(timeout: 10), link.exists {
+            // A tap that lands while the page is still settling can be lost; once more.
+            link.tap()
+        }
+        XCTAssertTrue(jobs.waitForExistence(timeout: 15))
     }
 }

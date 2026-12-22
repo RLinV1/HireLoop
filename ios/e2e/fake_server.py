@@ -63,8 +63,8 @@ def reset() -> None:
     STATE.clear()
     STATE["jobs"] = [
         job(1, "Backend Engineer", "Northwind", 1, 92),
-        job(2, "iOS Engineer", "Contoso", 2, 88),
-        job(3, "Data Engineer", "Fabrikam", 5, 81),
+        job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"),
+        job(3, "Data Engineer", "Fabrikam", 5, 81, sponsors=True),
         job(4, "Platform Engineer", "Tailspin", 9, 77),
         job(5, "Site Reliability Engineer", "Litware", 12, 70),
     ]
