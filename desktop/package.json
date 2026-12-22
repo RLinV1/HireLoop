@@ -1,0 +1,39 @@
+{
+  "name": "hireloop-desktop",
+  "productName": "HireLoop",
+  "version": "0.15.0",
+  "private": true,
+  "description": "HireLoop for Mac and Windows: the HireLoop website, swiping on auto-apply matches, and statistics.",
+  "license": "MIT",
+  "author": "HireLoop",
+  "homepage": "https://github.com/RLinV1/HireLoop/tree/main/desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RLinV1/HireLoop.git",
+    "directory": "desktop"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "electron .",
+    "test": "node --test --experimental-strip-types --no-warnings=ExperimentalWarning test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "test:e2e": "playwright test",
+    "dist": "electron-builder --publish never",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

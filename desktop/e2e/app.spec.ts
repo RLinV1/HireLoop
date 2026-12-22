@@ -1,0 +1,239 @@
+// The desktop app end to end, against the stand-in server: sign-in, the
+// Swipe screen (right, left, Undo, keys, Date Posted), Statistics, the
+// HireLoop tab's website and its guards, a relaunch and Sign out.
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+// @ts-expect-error: a plain .mjs helper with no types.
+import { APPLICANT, EMAIL, PASSWORD, startStandIn } from "./stand-in.mjs";
+
+const main = path.join(__dirname, "..", "dist", "main.js");
+
+interface StandIn {
+  apiUrl: string;
+  webUrl: string;
+  state: { stages: Map<string, string>; log: string[]; redirectConfig: boolean; tokens: Map<string, string> };
+  close(): Promise<void>;
+}
+
+let server: StandIn;
+let dataDir: string;
+
+test.beforeEach(async () => {
+  server = await startStandIn();
+  dataDir = mkdtempSync(path.join(os.tmpdir(), "hireloop-desktop-"));
+});
+
+test.afterEach(async () => {
+  await server.close();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = [main];
+  // Root in a container can't use Chromium's sandbox; CI runners aren't root.
+  if (process.getuid?.() === 0) args.unshift("--no-sandbox");
+  const app = await electron.launch({
+    args,
+    env: { ...process.env, HIRELOOP_DESKTOP_USER_DATA: dataDir } as Record<string, string>,
+  });
+  // Links that leave the app are recorded, not opened.
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as unknown as { opened: string[] }).opened = opened;
+    shell.openExternal = async (url: string) => {
+      opened.push(url);
+    };
+  });
+  const page = await app.firstWindow();
+  // The window's own errors, in the test's output when something fails.
+  page.on("pageerror", (e) => console.log(`[window error] ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log(`[window console] ${m.text()}`);
+  });
+  return { app, page };
+}
+
+const opened = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+
+async function signIn(page: Page, address = server.apiUrl, password = PASSWORD) {
+  await page.fill("#address", address);
+  await page.fill("#email", EMAIL);
+  await page.fill("#password", password);
+  await page.click("button[type=submit]");
+}
+
+const job = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+test("wrong password, then sign in and swipe", async () => {
+  const { app, page } = await launch();
+  await signIn(page, server.apiUrl, "nope");
+  await expect(page.locator("#signin-error")).toHaveText("Wrong email or password.");
+  await page.fill("#password", PASSWORD);
+  await page.click("button[type=submit]");
+
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await expect(page.locator("#card")).toContainText("$120k to $150k a year");
+  await expect(page.locator(".who")).toHaveText(EMAIL);
+
+  await page.click("#queue");
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
+  await expect(page.locator("#queued")).toContainText("1 added to your queue");
+
+  await page.click("#undo");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await expect.poll(() => server.state.stages.has(job(1))).toBe(false);
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("skipped");
+  await page.keyboard.press("u");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await expect.poll(() => server.state.stages.has(job(1))).toBe(false);
+
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
+  await page.click("#open-auto-apply");
+  await expect.poll(() => opened(app)).toContain(`${server.webUrl}/auto-apply`);
+
+  await page.click("#card .posting");
+  await expect.poll(() => opened(app)).toContain("https://jobs.example.com/brightwave");
+  await app.close();
+});
+
+test("Date Posted narrows the deck and is remembered", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click("text=Past 3 Days");
+  await expect(page.locator(".chip[aria-pressed=true]")).toHaveText("Past 3 Days");
+  for (const company of ["Acmeworks", "Brightwave", "Cobaltix"]) {
+    await expect(page.locator("#card .company")).toHaveText(company);
+    await page.click("#queue");
+  }
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with this Date Posted choice.");
+  await app.close();
+
+  const again = await launch();
+  // Where the system can't keep the session (Linux with no keyring), sign in again.
+  if (await again.page.locator("#address").isVisible()) await signIn(again.page);
+  await expect(again.page.locator(".chip[aria-pressed=true]")).toHaveText("Past 3 Days");
+  await again.app.close();
+});
+
+test("Statistics count every stage", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await page.click("#queue");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
+  await page.click("#tab-stats");
+  await expect(page.locator("#tile-applied .value")).toHaveText("3");
+  await expect(page.locator("#tile-queued .value")).toHaveText("1");
+  await expect(page.locator("#tile-response .value")).toHaveText("67%");
+  await expect(page.locator("#tile-interview .value")).toHaveText("33%");
+  await expect(page.locator("#stage-interviewing")).toHaveText("1");
+  await app.close();
+});
+
+test("the HireLoop tab shows the website and keeps to it", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await page.click("#tab-website");
+  const website = async () => {
+    const pages = app.windows();
+    for (const p of pages) if (p.url().startsWith(server.webUrl)) return p;
+    return null;
+  };
+  await expect.poll(async () => (await website())?.url()).toBe(`${server.webUrl}/`);
+  const site = (await website())!;
+  await expect(site.locator("#home")).toBeVisible();
+
+  await site.click("#same");
+  await expect(site.locator("#jobs")).toBeVisible();
+
+  // Other tabs take the view away; it comes back where it was.
+  await page.click("#tab-swipe");
+  await expect(page.locator("#card")).toBeVisible();
+  await page.click("#tab-website");
+  await expect.poll(() => site.url()).toBe(`${server.webUrl}/jobs`);
+
+  // Clicked from the page: the app stops these navigations, which Playwright would wait for.
+  await site.evaluate(() => document.getElementById("away")!.click());
+  await expect.poll(() => opened(app)).toContain("https://elsewhere.example.com/post");
+  await site.evaluate(() => document.getElementById("popup")!.click());
+  await expect.poll(() => opened(app)).toContain("https://popup.example.com/");
+  const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()));
+  expect(urls).toContain(`${server.webUrl}/jobs`);
+  expect(urls.some((u) => u.includes("example.com"))).toBe(false);
+  await app.close();
+});
+
+test("a website that doesn't open asks for its address", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card")).toBeVisible();
+  await server.close();
+  await page.click("#tab-website");
+  await expect(page.locator("#web-message")).toContainText("Couldn't open your HireLoop website");
+  await page.fill("#web-address", "http://example.com");
+  await page.click("form.web-failed button[type=submit]");
+  await expect(page.locator(".web-failed .error")).toContainText("Use https://");
+  await app.close();
+  server = await startStandIn();
+});
+
+test("a server that redirects never gets the password", async () => {
+  server.state.redirectConfig = true;
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#signin-error")).toContainText("didn't answer as a HireLoop API");
+  expect(server.state.log).not.toContain("POST /autofill/session");
+  await app.close();
+});
+
+test("plain http to a public address is refused before anything is sent", async () => {
+  const { app, page } = await launch();
+  await signIn(page, "http://hireloop.example.com");
+  await expect(page.locator("#signin-error")).toHaveText("Use https:// for a server outside your home network.");
+  await app.close();
+});
+
+test("sign out ends the session at the server and here", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card")).toBeVisible();
+  await page.click("#sign-out");
+  await expect(page.locator("#address")).toHaveValue(server.apiUrl);
+  expect(server.state.log).toContain("POST /autofill/session/logout");
+  expect(server.state.tokens.size).toBe(0);
+  await app.close();
+});
+
+test("a session the server refuses goes back to sign-in", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card")).toBeVisible();
+  server.state.tokens.clear();
+  await page.click("#tab-stats");
+  await expect(page.locator("#address")).toBeVisible();
+  await app.close();
+});
+
+test("the session survives a relaunch where the system can keep it", async () => {
+  const first = await launch();
+  await signIn(first.page);
+  await expect(first.page.locator("#card")).toBeVisible();
+  const kept = await first.page.evaluate(async () => (await window.hireloop.state()).sessionKept);
+  await first.app.close();
+
+  const second = await launch();
+  if (kept) {
+    await expect(second.page.locator("#card .company")).toHaveText("Acmeworks");
+  } else {
+    await expect(second.page.locator(".signin .note")).toContainText("sign in again each time");
+  }
+  await second.app.close();
+  void APPLICANT;
+});
