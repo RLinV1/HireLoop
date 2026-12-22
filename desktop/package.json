@@ -1,7 +1,7 @@
 {
   "name": "hireloop-desktop",
   "productName": "HireLoop",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "description": "HireLoop for Mac and Windows: the HireLoop website, swiping on auto-apply matches, and statistics.",
   "license": "MIT",
