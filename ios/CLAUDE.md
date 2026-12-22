@@ -103,7 +103,10 @@ when the screens change.
   Type, Experience and Visa as `work_style`, `job_type`, `experience`,
   `visa=sponsors`. Keep `DatePosted.swift` and `DeckFilters.swift` in step,
   and the stand-in's filtering with them.
-- Colors are the web app's (`frontend/src/shared-ui/tokens.css`): `Brand`.
+- Colors are the web app's light ones (`frontend/src/shared-ui/tokens.css`):
+  `Brand`. The app is light only (`preferredColorScheme(.light)` and
+  `UIUserInterfaceStyle`): in dark mode, system text turned white on the
+  light cards.
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the
   release version (as Android's is).
 
