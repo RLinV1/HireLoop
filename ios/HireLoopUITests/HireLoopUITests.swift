@@ -142,12 +142,12 @@ final class HireLoopUITests: XCTestCase {
         signIn()
         _ = topTitle()
         tapTab("Statistics")
-        let applied = app.descendants(matching: .any)["tile:Applied"]
+        let applied = app.descendants(matching: .any).matching(identifier: "tile:Applied").firstMatch
         XCTAssertTrue(applied.waitForExistence(timeout: 10))
         waitFor(applied, label: "3")
-        waitFor(app.descendants(matching: .any)["tile:Heard back"], label: "67%")
-        waitFor(app.descendants(matching: .any)["tile:Interview rate"], label: "33%")
-        waitFor(app.descendants(matching: .any)["stage:Interviewing"], label: "1")
+        waitFor(app.descendants(matching: .any).matching(identifier: "tile:Heard back").firstMatch, label: "67%")
+        waitFor(app.descendants(matching: .any).matching(identifier: "tile:Interview rate").firstMatch, label: "33%")
+        waitFor(app.descendants(matching: .any).matching(identifier: "stage:Interviewing").firstMatch, label: "1")
     }
 
     func testSessionSurvivesARelaunchAndSignOutEndsIt() throws {
