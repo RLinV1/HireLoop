@@ -316,3 +316,11 @@ test("Paylocity's 'Apply with resume' upload that rewrites the form is skipped; 
   assert.equal(match(force).key, null);
   assert.equal(match(resume).key, "resume");
 });
+
+test("'(required)' in a label marks a field required, as a star does (Paylocity)", () => {
+  const dom = load("paylocity-like.html");
+  const byId = Object.fromEntries(scan(dom.window.document).map((d) => [d.id, d.required]));
+  assert.equal(byId["info.firstName"], true);
+  assert.equal(byId["info.middleName"], false);
+  assert.equal(byId["info.salary"], false);
+});

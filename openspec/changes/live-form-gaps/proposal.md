@@ -6,6 +6,8 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- "(required)" in a label marks a field required, as `*` does.
+
 - Paylocity's "Apply with resume" upload, which says it will automatically
   fill out the application, is left alone like other site autofill uploads.
 - The live form runs answer a page's blocked fetches locally. Paylocity

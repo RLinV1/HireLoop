@@ -212,6 +212,8 @@
     return false;
   }
 
+  const REQUIRED_MARK = /[*✱]|\(\s*required\s*\)/i;
+
   // A star the page hides from screen readers (Workday's <abbr aria-hidden>
   // "*" in a label) still marks the field required for people.
   function starredLabel(el) {
@@ -227,7 +229,7 @@
         /* an id CSS can't escape */
       }
     }
-    return nodes.some((n) => /[*✱]/.test(n.textContent || "") || Boolean(n.querySelector("abbr[title*='required' i]")));
+    return nodes.some((n) => REQUIRED_MARK.test(n.textContent || "") || Boolean(n.querySelector("abbr[title*='required' i]")));
   }
 
   const REQUIRED_CLASS = /^(?:_|is[-_]?)?required(?:_[a-z0-9]{4,8}(?:_\d+)?)?$/i;
@@ -248,14 +250,14 @@
   }
 
   function isRequired(el, label) {
-    if (el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || ""))) return true;
+    if (el.required || el.getAttribute("aria-required") === "true" || REQUIRED_MARK.test(String(label || ""))) return true;
     if (starredLabel(el) || markedRequired(el)) return true;
     // One box of a group the form marks required as a whole ("From*" over
     // its month and year boxes).
     const group = el.closest && el.closest("[role='group'][aria-labelledby], [role='group'][aria-label]");
     if (!group) return false;
     if (group.getAttribute("aria-required") === "true") return true;
-    return /[*✱]/.test(byIds(group, "aria-labelledby") || group.getAttribute("aria-label") || "");
+    return REQUIRED_MARK.test(byIds(group, "aria-labelledby") || group.getAttribute("aria-label") || "");
   }
 
   function styleHidden(el) {
@@ -479,7 +481,7 @@
           if (!visible(el)) continue;
           answerGroups.add(el);
           const d = base(el, "buttons", precedingText(el, 4));
-          d.required = d.required || /[*✱]/.test(d.label);
+          d.required = d.required || REQUIRED_MARK.test(d.label);
           d.options = kids.map((k) => ({ label: textOf(k), value: textOf(k), el: k }));
           d.filled = kids.some((k) => k.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(k.className));
           out.push(d);
@@ -512,7 +514,7 @@
       d.id = "";
       if (new Set(g.els.map((e) => e.name)).size > 1) Object.assign(d, { name: "", automation: "" });
       d.els = g.els;
-      d.required = d.required || g.els.some((e) => e.required) || /[*✱]/.test(label);
+      d.required = d.required || g.els.some((e) => e.required) || REQUIRED_MARK.test(label);
       d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
       d.filled = g.els.some((e) => e.checked);
       result.push(d);
