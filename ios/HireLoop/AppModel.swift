@@ -36,6 +36,8 @@ final class AppModel {
     private(set) var webAddress: String?
     /// The swipe deck's Date Posted choice, as the Jobs page's.
     private(set) var postedWithin: Int?
+    /// The deck's Workplace, Job Type, Experience and Visa choices, as the Jobs page's.
+    private(set) var filters = DeckFilters()
     /// A file the website saved, for the share sheet.
     var savedFile: SavedFile?
 
@@ -47,6 +49,7 @@ final class AppModel {
     @ObservationIgnored private var clientStore: ClientSessionStore?
     /// The Date Posted choice where the deck's source, off the main actor, reads it at each refill.
     @ObservationIgnored private let postedWithinBox = LockedBox<Int?>(nil)
+    @ObservationIgnored private let filtersBox = LockedBox(DeckFilters())
 
     var savedAddress: String { settings.serverAddress ?? "" }
 
@@ -62,6 +65,7 @@ final class AppModel {
         }
         webAddress = settings.webAddress
         postedWithin = DatePosted.valid(settings.postedWithin)
+        filters = DeckFilters.decode(settings.deckFilters)
         web.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
         if let address = settings.serverAddress, sessions.load() != nil, let client = try? makeClient(address) {
             api = client
@@ -142,7 +146,11 @@ final class AppModel {
             }
             let choice = postedWithinBox
             choice.value = postedWithin
-            let deck = SwipeDeck(source: APIDeckSource(api: client, applicantId: account.id, postedWithin: { choice.value }))
+            let chosen = filtersBox
+            chosen.value = filters
+            let deck = SwipeDeck(source: APIDeckSource(
+                api: client, applicantId: account.id, postedWithin: { choice.value }, filters: { chosen.value }
+            ))
             deck.onChange = { [weak self] state in self?.deckState = state }
             self.deck = deck
             deckState = deck.state
@@ -192,6 +200,17 @@ final class AppModel {
         settings.postedWithin = valid
         postedWithin = valid
         postedWithinBox.value = valid
+        guard let deck else { return }
+        Task { await deck.restart() }
+    }
+
+    /// New Workplace, Job Type, Experience or Visa choices deal a new deck.
+    func setFilters(_ new: DeckFilters) {
+        let clean = DeckFilters.decode(new.encode())
+        guard clean != filters else { return }
+        settings.deckFilters = clean.encode()
+        filters = clean
+        filtersBox.value = clean
         guard let deck else { return }
         Task { await deck.restart() }
     }

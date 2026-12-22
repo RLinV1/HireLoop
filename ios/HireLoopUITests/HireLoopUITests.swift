@@ -135,7 +135,23 @@ final class HireLoopUITests: XCTestCase {
         XCTAssertEqual(topTitle(), "iOS Engineer")
         app.buttons["queue-button"].tap()
         XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["No more matches with this Date Posted choice."].exists)
+        XCTAssertTrue(app.staticTexts["No more matches with these filters."].exists)
+    }
+
+    func testWorkplaceFilterNarrowsTheDeck() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["filters-chip"].tap()
+        let remote = app.switches["filter:Remote"]
+        XCTAssertTrue(remote.waitForExistence(timeout: 10))
+        remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.buttons["filters-apply"].tap()
+        // Only the remote posting is dealt.
+        expectation(for: NSPredicate(format: "label == %@", "iOS Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"))
+        app.buttons["skip-button"].tap()
+        XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
     }
 
     func testStatisticsTab() throws {

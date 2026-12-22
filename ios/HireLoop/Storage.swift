@@ -68,6 +68,12 @@ struct Settings {
         nonmutating set { defaults.set(newValue, forKey: "postedWithin") }
     }
 
+    /// The deck's other filters, as `DeckFilters.encode()`.
+    var deckFilters: String? {
+        get { defaults.string(forKey: "deckFilters") }
+        nonmutating set { defaults.set(newValue, forKey: "deckFilters") }
+    }
+
     /// False on the first launch after an install. The Keychain outlives a
     /// delete of the app, so a session left from an earlier install is
     /// dropped then.
@@ -77,6 +83,6 @@ struct Settings {
     }
 
     func clearAll() {
-        for key in ["serverAddress", "webAddress", "postedWithin", "installed"] { defaults.removeObject(forKey: key) }
+        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "installed"] { defaults.removeObject(forKey: key) }
     }
 }

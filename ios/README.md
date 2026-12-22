@@ -11,8 +11,9 @@ and statistics. The Chrome extension still does the applying.
   first. Swipe right (or press the check) to add the job to your auto-apply
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
   **Undo** takes back the last swipe. The **Date Posted** chips (Past 24
-  Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow the deck the way the
-  Jobs page's filter does.
+  Hours, Past 3 Days, Past Week, Past 2 Weeks) and **Filters** (Workplace,
+  Job Type, Experience, Sponsors Visas) narrow the deck the way the Jobs
+  page's filters do.
 - **Statistics**: how many jobs you applied to (and in the last 7 days),
   what is in the queue, how many heard back, your interview rate, a chart of
   applications per week and where every application stands.

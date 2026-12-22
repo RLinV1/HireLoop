@@ -78,9 +78,13 @@ public actor HireLoopAPI {
     /// first (only jobs auto apply fills). The server keeps to the Jobs
     /// page's two-week window; `postedWithin` (days, one of
     /// `DatePosted.options`) narrows it as the Jobs page's Date Posted does.
-    public func matches(applicantId: String, size: Int = 20, postedWithin: Int? = nil) async throws -> [JobCard] {
+    /// `filters` narrows it as the Jobs page's Workplace, Job Type, Experience and Visa do.
+    public func matches(
+        applicantId: String, size: Int = 20, postedWithin: Int? = nil, filters: DeckFilters = DeckFilters()
+    ) async throws -> [JobCard] {
         var query = [URLQueryItem(name: "size", value: String(size))]
         if let postedWithin { query.append(URLQueryItem(name: "posted_within", value: String(postedWithin))) }
+        query += filters.queryItems
         return try decode(try await send(request("GET", "/applicants", applicantId, "auto-apply", "matches", query: query)))
     }
 
