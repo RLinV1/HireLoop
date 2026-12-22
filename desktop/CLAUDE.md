@@ -67,6 +67,17 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   that redirects, Sign out, a refused session and a relaunch. Links leaving
   the app are recorded by replacing `shell.openExternal` in the test, never
   opened.
+- Against a real stack (`e2e/stack.spec.ts`,
+  `.github/workflows/desktop-stack.yml`): the Compose stack as the Android
+  emulator tests start it, seeded by `android/e2e/seed.py` (read, never
+  changed here). The tests read the same account straight from the API and
+  check the app against it: the deck is the API's matches, a swipe right
+  queues and Undo takes it back, a swipe left skips and Undo restores, Past
+  3 Days, Statistics, and the HireLoop tab opening the stack's website. With
+  `HIRELOOP_E2E_API` set, `npx playwright test` runs only these; without it,
+  only the stand-in's. To run them yourself: start and seed the stack as the
+  workflow does, then
+  `HIRELOOP_E2E_API=http://127.0.0.1:8000 HIRELOOP_E2E_WEB=http://localhost:3000 HIRELOOP_E2E_EMAIL=... HIRELOOP_E2E_PASSWORD=... npx playwright test`.
 - `HIRELOOP_DESKTOP_USER_DATA` points the app at its own data folder; the
   tests use a fresh one each time. `HIRELOOP_DESKTOP_SMOKE=1` makes the app
   quit as soon as its window has loaded, printing "HireLoop desktop ready";
