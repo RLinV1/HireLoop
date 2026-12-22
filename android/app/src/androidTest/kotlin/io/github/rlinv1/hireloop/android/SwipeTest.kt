@@ -115,7 +115,7 @@ class SwipeTest {
             compose.waitFor("the Past 3 Days deck") { compose.exists(topCardIs(recent.first())) }
 
             val seen = mutableListOf<String>()
-            while (!compose.exists(hasText("You've seen every match for now."))) {
+            while (!compose.exists(hasText("No more matches with these filters."))) {
                 val top = recent.firstOrNull { compose.exists(topCardIs(it)) }
                     ?: throw AssertionError("The top card is none of $recent (seen so far: $seen)")
                 seen += top
