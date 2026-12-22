@@ -123,19 +123,13 @@ class SwipeTest {
                 compose.onNode(hasContentDescription("Skip this job")).performClick()
                 waitForStage(top, Stages.SKIPPED)
                 compose.waitFor("$top to leave, or the end of the deck") {
-                    !compose.exists(topCardIs(top)) || compose.exists(hasText("You've seen every match for now."))
+                    !compose.exists(topCardIs(top)) || compose.exists(hasText("No more matches with these filters."))
                 }
                 assertTrue("Dealt more cards than Past 3 Days has: $seen", seen.size <= recent.size)
             }
             assertEquals("Every Past 3 Days posting, best first", recent, seen)
         }
     }
-}
-
-/** The companies android/e2e/seed.py posts. Keep both in step. */
-object Seed {
-    val FRESH = listOf("Acmeworks", "Brightwave", "Cobaltix", "Driftline", "Emberly", "Fernbrook")
-    val OLDER = listOf("Glacierio", "Harborlight")
 
     @Test
     fun filtersNarrowTheDeckAndAreKept() {
@@ -166,4 +160,10 @@ object Seed {
             server.matchCompanies(filters = DeckFilters(workStyles = setOf("onsite"), jobTypes = setOf("full_time"))),
         )
     }
+}
+
+/** The companies android/e2e/seed.py posts. Keep both in step. */
+object Seed {
+    val FRESH = listOf("Acmeworks", "Brightwave", "Cobaltix", "Driftline", "Emberly", "Fernbrook")
+    val OLDER = listOf("Glacierio", "Harborlight")
 }
