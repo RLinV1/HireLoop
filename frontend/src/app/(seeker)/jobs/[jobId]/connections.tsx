@@ -17,6 +17,8 @@ import {
   type FoundPerson,
 } from "@/lib/connections";
 
+import { PeopleYouKnow } from "./people-you-know";
+
 /**
  * Possible Connections (docs/connections.md), shown once the user has applied:
  * on the job's Company tab and on the application's own page. It lists the
@@ -56,6 +58,12 @@ export function ConnectionsSection({
         People you could reach out to about this job. Searches open in your own browser; HireLoop
         never messages anyone.
       </p>
+      <PeopleYouKnow
+        company={connections.company}
+        people={connections.known}
+        total={connections.known_total}
+        heading={heading === "h2" ? "h3" : "h4"}
+      />
       {connections.contacts.length > 0 && (
         <ul className="mt-3 flex flex-col gap-3" aria-label="Named in the posting">
           {connections.contacts.map((contact) => {

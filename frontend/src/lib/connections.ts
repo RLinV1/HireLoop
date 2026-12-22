@@ -5,6 +5,8 @@
  * run it under Node.
  */
 
+import type { KnownPerson } from "./known-people";
+
 export type ConnectionKind = "recruiter" | "hiring_team" | "peers" | "alumni" | "company";
 
 export type PostingContact = { role: string; name: string | null; email: string | null };
@@ -20,6 +22,8 @@ export type Connections = {
   job_posting_id: string | null;
   /** A live web search model is set, so "Search the web" is offered. */
   web_search?: boolean;
+  known?: KnownPerson[];
+  known_total?: number;
 };
 
 /** Someone a live web search found (`POST /connections/search`), with the
