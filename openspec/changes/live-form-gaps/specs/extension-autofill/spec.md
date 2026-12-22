@@ -32,3 +32,12 @@ the question's start and end when it must shorten it.
 #### Scenario: A long written question
 - **WHEN** the question beside a textarea is one block longer than 400 characters
 - **THEN** Needs you and the written question list show it from its first word
+
+### Requirement: A statement to certify is a consent
+The extension SHALL give a statement that starts "I ..." or "By ..." and
+asks the applicant to certify, agree or consent the consent reason, even when
+it also names another person.
+
+#### Scenario: Reporting harassment to a supervisor
+- **WHEN** a list is labelled "I hereby certify that, if employed, I will report to my supervisor..."
+- **THEN** it is left blank with the consent reason, not "About someone else"

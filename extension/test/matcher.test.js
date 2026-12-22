@@ -324,3 +324,9 @@ test("'(required)' in a label marks a field required, as a star does (Paylocity)
   assert.equal(byId["info.middleName"], false);
   assert.equal(byId["info.salary"], false);
 });
+
+test("a statement to certify is a consent even when it names a supervisor (Lever, AnaVation)", () => {
+  const d = (label, kind) => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("I hereby certify that, if employed, I will report to my supervisor, a representative of Human Resources or an officer if I am ever harassed", "select")).key, "consent");
+  assert.equal(match(d("Supervisor's name", "text")).via, "other-person");
+});

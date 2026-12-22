@@ -375,16 +375,17 @@
       return { key: null, via: "date-part" };
     }
 
+    if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
+    if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receive|be contacted)\b/.test(h.primary))) {
+      return { key: "consent", via: "rule" };
+    }
+
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request
       // (and reviewed); a short field about them is never filled.
       return isQuestion(d, h) && (d.kind === "textarea" || d.kind === "editable") ? { key: "question", via: "shape" } : { key: null, via: "other-person" };
     }
 
-    if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
-    if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receive|be contacted)\b/.test(h.primary))) {
-      return { key: "consent", via: "rule" };
-    }
     if (FOLLOW_UP.test(h.primary)) return isQuestion(d, h) ? { key: "question", via: "follow-up" } : { key: null, via: "follow-up" };
 
     // The name and date at the foot of a disability self-identification form

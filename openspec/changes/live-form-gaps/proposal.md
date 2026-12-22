@@ -6,6 +6,9 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- A statement to certify that names a supervisor is called a consent, not
+  "About someone else".
+
 - A long question beside a field keeps its start instead of its last 400
   characters.
 

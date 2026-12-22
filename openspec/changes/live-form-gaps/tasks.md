@@ -3,3 +3,4 @@
 - [x] 1.1 Paylocity: find why the fill never reported, skip its autofill upload, fixture and test
 - [x] 1.2 "(required)" counts as required
 - [x] 1.3 A long question keeps its start
+- [x] 1.4 A certification is a consent even when it names a supervisor
