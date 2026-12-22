@@ -424,6 +424,13 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
   columns hold the same kind of data for the extension's fills; `version` goes
   up on every write, in the same statement. Only the owner reads them.
 
+## Imported connections (`linkedin_connections.py`)
+
+`linkedin_connections` holds other people's details from the applicant's own
+LinkedIn export. No email column, ever. Every query filters on the applicant;
+an upload replaces the whole import. Rules: `../../../docs/connections.md`,
+"People you know".
+
 ## Extension and connector tables
 
 - **`written_answers`** is a row per question, keyed by the application

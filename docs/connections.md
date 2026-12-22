@@ -9,8 +9,9 @@ stays short and the extension keeps nothing about people.
 
 ## Where the people come from
 
-HireLoop itself reads no site to find people. It has three sources, and a
-fourth that is off until a web search model is set:
+HireLoop itself reads no site to find people. It has three sources, a fourth
+that is off until a web search model is set, and the applicant's own imported
+connections ("People you know", below):
 
 1. **The posting's own contacts.** `services/connections.contacts_in_posting`
    reads the description for names after a label ("Recruiter: Jane Doe",
@@ -66,7 +67,8 @@ fourth that is off until a web search model is set:
   Company tab and the application page show nothing for a job still saved or
   in progress. `POST /autofill/connections` was removed with the extension's
   section; a job's id is the only way in.
-- Nothing about the people found is written to the database or the logs.
+- Nothing about the people found is written to the database or the logs; the
+  applicant's own imported file is the exception ("People you know").
 - The search chain never falls back to the default chain or the stack's
   Ollama (`ScoutSettings.search_chain`): a model that can't search would
   make people up.
@@ -86,8 +88,34 @@ or Perplexity: `{"base_url": "https://api.perplexity.ai", "model": "sonar", "api
 Any OpenAI-compatible model that searches by itself works. The provider
 bills its own searches.
 
+## People you know
+
+The applicant may upload `Connections.csv`, the file LinkedIn gives each member
+(Settings, Data Privacy, Get a Copy of Your Data, Connections), in Settings >
+Integrations. It is the one list of people HireLoop stores.
+
+| Route | Use |
+| --- | --- |
+| `GET /connections/mine[?company=]` | Count and import date; with `company`, the people there (10, and `total`). |
+| `PUT /connections/mine` | Upload. Replaces the import in one transaction. |
+| `DELETE /connections/mine` | Remove all. |
+
+- `services/linkedin_import.py` reads it: 5 MB and 30,000 rows at most, the
+  header found by its column names after the "Notes:" lines. A refused file, or
+  one with no connections, keeps the old import. A profile address is kept only
+  as `https://www.linkedin.com/...`.
+- The email column is never read into a row, so it is never stored.
+- A company matches by `briefs.company_key`, the fold behind `company_briefs`.
+  A near name ("Acme Labs" for "Acme") is not a match. Another surface gets
+  them from `queries/linkedin_connections.people_at`.
+- These are other people's details: never log them, never send them to a model,
+  analytics or any server, and never read them for another account. They are not
+  in `note_prompt` or `search_prompt`, and there is no drafted note for them.
+  `linkedin_connections` cascades with the account. Kept until the applicant
+  replaces or removes them.
+- `GET /jobs/{id}/connections` adds them as `known` for a signed-in applicant;
+  the page lists them first.
+
 ## Open
 
-- The user's own contacts (a LinkedIn connections export, or Gmail contacts)
-  could rank the searches or name people directly. Not built: it needs an
-  import, a table and a retention rule.
+- Gmail contacts could name people too. Not built.

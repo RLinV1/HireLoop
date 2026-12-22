@@ -1,0 +1,37 @@
+## ADDED Requirements
+
+### Requirement: An applicant imports their own LinkedIn connections file
+A signed-in applicant SHALL be able to upload the Connections.csv LinkedIn gives
+them, replace it, and remove it. The file SHALL be at most 5 MB and 30,000
+connections. HireLoop SHALL store each person's name, www.linkedin.com profile
+address, company, position and connection date, and SHALL NOT store their email
+address. HireLoop SHALL NOT open or read LinkedIn, log these details or send
+them to a model or another server. Another account SHALL NOT read them, and
+deleting the account SHALL delete them.
+
+#### Scenario: A file that is not the export
+- **WHEN** the applicant uploads another file over an earlier import
+- **THEN** it is refused with a message naming Connections.csv and the earlier import stays
+
+#### Scenario: Removing the import
+- **WHEN** the applicant presses Remove All and confirms
+- **THEN** every imported connection is deleted
+
+#### Scenario: Another applicant
+- **WHEN** a second applicant asks for connections at the same company
+- **THEN** none of the first applicant's are listed
+
+### Requirement: Possible Connections names the people the applicant knows first
+Where a job's Possible Connections shows, the web app SHALL first list the
+imported people whose company matches the job's company by the folded company
+name (case, punctuation and endings like "Inc." ignored), at most 10 with a
+count of the rest, each name linking to their profile. A near name SHALL NOT
+match.
+
+#### Scenario: The same company written two ways
+- **WHEN** the job's company is "Acme" and an imported person works at "Acme, Inc."
+- **THEN** that person is listed under People You Know at Acme
+
+#### Scenario: A near name
+- **WHEN** the job's company is "Acme" and an imported person works at "Acme Labs"
+- **THEN** that person is not listed

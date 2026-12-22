@@ -197,6 +197,7 @@ def http(monkeypatch):
     monkeypatch.setattr(route.postings, "listed", AsyncMock(return_value=JOB))
     monkeypatch.setattr(route.postings, "reachable", AsyncMock(return_value=JOB))
     monkeypatch.setattr(route, "schools_of", AsyncMock(return_value=["Stony Brook University"]))
+    monkeypatch.setattr(route, "people_at", AsyncMock(return_value=([], 0)))
     app.dependency_overrides[get_session] = lambda: None
     try:
         with TestClient(app) as client:
