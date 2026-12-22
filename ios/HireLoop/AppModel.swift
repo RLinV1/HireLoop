@@ -63,7 +63,7 @@ final class AppModel {
         webAddress = settings.webAddress
         postedWithin = DatePosted.valid(settings.postedWithin)
         web.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
-        if let address = settings.serverAddress, sessions.load() != nil, let client = try? client(address) {
+        if let address = settings.serverAddress, sessions.load() != nil, let client = try? makeClient(address) {
             api = client
             Task { await openAccount() }
         } else {
@@ -88,7 +88,7 @@ final class AppModel {
         Task {
             defer { signInBusy = false }
             do {
-                let client = try client(parsed)
+                let client = try makeClient(parsed)
                 try await client.signIn(email: email, password: password)
                 if settings.serverAddress != parsed {
                     settings.webAddress = nil
@@ -104,7 +104,7 @@ final class AppModel {
     }
 
     /// A new client for `address`, retiring the last one.
-    private func client(_ address: String) throws -> HireLoopAPI {
+    private func makeClient(_ address: String) throws -> HireLoopAPI {
         clientStore?.retire()
         let store = ClientSessionStore(sessions)
         clientStore = store
@@ -124,7 +124,7 @@ final class AppModel {
 
     /// Opens the account again after the server couldn't be reached, with the saved session.
     func retry() {
-        guard case .offline = screen, let address = settings.serverAddress, let client = try? client(address) else { return }
+        guard case .offline = screen, let address = settings.serverAddress, let client = try? makeClient(address) else { return }
         api = client
         screen = .starting
         Task { await openAccount() }

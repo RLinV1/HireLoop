@@ -99,7 +99,7 @@ struct DatePostedChips: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(DatePosted.options, id: \.days) { option in
+                ForEach(DatePosted.options) { option in
                     let on = selected == option.days
                     Button(option.label) { pick(on ? nil : option.days) }
                         .font(.subheadline.weight(on ? .semibold : .regular))

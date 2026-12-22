@@ -174,15 +174,16 @@ public actor HireLoopAPI {
             used = t
             req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
         }
-        let status: Int
-        let body: Data
+        let answer: (status: Int, body: Data)
         do {
-            (status, body) = try await transport.send(req)
+            answer = try await transport.send(req)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             throw Unreachable()
         }
+        let status = answer.status
+        let body = answer.body
         if status == 401 && auth && retry, let used {
             _ = try await refresh(stale: used)
             return try await send(original, auth: true, retry: false)
