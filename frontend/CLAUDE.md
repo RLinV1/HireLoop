@@ -314,8 +314,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   save sent the old fields back over the edit.
 - **A saved, in progress or applied job is off the Jobs page.** The tracker
   holds it.
-  Possible Connections are drawn only once the user has applied (Company tab
-  and application page).
+  Possible Connections are drawn before applying too: the job page's Overview,
+  the application page and the company page, never in the Company tab.
+- **A job list narrowed to one company keeps `?company=`** through Load More
+  (`companyQuery`, `lib/companies.ts`): `loadMoreJobs` rebuilds the query from
+  the filters and drops any key it doesn't know.
 - **My Profile's cache lives in the seeker layout** (`profile-cache.tsx`),
   never in a module variable. A module variable would show one account's
   profile to the next person in that browser tab after sign-out.

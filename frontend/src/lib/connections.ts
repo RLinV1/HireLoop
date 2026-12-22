@@ -7,7 +7,14 @@
 
 export type ConnectionKind = "recruiter" | "hiring_team" | "peers" | "alumni" | "company";
 
-export type PostingContact = { role: string; name: string | null; email: string | null };
+export type PostingContact = {
+  role: string;
+  name: string | null;
+  email: string | null;
+  /** On a company's list: the posting that names them. */
+  job_id?: string | null;
+  job_title?: string | null;
+};
 
 export type SearchLink = { kind: ConnectionKind; label: string; why: string; url: string };
 
@@ -31,6 +38,13 @@ export type FoundPerson = {
   why: string;
   source_url: string;
 };
+
+export function hasConnections(connections: Connections | null): boolean {
+  return connections != null && connections.contacts.length + connections.searches.length > 0;
+}
+
+/** Whom a note or a web search is about: a job posting, or a company alone. */
+export type ConnectionsTarget = { jobId: string } | { company: string };
 
 /** The only hosts a search link may open. The API builds every link; this
  *  check keeps a changed or bad answer from drawing a link to anywhere else. */

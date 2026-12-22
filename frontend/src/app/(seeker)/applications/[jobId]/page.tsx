@@ -147,8 +147,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
     if (!row) return null;
     return {
       // A stage after applied (KAN-413) is applied to the job page's
-      // buttons; saved and in progress are not, so the page offers no
-      // connections for them.
+      // buttons; saved and in progress are not.
       stage: hasApplied(row.storedStage) ? "applied" : row.storedStage,
       appliedAt: row.appliedOn,
     };
@@ -160,7 +159,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
     // No emails are read while the Inbox is archived (KAN-428).
     INBOX_LIVE ? getEmailsOnce() : { emails: null },
     getSentAnswers(jobId),
-    known.then((row) => (row?.stage === "applied" ? getConnections(jobId) : null)),
+    getConnections(jobId),
   ]);
   const { job } = view;
 
