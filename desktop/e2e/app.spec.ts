@@ -136,6 +136,18 @@ test("Statistics count every stage", async () => {
   await expect(page.locator("#tile-response .value")).toHaveText("67%");
   await expect(page.locator("#tile-interview .value")).toHaveText("33%");
   await expect(page.locator("#stage-interviewing")).toHaveText("1");
+  await expect(page.locator("#tile-needs-you .value")).toHaveText("1");
+  await app.close();
+});
+
+test("the Dock badge shows the jobs that need the applicant (Mac)", async () => {
+  test.skip(process.platform !== "darwin", "Only the Mac has a Dock badge");
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card")).toBeVisible();
+  await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(1);
+  await page.click("#sign-out");
+  await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(0);
   await app.close();
 });
 

@@ -23,6 +23,15 @@ filled by the HireLoop extension in Chrome (Auto Apply in the web app, or the
 side panel), and you review and submit each one there. **Open Auto Apply in
 your browser** under the deck takes you there.
 
+The HireLoop icon in the menu bar (Mac) or the notification area (Windows)
+shows how many jobs are in your queue and how many need you, and opens the
+app on any screen. When a job needs you (Auto Apply stopped at a question
+only you can answer), HireLoop sends a notification, and on a Mac the Dock
+icon shows the count. Turn notifications off with **Notify Me When Jobs Need
+Me** in the icon's menu. The app looks every ten minutes, and whenever you
+bring its window forward. On a Mac, closing the window leaves HireLoop in
+the menu bar; quit it from the icon's menu or with Cmd+Q.
+
 The keyboard: Cmd+1, Cmd+2 and Cmd+3 (Ctrl on Windows) switch between
 HireLoop, Swipe and Statistics, and Cmd+R reloads the website.
 

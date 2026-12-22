@@ -21,9 +21,11 @@ export interface Settings {
   webAddress: string | null;
   datePosted: number | null;
   bounds: Bounds | null;
+  /** Notifications when jobs need the applicant; on unless turned off. */
+  notify: boolean;
 }
 
-const EMPTY: Settings = { apiAddress: null, webAddress: null, datePosted: null, bounds: null };
+const EMPTY: Settings = { apiAddress: null, webAddress: null, datePosted: null, bounds: null, notify: true };
 
 export class SettingsFile {
   private readonly file: string;
@@ -72,6 +74,7 @@ function clean(raw: unknown): Settings {
     webAddress: address(v.webAddress, parseWebAddress),
     datePosted: validDatePosted(v.datePosted),
     bounds: bounds && bounds.width >= 400 && bounds.height >= 300 ? bounds : null,
+    notify: v.notify !== false,
   };
 }
 

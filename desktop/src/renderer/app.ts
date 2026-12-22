@@ -60,6 +60,8 @@ bridge.onWebStatus((s) => {
   if (tab === "website") renderPage();
 });
 bridge.onGoTo((t) => {
+  // Before the first state arrives, render() opens this tab.
+  tab = t;
   if (state?.signedIn) select(t);
 });
 

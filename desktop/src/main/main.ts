@@ -13,6 +13,7 @@ import { Channels, type AppState, type Result, type Tab, type WebStatus } from "
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
 import { EncryptedSessionFile } from "./session-store.ts";
 import { SettingsFile } from "./settings.ts";
+import { StatusIcon } from "./tray.ts";
 import { Website } from "./website.ts";
 
 // Tests and the packaged-build check run with their own data folder.
@@ -29,6 +30,7 @@ let settings: SettingsFile;
 let store: EncryptedSessionFile;
 let website: Website;
 let api: HireLoopApi | null = null;
+let statusIcon: StatusIcon;
 
 if (!smoke && !app.requestSingleInstanceLock()) {
   app.quit();
@@ -89,7 +91,47 @@ async function start() {
 
   registerIpc();
   buildMenu();
+  // Windows shows notifications only for an app with this id (the installer's shortcut carries it).
+  if (process.platform === "win32") app.setAppUserModelId("io.github.rlinv1.hireloop");
+  statusIcon = new StatusIcon({
+    applications: async () => {
+      if (!api || !store.get()) return null;
+      try {
+        return await api.applications(await applicantId());
+      } catch {
+        return null;
+      }
+    },
+    open: openApp,
+    // With no website known yet, the HireLoop tab is where to find it.
+    openAutoApply: () => void openAutoApply().catch(() => openApp("website")),
+    notify: () => settings.get().notify,
+    setNotify: (on) => settings.update({ notify: on }),
+  });
   createWindow();
+  if (!smoke) {
+    statusIcon.start();
+    if (!api?.signedIn) statusIcon.stop();
+  }
+}
+
+/** Brings the window forward (making it again on a Mac where it was closed), on a tab if given. */
+function openApp(tab?: Tab) {
+  if (!win) createWindow();
+  const w = win!;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+  if (!tab) return;
+  if (w.webContents.isLoading()) w.webContents.once("did-finish-load", () => goTo(tab));
+  else goTo(tab);
+}
+
+/** Opens the web app's Auto Apply page in the default browser, where the extension fills the queue. */
+async function openAutoApply() {
+  const web = webAddress();
+  if (!web) throw new ApiError(0, "Open the HireLoop tab first, so the app knows your website's address.");
+  await shell.openExternal(`${web}/auto-apply`);
 }
 
 let apiFetch: Fetch;
@@ -100,6 +142,7 @@ function makeApi(address: string, fetch: Fetch): HireLoopApi {
     sessions: store.tokens(parseServerAddress(address)),
     onSignedOut: () => {
       void website.clear();
+      statusIcon?.stop();
       win?.webContents.send(Channels.signedOut);
     },
   });
@@ -133,6 +176,9 @@ function createWindow() {
   website = new Website(win, (s: WebStatus) => win?.webContents.send(Channels.webStatus, s));
   website.setAddress(webAddress());
   win.once("ready-to-show", () => win?.show());
+  win.on("focus", () => {
+    if (api?.signedIn && !smoke) void statusIcon.check();
+  });
   win.on("close", () => {
     if (win && !win.isMinimized() && !win.isFullScreen()) settings.update({ bounds: win.getBounds() });
   });
@@ -294,6 +340,7 @@ function registerIpc() {
       settings.update({ apiAddress: parsed });
       guessedWeb = guessWebAddress(config?.web_url, parsed);
       website.setAddress(webAddress());
+      statusIcon.start();
       return appState();
     }),
   );
@@ -302,6 +349,7 @@ function registerIpc() {
     await api?.signOut();
     store.set(null);
     api = null;
+    statusIcon.stop();
     await website.clear();
     return appState();
   });
@@ -363,9 +411,7 @@ function registerIpc() {
 
   handle(Channels.openAutoApply, () =>
     attempt(async () => {
-      const web = webAddress();
-      if (!web) throw new ApiError(0, "Open the HireLoop tab first, so the app knows your website's address.");
-      await shell.openExternal(`${web}/auto-apply`);
+      await openAutoApply();
       return null;
     }),
   );
