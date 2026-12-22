@@ -156,6 +156,10 @@ Also pick how sign-up email is sent. Mailpit is not reachable from the
 internet, so new accounts cannot open their confirmation link there. Set up
 real SMTP as `selfhost/README.md` ("Email") describes.
 
+Set `AUTH_AUTOCONFIRM=false` in that `.env`. The example file has it `true`, for
+a private machine: left on a public site, anyone can make an account under
+someone else's email address.
+
 The host's Compose file sets `HIRELOOP_HOSTED=true` for the API and the jobs
 service (`host/docker-compose.aws.yml`), because this is how the live
 site runs. That turns Local AI off: each user's answers come from their own
