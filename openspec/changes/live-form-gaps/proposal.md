@@ -6,6 +6,8 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- Job alert boxes are not filled or counted.
+
 - A statement to certify that names a supervisor is called a consent, not
   "About someone else".
 

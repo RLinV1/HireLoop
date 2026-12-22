@@ -41,3 +41,11 @@ it also names another person.
 #### Scenario: Reporting harassment to a supervisor
 - **WHEN** a list is labelled "I hereby certify that, if employed, I will report to my supervisor..."
 - **THEN** it is left blank with the consent reason, not "About someone else"
+
+### Requirement: A job alert box is not part of the application
+The extension SHALL NOT fill or count the fields of a small box that asks to
+send job alerts.
+
+#### Scenario: SuccessFactors posting page
+- **WHEN** a posting page has a "Select how often (in days) to receive an alert" box beside "Email jobs to me"
+- **THEN** it is not filled, not counted and not listed

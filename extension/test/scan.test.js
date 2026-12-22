@@ -63,3 +63,12 @@ test("a long question keeps its start, and text above it goes first (Lever, AnaV
   assert.ok(c.endsWith("I certify it."));
   assert.ok(c.length <= 1500);
 });
+
+test("a job alert box is not part of an application (SuccessFactors, 2026-12-22)", () => {
+  const doc = page(`
+    <div class="savesearch"><span><label for="f">Select how often (in days) to receive an alert:</label><input id="f" type="number" required></span>
+      <div><a href="#">Email jobs to me</a></div></div>
+    <form><h2>Get job alerts</h2><input id="e" type="email" aria-label="Email address"><button>Subscribe</button></form>
+    <form><input id="a" type="email" aria-label="Email"><label><input id="c" type="checkbox">Sign up for job alerts</label></form>`);
+  assert.deepEqual(scan(doc).map((d) => d.id), ["a", "c"]);
+});

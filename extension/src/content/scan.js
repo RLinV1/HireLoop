@@ -411,6 +411,19 @@
 
   const BUTTON_ANSWERS = /^(yes|no|y|n|true|false|i do|i don t|i am|i am not|decline|prefer not to say)$/;
 
+  const JOB_ALERT = /\breceive (an? )?alerts?\b|\bemail jobs to me\b|\b(create|get|sign up for|subscribe to)( a| an)?( new)?( job)? alerts?/i;
+  const APPLICATION_CONTROLS = "input[type=file], input[type=password], input[type=checkbox], textarea";
+
+  function jobAlert(el) {
+    for (let n = el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 5; n = n.parentElement, i++) {
+      if (n.querySelector(APPLICATION_CONTROLS) || n.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]), select").length > 3) return false;
+      const said = (n.textContent || "").replace(/\s+/g, " ").trim();
+      if (said.length > 300) return false;
+      if (JOB_ALERT.test(said)) return true;
+    }
+    return false;
+  }
+
   /**
    * The form fields on the page (or under `root`), each a descriptor with
    * its element. Radios and multi-checkboxes sharing a name are one group.
@@ -425,6 +438,7 @@
     for (const el of elements) {
       if (insidePanel(el)) continue;
       const tag = el.tagName;
+      if ((tag === "SELECT" || (tag === "INPUT" && !/^(checkbox|radio|file|password|hidden)$/i.test(el.type))) && jobAlert(el)) continue;
       if (tag === "INPUT") {
         const type = (el.type || "text").toLowerCase();
         if (SKIP_INPUT_TYPES.has(type)) continue;
