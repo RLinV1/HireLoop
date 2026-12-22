@@ -42,3 +42,7 @@ Branch `feat/desktop-tray-notifications`. A menu bar (Mac) or notification area 
 
 Branch `feat/desktop-deck-filters`. A Filters button beside Date Posted opens Workplace, Job Type, Experience and Sponsors Visas, the Jobs page's own options, sent to the matches route as the Jobs page sends them. The choice is kept in `settings.json`; anything there that isn't an option is dropped when read.
 
+## Follow-up: a window left on an unplugged monitor
+
+Branch `fix/desktop-window-on-screen`. The window reopens where it was last only when its title bar is still on a screen (`src/core/window-bounds.ts`); otherwise the system places it, so a window last seen on a monitor that's gone never opens out of reach.
+

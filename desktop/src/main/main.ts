@@ -4,12 +4,13 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell, type IpcMainInvokeEvent } from "electron";
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
 import { cleanFilters } from "../core/deck-filters.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
 import { guessWebAddress, isWebAddress, parseWebAddress } from "../core/web-address.ts";
+import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type Result, type Tab, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
 import { EncryptedSessionFile } from "./session-store.ts";
@@ -151,11 +152,20 @@ function makeApi(address: string, fetch: Fetch): HireLoopApi {
 
 function createWindow() {
   const bounds = settings.get().bounds;
+  // Where it was last, unless that is off every screen now (a monitor unplugged since).
+  const place =
+    bounds &&
+    reachable(
+      bounds,
+      screen.getAllDisplays().map((d) => d.workArea),
+    )
+      ? bounds
+      : null;
   win = new BrowserWindow({
     width: bounds?.width ?? 1200,
     height: bounds?.height ?? 820,
-    x: bounds?.x,
-    y: bounds?.y,
+    x: place?.x,
+    y: place?.y,
     minWidth: 760,
     minHeight: 560,
     title: "HireLoop",
