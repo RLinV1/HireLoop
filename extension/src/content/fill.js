@@ -489,6 +489,7 @@
   const BLANK_REASONS = {
     "other-person": "About someone else: fill it in yourself",
     repeat: "Another job or school: fill it in yourself",
+    preference: "Not in your saved data",
   };
 
   async function fillOne(d, m, facts, ctx) {

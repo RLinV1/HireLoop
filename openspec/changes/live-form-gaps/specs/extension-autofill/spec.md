@@ -49,3 +49,11 @@ send job alerts.
 #### Scenario: SuccessFactors posting page
 - **WHEN** a posting page has a "Select how often (in days) to receive an alert" box beside "Email jobs to me"
 - **THEN** it is not filled, not counted and not listed
+
+### Requirement: A location preference is not the applicant's address
+The extension SHALL leave a location or city preference, and an "any other
+location" list, to the applicant.
+
+#### Scenario: Greenhouse Location Preference
+- **WHEN** a required list is labelled "Location Preference"
+- **THEN** it is left blank with the reason "Not in your saved data"

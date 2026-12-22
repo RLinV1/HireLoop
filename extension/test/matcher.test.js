@@ -330,3 +330,11 @@ test("a statement to certify is a consent even when it names a supervisor (Lever
   assert.equal(match(d("I hereby certify that, if employed, I will report to my supervisor, a representative of Human Resources or an officer if I am ever harassed", "select")).key, "consent");
   assert.equal(match(d("Supervisor's name", "text")).via, "other-person");
 });
+
+test("a list of places the applicant would work is not their address (BGE, Greenhouse)", () => {
+  const d = (label, extra = {}) => ({ kind: "combobox", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "", ...extra });
+  for (const label of ["Location Preference*", "Any other Location?", "Preferred office location", "City preference"]) {
+    assert.deepEqual(match(d(label, { id: "location" })), { key: null, via: "preference" }, label);
+  }
+  assert.equal(match(d("Location (City)*")).key, "location");
+});

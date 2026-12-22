@@ -25,6 +25,7 @@
     "current_company", "current_title", "job_start_year", "job_start_month", "school", "degree", "field_of_study", "gpa",
     "graduation", "graduation_year", "graduation_month", "school_start_year", "school_start_month",
   ]);
+  const PLACE_WISH = /\b(location|city|office) preferences?\b|\bpreferred( work| office| job)? (location|city)s?\b|\bany other (location|city)\b/;
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|coupon|promo)\b/;
   const SEARCH = /\bsearch\b/;
@@ -347,6 +348,8 @@
       }
       return { key: null, via: "none" };
     }
+
+    if (PLACE_WISH.test(h.primary)) return { key: null, via: "preference" };
 
     // One box of a date split in parts ("Month", "Year"): which date it is
     // lives in a heading this field doesn't carry, and an id such as

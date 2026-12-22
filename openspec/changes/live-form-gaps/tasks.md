@@ -5,3 +5,4 @@
 - [x] 1.3 A long question keeps its start
 - [x] 1.4 A certification is a consent even when it names a supervisor
 - [x] 1.5 Job alert boxes are left out
+- [x] 1.8 Location preference lists are left to the applicant

@@ -6,6 +6,9 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- Location preference lists are no longer answered with the applicant's
+  address.
+
 - Job alert boxes are not filled or counted.
 
 - A statement to certify that names a supervisor is called a consent, not
