@@ -26,6 +26,7 @@ def client(monkeypatch):
     brief = AsyncMock(return_value=[FACT])
     monkeypatch.setattr(jobs.postings, "listed", listed)
     monkeypatch.setattr(jobs.briefs, "brief_for", brief)
+    monkeypatch.setattr(jobs, "listed_directory", AsyncMock(return_value={"acme": None}))
     app.dependency_overrides[get_session] = lambda: None
     try:
         with TestClient(app) as http:
@@ -38,6 +39,7 @@ def test_company_has_website_and_facts(client):
     http, _, _ = client
     body = http.get(f"/jobs/{uuid4()}/company").json()
     assert body["company"] == "Acme"
+    assert body["key"] == "acme"
     assert body["website"] == "https://acme.com"
     assert body["facts"] == [{k: FACT[k] for k in ("category", "fact", "url", "published")}]
 
@@ -47,7 +49,7 @@ def test_company_with_no_domain_or_brief_answers_empty(client):
     listed.return_value = SimpleNamespace(company_name="Acme", company_domain=None)
     brief.return_value = []
     body = http.get(f"/jobs/{uuid4()}/company").json()
-    assert body == {"company": "Acme", "website": None, "facts": []}
+    assert body == {"company": "Acme", "key": "acme", "website": None, "facts": []}
 
 
 def test_closed_job_is_not_found(client):

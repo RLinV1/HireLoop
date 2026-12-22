@@ -154,6 +154,20 @@ def contacts_in_posting(description: str | None) -> list[PostingContact]:
     return found[:MAX_CONTACTS]
 
 
+def contacts_across(postings) -> list[dict]:
+    """The contacts a company's postings name, at most MAX_CONTACTS, each
+    person or address once, with the posting it came from. `postings` is
+    (id, title, description) rows, newest first."""
+    found: dict[str, dict] = {}
+    for job_id, job_title, description in postings:
+        for contact in contacts_in_posting(description):
+            key = (contact.email or contact.name or "").lower()
+            found.setdefault(key, {**vars(contact), "job_id": job_id, "job_title": job_title})
+        if len(found) >= MAX_CONTACTS:
+            break
+    return list(found.values())[:MAX_CONTACTS]
+
+
 # --- Search links ---------------------------------------------------------
 
 _LEVEL = re.compile(

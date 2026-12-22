@@ -170,3 +170,11 @@ which ignores weights.
 - Symbols: the `english` parser reads "C++" and "C#" as "c". Searching for them needs
   a title `ILIKE` fallback or another parser.
 - A title trigram index if the title-match cost grows with the feed.
+
+## The company directory
+
+`GET /companies` groups the Jobs page's postings by the folded company name
+(`briefs.company_key`), which only Python can compute, so
+`queries/companies.py` reads every (name, logo, domain) group once and keeps
+it until the postings change (`kept_options`). Search, sort and paging run on
+that list. `GET /jobs?company={key}` matches the key's spellings exactly.
