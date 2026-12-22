@@ -410,6 +410,41 @@ test("a tab the helper can't fill finishes as failed; a later page of a filled f
   assert.equal(w.calls.filter((c) => c.path.endsWith("/finish")).length, 1);
 });
 
+test("retrying a failed job after a sync error replaces its stale tab", async () => {
+  const w = world({ queued: 1, inject: async () => { throw new Error("Cannot access contents of the page"); } });
+  const api = w.deps.api;
+  w.deps.api = (path, options) => {
+    if (path.endsWith("/finish")) throw new Error("Server unavailable");
+    return api(path, options);
+  };
+  await w.q.open();
+  const [stale] = w.tabs.keys();
+  await w.q.loaded(stale);
+  assert.equal((await w.q.status()).jobs[0].state, "failed");
+  await w.q.open();
+  const [replacement] = w.tabs.keys();
+  assert.notEqual(replacement, stale);
+  assert.equal(w.tabs.size, 1);
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "filling" }]);
+  assert.equal(await w.q.show(job(1)), true);
+  assert.equal(w.tabs.get(replacement).active, true);
+});
+
+test("retrying a failed job leaves a tab the applicant navigated away from alone", async () => {
+  const w = world({ queued: 1, inject: async () => { throw new Error("Cannot access contents of the page"); } });
+  await w.q.open();
+  const [stale] = w.tabs.keys();
+  await w.q.loaded(stale);
+  w.queue[0].stage = "queued";
+  w.tabs.get(stale).url = "https://example.test/other";
+  await w.q.open();
+  const [, replacement] = w.tabs.keys();
+  assert.equal(w.tabs.has(stale), true);
+  assert.deepEqual((await w.q.status()).jobIds, [job(1)]);
+  await w.q.show(job(1));
+  assert.equal(w.tabs.get(replacement).active, true);
+});
+
 // --- The service worker's side: who may ask, and what a fill report may carry ---
 
 function serverFake(seen) {

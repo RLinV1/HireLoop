@@ -1,23 +1,20 @@
 "use client";
 
-import Link from "@/components/intent-link";
 import { useRef, useState, type ChangeEvent } from "react";
 
 import { PendingResumeCard, ResumeRow, type RowPick } from "@/components/resume-row";
 import { RESUME_ACCEPT, resumeFileError } from "@/components/resume-upload";
-import { type ImportResponse } from "@/lib/bank-actions";
-import { HeaderOffers } from "@/components/header-offers";
-import { headerSummary, importSummary } from "@/lib/import-summary";
 import { MAX_UPLOADS } from "@/lib/resume-limits";
 import { openDownload } from "@/lib/save-file";
 import {
   deleteResume,
   getResumeFileUrl,
   renameResume,
-  setPrimaryResume,
   uploadResume,
   type ResumeItem,
 } from "@/lib/resume-actions";
+
+import { PrimaryResumeDialog } from "./primary-resume-dialog";
 
 // The API's limit, on uploads alone (lib/resume-limits.ts), so the count
 // here matches the API's 409.
@@ -63,32 +60,31 @@ export function useResumeUpload({
   // The name of the file in flight, or null.
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  // What the last upload wrote into the experience bank.
-  const [imported, setImported] = useState<ImportResponse | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
 
   async function handleFile(file: File) {
-    if (uploading !== null) return;
+    if (busy.current) return;
     if (uploaded.length >= MAX_RESUMES) {
       setUploadError(`You can upload up to ${MAX_RESUMES} resumes. Delete one to upload another.`);
       return;
     }
+    const invalid = resumeFileError(file);
+    if (invalid) return setUploadError(invalid);
+    busy.current = true;
     setUploadError(null);
-    setImported(null);
     setUploading(file.name);
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const { resume, error, duplicateOf, duplicateName } = await uploadResume(fd);
+      const { error, duplicateOf, duplicateName } = await uploadResume(fd);
       if (duplicateOf) return onDuplicate(duplicateOf, duplicateName ?? "Uploaded resume");
       if (error) return setUploadError(error);
-      if (resume?.bank) {
-        setImported({ ...resume.bank, resume_id: resume.id, filename: resume.original_filename });
-      }
       await reload();
     } catch {
       setUploadError("Could not upload the resume. Refresh the page and try again.");
     } finally {
+      busy.current = false;
       setUploading(null);
     }
   }
@@ -97,43 +93,18 @@ export function useResumeUpload({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    const error = resumeFileError(file);
-    if (error) return setUploadError(error);
     void handleFile(file);
   }
 
-  // The note names a file; once that upload is deleted it goes.
-  const shownImport =
-    imported && uploaded.some((resume) => resume.id === imported.resume_id) ? imported : null;
-
-  // The file picker, opened by Generate Resume's Upload a Resume
-  // (./new-resume-dialog.tsx). Upload Resume was its own button beside
-  // Generate until 2026-11-11. The input lives on the page, so it outlasts
-  // the dialog that opened it.
   const pick = () => inputRef.current?.click();
   const input = (
     <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={handleSelect} hidden />
   );
 
-  const notes = (uploadError || shownImport) && (
-    <>
-      {uploadError && (
-        <p role="alert" className="text-note text-danger">
-          {uploadError}
-        </p>
-      )}
-      {shownImport && (
-        <p className="text-note text-ink-muted" aria-live="polite">
-          {importSummary(shownImport, shownImport.filename)}{" "}
-          {/* What its header filled on the profile (KAN-436) */}
-          {headerSummary(shownImport.header) && `${headerSummary(shownImport.header)} `}
-          <Link href="/experiences" className="text-brand hover:text-brand-hover underline">
-            Open Experiences
-          </Link>
-        </p>
-      )}
-      {shownImport && <HeaderOffers header={shownImport.header} />}
-    </>
+  const notes = uploadError && (
+    <p role="alert" className="text-note text-danger">
+      {uploadError}
+    </p>
   );
 
   // The file in flight, as the table's first row or the grid's first card.
@@ -146,6 +117,8 @@ export function useResumeUpload({
   return {
     pick,
     input,
+    handleFile,
+    setUploadError,
     notes,
     pending,
     uploading: uploading !== null,
@@ -191,6 +164,7 @@ export function UploadedRow({
   const [renaming, setRenaming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
 
   // The form stays open until the list has the new name, so the old one
   // never flashes back.
@@ -209,13 +183,6 @@ export function UploadedRow({
     const { url, error } = await getResumeFileUrl(resume.id, true);
     if (url) openDownload(url);
     else setError(error ?? "Could not download the resume.");
-  }
-
-  async function makePrimary() {
-    setError(null);
-    const { error } = await setPrimaryResume(resume.id);
-    if (error) return setError(error);
-    await reload();
   }
 
   // The row leaves the list at once, so the list runs the delete and
@@ -238,19 +205,32 @@ export function UploadedRow({
       notes={layout === "list" ? notes : undefined}
       pick={pick}
       rename={renaming ? { saving, onSave: rename, onCancel: () => setRenaming(false) } : undefined}
-      onMakePrimary={makePrimary}
+      onMakePrimary={() => setReviewing(true)}
       onRename={() => setRenaming(true)}
       onDownload={download}
       onDelete={remove}
     />
   );
   // A table row prints its error under its name; a grid card under itself.
-  return layout === "list" ? (
-    row
-  ) : (
-    <li>
-      {row}
-      {notes}
-    </li>
+  return (
+    <>
+      {layout === "list" ? (
+        row
+      ) : (
+        <li>
+          {row}
+          {notes}
+        </li>
+      )}
+      {reviewing && (
+        <PrimaryResumeDialog
+          id={resume.id}
+          name={resume.original_filename ?? "this resume"}
+          primary={resume.is_default}
+          onClose={() => setReviewing(false)}
+          onSaved={reload}
+        />
+      )}
+    </>
   );
 }
