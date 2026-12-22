@@ -69,9 +69,11 @@ Each module's docstring says which stage it owns. Every network read goes
 through `web.get` (Workday's and TikTok's use `web.post`) behind
 `polite.Robots`. Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR and
 Pinpoint return a whole board in one request. Workday, Oracle, TikTok, Jibe,
-SmartRecruiters, SuccessFactors and Eightfold page (`Provider.paged`). JazzHR,
-Jobvite and iCIMS list in one HTML page or sitemap and need each kept posting's
-page. Quirks per system: `docs/providers.md`, `docs/workday.md`.
+SmartRecruiters, SuccessFactors, Eightfold and Jobvite page (`Provider.paged`).
+JazzHR and iCIMS list in one HTML page or sitemap. JazzHR, Jobvite and iCIMS need
+each kept posting's page. A Jobvite board page shows at most 20 postings of a
+category, so its "Show More" searches are read too: reading the first page alone
+passed as whole and lost most of some boards. Quirks per system: `docs/providers.md`, `docs/workday.md`.
 
 ## Standard library only
 

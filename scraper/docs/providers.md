@@ -142,6 +142,11 @@ Tests: `tests/test_more_providers.py`.
   `test_jobvite.py`, `test_pinpoint.py`). Eightfold boards are all skipped for
   robots.txt (`docs/coverage.md`). A Jobvite board is a table or a list; in a
   list the link holds the title and the location blocks, so the title is read
-  from its own block and stripped of tags.
+  from its own block and stripped of tags. Its board page cuts a category at 20
+  and links "Show More" to `/{slug}/search?c=<category>&p=0`, 50 a page with
+  "x-y of N"; a short count is `Incomplete`. Some detail pages have no JSON-LD:
+  the description and places then come from the HTML, and there is no date. A
+  JazzHR board names a location by a map-marker list item or, on a table board,
+  a location cell.
 - Not read: UKG (`docs/coverage.md`), employers' own careers sites (Apple, Amazon, Tesla), Avature, Taleo,
   Paylocity.

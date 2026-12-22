@@ -29,8 +29,9 @@ and no provider may skip the robots.txt check, so its boards are skipped.
 Eightfold pages 10 at a time; `polite.Robots` refuses its boards (docs/coverage.md).
 Pinpoint returns every posting in one JSON response with descriptions.
 JazzHR lists titles and locations in HTML; each kept posting's JSON-LD has the
-description, date, pay and places. Jobvite is the same pattern on a single
-domain (``jobs.jobvite.com/{slug}``).
+description, date, pay and places. Jobvite is on a single domain
+(``jobs.jobvite.com/{slug}``), pages the categories its board page cuts off, and
+reads a detail page without JSON-LD from its HTML.
 """
 
 from __future__ import annotations
