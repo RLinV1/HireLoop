@@ -51,6 +51,7 @@ What the app can still contact on the network:
 | `scraper/` | Scraper for company job boards (Python package used by the API) |
 | `extension/` | Chrome extension (MV3) that fills applications for review |
 | `android/` | Android app: the whole web app in its HireLoop tab, plus swiping on matches to fill the auto-apply queue, and statistics |
+| `ios/` | iOS app: the same three tabs as the Android app (the website, swiping on matches, statistics) |
 | `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
 | `infra/` | Terraform and deploy files for AWS and Google Cloud |
 | `openspec/` | How each feature behaves today, and the change each pull request makes |

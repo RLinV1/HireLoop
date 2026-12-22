@@ -24,6 +24,7 @@ Each part has its own toolchain. Nothing is installed at the repo root.
 | `extension/` | `cd extension && npm install` | `npm test`, `npm run lint` |
 | `scraper/` | nothing: standard library only | `cd scraper && uvx pytest`, `uvx ruff check .` |
 | `android/` | a JDK 17+; the Android SDK for the app itself | `cd android && ./gradlew :core:test` (no SDK: add `-Phireloop.coreOnly=true`), `./gradlew :app:assembleDebug` |
+| `ios/` | a Mac with Xcode 16+, XcodeGen | `cd ios/HireLoopCore && swift test`; the app: `ios/CLAUDE.md`, Commands |
 
 The backend's database tests skip without a local Postgres with pgvector. To
 run them, start one first:
