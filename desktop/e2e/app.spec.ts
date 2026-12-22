@@ -2,6 +2,8 @@
 // Swipe screen (right, left, Undo, keys, Date Posted), Statistics, the
 // HireLoop tab's website and its guards, a relaunch and Sign out.
 import { mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -30,8 +32,8 @@ test.afterEach(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
-  const args = [main];
+async function launch(extra: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = [...extra, main];
   // Root in a container can't use Chromium's sandbox; CI runners aren't root.
   if (process.getuid?.() === 0) args.unshift("--no-sandbox");
   const app = await electron.launch({
@@ -236,4 +238,32 @@ test("the session survives a relaunch where the system can keep it", async () =>
   }
   await second.app.close();
   void APPLICANT;
+});
+
+test("the app contacts nothing but the server it was given", async () => {
+  // Every connection that isn't to this computer goes through a proxy that records it and refuses it.
+  test.setTimeout(120_000);
+  const seen = new Set<string>();
+  const proxy = http.createServer((req, res) => {
+    seen.add(`${req.method} ${req.url}`);
+    res.writeHead(502).end();
+  });
+  proxy.on("connect", (req, socket) => {
+    seen.add(`CONNECT ${req.url}`);
+    socket.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
+  });
+  await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
+  const port = (proxy.address() as AddressInfo).port;
+  const { app, page } = await launch([`--proxy-server=http://127.0.0.1:${port}`]);
+  await signIn(page);
+  await expect(page.locator("#card")).toBeVisible();
+  await page.click("#tab-website");
+  await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents().length)).toBe(2);
+  await page.click("#tab-stats");
+  await expect(page.locator("#tile-applied")).toBeVisible();
+  // Chromium's own downloads (spell-check dictionaries) start about half a minute in.
+  await page.waitForTimeout(45_000);
+  await app.close();
+  proxy.close();
+  expect([...seen]).toEqual([]);
 });

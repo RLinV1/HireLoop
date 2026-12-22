@@ -40,8 +40,9 @@ pull request and each push to `main` that changes `desktop/` builds them:
    macOS says it can't check the app: open System Settings > Privacy &
    Security and press **Open Anyway** next to HireLoop (or Control-click the
    app and pick Open).
-3. **Windows**: run `HireLoop-<version>-windows-x64-setup.exe` (or `-arm64-`
-   on an ARM PC). SmartScreen says it doesn't know the app: press **More info**,
+3. **Windows**: run `HireLoop-<version>-windows-setup.exe` (it installs the
+   right one for your PC; `-x64-setup.exe` and `-arm64-setup.exe` are each
+   alone). SmartScreen says it doesn't know the app: press **More info**,
    then **Run anyway**. The `.zip` is the same app with no installer.
 
 Or build it yourself: `cd desktop && npm ci && npm run build && npm run dist`
