@@ -83,6 +83,15 @@ class TestJobvite:
         jobs = providers.jobvite("examplecorp", "Example Corp")
         assert len(jobs) == 3
 
+    def test_markup_inside_a_link_stays_out_of_the_title(self, monkeypatch) -> None:
+        html = fixture_text("jobvite-list-blocks.html")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
+        first, second = providers.jobvite("examplecorp", "Example Corp")
+        assert first.title == "Geospatial Analytics & Mapping Intern"
+        assert first.location == "Africa - Various Locations, Kenya"
+        assert second.title == "Junior Developer | Req#4505"
+        assert second.location is None
+
 
 class TestDescribeJobvite:
     def test_description_and_facts_from_detail(self, monkeypatch, swap_provider) -> None:

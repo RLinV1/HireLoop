@@ -1,7 +1,7 @@
 """Reading Jobvite company job boards: its reader, its page reader and its record.
 
 Jobvite hosts company boards at ``jobs.jobvite.com/{slug}``, HTML with titles,
-URLs and locations in a ``<table>`` but no descriptions or dates. Each kept
+URLs and locations in a table or a list but no descriptions or dates. Each kept
 posting's detail page carries a schema.org ``JobPosting`` in JSON-LD: the
 description, ``datePosted``, ``baseSalary``, ``employmentType`` and
 ``jobLocation``.
@@ -39,8 +39,11 @@ _JOBVITE_JOB = re.compile(
     re.S,
 )
 
-#: Location text in the table cell after the job link.
-_LOCATION = re.compile(r'<td[^>]*class="jv-job-list-location"[^>]*>(.*?)</td>', re.S)
+#: Location text in the table cell after the job link, or in a block inside it.
+_LOCATION = re.compile(r'<(td|div)[^>]*class="[^"]*jv-job-list-location"[^>]*>(.*?)</\1>', re.S)
+
+#: The title's own block, where the link holds more than the title.
+_NAME = re.compile(r'<div[^>]*class="jv-job-list-name"[^>]*>(.*?)</div>', re.S)
 
 
 def jobvite(token: str, company: str) -> list[Job]:
@@ -62,11 +65,12 @@ def jobvite(token: str, company: str) -> list[Job]:
         slug, job_id, title_html = match.groups()
         if slug != token or job_id in jobs:
             continue
-        title = html.unescape(title_html).strip()
-        # Location: the next <td class="jv-job-list-location"> after this match.
-        after = text[match.end() : match.end() + 500]
-        loc_match = _LOCATION.search(after)
-        location = _jobvite_location(loc_match.group(1)) if loc_match else None
+        name = _NAME.search(title_html)
+        title = re.sub(r"<[^>]+>", "", name[1] if name else title_html)
+        title = " ".join(html.unescape(title).split())
+        after = text[match.end() : match.end() + 500].split("<a ")[0]
+        loc_match = _LOCATION.search(title_html) or _LOCATION.search(after)
+        location = _jobvite_location(loc_match[2]) if loc_match else None
         jobs[job_id] = Job(
             ats="jobvite",
             token=token,
@@ -80,7 +84,7 @@ def jobvite(token: str, company: str) -> list[Job]:
 
 
 def _jobvite_location(cell: str) -> str | None:
-    """A location from the listing's ``<td>`` content, which may carry a
+    """A location from the listing's location block, which may carry a
     ``<div class="jv-meta">N Locations</div>`` instead of a city/state."""
     # Strip tags and collapse whitespace.
     text = re.sub(r"<[^>]+>", " ", cell)

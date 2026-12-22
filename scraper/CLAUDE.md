@@ -85,7 +85,9 @@ ruff run as one-off tools (`uvx pytest`, `uvx ruff`), so nothing in
 Read the hiring system's `robots.txt` before writing anything. **Every read
 honours robots.txt; no provider may skip the check** (the `skip_robots` flag
 was removed). SmartRecruiters' API disallows all bots, so its boards are
-skipped with reason "robots.txt".
+skipped with reason "robots.txt". The check reads rules first-match and without
+wildcards (`docs/coverage.md`, "How robots.txt is matched"): try a new system's
+list address with `polite.Robots` before writing its reader.
 
 **Everything the scraper knows about a hiring system is one `Provider` in
 `providers.PROVIDERS`**, keyed by its `ats`. When this lived in eight tables
