@@ -71,9 +71,14 @@ async function start() {
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   Website.configure();
-  // Electron's own spell checker fetches dictionaries from Google; the Mac's checker is local.
+  // Electron's own spell checker downloads dictionaries from Google (redirector.gvt1.com)
+  // about half a minute after start, even when turned off, until its languages are empty.
+  // The Mac's checker is the system's own.
   if (process.platform !== "darwin") {
-    for (const ses of [session.defaultSession, apiSession, Website.session()]) ses.setSpellCheckerEnabled(false);
+    for (const ses of [session.defaultSession, apiSession, Website.session()]) {
+      ses.setSpellCheckerLanguages([]);
+      ses.setSpellCheckerEnabled(false);
+    }
   }
 
   protocol.handle(APP_SCHEME, serveAppFile);

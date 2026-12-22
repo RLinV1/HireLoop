@@ -98,3 +98,14 @@ them off on a machine that has none.
 - The extension's live runs (`test:workday-live`, `test:personas`,
   `test:ollama`) read real hiring-system pages or need a local model, so they
   stay manual.
+
+## Skipping one advisory for a while
+
+The Python audit (`pip-audit`) is a required check on `main`, so a new
+advisory against a dependency with no fixed release blocks every pull
+request. The pip-audit step's `SKIP_UNTIL` takes `id=last-day` entries: each
+advisory is skipped through that day (UTC) and fails the audit again after
+it, with a warning in the log. The comment above it says why each one is
+there. Add one only on the owner's call, keep it short, and remove it when
+the fix is upgraded in. Today: CVE-2026-137940 in Pillow 13.0.0, until
+2027-01-22 (Raymond, 2026-12-22).
