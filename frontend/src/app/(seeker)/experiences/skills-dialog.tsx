@@ -244,7 +244,7 @@ export function SkillsDialog({
     if (!asking || asking.kind === "discard") return;
     const doomed =
       asking.kind === "clear"
-        ? groups.flatMap((g) => g.skills)
+        ? groups.flatMap((g) => g.skills).filter((skill) => skill.resume_ids.includes(pick))
         : (groups.find((g) => g.key === asking.key)?.skills ?? []);
     const ids = doomed.flatMap((s) => copiesOf(s).map((c) => c.id));
     setAskBusy(true);
@@ -303,6 +303,8 @@ export function SkillsDialog({
 
   const duplicates = likelyDuplicates(groups);
   const count = groups.reduce((n, g) => n + g.skills.length, 0);
+  const canClear =
+    pick !== ALL && groups.some((g) => g.skills.some((s) => s.resume_ids.includes(pick)));
 
   return (
     <BankDialog returnTo={returnTo} onLeave={leave}>
@@ -337,7 +339,7 @@ export function SkillsDialog({
             </IconButton>
             {/* Clear All belongs to one resume's view: under All
                 Experiences a chip is every copy of its name */}
-            {pick !== ALL && count > 0 && (
+            {canClear && (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -485,7 +487,7 @@ function question(
 ) {
   const shownSkills =
     asking.kind === "clear"
-      ? groups.flatMap((g) => g.skills)
+      ? groups.flatMap((g) => g.skills).filter((skill) => skill.resume_ids.includes(pick))
       : (groups.find((g) => g.key === asking.key)?.skills ?? []);
   const items = shownSkills.flatMap(copiesOf);
   const words = clearAllWords({ items, resumes, noun: ["skill", "skills"], pick });
