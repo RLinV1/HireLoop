@@ -51,6 +51,8 @@ Android 8.0 (API 26) or newer.
    such as `http://192.168.1.20:8000` on your home network, or your
    `https://` address. Plain `http://` works only for private addresses
    (home network, `localhost`, `.local`); anything else needs `https://`.
+   Typed without `http://` or `https://`, a home address gets `http://`
+   and any other gets `https://`.
    From the Android emulator, your computer is `http://10.0.2.2:8000`.
 2. Sign in with your HireLoop email and password (an applicant account). If
    you signed up with Google, set a password in the web app first.

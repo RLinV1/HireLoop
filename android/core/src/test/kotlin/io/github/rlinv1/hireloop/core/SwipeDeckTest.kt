@@ -92,6 +92,16 @@ class SwipeDeckTest {
     }
 
     @Test
+    fun aDeckThatCantLoadSaysSoWithoutPromisingPullToRefresh() = runTest {
+        val source = FakeSource(listOf("a"))
+        source.fail = Unreachable(java.io.IOException("timeout"))
+        val deck = SwipeDeck(source)
+        deck.load()
+        assertEquals(Unreachable.MESSAGE, deck.state.value.message)
+        assertTrue(deck.state.value.cards.isEmpty())
+    }
+
+    @Test
     fun anUndoThatCantReachTheServerCanBeTriedAgain() = runTest {
         val source = FakeSource(listOf("a", "b", "c"))
         val deck = SwipeDeck(source, refillBelow = 0)

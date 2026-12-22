@@ -75,7 +75,9 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   the address is HireLoop. The applicant id is `GET /auth/me`'s `id`.
 - **One host, no redirects.** `ServerAddress` takes `https://` anywhere and
   `http://` only for private addresses, never a user name, query or
-  fragment. The OkHttp client follows no redirect, since one would carry the
+  fragment. An address typed with no scheme gets `http://` on a private
+  address and `https://` elsewhere, as the extension's `normalizeServer`
+  does. The OkHttp client follows no redirect, since one would carry the
   bearer token to another host. Cleartext is allowed in the manifest only so
   a home server works; `ServerAddress` is the gate.
 - **Errors are sentences, never crashes.** `HireLoopApi` turns every
@@ -112,7 +114,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   - keeps the website's own Supabase sign-in in its cookies, apart from the
     app's API session (the website's `/app-session` hand-over is only for
     sessions HireLoop made for the desktop app, D36 and D28, so it isn't
-    used); Sign out clears those cookies;
+    used); Sign out clears those cookies, the web storage and the view's
+    disk cache (`AppViewModel.clearWebCache`), and destroys the view;
   - has no `addJavascriptInterface`. Saving a file the website builds as a
     `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
     message listener and a document-start script, both limited to the
