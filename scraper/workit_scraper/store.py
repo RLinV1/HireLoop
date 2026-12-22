@@ -25,6 +25,7 @@ from workit_scraper.scheduling import (
     quiet_slot,
     rest_for,
 )
+from workit_scraper.shortlist import recent
 
 NEW_WINDOW = timedelta(hours=24)
 
@@ -147,13 +148,17 @@ class Store:
 
     def missed_once(self) -> set[str]:
         """The boards holding a posting their last complete read lacked and the one
-        before it had: their next complete read decides whether it closes."""
+        before it had: their next complete read decides whether it closes. A posting older than
+        the Jobs page's window is left out, since a windowed read
+        (`providers.workday`) no longer lists it."""
+        scraped = _at(self.scraped_at)
         return {
             job.board_key
             for job in self.jobs
             if (reads := self.boards.get(job.board_key))
             and reads.prior_read_at is not None
             and job.last_seen_at == reads.prior_read_at
+            and recent(job, scraped)
         }
 
     def is_new(self, job: Job) -> bool:

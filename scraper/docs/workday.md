@@ -28,16 +28,30 @@ others carry on.
 - Unknown tenant, or the right one on the wrong `wd{N}`: a 422, read as "no such
   board". A careers site that does not exist: a 404.
 
-## Whole or not at all
+## The window read
 
-Each board is read whole or not at all (`providers.workday`). Every page is read,
-and the read counts only if the distinct postings add up to the count Workday gave;
-otherwise it raises `Incomplete`, which is evidence of nothing. A capped board is
-split by its own facets (`_split_capped`, up to `MAX_FACET_DEPTH` 3): the real size
-is the sum two or more facets agree on, each level picks the dimension whose
-largest value is smallest, and a slice still at the cap recurses. A board that
-cannot be split raises `TooLarge`, and so does any board past `WORKDAY_MAX` (5,000
-postings, 250 requests): big retail and hospital chains.
+The Jobs page shows two weeks (`shortlist.RECENT_DAYS`) and the list names newest
+postings first (8 of 9 boards, 2026-12-22), so `providers.workday` stops paging at
+the first page, after the first, whose every row is older than `RECENT_DAYS + 1`
+days. "Posted 30+ Days Ago" is older; a row with no readable date is not old, so it
+never stops a read. The first page never stops one: it can carry pinned older rows
+(GlobalFoundries' starts with a page of them, and today's postings follow). A read
+stopped that way is whole for the window: its rows are returned. A list that names
+oldest postings first would be cut short, and no such board has been seen.
+
+A posting older than the window is no longer listed by its board's read, so
+`feed.closings` calls it `filtered_out` whether or not it is listed, `missed_once`
+asks no second read for it, and the API's closure step leaves a Workday posting
+older than the window alone (`backend/app/scraper/closures.py`).
+
+A read that reaches the end of the list counts only if the distinct postings add up
+to the count Workday gave; otherwise it raises `Incomplete`, which is evidence of
+nothing. A board that is capped, or past `WORKDAY_MAX` (5,000 postings), is read
+through the window like any other. When the window is not reached first, the capped
+one is split by its own facets (`_split_capped`, up to `MAX_FACET_DEPTH` 3): the
+real size is the sum two or more facets agree on, each level picks the dimension
+whose largest value is smallest, and a slice still at the cap recurses. A board
+that cannot be split raises `TooLarge`, and so does one past `WORKDAY_MAX`.
 
 ## Several runs to go round
 
@@ -45,9 +59,8 @@ A run reads as many boards as fit in `Provider.budget_s` (12 minutes), least
 recently read first (`Store.to_read`), and leaves the rest (`Outcome.DEFERRED`). A
 deferred board is simply not read: its postings stay listed, its `last_read_at`
 does not move, and it is first in line next run. A board started in time is always
-finished. Reading every board would take tens of thousands of requests, so each
-board is read about every fourth run. The accepted cost: a new posting on a Workday
-board can appear about half a day late, and a closed one stays listed as long.
+finished. The accepted cost: a new posting on a Workday board can appear hours
+late, and a closed one stays listed as long.
 
 ## Politeness
 
@@ -58,7 +71,19 @@ read what the employer asked crawlers to leave alone, so `providers.robots_urls`
 checks the careers site as well as the API, and those boards are skipped. Workday's
 paths are case-blind, and so is our reading of its robots.txt (`polite.FOLD_CASE`).
 Robots files are read as the lane reaches each host. All of Workday is one pace
-(`polite.SHARED_PACE`), ten requests a second at most. A 429 is retried once.
+(`polite.SHARED_PACE`), one request every half second (`Provider.delay_s`),
+retries included.
+
+**429s are random here, not a matter of speed.** On 2026-12-22, 20 boards asked
+3 s apart from a home network gave 13 answers and 7 refusals with no
+`Retry-After`, and the same 7 boards asked again answered differently each time.
+The 2026-12-21 GitHub run read none of 1,650 boards: the hold on all of
+myworkdayjobs.com doubled to a minute, 63 boards failed and 1,583 were never
+reached. So a refused request waits 1, 2, then 4 s (`Provider.refusal_waits`) and
+is asked up to three more times, without holding the other boards; a `Retry-After`
+does hold the host, up to a minute. After 25 refusals with no answer between them
+(`Provider.refusal_limit`) the site is taken to be blocking us: the lane ends, its
+other boards are deferred, and the next run asks again. Never go round a refusal.
 
 ## The card's facts
 

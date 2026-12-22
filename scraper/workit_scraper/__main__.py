@@ -164,9 +164,11 @@ def _lane(
     reading = _Until(robots, reads_until) if reads_until is not None else robots
 
     def read(board: Board) -> tuple[Outcome, list[Job], str | None]:
-        if deadline is not None and time.monotonic() > deadline:
+        late = deadline is not None and time.monotonic() > deadline
+        if late or (provider and fetch.given_up(provider.subdomains)):
             return Outcome.DEFERRED, [], None
-        return _scrape_one(board, reading)
+        result = _scrape_one(board, reading)
+        return (Outcome.DEFERRED, [], None) if result[2] == "refused" else result
 
     with ThreadPoolExecutor(MAX_IN_FLIGHT) as pool:
         reads = list(pool.map(read, boards))
@@ -213,6 +215,7 @@ def scrape(
     reading Greenhouse: the lanes cut a run from 9.5 minutes to Lever's own pace.
     Each provider's origin is still paced exactly as before (`Robots.pace`).
     """
+    fetch.reset_refusals()
     lanes: dict[str, list[Board]] = {}
     for board in boards:
         lanes.setdefault(board.ats, []).append(board)

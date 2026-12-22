@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scraper import logos, providers
 from workit_scraper.board_read import BoardRead, ReadStatus, read_board
 from workit_scraper.polite import Robots
-from workit_scraper.providers import PROVIDERS, Board, Job
+from workit_scraper.providers import PROVIDERS, Board, Job, fetch
 from workit_scraper.scheduling import fingerprint as compute_fingerprint
 from workit_scraper.shortlist import classify, recent
 
@@ -237,6 +237,9 @@ async def _reader(
             ))
             continue
 
+        if provider.subdomains and fetch.given_up(provider.subdomains):
+            continue
+
         board = Board(schedule.ats, schedule.token, schedule.company)
 
         # Read the board, retrying once on transient errors (timeout,
@@ -281,6 +284,9 @@ async def _reader(
                 started_at=started_at,
                 finished_at=finished_at,
             ))
+            continue
+
+        if result.reason == "refused":
             continue
 
         if result.status is ReadStatus.MISSING:
@@ -751,6 +757,7 @@ async def run_cycle(
             input_queue.put_nowait(None)
 
         robots = Robots()
+        fetch.reset_refusals()
 
         reader_tasks = [
             asyncio.create_task(_reader(input_queue, results_queue, robots))

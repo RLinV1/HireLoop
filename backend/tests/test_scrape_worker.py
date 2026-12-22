@@ -2,12 +2,15 @@
 (backend/CLAUDE.md, "Tests against real Postgres"). No test here reads a real
 board: the provider read is replaced."""
 
+import asyncio
 import datetime
 import time
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
+from workit_scraper.board_read import BoardRead, ReadStatus
+from workit_scraper.providers import fetch
 
 from app.db import get_engine
 from app.scraper import descriptions, schedules, tasks, worker
@@ -903,3 +906,17 @@ async def test_logos_off_reads_no_logo_page(database, boards_csv, monkeypatch):
 
     summary = await worker.run_cycle(get_engine())
     assert summary["boards_ok"] == 1
+
+
+@pytest.mark.parametrize("refusals", [0, 25])
+async def test_a_refused_board_is_left_for_later_and_records_nothing(monkeypatch, refusals):
+    refused = BoardRead(ReadStatus.FAILED, reason="refused")
+    monkeypatch.setattr(worker, "read_board_listing", lambda board, robots: (refused, [], 0.0))
+    monkeypatch.setitem(fetch._refusals, "myworkdayjobs.com", refusals)
+    queue, results = asyncio.Queue(), asyncio.Queue()
+    queue.put_nowait(SimpleNamespace(ats="workday", token="a.wd1/s", company="A"))
+    queue.put_nowait(None)
+
+    await worker._reader(queue, results, None)
+
+    assert results.empty()

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
-from workit_scraper import details
+from workit_scraper import details, shortlist
 from workit_scraper.providers import fetch
 from workit_scraper.providers.fetch import _iso
 from workit_scraper.providers.model import BoardNotFound, Incomplete, Job, Provider, TooLarge
@@ -46,17 +46,20 @@ MAX_FACET_DEPTH = 3
 def workday(
     token: str, company: str, *, pace: Callable[[str], None] = lambda url: None
 ) -> list[Job]:
-    """Every posting on a Workday board, read whole or not at all.
+    """Every posting on a Workday board inside the Jobs page's window, or every
+    posting it holds, or nothing.
 
     The list comes 20 postings a request, and `pace` is called before each one but
-    the first, which the caller paces like any board's one request. A read that
-    does not add up to the count Workday gave raises `Incomplete`, and a board past
-    WORKDAY_MAX raises `TooLarge`: only a whole read may count as evidence that a
-    posting has gone (scraper/CLAUDE.md, "Nothing closes").
+    the first, which the caller paces like any board's one request. The list names
+    newest postings first, so the read stops at the first page, after the first,
+    whose every row is older than the window (`_past_window`): the first page can
+    carry pinned older rows. A read that reaches the end of the list and does not
+    add up to the count Workday gave raises `Incomplete`.
 
-    A board reporting exactly WORKDAY_CAP is split recursively by its facets, up
-    to MAX_FACET_DEPTH dimensions deep, or raises `TooLarge` when it cannot be
-    split.
+    A board reporting exactly WORKDAY_CAP, or past WORKDAY_MAX, is read through
+    the window the same way. When the window is not reached first, the capped one
+    is split recursively by its facets, up to MAX_FACET_DEPTH dimensions deep, or
+    raises `TooLarge` when it cannot be split, and so does one past WORKDAY_MAX.
     """
     url = listing_url("workday", token)
     try:
@@ -69,20 +72,22 @@ def workday(
         raise
     size = int(first.get("total") or 0)
     is_capped = size == WORKDAY_CAP
-    if is_capped:
-        size = _real_size(first)
-        if size is None:
-            raise TooLarge(f"capped at {WORKDAY_CAP:,} postings, and no two facets agree on a size")
-    if size > WORKDAY_MAX:
-        raise TooLarge(f"{size:,} postings")
-
+    limit = WORKDAY_CAP if is_capped else min(size, WORKDAY_MAX)
     rows: dict[str, dict] = {}
-    if is_capped:
-        _split_capped(url, pace, first, {}, set(), 0, rows)
-    else:
-        _page_slice(url, pace, {}, first, rows)
-    if len(rows) != size:
-        raise Incomplete(f"read {len(rows):,} distinct postings of {size:,}")
+    if not _page_slice(url, pace, {}, first, rows, limit=limit, window=True):
+        if is_capped:
+            size = _real_size(first)
+            if size is None:
+                raise TooLarge(
+                    f"capped at {WORKDAY_CAP:,} postings, and no two facets agree on a size"
+                )
+        if size > WORKDAY_MAX:
+            raise TooLarge(f"{size:,} postings")
+        if is_capped:
+            rows = {}
+            _split_capped(url, pace, first, {}, set(), 0, rows)
+        if len(rows) != size:
+            raise Incomplete(f"read {len(rows):,} distinct postings of {size:,}")
 
     host = "https://{tenant}.{wd}.myworkdayjobs.com/{site}".format(**_parts("workday", token))
     today = datetime.now(UTC).date()
@@ -155,10 +160,15 @@ def _page_slice(
     facets: dict,
     first_page: dict,
     rows: dict[str, dict],
-) -> None:
-    """Page one (possibly filtered) query to exhaustion, collecting rows."""
+    *,
+    limit: int | None = None,
+    window: bool = False,
+) -> bool:
+    """Page one (possibly filtered) query to exhaustion, or to `limit` rows,
+    collecting rows. With `window`, stop at the first page after the first that is
+    wholly older than the window, and say so."""
     offset, expected = 0, None
-    while expected is None or offset < expected:
+    while expected is None or offset < (expected if limit is None else min(expected, limit)):
         if offset:
             pace(url)
             try:
@@ -176,7 +186,15 @@ def _page_slice(
             rows.setdefault(row.get("externalPath") or json.dumps(row, sort_keys=True), row)
         if not postings:
             break
+        if window and offset and all(_past_window(row.get("postedOn")) for row in postings):
+            return True
         offset += WORKDAY_PAGE
+    return False
+
+
+def _past_window(text: str | None) -> bool:
+    match = re.fullmatch(r"Posted (\d+)\+? Days? Ago", (text or "").strip())
+    return bool(match) and int(match[1]) > shortlist.RECENT_DAYS + 1
 
 
 def _split_capped(
@@ -329,13 +347,14 @@ PROVIDER = Provider(
     # alike, and build_boards.py lower-cases every slug, so a rule written
     # `Disallow: /CaterpillarCareers/` must still stop `/caterpillarcareers/`.
     case_blind=True,
-    # It pages 20 postings a request, and its ~1,470 readable boards hold
-    # ~430,000 postings, ~22,000 requests, close to an hour at its pace. So each
-    # run reads boards whole, least recently read first, until this runs out
-    # (~440 boards on 2026-10-10); the rest wait for a later run, which proves
-    # nothing about them either way. A board started in time is finished. 12
-    # minutes keeps a run near 15 of its 30.
+    # It pages 20 postings a request over ~1,650 boards. So each run reads boards,
+    # least recently read first, until this runs out; the rest wait for a later
+    # run, which proves nothing about them either way. A board started in time is
+    # finished. 12 minutes keeps a run near 15 of its 30.
     budget_s=12 * 60,
+    delay_s=0.5,
+    refusal_waits=(1.0, 2.0, 4.0),
+    refusal_limit=25,
     # The careers site's settings, as JSON: what its header draws from. Its logo
     # (`/{site}/assets/logo`) is the site's banner, not a square -- NVIDIA's is
     # 1200x627 -- so only the website it names is read (no `logo_pattern`).

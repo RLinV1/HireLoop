@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from workit_scraper import web
-from workit_scraper.providers.model import BoardNotFound
+from workit_scraper.providers.model import BoardNotFound, Provider, Refused
 
 TIMEOUT_S = 25
 #: A 429 holds every request to its host (`_hold`): for its Retry-After, else
@@ -25,6 +25,8 @@ HOLD_LONGEST = 60.0
 #: `time.monotonic`, and how long its last hold was.
 _holds: dict[str, tuple[float, float]] = {}
 _holding = threading.Lock()
+_refusals: dict[str, int] = {}
+_slots: dict[str, float] = {}
 
 _retries = 0
 _retries_lock = threading.Lock()
@@ -38,7 +40,8 @@ def retry_count() -> int:
 
 def _get_json(url: str) -> object:
     """GET and parse JSON, with one retry on a 5xx, a 429 or an explicit Retry-After.
-    A 429 also holds every request to its host for a while (`_hold`).
+    A 429 also holds every request to its host for a while (`_hold`), and a
+    provider with `refusal_waits` asks again once for each of them.
 
     A 404 becomes `BoardNotFound`; every other failure propagates, because a board
     we could not read is not a board we know anything about. A paged reader turns
@@ -49,9 +52,8 @@ def _get_json(url: str) -> object:
 
 
 def _post_json(url: str, payload: object, headers: dict[str, str] | None = None) -> object:
-    """`_get_json` for a POST: Workday's and TikTok's lists. A 429 is retried once
-    too, since five of ~1,700 Workday boards answered one on the first full sweep.
-    `headers` adds any a search needs (TikTok's `website-path`)."""
+    """`_get_json` for a POST: Workday's and TikTok's lists. `headers` adds any a
+    search needs (TikTok's `website-path`)."""
     return _json(url, lambda: web.post(url, payload, timeout=TIMEOUT_S, headers=headers))
 
 
@@ -68,29 +70,62 @@ def _json(url: str, fetch: Callable[[], bytes]) -> object:
 def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
     global _retries
     host = _host(url)
-    for attempt in (1, 2):
-        if attempt == 2:
+    provider = _provider(host)
+    waits = provider.refusal_waits if provider else ()
+    attempt = 0
+    while True:
+        attempt += 1
+        if attempt > 1:
             with _retries_lock:
                 _retries += 1
-        _wait_out(host)
+        _wait_out(host, provider.delay_s if provider else None)
+        if given_up(host):
+            raise Refused(f"{host} refused {_refusals[host]} requests in a row")
         try:
             body = fetch()
         except urllib.error.HTTPError as error:
+            with _holding:
+                _refusals[host] = _refusals.get(host, 0) + 1 if error.code == 429 else 0
             if error.code == 404:
                 raise BoardNotFound(url) from error
             retry_after = error.headers.get("Retry-After") if error.headers else None
+            if error.code == 429 and waits:
+                if attempt > len(waits):
+                    raise
+                if retry_after and retry_after.isdigit():
+                    _hold(host, retry_after)
+                else:
+                    time.sleep(waits[attempt - 1])
+                continue
             if error.code == 429:
                 _hold(host, retry_after)
-            if attempt == 2 or (error.code < 500 and error.code != 429 and not retry_after):
+            if attempt >= 2 or (error.code < 500 and error.code != 429 and not retry_after):
                 raise
             if error.code != 429:
                 time.sleep(
                     min(float(retry_after), 30) if retry_after and retry_after.isdigit() else 2
                 )
             continue
+        with _holding:
+            _refusals[host] = 0
         _release(host)
         return body
-    raise AssertionError("unreachable")
+
+
+def _provider(host: str) -> Provider | None:
+    from workit_scraper.providers.registry import PROVIDERS
+
+    return next((p for p in PROVIDERS.values() if p.subdomains == host), None)
+
+
+def given_up(host: str) -> bool:
+    provider = _provider(host)
+    limit = provider.refusal_limit if provider else None
+    return limit is not None and _refusals.get(host, 0) >= limit
+
+
+def reset_refusals() -> None:
+    _refusals.clear()
 
 
 def _host(url: str) -> str:
@@ -108,7 +143,8 @@ def _hold(host: str, retry_after: str | None) -> None:
     later, while the lane's other workers kept asking the same host. A Workday
     tenant's 429 now holds all of myworkdayjobs.com, which shares one pace
     (`polite.SHARED_PACE`). A 429 during a hold is the same burst, so it counts
-    once and does not lengthen it.
+    once and does not lengthen it. A provider that names its waits
+    (`Provider.refusal_waits`) holds its host only for a Retry-After.
     """
     now = time.monotonic()
     with _holding:
@@ -123,10 +159,15 @@ def _hold(host: str, retry_after: str | None) -> None:
     print(f"  ~  {host}: 429, every request there waits {length:.0f}s", file=sys.stderr)
 
 
-def _wait_out(host: str) -> None:
-    until, _ = _holds.get(host, (0.0, 0.0))
-    if (wait := until - time.monotonic()) > 0:
-        time.sleep(wait)
+def _wait_out(host: str, delay: float | None = None) -> None:
+    with _holding:
+        now = time.monotonic()
+        at = max(now, _holds.get(host, (0.0, 0.0))[0])
+        if delay:
+            at = max(at, _slots.get(host, 0.0))
+            _slots[host] = at + delay
+    if at > now:
+        time.sleep(at - now)
 
 
 def _release(host: str) -> None:

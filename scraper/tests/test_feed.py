@@ -160,6 +160,12 @@ class TestClosings:
         run = self.runs((self.MON, [kept, gone]), (self.TUE, [kept]), (self.WED, [kept]))
         assert self.found(run) == {gone.apply_url: "gone_from_board"}
 
+    def test_an_unlisted_posting_older_than_the_window_is_filtered_out(self) -> None:
+        kept = self.job("1")
+        aged = replace(self.job("2"), posted_at="2026-10-01T00:00:00+00:00")
+        run = self.runs((self.MON, [kept, aged]), (self.TUE, [kept]), (self.WED, [kept]))
+        assert self.found(run) == {aged.apply_url: "filtered_out"}
+
     def test_one_missed_read_is_no_closing(self) -> None:
         kept, missed = self.job("1"), self.job("2")
         run = self.runs((self.MON, [kept, missed]), (self.TUE, [kept]))

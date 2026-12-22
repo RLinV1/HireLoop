@@ -120,6 +120,8 @@ Steps:
    - each company is its own subdomain: `subdomains` (one shared pace), and
      `case_blind` if its paths are;
    - boards cannot all be read in one run: `budget_s`;
+   - its subdomains need a slower pace, or refuse requests at random: `delay_s`,
+     `refusal_waits`, `refusal_limit` (Workday);
    - the list names a job only by its URL: `page_title` (iCIMS);
    - the list dates a job only roughly: `page_date` (Workday, Oracle);
    - the token's case matters: `keeps_case` (Oracle);
@@ -276,6 +278,10 @@ cases the same way, including ones that must be rejected.
   page read, and is closed as `filtered_out`. The window counts back from the
   run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" gives no
   date, so such a posting is dated by when it was first seen.
+- **A Workday read covers the two-week window, not the whole board**
+  (`providers.workday`, `docs/workday.md`). A posting older than the window that a
+  read does not return is filtered out, never "gone" (`feed.closings`,
+  `Store.missed_once`, the API's `closures.py`).
 - **A posting closes only after two complete reads of its board in a row
   without it** (`Store.is_listed`, `BoardReads.last_read_at`,
   `prior_read_at`). A timeout, a partial read, or a board seen twice in one run
@@ -325,6 +331,11 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - **A 429 holds the whole host** (`fetch._hold`): every request waits for
   `Retry-After`, else `HOLD_FIRST` (1 s), doubling to `HOLD_LONGEST` (a
   minute). The request that got it is retried once. A 5xx holds no one.
+- **Workday's 429s are random**, so only the refused request waits (1, 2, 4 s;
+  the host only for a `Retry-After`), and 25 refusals in a row end its lane for
+  the run (`fetch.given_up`): those boards are deferred, never unread, so none
+  rests for it. A new run must call `fetch.reset_refusals`. A hold that doubled
+  to a minute read no Workday board at all on 2026-12-21 (`docs/workday.md`).
 - `web.get` and `web.post` refuse a cross-origin redirect.
 - **Speed comes from lanes and quiet boards, never from less pacing.** One lane
   per provider, so a slow Lever never blocks Greenhouse. More workers in a lane
@@ -507,4 +518,4 @@ Every live run writes `metrics.json` (totals, and per provider: boards by outcom
 
 Common Crawl's CDX index is a discovery source (`harvest_commoncrawl.py`), run by hand; it makes its own paced requests outside `Robots`.
 
-Deliberate limits: the whole store is loaded each run; only matching postings are stored; Workday boards are read about every fourth run and the largest not at all.
+Deliberate limits: the whole store is loaded each run; only matching postings are stored; Workday takes several runs to go round its boards.
