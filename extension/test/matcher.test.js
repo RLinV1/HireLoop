@@ -309,3 +309,10 @@ test("Lever's Palantir form: pronunciation, high school year and the disability 
   assert.equal(key("sigdate"), "today");
   assert.equal(key("full"), "full_name");
 });
+
+test("Paylocity's 'Apply with resume' upload that rewrites the form is skipped; its resume field still gets the file", () => {
+  const dom = load("paylocity-like.html");
+  const [force, resume] = scan(dom.window.document).filter((d) => d.kind === "file");
+  assert.equal(match(force).key, null);
+  assert.equal(match(resume).key, "resume");
+});

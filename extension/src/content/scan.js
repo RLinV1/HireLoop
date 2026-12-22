@@ -192,8 +192,9 @@
   }
 
   /**
-   * True for a hiring system's own "Autofill from resume" upload (Ashby's sits
-   * above the form, with no label): it reads the file and overwrites the form
+   * True for a hiring system's own "Autofill from resume" or "we'll automatically
+   * fill" upload (Ashby's sits above the form, with no label; Paylocity's waits
+   * in a hidden modal): it reads the file and overwrites the form
    * with its own guesses. Only on a page with another file field, so a page
    * whose one upload is called autofill (Workday's) still gets the resume.
    */
@@ -206,7 +207,7 @@
       if (n.querySelectorAll("input[type=file]").length > 1) return false;
       const t = (n.textContent || "").replace(/\s+/g, " ").trim();
       if (t.length > 300) return false;
-      if (/\bauto-?fill\b/i.test(t)) return true;
+      if (/\bauto-?fill\b|\bautomatically (?:fill|populate|complete)/i.test(t)) return true;
     }
     return false;
   }

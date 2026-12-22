@@ -1,0 +1,20 @@
+## Why
+
+Runs of the extension against live application forms
+(`extension/test/browser/live-forms.mjs`) showed places where a fill stalls,
+asks for the wrong thing or names the wrong reason.
+
+## What Changes
+
+- Paylocity's "Apply with resume" upload, which says it will automatically
+  fill out the application, is left alone like other site autofill uploads.
+- The live form runs answer a page's blocked fetches locally. Paylocity
+  reloads the whole page when a fetch fails, so the runs never finished a
+  fill there.
+
+## Capabilities
+
+### Modified Capabilities
+
+- `extension-autofill`: which fields are filled and how the rest are
+  explained.
