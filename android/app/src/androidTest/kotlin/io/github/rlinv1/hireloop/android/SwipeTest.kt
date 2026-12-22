@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.Stages
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -135,4 +136,34 @@ class SwipeTest {
 object Seed {
     val FRESH = listOf("Acmeworks", "Brightwave", "Cobaltix", "Driftline", "Emberly", "Fernbrook")
     val OLDER = listOf("Glacierio", "Harborlight")
+
+    @Test
+    fun filtersNarrowTheDeckAndAreKept() {
+        // Every seeded posting is on-site and full time.
+        assertTrue(server.matchCompanies(filters = DeckFilters(workStyles = setOf("remote"))).isEmpty())
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText("Remote").performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+        }
+        // Kept across a relaunch, and Clear all deals the whole deck again.
+        E2e.launch().use {
+            compose.waitFor("the signed-in tabs") { compose.exists(tab("Swipe")) }
+            compose.onNode(tab("Swipe")).performClick()
+            compose.waitFor("the saved filter") { compose.exists(hasText("Filters · 1")) }
+            compose.waitFor("the empty deck") { compose.exists(hasText("No more matches with these filters.")) }
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText("Clear all").performClick()
+            compose.waitFor("the first card again") { compose.exists(topCardIs(server.topMatch())) }
+            compose.waitFor("the chip with no count") { compose.exists(hasText("Filters")) && !compose.exists(hasText("Filters · 1")) }
+        }
+        // On-site and full time match every seeded posting: the same deck as no filters.
+        assertEquals(
+            server.matchCompanies(),
+            server.matchCompanies(filters = DeckFilters(workStyles = setOf("onsite"), jobTypes = setOf("full_time"))),
+        )
+    }
 }

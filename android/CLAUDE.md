@@ -36,9 +36,10 @@ the run's artifact.
 `app/src/androidTest/` drives the real app on an Android emulator against a
 real HireLoop stack: sign-in (wrong password, a session that survives a
 relaunch, Sign out), a saved session when the server can't be reached at
-launch (Try again, Sign out) and one the server ends mid-session, swiping right and left and Undo, the
-buttons, Date Posted, the Statistics tab, and the HireLoop tab signing in to
-the website. `.github/workflows/android-emulator.yml` runs them:
+launch (Try again, Sign out) and one the server ends mid-session, swiping
+right and left and Undo, the buttons, Date Posted, the Filters (kept across
+a relaunch), the Statistics tab, and the HireLoop tab signing in to the
+website. `.github/workflows/android-emulator.yml` runs them:
 
 1. starts the Compose stack with no `jobs` service, so the only postings are
    the seeded ones, and `AUTH_AUTOCONFIRM=true`;
@@ -127,6 +128,13 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `POSTED_WITHIN_DAYS`). The server keeps every list to the last two weeks
   (`RECENT_DAYS`); the chips pass `?posted_within=` to `matches`. Keep
   `core/DatePosted.kt` in step when the Jobs page's choices change.
+- **The deck's Filters are the Jobs page's too**: Workplace, Job Type,
+  Experience and Visa (`frontend/.../jobs/filter-query.ts`
+  `WORKPLACE_OPTIONS`, `JOB_TYPE_OPTIONS`, `EXPERIENCE_OPTIONS`,
+  `VISA_OPTIONS`), sent with `GET /jobs`' own names (`routers/jobs.py`
+  `read_filters`, which `matches` reads). `core/DeckFilters.kt` keeps the
+  lists; a saved value that is no longer offered is dropped on read. Keep it
+  in step with the Jobs page.
 - The app's colors are the web app's (`frontend/src/shared-ui/tokens.css`):
   `ui/Theme.kt`'s `Brand`.
 
@@ -134,8 +142,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 
 - Company logos aren't drawn (a letter stands in); drawing `logo_url` needs
   an image loader and a decision on fetching third-party images.
-- The deck has Date Posted only; the Jobs page's other filters (location,
-  visa, role) are query parameters `matches` already takes.
+- The deck has no Location, Role, Pay or Start Date filter yet; `matches`
+  takes them (`location`, `role`, `min_pay`, `start_term`), but they need
+  the Jobs page's pickers (place codes, role slugs, seasons from
+  `GET /jobs/facets`).
 - The HireLoop tab can't sign in with Google (Google refuses web views).
   Handing the app's session to the website would need the API to accept the
   app's sessions at `/apply-app/web-view-code`, a change to D28's rule.

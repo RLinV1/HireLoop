@@ -24,7 +24,9 @@ Only jobs that auto apply can fill are dealt (the same matches the web app's
 Auto Apply batch uses), only ones with no application yet, and, as on the
 Jobs page, only ones posted in the last two weeks. The **Date Posted** chips
 over the deck (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow
-it the way the Jobs page's filter does.
+it the way the Jobs page's filter does. **Filters** picks Workplace (On-
+Site, Hybrid, Remote), Job Type, Experience and Sponsors Visas, as on the
+Jobs page, and the app remembers them.
 
 ## Install it
 

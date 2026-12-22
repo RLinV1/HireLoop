@@ -19,9 +19,14 @@ interface DeckSource {
     suspend fun unpass(jobId: String)
 }
 
-/** [postedWithin] is read at each refill, so a new Date Posted choice applies from the next [SwipeDeck.restart]. */
-fun HireLoopApi.deckSource(applicantId: String, size: Int = 20, postedWithin: () -> Int? = { null }) = object : DeckSource {
-    override suspend fun matches() = this@deckSource.matches(applicantId, size, postedWithin())
+/** [postedWithin] and [filters] are read at each refill, so a new choice applies from the next [SwipeDeck.restart]. */
+fun HireLoopApi.deckSource(
+    applicantId: String,
+    size: Int = 20,
+    postedWithin: () -> Int? = { null },
+    filters: () -> DeckFilters = { DeckFilters() },
+) = object : DeckSource {
+    override suspend fun matches() = this@deckSource.matches(applicantId, size, postedWithin(), filters())
     override suspend fun queue(jobId: String) = this@deckSource.queue(applicantId, jobId)
     override suspend fun dequeue(jobId: String) = this@deckSource.dequeue(applicantId, jobId)
     override suspend fun pass(jobId: String) = this@deckSource.pass(applicantId, jobId)
