@@ -67,6 +67,19 @@
     return n.isContentEditable === true || n.getAttribute("contenteditable") === "true";
   }
 
+  const BLOCKS = "div, p, li, td, th, dd, dt, label, legend, h1, h2, h3, h4, h5, h6, section, form, body";
+
+  function nearest(buffer) {
+    const blocks = [];
+    buffer.forEach(([t, block], i) => {
+      if (i && block === buffer[i - 1][1]) blocks[blocks.length - 1] += ` ${t}`;
+      else blocks.push(t);
+    });
+    while (blocks.length > 1 && blocks.join(" ").length > 400) blocks.shift();
+    const label = cleanLabel(blocks.join(" "));
+    return label.length <= 1500 ? label : `${label.slice(0, 600)} … ${label.slice(-600)}`;
+  }
+
   /**
    * The words just before `el` inside one of its near ancestors: the label a
    * form draws as plain text beside the control. Text before another control
@@ -110,13 +123,13 @@
           const parent = node.parentElement;
           if (parent && !NO_TEXT_PARENTS.has(parent.tagName) && !(parent.closest && parent.closest("button"))) {
             const t = node.nodeValue.replace(/\s+/g, " ").trim();
-            if (t) buffer.push(t);
+            if (t) buffer.push([t, parent.closest(BLOCKS)]);
           }
         }
         node = walker.nextNode();
       }
-      const label = cleanLabel(buffer.join(" "));
-      if (reached && label) return label.length <= 400 ? label : cleanLabel(label.slice(-400));
+      const label = nearest(buffer);
+      if (reached && label) return label;
       // A container holding other fields is a form section: words above it
       // are a heading, not this field's label.
       if (Array.from(container.querySelectorAll(CONTROL_SELECTOR)).some((c) => c !== el && !el.contains(c) && isControl(c) && c.tagName !== "BUTTON")) break;

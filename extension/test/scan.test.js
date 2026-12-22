@@ -46,3 +46,20 @@ test("a date's month, day and year boxes carry the question above them", () => {
   const doc = page(`<div><p>What is your earliest start date?</p>${"<div>".repeat(7)}${boxes}${"</div>".repeat(7)}</div>`);
   assert.deepEqual(scan(doc).map((d) => d.asks), Array(3).fill("What is your earliest start date?"));
 });
+
+test("a long question keeps its start, and text above it goes first (Lever, AnaVation)", () => {
+  const question = `EMPLOYMENT RECORD: List all employment experience, starting with the most recent. ${"Include every employer and date. ".repeat(14)}`.trim();
+  const intro = "About our company and what we do here. ".repeat(12);
+  const huge = `PLEASE READ CAREFULLY. ${"I understand the terms of this form. ".repeat(60)}I certify it.`;
+  const doc = new JSDOM(`<form>
+    <div><div>${question} ✱</div><textarea name="a"></textarea></div>
+    <div><p>${intro}</p><div>Why do you want to work <b>here</b>?</div><textarea name="b"></textarea></div>
+    <div><div>${huge}</div><textarea name="c"></textarea></div>
+  </form>`).window.document;
+  const [a, b, c] = scan(doc).map((d) => d.label);
+  assert.equal(a, `${question} ✱`);
+  assert.equal(b, "Why do you want to work here ?");
+  assert.ok(c.startsWith("PLEASE READ CAREFULLY."));
+  assert.ok(c.endsWith("I certify it."));
+  assert.ok(c.length <= 1500);
+});

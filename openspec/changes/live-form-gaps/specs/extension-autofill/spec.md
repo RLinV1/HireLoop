@@ -23,3 +23,12 @@ treats a star.
 #### Scenario: Paylocity's First Name
 - **WHEN** a field with no `required` attribute is labelled "First Name (required)"
 - **THEN** the field is required, and a blank one is listed under Needs you
+
+### Requirement: A long question keeps its start
+When the text beside a field is long, the extension SHALL drop whole blocks
+of text above the question before it shortens the question, and SHALL keep
+the question's start and end when it must shorten it.
+
+#### Scenario: A long written question
+- **WHEN** the question beside a textarea is one block longer than 400 characters
+- **THEN** Needs you and the written question list show it from its first word

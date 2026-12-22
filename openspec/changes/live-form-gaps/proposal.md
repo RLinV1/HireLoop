@@ -6,6 +6,9 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- A long question beside a field keeps its start instead of its last 400
+  characters.
+
 - "(required)" in a label marks a field required, as `*` does.
 
 - Paylocity's "Apply with resume" upload, which says it will automatically
