@@ -55,6 +55,13 @@ final class HireLoopUITests: XCTestCase {
         app.buttons["sign-in-button"].tap()
     }
 
+    /// Taps a tab bar button where it is drawn: XCUITest's own scroll-to-visible can fail on the tab bar.
+    func tapTab(_ name: String) {
+        let button = app.tabBars.buttons[name]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
     func topTitle() -> String? {
         let title = app.staticTexts.matching(identifier: "card-title").firstMatch
         return title.waitForExistence(timeout: 15) ? title.label : nil
@@ -134,13 +141,13 @@ final class HireLoopUITests: XCTestCase {
     func testStatisticsTab() throws {
         signIn()
         _ = topTitle()
-        app.tabBars.buttons["Statistics"].tap()
-        let applied = app.otherElements["tile:Applied"]
+        tapTab("Statistics")
+        let applied = app.descendants(matching: .any)["tile:Applied"]
         XCTAssertTrue(applied.waitForExistence(timeout: 10))
         waitFor(applied, label: "3")
-        waitFor(app.otherElements["tile:Heard back"], label: "67%")
-        waitFor(app.otherElements["tile:Interview rate"], label: "33%")
-        waitFor(app.otherElements["stage:Interviewing"], label: "1")
+        waitFor(app.descendants(matching: .any)["tile:Heard back"], label: "67%")
+        waitFor(app.descendants(matching: .any)["tile:Interview rate"], label: "33%")
+        waitFor(app.descendants(matching: .any)["stage:Interviewing"], label: "1")
     }
 
     func testSessionSurvivesARelaunchAndSignOutEndsIt() throws {
@@ -150,7 +157,7 @@ final class HireLoopUITests: XCTestCase {
         app.launchArguments = []
         app.launch()
         XCTAssertEqual(topTitle(), "Backend Engineer")
-        app.tabBars.buttons["Statistics"].tap()
+        tapTab("Statistics")
         let signOut = app.buttons["sign-out-button"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 10))
         signOut.tap()
@@ -161,7 +168,7 @@ final class HireLoopUITests: XCTestCase {
     func testHireLoopTabShowsTheWebsite() throws {
         signIn()
         _ = topTitle()
-        app.tabBars.buttons["HireLoop"].tap()
+        tapTab("HireLoop")
         let heading = app.webViews.staticTexts["HireLoop website"]
         XCTAssertTrue(heading.waitForExistence(timeout: 20))
         app.webViews.links["Jobs page"].tap()

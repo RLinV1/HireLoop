@@ -32,7 +32,7 @@ struct SwipeView: View {
                     }
                 } else {
                     if state.cards.count > 1 {
-                        JobCardView(card: state.cards[1])
+                        JobCardView(card: state.cards[1], isTop: false)
                             .scaleEffect(0.95)
                             .offset(y: 14)
                             .allowsHitTesting(false)
@@ -129,7 +129,7 @@ struct SwipeableCard: View {
             let width = geo.size.width
             let threshold = width * 0.3
             let lean = max(-1, min(1, offset.width / threshold))
-            JobCardView(card: card)
+            JobCardView(card: card, isTop: true)
                 .overlay(alignment: lean > 0 ? .topLeading : .topTrailing) {
                     if abs(lean) > 0.05 {
                         let right = lean > 0
@@ -182,6 +182,8 @@ struct SwipeableCard: View {
 
 struct JobCardView: View {
     let card: JobCard
+    /// The card being swiped; the one under it is only drawn.
+    var isTop = true
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -211,7 +213,7 @@ struct JobCardView: View {
                 .foregroundStyle(Brand.ink)
                 .lineLimit(3)
                 .padding(.top, 16)
-                .accessibilityIdentifier("card-title")
+                .accessibilityIdentifier(isTop ? "card-title" : "next-card-title")
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(JobFormat.facts(card), id: \.self) { fact in
                     Text(fact).foregroundStyle(Brand.muted)
