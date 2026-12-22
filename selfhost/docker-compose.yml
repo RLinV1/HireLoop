@@ -90,8 +90,8 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       # Off on purpose: the API creates accounts through the admin API
       # (backend/app/routers/auth.py), which autoconfirm does not apply to,
-      # and password sign-in always refuses an unconfirmed email. A new
-      # account is confirmed from the emailed link (Mailpit by default).
+      # and password sign-in always refuses an unconfirmed email. The API
+      # controls whether new accounts require a link through AUTH_AUTOCONFIRM.
       GOTRUE_MAILER_AUTOCONFIRM: "false"
 
       GOTRUE_SMTP_HOST: ${SMTP_HOST-mailpit}   # empty = send nothing
@@ -283,7 +283,7 @@ services:
       # Company logos: the API reads a company website's own icon once and
       # serves it from the database (app/services/company_logos.py). 0 reads none.
       COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
-      AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-false}
+      AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-true}
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}

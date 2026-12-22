@@ -23,9 +23,9 @@ sh selfhost/supabase/generate-keys.sh      # writes selfhost/.env with fresh sec
 docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
 
-The first build takes several minutes. Then open **http://localhost:3000**
-and sign up. The confirmation email lands in Mailpit at
-**http://localhost:8025**. Open the link there, then sign in.
+The first build takes several minutes. Then open **http://localhost:3000**,
+sign up with your email address, and sign in. Email confirmation is off
+by default for the Compose stack.
 
 Check it with `docker compose -f selfhost/docker-compose.yml ps` and
 `curl http://localhost:8000/health/db`.
@@ -37,7 +37,7 @@ python3 selfhost/smoke_test.py
 ```
 
 It needs only Python 3. It checks the API, the web app and Supabase Auth,
-signs up a throwaway user, confirms it (through Mailpit), signs in, calls a
+signs up a throwaway user, confirms it through Mailpit if required, signs in, calls a
 few signed-in routes and the Claude connection (`/mcp`), then deletes the
 user. It prints PASS or FAIL for each check and exits 1 if any fail. Flags:
 `--api`, `--web`, `--supabase`, `--mailpit` (URLs), `--env-file`, and
@@ -218,6 +218,9 @@ Two separate systems send mail.
 
 **Sign-up and password-reset mail goes through Auth (SMTP).**
 
+- **Signup confirmation:** `AUTH_AUTOCONFIRM=true` lets new users sign in
+  immediately. Set it to `false` in `selfhost/.env` to require a confirmation
+  link, then run `docker compose -f selfhost/docker-compose.yml up -d api`.
 - **Default: Mailpit.** Every email lands at http://localhost:8025. Nothing
   reaches a real inbox. This is fine for a single machine.
 - **Your own SMTP server:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
@@ -305,7 +308,7 @@ reverse proxy that handles HTTPS in front of both.
    above (`location = /auth/v1/verify` and so on) and answer 404 for the
    rest. A proxy that passes all of `/auth/v1` lets anyone call sign-up and
    password sign-in directly, without the web app's bot check.
-5. Use real SMTP, or accept that only you can confirm accounts. Keep Mailpit,
+5. Set `AUTH_AUTOCONFIRM=false` and configure real SMTP for public signup. Keep Mailpit,
    Postgres and, unless you need it, the API off the internet. They bind to
    127.0.0.1 and your proxy should not forward them.
 6. Optional Google sign-in: `selfhost/supabase/README.md`, "Google sign-in".
