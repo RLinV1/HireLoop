@@ -1012,6 +1012,15 @@ async def load_holdings(session: AsyncSession, applicant_id: uuid.UUID) -> Holdi
     )
 
 
+def for_upload(bank: Bank, resume_id: uuid.UUID) -> Bank:
+    """The selected upload's rows plus the applicant's shared entries."""
+    return Bank(
+        entries=[e for e in bank.entries if e.row.resume_id in (None, resume_id)],
+        skills=[s for s in bank.skills if s.resume_id in (None, resume_id) and s.built_resume_id is None],
+        sections=[s for s in bank.sections if s.resume_id in (None, resume_id)],
+    )
+
+
 def entry_response(entry: Entry, resume_ids: list[uuid.UUID] | None = None) -> EntryResponse:
     fields = {name: getattr(entry.row, name) for name in EntryFields.model_fields}
     return EntryResponse.model_validate({

@@ -1,10 +1,26 @@
 """The resume header read by rules and the profile it fills (KAN-436):
 pure, no database. Every name, address and number here is made up."""
 
-from app.services.header_fill import plan
+from app.models.profiles import Applicant_Profile
+from app.services.header_fill import plan, profile_changes
 from app.utils.resume_parser import HeaderReading, read_header
 
 EMPTY = {}
+
+
+def test_primary_resume_preview_does_not_write_to_the_profile():
+    profile = Applicant_Profile(full_name="Current Name", email="login@example.com", location="Albany, NY")
+    changes = profile_changes(
+        profile,
+        "Jane Example\nBoston, MA | jane@example.com | (617) 555-0100\nExperience\n",
+    )
+    assert {change.field: (change.current, change.value) for change in changes} == {
+        "full_name": ("Current Name", "Jane Example"),
+        "contact_email": ("login@example.com", "jane@example.com"),
+        "location": ("Albany, NY", "Boston, MA"),
+        "phone_number": (None, "(617) 555-0100"),
+    }
+    assert (profile.full_name, profile.location, profile.contact_email) == ("Current Name", "Albany, NY", None)
 
 
 def test_a_contact_line_with_a_location_and_a_second_line_of_text():
