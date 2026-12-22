@@ -1,18 +1,15 @@
 """
-Upload fills the profile from the resume's header (KAN-436).
+Plan profile changes from a resume's header.
 
-An uploaded resume's header (`resume_parser.read_header`, rules only, never
-a model) fills the profile's **empty** fields: the contact email, phone,
+The resume's header (`resume_parser.read_header`, rules only) provides the contact email, phone,
 location, LinkedIn, GitHub, Portfolio and Other links, and the resume
-header's Additional line. **A value is never overwritten.** One that
-differs from the profile's comes back as an offer, which the upload's note
-shows with Use This; the student decides. Free text and links with no free
+header's Additional line. Making an uploaded resume primary previews changes
+for the student to approve. Free text and links with no free
 field go to the Additional line, joined with " | ", only when that line is
 empty and the text fits; otherwise the note says there was more than fits.
 
     plan(profile, reading) -> HeaderFill     pure: what to add and offer
-    fill_from_header(session, applicant_id, raw_text) -> HeaderFill
-                                              plans and writes the adds
+    profile_changes(profile, raw_text) -> list[ResumeProfileChange]
 
 Every value passes My Profile's own check (`ApplicantProfileUpdate`)
 before it is added or offered, so a link that is no web address, or a
@@ -20,11 +17,9 @@ value over a column's length, is left out.
 """
 
 import re
-import uuid
 from collections.abc import Mapping
 
 from pydantic import ValidationError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.profiles import Applicant_Profile
 from app.schemas.profile import (
@@ -32,7 +27,9 @@ from app.schemas.profile import (
     ApplicantProfileUpdate,
     HeaderFill,
     HeaderOffer,
+    ResumeProfileChange,
 )
+from app.services.resume_contact import read_contact
 from app.utils.resume_parser import HeaderReading, read_header
 
 # The profile's columns the header fills, in the note's order
@@ -114,16 +111,18 @@ def plan(profile: Mapping[str, str | None], reading: HeaderReading, sign_in_emai
     return fill
 
 
-async def fill_from_header(session: AsyncSession, applicant_id: uuid.UUID, raw_text: str | None) -> HeaderFill:
-    """Reads the upload's header and fills the profile's empty fields in
-    this session; the caller commits it with the upload. Nothing when there
-    is no text or no profile."""
+def profile_changes(profile: Applicant_Profile, raw_text: str | None) -> list[ResumeProfileChange]:
     if not raw_text:
-        return HeaderFill()
-    profile = await session.get(Applicant_Profile, applicant_id)
-    if profile is None:
-        return HeaderFill()
-    fill = plan({f: getattr(profile, f) for f in FIELDS}, read_header(raw_text), profile.email)
-    for field, value in fill.added.items():
-        setattr(profile, field, value)
-    return fill
+        return []
+    current = {field: getattr(profile, field) for field in FIELDS}
+    fill = plan(current, read_header(raw_text), profile.email)
+    updates = {**fill.added, **{offer.field: offer.value for offer in fill.offers}}
+    current["contact_email"] = current["contact_email"] or profile.email
+    changes = [
+        ResumeProfileChange(field=field, current=current[field], value=updates[field])
+        for field in FIELDS if field in updates
+    ]
+    name = read_contact(raw_text).name
+    if name and _checked("full_name", name) and _key("full_name", profile.full_name) != _key("full_name", name):
+        changes.insert(0, ResumeProfileChange(field="full_name", current=profile.full_name, value=name))
+    return changes

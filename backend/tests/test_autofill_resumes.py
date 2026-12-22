@@ -234,6 +234,20 @@ async def _upload_with_entry(database, applicant_id) -> str:
 
 async def test_a_starred_upload_fills_with_its_own_name_contact_and_jobs(student):
     upload = await _upload_with_entry(student.database, student.applicant_id)
+    other = await _upload(student.database, student.applicant_id, name="other.pdf", path="x/other.pdf")
+    async with student.database() as session:
+        await session.execute(
+            text("INSERT INTO bank_entries (applicant_id, resume_id, section, title, organization)"
+                 " VALUES (:applicant, :resume, 'education', 'Other Degree', 'Other University')"),
+            {"applicant": student.applicant_id, "resume": uuid.UUID(other)},
+        )
+        await session.execute(
+            text("INSERT INTO bank_skills (applicant_id, resume_id, name)"
+                 " VALUES (:applicant, NULL, 'Shared Skill'),"
+                 " (:applicant, :picked, 'Picked Skill'), (:applicant, :other, 'Other Skill')"),
+            {"applicant": student.applicant_id, "picked": uuid.UUID(upload), "other": uuid.UUID(other)},
+        )
+        await session.commit()
 
     body = (await student.get("/autofill/me")).json()
 
@@ -244,7 +258,8 @@ async def test_a_starred_upload_fills_with_its_own_name_contact_and_jobs(student
     assert p["linkedin_url"] == "https://linkedin.com/in/raylin"
     assert set(body["from_resume"]) == {"name", "email", "phone", "location", "linkedin_url"}
     assert body["bank_from_resume"] is True
-    assert [(e["title"], e["organization"]) for e in body["bank"]["entries"]] == [("Backend Engineer", "Globex")]
+    assert {e["organization"] for e in body["bank"]["entries"]} == {"Globex", "Acme"}
+    assert {s["name"] for s in body["bank"]["skills"]} == {"Shared Skill", "Picked Skill"}
 
 
 async def test_a_built_resume_keeps_the_profile_and_shows_its_own_entries(student):
@@ -293,6 +308,6 @@ async def test_a_draft_is_written_from_the_resume_the_form_gets(student):
 
     assert picked_upload.status_code == picked_built.status_code == starred.status_code == 200
     sent = ["\n".join(m["content"] for m in prompt) for prompt in fake.prompts]
-    assert "Globex" in sent[0] and "Acme" not in sent[0]
+    assert "Globex" in sent[0] and "Acme" in sent[0]
     assert "Acme" in sent[1] and "Globex" not in sent[1]
-    assert "Globex" in sent[2] and "Acme" not in sent[2]
+    assert "Globex" in sent[2] and "Acme" in sent[2]

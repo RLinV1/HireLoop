@@ -41,9 +41,10 @@ async def pick(
 
 
 async def bank_for(session: AsyncSession, applicant_id: uuid.UUID, picked: ResumeRow | None) -> tuple[Bank, Bank]:
-    """(the whole bank, the bank as `picked` shows it). The second is the
-    same object as the first when the resume shows no entries, or there is
-    no resume, so callers can tell whether the resume narrowed it."""
+    """The whole bank and the bank as the selected resume shows it.
+
+    Both are the same object when there is no scoped resume view.
+    """
     bank = await load_bank(session, applicant_id, local_to=[picked.id] if picked and picked.kind == "built" else ())
     if picked is None:
         return bank, bank

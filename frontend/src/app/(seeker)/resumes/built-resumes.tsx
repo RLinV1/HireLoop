@@ -17,6 +17,7 @@ import { AllFiltersButton, ClearFiltersButton } from "@/components/filter-action
 import { matches, RESUME_TYPES, searchWords, type ResumeType } from "@/components/resume-list";
 import { RESUME_TYPE_ICON, type CardActions, type RowPick } from "@/components/resume-row";
 import { PencilIcon, SearchIcon, TrashIcon, UploadIcon } from "@/components/icons";
+import { DocumentDrop } from "@/components/document-drop";
 import { SELECTION_ROW, SelectionAction, SelectionBar } from "@/components/selection-bar";
 import { GroupHeadingRow, useFolds } from "@/components/table-group";
 import { GroupByOptions, TableSettingsMenu } from "@/components/table-settings";
@@ -482,14 +483,19 @@ export function BuiltResumes({
             className={RESUMES_SEARCH}
           />
         }
-        // Generate Resume, then the layout at the right end of the search's
-        // row, as the Jobs and Applications pages place their view switch.
-        // Generate opens the ways to start a resume (./new-resume-dialog.tsx),
-        // Upload among them: Upload Resume was a button of its own beside it
-        // until 2026-11-11.
         action={
           <>
             {upload.input}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={upload.pick}
+              disabled={upload.full || upload.uploading || generating !== null}
+              title={upload.full ? `You can upload up to ${MAX_UPLOADS} resumes.` : undefined}
+            >
+              <UploadIcon aria-hidden className="size-4" />
+              <ShortLabel verb="Upload" />
+            </Button>
             <Button
               size="sm"
               onClick={() => setCreating(true)}
@@ -512,6 +518,12 @@ export function BuiltResumes({
             />
           </>
         }
+      />
+      <DocumentDrop
+        label="Drop a resume to upload"
+        disabled={upload.uploading || generating !== null || creating}
+        onFile={(file) => void upload.handleFile(file)}
+        onError={upload.setUploadError}
       />
 
       {/* The filter row, as the Tracker's and Up Next's (applications/
@@ -609,10 +621,6 @@ export function BuiltResumes({
       </div>
 
       {rows.length === 0 && !upload.uploading ? (
-        // A way out of the empty list (KAN-825): Upload Resume opens the
-        // file picker at once, and Generate Resume does what the button
-        // above does. It said "Upload a resume…" with no button, and the
-        // only upload was inside the New Resume dialog.
         <EmptyState
           Icon={FileTextIcon}
           title="No Resumes Yet"
@@ -697,12 +705,6 @@ export function BuiltResumes({
         built={resumes}
         uploaded={uploaded}
         onGenerate={() => void generate()}
-        onUpload={upload.pick}
-        uploadDisabled={
-          upload.full
-            ? `You can upload up to ${MAX_UPLOADS} resumes. Delete one to upload another.`
-            : null
-        }
         onCopy={copyResume}
       />
       <DuplicateResumeDialog

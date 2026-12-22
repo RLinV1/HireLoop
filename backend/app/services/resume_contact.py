@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.services.ats_score import SECTION_NAMES
-from app.services.bank import Bank
+from app.services.bank import Bank, for_upload
 
 _HEADING_RE = re.compile(
     rf"^\W*(?:{'|'.join(SECTION_NAMES.values())}|certifications?|leadership|awards|publications)\W*$", re.IGNORECASE)
@@ -123,18 +123,14 @@ def bank_for_resume(
     shown_entries: Mapping[uuid.UUID, int] | None = None, shown_skills: Mapping[uuid.UUID, int] | None = None,
 ) -> Bank:
     """The experience bank as one resume shows it (docs/extension-resume.md):
-    an upload's own entries and skills (ADR 0004), or the entries and skills
-    a built resume shows, in its order. A resume that shows no entry (an
-    upload whose reading found none) answers the whole bank, so a form's job
-    and school fields are never left empty only because of the pick."""
+    the upload's own rows and shared entries, or the entries and skills a
+    built resume shows in its order."""
     if kind == "uploaded":
-        entries = [e for e in bank.entries if e.row.resume_id == resume_id]
-        skills = [s for s in bank.skills if s.resume_id == resume_id]
-    else:
-        shown_entries = shown_entries or {}
-        shown_skills = shown_skills or {}
-        entries = sorted((e for e in bank.entries if e.row.id in shown_entries), key=lambda e: shown_entries[e.row.id])
-        skills = sorted((s for s in bank.skills if s.id in shown_skills), key=lambda s: shown_skills[s.id])
+        return for_upload(bank, resume_id)
+    shown_entries = shown_entries or {}
+    shown_skills = shown_skills or {}
+    entries = sorted((e for e in bank.entries if e.row.id in shown_entries), key=lambda e: shown_entries[e.row.id])
+    skills = sorted((s for s in bank.skills if s.id in shown_skills), key=lambda s: shown_skills[s.id])
     if not entries:
         return bank
     return Bank(entries=entries, skills=skills or bank.skills, sections=bank.sections)

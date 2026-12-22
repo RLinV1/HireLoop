@@ -49,7 +49,7 @@ request:
   (name and experience), and the answer prompt says to write from it.
   `get_my_profile` still gives the whole profile.
 
-A resume with no entries of its own gives the whole bank, as for the fill.
+An uploaded resume with no entries of its own uses shared experiences and skills.
 An answer already in a box stays after a switch; the button drafts from the
 resume the tab has when it is pressed.
 
@@ -100,11 +100,10 @@ fill should match the starred resume, not what was typed in HireLoop.
   lists what was replaced.
 - **A built resume keeps the profile's details**, because its header prints
   the profile's.
-- **The bank is that resume's** (`bank_for_resume`): an upload's own entries
-  and skills (ADR 0004), or the entries and skills a built resume shows, in
-  its order. A resume with no entries keeps the whole bank, so job and school
-  fields never go empty only because of the pick. `bank_from_resume` says
-  which.
+- **The bank follows the selected resume** (`bank_for_resume`). An upload
+  uses its own experiences and skills plus the applicant's shared entries.
+  A built resume uses what it shows, in order, and falls back to the bank
+  when it has no entries. `bank_from_resume` indicates that the bank was scoped.
 - **Application answers are always the profile's**: work authorization,
   sponsorship, EEO, address, how you heard.
 
