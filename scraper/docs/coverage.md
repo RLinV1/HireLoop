@@ -24,7 +24,7 @@ Checked and not built (2026-12-22):
   rule that matches, so every Eightfold board is skipped with reason
   "robots.txt". No board is in `boards.csv`.
 - **JazzHR and Jobvite** had readers and no board only because nobody had run a
-  curated-list import for them. 74 and 28 boards are now in `boards.csv`.
+  curated-list import for them. 74 and 27 boards are now in `boards.csv`.
   Wyetech is on both JazzHR and Lever; the Lever board is retired
   (`discovery-review.json`), since the lists' open links are JazzHR's.
 - **Pinpoint** also has a reader and no board; not checked.
