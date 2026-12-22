@@ -8,13 +8,16 @@ import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.ApiException
+import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
 import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
+import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.deckSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,8 @@ import java.io.IOException
 sealed interface Screen {
     data object Starting : Screen
     data object SignIn : Screen
+    /** Signed in, but the server couldn't be reached at launch: the session is kept for Try again. */
+    data class Offline(val why: String) : Screen
     data class SignedIn(val account: Account) : Screen
 }
 
@@ -36,6 +41,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val sessions = EncryptedSessionStore(app)
     private var api: HireLoopApi? = null
+    // Declared before init, which sets it: a property declared after init would be reset to null.
+    /** The store of the client in use; retired with it, so an old client's late request can't touch the next session. */
+    private var clientStore: ClientSessionStore? = null
 
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -48,6 +56,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var deck: SwipeDeck? = null
         private set
+
+    private val _signingOut = MutableStateFlow(false)
+    /** Sign out waits on the server (it ends the session there too); the buttons show it. */
+    val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
 
     private val _webAddress = MutableStateFlow(settings.webAddress)
     /** The website the HireLoop tab shows, or null until the API names one or the user types it. */
@@ -62,7 +74,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val address = settings.serverAddress
         if (address != null && sessions.load() != null) {
-            api = HireLoopApi(address, sessions)
+            api = client(address)
             viewModelScope.launch { openAccount() }
         } else {
             _screen.value = Screen.SignIn
@@ -79,7 +91,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _signIn.value = SignInState(busy = true)
         viewModelScope.launch {
             try {
-                val client = HireLoopApi(parsed, sessions)
+                val client = client(parsed)
                 client.signIn(email, password)
                 if (settings.serverAddress != parsed) {
                     settings.webAddress = null
@@ -93,6 +105,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _signIn.value = SignInState(error = e.message ?: "Couldn't reach that address.")
             }
         }
+    }
+
+    /** A new client for [address], retiring the last one. */
+    private fun client(address: String): HireLoopApi {
+        clientStore?.retire()
+        val store = ClientSessionStore(sessions)
+        clientStore = store
+        return HireLoopApi(address, store, onSignedOut = ::sessionEnded)
+    }
+
+    /**
+     * The server refused the refresh token (the session was signed out
+     * elsewhere, or expired): back to sign-in with the reason, instead of
+     * every screen saying "Signed out" on its own.
+     */
+    private fun sessionEnded() {
+        viewModelScope.launch(Dispatchers.Main) {
+            if (_screen.value is Screen.SignIn) return@launch
+            leave()
+            _signIn.value = SignInState(error = "Your session ended. Sign in again.")
+        }
+    }
+
+    /** Opens the account again after the server couldn't be reached, with the saved session. */
+    fun retry() {
+        if (_screen.value !is Screen.Offline) return
+        val address = settings.serverAddress ?: return
+        api = client(address)
+        _screen.value = Screen.Starting
+        viewModelScope.launch { openAccount() }
     }
 
     private suspend fun openAccount() {
@@ -115,10 +157,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _screen.value = Screen.SignIn
                 _signIn.value = SignInState(error = "Signed out. Sign in again.")
             } else {
-                offline(e.message)
+                offline(e.message ?: Unreachable.MESSAGE)
             }
         } catch (e: IOException) {
-            offline("Couldn't reach your HireLoop server.")
+            offline(Unreachable.MESSAGE)
         }
     }
 
@@ -154,9 +196,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
-    private fun offline(why: String?) {
-        _screen.value = Screen.SignIn
-        _signIn.value = SignInState(error = "$why Check that your server is running, then sign in again.")
+    /**
+     * The server couldn't be reached at launch. The session stays: the
+     * Offline screen's Try again opens it with no password, and its Sign out
+     * ends it.
+     */
+    private fun offline(why: String) {
+        deck = null
+        _screen.value = Screen.Offline(why)
     }
 
     fun swipe(direction: Swipe) {
@@ -198,16 +245,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut() {
         val client = api
+        _signingOut.value = true
         viewModelScope.launch {
             client?.signOut()
-            // The HireLoop tab's website session goes too.
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-            WebStorage.getInstance().deleteAllData()
-            api = null
-            deck = null
-            _stats.value = StatsState()
-            _screen.value = Screen.SignIn
+            leave()
+            _signingOut.value = false
         }
+    }
+
+    /** Signed out here: the HireLoop tab's website session goes too. */
+    private fun leave() {
+        clientStore?.retire()
+        clientStore = null
+        CookieManager.getInstance().removeAllCookies(null)
+        CookieManager.getInstance().flush()
+        WebStorage.getInstance().deleteAllData()
+        api = null
+        deck = null
+        _stats.value = StatsState()
+        _screen.value = Screen.SignIn
     }
 }

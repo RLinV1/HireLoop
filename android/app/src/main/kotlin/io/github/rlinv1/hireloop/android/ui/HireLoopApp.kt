@@ -33,6 +33,7 @@ fun HireLoopApp(model: AppViewModel) {
             CircularProgressIndicator()
         }
         Screen.SignIn -> SignInScreen(model)
+        is Screen.Offline -> OfflineScreen(model, s.why)
         is Screen.SignedIn -> SignedIn(model, s)
     }
 }

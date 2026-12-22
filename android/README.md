@@ -64,6 +64,11 @@ open, the tab asks for the website's address. The website has its own
 sign-in: sign in there once with your email and password. Signing in with
 Google doesn't work inside an app, so use a password.
 
+If the app opens while your server is off or your phone is offline, it
+says it can't reach HireLoop and keeps you signed in: press **Try again**
+once the server is back. If your session ends at the server (you signed out
+everywhere, or it expired), the app asks you to sign in again.
+
 Your session's tokens are kept encrypted on the phone (Android Keystore),
 and left out of backups. **Sign out** on the Statistics tab ends the session
 on the server too, and signs the HireLoop tab out of the website.
