@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { apiUpload, apiGet, apiDelete } from "@/lib/api";
 import { apiFetch, errorMessage, extractErrorMessage } from "@/lib/auth";
 import { pathSegment } from "@/lib/path-segment";
@@ -81,13 +82,35 @@ export async function deleteResume(
 //   return { id: claimsData.claims.sub, token };
 // }
 
-// Makes this the applicant's primary resume.
-export async function setPrimaryResume(resumeId: string): Promise<{ error: string | null }> {
+export type ResumeProfileChange = { field: string; current: string | null; value: string };
+
+export async function previewPrimaryResume(
+  resumeId: string,
+): Promise<{ changes: ResumeProfileChange[] | null; error: string | null }> {
   try {
     const { id, token } = await getApplicantSession();
-    const res = await apiFetch(`${resumePath(id, resumeId)}/default`, { method: "PUT" }, token);
+    const res = await apiGet(`${resumePath(id, resumeId)}/default/preview`, token);
+    if (!res.ok) return { changes: null, error: await extractErrorMessage(res) };
+    return { changes: await res.json(), error: null };
+  } catch {
+    return { changes: null, error: "Could not load the personal info preview." };
+  }
+}
+
+export async function setPrimaryResume(
+  resumeId: string,
+  changes: ResumeProfileChange[] = [],
+): Promise<{ error: string | null }> {
+  try {
+    const { id, token } = await getApplicantSession();
+    const res = await apiFetch(
+      `${resumePath(id, resumeId)}/default`,
+      { method: "PUT", body: JSON.stringify({ changes }) },
+      token,
+    );
     if (!res.ok) return { error: await extractErrorMessage(res) };
     resumesChanged();
+    if (changes.length) revalidatePath("/profile");
     return { error: null };
   } catch {
     return { error: "Could not reach the server." };

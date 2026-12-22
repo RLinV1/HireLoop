@@ -3,7 +3,7 @@
 import { FileTextIcon } from "@phosphor-icons/react/ssr";
 import { useState } from "react";
 
-import { ArrowLeftIcon, UploadIcon } from "@/components/icons";
+import { ArrowLeftIcon } from "@/components/icons";
 import {
   Dialog,
   DialogContent,
@@ -48,17 +48,11 @@ import type { Source } from "../jobs/resume-picker";
 /**
  * The New Resume dialog, which Generate Resume opens on the Resumes page
  * (2026-11-11, after Simplify's "How would you like to create this
- * resume?"): the three ways to start a resume in one place. Upload Resume
- * was its own button beside Generate Resume until then; the user wanted
- * one button, named for the main way. The dialog was titled "Generate a
- * Resume" until KAN-825, which named it for all three, Upload among them;
- * the button keeps its name.
+ * resume?"): the ways to generate a resume from experiences or an existing resume.
  *
  *   Start From Your Experiences  Generate as it was: every bank entry, the
  *                                duplicate check, then the editor
  *                                (./built-resumes.tsx, `generate`)
- *   Upload a Resume              the page's file picker (./upload-resume.tsx,
- *                                `pick`); its experiences join the bank
  *   Start With a Resume You Have  a small Documents table (`StartTable`):
  *                                a radio per row, the name with the
  *                                Primary badge, Target Job, Date Modified
@@ -70,8 +64,7 @@ import type { Source } from "../jobs/resume-picker";
  *                                (POST .../built-resumes/copy), opened in
  *                                the editor
  *
- * The first two are the shared option rows (components/ui/option-row.tsx,
- * Auto Apply's old setup row), and act at once; the third needs a pick, so it
+ * The first option acts at once. Starting with an existing resume needs a pick, so it
  * ends with the footer's filled button, as every resume picker does.
  *
  * The table scrolls inside itself and nothing else moves (2026-11-11, the
@@ -88,8 +81,6 @@ export function NewResumeDialog({
   built,
   uploaded,
   onGenerate,
-  onUpload,
-  uploadDisabled,
   onCopy,
 }: {
   open: boolean;
@@ -97,10 +88,6 @@ export function NewResumeDialog({
   built: BuiltResume[];
   uploaded: ResumeItem[];
   onGenerate: () => void;
-  /** Opens the file picker. Called in the click, as a browser requires. */
-  onUpload: () => void;
-  /** Why Upload is off (the five-upload limit), or null. */
-  uploadDisabled: string | null;
   /** Makes the new resume and opens it; its error, if any, shows here. */
   onCopy: (source: Source) => Promise<string | null>;
 }) {
@@ -113,8 +100,6 @@ export function NewResumeDialog({
             uploaded={uploaded}
             onClose={() => onOpenChange(false)}
             onGenerate={onGenerate}
-            onUpload={onUpload}
-            uploadDisabled={uploadDisabled}
             onCopy={onCopy}
           />
         )}
@@ -178,16 +163,12 @@ function Body({
   uploaded,
   onClose,
   onGenerate,
-  onUpload,
-  uploadDisabled,
   onCopy,
 }: {
   built: BuiltResume[];
   uploaded: ResumeItem[];
   onClose: () => void;
   onGenerate: () => void;
-  onUpload: () => void;
-  uploadDisabled: string | null;
   onCopy: (source: Source) => Promise<string | null>;
 }) {
   const rows = rowsOf(built, uploaded);
@@ -236,7 +217,7 @@ function Body({
         <DialogHeader className="border-border-subtle border-b px-6 pt-5 pr-12 pb-4">
           <DialogTitle>New Resume</DialogTitle>
           <DialogDescription>
-            Start from your experiences, upload a resume, or start with one you already have.
+            Start from your experiences or a resume you already have.
           </DialogDescription>
         </DialogHeader>
       )}
@@ -262,20 +243,10 @@ function Body({
           <OptionRow
             icon={<FileTextIcon aria-hidden className="text-ink size-5" />}
             title="Start From Your Experiences"
-            line="Every experience in your bank, ready to edit."
+            line="Generate a resume from your current experiences."
             onClick={() => {
               onClose();
               onGenerate();
-            }}
-          />
-          <OptionRow
-            icon={<UploadIcon className="text-ink size-5" />}
-            title="Upload a Resume"
-            line={uploadDisabled ?? "A PDF or Word file. Its experiences join your bank."}
-            disabled={uploadDisabled != null}
-            onClick={() => {
-              onUpload();
-              onClose();
             }}
           />
         </Card>

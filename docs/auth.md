@@ -19,8 +19,9 @@ never signs a token.
   (`JWT_KEYS`, `JWT_JWKS`). Keep that file private and backed up: without it
   no session can be verified.
 - Email goes through SMTP (`SMTP_*`). By default that is Mailpit, which
-  catches every message at `http://localhost:8025`. With no email at all, set
-  `AUTH_AUTOCONFIRM=true` so a new account is confirmed as it is made.
+  catches every message at `http://localhost:8025`. The Compose stack defaults
+  to `AUTH_AUTOCONFIRM=true`, so new accounts can sign in immediately. Set it
+  to `false` to require a confirmation link.
 - Google sign-in is optional (`GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`). Its redirect is
   `<SUPABASE_PUBLIC_URL>/auth/v1/callback`, and each web origin's

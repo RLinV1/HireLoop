@@ -31,13 +31,13 @@
     return norm([d.label, d.aria, d.name, d.id, d.placeholder, d.autocomplete, d.automation].filter(Boolean).join(" "));
   }
 
-  /** The element that holds one account form: its <form>, else the page. */
+  /** The element that holds one account form, including Workday's dialogs. */
   function scopeOf(d, doc) {
-    return (d.el.form || (d.el.closest && d.el.closest("form"))) || doc;
+    return d.el.form || d.el.closest("form, dialog, [role='form'], [role='dialog'], [data-automation-id='createAccountPage']") || doc;
   }
 
   function within(scope, d, doc) {
-    return scope === doc ? true : scope.contains(d.el);
+    return scope === doc || scope.contains(d.el) || d.el.form === scope;
   }
 
   /** The words of the buttons and headings that say what a form is for. */
@@ -147,30 +147,73 @@
   function typedIn(found) {
     if (!found || found.mode !== "signup" || !found.login) return null;
     const login = (found.login.el.value || "").trim();
+    if (found.confirmLogin && found.confirmLogin.el.value.trim().toLowerCase() !== login.toLowerCase()) return null;
     const [password, ...rest] = found.passwords.map((d) => d.el.value);
     return login && password && rest.every((p) => p === password) ? { login, password } : null;
   }
 
+  function sameAccount(a, b) {
+    return b && a.password === b.password && a.login.toLowerCase() === b.login.toLowerCase();
+  }
+
+  function registrationWords(control) {
+    return norm([control?.textContent, control?.getAttribute("aria-label"), control?.value,
+      control?.getAttribute("data-automation-id")].filter(Boolean).join(" "));
+  }
+
+  function locallyValid(scope) {
+    return !scope.matches("form:invalid") && !scope.querySelector(
+      "input:invalid, select:invalid, textarea:invalid, input[type='checkbox'][aria-required='true']:enabled:not(:checked)",
+    );
+  }
+
   function watch(doc, account, { read, isSubmitControl, onTyped, trusted = (e) => e.isTrusted }) {
     let last = account;
-    const check = () => {
-      const now = typedIn(read());
-      if (!now || (now.password === last.password && now.login.toLowerCase() === last.login.toLowerCase())) return;
-      last = now;
-      onTyped(now);
+    let saving = null;
+    let next = null;
+    const save = async (now) => {
+      if (!now) return;
+      if (saving) {
+        next = sameAccount(now, saving) ? null : now;
+        return;
+      }
+      if (sameAccount(now, last)) return;
+      saving = now;
+      try {
+        if ((await onTyped(now))?.ok) last = now;
+      } catch {
+        // An identical edit can be retried after a failed save.
+      } finally {
+        saving = null;
+        const queued = next;
+        next = null;
+        if (queued) void save(queued);
+      }
     };
     const onClick = (event) => {
       if (!trusted(event) || !event.target?.closest) return;
       const el = event.target.closest("button, input, a, [role='button']");
-      const said = el ? text.words(el.textContent || el.getAttribute("aria-label") || el.value) : "";
-      if (el && isSubmitControl(el) && !(SIGN_IN.test(said) && !SIGN_UP.test(said))) check();
+      if (!el || event.defaultPrevented || !isSubmitControl(el) || !SIGN_UP.test(registrationWords(el))) return;
+      // Native submit controls go through the validated submit event.
+      if (el.form && (el.type === "submit" || el.type === "image")) return;
+      const found = read();
+      const scope = found?.scope;
+      if (!scope || scope === doc || !scope.contains(el) || !locallyValid(scope)) return;
+      void save(typedIn(found));
     };
     const onSubmit = (event) => {
-      if (trusted(event)) check();
+      if (!trusted(event)) return;
+      const found = read();
+      const scope = found?.scope;
+      if (!scope || scope !== event.target || !scope.matches("form") || !locallyValid(scope)) return;
+      const said = registrationWords(event.submitter);
+      if (SIGN_IN.test(said) && !SIGN_UP.test(said)) return;
+      void save(typedIn(found));
     };
     doc.addEventListener("click", onClick, true);
     doc.addEventListener("submit", onSubmit, true);
     return () => {
+      next = null;
       doc.removeEventListener("click", onClick, true);
       doc.removeEventListener("submit", onSubmit, true);
     };

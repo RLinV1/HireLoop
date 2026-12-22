@@ -9,6 +9,7 @@ import {
   openingPick,
   otherVersions,
   rowMatches,
+  shows,
   rowsOf,
   skillMatches,
   skillRows,
@@ -35,12 +36,21 @@ function entry(id: string, fields: Partial<BankEntry> = {}): BankEntry {
   } as BankEntry;
 }
 
-test("the page opens on All Experiences unless the URL names a resume it holds", () => {
+test("the page follows the primary resume unless an explicit filter is selected", () => {
   const resumes = [resume("a", true)];
-  assert.equal(openingPick(resumes, undefined), ALL);
-  assert.equal(openingPick(resumes, "gone"), ALL);
+  assert.equal(openingPick(resumes, undefined), "a");
+  assert.equal(openingPick(resumes, "gone"), "a");
   assert.equal(openingPick(resumes, "a"), "a");
-  assert.equal(openingPick(resumes, "none"), ALL);
+  assert.equal(openingPick(resumes, ALL), ALL);
+  assert.equal(openingPick([], undefined), ALL);
+});
+
+test("a resume shows its own imports and manual items, including manual items used on another resume", () => {
+  const uploads = new Set(["a", "b"]);
+  assert.equal(shows("a", { resume_ids: ["a"] }, uploads), true);
+  assert.equal(shows("a", { resume_ids: ["b", "built"] }, uploads), false);
+  assert.equal(shows("a", { resume_ids: ["built"] }, uploads), true);
+  assert.equal(shows("a", { resume_ids: [] }, uploads), true);
 });
 
 test("All Experiences shows copies once, the primary resume's first", () => {
