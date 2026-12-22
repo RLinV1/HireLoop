@@ -172,9 +172,14 @@ test("matches pass Date Posted and ids are one path segment", async () => {
     fetch: s.fetch,
     sessions: new MemorySessionStore(session(1)),
   });
-  const list = await api.matches("u/1", 20, 3);
+  const list = await api.matches("u/1", 20, 3, {
+    workStyles: ["remote", "hybrid"],
+    jobTypes: [],
+    experience: [],
+    visa: true,
+  });
   assert.equal(list[0].id, "j1");
-  assert.match(s.calls[0].url, /size=20&posted_within=3$/);
+  assert.match(s.calls[0].url, /size=20&posted_within=3&work_style=remote&work_style=hybrid&visa=sponsors$/);
   assert.equal((await api.pass("u1", "j?1")).stage, "skipped");
 });
 

@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { validDatePosted } from "../core/date-posted.ts";
+import { cleanFilters, type DeckFilters } from "../core/deck-filters.ts";
 import { parseServerAddress } from "../core/server-address.ts";
 import { parseWebAddress } from "../core/web-address.ts";
 
@@ -20,12 +21,21 @@ export interface Settings {
   apiAddress: string | null;
   webAddress: string | null;
   datePosted: number | null;
+  /** The Swipe deck's Workplace, Job Type, Experience and visa filters. */
+  filters: DeckFilters;
   bounds: Bounds | null;
   /** Notifications when jobs need the applicant; on unless turned off. */
   notify: boolean;
 }
 
-const EMPTY: Settings = { apiAddress: null, webAddress: null, datePosted: null, bounds: null, notify: true };
+const EMPTY: Settings = {
+  apiAddress: null,
+  webAddress: null,
+  datePosted: null,
+  filters: cleanFilters(null),
+  bounds: null,
+  notify: true,
+};
 
 export class SettingsFile {
   private readonly file: string;
@@ -73,6 +83,7 @@ function clean(raw: unknown): Settings {
     apiAddress: address(v.apiAddress, parseServerAddress),
     webAddress: address(v.webAddress, parseWebAddress),
     datePosted: validDatePosted(v.datePosted),
+    filters: cleanFilters(v.filters),
     bounds: bounds && bounds.width >= 400 && bounds.height >= 300 ? bounds : null,
     notify: v.notify !== false,
   };

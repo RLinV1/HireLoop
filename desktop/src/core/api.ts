@@ -5,6 +5,7 @@
 // host. Plain TypeScript: the fetch it uses is passed in (Electron's
 // network stack in the app, a stand-in in tests).
 
+import { filterQuery, type DeckFilters } from "./deck-filters.ts";
 import type { Account, Application, ApplicationStage, JobCard, ServerConfig, Session } from "./models.ts";
 import { parseServerAddress } from "./server-address.ts";
 
@@ -118,11 +119,18 @@ export class HireLoopApi {
   /**
    * The applicant's best matches not yet queued, skipped or applied, best
    * first (only jobs auto apply fills). The server keeps to the Jobs page's
-   * two-week window; `postedWithin` (days) narrows it as Date Posted does.
+   * two-week window; `postedWithin` (days) narrows it as Date Posted does,
+   * and `filters` as the Jobs page's filter row does.
    */
-  async matches(applicantId: string, size = 20, postedWithin: number | null = null): Promise<JobCard[]> {
-    const query: Record<string, string> = { size: String(size) };
-    if (postedWithin !== null) query.posted_within = String(postedWithin);
+  async matches(
+    applicantId: string,
+    size = 20,
+    postedWithin: number | null = null,
+    filters: DeckFilters | null = null,
+  ): Promise<JobCard[]> {
+    const query: Array<[string, string]> = [["size", String(size)]];
+    if (postedWithin !== null) query.push(["posted_within", String(postedWithin)]);
+    if (filters) query.push(...filterQuery(filters));
     const list = await this.json<JobCard[]>("GET", `/applicants/${seg(applicantId)}/auto-apply/matches`, { query });
     if (!Array.isArray(list) || !list.every(isJobCard)) throw notHireLoop();
     return list;
@@ -159,9 +167,9 @@ export class HireLoopApi {
 
   // --- plumbing ---
 
-  url(path: string, query: Record<string, string> = {}): string {
+  url(path: string, query: Array<[string, string]> = []): string {
     const u = new URL(this.base + path);
-    for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
+    for (const [k, v] of query) u.searchParams.append(k, v);
     return u.toString();
   }
 
@@ -259,7 +267,7 @@ interface SendOptions {
   auth?: boolean;
   retry?: boolean;
   body?: unknown;
-  query?: Record<string, string>;
+  query?: Array<[string, string]>;
 }
 
 /** FastAPI's `detail`: a sentence, or a list of validation errors. */

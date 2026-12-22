@@ -15,7 +15,13 @@ const main = path.join(__dirname, "..", "dist", "main.js");
 interface StandIn {
   apiUrl: string;
   webUrl: string;
-  state: { stages: Map<string, string>; log: string[]; redirectConfig: boolean; tokens: Map<string, string> };
+  state: {
+    stages: Map<string, string>;
+    log: string[];
+    redirectConfig: boolean;
+    tokens: Map<string, string>;
+    lastMatchesQuery: string;
+  };
   close(): Promise<void>;
 }
 
@@ -115,7 +121,7 @@ test("Date Posted narrows the deck and is remembered", async () => {
     await expect(page.locator("#card .company")).toHaveText(company);
     await page.click("#queue");
   }
-  await expect(page.locator("#deck-empty")).toContainText("No more matches with this Date Posted choice.");
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
   await app.close();
 
   const again = await launch();
@@ -123,6 +129,26 @@ test("Date Posted narrows the deck and is remembered", async () => {
   if (await again.page.locator("#address").isVisible()) await signIn(again.page);
   await expect(again.page.locator(".chip[aria-pressed=true]")).toHaveText("Past 3 Days");
   await again.app.close();
+});
+
+test("Filters narrow the deck as the Jobs page's do", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click("#filters-button");
+  await page.click('[data-filter="workStyles:remote"]');
+  await expect(page.locator("#filters-button")).toHaveText("Filters (1)");
+  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
+  expect(server.state.lastMatchesQuery).toContain("work_style=remote");
+  await page.click('[data-filter="jobTypes:internship"]');
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
+  await page.click("#clear-filters");
+  await expect(page.locator("#filters-button")).toHaveText("Filters");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click('[data-filter="visa"]');
+  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
+  expect(server.state.lastMatchesQuery).toContain("visa=sponsors");
+  await app.close();
 });
 
 test("Statistics count every stage", async () => {
