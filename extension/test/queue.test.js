@@ -662,3 +662,148 @@ test("a submit on another posting in a queue tab never marks the queued job as s
   assert.equal(other.some((p) => p.includes(job(1))), false);
   assert.ok(other.includes(`/jobs/${job(9)}/applied`));
 });
+
+test("formUrl: a Paylocity and a Jobvite posting open on their form", () => {
+  const at = (apply_url) => formUrl({ job: { apply_url } });
+  assert.equal(at("https://recruiting.paylocity.com/Recruiting/Jobs/Details/4747656"), "https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4747656");
+  assert.equal(at("https://recruiting.paylocity.com/recruiting/jobs/Details/4747656/Acme/Intern?src=x"), "https://recruiting.paylocity.com/recruiting/jobs/Apply/4747656?src=x");
+  assert.equal(at("https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4747656"), "https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4747656");
+  assert.equal(at("https://jobs.jobvite.com/nutanix/job/odl5AfwX"), "https://jobs.jobvite.com/nutanix/job/odl5AfwX/apply");
+  assert.equal(at("https://jobs.jobvite.com/nutanix/job/odl5AfwX/apply"), "https://jobs.jobvite.com/nutanix/job/odl5AfwX/apply");
+});
+
+const POSTING = "https://boards.example.test/jobs/1";
+const NONE = { total: 0, needs: 0, questions: 0, account: false };
+const hint = (more) => ({ link: null, press: false, botCheck: false, ...more });
+
+async function onPosting(options = {}) {
+  const w = world({ queued: 1, ...options });
+  w.deps.hiringHost = (host) => host === "jobs.lever.co";
+  await w.q.open({ windowId: 7 });
+  const tabId = [...w.tabs.keys()][0];
+  await w.q.loaded(tabId);
+  w.navigations = [];
+  const update = w.deps.tabs.update;
+  w.deps.tabs.update = async (id, props) => {
+    if (props.url) w.navigations.push(props.url);
+    return update(id, props);
+  };
+  w.report = (more, frameId = 0, counts = NONE, from = w.tabs.get(tabId).url) => w.q.filled(tabId, { ...counts, page: more }, frameId, from);
+  w.tab = tabId;
+  w.puts = () => w.calls.filter((c) => c.method === "PUT").map((c) => c.body.state);
+  w.reason = async () => (await w.q.status()).jobs[0].reason;
+  return w;
+}
+
+test("a page with no form and one Apply link is opened on that link, in the same tab, once", async () => {
+  const w = await onPosting();
+  assert.equal(await w.report(hint({ link: `${POSTING}/apply`, press: true })), "filling");
+  assert.deepEqual(w.navigations, [`${POSTING}/apply`]);
+  assert.deepEqual(w.puts(), []);
+  await w.q.loaded(w.tab);
+  assert.equal(await w.report(hint({ link: `${POSTING}/apply2`, press: true })), "needs_you");
+  assert.deepEqual(w.navigations, [`${POSTING}/apply`]);
+  assert.equal(await w.reason(), "press_apply");
+});
+
+test("a link to a known hiring system is followed, and its form is filled there", async () => {
+  const w = await onPosting();
+  const link = "https://jobs.lever.co/acme/00000000-0000-4000-8000-000000000009/apply";
+  await w.report(hint({ link, press: true }));
+  assert.deepEqual(w.navigations, [link]);
+  await w.q.loaded(w.tab);
+  assert.equal(await w.report(hint(), 0, { total: 5, needs: 0, questions: 0 }), "ready");
+});
+
+test("a page can't send the queue to another site, another posting, plain http or a site not allowed", async () => {
+  for (const [link, options] of [
+    ["https://evil.example.org/apply", {}],
+    ["https://example.test.evil.org/apply", {}],
+    ["http://boards.example.test/jobs/1/apply", {}],
+    ["https://me:pw@boards.example.test/apply", {}],
+    ["https://boards.example.test/apply", { permitted: (url) => !url.endsWith("/apply") }],
+    ["javascript:alert(1)", {}],
+  ]) {
+    const w = await onPosting(options);
+    assert.equal(await w.report(hint({ link, press: true })), "needs_you", link);
+    assert.deepEqual(w.navigations, [], link);
+    assert.equal(await w.reason(), "press_apply", link);
+  }
+});
+
+test("a followed link that lands somewhere the queue may not fill leaves the tab needing you", async () => {
+  const w = await onPosting();
+  await w.report(hint({ link: `${POSTING}/apply`, press: true }));
+  w.tabs.get(w.tab).url = "https://evil.example.org/form";
+  await w.q.loaded(w.tab);
+  assert.equal((await w.q.status()).jobs[0].state, "needs_you");
+});
+
+test("an Apply button is not pressed: the tab says to press it, in the badge and to the web app", async () => {
+  const w = await onPosting();
+  assert.equal(await w.report(hint({ press: true })), "needs_you");
+  assert.deepEqual(w.navigations, []);
+  assert.equal(await w.reason(), "press_apply");
+  assert.match(w.badges.at(-1).title, /Press Apply on this page\. HireLoop fills the form when it opens\./);
+  assert.equal(await w.report(hint(), 0, { total: 5, needs: 0, questions: 0 }), "ready");
+  assert.equal(await w.reason(), undefined);
+});
+
+test("a form that still needs answers loses the reason too", async () => {
+  const w = await onPosting();
+  await w.report(hint({ press: true }));
+  await w.report(hint(), 0, { total: 5, needs: 2, questions: 0 });
+  assert.equal(await w.reason(), undefined);
+});
+
+test("a bot check says so and follows nothing", async () => {
+  const w = await onPosting();
+  await w.report(hint({ botCheck: true, link: `${POSTING}/apply` }));
+  assert.deepEqual(w.navigations, []);
+  assert.equal(await w.reason(), "bot_check");
+});
+
+test("a form in one of the page's frames means the page isn't followed", async () => {
+  const w = await onPosting();
+  await w.report(null, 3, { total: 4, needs: 0, questions: 0 });
+  assert.equal(await w.report(hint({ link: `${POSTING}/apply`, press: true })), "ready");
+  assert.deepEqual(w.navigations, []);
+});
+
+test("only the top page's links are followed", async () => {
+  const w = await onPosting();
+  await w.report(hint({ link: `${POSTING}/apply`, press: true }), 4);
+  assert.deepEqual(w.navigations, []);
+});
+
+test("once a tab needs you, a page the applicant browses to is not followed", async () => {
+  const w = await onPosting();
+  await w.report(hint());
+  await w.report(hint({ link: `${POSTING}/apply`, press: true }));
+  assert.deepEqual(w.navigations, []);
+});
+
+test("a tab that isn't the queue's is never navigated", async () => {
+  const w = await onPosting();
+  assert.equal(await w.q.filled(999, { ...NONE, page: hint({ link: `${POSTING}/apply` }) }, 0, POSTING), null);
+  assert.deepEqual(w.navigations, []);
+});
+
+test("a page that never loads keeps the job queued and says the site isn't answering", async () => {
+  const w = world({ queued: 1, inject: async () => { throw new Error("Frame with ID 0 is showing error page"); } });
+  await w.q.open({ windowId: 7 });
+  await w.q.loaded([...w.tabs.keys()][0]);
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "needs_you", reason: "site_down" }]);
+  assert.equal(w.calls.filter((c) => c.method !== "GET").length, 0);
+  assert.match(w.badges.at(-1).title, /This site isn't answering\. Try again later\./);
+});
+
+test("a tab reloaded after its site didn't answer still follows the Apply link", async () => {
+  let down = true;
+  const w = await onPosting({ inject: async () => { if (down) throw new Error("Frame with ID 0 is showing error page"); } });
+  assert.equal(await w.reason(), "site_down");
+  down = false;
+  await w.q.loaded(w.tab);
+  assert.equal(await w.report(hint({ link: `${POSTING}/apply`, press: true })), "filling");
+  assert.deepEqual(w.navigations, [`${POSTING}/apply`]);
+});

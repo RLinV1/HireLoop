@@ -121,7 +121,20 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     }, preview);
   }
 
+  async function drawReason() {
+    const stored = await chrome.storage?.session?.get("queueTabs");
+    const reason = stored?.queueTabs?.[active]?.reason;
+    const line = $("queue-reason");
+    line.textContent = reason ? globalThis.jfhQueue.REASONS[reason] || "" : "";
+    line.hidden = !line.textContent || !signedIn;
+  }
+
+  chrome.storage?.onChanged.addListener((changes, area) => {
+    if (area === "session" && changes.queueTabs) drawReason();
+  });
+
   function draw() {
+    drawReason();
     const forms = [...reviews.values()].filter((r) => r.tabId === active).sort((a, b) => a.frameId - b.frameId);
     const selected = forms.find((r) => r.key === picker.value) || forms.find((r) => r.hasFields) || forms[0];
     picker.hidden = forms.length < 2;

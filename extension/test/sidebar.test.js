@@ -9,7 +9,7 @@ const { JSDOM } = require("jsdom");
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-async function setup({ tabs, hiring = () => false, own, framed = false }) {
+async function setup({ tabs, hiring = () => false, own, framed = false, storage }) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { pretendToBeVisual: true });
   const attach = dom.window.Element.prototype.attachShadow;
   dom.window.Element.prototype.attachShadow = function open(init) { return attach.call(this, { ...init, mode: "open" }); };
@@ -19,6 +19,7 @@ async function setup({ tabs, hiring = () => false, own, framed = false }) {
   let activated;
   const chrome = {
     runtime: { id: "me", onMessage: { addListener() {} } },
+    storage,
     tabs: {
       query: async () => [{ id: active, windowId: 1 }],
       get: async (id) => tabs[id],
@@ -147,4 +148,19 @@ test("the panel on a page stays with its own tab and opens on the review", async
   t.press();
   await tick(20);
   assert.deepEqual(t.calls.fill, [2]);
+});
+
+test("the side panel says why the queue's tab waits, and follows the change", async () => {
+  globalThis.jfhQueue = require("../src/queue.js");
+  const stored = { queueTabs: { 1: { reason: "press_apply" } } };
+  let changed;
+  const storage = { session: { get: async () => stored }, onChanged: { addListener(fn) { changed = fn; } } };
+  await setup({ tabs: { 1: { id: 1, url: "https://example.com/blog", title: "Blog" } }, storage });
+  const line = document.getElementById("queue-reason");
+  assert.equal(line.textContent, "Press Apply on this page. HireLoop fills the form when it opens.");
+  assert.equal(line.hidden, false);
+  delete stored.queueTabs[1].reason;
+  changed({ queueTabs: {} }, "session");
+  await tick(10);
+  assert.equal(line.hidden, true);
 });

@@ -371,12 +371,18 @@ try {
     // the page that won't load holds its tab until it fails.
     const added = [...(reopenThree ? [job(3)] : []), job(7), job(8), job(9)].slice(0, 3);
     assert.deepEqual([...again.jobIds].sort(), [job(2), job(4), ...added].sort());
-    await until(() => finishes().some((f) => f.jobId === job(8) && f.outcome === "failed"), 30000, "the unreachable job to fail");
-    const status = await app.evaluate(() => window.hl({ type: "run/status" }));
-    assert.equal(status.jobs.find((t) => t.jobId === job(8)).state, "failed");
+    const status = await until(async () => {
+      const s = await app.evaluate(() => window.hl({ type: "run/status" }));
+      return s.jobs.find((t) => t.jobId === job(8))?.reason === "site_down" && s;
+    }, 30000, "the unreachable job to say the site is down");
+    assert.equal(status.jobs.find((t) => t.jobId === job(8)).state, "needs_you");
+    assert.equal(finishes().some((f) => f.jobId === job(8)), false, "it stays queued");
     for (const id of added.filter((id) => id !== job(8))) await until(() => lastFill(id), 60000, `${id}'s fill state`);
-    const more = await app.evaluate(() => window.webApp.openNextApplication());
-    if (!added.includes(job(9))) assert.ok(more.opened && more.jobIds.includes(job(9)), "the failed tab's place goes to the next job");
+    if (!added.includes(job(9))) {
+      await app.evaluate((id) => window.webApp.closeRunTab(id), job(8));
+      const more = await app.evaluate((id) => window.webApp.openNextApplication([id]), job(9));
+      assert.ok(more.opened && more.jobIds.includes(job(9)), "the closed tab's place goes to the picked job");
+    }
   });
 
   await check("a picked job whose tab was closed opens again", async () => {
@@ -410,6 +416,52 @@ try {
     assert.deepEqual(submittedFinishes, [job(6)], "only the job the applicant submitted");
     const wd = pageOf(byId.get(job(4)).form_url);
     assert.equal(await wd.evaluate(() => window.__workday.submitted), false);
+  });
+
+  async function openPosting(n, form_url) {
+    const j = { n, id: job(n), title: "Backend Intern", company: "Initech", form_url, apply_url: form_url, stage: "queued" };
+    JOBS.push(j);
+    byId.set(j.id, j);
+    const status = await app.evaluate(() => window.hl({ type: "run/status" }));
+    for (const id of status.jobIds) await app.evaluate((id) => window.webApp.closeRunTab(id), id);
+    const opened = context.waitForEvent("page");
+    assert.equal((await app.evaluate((id) => window.webApp.openNextApplication([id]), j.id)).opened, true);
+    const page = await opened;
+    await until(async () => (await tabOf(j.id))?.reason === "site_down", 30000, "the first load, before the test can answer it");
+    await page.goto(form_url);
+    return { ...j, page };
+  }
+  const tabOf = async (id) => (await app.evaluate(() => window.hl({ type: "run/status" }))).jobs.find((t) => t.jobId === id);
+
+  await context.route("https://posting.jfh-test.example/**", (route) => {
+    const at = new URL(route.request().url()).pathname;
+    const body = at === "/apply"
+      ? `<h1>Backend Intern</h1><form><label>First Name <input id="first_name" required></label></form>`
+      : at === "/button"
+        ? `<h1>Backend Intern</h1><p>About the job</p><div id="root"><button id="go">Apply for this job</button></div>
+<script>document.getElementById("go").onclick = () => { document.getElementById("root").innerHTML = '<form><label>First Name <input id="first_name" required></label></form>'; };</script>`
+        : `<h1>Backend Intern</h1><p>About the job</p><a href="/apply">Apply now</a>`;
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><title>Backend Intern</title>${body}` });
+  });
+
+  await check("a posting with an Apply link is opened on its form and filled", async () => {
+    const j = await openPosting(10, "https://posting.jfh-test.example/jobs/10");
+    await until(() => lastFill(j.id)?.state === "ready", 60000, "the form's fill");
+    const page = j.page;
+    assert.equal(new URL(page.url()).pathname, "/apply", "the same tab followed the link");
+    assert.equal(await page.inputValue("#first_name"), sampleData().profile.first_name);
+  });
+
+  await check("an Apply button is left to the applicant, and the form it draws is filled", async () => {
+    const j = await openPosting(11, "https://posting.jfh-test.example/button");
+    await until(async () => (await tabOf(j.id))?.reason === "press_apply", 60000, "the press_apply reason");
+    const page = j.page;
+    assert.equal(await page.locator("#first_name").count(), 0, "the button was not pressed");
+    await page.bringToFront();
+    await page.click("#go");
+    await until(async () => (await page.inputValue("#first_name")) === sampleData().profile.first_name, 30000, "the redrawn form's fill");
+    await until(async () => (await tabOf(j.id))?.state === "ready", 15000, "ready");
+    assert.equal((await tabOf(j.id)).reason, undefined);
   });
 
   await check("signed out, Start says so and opens nothing", async () => {

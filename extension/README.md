@@ -269,7 +269,8 @@ Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`, Workday
 `/apply/applyManually` (a locale or query in the address stays; an address
 already inside the application is left alone), TikTok
 `/resume/<id>/apply` (it asks you to sign in to TikTok; the extension
-never does); any other
+never does), Paylocity `/Recruiting/Jobs/Apply/<id>`, Jobvite
+`/<company>/job/<id>/apply`; any other
 address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
@@ -285,8 +286,8 @@ Next** gets that resume, for its file and its AI answers:
   also needs you when the extension can't read your saved data, and a page
   that only holds an embedded form reports after 45 seconds so the form
   speaks first.
-- **Failed** (`×`): the job has no web address, or its page didn't load.
-  Your server marks it failed and emails you.
+- **Failed** (`×`): the job has no web address, or the extension may not
+  enter its page. Your server marks it failed and emails you.
 - **Closed** (`×`): the hiring system itself says the posting is closed
   (Lever, Ashby, Greenhouse, Workable, Oracle, iCIMS, and a Workday job's
   own address whose page says it doesn't exist). A posting iCIMS sends to its
@@ -296,6 +297,25 @@ Next** gets that resume, for its file and its AI answers:
   didn't take is sent again with the next report; a submit it didn't take
   leaves the tab as it was and the badge asks you to mark it on the Auto
   Apply page.
+
+**A posting page with no form.** When the page a queue tab lands on has no
+application form (no name, resume or password box) and exactly one plain
+Apply link (`Apply`, `Apply now`, `Apply for this job`, `I'm interested`),
+the tab opens that address, once, on the page's own site or a hiring system
+(`src/content/apply-link.js`). The address is read before anything is
+filled and opened as the page wrote it. Nothing is clicked. Otherwise the
+tab waits and says why, on its badge, in the side panel and on the Auto
+Apply page:
+
+- **Press Apply on this page** for an Apply button, two different Apply
+  links, or a link elsewhere. The form that appears is then filled, after a
+  page load or a redraw. A form that opens in a new tab is not followed.
+- **This site wants to check you are a person.** The extension never touches
+  the check; the form is filled once you finish it.
+- **This site isn't answering** for a page that never loads. The job stays
+  queued and is not marked failed.
+
+Filling a tab yourself (**Fill**) never moves it to another page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
