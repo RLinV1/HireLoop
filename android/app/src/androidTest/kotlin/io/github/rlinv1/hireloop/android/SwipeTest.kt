@@ -73,6 +73,27 @@ class SwipeTest {
     }
 
     @Test
+    fun twoFastSwipesBothReachTheServerAndUndoTakesBackTheSecond() {
+        E2e.launch().use {
+            openSwipeTab()
+            val (first, second, third) = server.matchCompanies().take(3)
+            // The second drag starts as soon as the next card is on top, before the first write may be done.
+            compose.onNodeWithTag("swipe-card").performTouchInput { swipeRight() }
+            compose.waitFor("the second card") { compose.exists(topCardIs(second)) }
+            compose.onNodeWithTag("swipe-card").performTouchInput { swipeLeft() }
+            compose.waitFor("the third card") { compose.exists(topCardIs(third)) }
+            waitForStage(first, Stages.QUEUED)
+            waitForStage(second, Stages.SKIPPED)
+
+            compose.waitFor("Undo to be ready") { compose.exists(hasText("Undo") and isEnabled()) }
+            compose.onNodeWithText("Undo").performClick()
+            waitForStage(second, null)
+            compose.waitFor("$second back on top") { compose.exists(topCardIs(second)) }
+            assertEquals(Stages.QUEUED, server.stageOf(first))
+        }
+    }
+
+    @Test
     fun dragLeftSkipsTheJobAndUndoTakesItBack() {
         E2e.launch().use {
             openSwipeTab()

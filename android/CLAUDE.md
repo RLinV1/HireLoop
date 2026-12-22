@@ -104,7 +104,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   it back on top with the reason; a 404 (closed, or a job auto apply can't
   fill) drops it with the server's sentence. Undo only takes back a swipe
   that changed the job's stage (`SwipeDeck`), so it never removes a job that
-  was already queued or applied.
+  was already queued or applied. Server writes go one at a time, in the
+  order of the swipes (`SwipeDeck`'s `writes` mutex): a fast second swipe
+  waits for the first, and Undo waits for them all, so it takes back the
+  last one. A newer statistics read cancels the one in flight.
 - **Every web app screen is the website's, not a copy.** The HireLoop tab
   (`app/.../ui/WebScreen.kt`) loads the website in a WebView, so a page
   added to `frontend/` reaches the phone with no change here. Native screens
