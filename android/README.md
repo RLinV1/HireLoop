@@ -75,5 +75,5 @@ once the server is back. If your session ends at the server (you signed out
 everywhere, or it expired), the app asks you to sign in again.
 
 Your session's tokens are kept encrypted on the phone (Android Keystore),
-and left out of backups. **Sign out** on the Statistics tab ends the session
+and left out of backups and phone-to-phone transfers. **Sign out** on the Statistics tab ends the session
 on the server too, and signs the HireLoop tab out of the website.

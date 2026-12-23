@@ -96,8 +96,12 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   sign-out or when a new client takes over, so a request still in flight
   from the old client reads as signed out: it can never send the next
   sign-in's tokens to the old server or clear them.
-- **Tokens stay on the phone**: `EncryptedSharedPreferences`, and
-  `allowBackup="false"`. Never log a token or put one in a crash message.
+- **Tokens stay on the phone**: `EncryptedSharedPreferences`,
+  `allowBackup="false"`, and `res/xml/data_extraction_rules.xml`, which
+  leaves everything out of cloud backups and phone-to-phone transfers
+  (Android 12 transfers ignore `allowBackup`). A store the phone can't
+  decrypt is cleared and made again (the user signs in again), never a crash
+  at launch. Never log a token or put one in a crash message.
   The sign-in password lives in `remember`, never `rememberSaveable`, so it
   never reaches the activity's saved state.
 - **A swipe is optimistic**: the card leaves at once. A network failure puts
@@ -174,5 +178,5 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   and to the app's own Downloads folder on 8 and 9.
 - No release signing or store listing; CI builds a debug APK only.
 - The emulator tests can't cover Google sign-in, picking or saving files,
-  installing the APK on a phone, or a server on another machine; those
-  still need a real phone.
+  installing the APK on a phone, a server on another machine, or moving to
+  a new phone; those still need a real phone.
