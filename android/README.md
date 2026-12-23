@@ -29,6 +29,9 @@ Workplace (On-Site, Hybrid, Remote), Job Type, Experience, a minimum
 Salary (by the hour or the year), Start Date, Sponsors Visas and Auto Apply
 Supported, as on the Jobs page, and the app remembers them.
 
+The app follows your phone's dark mode, and so does the HireLoop tab's
+website when its theme is set to System.
+
 ## Install it
 
 There is no store listing. Each pull request and each push to `main` that

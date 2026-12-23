@@ -2,14 +2,19 @@ package io.github.rlinv1.hireloop.android
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -20,19 +25,24 @@ import androidx.test.espresso.web.webdriver.DriverAtoms.webClick
 import androidx.test.espresso.web.webdriver.DriverAtoms.webKeys
 import androidx.test.espresso.web.webdriver.Locator
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.Lifecycle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The HireLoop tab against the test stack: the in-app view opens the
  * website at the API's host with the website's port (WebAddress.guess),
- * and the website's own sign-in works inside it.
+ * and the website's own sign-in works inside it. A dark phone gets the
+ * dark theme, in the app and on the website.
  */
 @RunWith(AndroidJUnit4::class)
 class WebTabTest {
@@ -175,6 +185,68 @@ class WebTabTest {
             compose.signIn()
             compose.onNode(tab("HireLoop")).performClick()
             waitForUrl(scenario, "the website's sign-in page again") { it.startsWith(E2e.webUrl) && "/login" in it }
+        }
+    }
+
+    /** Sets the phone's dark mode, as Settings > Display would, and waits until the app sees it. */
+    private fun night(on: Boolean) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}"),
+        ).use { it.readBytes() }
+        val want = if (on) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val until = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < until) {
+            if ((instrumentation.targetContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == want) return
+            Thread.sleep(200)
+        }
+    }
+
+    /** A script's answer in the in-app view, as JSON ("true", "\"text\""). */
+    private fun script(scenario: ActivityScenario<MainActivity>, js: String): String? {
+        val done = CountDownLatch(1)
+        var answer: String? = null
+        scenario.onActivity { activity ->
+            findWebView(activity.window.decorView)!!.evaluateJavascript(js) {
+                answer = it
+                done.countDown()
+            }
+        }
+        done.await(10, TimeUnit.SECONDS)
+        return answer
+    }
+
+    /** How light a screenshot is on the whole, 0 (black) to 1 (white), from a grid of its pixels. */
+    private fun lightness(image: ImageBitmap): Double {
+        val pixels = image.toPixelMap()
+        val values = (1..19).flatMap { i ->
+            (1..19).map { j ->
+                val c = pixels[image.width * i / 20, image.height * j / 20]
+                0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue
+            }
+        }
+        return values.average()
+    }
+
+    @Test
+    fun aDarkPhoneGetsTheDarkThemeAndTheWebsiteSeesIt() {
+        night(true)
+        try {
+            E2e.launch().use { scenario ->
+                compose.signIn()
+                compose.onNode(tab("Statistics")).performClick()
+                compose.waitFor("the Statistics tab") { compose.exists(hasText("Signed in as ${E2e.email}")) }
+                compose.waitForIdle()
+                val light = lightness(compose.onRoot().captureToImage())
+                assertTrue("The Statistics tab should be dark, but its lightness is $light", light < 0.3)
+
+                // The website's System theme follows prefers-color-scheme, which the view takes from the app's theme.
+                compose.onNode(tab("HireLoop")).performClick()
+                waitForUrl(scenario, "the website") { it.startsWith(E2e.webUrl) }
+                assertEquals("true", script(scenario, "matchMedia('(prefers-color-scheme: dark)').matches"))
+            }
+        } finally {
+            night(false)
         }
     }
 }
