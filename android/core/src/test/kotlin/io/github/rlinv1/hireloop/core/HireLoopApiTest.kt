@@ -166,4 +166,73 @@ class HireLoopApiTest {
         assertNull(store.load())
         assertTrue(server.takeRequest().path!!.endsWith("/autofill/session/logout"))
     }
+
+    @Test
+    fun anAnswerThatIsntJsonIsAnApiErrorNotACrash() = runTest {
+        // A captive portal or a proxy answers 200 with its own page.
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "text/html").setBody("<html>Sign in to the Wi-Fi</html>"))
+        val e = assertFailsWith<ApiException> { api(signedIn()).applications(applicant) }
+        assertEquals(HireLoopApi.UNREADABLE, e.message)
+    }
+
+    @Test
+    fun anAnswerOfTheWrongShapeIsAnApiError() = runTest {
+        server.enqueue(json("""{"detail":"not a list"}"""))
+        assertFailsWith<ApiException> { api(signedIn()).matches(applicant) }
+    }
+
+    @Test
+    fun aServerThatIsntThereSaysSoInPlainWords() = runTest {
+        val url = server.url("/").toString()
+        server.shutdown()
+        val e = assertFailsWith<Unreachable> { HireLoopApi(url, signedIn(), now = { 1_000 }).applications(applicant) }
+        assertEquals(Unreachable.MESSAGE, e.message)
+        // OkHttp's own words stay out of the message, as the cause.
+        assertTrue(e.cause is java.io.IOException)
+    }
+
+    @Test
+    fun aRefusedRefreshTokenSignsOutAndSaysSoOnce() = runTest {
+        server.enqueue(json("""{"detail":"Session expired."}""", 401))
+        val store = signedIn(expiresAt = 1_000)
+        var signedOut = 0
+        val api = HireLoopApi(server.url("/").toString(), store, now = { 1_000 }, onSignedOut = { signedOut++ })
+        assertFailsWith<ApiException> { api.applications(applicant) }
+        assertNull(store.load())
+        assertEquals(1, signedOut)
+        // Once signed out, a later call fails without asking the server or calling back again.
+        assertFailsWith<ApiException> { api.applications(applicant) }
+        assertEquals(1, signedOut)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun aRefreshTheServerCantDoRightNowKeepsTheSession() = runTest {
+        server.enqueue(json("""{"detail":"Sign-in service down."}""", 502))
+        val store = signedIn(expiresAt = 1_000)
+        var signedOut = 0
+        val api = HireLoopApi(server.url("/").toString(), store, now = { 1_000 }, onSignedOut = { signedOut++ })
+        assertFailsWith<ApiException> { api.applications(applicant) }
+        assertEquals("old-refresh", store.load()?.refreshToken)
+        assertEquals(0, signedOut)
+    }
+
+    @Test
+    fun aRetiredClientNeverUsesTheNextSignInsTokens() = runTest {
+        val shared = MemorySessionStore(Session("old-access", "old-refresh", 1_000, "sam@example.com"))
+        val oldStore = ClientSessionStore(shared)
+        var signedOut = 0
+        val old = HireLoopApi(server.url("/").toString(), oldStore, now = { 1_000 }, onSignedOut = { signedOut++ })
+        // Signed out, then signed in again (perhaps to another server): the shared store holds new tokens.
+        oldStore.retire()
+        shared.save(Session("new-access", "new-refresh", 10_000, "sam@example.com"))
+
+        val e = assertFailsWith<ApiException> { old.applications(applicant) }
+        assertEquals(401, e.status)
+        // Nothing sent, nothing cleared, no sign-out callback for the new session.
+        assertEquals(0, server.requestCount)
+        assertEquals("new-access", shared.load()?.accessToken)
+        assertEquals(0, signedOut)
+        assertTrue(!old.signedIn)
+    }
 }

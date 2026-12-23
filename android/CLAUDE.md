@@ -35,7 +35,8 @@ the run's artifact.
 
 `app/src/androidTest/` drives the real app on an Android emulator against a
 real HireLoop stack: sign-in (wrong password, a session that survives a
-relaunch, Sign out), swiping right and left and Undo, the
+relaunch, Sign out), a saved session when the server can't be reached at
+launch (Try again, Sign out) and one the server ends mid-session, swiping right and left and Undo, the
 buttons, Date Posted, the Statistics tab, and the HireLoop tab signing in to
 the website. `.github/workflows/android-emulator.yml` runs them:
 
@@ -76,8 +77,26 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   fragment. The OkHttp client follows no redirect, since one would carry the
   bearer token to another host. Cleartext is allowed in the manifest only so
   a home server works; `ServerAddress` is the gate.
+- **Errors are sentences, never crashes.** `HireLoopApi` turns every
+  network failure into `Unreachable` (one sentence; OkHttp's words are only
+  the cause) and every answer it can't decode into an `ApiException`
+  (`UNREADABLE`), so a caller that catches `IOException` catches all of it.
+  An uncaught exception in `viewModelScope` closes the app: anything that
+  can throw something else must catch it.
+- **A saved session outlives a server that can't be reached.** At launch,
+  a server that doesn't answer shows the Offline screen (Try again, Sign
+  out) with the session kept, never the sign-in screen. Only a refused
+  refresh token (`HireLoopApi`'s `onSignedOut`) or a 401 from `/auth/me`
+  sends the app to sign-in.
+- **One client per sign-in.** The view model wraps the encrypted store in a
+  `ClientSessionStore` for each `HireLoopApi` it makes and retires it on
+  sign-out or when a new client takes over, so a request still in flight
+  from the old client reads as signed out: it can never send the next
+  sign-in's tokens to the old server or clear them.
 - **Tokens stay on the phone**: `EncryptedSharedPreferences`, and
   `allowBackup="false"`. Never log a token or put one in a crash message.
+  The sign-in password lives in `remember`, never `rememberSaveable`, so it
+  never reaches the activity's saved state.
 - **A swipe is optimistic**: the card leaves at once. A network failure puts
   it back on top with the reason; a 404 (closed, or a job auto apply can't
   fill) drops it with the server's sentence. Undo only takes back a swipe
