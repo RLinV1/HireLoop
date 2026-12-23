@@ -184,6 +184,9 @@ function createWindow() {
     if (win && !win.isMinimized() && !win.isFullScreen()) settings.update({ bounds: win.getBounds() });
   });
   win.on("closed", () => {
+    // On a Mac the app keeps running with no window: a later forced sign-out
+    // must still be able to clear the website's session.
+    website.dispose();
     win = null;
   });
   win.webContents.on("context-menu", (_e, params) => {
@@ -324,6 +327,9 @@ function registerIpc() {
       if (!address || !email || !password) throw new ApiError(0, "Enter the address, your email and your password.");
       const parsed = parseServerAddress(address);
       // A new sign-in replaces any old session, and the website's with it.
+      // The tray stops first so it never compares the new account's counts
+      // with the old one's and notifies for the wrong account.
+      statusIcon.stop();
       if (api) await api.signOut();
       store.set(null);
       await website.clear();

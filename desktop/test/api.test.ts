@@ -183,6 +183,17 @@ test("matches pass Date Posted and ids are one path segment", async () => {
   assert.equal((await api.pass("u1", "j?1")).stage, "skipped");
 });
 
+test("an id of . or .. is refused before any request", async () => {
+  const s = server({});
+  const api = new HireLoopApi("http://localhost:8000", {
+    fetch: s.fetch,
+    sessions: new MemorySessionStore(session(1)),
+  });
+  await assert.rejects(api.dequeue("u1", ".."), /isn't valid/);
+  await assert.rejects(api.pass("u1", "."), /isn't valid/);
+  assert.equal(s.calls.length, 0);
+});
+
 test("answers that aren't the API's shape are refused", async () => {
   const s = server({ "GET /applicants/u1/auto-apply/matches": () => [200, [{ id: 1 }]] });
   const api = new HireLoopApi("http://localhost:8000", {
