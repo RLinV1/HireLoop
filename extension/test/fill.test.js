@@ -440,6 +440,58 @@ test("what the applicant types while a fill runs is not written over", async () 
   assert.equal(doc.getElementById("first_name").value, "Sam");
 });
 
+async function whileFilling(body, during, facts = buildFacts(sampleData()), ctx = {}) {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(body, { url: "https://example.test/apply", pretendToBeVisual: true }).window.document;
+  const slow = async () => {
+    during(doc);
+    return null;
+  };
+  const results = await fillAll(scan(doc), facts, { wait: () => Promise.resolve(), getResume: slow, ...ctx });
+  return { doc, status: Object.fromEntries(results.map((r) => [r.d.el.id, r.status])) };
+}
+
+test("a cover letter or preferred name typed while a fill runs is kept", async () => {
+  const facts = buildFacts(sampleData());
+  delete facts.preferred_name;
+  const { doc, status } = await whileFilling(
+    `<label>Resume<input type="file" id="r"></label><label>Cover letter<textarea id="c" name="cover_letter"></textarea></label><label>Preferred first name*<input id="n" required></label>`,
+    (d) => {
+      d.getElementById("c").value = "MY OWN WORDS";
+      d.getElementById("n").value = "Robin";
+    },
+    facts,
+    { getCoverLetter: async () => ({ letter: { id: "1", name: "L", text: "SAVED LETTER" }, match: "default" }) },
+  );
+  assert.equal(doc.getElementById("c").value, "MY OWN WORDS");
+  assert.equal(doc.getElementById("n").value, "Robin");
+  assert.equal(status.c, "kept");
+  assert.equal(status.n, "kept");
+});
+
+test("a dial code the page wrote during a fill is not a phone number", async () => {
+  const { doc } = await whileFilling(`<label>Resume<input type="file" id="r"></label><label>Phone<input id="t" type="tel"></label>`, (d) => {
+    d.getElementById("t").value = "+1";
+  });
+  assert.equal(doc.getElementById("t").value, "631-555-0100");
+});
+
+test("a list, radio or checkbox choice made while a fill runs is kept", async () => {
+  const body = `<label>Resume<input type="file" id="r"></label>
+    <label>State<select id="s"><option value="">Select</option><option>New York</option><option>Texas</option></select></label>
+    <fieldset><legend>Are you legally authorized to work in the United States?</legend><label><input type="radio" name="a" id="yes">Yes</label><label><input type="radio" name="a" id="no">No</label></fieldset>
+    <label><input type="checkbox" id="age">Are you at least 18 years of age?</label>`;
+  const untouched = await whileFilling(body, () => {});
+  assert.equal(untouched.doc.getElementById("s").value, "New York");
+  assert.equal(untouched.doc.getElementById("yes").checked, true);
+  const { doc } = await whileFilling(body, (d) => {
+    d.getElementById("s").value = "Texas";
+    d.getElementById("no").checked = true;
+  });
+  assert.equal(doc.getElementById("s").value, "Texas");
+  assert.equal(doc.getElementById("no").checked, true);
+});
+
 test("countLeft: a step that only asks for a file is not an application ready to submit", () => {
   const { countLeft } = require("../src/content/fill.js");
   const upload = { status: "filled", key: "resume", d: { kind: "file" } };

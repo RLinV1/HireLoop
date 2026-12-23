@@ -35,7 +35,8 @@
     site_down: "This site isn't answering. Try again later.",
   };
 
-  const WAITING = new Set(["press_apply", "bot_check", "press_fill"]);
+  const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
+  const COMPANY_UNKNOWN = /(^|\.)(successfactors\.(com|eu)|sapsf\.(com|eu)|myworkdaysite\.com|paylocity\.com)$/;
   const SHARED_HOSTS = /(^|\.)(rippling\.com|paylocity\.com|ultipro\.com|dayforcehcm\.com|avature\.net|oraclecloud\.com)$/;
   const COMPANY_IN_PATH = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|rippling\.com|jobvite\.com|smartrecruiters\.com|workable\.com|ultipro\.com|dayforcehcm\.com)$/;
 
@@ -43,6 +44,12 @@
     if (!COMPANY_IN_PATH.test(url.hostname)) return "";
     const first = url.pathname.split("/").find((part) => part && !/^[a-z]{2}-[a-z]{2}$/i.test(part)) || "";
     return (first === "embed" ? url.searchParams.get("for") || "" : first).toLowerCase();
+  }
+
+  function companyUnknown(url) {
+    if (COMPANY_UNKNOWN.test(url.hostname)) return true;
+    if (/(^|\.)jobvite\.com$/.test(url.hostname)) return /^\/careers\//i.test(url.pathname);
+    return /(^|\.)dayforcehcm\.com$/.test(url.hostname) && /\/candidateportal\//i.test(url.pathname);
   }
 
   const POSTINGS = [
@@ -413,6 +420,7 @@
 
     function keepsCompany(from, to) {
       const here = new URL(from);
+      if (companyUnknown(here)) return false;
       if (!SHARED_HOSTS.test(here.hostname) && !(deps.hiringHost && deps.hiringHost(here.hostname))) return true;
       return to.hostname === here.hostname && companyOf(to) === companyOf(here);
     }
@@ -500,8 +508,7 @@
             const now = (await tabs())[tabId];
             if (!now || (now.state !== "filling" && now.reason !== "site_down")) return; // A later page of a form it already filled, or failed already.
             if (/showing error page/i.test(err && err.message)) {
-              const entry = await setState(tabId, "needs_you", false, "site_down");
-              await saveTabs({ ...(await tabs()), [tabId]: { ...entry, landed: false } });
+              await setState(tabId, "needs_you", false, "site_down");
               return;
             }
             await setState(tabId, "failed");
@@ -523,7 +530,11 @@
       return serial(async () => {
         const all = await tabs();
         const entry = all[tabId];
-        if (!entry || !OPEN_STATES.has(entry.state) || !ownsPage(entry, page)) return null;
+        if (!entry || !OPEN_STATES.has(entry.state)) return null;
+        if (!ownsPage(entry, page)) {
+          if (entry.reason === "press_fill" && counts && counts.total) await setState(tabId, entry.state, entry.synced);
+          return null;
+        }
         const frames = { ...(entry.frames || {}), [Number.isInteger(frameId) ? frameId : 0]: counts };
         if (counts && counts.closed) return closePosting(tabId, entry);
         all[tabId] = { ...entry, frames };

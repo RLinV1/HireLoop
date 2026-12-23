@@ -6,8 +6,10 @@
   "use strict";
 
   const PLAIN = /^(apply( now| online| today)?( (for|to) (this|the) (job|position|role|opening|opportunity)( online)?)?|apply for (job|position|this))$/i;
-  const MAY_SEND = /^(i['’]m interested|start (your |my )?application|(easy|quick|1[- ]?click|one[- ]click) apply)$/i;
-  const SITE_PARTS = "nav, header, footer, [role='navigation'], [role='banner'], [role='contentinfo']";
+  const MAY_SEND = /^(i['’]m interested|start (your |my )?application)$/i;
+  const SENDS_AT_ONCE = /^(easy|quick|1[- ]?click|one[- ]click) apply$/i;
+  const SITE_PARTS = "nav, [role='navigation'], [role='banner'], [role='contentinfo']";
+  const JOB_PARTS = "main, article, section, [role='main']";
   const CONTROLS = "a, button, input[type='button'], input[type='submit'], [role='button']";
   const FILTERS = /filters|filter[_-]?(panel|bar|form|menu|group|container|section|drawer|modal|option)|facet|refine/i;
   const APPLICATION = /\b(first|last|full|legal|given|family|sur)[\s_-]*name\b|^\s*name\b|r[eé]sum[eé]|\bcv\b/i;
@@ -32,10 +34,26 @@
     return textOf(el) || clean(el.getAttribute("aria-label") || el.getAttribute("title") || "");
   }
 
-  function inTypedForm(el, visible) {
-    const form = el.closest("form");
-    return Boolean(form) && Array.from(form.querySelectorAll("input, textarea")).some((box) =>
-      (box.tagName === "TEXTAREA" || ["text", "email", "tel", "url"].includes(box.type)) && visible(box));
+  function inSitePart(el) {
+    if (el.closest(SITE_PARTS)) return true;
+    const part = el.closest("header, footer");
+    return Boolean(part) && !part.closest(JOB_PARTS);
+  }
+
+  function holdsTypedBox(boxes, visible) {
+    return Array.from(boxes).some((box) =>
+      (box.tagName === "TEXTAREA" || (box.tagName === "INPUT" && ["text", "email", "tel", "url"].includes(box.type))) &&
+      !box.readOnly && !box.disabled && visible(box));
+  }
+
+  function submitsTyped(el, visible) {
+    const form = el.form || el.closest("form");
+    if (form) return holdsTypedBox(form.elements, visible);
+    if (destination(el)) return false;
+    for (let n = el.parentElement; n && n !== el.ownerDocument.body; n = n.parentElement) {
+      if (holdsTypedBox(n.querySelectorAll("input, textarea"), visible)) return true;
+    }
+    return false;
   }
 
   function inFilter(el) {
@@ -55,7 +73,7 @@
     } catch {
       return null;
     }
-    if (url.protocol !== "https:" || el.hasAttribute("download") || /\.(pdf|docx?)$/i.test(url.pathname)) return null;
+    if (url.protocol !== "https:" || el.hasAttribute("download") || el.hasAttribute("data-method") || /\.(pdf|docx?)$/i.test(url.pathname)) return null;
     url.hash = "";
     const here = new URL(el.ownerDocument.location.href);
     here.hash = "";
@@ -66,16 +84,17 @@
     if (isForm(fields)) return null;
     const controls = Array.from(doc.querySelectorAll(CONTROLS)).filter((el) => {
       const label = labelOf(el);
-      if (!(PLAIN.test(label) || MAY_SEND.test(label)) || !visible(el) || el.closest(SITE_PARTS)) return false;
-      if (inFilter(el) || inTypedForm(el, visible)) return false;
+      if (!(PLAIN.test(label) || MAY_SEND.test(label) || SENDS_AT_ONCE.test(label)) || !visible(el)) return false;
+      if (inSitePart(el) || inFilter(el)) return false;
       return !/^(mailto|tel):/i.test(el.getAttribute("href") || "");
     });
     const links = controls.map((el) => (PLAIN.test(textOf(el)) ? destination(el) : null));
     const text = doc.body ? doc.body.innerText || doc.body.textContent || "" : "";
     const botCheck = !controls.length &&
       (CHECK_TITLE.test(doc.title) || CHECK_TEXT.test(text.slice(0, 3000)) || Boolean(doc.querySelector(CHECK_FRAME)));
-    const link = links.length && links.every((l) => l === links[0]) ? links[0] : null;
-    return { link, press: controls.length > 0, botCheck };
+    const unsafe = controls.some((el) => SENDS_AT_ONCE.test(labelOf(el)) || submitsTyped(el, visible));
+    const link = !unsafe && links.length && links.every((l) => l === links[0]) ? links[0] : null;
+    return { link, press: !unsafe && controls.length > 0, botCheck };
   }
 
   function watch(doc, appeared, then, { delay = 800, busy = () => false, life = 5 * 60000 } = {}) {

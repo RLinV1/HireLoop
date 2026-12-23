@@ -878,13 +878,47 @@ test("after a passed bot check the Apply link is followed", async () => {
   assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "filling" }]);
 });
 
-test("after a site that didn't answer, the next page that loads is the first one again", async () => {
-  let down = true;
-  const w = await onPosting({ inject: async () => { if (down) throw new Error("Frame with ID 0 is showing error page"); } });
-  down = false;
+test("a tab whose site didn't answer never fills the site the applicant goes to next", async () => {
+  const w = await onPosting({ inject: async () => { throw new Error("Frame with ID 0 is showing error page"); } });
   let injected = 0;
   w.deps.inject = async () => injected++;
-  w.tabs.get(w.tab).url = "https://careers.other-host.com/jobs/1";
+  w.tabs.get(w.tab).url = "https://some-forum.example.org/signup";
   await w.q.loaded(w.tab);
-  assert.equal(injected, 1);
+  await w.q.loaded(w.tab);
+  assert.equal(injected, 0);
+  assert.equal(await w.reason(), "press_fill");
+  assert.deepEqual((await w.deps.store.get("queueTabs"))[w.tab].sites, ["example.test"]);
+});
+
+test("no link is followed on a host that can't tell one company from another", async () => {
+  for (const [from, link] of [
+    ["https://jobs.jobvite.com/careers/acme/job/a1", "https://jobs.jobvite.com/careers/evil/job/b2/apply"],
+    ["https://us1.dayforcehcm.com/CandidatePortal/en-US/acme/Posting/View/1", "https://us1.dayforcehcm.com/CandidatePortal/en-US/evil/Posting/Apply/2"],
+    ["https://career4.successfactors.com/career?company=acme", "https://career4.successfactors.com/career?company=evil"],
+    ["https://career5.successfactors.eu/career?company=acme", "https://career5.successfactors.eu/career?company=evil"],
+    ["https://wd1.myworkdaysite.com/recruiting/acme/x", "https://wd1.myworkdaysite.com/recruiting/evil/x"],
+    ["https://recruiting.paylocity.com/x/1", "https://recruiting.paylocity.com/Recruiting/Jobs/Apply/999"],
+  ]) {
+    const w = await onPosting();
+    w.deps.hiringHost = (host) => /(jobvite|successfactors|myworkdaysite)\.com$|successfactors\.eu$/.test(host);
+    const all = await w.deps.store.get("queueTabs");
+    const site = new URL(from).hostname.split(".").slice(-2).join(".");
+    Object.assign(all[w.tab], { url: from, sites: [site], postings: { [site]: null } });
+    await w.report(hint({ link, press: true }), 0, NONE, from);
+    assert.deepEqual(w.navigations, [], from);
+  }
+});
+
+test("a fill the applicant asks for on a Press Fill page takes the reason away, and tells the server nothing", async () => {
+  const w = await onPosting();
+  await w.report(hint({ press: true }));
+  w.tabs.get(w.tab).url = "https://recruiting.ultipro.com/A/apply";
+  await w.q.loaded(w.tab);
+  const puts = w.puts().length;
+  assert.equal(await w.report(null, 0, NONE), null);
+  assert.equal(await w.reason(), "press_fill");
+  assert.equal(await w.report(null, 0, { total: 6, needs: 0, questions: 0 }), null);
+  assert.equal(await w.reason(), undefined);
+  assert.equal(w.puts().length, puts);
+  assert.match(w.badges.at(-1).title, /Needs you/);
 });

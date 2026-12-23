@@ -306,12 +306,17 @@ one address, the tab opens that address, once
 another posting) or a hiring system; on a shared hiring host it must also
 keep the same host name and, where the path names the company, the same
 company. The address is read before anything is filled and opened as the
-page wrote it. Nothing is clicked. Links in the site's nav, header and
-footer don't count, nor does a control in a form with text boxes (that is
-the form's own Submit), and a form the fill worked on is never left. **I'm
-interested**, **Easy Apply**, **1-Click Apply** and **Quick Apply** can send
-an application by themselves, so they are yours to press. Otherwise the tab
-waits and says why, on its badge, in the side panel and on the Auto Apply
+page wrote it. Nothing is clicked. The site's nav, header and footer don't
+count (a header or footer inside the job's own `main`, `article` or
+`section` does), and a form the fill worked on is never left. A button that
+belongs to a form with text boxes, or sits beside typed boxes with no form,
+may be the Submit: nothing is followed and you are not told to press it. The
+same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
+can send an application at once. **I'm interested** is yours to press. No
+link with `data-method` is followed, and nothing is on a host that can't
+tell one company from another (Jobvite `/careers/`, Dayforce
+`CandidatePortal`, SuccessFactors, `myworkdaysite.com`, Paylocity).
+Otherwise the tab waits and says why, on its badge, in the side panel and on the Auto Apply
 page:
 
 - **Press Apply on this page.** A form that then appears in this tab is
@@ -321,11 +326,16 @@ page:
   followed.
 - **Press Fill in the side panel** when a waiting tab moves to a page the
   queue may not fill. It also covers a form the tab can't see, such as one
-  opened in a new tab.
+  opened in a new tab. The reason goes away once your Fill finds fields.
 - **This site isn't answering** for a page that never loads. The job stays
   queued, is not marked failed, and its tab holds none of the five slots.
   Once you close it, Start doesn't offer it again until the browser
-  restarts, unless you pick it.
+  restarts, unless you pick it. If you take that tab somewhere else, it is
+  not filled there unless it is the posting's site or a hiring system.
+
+A box you typed in, or a list, radio button or checkbox you chose while a
+fill was running, is left as you set it. Custom dropdowns are not checked
+this way.
 
 Filling a tab yourself (**Fill**) never moves it to another page.
 

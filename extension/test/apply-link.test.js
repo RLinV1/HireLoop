@@ -31,7 +31,7 @@ test("the same destination twice is one link, two destinations are none", () => 
 });
 
 test("a link that may send the application by itself is the applicant's to press", () => {
-  for (const label of ["I'm interested", "I’m Interested", "Easy Apply", "1-Click Apply", "Quick Apply", "Start your application"]) {
+  for (const label of ["I'm interested", "I’m Interested", "Start your application"]) {
     assert.deepEqual(look(`<a href="/careers/1/apply">${label}</a>`), { link: null, press: true, botCheck: false }, label);
   }
   assert.equal(look(`<a href="/careers/1/apply" aria-label="Apply"><svg></svg></a>`).link, null);
@@ -178,4 +178,52 @@ test("watch waits while a fill is still running", async () => {
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(calls, 1);
   stop();
+});
+
+test("a header or footer of the job itself is not the site's", () => {
+  for (const wrap of ["main", "article", "section", "div role='main'"]) {
+    const end = wrap.split(" ")[0];
+    for (const part of ["header", "footer"]) {
+      const real = `<${wrap}><${part}><a href="/jobs/1/apply">Apply now</a></${part}></${end}>`;
+      assert.equal(look(real).link, "https://acme.bamboohr.com/jobs/1/apply", `${wrap} ${part}`);
+      assert.equal(look(`${real}<div>Similar: <a href="/jobs/2">Apply</a></div>`).link, null, `${wrap} ${part}`);
+      assert.equal(look(`<${wrap}><${part}><button>Apply now</button></${part}></${end}>`).press, true, `${wrap} ${part}`);
+    }
+  }
+});
+
+test("a button that submits typed boxes is never the way to the form, with or without a form around it", () => {
+  const similar = `<p><a href="/jobs/2">Apply</a></p>`;
+  for (const body of [
+    `<form id="f"><label>Vorname<input></label></form><button form="f" type="submit">Apply now</button>`,
+    `<form id="f"><label>Email<input type="email"></label></form><button form="f">Apply now</button>`,
+    `<div><label>Email<input type="email"></label><label>Phone<input type="tel"></label><div><button>Apply now</button></div></div>`,
+    `<div><label>Vorname<input></label><input type="button" value="Apply"></div>`,
+    `<div><textarea></textarea><a href="#" role="button">Apply</a></div>`,
+  ]) {
+    assert.deepEqual(look(body), { link: null, press: false, botCheck: false }, body);
+    assert.equal(look(body + similar).link, null, body);
+  }
+});
+
+test("a link to copy, a search box or a box elsewhere doesn't hide the Apply button", () => {
+  for (const body of [
+    `<div><button>Apply for this job</button><label>Link to this job <input type="text" readonly value="x"></label></div>`,
+    `<div><input type="search"><button>Apply</button></div>`,
+    `<div><button>Apply</button></div><div><label>Newsletter <input type="email"></label></div>`,
+    `<input type="text"><div><button>Apply</button></div>`,
+  ]) {
+    assert.equal(look(body).press, true, body);
+  }
+});
+
+test("a one-click or easy apply is never asked for, and nothing is followed past it", () => {
+  for (const label of ["1-Click Apply", "Easy Apply", "Quick Apply"]) {
+    assert.deepEqual(look(`<button>${label}</button>`), { link: null, press: false, botCheck: false }, label);
+    assert.equal(look(`<button>${label}</button><a href="/apply">Apply</a>`).link, null, label);
+  }
+});
+
+test("a link that sends by another method is not followed", () => {
+  assert.equal(look(`<a href="/jobs/1/apply" data-method="post">Apply</a>`).link, null);
 });
