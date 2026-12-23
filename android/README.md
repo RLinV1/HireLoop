@@ -32,6 +32,9 @@ Jobs page, and the app remembers them.
 The app follows your phone's dark mode, and so does the HireLoop tab's
 website when its theme is set to System.
 
+The app follows your phone's dark mode, and so does the HireLoop tab's
+website when its theme is set to System.
+
 ## Install it
 
 There is no store listing. Each pull request and each push to `main` that
