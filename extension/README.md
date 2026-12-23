@@ -625,6 +625,7 @@ CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8
 npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
 CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
 CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (video + screenshots)
+npm run film:capture, film:render, film:finish        # the animated film: frontend/docs/demo-film.md
 ```
 
 - `test/*.test.js` are unit tests that run in jsdom against the HTML in

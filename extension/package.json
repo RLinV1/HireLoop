@@ -14,6 +14,9 @@
     "test:ollama": "node test/browser/ollama.mjs",
     "test:workday-live": "node test/browser/workday-live.mjs",
     "demo": "node test/browser/demo.mjs",
+    "film:capture": "node test/browser/film/capture.mjs",
+    "film:render": "node test/browser/film/render.mjs",
+    "film:finish": "node test/browser/film/finish.mjs",
     "package": "node scripts/package.mjs"
   },
   "devDependencies": {
