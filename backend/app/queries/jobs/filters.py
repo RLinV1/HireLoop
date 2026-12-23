@@ -27,8 +27,8 @@ The Jobs page reaches back RECENT_DAYS (two weeks, Raymond 2026-12-15:
 the feed adds in_window() to LISTED and matching(), which leaves out a job
 posted before then unless the filters name their jobs by id, and Date
 Posted (?posted_within=, 1 to 14 days) only narrows it. A job is dated by
-its own posted_at, else, when its board states none (TikTok, some Rippling
-and iCIMS postings), by when this stack first imported it (created_at).
+its own posted_at (from its board's list, else its own page), else, when
+neither states one, by when this stack first imported it (created_at).
 The scraper keeps the same window (scraper/workit_scraper/shortlist.py
 RECENT_DAYS; app/scraper/constants.py here), so the two must match. An older job stays in the table,
 open: a saved or applied job, a lookup by link and auto apply's queue
