@@ -1,0 +1,113 @@
+name: Desktop app
+
+# HireLoop for Mac and Windows (desktop/): on each OS's own runner, the type
+# check, Prettier, the unit tests, the end-to-end tests (the built app driven
+# by Playwright against the stand-in server in desktop/e2e/stand-in.mjs),
+# then the unsigned packages, a start of the packaged app, and the packages
+# kept as the run's artifacts (desktop/README.md, "Install it"). Linux runs
+# the same checks and packages the app unpacked only, to keep it building
+# there; it isn't shipped. Nothing here reaches a real HireLoop server or
+# uses a secret.
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            package: --mac
+            artifacts: |
+              desktop/release/*.dmg
+              desktop/release/*.zip
+          - name: Windows
+            os: windows-latest
+            package: --win
+            artifacts: |
+              desktop/release/*.exe
+              desktop/release/*.zip
+          - name: Linux
+            os: ubuntu-latest
+            package: --linux dir
+            artifacts: ""
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      # No signing certificate: never look for one in the runner's keychain.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Let Chromium's sandbox start (Ubuntu 24.04 restricts user namespaces)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Type check and format
+        run: |
+          npm run typecheck
+          npm run format:check
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: End-to-end tests
+        if: runner.os != 'Linux'
+        run: npx playwright test
+      - name: End-to-end tests (virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npx playwright test
+      - name: Package (unsigned)
+        run: npx electron-builder ${{ matrix.package }} --publish never
+      - name: Start the packaged app
+        if: runner.os != 'Linux'
+        run: npm run smoke
+      - name: Start the packaged app (virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.artifacts != ''
+        with:
+          name: hireloop-desktop-${{ runner.os == 'macOS' && 'mac' || 'windows' }}
+          path: ${{ matrix.artifacts }}
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: desktop-e2e-report-${{ matrix.name }}
+          path: |
+            desktop/playwright-report/
+            desktop/test-results/
+          retention-days: 14
+          if-no-files-found: ignore

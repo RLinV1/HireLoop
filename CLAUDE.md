@@ -93,6 +93,10 @@ Python tooling.
   left to skip it, and statistics on the applications. It never fills or
   submits an application: the extension fills the queue and a real person
   submits. `android/CLAUDE.md`.
+- `desktop/`: the Mac and Windows app (Electron, TypeScript): the same
+  HireLoop tab, swiping and statistics as the Android app, from one
+  codebase built and tested on both systems in CI. It never fills or
+  submits an application. `desktop/CLAUDE.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that
