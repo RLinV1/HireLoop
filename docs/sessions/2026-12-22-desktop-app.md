@@ -28,4 +28,8 @@ Raymond asked to "start working on the mac app and the windows app".
 ## Pick up
 
 - Run the packages on a real Mac and Windows PC: Gatekeeper and SmartScreen's first-run prompts, the Keychain prompt, a server on another machine, saving a file from the website.
-- Next: a tray or menu bar icon with the queue count, notifications when jobs need the applicant, and the end-to-end tests against the real Compose stack.
+- Next: a tray or menu bar icon with the queue count, and notifications when jobs need the applicant.
+
+## Follow-up: tests against the real stack
+
+Branch `test/desktop-against-stack`. `desktop/e2e/stack.spec.ts` drives the app against the Compose stack, seeded by `android/e2e/seed.py`, in `.github/workflows/desktop-stack.yml`. It checks the app against what the API itself answers (job ids from the card's `data-job`), so it doesn't depend on the seed's company names or the order of tied matches. The seed belongs to the Android tests; the workflow runs when it changes, so a change there that breaks these shows up.

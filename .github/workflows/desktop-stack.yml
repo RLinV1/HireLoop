@@ -1,0 +1,99 @@
+name: Desktop app against the Compose stack
+
+# The desktop app's end-to-end tests against a real HireLoop stack started in
+# the same job (desktop/e2e/stack.spec.ts): the deck is the API's matches,
+# swipes right and left with Undo change the applications the API keeps,
+# Date Posted, Statistics, and the HireLoop tab opening the stack's website.
+# android/e2e/seed.py fills the stack with a few job postings and a
+# throwaway account made in the job; nothing here reaches a real server or
+# uses a secret. desktop/CLAUDE.md, "Tests".
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-stack.yml"
+      # The routes the app uses, the seed and the stack it runs against.
+      - "android/e2e/seed.py"
+      - "backend/app/routers/auth.py"
+      - "backend/app/routers/autofill.py"
+      - "backend/app/routers/auto_apply.py"
+      - "backend/app/auto_apply/**"
+      - "selfhost/docker-compose.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-stack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Desktop app against the Compose stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      COMPOSE: docker compose -f selfhost/docker-compose.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Let Chromium's sandbox start (Ubuntu 24.04 restricts user namespaces)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Write selfhost/.env
+        run: sh selfhost/supabase/generate-keys.sh
+      - name: Build the api and web images
+        run: $COMPOSE build api web
+      - name: Start the stack
+        # As the Android emulator tests start it: test accounts sign in at
+        # once, no `jobs` service (the only postings are the seeded ones), no
+        # Ollama, no logo reads.
+        env:
+          AUTH_AUTOCONFIRM: "true"
+          COMPANY_LOGOS: "0"
+        run: $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0 --scale jobs=0
+      - name: Seed job postings and a throwaway account
+        run: python3 android/e2e/seed.py --api http://127.0.0.1:8000 --env-file "$GITHUB_ENV"
+
+      - name: Install and build the app
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: End-to-end tests against the stack
+        working-directory: desktop
+        env:
+          HIRELOOP_E2E_API: http://127.0.0.1:8000
+          HIRELOOP_E2E_WEB: http://localhost:3000
+        run: xvfb-run -a npx playwright test
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: desktop-stack-report
+          path: |
+            desktop/playwright-report/
+            desktop/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Stack logs
+        if: failure()
+        run: |
+          $COMPOSE ps -a
+          $COMPOSE logs --no-color --tail 200 api web
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v
