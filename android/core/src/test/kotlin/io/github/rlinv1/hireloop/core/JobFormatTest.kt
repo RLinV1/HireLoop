@@ -20,7 +20,7 @@ class JobFormatTest {
         )
         assertEquals(
             listOf("San Francisco, CA · Hybrid", "Internship · Summer 2027", "$45 to $55 an hour", "Posted 3 days ago"),
-            JobFormat.facts(card, today),
+            JobFormat.facts(card, today, java.time.ZoneOffset.UTC),
         )
         assertEquals(emptyList(), JobFormat.facts(base, today))
     }
@@ -36,9 +36,20 @@ class JobFormatTest {
     @Test
     fun posted() {
         assertEquals("Posted today", JobFormat.posted("2026-12-15", today))
-        assertEquals("Posted yesterday", JobFormat.posted("2026-12-14T23:00:00Z", today))
+        assertEquals("Posted yesterday", JobFormat.posted("2026-12-14T23:00:00Z", today, java.time.ZoneOffset.UTC))
         assertEquals("Posted Dec 2", JobFormat.posted("2026-12-02", today))
         assertNull(JobFormat.posted("soon", today))
+    }
+
+    @Test
+    fun postedCountsOnThePhonesOwnCalendar() {
+        val newYork = java.time.ZoneId.of("America/New_York")
+        // 02:00 UTC on Dec 15 is 21:00 on Dec 14 in New York.
+        assertEquals("Posted yesterday", JobFormat.posted("2026-12-15T02:00:00+00:00", today, newYork))
+        assertEquals("Posted today", JobFormat.posted("2026-12-15T02:00:00+00:00", today, java.time.ZoneOffset.UTC))
+        assertEquals("Posted yesterday", JobFormat.posted("2026-12-15T02:00:00.123456Z", today, newYork))
+        // A bare date has no time to move.
+        assertEquals("Posted today", JobFormat.posted("2026-12-15", today, newYork))
     }
 
     @Test

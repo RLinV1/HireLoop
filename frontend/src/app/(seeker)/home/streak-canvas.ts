@@ -802,6 +802,14 @@ export function mountSkyline(
   };
   reduceMq.addEventListener("change", onReduce);
 
+  // Light or dark changed (lib/theme.ts sets `.dark` on <html>): the colours
+  // are read from the tokens once, so read them again and redraw.
+  const themeMo = new MutationObserver(() => {
+    paint();
+    draw();
+  });
+  themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
@@ -829,6 +837,7 @@ export function mountSkyline(
       io.disconnect();
       ro.disconnect();
       reduceMq.removeEventListener("change", onReduce);
+      themeMo.disconnect();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);

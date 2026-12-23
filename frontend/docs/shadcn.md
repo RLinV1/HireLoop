@@ -51,9 +51,11 @@ source of truth.
   nothing; use `weight="bold"`). A snippet from the docs that imports
   `lucide-react` needs each icon mapped to its Phosphor `*Icon` name. Never
   install `lucide-react`.
-- **Dark mode is not defined.** `@custom-variant dark` (in
-  `src/shared-ui/base.css`) is bound to a `.dark` class that nothing sets, so
-  `dark:` utilities stay inert.
+- **Dark mode is the `.dark` class on `<html>`.** `@custom-variant dark` (in
+  `src/shared-ui/base.css`) is bound to it, and `src/lib/theme.ts` sets it
+  from the student's pick or the computer's setting. Prefer a token over a
+  `dark:` utility: the dark palette (`src/app/theme-dark.css`) already
+  changes every role. On a page marked `data-light-only` neither applies.
 
 ## There is one Button
 

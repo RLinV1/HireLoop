@@ -221,7 +221,7 @@ jobs:
     env:
       COMPOSE: docker compose -f selfhost/docker-compose.yml
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -239,6 +239,8 @@ jobs:
       - name: Start the stack
         # Everything but Ollama: nothing asks it until a user turns Local AI
         # on, and its image is several GB.
+        env:
+          AUTH_AUTOCONFIRM: "false"
         run: $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0
       - name: Smoke test
         # selfhost/smoke_test.py over the running stack, plus the Jobs page
@@ -324,7 +326,7 @@ jobs:
           persist-credentials: false
       # Third-party action, pinned to a commit. Free for a repository owned
       # by a personal account (no GITLEAKS_LICENSE needed).
-      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITLEAKS_ENABLE_COMMENTS: "false"
@@ -350,10 +352,33 @@ jobs:
         # The API image's packages, from the lockfile with hashes (so
         # --disable-pip can skip resolving). Scout and the scraper are local
         # path packages, not on PyPI, so they are left out.
+        #
+        # SKIP_UNTIL: advisories skipped for a while, as id=last-day (UTC).
+        # After that day the skip ends by itself and the advisory fails the
+        # audit again. Keep each one short and give the reason here.
+        # - CVE-2026-137940, Pillow 13.0.0: published 2026-12-22, when 13.0.0
+        #   was the newest Pillow and had no fixed release. Pillow only
+        #   resizes profile pictures (app/services/avatar.py). Raymond chose
+        #   to skip it for now (2026-12-22) so unrelated pull requests can
+        #   merge. Upgrade Pillow and remove the entry once a fix is out.
+        env:
+          SKIP_UNTIL: "CVE-2026-137940=2027-01-22"
         run: |
+          ignore=()
+          today=$(date -u +%F)
+          for entry in $SKIP_UNTIL; do
+            id="${entry%%=*}"
+            last="${entry#*=}"
+            if [[ ! "$today" > "$last" ]]; then
+              echo "Skipping $id until $last (see the comment in ci.yml)."
+              ignore+=(--ignore-vuln "$id")
+            else
+              echo "::warning::The skip for $id ended on $last, so the audit reports it again."
+            fi
+          done
           uv export --frozen --no-dev --no-emit-project --no-emit-local \
             --format requirements-txt -o "$RUNNER_TEMP/requirements.txt" >/dev/null
-          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --disable-pip --progress-spinner off
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --disable-pip --progress-spinner off "${ignore[@]}"
 
   audit-npm:
     name: Audit npm dependencies (${{ matrix.dir }})
@@ -364,7 +389,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [frontend, extension]
+        dir: [frontend, extension, desktop]
     defaults:
       run:
         working-directory: ${{ matrix.dir }}

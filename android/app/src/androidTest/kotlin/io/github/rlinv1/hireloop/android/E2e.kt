@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.MemorySessionStore
 import io.github.rlinv1.hireloop.core.Stages
@@ -77,8 +78,8 @@ object E2e {
             api.matches(id, 20, postedWithin).first().company
         }
 
-        fun matchCompanies(postedWithin: Int? = null): List<String> = runBlocking {
-            api.matches(id, 20, postedWithin).map { it.company }
+        fun matchCompanies(postedWithin: Int? = null, filters: DeckFilters = DeckFilters()): List<String> = runBlocking {
+            api.matches(id, 20, postedWithin, filters).map { it.company }
         }
 
         /** Takes back every queued and skipped job, so each test deals the whole seeded deck. */
