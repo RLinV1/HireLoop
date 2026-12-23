@@ -1,0 +1,55 @@
+# Packaging for HireLoop's desktop app (desktop/README.md, "Install it").
+# CI builds these unsigned on each OS's own runner and keeps them as the
+# run's artifacts. Signing and notarizing need paid Apple and Windows
+# certificates that the project doesn't have yet (desktop/CLAUDE.md, Open).
+appId: io.github.rlinv1.hireloop
+productName: HireLoop
+copyright: Copyright © HireLoop contributors
+directories:
+  output: release
+  buildResources: assets
+files:
+  - dist/**/*
+  - package.json
+asar: true
+# Fuses are flipped in the packaged binary only (the dev Electron that the
+# tests drive keeps its defaults). desktop/CLAUDE.md, Security, says why each.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  # Ad-hoc signed, not signed with a Developer ID: Apple Silicon runs only
+  # signed code, and an ad-hoc signature costs nothing. Gatekeeper still
+  # asks the first time (README).
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: HireLoop-${version}-mac-${arch}.${ext}
+dmg:
+  artifactName: HireLoop-${version}-mac-${arch}.${ext}
+win:
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: zip
+      arch: [x64, arm64]
+  artifactName: HireLoop-${version}-windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: HireLoop-${version}-windows-${arch}-setup.${ext}
+linux:
+  # Not shipped: CI builds the unpacked app only, to check packaging on Linux too.
+  target: dir
+  category: Office
