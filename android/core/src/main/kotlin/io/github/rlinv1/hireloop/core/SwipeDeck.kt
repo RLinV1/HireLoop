@@ -162,7 +162,8 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
             }
             _state.update { it.copy(loading = false, message = why) }
         } catch (e: IOException) {
-            _state.update { it.copy(loading = false, message = "Couldn't reach your HireLoop server. Pull to try again.") }
+            // The empty deck's Check again button tries again (there is no pull to refresh).
+            _state.update { it.copy(loading = false, message = UNREACHABLE) }
         }
     }
 }

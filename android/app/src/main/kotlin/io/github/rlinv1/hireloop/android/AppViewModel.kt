@@ -3,6 +3,7 @@ package io.github.rlinv1.hireloop.android
 import android.app.Application
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import android.webkit.WebView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
@@ -272,6 +273,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The in-app view's disk cache holds the signed-in website's pages (the
+     * applicant's resumes, applications, profile). It belongs to the app, not
+     * to one view, so a short-lived view clears it.
+     */
+    private fun clearWebCache() {
+        try {
+            WebView(getApplication()).apply {
+                clearCache(true)
+                destroy()
+            }
+        } catch (_: Exception) {
+            // No WebView on this phone (it can't have cached anything).
+        }
+    }
+
     /** Signed out here: the HireLoop tab's website session goes too. */
     private fun leave() {
         clientStore?.retire()
@@ -279,6 +296,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
+        clearWebCache()
         api = null
         deck = null
         _stats.value = StatsState()

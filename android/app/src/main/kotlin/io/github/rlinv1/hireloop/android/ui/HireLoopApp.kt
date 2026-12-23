@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,17 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // One in-app view for as long as this screen lives, so a tab change keeps its page.
     val web = remember { WebHolder() }
+    // Leaving the signed-in screen (Sign out, a session that ended) ends the view too, with its
+    // history of the website's pages. A rotation keeps this screen (configChanges), so it stays then.
+    DisposableEffect(web) {
+        onDispose {
+            web.view?.apply {
+                stopLoading()
+                destroy()
+            }
+            web.view = null
+        }
+    }
     Scaffold(
         bottomBar = {
             NavigationBar {
