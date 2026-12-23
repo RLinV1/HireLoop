@@ -1,7 +1,7 @@
 # desktop/
 
-HireLoop for Mac and Windows: one Electron app, built and tested on both in
-CI. Like the Android app (`android/CLAUDE.md`), its HireLoop tab is the
+HireLoop for Mac, Windows and Linux: one Electron app, built, packaged and
+tested on all three in CI. Like the Android app (`android/CLAUDE.md`), its HireLoop tab is the
 website itself in a view, and its own screens swipe on matches (right: queue
 for auto apply; left: skip) and show statistics. It never fills or submits
 an application. Its own code talks to one host, the HireLoop API its user
@@ -57,8 +57,19 @@ so `src/core` and `test/` use only erasable syntax (no enums, no parameter
 properties) and import each other with `.ts` extensions.
 
 CI (`.github/workflows/desktop.yml`) runs all of it on macOS, Windows and
-Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
-(setup `.exe`, `.zip`, x64 and arm64) packages as the run's artifacts.
+Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64), Windows
+(setup `.exe`, `.zip`, x64 and arm64) and Linux (`.AppImage`, `.deb`, x64)
+packages as the run's artifacts. On Linux it also installs the `.deb` with
+Ubuntu 24.04's user-namespace restriction back on (the package's own
+AppArmor profile is what lets Chromium's sandbox start), starts it with
+GNOME Keyring running and checks the session is kept there
+(`HIRELOOP_SMOKE_EXPECT_KEPT=1`), and starts the AppImage. Playwright can't
+check the keyring: it starts Electron with `--password-store=basic`.
+
+To try the Linux packages on a Linux server: `npx electron-builder --linux`,
+then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
+`xvfb-run -a npm run smoke -- /opt/HireLoop/hireloop`; the AppImage with
+`npm run smoke -- release/HireLoop-*.AppImage --appimage-extract-and-run`.
 
 ## Tests
 
@@ -105,8 +116,11 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   redirects refused, since one would carry the bearer token elsewhere.
 - **Tokens stay in the main process.** The window asks for data over IPC and
   gets a `Result`; it never sees a token. The session file is encrypted with
-  `safeStorage` (Keychain, DPAPI). On Linux the session is kept in memory
-  only (Electron's Linux fallback key protects nothing).
+  `safeStorage` (Keychain, DPAPI, and on Linux the desktop's keyring:
+  GNOME Keyring or another Secret Service, or KWallet). A Linux desktop with
+  no keyring gets Electron's fixed fallback key (`basic_text`), which
+  protects nothing, so there the session is kept in memory only
+  (`session-store.ts`, `canKeep`).
 - **The window is locked down**: `sandbox`, `contextIsolation`, no Node, no
   `<webview>`, no new windows. Its pages come from the `hireloop-app://`
   protocol (`main.ts`, `serveAppFile`), never `file://`, with a CSP that
@@ -152,7 +166,10 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   back from it each time, so there is no setting of ours to fall out of
   step. Only the installed app offers it (`app.isPackaged`): from a dev or
   test Electron it would register that Electron. On Windows the login start
-  passes `--hidden` and the window waits for the tray icon.
+  passes `--hidden` and the window waits for the tray icon. On Linux it is
+  the desktop's autostart entry, `~/.config/autostart/hireloop.desktop`
+  (`core/autostart.ts`, the path quoted as the Desktop Entry spec asks),
+  starting the AppImage's own file when run from one (`APPIMAGE`).
 - **Light and dark** (View > Appearance: System, Light, Dark, kept in
   settings). It sets `nativeTheme.themeSource`, so every page in the app
   reports that theme through `prefers-color-scheme`: the app's screens switch
@@ -208,7 +225,12 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - Windows shows notifications for the installed app (its Start menu
   shortcut carries the app id); the `.zip` copy may show none.
 - The HireLoop tab can't sign in with Google (it opens the browser).
-- Not run on a real Mac or Windows PC by a person yet: CI covers the app's
+- Linux packages are x64 only (CI's runner is x64). The AppImage needs FUSE
+  2 (`libfuse2`) to start by double-click; on Ubuntu 24.04 it may also need
+  `--no-sandbox` or an AppArmor profile, which the `.deb` installs itself.
+  The tray icon needs an AppIndicator host (GNOME needs its extension).
+- Not run on a real Mac, Windows PC or Linux desktop by a person yet: CI covers the app's
   flows on both, but not Gatekeeper's and SmartScreen's first-run prompts,
-  Keychain prompts on a user's Mac, a server on another machine, or saving a
-  file from the website.
+  Keychain prompts on a user's Mac, a keyring unlock prompt or tray icon on a
+  real Linux desktop, a server on another machine, or saving a file from the
+  website.

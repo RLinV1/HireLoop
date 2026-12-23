@@ -1,10 +1,10 @@
 // Where the signed-in session lives between launches: encrypted with the
-// operating system's own store (the macOS Keychain, Windows DPAPI) through
-// Electron's safeStorage, in a file only this user can read. On Linux (not
-// a shipped target; CI builds it only to keep it building) and wherever the
-// system's store isn't available, the session is kept in memory only and
-// lasts until the app quits: a Linux desktop with no keyring would get
-// Electron's fixed fallback key, which protects nothing.
+// operating system's own store (the macOS Keychain, Windows DPAPI, and on
+// Linux the desktop's keyring: GNOME Keyring or another Secret Service, or
+// KWallet) through Electron's safeStorage, in a file only this user can
+// read. Wherever no such store is available, the session is kept in memory
+// only and lasts until the app quits: a Linux desktop with no keyring gets
+// Electron's fixed fallback key ("basic_text"), which protects nothing.
 
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -88,7 +88,12 @@ export class EncryptedSessionFile {
   }
 }
 
+/** The Linux stores that keep the key out of the app's own files. */
+const LINUX_KEYRINGS = new Set(["gnome_libsecret", "kwallet", "kwallet5", "kwallet6"]);
+
 async function canKeep(): Promise<boolean> {
-  if (process.platform !== "darwin" && process.platform !== "win32") return false;
-  return safeStorage.isAsyncEncryptionAvailable();
+  if (process.platform !== "darwin" && process.platform !== "win32" && process.platform !== "linux") return false;
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return false;
+  // Asked after the encryptor started, so the backend is the one it chose.
+  return process.platform !== "linux" || LINUX_KEYRINGS.has(safeStorage.getSelectedStorageBackend());
 }

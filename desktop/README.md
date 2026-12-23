@@ -1,4 +1,4 @@
-# HireLoop for Mac and Windows
+# HireLoop for Mac, Windows and Linux
 
 HireLoop as a desktop app: the whole web app, plus swiping on matches and
 statistics. The Chrome extension still does the applying.
@@ -50,8 +50,8 @@ Microsoft certificate, so each system asks once before it opens them. Each
 pull request and each push to `main` that changes `desktop/` builds them:
 
 1. Open the **Desktop app** workflow run on GitHub (the pull request's Checks
-   tab, or Actions > Desktop app) and download **hireloop-desktop-mac** or
-   **hireloop-desktop-windows**.
+   tab, or Actions > Desktop app) and download **hireloop-desktop-mac**,
+   **hireloop-desktop-windows** or **hireloop-desktop-linux**.
 2. **Mac**: open `HireLoop-<version>-mac-arm64.dmg` (Apple silicon) or
    `-mac-x64.dmg` (Intel) and drag HireLoop to Applications. The first time,
    macOS says it can't check the app: open System Settings > Privacy &
@@ -61,11 +61,21 @@ pull request and each push to `main` that changes `desktop/` builds them:
    right one for your PC; `-x64-setup.exe` and `-arm64-setup.exe` are each
    alone). SmartScreen says it doesn't know the app: press **More info**,
    then **Run anyway**. The `.zip` is the same app with no installer.
+4. **Linux** (x64): on Ubuntu, Debian and their relatives, install
+   `HireLoop-<version>-linux-amd64.deb` (`sudo apt install ./HireLoop-…deb`);
+   HireLoop is then in your applications and `hireloop` starts it. Anywhere
+   else, `HireLoop-<version>-linux-x86_64.AppImage` runs as it is: mark it
+   executable (`chmod +x`) and open it. It needs FUSE 2 (`libfuse2` or
+   `libfuse2t64`); on Ubuntu 24.04 an AppImage may also need
+   `--no-sandbox`, which the `.deb` doesn't. Your session is kept in your
+   desktop's keyring (GNOME Keyring or KWallet); with none, you sign in
+   again each time you open the app. The tray icon needs an AppIndicator
+   host (on GNOME, the AppIndicator extension).
 
 Or build it yourself: `cd desktop && npm ci && npm run build && npm run dist`
 (on the system you're building for).
 
-macOS 12 or newer; Windows 10 or newer.
+macOS 12 or newer; Windows 10 or newer; Linux on x64.
 
 ## Sign in
 

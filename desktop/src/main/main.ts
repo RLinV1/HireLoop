@@ -2,6 +2,7 @@
 // API session (tokens never reach a web page), the HireLoop tab's website
 // view and the menu. desktop/CLAUDE.md has the rules.
 
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -17,6 +18,7 @@ import {
   type IpcMainInvokeEvent,
 } from "electron";
 import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "../core/appearance.ts";
+import { AUTOSTART_FILE, autostartEntry, autostartOn } from "../core/autostart.ts";
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
 import { cleanFilters } from "../core/deck-filters.ts";
@@ -27,7 +29,7 @@ import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type Result, type Tab, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
 import { EncryptedSessionFile } from "./session-store.ts";
-import { SettingsFile } from "./settings.ts";
+import { SettingsFile, writeAtomic } from "./settings.ts";
 import { StatusIcon } from "./tray.ts";
 import { Website } from "./website.ts";
 
@@ -130,9 +132,15 @@ async function start() {
     openAutoApply: () => void openAutoApply().catch(() => openApp("website")),
     notify: () => settings.get().notify,
     setNotify: (on) => settings.update({ notify: on }),
-    openAtLogin: () => (loginItems() ? app.getLoginItemSettings(loginOptions()).openAtLogin : null),
+    openAtLogin: () => {
+      if (!loginItems()) return null;
+      if (process.platform === "linux") return linuxOpenAtLogin();
+      return app.getLoginItemSettings(loginOptions()).openAtLogin;
+    },
     setOpenAtLogin: (on) => {
-      if (loginItems()) app.setLoginItemSettings({ ...loginOptions(), openAtLogin: on });
+      if (!loginItems()) return;
+      if (process.platform === "linux") setLinuxOpenAtLogin(on);
+      else app.setLoginItemSettings({ ...loginOptions(), openAtLogin: on });
     },
   });
   createWindow();
@@ -142,10 +150,42 @@ async function start() {
   }
 }
 
-// Open at Login (the tray menu): only for the installed app on a Mac or Windows. A
-// copy run from a dev Electron or a test would register that Electron instead.
+// Open at Login (the tray menu): only for the installed app. A copy run from a
+// dev Electron or a test would register that Electron instead.
 function loginItems(): boolean {
-  return app.isPackaged && (process.platform === "darwin" || process.platform === "win32");
+  return app.isPackaged && ["darwin", "win32", "linux"].includes(process.platform);
+}
+
+// On Linux, the desktop's own autostart folder (src/core/autostart.ts),
+// read back each time like the other systems' login items. An AppImage is
+// started from its own file (APPIMAGE), not the temporary folder it runs from.
+function linuxAutostartPath(): string {
+  return path.join(app.getPath("appData"), "autostart", AUTOSTART_FILE);
+}
+
+function linuxOpenAtLogin(): boolean {
+  try {
+    return autostartOn(readFileSync(linuxAutostartPath(), "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+function setLinuxOpenAtLogin(on: boolean) {
+  const file = linuxAutostartPath();
+  try {
+    if (!on) {
+      rmSync(file, { force: true });
+      return;
+    }
+    const image = process.env.APPIMAGE;
+    const entry = autostartEntry(image && path.isAbsolute(image) ? image : process.execPath);
+    if (!entry) return;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeAtomic(file, entry);
+  } catch (e) {
+    console.error("Couldn't change Open at Login", e instanceof Error ? e.name : "error");
+  }
 }
 
 /** On Windows the login start passes --hidden, so the app waits in the notification area. */
@@ -257,7 +297,9 @@ function createWindow() {
     }, 60_000);
     ipcMain.once(Channels.ready, () => {
       clearTimeout(timer);
-      console.log(`HireLoop desktop ready (${app.getVersion()}, ${process.platform} ${process.arch})`);
+      console.log(
+        `HireLoop desktop ready (${app.getVersion()}, ${process.platform} ${process.arch}, session ${store.kept ? "kept" : "in memory"})`,
+      );
       app.exit(0);
     });
   }

@@ -1,6 +1,7 @@
 {
   "name": "hireloop-desktop",
   "productName": "HireLoop",
+  "desktopName": "hireloop.desktop",
   "version": "0.16.0",
   "private": true,
   "description": "HireLoop for Mac and Windows: the HireLoop website, swiping on auto-apply matches, and statistics.",
