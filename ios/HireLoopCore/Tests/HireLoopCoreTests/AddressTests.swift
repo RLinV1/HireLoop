@@ -34,10 +34,10 @@ final class ServerAddressTests: XCTestCase {
     }
 
     func testPrivateHosts() {
-        for h in ["localhost", "a.localhost", "nas.local", "box.lan", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.1.1", "127.0.0.1", "::1", "fe80::1", "fd00::1"] {
+        for h in ["localhost", "a.localhost", "nas.local", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.1.1", "127.0.0.1", "::1", "fe80::1", "fd00::1"] {
             XCTAssertTrue(ServerAddress.isPrivate(h), h)
         }
-        for h in ["example.com", "8.8.8.8", "172.15.0.1", "192.169.0.1", "fdexample.com", "1.2.3", "256.1.1.1", "1.2.3.4.5"] {
+        for h in ["example.com", "box.lan", "8.8.8.8", "172.15.0.1", "192.169.0.1", "fdexample.com", "1.2.3", "256.1.1.1", "1.2.3.4.5"] {
             XCTAssertFalse(ServerAddress.isPrivate(h), h)
         }
     }
