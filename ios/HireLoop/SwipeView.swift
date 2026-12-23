@@ -37,13 +37,13 @@ struct SwipeView: View {
                     }
                 } else {
                     if state.cards.count > 1 {
-                        JobCardView(card: state.cards[1], isTop: false)
+                        JobCardView(card: state.cards[1], isTop: false, logos: model.logos)
                             .scaleEffect(0.95)
                             .offset(y: 14)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    SwipeableCard(card: state.cards[0], fling: $fling) { direction in
+                    SwipeableCard(card: state.cards[0], logos: model.logos, fling: $fling) { direction in
                         fling = nil
                         model.swipe(direction)
                         swiped += 1
@@ -195,6 +195,7 @@ struct DatePostedChips: View {
 
 struct SwipeableCard: View {
     let card: JobCard
+    let logos: LogoCache?
     @Binding var fling: Swipe?
     let onSwiped: (Swipe) -> Void
     @State private var offset: CGSize = .zero
@@ -205,7 +206,7 @@ struct SwipeableCard: View {
             let width = geo.size.width
             let threshold = width * 0.3
             let lean = max(-1, min(1, offset.width / threshold))
-            JobCardView(card: card, isTop: true)
+            JobCardView(card: card, isTop: true, logos: logos)
                 .overlay(alignment: lean > 0 ? .topLeading : .topTrailing) {
                     if abs(lean) > 0.05 {
                         let right = lean > 0
@@ -260,17 +261,14 @@ struct JobCardView: View {
     let card: JobCard
     /// The card being swiped; the one under it is only drawn.
     var isTop = true
+    /// The session's logos; nil shows the company's letter.
+    var logos: LogoCache?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Text(JobFormat.initial(card.company))
-                    .font(.title2.bold())
-                    .foregroundStyle(Brand.indigoDark)
-                    .frame(width: 48, height: 48)
-                    .background(Brand.tint, in: Circle())
-                    .accessibilityHidden(true)
+                CompanyTile(card: card, logos: logos)
                 Text(card.company)
                     .font(.headline)
                     .lineLimit(1)

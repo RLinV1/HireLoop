@@ -113,6 +113,22 @@ public actor HireLoopAPI {
         try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
     }
 
+    /// The company's logo as the user's own server keeps it: its website's
+    /// icon, read by the server (`GET /company-logos/{domain}`), the one the
+    /// Jobs page shows. Sent with no token, as the route is public, and
+    /// never to the employer's own logo address, which is another site. Nil
+    /// with no logo, a domain the server wouldn't take, an answer that isn't
+    /// a PNG, JPEG, GIF, WebP or ICO image (`Logo.isRaster`), or one over
+    /// `Logo.maxBytes`: the card shows the company's letter then.
+    public func logo(domain: String?) async -> Data? {
+        guard let name = domain?.lowercased(), Logo.isDomain(name) else { return nil }
+        var req = request("GET", "/company-logos", name)
+        req.setValue("image/*", forHTTPHeaderField: "Accept")
+        guard let answer = try? await transport.send(req), answer.status == 200,
+              !answer.body.isEmpty, answer.body.count <= Logo.maxBytes, Logo.isRaster(answer.body) else { return nil }
+        return answer.body
+    }
+
     // MARK: - plumbing
 
     /// A request to `path` (fixed, starting with /) and then `segments`, each
