@@ -11,8 +11,14 @@ its list changed, and the page was never read again.
 ## What Changes
 
 - An import with no description keeps the stored description and facts.
-- A data migration (`b6e1f0a39c52`) marks the wiped postings to be read again,
-  at most 500 a cycle.
+- A data migration (`b6e1f0a39c52`) marks the wiped postings dated inside the
+  two-week window to be read again, at most 500 a cycle. An older posting's
+  page is not read for this.
+- Phase 2 reads the newest postings first, so the repair does not hold new ones
+  back.
+- A list location that names only a work style ("In-Office", "Hybrid") is no
+  place: the work style is kept and the location is left to the page.
+- A date after now is treated as no date.
 
 - Phase 2 stores the page's posting date, and fills an empty location from the
   places the page states.
@@ -40,4 +46,4 @@ import cannot tell that from a list that carries none.
 
 `backend/app/scraper/descriptions.py`, `worker.py`,
 `backend/app/scripts/import_jobs.py`, one data-only migration. One page request
-for each published board posting with no description.
+for each published board posting from the last two weeks with no description.

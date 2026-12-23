@@ -392,7 +392,10 @@ catalog of boards is `../scraper/boards.csv`.
   through `import_feed`. Phase 2
   fetches description pages for postings that lack the current
   `description_version` (capped per cycle, retried up to 3 times). A
-  description is enrichment; it never filters a posting out. The page's
+  description is enrichment; it never filters a posting out. The newest
+  postings are read first. A date after now is no date (`parse_posted_at`),
+  and a list location that names only a work style ("In-Office", "Hybrid")
+  is no place: `job_to_listing` keeps the style and drops the location. The page's
   posting date fills a missing one (it can then age a posting out of the window), and
   its places fill an empty location. A page read once is not read again, so
   **a listing that states nothing never clears what is stored** (`_upsert` in

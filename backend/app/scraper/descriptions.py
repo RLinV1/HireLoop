@@ -63,6 +63,7 @@ _STALE_QUERY = text("""\
         SELECT js.apply_url, js.external_id, js.schedule_id,
                ss.ats, ss.token, ss.company,
                jp.title, jp.work_style, js.first_seen_at,
+               COALESCE(jp.posted_at, jp.created_at) AS dated_at,
                ROW_NUMBER() OVER (
                    PARTITION BY js.apply_url
                    ORDER BY js.schedule_id, js.first_seen_at
@@ -82,7 +83,7 @@ _STALE_QUERY = text("""\
            ats, token, company, title, work_style
     FROM candidates
     WHERE rn = 1
-    ORDER BY schedule_id, first_seen_at
+    ORDER BY dated_at DESC, schedule_id, first_seen_at
     LIMIT :cap
 """)
 
@@ -197,7 +198,7 @@ async def fetch_descriptions(
     """Phase 2: fetch descriptions for postings that lack a current one.
 
     Queries job_sources for rows whose description_version is NULL or stale,
-    ordered by schedule_id and first_seen_at.
+    the newest posting first.
     Fetches pages in threads, batch-commits every DESCRIPTION_BATCH_SIZE."""
     rows = (
         await conn.execute(

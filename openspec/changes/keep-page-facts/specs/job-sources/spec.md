@@ -35,4 +35,32 @@ replace them, clearing a fact it no longer states.
 #### Scenario: Wiped postings are repaired
 
 - **WHEN** an existing install upgrades
-- **THEN** its published board postings with no description have their pages read again
+- **THEN** its published board postings from the last two weeks with no description have their pages read again
+
+#### Scenario: An older wiped posting
+
+- **WHEN** an existing install upgrades and a wiped posting is older than two weeks
+- **THEN** its page is not read
+
+### Requirement: A board list states only real places and past dates
+
+A list location that names only a work style SHALL set the work style and no location. A posting date after now SHALL be treated as no date.
+
+#### Scenario: A list says In-Office
+
+- **WHEN** a list's location is "In-Office" and the page names an office
+- **THEN** the posting is on site at that office
+
+#### Scenario: A page states a future date
+
+- **WHEN** a posting's page is dated after now
+- **THEN** no date is stored from it
+
+### Requirement: The newest postings' pages are read first
+
+The stack SHALL read posting pages newest posting first.
+
+#### Scenario: More pages wait than one cycle reads
+
+- **WHEN** more postings await their page than a cycle reads
+- **THEN** the newest are read in that cycle

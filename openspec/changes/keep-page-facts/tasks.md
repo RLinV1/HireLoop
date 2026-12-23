@@ -7,6 +7,8 @@
 - [x] 1.4 Keep the description and facts when an import states none
 - [x] 1.5 Read the wiped postings' pages again (data migration)
 
+- [x] 1.6 Queue only recent wiped postings, read newest first, drop work-style places and future dates
+
 ## 2. Docs
 
 - [x] 2.1 Update backend and job pipeline docs

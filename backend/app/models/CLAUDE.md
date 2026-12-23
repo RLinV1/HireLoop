@@ -472,7 +472,8 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
   its hiring system, written by `update_sources`.
 - **`description_version`** is the `PAGE_VERSION` at the last successful
   description fetch. NULL means "needs fetch"; only a success stamps it, also
-  when the page has no description, so that page is not read again.
+  when the page has no description, so that page is not read again. Migration
+  `b6e1f0a39c52` reset it once for wiped postings inside the two-week window.
 - **`description_attempts`** counts failed fetches (NOT NULL, default 0); the
   worker stops at `MAX_DESCRIPTION_ATTEMPTS`. A success resets it.
 - **`description_fetched_at`** is when the description was last fetched.

@@ -39,10 +39,13 @@ holds unique. One run, in one transaction:
    has under another form of its link onto the feed's link (_take_over_added),
    so the next step makes it the feed's in place;
    then inserts new jobs and updates changed ones, description included,
-   ON CONFLICT (apply_url). A row
+   ON CONFLICT (apply_url). What a listing does not state is not cleared: the
+   stored date, location and logo stay, and a listing with no description
+   keeps the stored description, facts and pay (_upsert). A row
    whose fields all match is left alone, so updated_at means something and a
    second run on the same feed changes nothing;
-4. brings each job's job_locations rows in line with what the resolver says;
+4. brings the job_locations rows of each job whose listing states a location
+   in line with what the resolver says;
 5. brings each job's job_role_tags in line the same way. Every job in the
    feed is re-resolved on every run, so an alias added to role_resolver.py
    reaches every job on the next run with no backfill;
@@ -241,7 +244,7 @@ def read_closings(path: Path) -> dict[str, str] | None:
 def parse_posted_at(value: str | None) -> datetime.datetime | None:
     '''
     the feed's ISO timestamp; a value without a zone is UTC, and one that
-    doesn't parse is dropped rather than failing the run
+    doesn't parse, or is after now, is dropped rather than failing the run
     '''
     if not value:
         return None
@@ -249,7 +252,8 @@ def parse_posted_at(value: str | None) -> datetime.datetime | None:
         parsed = datetime.datetime.fromisoformat(value)
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.UTC)
+    parsed = parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.UTC)
+    return parsed if parsed <= datetime.datetime.now(tz=datetime.UTC) else None
 
 
 def prepare(

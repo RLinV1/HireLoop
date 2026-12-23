@@ -1,11 +1,11 @@
 import datetime
+import uuid
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.dialects import postgresql
 from workit_scraper import providers
 from workit_scraper.details import Facts, Pay
 from workit_scraper.providers import Job, Page
@@ -15,7 +15,7 @@ from app.schemas.jobs import JobListing
 from app.scraper import descriptions
 from app.scraper.closures import update_sources
 from app.scraper.worker import job_to_listing
-from app.scripts.import_jobs import Report, _upsert, import_feed
+from app.scripts.import_jobs import import_feed
 from app.services.location_resolver import LocationResolver
 from tests.test_closures import URL_A, URL_B, _seed_posting, _seed_schedule
 
@@ -50,22 +50,25 @@ async def test_the_page_date_is_sent_to_the_update():
     assert params["posted_ats"] == [datetime.datetime(2026, 11, 2, tzinfo=UTC)]
 
 
-def test_the_page_date_only_fills_a_missing_one():
-    sql = str(descriptions._BULK_UPDATE_POSTINGS)
-    assert "posted_at = COALESCE(jp.posted_at, v.posted_at)" in sql
+@pytest.mark.parametrize(
+    "location, work_style",
+    [("In-Office", "onsite"), ("On site", "onsite"), ("Hybrid", "hybrid"), ("Office", None)],
+)
+def test_a_location_that_names_only_a_work_style_is_no_place(location, work_style):
+    listed = job_to_listing(replace(_board_job(), location=location), "Acme")
+    assert (listed.location, listed.work_style) == (None, work_style)
 
 
-async def test_an_import_that_states_nothing_keeps_the_date_and_place():
+def test_the_work_style_a_list_states_wins_over_its_location():
+    job = replace(_board_job(), location="In-Office", work_style="Hybrid")
+    assert job_to_listing(job, "Acme").work_style == "hybrid"
+
+
+async def test_a_date_after_now_is_no_date():
     conn = AsyncMock()
-    conn.execute.return_value = []
-    await _upsert(conn, [{"apply_url": URL_A, "title": "Intern", "company_name": "Acme"}], Report())
-    sql = str(conn.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
-    assert "posted_at = coalesce(excluded.posted_at, job_postings.posted_at)" in sql
-    assert "location_raw = coalesce(excluded.location_raw, job_postings.location_raw)" in sql
-    assert (
-        "job_postings.posted_at IS DISTINCT FROM"
-        " coalesce(excluded.posted_at, job_postings.posted_at)"
-    ) in sql
+    ahead = (datetime.datetime.now(tz=UTC) + datetime.timedelta(days=1)).isoformat()
+    await descriptions.commit_description_batch(conn, [_described(ahead)])
+    assert conn.execute.await_args_list[0].args[1]["posted_ats"] == [None]
 
 
 async def _posting(conn):
@@ -168,31 +171,6 @@ async def test_an_import_that_states_them_updates_both(database):
         assert await _places(conn) == [("US", "US-MI")]
 
 
-PAGE_COLUMNS = (
-    "description", "experience_level", "work_style", "job_type", "min_years_experience",
-    "start_term", "sponsorship",
-)
-
-
-async def _upsert_sql():
-    conn = AsyncMock()
-    conn.execute.return_value = []
-    await _upsert(conn, [{"apply_url": URL_A, "title": "Intern", "company_name": "Acme"}], Report())
-    return str(conn.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
-
-
-async def test_a_listing_without_a_description_keeps_what_the_page_gave():
-    update = (await _upsert_sql()).split(" DO UPDATE SET ")[1]
-    for column in PAGE_COLUMNS[1:]:
-        assert (
-            f"{column}=CASE WHEN (excluded.description IS NULL)"
-            f" THEN coalesce(excluded.{column}, job_postings.{column}) ELSE excluded.{column} END"
-        ) in update.replace(f"{column} = ", f"{column}=")
-    assert "coalesce(excluded.description, job_postings.description)" in update
-    for column in ("salary", "salary_min", "salary_max", "salary_currency", "salary_period"):
-        assert f"THEN job_postings.{column} ELSE excluded.{column} END" in update
-
-
 def _board_job(external_id="a", url=URL_A, **page):
     job = Job("greenhouse", "acme", "Acme", external_id, "Software Engineer", url)
     if page:
@@ -259,3 +237,75 @@ async def test_a_listing_with_a_description_clears_a_removed_fact(database):
             "New", None, None, None
         )
         assert after.salary_currency == "USD"
+
+
+async def test_the_newest_posting_is_read_first(database, monkeypatch):
+    monkeypatch.setattr(descriptions, "MAX_DESCRIPTIONS_PER_CYCLE", 1)
+    read = []
+
+    def describe(row, robots):
+        read.append(row.apply_url)
+        return row, None, None
+
+    monkeypatch.setattr(descriptions, "_describe_one", describe)
+    async with get_engine().connect() as conn:
+        for number, (url, age) in enumerate(((URL_A, 9), (URL_B, 1))):
+            board = await _seed_schedule(
+                conn, schedule_id=uuid.UUID(int=number + 1)
+            )
+            await _seed_posting(conn, url)
+            await update_sources(conn, board, [(url, "a")])
+            await conn.execute(
+                text(
+                    "UPDATE job_postings SET posted_at = now() - make_interval(days => :age)"
+                    " WHERE apply_url = :url"
+                ),
+                {"age": age, "url": url},
+            )
+        await descriptions.fetch_descriptions(
+            conn, {"descriptions_fetched": 0, "descriptions_failed": 0}
+        )
+    assert read == [URL_B]
+
+
+async def test_a_board_claiming_a_lists_row_keeps_what_the_list_gave(database):
+    async with get_engine().begin() as conn:
+        listed = _listing(
+            source="simplify", work_style="hybrid", location="Plano, TX", posted_at=PAGE
+        )
+        await import_feed(conn, [listed], close_missing=False)
+        await import_feed(conn, [job_to_listing(_board_job(), "Acme")], close_missing=False)
+        after = await _stored(conn)
+        source = await conn.scalar(text("SELECT source FROM job_postings"))
+        assert source is None
+        assert (after.experience_level, after.work_style, after.location_raw, after.posted_at) == (
+            "student", "hybrid", "Plano, TX", datetime.datetime(2026, 11, 2, tzinfo=UTC)
+        )
+        assert await _places(conn) == [("US", "US-TX")]
+
+
+async def test_the_feed_taking_over_an_added_job_keeps_its_description(database):
+    async with get_engine().begin() as conn:
+        await _seed_posting(conn, URL_A)
+        await conn.execute(text(
+            "UPDATE job_postings SET added_by_student = TRUE, description = 'From the form',"
+            " sponsorship = 'sponsors'"
+        ))
+        await import_feed(conn, [job_to_listing(_board_job(), "Acme")], close_missing=False)
+        after = await _stored(conn)
+        assert (after.description, after.sponsorship) == ("From the form", "sponsors")
+        assert await conn.scalar(text("SELECT added_by_student FROM job_postings")) is False
+
+
+async def test_a_closed_posting_that_returns_with_no_date_keeps_its_own(database):
+    async with get_engine().begin() as conn:
+        await import_feed(
+            conn, [_listing(description="Old", posted_at=PAGE)], close_missing=False
+        )
+        await conn.execute(text("UPDATE job_postings SET status = 'closed'"))
+        await import_feed(conn, [_listing()], close_missing=False)
+        after = await _stored(conn)
+        assert (after.description, after.posted_at) == (
+            "Old", datetime.datetime(2026, 11, 2, tzinfo=UTC)
+        )
+        assert await conn.scalar(text("SELECT status::text FROM job_postings")) == "published"

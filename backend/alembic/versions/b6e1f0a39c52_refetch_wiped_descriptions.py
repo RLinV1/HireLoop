@@ -42,6 +42,7 @@ def upgrade() -> None:
           AND jp.company_id IS NULL
           AND jp.added_by_student = FALSE
           AND jp.description IS NULL
+          AND COALESCE(jp.posted_at, jp.created_at) >= now() - interval '14 days'
     """))
 
 
