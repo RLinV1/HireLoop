@@ -37,6 +37,9 @@ in the icon's menu starts HireLoop when you sign in to your computer, so
 the notifications keep coming; on Windows it then waits in the notification
 area until you open it.
 
+**View > Appearance** picks System, Light or Dark for the whole app,
+the HireLoop website inside it included. System follows your computer.
+
 The keyboard: Cmd+1, Cmd+2 and Cmd+3 (Ctrl on Windows) switch between
 HireLoop, Swipe and Statistics, and Cmd+R reloads the website.
 

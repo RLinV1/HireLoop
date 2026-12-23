@@ -4,7 +4,19 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell, type IpcMainInvokeEvent } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  protocol,
+  screen,
+  session,
+  shell,
+  type IpcMainInvokeEvent,
+} from "electron";
+import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "../core/appearance.ts";
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
 import { cleanFilters } from "../core/deck-filters.ts";
@@ -70,6 +82,10 @@ app.on("activate", () => {
 
 async function start() {
   settings = new SettingsFile(app.getPath("userData"));
+  // View > Appearance, before any window: every page then reports this theme
+  // (prefers-color-scheme), the app's screens and the website alike.
+  nativeTheme.themeSource = settings.get().appearance;
+  nativeTheme.on("updated", () => win?.setBackgroundColor(backgroundFor(nativeTheme.shouldUseDarkColors)));
   store = await EncryptedSessionFile.open(app.getPath("userData"));
   // The app's own network calls carry no cookies and keep no cache on disk.
   const apiSession = session.fromPartition("hireloop-api", { cache: false });
@@ -188,7 +204,7 @@ function createWindow() {
     minHeight: 560,
     title: "HireLoop",
     show: false,
-    backgroundColor: "#fcfcfc",
+    backgroundColor: backgroundFor(nativeTheme.shouldUseDarkColors),
     autoHideMenuBar: process.platform !== "darwin",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {
@@ -471,8 +487,16 @@ function goTo(tab: Tab) {
   win?.webContents.send(Channels.goTo, tab);
 }
 
+/** View > Appearance: sets the theme every page in the app reports, and keeps it. */
+function setAppearance(appearance: Appearance) {
+  nativeTheme.themeSource = appearance;
+  settings.update({ appearance });
+  buildMenu();
+}
+
 function buildMenu() {
   const mac = process.platform === "darwin";
+  const appearance = settings.get().appearance;
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(mac ? [{ role: "appMenu" as const }] : []),
     { role: "fileMenu" },
@@ -493,6 +517,16 @@ function buildMenu() {
         { role: "resetZoom" },
         { role: "zoomIn" },
         { role: "zoomOut" },
+        { type: "separator" },
+        {
+          label: "Appearance",
+          submenu: APPEARANCES.map((value) => ({
+            label: APPEARANCE_LABELS[value],
+            type: "radio" as const,
+            checked: appearance === value,
+            click: () => setAppearance(value),
+          })),
+        },
         { type: "separator" },
         { role: "togglefullscreen" },
       ],

@@ -50,3 +50,7 @@ Branch `fix/desktop-window-on-screen`. The window reopens where it was last only
 
 Branch `feat/desktop-login-and-dark-mode`. Raymond said to keep working after the first five PRs were ready ("Fine by me keep working"), with the builds unsigned. The tray menu has Open at Login (the system's login item; installed app only; on Windows it starts hidden in the notification area), and the Swipe screen tells a screen reader each new card and names its keys. Dark mode was looked at and left out: the website in the HireLoop tab has no dark theme, and a dark frame around a light site reads worse than all light.
 
+## Follow-up: dark mode (Dec 23)
+
+Raymond asked for dark mode after the note above, so the website got a dark theme of its own (`docs/sessions/2026-12-23-website-dark-mode.md`, PR #233) and the desktop app follows it: View > Appearance (System, Light, Dark) sets `nativeTheme.themeSource`, the app's screens switch palette, and the website follows on its default. The stack test turns the app dark, signs in to the website and pictures its main screens (artifact `desktop-stack-screens`).
+
