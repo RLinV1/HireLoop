@@ -44,12 +44,17 @@ The desktop app SHALL deal the applicant's auto-apply matches as cards, best fir
 
 ### Requirement: Desktop statistics come from the applications list
 
-The desktop app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued and need them, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage.
+The desktop app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued and need them, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage. A saved job SHALL count as In progress, as the web app's Tracker shows it, and there SHALL be no Saved row.
 
 #### Scenario: Rates with no applications
 
 - **WHEN** the applicant has applied to nothing
 - **THEN** the rates show "None yet" instead of 0%
+
+#### Scenario: A saved job
+
+- **WHEN** the applicant has one job saved and one started
+- **THEN** Statistics shows two In progress and no Saved row
 
 ### Requirement: The desktop app talks only to the server its user typed
 
@@ -172,3 +177,12 @@ The desktop app SHALL be packaged for Linux on x64 as an AppImage and a .deb, wi
 
 - **WHEN** the applicant turns on Open at Login in the tray menu of the installed app
 - **THEN** an autostart entry that starts HireLoop is written to the desktop's autostart folder, and turning it off removes it
+
+### Requirement: A desktop card names the posting's site
+
+A card in the desktop app SHALL name the site its application link opens, as the web app's job card does: the hiring system or job site when the host is one HireLoop knows, else "Company Site", and nothing for a link that isn't a web address.
+
+#### Scenario: A Greenhouse posting
+
+- **WHEN** a match's link is on `boards.greenhouse.io`
+- **THEN** its card says "Greenhouse" beside when it was posted
