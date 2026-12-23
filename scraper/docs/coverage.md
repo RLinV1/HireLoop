@@ -11,6 +11,32 @@ two-read closing rule, a second read first for a board with a miss, and the
 measures in `metrics.json` (`widening`, `newest_first`, `boards_missed_once`,
 `unread`).
 
+Checked and not built (2026-12-22):
+
+- **UKG** (`recruiting.ultipro.com`, `recruiting2.ultipro.com`; 45 open postings
+  on Simplify's list): no reader. Its list is
+  `.../JobBoard/{id}/JobBoardView/LoadSearchResults`, which robots.txt disallows
+  (`Disallow: */JobBoardView`, longer than `Allow: */JobBoard/`), and
+  `polite.Robots` refuses the whole host anyway (next section). The list was
+  not requested.
+- **Eightfold**: the reader exists and each tenant's robots.txt has
+  `Allow: /api/pcsx`, but after `Disallow: /`. `polite.Robots` takes the first
+  rule that matches, so every Eightfold board is skipped with reason
+  "robots.txt". No board is in `boards.csv`.
+- **JazzHR and Jobvite** had readers and no board only because nobody had run a
+  curated-list import for them. 74 and 27 boards are now in `boards.csv`.
+  Wyetech is on both JazzHR and Lever; the Lever board is retired
+  (`discovery-review.json`), since the lists' open links are JazzHR's.
+- **Pinpoint** also has a reader and no board; not checked.
+
+## How robots.txt is matched
+
+`polite.Robots` uses the standard library's parser, which differs from RFC 9309:
+the first matching rule wins, not the longest, and `*` in a path is read as a
+plain character (checked on Python 3.12 and 3.14). So an `Allow` after
+`Disallow: /` does nothing, and a wildcard `Disallow` is not honoured. Both are
+open.
+
 ## Where postings are missed
 
 By cause, as `build_boards.py` prints them:

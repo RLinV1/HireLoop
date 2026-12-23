@@ -103,7 +103,8 @@ How each hiring system is read:
 | Hiring system | How a board is read |
 |---|---|
 | Greenhouse, Ashby, Lever, Recruitee, Pinpoint | One request. Greenhouse then reads each kept posting's page; Lever asks for a one-second delay |
-| Workable, BambooHR, Rippling, JazzHR, Jobvite | A list, then each kept posting's page or record |
+| Workable, BambooHR, Rippling, JazzHR | A list, then each kept posting's page or record |
+| Jobvite | A list, its cut categories' search pages, then each kept posting's page |
 | iCIMS | Its sitemap in one request, then each kept posting's page |
 | Workday, Oracle | Paged (20 or 200 a request), so a run reads as many boards as fit in a 12-minute budget, least recently read first. A Workday board is paged only as far as the two-week window |
 | TikTok, Jibe, SuccessFactors, Eightfold | Paged, read whole or not at all |
