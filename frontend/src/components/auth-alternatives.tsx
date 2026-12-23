@@ -72,9 +72,9 @@ export function AuthAlternatives({
       </div>
 
       <div className="mt-5 flex items-center gap-3">
-        <span aria-hidden className="h-px flex-1 bg-slate-900/[0.08]" />
+        <span aria-hidden className="bg-ink/[0.08] h-px flex-1" />
         <span className="text-ink-meta text-sm">{label}</span>
-        <span aria-hidden className="h-px flex-1 bg-slate-900/[0.08]" />
+        <span aria-hidden className="bg-ink/[0.08] h-px flex-1" />
       </div>
     </>
   );

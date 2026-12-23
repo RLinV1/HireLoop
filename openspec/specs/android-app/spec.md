@@ -38,12 +38,17 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 
 ### Requirement: Undo takes back the last swipe
 
-The app SHALL offer Undo for the last swipe that changed the job's stage. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card back on top.
+The app SHALL offer Undo for the last swipe that changed the job's stage. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card back on top. When the server can't be reached, Undo SHALL stay available to try again; when the server refuses it, Undo SHALL go with the server's reason.
 
 #### Scenario: Undo a right swipe
 
 - **WHEN** the applicant swipes right and presses Undo before the extension starts the job
 - **THEN** the job leaves the queue and its card is on top again
+
+#### Scenario: Undo without the server
+
+- **WHEN** the applicant presses Undo and the server can't be reached
+- **THEN** the card stays out of the deck, Undo stays available, and a sentence says the server couldn't be reached
 
 ### Requirement: Statistics come from the applications list
 
@@ -56,12 +61,17 @@ The app SHALL show how many jobs the applicant applied to in total and in the la
 
 ### Requirement: The app talks only to the server its user typed
 
-The app SHALL accept an `https://` address anywhere and an `http://` address only on a private network, SHALL check that the address answers as a HireLoop API before sending a password, and SHALL follow no redirect.
+The app SHALL accept an `https://` address anywhere and an `http://` address only on a private network, SHALL check that the address answers as a HireLoop API before sending a password, and SHALL follow no redirect. An address typed with no scheme SHALL get `http://` on a private network and `https://` anywhere else.
 
 #### Scenario: Plain http to a public address
 
 - **WHEN** the applicant enters `http://api.example.com`
 - **THEN** the app refuses it and asks for `https://`
+
+#### Scenario: A home address with no scheme
+
+- **WHEN** the applicant enters `192.168.1.20:8000`
+- **THEN** the app uses `http://192.168.1.20:8000`
 
 ### Requirement: The HireLoop tab shows the whole website
 
@@ -86,3 +96,44 @@ The deck SHALL deal only jobs the Jobs page lists (posted in the last two weeks)
 - **WHEN** the applicant picks Past 3 Days
 - **THEN** the deck shows only matches posted in the last 3 days
 
+### Requirement: A saved session survives a server that can't be reached
+
+When the app opens with a saved session and the server can't be reached, the app SHALL keep the session and show why, with Try again (which opens the account with no password) and Sign out. When the server refuses the session's refresh token, the app SHALL go back to sign-in once, saying the session ended. A network failure SHALL be shown as one plain sentence, never the network library's own words, and an answer the app can't read SHALL be shown as an error, never close the app.
+
+#### Scenario: Server off at launch
+
+- **WHEN** the applicant opens the app with a saved session and the server can't be reached
+- **THEN** the app shows that it can't reach HireLoop, keeps the session, and Try again opens the tabs once the server answers
+
+#### Scenario: Session ended at the server
+
+- **WHEN** the server refuses the app's refresh token while the app is open
+- **THEN** the app shows the sign-in screen with "Your session ended. Sign in again."
+
+#### Scenario: A page that isn't the API's answer
+
+- **WHEN** the server's address answers with a web page instead of the API's JSON
+- **THEN** the app shows an error sentence and keeps running
+
+### Requirement: The swipe deck takes the Jobs page's filters
+
+The swipe deck SHALL offer the Jobs page's Workplace, Job Type, Experience and Visa choices, deal only matches that fit them, and keep them on the phone across launches. Any choice within a group SHALL match, and the groups SHALL combine.
+
+#### Scenario: Remote only
+
+- **WHEN** the applicant picks Remote under Filters
+- **THEN** the deck is dealt again with only remote matches, and says so when there are none
+
+#### Scenario: Filters after a relaunch
+
+- **WHEN** the applicant picked filters and opens the app again
+- **THEN** the same filters are on and Clear all deals every match again
+
+### Requirement: Sign out leaves nothing of the website behind
+
+Sign out SHALL clear the HireLoop tab's cookies, web storage and cached pages, and end its in-app view.
+
+#### Scenario: Signing in again after Sign out
+
+- **WHEN** the applicant signed in to the website in the HireLoop tab, signs out of the app and signs in again
+- **THEN** the HireLoop tab shows the website's sign-in page

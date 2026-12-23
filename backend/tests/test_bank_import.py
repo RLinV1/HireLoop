@@ -1318,13 +1318,15 @@ async def test_a_long_resume_gives_a_slow_first_model_time_to_answer(monkeypatch
     class SlowFirst(ScriptedLLM):
         async def _complete_schema(self, client, endpoint, messages, *args, **kwargs):
             if endpoint == self._endpoints[0][0]:
-                await asyncio.sleep(0.15)
+                await asyncio.sleep(1.5)
             return await super()._complete_schema(client, endpoint, messages, *args, **kwargs)
 
-    monkeypatch.setattr(bank_import, "MODEL_TRY_SECONDS", 0.05)
-    monkeypatch.setattr(bank_import, "MODEL_WAIT_SECONDS", 0.1)
-    # The short resume gets the 0.05 s, the long one about 0.4 s
-    monkeypatch.setattr(bank_import, "MODEL_SECONDS_PER_CHAR", 0.05 / len(MODEL_TEXT))
+    # Seconds, not tenths: with tenths a busy CI runner let the whole wait run
+    # out before the second model answered the short resume (2026-12-22).
+    monkeypatch.setattr(bank_import, "MODEL_TRY_SECONDS", 0.5)
+    monkeypatch.setattr(bank_import, "MODEL_WAIT_SECONDS", 1.0)
+    # The short resume gets the 0.5 s, the long one about 4 s
+    monkeypatch.setattr(bank_import, "MODEL_SECONDS_PER_CHAR", 0.5 / len(MODEL_TEXT))
     identity = Identity(name="Sam Seeker")
 
     short = await bank_import.read_resume(MODEL_TEXT, SlowFirst(_reading(), ["never"]), identity)
