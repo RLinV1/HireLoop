@@ -11,6 +11,8 @@ import { clearLocalDrafts } from "@/lib/local-drafts";
 
 import { AccountMenu as SharedAccountMenu } from "../shared-ui/account-menu.tsx";
 
+import { ThemeMenu } from "./theme-menu";
+
 export type { AccountMenuItem } from "../shared-ui/account-menu.tsx";
 
 export function AccountMenu({
@@ -18,12 +20,14 @@ export function AccountMenu({
   ...props
 }: Omit<
   ComponentProps<typeof SharedAccountMenu>,
-  "linkAs" | "signOutNote" | "signOutLabel" | "onOpenChange"
+  "linkAs" | "signOutNote" | "signOutLabel" | "onOpenChange" | "extra"
 >) {
   return (
     <SharedAccountMenu
       {...props}
       linkAs={Link}
+      // Appearance (System, Light, Dark), on every website account menu.
+      extra={<ThemeMenu />}
       onSignOut={
         onSignOut &&
         (() => {

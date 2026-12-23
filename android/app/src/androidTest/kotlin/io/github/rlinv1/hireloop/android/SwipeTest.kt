@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.Stages
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -114,7 +115,7 @@ class SwipeTest {
             compose.waitFor("the Past 3 Days deck") { compose.exists(topCardIs(recent.first())) }
 
             val seen = mutableListOf<String>()
-            while (!compose.exists(hasText("You've seen every match for now."))) {
+            while (!compose.exists(hasText("No more matches with these filters."))) {
                 val top = recent.firstOrNull { compose.exists(topCardIs(it)) }
                     ?: throw AssertionError("The top card is none of $recent (seen so far: $seen)")
                 seen += top
@@ -122,12 +123,42 @@ class SwipeTest {
                 compose.onNode(hasContentDescription("Skip this job")).performClick()
                 waitForStage(top, Stages.SKIPPED)
                 compose.waitFor("$top to leave, or the end of the deck") {
-                    !compose.exists(topCardIs(top)) || compose.exists(hasText("You've seen every match for now."))
+                    !compose.exists(topCardIs(top)) || compose.exists(hasText("No more matches with these filters."))
                 }
                 assertTrue("Dealt more cards than Past 3 Days has: $seen", seen.size <= recent.size)
             }
             assertEquals("Every Past 3 Days posting, best first", recent, seen)
         }
+    }
+
+    @Test
+    fun filtersNarrowTheDeckAndAreKept() {
+        // Every seeded posting is on-site and full time.
+        assertTrue(server.matchCompanies(filters = DeckFilters(workStyles = setOf("remote"))).isEmpty())
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText("Remote").performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+        }
+        // Kept across a relaunch, and Clear all deals the whole deck again.
+        E2e.launch().use {
+            compose.waitFor("the signed-in tabs") { compose.exists(tab("Swipe")) }
+            compose.onNode(tab("Swipe")).performClick()
+            compose.waitFor("the saved filter") { compose.exists(hasText("Filters · 1")) }
+            compose.waitFor("the empty deck") { compose.exists(hasText("No more matches with these filters.")) }
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText("Clear all").performClick()
+            compose.waitFor("the first card again") { compose.exists(topCardIs(server.topMatch())) }
+            compose.waitFor("the chip with no count") { compose.exists(hasText("Filters")) && !compose.exists(hasText("Filters · 1")) }
+        }
+        // On-site and full time match every seeded posting: the same deck as no filters.
+        assertEquals(
+            server.matchCompanies(),
+            server.matchCompanies(filters = DeckFilters(workStyles = setOf("onsite"), jobTypes = setOf("full_time"))),
+        )
     }
 }
 
