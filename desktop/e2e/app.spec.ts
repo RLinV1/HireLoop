@@ -83,6 +83,8 @@ test("wrong password, then sign in and swipe", async () => {
 
   await expect(page.locator("#card .company")).toHaveText("Acmeworks");
   await expect(page.locator("#card")).toContainText("$120k to $150k a year");
+  // A screen reader hears each new top card.
+  await expect(page.locator("#announce")).toHaveText("Software Engineer at Acmeworks");
   await expect(page.locator(".who")).toHaveText(EMAIL);
 
   await page.click("#queue");

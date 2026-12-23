@@ -19,6 +19,9 @@ export interface TrayHooks {
   openAutoApply(): void;
   notify(): boolean;
   setNotify(on: boolean): void;
+  /** Null where the system has no login items the app can set (Linux). */
+  openAtLogin(): boolean | null;
+  setOpenAtLogin(on: boolean): void;
 }
 
 export class StatusIcon {
@@ -107,6 +110,21 @@ export class StatusIcon {
       );
     } else {
       items.push({ label: "Signed out", enabled: false }, { type: "separator" });
+    }
+    const atLogin = this.hooks.openAtLogin();
+    if (atLogin !== null) {
+      items.push(
+        {
+          label: "Open at Login",
+          type: "checkbox",
+          checked: atLogin,
+          click: (item) => {
+            this.hooks.setOpenAtLogin(item.checked);
+            this.draw();
+          },
+        },
+        { type: "separator" },
+      );
     }
     items.push({ label: "Quit HireLoop", role: "quit" });
     this.tray.setContextMenu(Menu.buildFromTemplate(items));

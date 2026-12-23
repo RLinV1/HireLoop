@@ -141,6 +141,17 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   when the number of jobs that need the applicant goes up (never for the
   first look after sign-in), and only while Notify Me is on (`settings.json`
   `notify`). Signing out stops the checks and clears the Dock badge.
+- **Open at Login** (the tray menu) is the system's own login item, read
+  back from it each time, so there is no setting of ours to fall out of
+  step. Only the installed app offers it (`app.isPackaged`): from a dev or
+  test Electron it would register that Electron. On Windows the login start
+  passes `--hidden` and the window waits for the tray icon.
+- **Light only.** The website the HireLoop tab shows has no dark theme, so
+  the app's own screens stay light to match it.
+- **Screen readers**: the Swipe buttons name their keys
+  (`aria-keyshortcuts`), messages are a `role=status` region, and a hidden
+  `aria-live` region (`#announce`) says each new top card once. Keep every
+  drag or key action on a button too.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
   as the Android app's `Theme.kt`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is

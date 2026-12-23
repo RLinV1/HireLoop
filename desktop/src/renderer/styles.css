@@ -487,3 +487,12 @@ input[type="url"] {
   color: var(--muted);
   font-size: 13px;
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
