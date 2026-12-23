@@ -1,5 +1,6 @@
 package io.github.rlinv1.hireloop.android.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,9 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // One in-app view for as long as this screen lives, so a tab change keeps its page.
     val web = remember { WebHolder() }
+    // Back on Swipe or Statistics goes to the HireLoop tab first, as in most tabbed apps; the
+    // HireLoop tab's own Back steps through the website's pages (WebScreen) before the app closes.
+    BackHandler(enabled = tab != 0) { tab = 0 }
     // Leaving the signed-in screen (Sign out, a session that ended) ends the view too, with its
     // history of the website's pages. A rotation keeps this screen (configChanges), so it stays then.
     DisposableEffect(web) {
