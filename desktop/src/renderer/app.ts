@@ -327,7 +327,8 @@ function swipePage(): HTMLElement {
   );
   chips.append(filtersButton);
   const body = h("div");
-  wrap.append(chips, panel, body);
+  announced = null;
+  wrap.append(chips, panel, body, h("div", { class: "visually-hidden", id: "announce", "aria-live": "polite" }));
   unsubscribe = deck.subscribe((s) => drawDeck(body, s));
   return wrap;
 }
@@ -413,9 +414,19 @@ function filtersPanel(): HTMLElement {
   return panel;
 }
 
+/** Says the new top card to a screen reader, once per card. */
+let announced: string | null = null;
+function announce(card: JobCard | undefined) {
+  const live = document.getElementById("announce");
+  if (!live || !card || card.id === announced) return;
+  announced = card.id;
+  live.textContent = `${card.title} at ${card.company}`;
+}
+
 function drawDeck(body: HTMLElement, s: DeckState) {
   body.replaceChildren();
   const top = s.cards[0];
+  announce(top);
   if (!top) {
     if (s.loading) body.append(h("div", { class: "loading" }, "Finding your matches…"));
     else if (s.failed) {
@@ -463,6 +474,7 @@ function drawDeck(body: HTMLElement, s: DeckState) {
           id: "skip",
           title: "Skip (Left arrow)",
           "aria-label": "Skip",
+          "aria-keyshortcuts": "ArrowLeft",
           disabled: !top,
           onclick: () => go("left"),
         },
@@ -475,6 +487,7 @@ function drawDeck(body: HTMLElement, s: DeckState) {
           id: "undo",
           title: "Undo (U)",
           "aria-label": "Undo",
+          "aria-keyshortcuts": "U Backspace",
           disabled: !s.undo,
           onclick: () => void deck?.undo(),
         },
@@ -487,6 +500,7 @@ function drawDeck(body: HTMLElement, s: DeckState) {
           id: "queue",
           title: "Add to queue (Right arrow)",
           "aria-label": "Add to auto-apply queue",
+          "aria-keyshortcuts": "ArrowRight",
           disabled: !top,
           onclick: () => go("right"),
         },

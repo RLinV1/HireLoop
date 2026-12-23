@@ -33,6 +33,7 @@ let store: EncryptedSessionFile;
 let website: Website;
 let api: HireLoopApi | null = null;
 let statusIcon: StatusIcon;
+let shownOnce = false;
 
 if (!smoke && !app.requestSingleInstanceLock()) {
   app.quit();
@@ -40,6 +41,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
   app.on("second-instance", () => {
     if (!win) return;
     if (win.isMinimized()) win.restore();
+    win.show();
     win.focus();
   });
   installGuards();
@@ -109,6 +111,10 @@ async function start() {
     openAutoApply: () => void openAutoApply().catch(() => openApp("website")),
     notify: () => settings.get().notify,
     setNotify: (on) => settings.update({ notify: on }),
+    openAtLogin: () => (loginItems() ? app.getLoginItemSettings(loginOptions()).openAtLogin : null),
+    setOpenAtLogin: (on) => {
+      if (loginItems()) app.setLoginItemSettings({ ...loginOptions(), openAtLogin: on });
+    },
   });
   createWindow();
   if (!smoke) {
@@ -116,6 +122,18 @@ async function start() {
     if (!api?.signedIn) statusIcon.stop();
   }
 }
+
+// Open at Login (the tray menu): only for the installed app on a Mac or Windows. A
+// copy run from a dev Electron or a test would register that Electron instead.
+function loginItems(): boolean {
+  return app.isPackaged && (process.platform === "darwin" || process.platform === "win32");
+}
+
+/** On Windows the login start passes --hidden, so the app waits in the notification area. */
+function loginOptions(): { args?: string[] } {
+  return process.platform === "win32" ? { args: [HIDDEN_ARG] } : {};
+}
+const HIDDEN_ARG = "--hidden";
 
 /** Brings the window forward (making it again on a Mac where it was closed), on a tab if given. */
 function openApp(tab?: Tab) {
@@ -186,7 +204,12 @@ function createWindow() {
   lockToAppPages(win.webContents);
   website = new Website(win, (s: WebStatus) => win?.webContents.send(Channels.webStatus, s));
   website.setAddress(webAddress());
-  win.once("ready-to-show", () => win?.show());
+  // Started at login on Windows: the window waits until the tray icon opens it.
+  const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce;
+  win.once("ready-to-show", () => {
+    if (!startHidden) win?.show();
+    shownOnce = true;
+  });
   win.on("focus", () => {
     if (api?.signedIn && !smoke) void statusIcon.check();
   });

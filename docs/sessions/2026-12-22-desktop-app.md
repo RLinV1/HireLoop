@@ -46,3 +46,7 @@ Branch `feat/desktop-deck-filters`. A Filters button beside Date Posted opens Wo
 
 Branch `fix/desktop-window-on-screen`. The window reopens where it was last only when its title bar is still on a screen (`src/core/window-bounds.ts`); otherwise the system places it, so a window last seen on a monitor that's gone never opens out of reach.
 
+## Follow-up: Open at Login and screen readers
+
+Branch `feat/desktop-login-and-dark-mode`. Raymond said to keep working after the first five PRs were ready ("Fine by me keep working"), with the builds unsigned. The tray menu has Open at Login (the system's login item; installed app only; on Windows it starts hidden in the notification area), and the Swipe screen tells a screen reader each new card and names its keys. Dark mode was looked at and left out: the website in the HireLoop tab has no dark theme, and a dark frame around a light site reads worse than all light.
+
