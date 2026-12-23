@@ -5,7 +5,7 @@ person, deleted with the account. A new table only, so the code running before
 it never meets it. RLS with no policies, as every table.
 
 Revision ID: a2f02dd79159
-Revises: a4d8f1c6e2b7
+Revises: b6e1f0a39c52
 Create Date: 2026-12-22 00:00:00.000000
 
 """
@@ -17,7 +17,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'a2f02dd79159'
-down_revision: str | Sequence[str] | None = 'a4d8f1c6e2b7'
+down_revision: str | Sequence[str] | None = 'b6e1f0a39c52'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
