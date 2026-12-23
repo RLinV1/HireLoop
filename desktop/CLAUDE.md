@@ -1,0 +1,189 @@
+# desktop/
+
+HireLoop for Mac and Windows: one Electron app, built and tested on both in
+CI. Like the Android app (`android/CLAUDE.md`), its HireLoop tab is the
+website itself in a view, and its own screens swipe on matches (right: queue
+for auto apply; left: skip) and show statistics. It never fills or submits
+an application. Its own code talks to one host, the HireLoop API its user
+typed; the view shows one site, the HireLoop website. How to use it:
+`README.md`.
+
+Why Electron: one codebase for both systems, and Playwright drives it on
+macOS, Windows and Linux runners, so every check runs on the system it is
+for (Tauri's WebDriver doesn't run on macOS). The repo already builds with
+Node and esbuild.
+
+## Layout
+
+- `src/core/`: plain TypeScript, no Electron. The API client
+  (`api.ts`, `HireLoopApi`), the address checks (`server-address.ts`,
+  `web-address.ts`), the swipe deck's state (`swipe-deck.ts`), the Date
+  Posted choices, the statistics (`stats.ts`) and the card's wording
+  (`job-format.ts`). Everything with logic lives here, with a test in
+  `test/`. Keep it in step with `android/core/` when a rule changes there.
+- `src/main/`: the main process. The window, the menu, the IPC handlers,
+  the encrypted session file (`session-store.ts`), settings, the
+  HireLoop tab's website view (`website.ts`), and the menu bar or tray icon
+  with its background check (`tray.ts`; what it counts and when it
+  notifies is `src/core/alerts.ts`).
+- `src/tray/`: the icon's images: a template image for the Mac's menu bar
+  (black on clear, 16 and 32 px) and a color one for Windows, drawn from
+  the Orbit mark like `assets/icon.png`.
+- `src/preload/`: the window's only bridge to the main process.
+- `src/shared/ipc.ts`: the bridge's contract (channels, `Result`).
+- `src/renderer/`: the window: sign-in, the top bar, Swipe, Statistics.
+  Plain DOM, no framework.
+- `e2e/`: Playwright tests that drive the built app, and the stand-in API
+  and website they run against (`stand-in.mjs`).
+- `assets/icon.png`: the app icon, the Orbit mark from
+  `frontend/public/hireloop-icon.svg` at 1024 px (drawn with ImageMagick from
+  the same shapes). electron-builder makes the `.icns` and `.ico` from it.
+
+## Commands
+
+```bash
+npm ci
+npm run typecheck && npm run format:check
+npm test              # src/core's unit tests (node --test, no Electron)
+npm run build         # dist/: main.js, preload.js, renderer/
+npm start             # the built app
+npx playwright test   # end to end (xvfb-run -a on a Linux server)
+npm run dist          # unsigned packages in release/, for this system
+npm run smoke         # starts the packaged app once (HIRELOOP_DESKTOP_SMOKE=1)
+```
+
+`npm test` runs TypeScript straight from `node --test` with type stripping,
+so `src/core` and `test/` use only erasable syntax (no enums, no parameter
+properties) and import each other with `.ts` extensions.
+
+CI (`.github/workflows/desktop.yml`) runs all of it on macOS, Windows and
+Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
+(setup `.exe`, `.zip`, x64 and arm64) packages as the run's artifacts.
+
+## Tests
+
+- Unit tests (`test/`): the API client against a stand-in fetch (sign-in
+  checks the address first, no redirects, refresh once, sign out offline),
+  the swipe deck, addresses, statistics, the card's wording.
+- End to end (`e2e/app.spec.ts`): the built app against
+  `e2e/stand-in.mjs`, a local stand-in for the routes the app uses. Sign-in,
+  swiping right and left, Undo, the keys, Date Posted, Statistics, the
+  HireLoop tab keeping to the website, a website that doesn't open, a server
+  that redirects, Sign out, a refused session and a relaunch. Links leaving
+  the app are recorded by replacing `shell.openExternal` in the test, never
+  opened.
+- Against a real stack (`e2e/stack.spec.ts`,
+  `.github/workflows/desktop-stack.yml`): the Compose stack as the Android
+  emulator tests start it, seeded by `android/e2e/seed.py` (read, never
+  changed here). The tests read the same account straight from the API and
+  check the app against it: the deck is the API's matches, a swipe right
+  queues and Undo takes it back, a swipe left skips and Undo restores, Past
+  3 Days, Statistics, and the HireLoop tab opening the stack's website. With
+  `HIRELOOP_E2E_API` set, `npx playwright test` runs only these; without it,
+  only the stand-in's. To run them yourself: start and seed the stack as the
+  workflow does, then
+  `HIRELOOP_E2E_API=http://127.0.0.1:8000 HIRELOOP_E2E_WEB=http://localhost:3000 HIRELOOP_E2E_EMAIL=... HIRELOOP_E2E_PASSWORD=... npx playwright test`.
+- `HIRELOOP_DESKTOP_USER_DATA` points the app at its own data folder; the
+  tests use a fresh one each time. `HIRELOOP_DESKTOP_SMOKE=1` makes the app
+  quit as soon as its window has loaded, printing "HireLoop desktop ready";
+  `npm run smoke` uses it on the packaged app, which Playwright can't drive
+  (its fuses turn off the inspector).
+
+## Rules
+
+- **The API is the source of truth**, through the same routes as the Android
+  app (`android/CLAUDE.md`, Rules): `matches`, queue and pass with their
+  `DELETE`s for Undo, and `GET /applicants/{id}/applications` for the
+  statistics. A new count belongs in `src/core/stats.ts` with a test.
+- **Sign-in is the extension's**: `POST /autofill/session`, `/refresh`,
+  `/logout`, after `GET /autofill/config` says the address is HireLoop. A
+  company account is refused.
+- **One host, no redirects.** `parseServerAddress` takes `https://`
+  anywhere and `http://` only for private addresses, never a user name,
+  query or fragment. API calls go through an in-memory Electron session's
+  `fetch` (the system's proxy and certificates, no cookies, no cache) with
+  redirects refused, since one would carry the bearer token elsewhere.
+- **Tokens stay in the main process.** The window asks for data over IPC and
+  gets a `Result`; it never sees a token. The session file is encrypted with
+  `safeStorage` (Keychain, DPAPI). On Linux the session is kept in memory
+  only (Electron's Linux fallback key protects nothing).
+- **The window is locked down**: `sandbox`, `contextIsolation`, no Node, no
+  `<webview>`, no new windows. Its pages come from the `hireloop-app://`
+  protocol (`main.ts`, `serveAppFile`), never `file://`, with a CSP that
+  allows no inline script or style, no network and no `style` attribute
+  (set styles through `el.style`). Every IPC handler checks the call came
+  from that page and checks each argument's type and size. Text from the
+  server is always set as text, never HTML.
+- **Every web app screen is the website's, not a copy.** The HireLoop tab
+  (`website.ts`) loads the website in a `WebContentsView` under the top bar:
+  - it stays on the website's origin (`sameSite`); any other link, redirect
+    or new window opens in the default browser (http and https only);
+  - its cookies are its own (`persist:hireloop-website`), apart from the
+    app's API session; Sign out clears them;
+  - no preload, no Node, no permissions but clipboard writes, and a
+    certificate error is never overridden;
+  - Electron's spell checker downloads dictionaries from Google, so it is
+    off on Windows and Linux (the Mac's checker is local).
+- **The website comes from `GET /autofill/config`'s `web_url`.** A loopback
+  `web_url` with the API on another host becomes the API's host with the
+  website's port (`guessWebAddress`); the user can type another.
+- **The deck's filters are the Jobs page's** (`src/core/deck-filters.ts`,
+  from `frontend/.../jobs/filter-query.ts` and the API's `read_filters`):
+  Date Posted, Workplace, Job Type, Experience and Sponsors Visas, sent to
+  `matches` as the same query parameters. Keep the options in step when the
+  Jobs page's change. Location and role aren't offered yet.
+- **Packaged builds flip Electron's fuses** (`electron-builder.yml`): no
+  `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, the app only
+  from its `app.asar`, whose integrity is checked, and encrypted cookies.
+- **The background check reads only the user's server**: the applications
+  list, while signed in, at start, every ten minutes, when the window comes
+  forward and after a swipe right or its Undo. A notification goes out only
+  when the number of jobs that need the applicant goes up (never for the
+  first look after sign-in), and only while Notify Me is on (`settings.json`
+  `notify`). Signing out stops the checks and clears the Dock badge.
+- **Open at Login** (the tray menu) is the system's own login item, read
+  back from it each time, so there is no setting of ours to fall out of
+  step. Only the installed app offers it (`app.isPackaged`): from a dev or
+  test Electron it would register that Electron. On Windows the login start
+  passes `--hidden` and the window waits for the tray icon.
+- **Light and dark** (View > Appearance: System, Light, Dark, kept in
+  settings). It sets `nativeTheme.themeSource`, so every page in the app
+  reports that theme through `prefers-color-scheme`: the app's screens switch
+  palette in `styles.css`, and the website follows on its own default
+  (System). A pick made in the website's account menu still wins inside the
+  HireLoop tab. The window's background before paint matches
+  (`core/appearance.ts`). Playwright emulates a light page by default, so the
+  e2e launches pass `colorScheme: null`.
+- **Screen readers**: the Swipe buttons name their keys
+  (`aria-keyshortcuts`), messages are a `role=status` region, and a hidden
+  `aria-live` region (`#announce`) says each new top card once. Keep every
+  drag or key action on a button too.
+- Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
+  as the Android app's `Theme.kt`.
+- Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
+  another license and is never opened. This app is written from HireLoop's
+  API and the Android app, and doesn't use the inherited `/apply-app`
+  routes.
+
+## Open
+
+- **Signing.** The packages are unsigned (the Mac app is ad-hoc signed so
+  Apple silicon runs it), so macOS Gatekeeper and Windows SmartScreen warn
+  once. Signing the Mac app and notarizing it needs an Apple Developer
+  Program membership (a Developer ID Application certificate, then
+  `CSC_LINK`/`CSC_KEY_PASSWORD` and `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/
+  `APPLE_TEAM_ID` as CI secrets, `identity` removed from
+  `electron-builder.yml` and `hardenedRuntime` back on). Windows needs a
+  code-signing certificate (or Azure Trusted Signing) and `win.signtoolOptions`
+  or `azureSignOptions`. Both cost money, so the project owner decides.
+- **No auto-update or GitHub Release** yet. Publishing the packages with each
+  weekly release would mean a step in the Release workflow; auto-update
+  (electron-updater) needs signed builds on the Mac.
+- Windows shows notifications for the installed app (its Start menu
+  shortcut carries the app id); the `.zip` copy may show none.
+- The HireLoop tab can't sign in with Google (it opens the browser).
+- Company logos aren't drawn on cards (same open item as Android).
+- Not run on a real Mac or Windows PC by a person yet: CI covers the app's
+  flows on both, but not Gatekeeper's and SmartScreen's first-run prompts,
+  Keychain prompts on a user's Mac, a server on another machine, or saving a
+  file from the website.

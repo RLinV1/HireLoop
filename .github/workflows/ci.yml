@@ -389,7 +389,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [frontend, extension]
+        dir: [frontend, extension, desktop]
     defaults:
       run:
         working-directory: ${{ matrix.dir }}

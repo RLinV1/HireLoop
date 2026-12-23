@@ -53,6 +53,8 @@ data class JobCard(
     @SerialName("job_type") val jobType: String? = null,
     @SerialName("posted_at") val postedAt: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
+    /** The employer's website ("acme.com"), whose icon the server keeps (GET /company-logos/{domain}). */
+    @SerialName("company_domain") val companyDomain: String? = null,
     @SerialName("start_term") val startTerm: String? = null,
     val salary: Double? = null,
     @SerialName("salary_min") val salaryMin: Double? = null,
@@ -98,3 +100,33 @@ object Stages {
     /** The stages that mean the applicant applied (the API's APPLIED_STAGES). */
     val APPLIED_STAGES = setOf(APPLIED, INTERVIEWING, OFFER, REJECTED)
 }
+
+/** GET /jobs/locations: one place the Jobs page's Location filter offers. */
+@Serializable
+data class LocationOption(
+    val code: String,
+    val label: String,
+    val jobs: Int = 0,
+)
+
+/** One job_roles role, as GET /jobs/facets' `role` lists it. */
+@Serializable
+data class RoleOption(
+    val value: String,
+    val label: String,
+    val jobs: Int = 0,
+)
+
+/** One filter option and how many jobs hold it, as GET /jobs/facets lists start_term. */
+@Serializable
+data class FacetCount(
+    val value: String,
+    val jobs: Int = 0,
+)
+
+/** The part of GET /jobs/facets the app reads: Role and Start Date. */
+@Serializable
+data class Facets(
+    val role: List<RoleOption> = emptyList(),
+    @SerialName("start_term") val startTerm: List<FacetCount> = emptyList(),
+)

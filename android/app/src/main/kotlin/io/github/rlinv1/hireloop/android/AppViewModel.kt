@@ -3,18 +3,25 @@ package io.github.rlinv1.hireloop.android
 import android.app.Application
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import android.webkit.WebView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.DatePosted
+import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.core.ApiException
+import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
 import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
+import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.deckSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,10 +32,22 @@ import java.io.IOException
 sealed interface Screen {
     data object Starting : Screen
     data object SignIn : Screen
+    /** Signed in, but the server couldn't be reached at launch: the session is kept for Try again. */
+    data class Offline(val why: String) : Screen
     data class SignedIn(val account: Account) : Screen
 }
 
 data class SignInState(val busy: Boolean = false, val error: String? = null)
+
+/** The Filters dialog's Location, Role and Start Date choices, read from the server when it first opens. */
+data class FilterOptions(
+    val loading: Boolean = false,
+    val places: List<Pair<String, String>> = emptyList(),
+    val roles: List<Pair<String, String>> = emptyList(),
+    val seasons: List<Pair<String, String>> = emptyList(),
+    val error: String? = null,
+    val loaded: Boolean = false,
+)
 
 data class StatsState(val loading: Boolean = false, val stats: Stats? = null, val error: String? = null)
 
@@ -36,6 +55,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val sessions = EncryptedSessionStore(app)
     private var api: HireLoopApi? = null
+
+    /** The deck's company logos, from the signed-in server. */
+    val logos = Logos { api }
+    // Declared before init, which sets it: a property declared after init would be reset to null.
+    /** The store of the client in use; retired with it, so an old client's late request can't touch the next session. */
+    private var clientStore: ClientSessionStore? = null
+    /** The statistics read in flight, if any. */
+    private var statsJob: Job? = null
 
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -49,6 +76,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var deck: SwipeDeck? = null
         private set
 
+    private val _signingOut = MutableStateFlow(false)
+    /** Sign out waits on the server (it ends the session there too); the buttons show it. */
+    val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
+
     private val _webAddress = MutableStateFlow(settings.webAddress)
     /** The website the HireLoop tab shows, or null until the API names one or the user types it. */
     val webAddress: StateFlow<String?> = _webAddress.asStateFlow()
@@ -57,12 +88,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The swipe deck's Date Posted choice, as the Jobs page's. */
     val postedWithin: StateFlow<Int?> = _postedWithin.asStateFlow()
 
+    private val _filterOptions = MutableStateFlow(FilterOptions())
+    val filterOptions: StateFlow<FilterOptions> = _filterOptions.asStateFlow()
+
+    private val _filters = MutableStateFlow(settings.deckFilters)
+    /** The swipe deck's filters past Date Posted, as the Jobs page's All Filters. */
+    val filters: StateFlow<DeckFilters> = _filters.asStateFlow()
+
     val savedAddress: String get() = settings.serverAddress.orEmpty()
 
     init {
         val address = settings.serverAddress
         if (address != null && sessions.load() != null) {
-            api = HireLoopApi(address, sessions)
+            api = client(address)
             viewModelScope.launch { openAccount() }
         } else {
             _screen.value = Screen.SignIn
@@ -79,7 +117,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _signIn.value = SignInState(busy = true)
         viewModelScope.launch {
             try {
-                val client = HireLoopApi(parsed, sessions)
+                val client = client(parsed)
                 client.signIn(email, password)
                 if (settings.serverAddress != parsed) {
                     settings.webAddress = null
@@ -95,30 +133,65 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A new client for [address], retiring the last one. */
+    private fun client(address: String): HireLoopApi {
+        clientStore?.retire()
+        val store = ClientSessionStore(sessions)
+        clientStore = store
+        // A retired client's late refusal must not sign out the session that replaced it.
+        return HireLoopApi(address, store, onSignedOut = { if (clientStore === store) sessionEnded() })
+    }
+
+    /**
+     * The server refused the refresh token (the session was signed out
+     * elsewhere, or expired): back to sign-in with the reason, instead of
+     * every screen saying "Signed out" on its own.
+     */
+    private fun sessionEnded() {
+        viewModelScope.launch(Dispatchers.Main) {
+            if (_screen.value is Screen.SignIn) return@launch
+            leave()
+            _signIn.value = SignInState(error = "Your session ended. Sign in again.")
+        }
+    }
+
+    /** Opens the account again after the server couldn't be reached, with the saved session. */
+    fun retry() {
+        if (_screen.value !is Screen.Offline) return
+        val address = settings.serverAddress ?: return
+        api = client(address)
+        _screen.value = Screen.Starting
+        viewModelScope.launch { openAccount() }
+    }
+
     private suspend fun openAccount() {
         val client = api ?: return
         try {
             val account = client.me()
             if (account.accountType != "applicant") {
                 client.signOut()
-                _screen.value = Screen.SignIn
+                leave()
                 _signIn.value = SignInState(error = "Sign in with an applicant account.")
                 return
             }
-            deck = SwipeDeck(client.deckSource(account.id, postedWithin = { _postedWithin.value }))
+            deck = SwipeDeck(
+                client.deckSource(account.id, postedWithin = { _postedWithin.value }, filters = { _filters.value }),
+            )
             _screen.value = Screen.SignedIn(account)
             if (_webAddress.value == null) findWebAddress(client)
             deck?.load()
             refreshStats()
         } catch (e: ApiException) {
             if (e.status == 401) {
-                _screen.value = Screen.SignIn
+                // leave() here, not only in sessionEnded(): that one runs later and
+                // finds the sign-in screen already up, so the website's cookies stayed.
+                leave()
                 _signIn.value = SignInState(error = "Signed out. Sign in again.")
             } else {
-                offline(e.message)
+                offline(e.message ?: Unreachable.MESSAGE)
             }
         } catch (e: IOException) {
-            offline("Couldn't reach your HireLoop server.")
+            offline(Unreachable.MESSAGE)
         }
     }
 
@@ -154,9 +227,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
-    private fun offline(why: String?) {
-        _screen.value = Screen.SignIn
-        _signIn.value = SignInState(error = "$why Check that your server is running, then sign in again.")
+    /** Reads the Location, Role and Start Date choices once per sign-in; again only after a failure. */
+    fun loadFilterOptions() {
+        val client = api ?: return
+        val now = _filterOptions.value
+        if (now.loading || now.loaded) return
+        _filterOptions.value = now.copy(loading = true, error = null)
+        viewModelScope.launch {
+            _filterOptions.value = try {
+                val places = FilterChoices.places(client.locations())
+                val facets = client.facets()
+                FilterOptions(
+                    places = places,
+                    roles = FilterChoices.roles(facets.role),
+                    seasons = FilterChoices.seasons(facets.startTerm),
+                    loaded = true,
+                )
+            } catch (e: IOException) {
+                FilterOptions(error = e.message ?: Unreachable.MESSAGE)
+            }
+        }
+    }
+
+    /** New filters deal a new deck, as a new Date Posted choice does. */
+    fun setFilters(filters: DeckFilters) {
+        if (filters == _filters.value) return
+        settings.deckFilters = filters
+        _filters.value = filters
+        val d = deck ?: return
+        viewModelScope.launch { d.restart() }
+    }
+
+    /**
+     * The server couldn't be reached at launch. The session stays: the
+     * Offline screen's Try again opens it with no password, and its Sign out
+     * ends it.
+     */
+    private fun offline(why: String) {
+        deck = null
+        _screen.value = Screen.Offline(why)
     }
 
     fun swipe(direction: Swipe) {
@@ -186,7 +295,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val client = api ?: return
         val account = (screen.value as? Screen.SignedIn)?.account ?: return
         _stats.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
+        // The newest read wins: an older one still in flight (a swipe, then a tab press) is
+        // cancelled, so it can't land later and show stale counts.
+        statsJob?.cancel()
+        statsJob = viewModelScope.launch {
             try {
                 val stats = Stats.from(client.applications(account.id))
                 _stats.value = StatsState(stats = stats)
@@ -198,16 +310,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut() {
         val client = api
+        _signingOut.value = true
         viewModelScope.launch {
             client?.signOut()
-            // The HireLoop tab's website session goes too.
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-            WebStorage.getInstance().deleteAllData()
-            api = null
-            deck = null
-            _stats.value = StatsState()
-            _screen.value = Screen.SignIn
+            leave()
+            _signingOut.value = false
         }
+    }
+
+    /**
+     * The in-app view's disk cache holds the signed-in website's pages (the
+     * applicant's resumes, applications, profile). It belongs to the app, not
+     * to one view, so a short-lived view clears it.
+     */
+    private fun clearWebCache() {
+        try {
+            WebView(getApplication()).apply {
+                clearCache(true)
+                destroy()
+            }
+        } catch (_: Exception) {
+            // No WebView on this phone (it can't have cached anything).
+        }
+    }
+
+    /** Signed out here: the HireLoop tab's website session goes too. */
+    private fun leave() {
+        clientStore?.retire()
+        clientStore = null
+        statsJob?.cancel()
+        statsJob = null
+        _filterOptions.value = FilterOptions()
+        logos.clear()
+        CookieManager.getInstance().removeAllCookies(null)
+        CookieManager.getInstance().flush()
+        WebStorage.getInstance().deleteAllData()
+        clearWebCache()
+        api = null
+        deck = null
+        _stats.value = StatsState()
+        _screen.value = Screen.SignIn
     }
 }
