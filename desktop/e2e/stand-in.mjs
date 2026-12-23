@@ -46,6 +46,7 @@ export function startStandIn() {
       { job: job(20, "Junipera", 4), stage: "applied", added_at: iso(5), applied_at: iso(2) },
       { job: job(21, "Kestrel Labs", 4), stage: "interviewing", added_at: iso(10), applied_at: iso(9) },
       { job: job(22, "Lumenrock", 4), stage: "rejected", added_at: iso(12), applied_at: iso(11) },
+      { job: job(23, "Moonfield", 3), stage: "needs_you", added_at: iso(1), applied_at: null },
     ],
     webUrl: "",
   };

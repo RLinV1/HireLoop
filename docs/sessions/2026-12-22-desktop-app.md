@@ -28,8 +28,13 @@ Raymond asked to "start working on the mac app and the windows app".
 ## Pick up
 
 - Run the packages on a real Mac and Windows PC: Gatekeeper and SmartScreen's first-run prompts, the Keychain prompt, a server on another machine, saving a file from the website.
-- Next: a tray or menu bar icon with the queue count, and notifications when jobs need the applicant.
+- Next: deck filters beyond Date Posted (the Android app's #215 adds them there).
 
 ## Follow-up: tests against the real stack
 
 Branch `test/desktop-against-stack`. `desktop/e2e/stack.spec.ts` drives the app against the Compose stack, seeded by `android/e2e/seed.py`, in `.github/workflows/desktop-stack.yml`. It checks the app against what the API itself answers (job ids from the card's `data-job`), so it doesn't depend on the seed's company names or the order of tied matches. The seed belongs to the Android tests; the workflow runs when it changes, so a change there that breaks these shows up.
+
+## Follow-up: menu bar icon and notifications
+
+Branch `feat/desktop-tray-notifications`. A menu bar (Mac) or notification area (Windows) icon shows the queue and how many jobs need the applicant, opens any screen, and holds the Notify Me switch. A background look at the applications list (every ten minutes, on focus, after a swipe right) sends a notification when the number that need the applicant goes up; the Mac's Dock badge shows it. Only the rise is announced, so a job that keeps needing them isn't repeated, and the first look after sign-in announces nothing. The decision is `src/core/alerts.ts`, unit tested; the end-to-end test checks the Dock badge on the Mac runner.
+
