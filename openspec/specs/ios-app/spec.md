@@ -1,0 +1,106 @@
+# ios-app Specification
+
+## Purpose
+
+The iOS companion app: the HireLoop website in an in-app view, swiping on
+auto-apply matches (right queues, left skips) and statistics on the
+applicant's applications. It never fills or submits an application. Notes:
+`ios/CLAUDE.md`.
+
+## Requirements
+
+### Requirement: A right swipe queues a job for auto apply
+
+The iOS app SHALL deal the applicant's auto-apply matches as cards, best first, and a right swipe (or the check button) SHALL queue the job on the top card for auto apply. The app SHALL NOT fill or submit any application.
+
+#### Scenario: Right swipe on a match
+
+- **WHEN** the applicant swipes right on a job they have no application for
+- **THEN** the job is queued for auto apply and the next match is shown
+
+#### Scenario: Server unreachable
+
+- **WHEN** the applicant swipes and the server can't be reached
+- **THEN** the card comes back on top with a sentence saying the server couldn't be reached
+
+### Requirement: A left swipe skips a job for good
+
+A left swipe (or the cross button) SHALL save the job as skipped, so the matches never show it again. A job that already has an application past saved SHALL keep its stage.
+
+#### Scenario: Left swipe on a match
+
+- **WHEN** the applicant swipes left on a job they have no application for
+- **THEN** its application is skipped and later matches leave it out
+
+### Requirement: Undo takes back the last swipe
+
+The app SHALL offer Undo for the last swipe that changed the job's stage, and SHALL send swipes to the server in the order they were made, so Undo always takes back the last one.
+
+#### Scenario: Undo a right swipe
+
+- **WHEN** the applicant swipes right and presses Undo before the extension starts the job
+- **THEN** the job leaves the queue and its card is on top again
+
+#### Scenario: Undo while offline
+
+- **WHEN** Undo can't reach the server
+- **THEN** Undo stays available to try again
+
+### Requirement: Date Posted narrows the deck
+
+The deck SHALL offer the Jobs page's Date Posted choices (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) inside the server's two-week window, and a new choice SHALL deal a new deck.
+
+#### Scenario: Past 3 Days
+
+- **WHEN** the applicant picks Past 3 Days
+- **THEN** only matches posted in the last 3 days are dealt
+
+### Requirement: Statistics come from the applications list
+
+The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage, counting days on the phone's own calendar.
+
+#### Scenario: Rates with no applications
+
+- **WHEN** the applicant has applied to nothing
+- **THEN** the rates show no value instead of 0%
+
+### Requirement: The HireLoop tab shows the website and stays on it
+
+The HireLoop tab SHALL show the HireLoop website named by the API's `web_url` (or the address the user types), SHALL open any link to another site in Safari, SHALL open no new windows, SHALL refuse invalid certificates, and Sign out SHALL clear the website's cookies and storage.
+
+#### Scenario: A link to another site
+
+- **WHEN** a page in the HireLoop tab links to another site
+- **THEN** the link opens in Safari and the tab stays on its page
+
+### Requirement: The app talks only to the server its user typed
+
+The app SHALL accept an `https://` address anywhere and an `http://` address only on a private network, SHALL check that the address answers as a HireLoop API before sending a password, SHALL follow no redirect, and SHALL keep its session in the Keychain on this device only.
+
+#### Scenario: Plain http to a public address
+
+- **WHEN** the user enters `http://` with a server outside their home network
+- **THEN** the app refuses it before sending anything
+
+#### Scenario: A server that can't be reached at launch
+
+- **WHEN** the app starts signed in and the server can't be reached
+- **THEN** it shows a Try again screen and keeps the session, instead of asking for the password again
+
+### Requirement: Filters narrow the deck
+
+The Swipe tab SHALL offer the Jobs page's Workplace, Job Type, Experience and Sponsors Visas choices. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches.
+
+#### Scenario: Remote only
+
+- **WHEN** the applicant picks Remote under Workplace
+- **THEN** only remote matches are dealt, and the Filters chip shows one choice on
+
+### Requirement: The app follows the phone's light or dark setting
+
+The iOS app SHALL draw in the web app's light palette when the phone is light and in its dark palette when the phone is dark, and the HireLoop tab's website SHALL see the same setting.
+
+#### Scenario: Phone set to dark
+
+- **WHEN** the phone is set to dark and the applicant opens the Swipe tab
+- **THEN** the cards, chips and panels are drawn in the dark palette

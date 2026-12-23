@@ -90,7 +90,7 @@ export function AttentionHero({ item }: { item: Attention | undefined }) {
             <Link
               href="/company/applicants"
               aria-label={item ? "Review in Applicants" : "Open Applicants"}
-              className="text-brand-ink ml-auto flex size-12 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgb(18_26_40/0.25)] transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:outline-none"
+              className="text-brand-ink dark:text-brand-active ml-auto flex size-12 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgb(18_26_40/0.25)] transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:outline-none"
             >
               <ArrowRightIcon className="size-5" />
             </Link>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
+import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.Session
 import io.github.rlinv1.hireloop.core.SessionStore
@@ -56,4 +57,9 @@ class Settings(context: Context) {
     var postedWithin: Int?
         get() = prefs.getInt("posted_within", 0).takeIf { it > 0 }
         set(value) = prefs.edit().putInt("posted_within", value ?: 0).apply()
+
+    /** The swipe deck's other filters (Workplace, Job Type, Experience, Visa), as `DeckFilters.encode()` wrote them. */
+    var deckFilters: DeckFilters
+        get() = DeckFilters.decode(prefs.getString("deck_filters", null))
+        set(value) = prefs.edit().putString("deck_filters", value.encode()).apply()
 }

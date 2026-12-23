@@ -1,5 +1,7 @@
 package io.github.rlinv1.hireloop.android
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.web.sugar.Web.onWebView
 import androidx.test.espresso.web.webdriver.DriverAtoms.clearElement
@@ -17,7 +20,10 @@ import androidx.test.espresso.web.webdriver.DriverAtoms.webClick
 import androidx.test.espresso.web.webdriver.DriverAtoms.webKeys
 import androidx.test.espresso.web.webdriver.Locator
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.lifecycle.Lifecycle
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -102,6 +108,73 @@ class WebTabTest {
 
             // Signed in, the website leaves /login and stays on its own address.
             waitForUrl(scenario, "the website past its sign-in page") { it.startsWith(E2e.webUrl) && "/login" !in it }
+        }
+    }
+
+    @Test
+    fun aRotationKeepsTheSamePageAndView() {
+        E2e.launch().use { scenario ->
+            compose.signIn()
+            compose.onNode(tab("HireLoop")).performClick()
+            waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
+            val before = currentUrl(scenario)
+            var activityBefore: MainActivity? = null
+            var viewBefore: WebView? = null
+            scenario.onActivity {
+                activityBefore = it
+                viewBefore = findWebView(it.window.decorView)
+                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            compose.waitFor("the screen to turn") {
+                var landscape = false
+                scenario.onActivity { landscape = it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+                landscape
+            }
+            compose.waitForIdle()
+            scenario.onActivity {
+                // The same activity and the same in-app view: nothing was rebuilt or reloaded.
+                assertSame(activityBefore, it)
+                assertSame(viewBefore, findWebView(it.window.decorView))
+                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            assertEquals(before, currentUrl(scenario))
+        }
+    }
+
+    @Test
+    fun backOnAnotherTabGoesToTheHireLoopTab() {
+        E2e.launch().use { scenario ->
+            compose.signIn()
+            compose.onNode(tab("Statistics")).performClick()
+            compose.waitFor("the Statistics tab") { compose.exists(hasText("Signed in as ${E2e.email}")) }
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            // Still in the app, on the HireLoop tab.
+            compose.waitFor("the HireLoop tab") { currentUrl(scenario) != null }
+            assertFalse(compose.exists(hasText("Signed in as ${E2e.email}")))
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        }
+    }
+
+    @Test
+    fun signOutSignsTheWebsiteOutToo() {
+        E2e.launch().use { scenario ->
+            compose.signIn()
+            compose.onNode(tab("HireLoop")).performClick()
+            waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
+            onWebView()
+                .withElement(findElement(Locator.ID, "email")).perform(clearElement()).perform(webKeys(E2e.email))
+                .withElement(findElement(Locator.ID, "password")).perform(clearElement()).perform(webKeys(E2e.password))
+                .withElement(findElement(Locator.CSS_SELECTOR, "form#sign-in button[type=submit]")).perform(webClick())
+            waitForUrl(scenario, "the website past its sign-in page") { it.startsWith(E2e.webUrl) && "/login" !in it }
+
+            compose.onNode(tab("Statistics")).performClick()
+            compose.onNode(hasText("Sign out") and hasClickAction()).performScrollTo().performClick()
+            compose.waitFor("the sign-in screen") { compose.exists(hasText("Sign in") and hasClickAction()) }
+
+            // Signed in to the app again, the website asks for its own sign-in: nothing of the last session is left.
+            compose.signIn()
+            compose.onNode(tab("HireLoop")).performClick()
+            waitForUrl(scenario, "the website's sign-in page again") { it.startsWith(E2e.webUrl) && "/login" in it }
         }
     }
 }

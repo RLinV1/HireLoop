@@ -13,7 +13,7 @@ statistics. The Chrome extension still does the applying.
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
   **Undo** takes back the last swipe.
 - **Statistics**: how many jobs you applied to (and in the last 7 days),
-  what is in the queue, how many heard back, your interview rate, a chart of
+  what is in the queue, what you started, how many heard back, your interview rate, a chart of
   applications per week and where every application stands.
 
 The app never fills or submits an application. Queued jobs are filled by the
@@ -24,7 +24,9 @@ Only jobs that auto apply can fill are dealt (the same matches the web app's
 Auto Apply batch uses), only ones with no application yet, and, as on the
 Jobs page, only ones posted in the last two weeks. The **Date Posted** chips
 over the deck (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow
-it the way the Jobs page's filter does.
+it the way the Jobs page's filter does. **Filters** picks Workplace (On-
+Site, Hybrid, Remote), Job Type, Experience and Sponsors Visas, as on the
+Jobs page, and the app remembers them.
 
 ## Install it
 
@@ -49,6 +51,8 @@ Android 8.0 (API 26) or newer.
    such as `http://192.168.1.20:8000` on your home network, or your
    `https://` address. Plain `http://` works only for private addresses
    (home network, `localhost`, `.local`); anything else needs `https://`.
+   Typed without `http://` or `https://`, a home address gets `http://`
+   and any other gets `https://`.
    From the Android emulator, your computer is `http://10.0.2.2:8000`.
 2. Sign in with your HireLoop email and password (an applicant account). If
    you signed up with Google, set a password in the web app first.
@@ -63,6 +67,11 @@ reach, so the app uses your API's host with the website's port instead
 open, the tab asks for the website's address. The website has its own
 sign-in: sign in there once with your email and password. Signing in with
 Google doesn't work inside an app, so use a password.
+
+If the app opens while your server is off or your phone is offline, it
+says it can't reach HireLoop and keeps you signed in: press **Try again**
+once the server is back. If your session ends at the server (you signed out
+everywhere, or it expired), the app asks you to sign in again.
 
 Your session's tokens are kept encrypted on the phone (Android Keystore),
 and left out of backups. **Sign out** on the Statistics tab ends the session
