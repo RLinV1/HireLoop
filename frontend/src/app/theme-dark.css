@@ -1,0 +1,109 @@
+/*
+ * DARK THEME (2026-12-23). The site follows the computer's light or dark
+ * setting until the student picks Light or Dark in the account menu
+ * (components/theme-menu.tsx, lib/theme.ts); the pick is kept in this browser.
+ * lib/theme.ts's script puts `.dark` on <html> before the first paint.
+ *
+ * Only colour tokens change here, so every page that draws with the kit's
+ * roles turns dark with no component edit. The fills that carry white words
+ * (brand, danger, positive, warning buttons) keep a white label at 3:1 or
+ * better; text roles (ink, meta, brand-ink, positive-ink, danger as words)
+ * hold 4.5:1 on --color-panel. Measured with the WCAG formula.
+ *
+ * THE LANDING PAGE STAYS LIGHT. Its own palette (landing.css) was drawn for
+ * white only, so its layout marks itself `data-light-only` and the dark
+ * tokens step aside while it is on screen, menus and dialogs included. The
+ * resume paper, the PDF pages and company logos are white in both themes on
+ * purpose: they are what gets printed or what the company drew.
+ */
+
+:root.dark:not(:has([data-light-only])) {
+  color-scheme: dark;
+
+  --color-canvas: #0f1117;
+  --color-app: #0f1117;
+  --color-panel: #171a22;
+  --color-surface: #1b1f28;
+  --color-surface-tint: #16212a;
+  --color-well: #1d212b;
+  --color-hover: #252a35;
+  --color-selected: #2d3340;
+
+  --color-border: #2a2f3a;
+  --color-border-subtle: #2a2f3a;
+  --color-border-surface: #343a47;
+  --color-border-strong: #313846;
+  --color-border-control: #6e7484;
+
+  --color-ink: #e9ebf1;
+  --color-ink-muted: #c4c8d2;
+  --color-ink-meta: #a2aaba;
+  --color-ink-subtle: #7e8494;
+  --color-ink-faint: #808a9c;
+  --color-inverse: #e9ebf1;
+  --color-on-inverse: #0e1320;
+
+  --color-brand: #7065ff;
+  --color-brand-hover: #8177ff;
+  --color-brand-active: #5b4ef8;
+  --color-brand-ink: #aaa3ff;
+  --color-brand-tint: #26224f;
+  --color-brand-pale: #3b3680;
+
+  --color-rail: #14141f;
+  --color-rail-hover: #1f1d38;
+  --color-rail-selected: #2a2750;
+  --color-rail-border: #2a2846;
+  --color-frame: #1b1a30;
+
+  /* Words and a white-labelled fill both use it (the Positive button, a stage
+   * dot), so a mid green: white on it 3.6:1, it on the panel 4.9:1. */
+  --color-positive-ink: #1a9a69;
+  --color-positive-tint: #10291f;
+  --color-inert-tint: #262b34;
+
+  --color-kpi-match-chip: #12301f;
+  --color-kpi-match: #62d49c;
+  --color-kpi-saved-chip: #242a33;
+  --color-kpi-saved: #a4afbd;
+  --color-kpi-applied-chip: #23264a;
+  --color-kpi-applied: #a3a7f7;
+  --color-kpi-interviewing-chip: #362812;
+  --color-kpi-interviewing: #f2b35c;
+
+  --color-warning: #f0b34c;
+  --color-warning-tint: #33270f;
+  --color-warning-deep: #c98a1c;
+
+  --color-danger: #e9505f;
+  --color-danger-tint: #3a1a21;
+
+  --color-advanced: #1597e0;
+  --color-advanced-tint: #0f2737;
+
+  --color-match-excellent: #2fc48a;
+  --color-match-good: #e0b23a;
+  --color-match-fair: #f0843a;
+
+  --color-updates: #d455b2;
+  --color-updates-ink: #f08ad6;
+
+  --color-gold-tint: #33290c;
+  --color-gold-ink: #f0c14b;
+
+  --color-streak-1: #2e3170;
+  --color-streak-2: #4b50b6;
+
+  --color-step-done: #2fc48a;
+  --color-step-outline: #5a6070;
+
+  --chart-5: #8a95a8;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px rgb(0 0 0 / 0.25);
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 10px 24px rgb(0 0 0 / 0.4);
+  --shadow-tile: 0 1px 3px rgb(0 0 0 / 0.3), 0 10px 30px -6px rgb(0 0 0 / 0.45);
+  --shadow-row:
+    inset 1px 0 0 rgb(255 255 255 / 0.08), inset -1px 0 0 rgb(255 255 255 / 0.08),
+    0 1px 2px rgb(0 0 0 / 0.5), 0 1px 3px 1px rgb(0 0 0 / 0.35);
+}
