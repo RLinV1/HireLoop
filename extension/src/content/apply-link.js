@@ -55,7 +55,7 @@
     } catch {
       return null;
     }
-    if (url.protocol !== "https:") return null;
+    if (url.protocol !== "https:" || el.hasAttribute("download") || /\.(pdf|docx?)$/i.test(url.pathname)) return null;
     url.hash = "";
     const here = new URL(el.ownerDocument.location.href);
     here.hash = "";

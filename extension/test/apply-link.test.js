@@ -38,6 +38,13 @@ test("a link that may send the application by itself is the applicant's to press
   assert.equal(look(`<a href="/apply">Apply</a><a href="/apply">I'm interested</a>`).link, null);
 });
 
+test("a link to a file is never followed", () => {
+  for (const a of [`<a download href="/careers/1/apply">Apply</a>`, `<a href="/form.pdf">Apply</a>`, `<a href="/form.DOCX?v=2">Apply</a>`, `<a href="/form.doc">Apply</a>`]) {
+    assert.deepEqual(look(a), { link: null, press: true, botCheck: false }, a);
+  }
+  assert.ok(look(`<a href="/docs.pdf/apply">Apply</a>`).link);
+});
+
 test("a link is followed only when every Apply control goes to its address", () => {
   assert.deepEqual(
     look(`<h1>Intern</h1><button>Apply for this job</button><div>Similar jobs: Sales Rep <a href="/jobs/2">Apply</a></div>`),
