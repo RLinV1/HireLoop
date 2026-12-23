@@ -1,17 +1,22 @@
 package io.github.rlinv1.hireloop.android
 
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.FilterChoices
+import io.github.rlinv1.hireloop.core.Pay
 import io.github.rlinv1.hireloop.core.Stages
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -69,6 +74,27 @@ class SwipeTest {
             compose.onNodeWithText("Undo").performClick()
             waitForStage(first, null)
             compose.waitFor("$first back on top") { compose.exists(topCardIs(first)) }
+        }
+    }
+
+    @Test
+    fun twoFastSwipesBothReachTheServerAndUndoTakesBackTheSecond() {
+        E2e.launch().use {
+            openSwipeTab()
+            val (first, second, third) = server.matchCompanies().take(3)
+            // The second drag starts as soon as the next card is on top, before the first write may be done.
+            compose.onNodeWithTag("swipe-card").performTouchInput { swipeRight() }
+            compose.waitFor("the second card") { compose.exists(topCardIs(second)) }
+            compose.onNodeWithTag("swipe-card").performTouchInput { swipeLeft() }
+            compose.waitFor("the third card") { compose.exists(topCardIs(third)) }
+            waitForStage(first, Stages.QUEUED)
+            waitForStage(second, Stages.SKIPPED)
+
+            compose.waitFor("Undo to be ready") { compose.exists(hasText("Undo") and isEnabled()) }
+            compose.onNodeWithText("Undo").performClick()
+            waitForStage(second, null)
+            compose.waitFor("$second back on top") { compose.exists(topCardIs(second)) }
+            assertEquals(Stages.QUEUED, server.stageOf(first))
         }
     }
 
@@ -159,6 +185,54 @@ class SwipeTest {
             server.matchCompanies(),
             server.matchCompanies(filters = DeckFilters(workStyles = setOf("onsite"), jobTypes = setOf("full_time"))),
         )
+    }
+
+    @Test
+    fun locationFromTheServersListNarrowsTheDeck() {
+        // The seeded postings are all in New York; the server lists the places it has jobs in.
+        val places = FilterChoices.places(kotlinx.coroutines.runBlocking { server.api.locations() })
+        val (code, label) = places.first { it.first.startsWith("US-") }
+        val there = server.matchCompanies(filters = DeckFilters(places = setOf(code)))
+        assertTrue("Seeded matches in $label", there.isNotEmpty())
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.waitFor("the $label chip") { compose.exists(hasText(label)) }
+            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+            compose.waitFor("the best match in $label") { compose.exists(topCardIs(there.first())) }
+        }
+    }
+
+    @Test
+    fun aYearlyMinimumPayLeavesNoSeededPosting() {
+        // No seeded posting lists its pay, and a pay filter keeps only those that do.
+        assertTrue(server.matchCompanies(filters = DeckFilters(pay = Pay(80_000, DeckFilters.YEAR))).isEmpty())
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText("Yearly").performScrollTo().performClick()
+            compose.onNodeWithText("$80k+/yr").performScrollTo().performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+        }
+    }
+
+    @Test
+    fun theTopCardShowsItsCompanysLogoFromTheServer() {
+        // seed.py gives every seeded company a website and keeps its icon in the stack.
+        val top = server.topMatch()
+        assertTrue("The server has a logo for $top", kotlinx.coroutines.runBlocking {
+            server.api.logo(server.api.matches(server.id, 20, null).first().companyDomain)
+        } != null)
+        E2e.launch().use {
+            openSwipeTab()
+            compose.waitFor("$top's logo on the top card") {
+                compose.exists(hasTestTag("swipe-card") and hasAnyDescendant(hasContentDescription("$top logo")))
+            }
+        }
     }
 }
 

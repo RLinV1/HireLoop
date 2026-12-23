@@ -1,5 +1,6 @@
 package io.github.rlinv1.hireloop.android
 
+import android.content.Context
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -25,7 +26,8 @@ import org.junit.runner.RunWith
 /**
  * A saved session when the server can't be reached at launch (kept, with
  * Try again), and a session the server ends while the app is open (back to
- * sign-in with the reason).
+ * sign-in with the reason), and a saved session this phone can't decrypt
+ * (started afresh at sign-in, not a crash).
  */
 @RunWith(AndroidJUnit4::class)
 class SessionTest {
@@ -103,6 +105,23 @@ class SessionTest {
             assertNull(store.load())
             assertFalse(compose.exists(tab("Swipe")))
             assertEquals(E2e.apiUrl, Settings(context).serverAddress)
+        }
+    }
+
+    @Test
+    fun aSessionStoreThisPhoneCantReadStartsAfreshAtSignIn() {
+        savedSession(E2e.apiUrl)
+        // As a store copied from another phone reads here: its key isn't in this phone's Keystore.
+        context.getSharedPreferences("hireloop_session", Context.MODE_PRIVATE).edit()
+            .putString("__androidx_security_crypto_encrypted_prefs_key_keyset__", "00ff00ff00ff")
+            .putString("__androidx_security_crypto_encrypted_prefs_value_keyset__", "00ff00ff00ff")
+            .commit()
+        E2e.launch().use {
+            compose.waitFor("the sign-in screen") { compose.exists(hasText("Sign in") and hasClickAction()) }
+            assertFalse(compose.exists(tab("Swipe")))
+            // A new store works: signing in saves the session again.
+            compose.signIn()
+            assertNotNull(EncryptedSessionStore(context).load())
         }
     }
 }

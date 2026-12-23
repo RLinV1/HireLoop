@@ -1,5 +1,7 @@
 package io.github.rlinv1.hireloop.core
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
 import kotlin.test.Test
@@ -14,6 +16,8 @@ private class FakeSource(jobs: List<String>) : DeckSource {
     val stages = linkedMapOf<String, String?>().apply { jobs.forEach { put(it, null) } }
     var fail: Exception? = null
     var queueAnswer: String? = null
+    /** When set, the next queue call waits for it: a slow server. */
+    var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val calls = mutableListOf<String>()
 
     private fun check() = fail?.let { throw it }
@@ -25,6 +29,7 @@ private class FakeSource(jobs: List<String>) : DeckSource {
 
     override suspend fun queue(jobId: String): ApplicationStage {
         check(); calls += "queue $jobId"
+        hold?.let { hold = null; it.await() }
         val stage = queueAnswer ?: Stages.QUEUED.also { stages[jobId] = it }
         return ApplicationStage(jobId, stage)
     }
@@ -89,6 +94,42 @@ class SwipeDeckTest {
         assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
         assertTrue(deck.state.value.message!!.startsWith("Couldn't reach"))
         assertNull(deck.state.value.undo)
+    }
+
+    @Test
+    fun aDeckThatCantLoadSaysSoWithoutPromisingPullToRefresh() = runTest {
+        val source = FakeSource(listOf("a"))
+        source.fail = Unreachable(java.io.IOException("timeout"))
+        val deck = SwipeDeck(source)
+        deck.load()
+        assertEquals(Unreachable.MESSAGE, deck.state.value.message)
+        assertTrue(deck.state.value.cards.isEmpty())
+    }
+
+    @Test
+    fun fastSwipesReachTheServerInOrderAndUndoTakesBackTheLast() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>()
+        source.hold = slow
+
+        val first = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        val second = launch { deck.swipe(Swipe.LEFT) }
+        val undo = launch { deck.undo() }
+        runCurrent()
+        // Both cards left at once, but the second write waits for the first.
+        assertEquals(listOf("c"), deck.state.value.cards.map { it.id })
+        assertEquals(listOf("matches", "queue a"), source.calls)
+
+        slow.complete(Unit)
+        first.join(); second.join(); undo.join()
+        // In order, and Undo took back the left swipe on b, the last one.
+        assertEquals(listOf("matches", "queue a", "pass b", "unpass b"), source.calls)
+        assertEquals(listOf("b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals(Stages.QUEUED, source.stages["a"])
+        assertNull(source.stages["b"])
     }
 
     @Test

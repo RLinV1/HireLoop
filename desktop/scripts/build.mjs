@@ -46,4 +46,5 @@ await build({
 for (const file of ["index.html", "styles.css", "icon.svg"]) {
   cpSync(path.join(src, "renderer", file), path.join(dist, "renderer", file));
 }
+cpSync(path.join(src, "tray"), path.join(dist, "tray"), { recursive: true });
 console.log("Built desktop/dist");

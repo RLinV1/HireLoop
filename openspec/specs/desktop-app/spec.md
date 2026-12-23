@@ -64,3 +64,63 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 
 - **WHEN** the applicant presses Sign out
 - **THEN** the session ends on the server, the saved session is deleted and the website's own sign-in is cleared
+
+### Requirement: The desktop app says when jobs need the applicant
+
+While signed in, the desktop app SHALL look at the applicant's applications in the background and show, from its menu bar or tray icon, how many jobs are queued and how many need the applicant. When the number that need the applicant goes up, it SHALL send a notification, unless the applicant turned notifications off. It SHALL NOT notify for jobs that already needed the applicant at its first look after sign-in.
+
+#### Scenario: A job starts to need the applicant
+
+- **WHEN** a queued job's application moves to needs you and the app looks again
+- **THEN** a notification says an application needs the applicant, and clicking it opens Auto Apply in the browser
+
+#### Scenario: Nothing new
+
+- **WHEN** the same jobs need the applicant as at the last look
+- **THEN** no notification is sent
+
+#### Scenario: Signed out
+
+- **WHEN** the applicant signs out
+- **THEN** the app stops looking and clears the count
+
+### Requirement: The desktop deck takes the Jobs page's filters
+
+The desktop app's Swipe deck SHALL offer the Jobs page's Workplace, Job Type, Experience and Sponsors Visas filters beside Date Posted, SHALL deal only matches that pass them, and SHALL remember the choice.
+
+#### Scenario: Remote only
+
+- **WHEN** the applicant turns on Workplace: Remote
+- **THEN** the deck is dealt again with only remote matches
+
+#### Scenario: Nothing passes
+
+- **WHEN** no match passes the filters
+- **THEN** the deck says there are no more matches with these filters
+
+### Requirement: The desktop app can open at login
+
+The installed desktop app on a Mac or Windows SHALL offer Open at Login in its tray menu, using the system's own login item. On Windows, a start at login SHALL wait in the notification area without opening the window.
+
+#### Scenario: Turned on
+
+- **WHEN** the applicant ticks Open at Login and later signs in to their computer
+- **THEN** HireLoop starts and its background check runs
+
+### Requirement: The Swipe screen works with a screen reader
+
+The desktop app SHALL tell a screen reader each new top card on the Swipe screen once, and SHALL offer every swipe action as a labeled button.
+
+#### Scenario: A new card
+
+- **WHEN** a swipe brings a new card to the top
+- **THEN** a screen reader hears its title and company
+
+### Requirement: The desktop app has a light and a dark theme
+
+The desktop app SHALL offer System, Light and Dark under View > Appearance, SHALL apply the pick to its own screens and to the website it shows, and SHALL remember it.
+
+#### Scenario: Dark picked
+
+- **WHEN** the applicant picks Dark
+- **THEN** the app's screens and the HireLoop website inside it draw dark, and still do after a relaunch

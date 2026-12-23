@@ -3,11 +3,13 @@ package io.github.rlinv1.hireloop.android
 import android.app.Application
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import android.webkit.WebView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
@@ -19,6 +21,7 @@ import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.deckSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,15 +39,30 @@ sealed interface Screen {
 
 data class SignInState(val busy: Boolean = false, val error: String? = null)
 
+/** The Filters dialog's Location, Role and Start Date choices, read from the server when it first opens. */
+data class FilterOptions(
+    val loading: Boolean = false,
+    val places: List<Pair<String, String>> = emptyList(),
+    val roles: List<Pair<String, String>> = emptyList(),
+    val seasons: List<Pair<String, String>> = emptyList(),
+    val error: String? = null,
+    val loaded: Boolean = false,
+)
+
 data class StatsState(val loading: Boolean = false, val stats: Stats? = null, val error: String? = null)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val sessions = EncryptedSessionStore(app)
     private var api: HireLoopApi? = null
+
+    /** The deck's company logos, from the signed-in server. */
+    val logos = Logos { api }
     // Declared before init, which sets it: a property declared after init would be reset to null.
     /** The store of the client in use; retired with it, so an old client's late request can't touch the next session. */
     private var clientStore: ClientSessionStore? = null
+    /** The statistics read in flight, if any. */
+    private var statsJob: Job? = null
 
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -70,8 +88,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The swipe deck's Date Posted choice, as the Jobs page's. */
     val postedWithin: StateFlow<Int?> = _postedWithin.asStateFlow()
 
+    private val _filterOptions = MutableStateFlow(FilterOptions())
+    val filterOptions: StateFlow<FilterOptions> = _filterOptions.asStateFlow()
+
     private val _filters = MutableStateFlow(settings.deckFilters)
-    /** The swipe deck's Workplace, Job Type, Experience and Visa filters, as the Jobs page's. */
+    /** The swipe deck's filters past Date Posted, as the Jobs page's All Filters. */
     val filters: StateFlow<DeckFilters> = _filters.asStateFlow()
 
     val savedAddress: String get() = settings.serverAddress.orEmpty()
@@ -206,11 +227,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
-    /**
-     * The server couldn't be reached at launch. The session stays: the
-     * Offline screen's Try again opens it with no password, and its Sign out
-     * ends it.
-     */
+    /** Reads the Location, Role and Start Date choices once per sign-in; again only after a failure. */
+    fun loadFilterOptions() {
+        val client = api ?: return
+        val now = _filterOptions.value
+        if (now.loading || now.loaded) return
+        _filterOptions.value = now.copy(loading = true, error = null)
+        viewModelScope.launch {
+            _filterOptions.value = try {
+                val places = FilterChoices.places(client.locations())
+                val facets = client.facets()
+                FilterOptions(
+                    places = places,
+                    roles = FilterChoices.roles(facets.role),
+                    seasons = FilterChoices.seasons(facets.startTerm),
+                    loaded = true,
+                )
+            } catch (e: IOException) {
+                FilterOptions(error = e.message ?: Unreachable.MESSAGE)
+            }
+        }
+    }
+
     /** New filters deal a new deck, as a new Date Posted choice does. */
     fun setFilters(filters: DeckFilters) {
         if (filters == _filters.value) return
@@ -220,6 +258,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
+    /**
+     * The server couldn't be reached at launch. The session stays: the
+     * Offline screen's Try again opens it with no password, and its Sign out
+     * ends it.
+     */
     private fun offline(why: String) {
         deck = null
         _screen.value = Screen.Offline(why)
@@ -252,7 +295,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val client = api ?: return
         val account = (screen.value as? Screen.SignedIn)?.account ?: return
         _stats.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
+        // The newest read wins: an older one still in flight (a swipe, then a tab press) is
+        // cancelled, so it can't land later and show stale counts.
+        statsJob?.cancel()
+        statsJob = viewModelScope.launch {
             try {
                 val stats = Stats.from(client.applications(account.id))
                 _stats.value = StatsState(stats = stats)
@@ -272,13 +318,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The in-app view's disk cache holds the signed-in website's pages (the
+     * applicant's resumes, applications, profile). It belongs to the app, not
+     * to one view, so a short-lived view clears it.
+     */
+    private fun clearWebCache() {
+        try {
+            WebView(getApplication()).apply {
+                clearCache(true)
+                destroy()
+            }
+        } catch (_: Exception) {
+            // No WebView on this phone (it can't have cached anything).
+        }
+    }
+
     /** Signed out here: the HireLoop tab's website session goes too. */
     private fun leave() {
         clientStore?.retire()
         clientStore = null
+        statsJob?.cancel()
+        statsJob = null
+        _filterOptions.value = FilterOptions()
+        logos.clear()
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
+        clearWebCache()
         api = null
         deck = null
         _stats.value = StatsState()

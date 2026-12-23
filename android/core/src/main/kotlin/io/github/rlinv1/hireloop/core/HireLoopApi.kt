@@ -140,6 +140,54 @@ class HireLoopApi(
         return decode(send(get("/applicants/$applicantId/auto-apply/matches", *query.toTypedArray())))
     }
 
+    /**
+     * The places the Jobs page's Location filter offers (only those with a
+     * job), and its roles and Start Date seasons (from /jobs/facets, also
+     * only those with a job).
+     * Anything the server sends that the API couldn't take back is dropped.
+     */
+    suspend fun locations(): List<LocationOption> =
+        decode<List<LocationOption>>(send(get("/jobs/locations"))).filter { DeckFilters.isPlace(it.code) }
+
+    suspend fun facets(): Facets {
+        val all = decode<Facets>(send(get("/jobs/facets")))
+        return Facets(
+            role = all.role.filter { DeckFilters.isRole(it.value) },
+            startTerm = all.startTerm.filter { DeckFilters.isSeason(it.value) },
+        )
+    }
+
+    /**
+     * The company's logo as the server keeps it: its website's icon, read
+     * by the server (`GET /company-logos/{domain}`), the same one the Jobs
+     * page shows. Sent with no token, as the route is public. Null with no
+     * logo, a domain the server wouldn't take, an answer that isn't an
+     * image, or one over [MAX_LOGO_BYTES]: the card shows the company's
+     * letter then. Only the user's own server is asked, never the
+     * employer's own logo address, which is another site.
+     */
+    suspend fun logo(domain: String?): ByteArray? {
+        val name = domain?.lowercase()?.takeIf { DOMAIN.matches(it) } ?: return null
+        val request = get("/company-logos/$name").header("Accept", "image/*").build()
+        return try {
+            withContext(Dispatchers.IO) {
+                client.newCall(request).execute().use { answer ->
+                    val type = answer.body?.contentType()
+                    if (!answer.isSuccessful || type?.type != "image") return@use null
+                    val length = answer.body?.contentLength() ?: -1
+                    if (length > MAX_LOGO_BYTES) return@use null
+                    val bytes = answer.body?.source()?.let { src ->
+                        src.request(MAX_LOGO_BYTES + 1L)
+                        src.buffer.readByteArray(minOf(src.buffer.size, MAX_LOGO_BYTES + 1L))
+                    } ?: return@use null
+                    bytes.takeIf { it.isNotEmpty() && it.size <= MAX_LOGO_BYTES }
+                }
+            }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     /** Right swipe: puts the job in the auto-apply queue the extension fills. */
     suspend fun queue(applicantId: String, jobId: String): ApplicationStage =
         decode(send(post("/applicants/$applicantId/applications", buildJsonObject { put("job_id", jobId) })))
@@ -240,6 +288,12 @@ class HireLoopApi(
         private val JSON_TYPE = "application/json".toMediaType()
         private val EMPTY = ByteArray(0).toRequestBody(null)
         const val UNREADABLE = "Your HireLoop server sent an answer this app can't read. Check the address, or update the app."
+
+        /** The server's own cap on a logo (services/company_logos.py MAX_BYTES). */
+        const val MAX_LOGO_BYTES = 512 * 1024
+
+        /** A registered domain, as the server's company_logos.DOMAIN takes it. */
+        private val DOMAIN = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

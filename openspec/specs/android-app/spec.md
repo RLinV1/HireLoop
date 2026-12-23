@@ -38,7 +38,7 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 
 ### Requirement: Undo takes back the last swipe
 
-The app SHALL offer Undo for the last swipe that changed the job's stage. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card back on top. When the server can't be reached, Undo SHALL stay available to try again; when the server refuses it, Undo SHALL go with the server's reason.
+The app SHALL offer Undo for the last swipe that changed the job's stage. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card back on top. Swipes SHALL reach the server in the order they were made, and Undo SHALL wait for every swipe before it, so it takes back the last one however fast the swipes came. When the server can't be reached, Undo SHALL stay available to try again; when the server refuses it, Undo SHALL go with the server's reason.
 
 #### Scenario: Undo a right swipe
 
@@ -50,23 +50,38 @@ The app SHALL offer Undo for the last swipe that changed the job's stage. Undo S
 - **WHEN** the applicant presses Undo and the server can't be reached
 - **THEN** the card stays out of the deck, Undo stays available, and a sentence says the server couldn't be reached
 
+#### Scenario: Two fast swipes
+
+- **WHEN** the applicant swipes right and then left before the first write is done, then presses Undo
+- **THEN** the first job stays queued and the second job's skip is taken back
+
 ### Requirement: Statistics come from the applications list
 
-The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued and need them, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage.
+The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued, need them and are in progress, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage.
 
 #### Scenario: Rates with no applications
 
 - **WHEN** the applicant has applied to nothing
 - **THEN** the rates show no value instead of 0%
 
+#### Scenario: An application in progress
+
+- **WHEN** the extension filled a job's form and the applicant hasn't submitted it
+- **THEN** Statistics counts it under In progress
+
 ### Requirement: The app talks only to the server its user typed
 
-The app SHALL accept an `https://` address anywhere and an `http://` address only on a private network, SHALL check that the address answers as a HireLoop API before sending a password, and SHALL follow no redirect.
+The app SHALL accept an `https://` address anywhere and an `http://` address only on a private network, SHALL check that the address answers as a HireLoop API before sending a password, and SHALL follow no redirect. An address typed with no scheme SHALL get `http://` on a private network and `https://` anywhere else.
 
 #### Scenario: Plain http to a public address
 
 - **WHEN** the applicant enters `http://api.example.com`
 - **THEN** the app refuses it and asks for `https://`
+
+#### Scenario: A home address with no scheme
+
+- **WHEN** the applicant enters `192.168.1.20:8000`
+- **THEN** the app uses `http://192.168.1.20:8000`
 
 ### Requirement: The HireLoop tab shows the whole website
 
@@ -112,7 +127,7 @@ When the app opens with a saved session and the server can't be reached, the app
 
 ### Requirement: The swipe deck takes the Jobs page's filters
 
-The swipe deck SHALL offer the Jobs page's Workplace, Job Type, Experience and Visa choices, deal only matches that fit them, and keep them on the phone across launches. Any choice within a group SHALL match, and the groups SHALL combine.
+The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, Experience, Salary, Start Date and Visa choices, deal only matches that fit them, and keep them on the phone across launches. Location, Role and Start Date SHALL list the server's own choices. Salary SHALL offer only the pay units the picked job types are paid in. Any choice within a group SHALL match, and the groups SHALL combine.
 
 #### Scenario: Remote only
 
@@ -123,3 +138,78 @@ The swipe deck SHALL offer the Jobs page's Workplace, Job Type, Experience and V
 
 - **WHEN** the applicant picked filters and opens the app again
 - **THEN** the same filters are on and Clear all deals every match again
+
+#### Scenario: One state
+
+- **WHEN** the applicant picks a state under Location
+- **THEN** the deck is dealt again with only matches in that state
+
+#### Scenario: A minimum yearly pay
+
+- **WHEN** the applicant picks Yearly and $80k+/yr under Salary
+- **THEN** the deck is dealt again with only matches that list pay reaching it
+
+#### Scenario: Hourly pay and a full-time job type
+
+- **WHEN** the applicant picked an hourly minimum and then picks only Full-Time
+- **THEN** the hourly minimum is dropped, as the Jobs page offers only yearly pay for full-time jobs
+
+#### Scenario: Auto Apply Supported
+
+- **WHEN** the applicant opens Filters, or the phone kept Auto Apply Supported from an earlier version of the app
+- **THEN** no Auto Apply Supported choice is offered or kept, since every match the deck deals is one auto apply can fill
+
+### Requirement: Sign out leaves nothing of the website behind
+
+Sign out SHALL clear the HireLoop tab's cookies, web storage and cached pages, and end its in-app view.
+
+#### Scenario: Signing in again after Sign out
+
+- **WHEN** the applicant signed in to the website in the HireLoop tab, signs out of the app and signs in again
+- **THEN** the HireLoop tab shows the website's sign-in page
+
+### Requirement: Turning the phone and Back keep the user in place
+
+Turning the phone SHALL keep the HireLoop tab's page as it was, without reloading it. Back on the Swipe or Statistics tab SHALL go to the HireLoop tab instead of closing the app.
+
+#### Scenario: Rotation on the HireLoop tab
+
+- **WHEN** the applicant turns the phone while a website page is open
+- **THEN** the same page stays open in the same in-app view
+
+#### Scenario: Back on Statistics
+
+- **WHEN** the applicant presses Back on the Statistics tab
+- **THEN** the HireLoop tab is shown and the app stays open
+
+### Requirement: A saved session this phone can't read starts at sign-in
+
+The app SHALL leave its data out of cloud backups and phone-to-phone transfers. When the saved session can't be decrypted on this phone, the app SHALL clear it and open at sign-in, and signing in SHALL save a new session.
+
+#### Scenario: A session copied from another phone
+
+- **WHEN** the app's saved session holds keys this phone's Keystore can't open
+- **THEN** the app opens at sign-in instead of crashing, and signing in keeps the user signed in from then on
+
+### Requirement: The app follows the phone's dark mode
+
+The app SHALL draw with the website's dark palette when the phone is in dark mode and its light palette otherwise, and the HireLoop tab SHALL tell the website the phone prefers a dark color scheme when it does.
+
+#### Scenario: A phone in dark mode
+
+- **WHEN** the phone is in dark mode and the user opens the app
+- **THEN** the app's screens are dark, and the website in the HireLoop tab sees `prefers-color-scheme: dark`
+
+### Requirement: The deck's cards show the company's logo from the user's server
+
+A card SHALL show the company's logo when the user's HireLoop server keeps an icon for the company's website, and the company's first letter otherwise. The app SHALL fetch logos only from the user's own server, without the session's token.
+
+#### Scenario: A company the server has an icon for
+
+- **WHEN** the top card's company has a website whose icon the server keeps
+- **THEN** the card shows that icon in place of the company's letter
+
+#### Scenario: A company with no icon
+
+- **WHEN** the company has no website, or the server has no icon for it
+- **THEN** the card shows the company's first letter

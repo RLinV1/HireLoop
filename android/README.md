@@ -13,7 +13,7 @@ statistics. The Chrome extension still does the applying.
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
   **Undo** takes back the last swipe.
 - **Statistics**: how many jobs you applied to (and in the last 7 days),
-  what is in the queue, how many heard back, your interview rate, a chart of
+  what is in the queue, what you started, how many heard back, your interview rate, a chart of
   applications per week and where every application stands.
 
 The app never fills or submits an application. Queued jobs are filled by the
@@ -24,9 +24,20 @@ Only jobs that auto apply can fill are dealt (the same matches the web app's
 Auto Apply batch uses), only ones with no application yet, and, as on the
 Jobs page, only ones posted in the last two weeks. The **Date Posted** chips
 over the deck (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow
-it the way the Jobs page's filter does. **Filters** picks Workplace (On-
-Site, Hybrid, Remote), Job Type, Experience and Sponsors Visas, as on the
+it the way the Jobs page's filter does. **Filters** picks Location, Role,
+Workplace (On-Site, Hybrid, Remote), Job Type, Experience, a minimum
+Salary (by the hour or the year), Start Date and Sponsors Visas, as on the
 Jobs page, and the app remembers them.
+
+The app follows your phone's dark mode, and so does the HireLoop tab's
+website when its theme is set to System.
+
+Each card shows the company's logo when your HireLoop server has its
+website's icon (the same one the Jobs page shows), and its first letter
+otherwise.
+
+The app follows your phone's dark mode, and so does the HireLoop tab's
+website when its theme is set to System.
 
 ## Install it
 
@@ -51,6 +62,8 @@ Android 8.0 (API 26) or newer.
    such as `http://192.168.1.20:8000` on your home network, or your
    `https://` address. Plain `http://` works only for private addresses
    (home network, `localhost`, `.local`); anything else needs `https://`.
+   Typed without `http://` or `https://`, a home address gets `http://`
+   and any other gets `https://`.
    From the Android emulator, your computer is `http://10.0.2.2:8000`.
 2. Sign in with your HireLoop email and password (an applicant account). If
    you signed up with Google, set a password in the web app first.
@@ -72,5 +85,5 @@ once the server is back. If your session ends at the server (you signed out
 everywhere, or it expired), the app asks you to sign in again.
 
 Your session's tokens are kept encrypted on the phone (Android Keystore),
-and left out of backups. **Sign out** on the Statistics tab ends the session
+and left out of backups and phone-to-phone transfers. **Sign out** on the Statistics tab ends the session
 on the server too, and signs the HireLoop tab out of the website.

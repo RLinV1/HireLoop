@@ -38,8 +38,8 @@ real HireLoop stack: sign-in (wrong password, a session that survives a
 relaunch, Sign out), a saved session when the server can't be reached at
 launch (Try again, Sign out) and one the server ends mid-session, swiping
 right and left and Undo, the buttons, Date Posted, the Filters (kept across
-a relaunch), the Statistics tab, and the HireLoop tab signing in to the
-website. `.github/workflows/android-emulator.yml` runs them:
+a relaunch), the Statistics tab, the HireLoop tab signing in to the
+website, a rotation keeping its page, and Back on another tab. `.github/workflows/android-emulator.yml` runs them:
 
 1. starts the Compose stack with no `jobs` service, so the only postings are
    the seeded ones, and `AUTH_AUTOCONFIRM=true`;
@@ -75,7 +75,9 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   the address is HireLoop. The applicant id is `GET /auth/me`'s `id`.
 - **One host, no redirects.** `ServerAddress` takes `https://` anywhere and
   `http://` only for private addresses, never a user name, query or
-  fragment. The OkHttp client follows no redirect, since one would carry the
+  fragment. An address typed with no scheme gets `http://` on a private
+  address and `https://` elsewhere, as the extension's `normalizeServer`
+  does. The OkHttp client follows no redirect, since one would carry the
   bearer token to another host. Cleartext is allowed in the manifest only so
   a home server works; `ServerAddress` is the gate.
 - **Errors are sentences, never crashes.** `HireLoopApi` turns every
@@ -94,15 +96,31 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   sign-out or when a new client takes over, so a request still in flight
   from the old client reads as signed out: it can never send the next
   sign-in's tokens to the old server or clear them.
-- **Tokens stay on the phone**: `EncryptedSharedPreferences`, and
-  `allowBackup="false"`. Never log a token or put one in a crash message.
+- **Tokens stay on the phone**: `EncryptedSharedPreferences`,
+  `allowBackup="false"`, and `res/xml/data_extraction_rules.xml`, which
+  leaves everything out of cloud backups and phone-to-phone transfers
+  (Android 12 transfers ignore `allowBackup`). A store the phone can't
+  decrypt is cleared and made again (the user signs in again), never a crash
+  at launch. Never log a token or put one in a crash message.
   The sign-in password lives in `remember`, never `rememberSaveable`, so it
   never reaches the activity's saved state.
 - **A swipe is optimistic**: the card leaves at once. A network failure puts
   it back on top with the reason; a 404 (closed, or a job auto apply can't
   fill) drops it with the server's sentence. Undo only takes back a swipe
   that changed the job's stage (`SwipeDeck`), so it never removes a job that
-  was already queued or applied.
+  was already queued or applied. Server writes go one at a time, in the
+  order of the swipes (`SwipeDeck`'s `writes` mutex): a fast second swipe
+  waits for the first, and Undo waits for them all, so it takes back the
+  last one. A newer statistics read cancels the one in flight.
+- **A rotation keeps the activity.** `MainActivity` handles size and
+  orientation changes itself (`android:configChanges` in the manifest), so
+  the HireLoop tab's WebView and a form half filled in it survive; Compose
+  redraws for the new size. Don't drop a value from that list: Android
+  would recreate the activity, and the page would reload from `/home`.
+- **Back:** on Swipe or Statistics it goes to the HireLoop tab; there it
+  steps back through the website's pages; then it closes the app.
+- **Times are the phone's.** A posting's time with an offset counts on the
+  phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
 - **Every web app screen is the website's, not a copy.** The HireLoop tab
   (`app/.../ui/WebScreen.kt`) loads the website in a WebView, so a page
   added to `frontend/` reaches the phone with no change here. Native screens
@@ -112,7 +130,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   - keeps the website's own Supabase sign-in in its cookies, apart from the
     app's API session (the website's `/app-session` hand-over is only for
     sessions HireLoop made for the desktop app, D36 and D28, so it isn't
-    used); Sign out clears those cookies;
+    used); Sign out clears those cookies, the web storage and the view's
+    disk cache (`AppViewModel.clearWebCache`), and destroys the view;
   - has no `addJavascriptInterface`. Saving a file the website builds as a
     `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
     message listener and a document-start script, both limited to the
@@ -128,24 +147,47 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `POSTED_WITHIN_DAYS`). The server keeps every list to the last two weeks
   (`RECENT_DAYS`); the chips pass `?posted_within=` to `matches`. Keep
   `core/DatePosted.kt` in step when the Jobs page's choices change.
-- **The deck's Filters are the Jobs page's too**: Workplace, Job Type,
+- **The deck's Filters are the Jobs page's too**: Location and Role (choices
+  from `GET /jobs/locations` and `GET /jobs/facets`' `role`, read once per
+  sign-in when the dialog first opens, checked against the API's `PlaceCode`
+  and `RoleSlug` patterns and capped at its 60 each), Workplace, Job Type,
   Experience and Visa (`frontend/.../jobs/filter-query.ts`
   `WORKPLACE_OPTIONS`, `JOB_TYPE_OPTIONS`, `EXPERIENCE_OPTIONS`,
-  `VISA_OPTIONS`), sent with `GET /jobs`' own names (`routers/jobs.py`
-  `read_filters`, which `matches` reads). `core/DeckFilters.kt` keeps the
+  `VISA_OPTIONS`), Salary (the `PAY_OPTIONS` presets as `min_pay` and
+  `pay_per`, Hourly or Yearly only as `payUnits` allows for the picked job
+  types; a pay in a unit they no longer use is dropped) and Start Date
+  (`/jobs/facets`' `start_term`, checked against `SeasonKey`, at most 12),
+  sent with `GET /jobs`' own names (`routers/jobs.py`
+  `read_filters`, which `matches` reads). Not Auto Apply Supported:
+  `matches` deals only postings auto apply can fill, so it would change
+  nothing. `core/DeckFilters.kt` keeps the
   lists; a saved value that is no longer offered is dropped on read. Keep it
   in step with the Jobs page.
-- The app's colors are the web app's (`frontend/src/shared-ui/tokens.css`):
-  `ui/Theme.kt`'s `Brand`.
+- **Logos come from the user's own server only**: `HireLoopApi.logo` asks
+  `GET /company-logos/{domain}` with no token, takes only an `image/*`
+  answer up to the server's own 512 KB cap, and checks the domain against
+  the server's `DOMAIN` pattern first. `Logos.kt` decodes it at most 192 px
+  a side (and nothing claiming over 4096 x 4096 pixels) and keeps it, or
+  "none", in memory until sign-out. The tile is white in both themes, as
+  the website's.
+- The app's colors are the web app's, light and dark
+  (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):
+  `ui/Theme.kt`'s `LightBrand` and `DarkBrand`, read through `Brand`. The
+  app follows the phone's dark mode, as the website's System choice follows
+  the computer; `res/values-night/themes.xml` gives the window a dark theme,
+  which the HireLoop tab's web view passes to the website as
+  `prefers-color-scheme: dark`. Draw cards and tiles with `Brand.Panel`,
+  never a fixed white.
 
 ## Open
 
-- Company logos aren't drawn (a letter stands in); drawing `logo_url` needs
-  an image loader and a decision on fetching third-party images.
-- The deck has no Location, Role, Pay or Start Date filter yet; `matches`
-  takes them (`location`, `role`, `min_pay`, `start_term`), but they need
-  the Jobs page's pickers (place codes, role slugs, seasons from
-  `GET /jobs/facets`).
+- The cards draw only the server's own copy of a company's icon
+  (`GET /company-logos/{domain}`), never the employer's uploaded `logo_url`
+  or Brandfetch, which are other sites; a company with no `company_domain`
+  or no icon there shows its letter.
+- The deck's Salary has the Jobs page's presets only, a minimum; the Jobs
+  page's typed minimum and maximum aren't offered (a saved typed minimum
+  still shows, to turn off).
 - The HireLoop tab can't sign in with Google (Google refuses web views).
   Handing the app's session to the website would need the API to accept the
   app's sessions at `/apply-app/web-view-code`, a change to D28's rule.
@@ -153,5 +195,5 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   and to the app's own Downloads folder on 8 and 9.
 - No release signing or store listing; CI builds a debug APK only.
 - The emulator tests can't cover Google sign-in, picking or saving files,
-  installing the APK on a phone, or a server on another machine; those
-  still need a real phone.
+  installing the APK on a phone, a server on another machine, or moving to
+  a new phone; those still need a real phone.

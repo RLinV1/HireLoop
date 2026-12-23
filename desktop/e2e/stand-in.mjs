@@ -33,19 +33,21 @@ export function startStandIn() {
   const state = {
     jobs: [
       job(1, "Acmeworks", 1, { salary_min: 120000, salary_max: 150000, salary_period: "year" }),
-      job(2, "Brightwave", 1),
-      job(3, "Cobaltix", 2),
-      job(4, "Driftline", 9),
+      job(2, "Brightwave", 1, { job_type: "internship" }),
+      job(3, "Cobaltix", 2, { work_style: "remote", sponsors: true }),
+      job(4, "Driftline", 9, { work_style: "onsite" }),
       job(5, "Emberly", 10),
     ],
     stages: new Map(),
     tokens: new Map(),
     log: [],
     redirectConfig: false,
+    lastMatchesQuery: "",
     history: [
       { job: job(20, "Junipera", 4), stage: "applied", added_at: iso(5), applied_at: iso(2) },
       { job: job(21, "Kestrel Labs", 4), stage: "interviewing", added_at: iso(10), applied_at: iso(9) },
       { job: job(22, "Lumenrock", 4), stage: "rejected", added_at: iso(12), applied_at: iso(11) },
+      { job: job(23, "Moonfield", 3), stage: "needs_you", added_at: iso(1), applied_at: null },
     ],
     webUrl: "",
   };
@@ -113,9 +115,16 @@ export function startStandIn() {
     if (req.method === "GET" && rest === "/auto-apply/matches") {
       const within = Number(url.searchParams.get("posted_within") ?? 14);
       const size = Number(url.searchParams.get("size") ?? 20);
+      const any = (key, value) => {
+        const wanted = url.searchParams.getAll(key);
+        return wanted.length === 0 || wanted.includes(value);
+      };
+      state.lastMatchesQuery = url.search;
       const list = state.jobs
         .filter((j) => !state.stages.has(j.id))
         .filter((j) => Date.now() - Date.parse(j.posted_at) <= within * day)
+        .filter((j) => any("work_style", j.work_style) && any("job_type", j.job_type))
+        .filter((j) => url.searchParams.get("visa") !== "sponsors" || j.sponsors)
         .slice(0, size);
       return send(200, list);
     }

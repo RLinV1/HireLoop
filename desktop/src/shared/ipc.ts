@@ -3,6 +3,7 @@
 // the main process through these channels, and every answer is a Result, so
 // a failure keeps its status and sentence across the bridge.
 
+import type { DeckFilters } from "../core/deck-filters.ts";
 import type { Application, ApplicationStage, JobCard } from "../core/models.ts";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; status: number; message: string; network?: boolean };
@@ -17,6 +18,7 @@ export interface AppState {
   /** The website the HireLoop tab shows, when known. */
   webAddress: string | null;
   datePosted: number | null;
+  filters: DeckFilters;
   /** False when this computer can't encrypt the session (some Linux desktops): it lasts until quit. */
   sessionKept: boolean;
   platform: string;
@@ -37,13 +39,14 @@ export interface HireLoopBridge {
   state(): Promise<AppState>;
   signIn(address: string, email: string, password: string): Promise<Result<AppState>>;
   signOut(): Promise<AppState>;
-  matches(postedWithin: number | null): Promise<Result<JobCard[]>>;
+  matches(postedWithin: number | null, filters: DeckFilters): Promise<Result<JobCard[]>>;
   queue(jobId: string): Promise<Result<ApplicationStage>>;
   dequeue(jobId: string): Promise<Result<null>>;
   pass(jobId: string): Promise<Result<ApplicationStage>>;
   unpass(jobId: string): Promise<Result<null>>;
   applications(): Promise<Result<Application[]>>;
   setDatePosted(days: number | null): Promise<void>;
+  setFilters(filters: DeckFilters): Promise<DeckFilters>;
   /** Shows the HireLoop tab's website under the top bar, or hides it. */
   showWebsite(show: boolean): Promise<WebStatus>;
   /** The website's address the user typed, when the guess didn't open. */
@@ -68,6 +71,7 @@ export const Channels = {
   unpass: "hireloop:unpass",
   applications: "hireloop:applications",
   setDatePosted: "hireloop:set-date-posted",
+  setFilters: "hireloop:set-filters",
   showWebsite: "hireloop:show-website",
   setWebAddress: "hireloop:set-web-address",
   openPosting: "hireloop:open-posting",

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The phone in dark mode: a dark window before Compose draws, and a dark
+         theme the HireLoop tab's web view reads as prefers-color-scheme: dark,
+         so the website's own dark theme (System) shows there too. -->
+    <style name="Theme.HireLoop" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#0F1117</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/well</item>
+    </style>
+</resources>

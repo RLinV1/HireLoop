@@ -18,9 +18,9 @@ while that board listed it.
 
 ## Merge order
 
-This change merges **after `fix/keep-page-facts`**. The new fingerprint makes every
-board read "changed" once, and until that fix an import wipes the facts read from a
-posting's page.
+This change needs `fix/keep-page-facts` first, and it is on main. The new fingerprint
+makes every board read "changed" once, and without that fix an import wipes the facts
+read from a posting's page.
 - A board read once supports the postings it listed.
 
 ## An existing install

@@ -22,8 +22,13 @@ Node and esbuild.
   (`job-format.ts`). Everything with logic lives here, with a test in
   `test/`. Keep it in step with `android/core/` when a rule changes there.
 - `src/main/`: the main process. The window, the menu, the IPC handlers,
-  the encrypted session file (`session-store.ts`), settings, and the
-  HireLoop tab's website view (`website.ts`).
+  the encrypted session file (`session-store.ts`), settings, the
+  HireLoop tab's website view (`website.ts`), and the menu bar or tray icon
+  with its background check (`tray.ts`; what it counts and when it
+  notifies is `src/core/alerts.ts`).
+- `src/tray/`: the icon's images: a template image for the Mac's menu bar
+  (black on clear, 16 and 32 px) and a color one for Windows, drawn from
+  the Orbit mark like `assets/icon.png`.
 - `src/preload/`: the window's only bridge to the main process.
 - `src/shared/ipc.ts`: the bridge's contract (channels, `Result`).
 - `src/renderer/`: the window: sign-in, the top bar, Swipe, Statistics.
@@ -67,6 +72,17 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   that redirects, Sign out, a refused session and a relaunch. Links leaving
   the app are recorded by replacing `shell.openExternal` in the test, never
   opened.
+- Against a real stack (`e2e/stack.spec.ts`,
+  `.github/workflows/desktop-stack.yml`): the Compose stack as the Android
+  emulator tests start it, seeded by `android/e2e/seed.py` (read, never
+  changed here). The tests read the same account straight from the API and
+  check the app against it: the deck is the API's matches, a swipe right
+  queues and Undo takes it back, a swipe left skips and Undo restores, Past
+  3 Days, Statistics, and the HireLoop tab opening the stack's website. With
+  `HIRELOOP_E2E_API` set, `npx playwright test` runs only these; without it,
+  only the stand-in's. To run them yourself: start and seed the stack as the
+  workflow does, then
+  `HIRELOOP_E2E_API=http://127.0.0.1:8000 HIRELOOP_E2E_WEB=http://localhost:3000 HIRELOOP_E2E_EMAIL=... HIRELOOP_E2E_PASSWORD=... npx playwright test`.
 - `HIRELOOP_DESKTOP_USER_DATA` points the app at its own data folder; the
   tests use a fresh one each time. `HIRELOOP_DESKTOP_SMOKE=1` makes the app
   quit as soon as its window has loaded, printing "HireLoop desktop ready";
@@ -111,9 +127,37 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - **The website comes from `GET /autofill/config`'s `web_url`.** A loopback
   `web_url` with the API on another host becomes the API's host with the
   website's port (`guessWebAddress`); the user can type another.
+- **The deck's filters are the Jobs page's** (`src/core/deck-filters.ts`,
+  from `frontend/.../jobs/filter-query.ts` and the API's `read_filters`):
+  Date Posted, Workplace, Job Type, Experience and Sponsors Visas, sent to
+  `matches` as the same query parameters. Keep the options in step when the
+  Jobs page's change. Location and role aren't offered yet.
 - **Packaged builds flip Electron's fuses** (`electron-builder.yml`): no
   `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, the app only
   from its `app.asar`, whose integrity is checked, and encrypted cookies.
+- **The background check reads only the user's server**: the applications
+  list, while signed in, at start, every ten minutes, when the window comes
+  forward and after a swipe right or its Undo. A notification goes out only
+  when the number of jobs that need the applicant goes up (never for the
+  first look after sign-in), and only while Notify Me is on (`settings.json`
+  `notify`). Signing out stops the checks and clears the Dock badge.
+- **Open at Login** (the tray menu) is the system's own login item, read
+  back from it each time, so there is no setting of ours to fall out of
+  step. Only the installed app offers it (`app.isPackaged`): from a dev or
+  test Electron it would register that Electron. On Windows the login start
+  passes `--hidden` and the window waits for the tray icon.
+- **Light and dark** (View > Appearance: System, Light, Dark, kept in
+  settings). It sets `nativeTheme.themeSource`, so every page in the app
+  reports that theme through `prefers-color-scheme`: the app's screens switch
+  palette in `styles.css`, and the website follows on its own default
+  (System). A pick made in the website's account menu still wins inside the
+  HireLoop tab. The window's background before paint matches
+  (`core/appearance.ts`). Playwright emulates a light page by default, so the
+  e2e launches pass `colorScheme: null`.
+- **Screen readers**: the Swipe buttons name their keys
+  (`aria-keyshortcuts`), messages are a `role=status` region, and a hidden
+  `aria-live` region (`#announce`) says each new top card once. Keep every
+  drag or key action on a button too.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
   as the Android app's `Theme.kt`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
@@ -135,11 +179,10 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - **No auto-update or GitHub Release** yet. Publishing the packages with each
   weekly release would mean a step in the Release workflow; auto-update
   (electron-updater) needs signed builds on the Mac.
-- No menu bar or tray icon, and no notifications.
+- Windows shows notifications for the installed app (its Start menu
+  shortcut carries the app id); the `.zip` copy may show none.
 - The HireLoop tab can't sign in with Google (it opens the browser).
 - Company logos aren't drawn on cards (same open item as Android).
-- The deck has Date Posted only; the matches route also takes the Jobs
-  page's other filters.
 - Not run on a real Mac or Windows PC by a person yet: CI covers the app's
   flows on both, but not Gatekeeper's and SmartScreen's first-run prompts,
   Keychain prompts on a user's Mac, a server on another machine, or saving a

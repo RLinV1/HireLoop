@@ -4,6 +4,13 @@
 // server only through `window.hireloop` (preload.ts).
 
 import { DATE_POSTED_OPTIONS } from "../core/date-posted.ts";
+import {
+  EXPERIENCE_OPTIONS,
+  filterCount,
+  JOB_TYPE_OPTIONS,
+  WORKPLACE_OPTIONS,
+  type DeckFilters,
+} from "../core/deck-filters.ts";
 import { jobFacts } from "../core/job-format.ts";
 import { Stages, type JobCard } from "../core/models.ts";
 import { computeStats, percent } from "../core/stats.ts";
@@ -60,6 +67,8 @@ bridge.onWebStatus((s) => {
   if (tab === "website") renderPage();
 });
 bridge.onGoTo((t) => {
+  // Before the first state arrives, render() opens this tab.
+  tab = t;
   if (state?.signedIn) select(t);
 });
 
@@ -263,7 +272,7 @@ function websitePage(): HTMLElement {
 // --- Swipe ---
 
 const source: DeckSource = {
-  matches: async () => unwrap(await bridge.matches(state.datePosted)),
+  matches: async () => unwrap(await bridge.matches(state.datePosted, state.filters)),
   queue: async (id) => unwrap(await bridge.queue(id)),
   dequeue: async (id) => void unwrap(await bridge.dequeue(id)),
   pass: async (id) => unwrap(await bridge.pass(id)),
@@ -301,15 +310,123 @@ function swipePage(): HTMLElement {
       ),
     ),
   );
+  const panel = filtersPanel();
+  const filtersButton = h(
+    "button",
+    {
+      class: "chip",
+      id: "filters-button",
+      "aria-expanded": "false",
+      onclick: () => {
+        const open = panel.hidden;
+        panel.hidden = !open;
+        filtersButton.setAttribute("aria-expanded", String(open));
+      },
+    },
+    filtersLabel(),
+  );
+  chips.append(filtersButton);
   const body = h("div");
-  wrap.append(chips, body);
+  announced = null;
+  wrap.append(chips, panel, body, h("div", { class: "visually-hidden", id: "announce", "aria-live": "polite" }));
   unsubscribe = deck.subscribe((s) => drawDeck(body, s));
   return wrap;
+}
+
+function filtersLabel(): string {
+  const n = filterCount(state.filters);
+  return n ? `Filters (${n})` : "Filters";
+}
+
+/** Workplace, Job Type, Experience and Sponsors Visas, as on the Jobs page. Each change deals again. */
+function filtersPanel(): HTMLElement {
+  const panel = h("section", { class: "filters", id: "filters", hidden: true, "aria-label": "Filters" });
+  const apply = async (next: DeckFilters) => {
+    state.filters = await bridge.setFilters(next);
+    const button = document.getElementById("filters-button");
+    if (button) button.textContent = filtersLabel();
+    draw();
+    await sharedDeck?.restart();
+  };
+  const group = (
+    title: string,
+    key: "workStyles" | "jobTypes" | "experience",
+    options: ReadonlyArray<readonly [string, string]>,
+  ) =>
+    h(
+      "div",
+      { class: "filter-group" },
+      h("div", { class: "filter-title" }, title),
+      ...options.map(([value, label]) =>
+        h(
+          "button",
+          {
+            class: "chip",
+            "data-filter": `${key}:${value}`,
+            "aria-pressed": String(state.filters[key].includes(value)),
+            onclick: () => {
+              const list = state.filters[key];
+              const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+              void apply({ ...state.filters, [key]: next });
+            },
+          },
+          label,
+        ),
+      ),
+    );
+  const draw = () => {
+    panel.replaceChildren();
+    panel.append(
+      group("Workplace", "workStyles", WORKPLACE_OPTIONS),
+      group("Job Type", "jobTypes", JOB_TYPE_OPTIONS),
+      group("Experience", "experience", EXPERIENCE_OPTIONS),
+      h(
+        "div",
+        { class: "filter-group" },
+        h("div", { class: "filter-title" }, "Visa"),
+        h(
+          "button",
+          {
+            class: "chip",
+            "data-filter": "visa",
+            "aria-pressed": String(state.filters.visa),
+            onclick: () => void apply({ ...state.filters, visa: !state.filters.visa }),
+          },
+          "Sponsors Visas",
+        ),
+      ),
+    );
+    if (filterCount(state.filters)) {
+      panel.append(
+        h(
+          "button",
+          {
+            class: "link-button",
+            id: "clear-filters",
+            onclick: () => void apply({ workStyles: [], jobTypes: [], experience: [], visa: false }),
+          },
+          "Clear filters",
+        ),
+      );
+    }
+  };
+  draw();
+  return panel;
+}
+
+/** Says the new top card to a screen reader, once per card. */
+let announced: string | null = null;
+function announce(card: JobCard | undefined) {
+  const live = document.getElementById("announce");
+  if (!live || !card || card.id === announced) return;
+  announced = card.id;
+  live.textContent = `${card.title} at ${card.company}`;
 }
 
 function drawDeck(body: HTMLElement, s: DeckState) {
   body.replaceChildren();
   const top = s.cards[0];
+  announce(top);
   if (!top) {
     if (s.loading) body.append(h("div", { class: "loading" }, "Finding your matches…"));
     else if (s.failed) {
@@ -327,7 +444,13 @@ function drawDeck(body: HTMLElement, s: DeckState) {
         h(
           "div",
           { class: "empty", id: "deck-empty" },
-          h("p", {}, state.datePosted ? "No more matches with this Date Posted choice." : "No more matches right now."),
+          h(
+            "p",
+            {},
+            state.datePosted || filterCount(state.filters)
+              ? "No more matches with these filters."
+              : "No more matches right now.",
+          ),
           h("p", {}, "New jobs come in through the day. Check back later, or open the Jobs page in the HireLoop tab."),
         ),
       );
@@ -351,6 +474,7 @@ function drawDeck(body: HTMLElement, s: DeckState) {
           id: "skip",
           title: "Skip (Left arrow)",
           "aria-label": "Skip",
+          "aria-keyshortcuts": "ArrowLeft",
           disabled: !top,
           onclick: () => go("left"),
         },
@@ -363,6 +487,7 @@ function drawDeck(body: HTMLElement, s: DeckState) {
           id: "undo",
           title: "Undo (U)",
           "aria-label": "Undo",
+          "aria-keyshortcuts": "U Backspace",
           disabled: !s.undo,
           onclick: () => void deck?.undo(),
         },
@@ -375,6 +500,7 @@ function drawDeck(body: HTMLElement, s: DeckState) {
           id: "queue",
           title: "Add to queue (Right arrow)",
           "aria-label": "Add to auto-apply queue",
+          "aria-keyshortcuts": "ArrowRight",
           disabled: !top,
           onclick: () => go("right"),
         },

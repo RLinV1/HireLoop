@@ -9,6 +9,7 @@
   --line: #e7e9ee;
   --well: #f6f7f9;
   --canvas: #fcfcfc;
+  --panel: #ffffff;
   --mint: #14c08a;
   --mint-tint: #e3f8ef;
   --skip: #d64545;
@@ -17,6 +18,26 @@
   font-size: 14px;
   color: var(--ink);
   background: var(--canvas);
+}
+/* Dark (2026-12-23): the website's dark palette (frontend/src/app/theme-dark.css),
+ * chosen by the computer or by View > Appearance, which sets the system theme
+ * for this app (nativeTheme.themeSource), so this and the website follow it. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --indigo: #7065ff;
+    --indigo-dark: #8177ff;
+    --tint: #26224f;
+    --ink: #e9ebf1;
+    --muted: #a2aaba;
+    --line: #2a2f3a;
+    --well: #1d212b;
+    --canvas: #0f1117;
+    --panel: #171a22;
+    --mint: #1a9a69;
+    --mint-tint: #10291f;
+    --skip: #e9505f;
+  }
 }
 * {
   box-sizing: border-box;
@@ -50,7 +71,7 @@ a {
   gap: 16px;
   padding: 0 16px;
   border-bottom: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   -webkit-app-region: drag;
   user-select: none;
 }
@@ -83,7 +104,7 @@ a {
   color: var(--muted);
 }
 .tab[aria-selected="true"] {
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
   box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
   font-weight: 600;
@@ -120,7 +141,7 @@ a {
 
 .btn {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   border-radius: 10px;
   padding: 9px 16px;
 }
@@ -142,7 +163,7 @@ a {
   max-width: 420px;
   margin: 8vh auto;
   padding: 32px;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
 }
@@ -174,7 +195,7 @@ input[type="url"] {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--panel);
 }
 .error {
   color: var(--skip);
@@ -203,7 +224,7 @@ input[type="url"] {
 }
 .chip {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   border-radius: 999px;
   padding: 5px 12px;
   font-size: 13px;
@@ -222,7 +243,7 @@ input[type="url"] {
 .card {
   position: absolute;
   inset: 0;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 24px;
@@ -326,7 +347,7 @@ input[type="url"] {
   height: 60px;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   font-size: 24px;
   display: grid;
   place-items: center;
@@ -390,7 +411,7 @@ input[type="url"] {
   gap: 12px;
 }
 .tile {
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 16px;
@@ -405,7 +426,7 @@ input[type="url"] {
   font-size: 13px;
 }
 .panel {
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 18px;
@@ -463,4 +484,36 @@ input[type="url"] {
   text-align: center;
   color: var(--muted);
   padding: 40px;
+}
+
+.filters {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin: -6px 0 18px;
+}
+.filters[hidden] {
+  display: none;
+}
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.filter-title {
+  width: 96px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

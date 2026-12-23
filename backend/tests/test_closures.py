@@ -19,15 +19,17 @@ URL_B = "https://boards.example.com/acme/2"
 URL_C = "https://boards.example.com/acme/3"
 
 
-async def _seed_schedule(conn, *, schedule_id=None, enabled=True, prior_read_at="now()"):
+async def _seed_schedule(
+    conn, *, schedule_id=None, enabled=True, prior_read_at="now()", ats="greenhouse"
+):
     """Insert a scraper_schedules row.  Returns the id."""
     sid = schedule_id or uuid.uuid4()
     await conn.execute(text("""
         INSERT INTO scraper_schedules (id, ats, token, company, enabled, prior_read_at, last_read_at)
-        VALUES (:id, 'greenhouse', :token, 'Acme', :enabled,
+        VALUES (:id, :ats, :token, 'Acme', :enabled,
                 CASE WHEN CAST(:prior AS text) IS NOT NULL THEN now() - interval '1 hour' END,
                 now())
-    """), {"id": sid, "token": str(sid), "enabled": enabled, "prior": prior_read_at})
+    """), {"id": sid, "ats": ats, "token": str(sid), "enabled": enabled, "prior": prior_read_at})
     return sid
 
 
@@ -72,6 +74,47 @@ async def test_closes_job_stale_on_all_boards(database):
 
         assert closed == 1
         assert await _status(conn, URL_A) == "closed"
+
+
+@pytest.mark.parametrize(
+    ("ats", "days_old", "read_days_ago", "status"),
+    [
+        ("workday", 20, 0, "published"),
+        ("workday", None, 0, "published"),
+        ("workday", 3, 0, "closed"),
+        ("workday", 20, 10, "closed"),
+        ("greenhouse", 20, 0, "closed"),
+        ("greenhouse", None, 0, "closed"),
+    ],
+)
+async def test_a_windowed_read_closes_no_aged_out_job(
+    database, ats, days_old, read_days_ago, status
+):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn, ats=ats)
+        await _seed_posting(conn, URL_A)
+        if days_old is not None:
+            await conn.execute(
+                text("UPDATE job_postings SET posted_at = now() - make_interval(days => :days)"),
+                {"days": days_old},
+            )
+        await _seed_source(conn, board, URL_A, stale=True)
+        await conn.execute(
+            text(
+                "UPDATE scraper_schedules SET"
+                " last_read_at = last_read_at - make_interval(days => :days),"
+                " prior_read_at = prior_read_at - make_interval(days => :days)"
+            ),
+            {"days": read_days_ago},
+        )
+        await conn.execute(
+            text("UPDATE job_sources SET last_seen_at = last_seen_at - make_interval(days => :days)"),
+            {"days": read_days_ago},
+        )
+
+        await detect_and_close(conn)
+
+        assert await _status(conn, URL_A) == status
 
 
 async def test_job_supported_by_one_board_stays_open(database):

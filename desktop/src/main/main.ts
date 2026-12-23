@@ -4,15 +4,30 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  protocol,
+  screen,
+  session,
+  shell,
+  type IpcMainInvokeEvent,
+} from "electron";
+import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "../core/appearance.ts";
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
+import { cleanFilters } from "../core/deck-filters.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
 import { guessWebAddress, isWebAddress, parseWebAddress } from "../core/web-address.ts";
+import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type Result, type Tab, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
 import { EncryptedSessionFile } from "./session-store.ts";
 import { SettingsFile } from "./settings.ts";
+import { StatusIcon } from "./tray.ts";
 import { Website } from "./website.ts";
 
 // Tests and the packaged-build check run with their own data folder.
@@ -29,6 +44,8 @@ let settings: SettingsFile;
 let store: EncryptedSessionFile;
 let website: Website;
 let api: HireLoopApi | null = null;
+let statusIcon: StatusIcon;
+let shownOnce = false;
 
 if (!smoke && !app.requestSingleInstanceLock()) {
   app.quit();
@@ -36,6 +53,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
   app.on("second-instance", () => {
     if (!win) return;
     if (win.isMinimized()) win.restore();
+    win.show();
     win.focus();
   });
   installGuards();
@@ -64,6 +82,10 @@ app.on("activate", () => {
 
 async function start() {
   settings = new SettingsFile(app.getPath("userData"));
+  // View > Appearance, before any window: every page then reports this theme
+  // (prefers-color-scheme), the app's screens and the website alike.
+  nativeTheme.themeSource = settings.get().appearance;
+  nativeTheme.on("updated", () => win?.setBackgroundColor(backgroundFor(nativeTheme.shouldUseDarkColors)));
   store = await EncryptedSessionFile.open(app.getPath("userData"));
   // The app's own network calls carry no cookies and keep no cache on disk.
   const apiSession = session.fromPartition("hireloop-api", { cache: false });
@@ -89,7 +111,63 @@ async function start() {
 
   registerIpc();
   buildMenu();
+  // Windows shows notifications only for an app with this id (the installer's shortcut carries it).
+  if (process.platform === "win32") app.setAppUserModelId("io.github.rlinv1.hireloop");
+  statusIcon = new StatusIcon({
+    applications: async () => {
+      if (!api || !store.get()) return null;
+      try {
+        return await api.applications(await applicantId());
+      } catch {
+        return null;
+      }
+    },
+    open: openApp,
+    // With no website known yet, the HireLoop tab is where to find it.
+    openAutoApply: () => void openAutoApply().catch(() => openApp("website")),
+    notify: () => settings.get().notify,
+    setNotify: (on) => settings.update({ notify: on }),
+    openAtLogin: () => (loginItems() ? app.getLoginItemSettings(loginOptions()).openAtLogin : null),
+    setOpenAtLogin: (on) => {
+      if (loginItems()) app.setLoginItemSettings({ ...loginOptions(), openAtLogin: on });
+    },
+  });
   createWindow();
+  if (!smoke) {
+    statusIcon.start();
+    if (!api?.signedIn) statusIcon.stop();
+  }
+}
+
+// Open at Login (the tray menu): only for the installed app on a Mac or Windows. A
+// copy run from a dev Electron or a test would register that Electron instead.
+function loginItems(): boolean {
+  return app.isPackaged && (process.platform === "darwin" || process.platform === "win32");
+}
+
+/** On Windows the login start passes --hidden, so the app waits in the notification area. */
+function loginOptions(): { args?: string[] } {
+  return process.platform === "win32" ? { args: [HIDDEN_ARG] } : {};
+}
+const HIDDEN_ARG = "--hidden";
+
+/** Brings the window forward (making it again on a Mac where it was closed), on a tab if given. */
+function openApp(tab?: Tab) {
+  if (!win) createWindow();
+  const w = win!;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+  if (!tab) return;
+  if (w.webContents.isLoading()) w.webContents.once("did-finish-load", () => goTo(tab));
+  else goTo(tab);
+}
+
+/** Opens the web app's Auto Apply page in the default browser, where the extension fills the queue. */
+async function openAutoApply() {
+  const web = webAddress();
+  if (!web) throw new ApiError(0, "Open the HireLoop tab first, so the app knows your website's address.");
+  await shell.openExternal(`${web}/auto-apply`);
 }
 
 let apiFetch: Fetch;
@@ -100,6 +178,7 @@ function makeApi(address: string, fetch: Fetch): HireLoopApi {
     sessions: store.tokens(parseServerAddress(address)),
     onSignedOut: () => {
       void website.clear();
+      statusIcon?.stop();
       win?.webContents.send(Channels.signedOut);
     },
   });
@@ -107,16 +186,25 @@ function makeApi(address: string, fetch: Fetch): HireLoopApi {
 
 function createWindow() {
   const bounds = settings.get().bounds;
+  // Where it was last, unless that is off every screen now (a monitor unplugged since).
+  const place =
+    bounds &&
+    reachable(
+      bounds,
+      screen.getAllDisplays().map((d) => d.workArea),
+    )
+      ? bounds
+      : null;
   win = new BrowserWindow({
     width: bounds?.width ?? 1200,
     height: bounds?.height ?? 820,
-    x: bounds?.x,
-    y: bounds?.y,
+    x: place?.x,
+    y: place?.y,
     minWidth: 760,
     minHeight: 560,
     title: "HireLoop",
     show: false,
-    backgroundColor: "#fcfcfc",
+    backgroundColor: backgroundFor(nativeTheme.shouldUseDarkColors),
     autoHideMenuBar: process.platform !== "darwin",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {
@@ -132,11 +220,22 @@ function createWindow() {
   lockToAppPages(win.webContents);
   website = new Website(win, (s: WebStatus) => win?.webContents.send(Channels.webStatus, s));
   website.setAddress(webAddress());
-  win.once("ready-to-show", () => win?.show());
+  // Started at login on Windows: the window waits until the tray icon opens it.
+  const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce;
+  win.once("ready-to-show", () => {
+    if (!startHidden) win?.show();
+    shownOnce = true;
+  });
+  win.on("focus", () => {
+    if (api?.signedIn && !smoke) void statusIcon.check();
+  });
   win.on("close", () => {
     if (win && !win.isMinimized() && !win.isFullScreen()) settings.update({ bounds: win.getBounds() });
   });
   win.on("closed", () => {
+    // On a Mac the app keeps running with no window: a later forced sign-out
+    // must still be able to clear the website's session.
+    website.dispose();
     win = null;
   });
   win.webContents.on("context-menu", (_e, params) => {
@@ -209,6 +308,7 @@ function appState(): AppState {
     apiAddress: saved?.apiAddress ?? s.apiAddress,
     webAddress: webAddress(),
     datePosted: s.datePosted,
+    filters: s.filters,
     sessionKept: store.kept,
     platform: process.platform,
     version: app.getVersion(),
@@ -276,6 +376,9 @@ function registerIpc() {
       if (!address || !email || !password) throw new ApiError(0, "Enter the address, your email and your password.");
       const parsed = parseServerAddress(address);
       // A new sign-in replaces any old session, and the website's with it.
+      // The tray stops first so it never compares the new account's counts
+      // with the old one's and notifies for the wrong account.
+      statusIcon.stop();
       if (api) await api.signOut();
       store.set(null);
       await website.clear();
@@ -294,6 +397,7 @@ function registerIpc() {
       settings.update({ apiAddress: parsed });
       guessedWeb = guessWebAddress(config?.web_url, parsed);
       website.setAddress(webAddress());
+      statusIcon.start();
       return appState();
     }),
   );
@@ -302,12 +406,15 @@ function registerIpc() {
     await api?.signOut();
     store.set(null);
     api = null;
+    statusIcon.stop();
     await website.clear();
     return appState();
   });
 
-  handle<{ postedWithin: unknown }, unknown>(Channels.matches, (a) =>
-    attempt(async () => api!.matches(await applicantId(), 20, validDatePosted(a.postedWithin))),
+  handle<{ postedWithin: unknown; filters: unknown }, unknown>(Channels.matches, (a) =>
+    attempt(async () =>
+      api!.matches(await applicantId(), 20, validDatePosted(a.postedWithin), cleanFilters(a.filters)),
+    ),
   );
   const jobCall = (fn: (id: string, job: string) => Promise<unknown>) => (a: { jobId: unknown }) =>
     attempt(async () => {
@@ -338,6 +445,11 @@ function registerIpc() {
     settings.update({ datePosted: validDatePosted(a.days) });
   });
 
+  handle<{ filters: unknown }, unknown>(Channels.setFilters, (a) => {
+    settings.update({ filters: cleanFilters(a.filters) });
+    return settings.get().filters;
+  });
+
   handle<{ show: unknown }, WebStatus>(Channels.showWebsite, (a) => {
     if (a.show !== true) return website.hide();
     if (website.current.phase === "failed") website.retry();
@@ -363,9 +475,7 @@ function registerIpc() {
 
   handle(Channels.openAutoApply, () =>
     attempt(async () => {
-      const web = webAddress();
-      if (!web) throw new ApiError(0, "Open the HireLoop tab first, so the app knows your website's address.");
-      await shell.openExternal(`${web}/auto-apply`);
+      await openAutoApply();
       return null;
     }),
   );
@@ -377,8 +487,16 @@ function goTo(tab: Tab) {
   win?.webContents.send(Channels.goTo, tab);
 }
 
+/** View > Appearance: sets the theme every page in the app reports, and keeps it. */
+function setAppearance(appearance: Appearance) {
+  nativeTheme.themeSource = appearance;
+  settings.update({ appearance });
+  buildMenu();
+}
+
 function buildMenu() {
   const mac = process.platform === "darwin";
+  const appearance = settings.get().appearance;
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(mac ? [{ role: "appMenu" as const }] : []),
     { role: "fileMenu" },
@@ -399,6 +517,16 @@ function buildMenu() {
         { role: "resetZoom" },
         { role: "zoomIn" },
         { role: "zoomOut" },
+        { type: "separator" },
+        {
+          label: "Appearance",
+          submenu: APPEARANCES.map((value) => ({
+            label: APPEARANCE_LABELS[value],
+            type: "radio" as const,
+            checked: appearance === value,
+            click: () => setAppearance(value),
+          })),
+        },
         { type: "separator" },
         { role: "togglefullscreen" },
       ],

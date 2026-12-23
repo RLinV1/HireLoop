@@ -13,7 +13,9 @@ statistics. The Chrome extension still does the applying.
   auto-apply queue. Press the cross, the Left arrow key, or drag left to skip
   it, so it never comes back. **Undo** (or the U key) takes back the last
   swipe. The **Date Posted** chips (Past 24 Hours, Past 3 Days, Past Week,
-  Past 2 Weeks) narrow the deck the way the Jobs page's filter does.
+  Past 2 Weeks) and **Filters** (Workplace, Job Type, Experience, Sponsors
+  Visas) narrow the deck the way the Jobs page's filters do, and the app
+  remembers them.
 - **Statistics**: how many jobs you applied to (and in the last 7 days), what
   is in the queue, how many heard back, your interview rate, a chart of
   applications per week and where every application stands.
@@ -22,6 +24,21 @@ The app never fills or submits an application. Jobs you add to the queue are
 filled by the HireLoop extension in Chrome (Auto Apply in the web app, or the
 side panel), and you review and submit each one there. **Open Auto Apply in
 your browser** under the deck takes you there.
+
+The HireLoop icon in the menu bar (Mac) or the notification area (Windows)
+shows how many jobs are in your queue and how many need you, and opens the
+app on any screen. When a job needs you (Auto Apply stopped at a question
+only you can answer), HireLoop sends a notification, and on a Mac the Dock
+icon shows the count. Turn notifications off with **Notify Me When Jobs Need
+Me** in the icon's menu. The app looks every ten minutes, and whenever you
+bring its window forward. On a Mac, closing the window leaves HireLoop in
+the menu bar; quit it from the icon's menu or with Cmd+Q. **Open at Login**
+in the icon's menu starts HireLoop when you sign in to your computer, so
+the notifications keep coming; on Windows it then waits in the notification
+area until you open it.
+
+**View > Appearance** picks System, Light or Dark for the whole app,
+the HireLoop website inside it included. System follows your computer.
 
 The keyboard: Cmd+1, Cmd+2 and Cmd+3 (Ctrl on Windows) switch between
 HireLoop, Swipe and Statistics, and Cmd+R reloads the website.

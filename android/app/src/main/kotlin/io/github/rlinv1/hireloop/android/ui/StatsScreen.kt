@@ -79,6 +79,7 @@ private fun StatsBody(stats: Stats) {
     Panel("Applied per week") { WeekBars(stats) }
     Panel("Where your applications stand") {
         StageRow("Needs you", stats.needsYou, Brand.Skip)
+        StageRow("In progress", stats.inProgress, Brand.Indigo)
         StageRow("Interviewing", stats.interviewing, Brand.Indigo)
         StageRow("Offers", stats.offers, Brand.Mint)
         StageRow("Rejected", stats.rejected, Brand.Muted)
@@ -95,7 +96,7 @@ private fun Tile(label: String, value: String, note: String, modifier: Modifier 
         modifier
             .testTag("tile:$label")
             .clip(RoundedCornerShape(12.dp))
-            .background(if (accent) Brand.Tint else Color.White)
+            .background(if (accent) Brand.Tint else Brand.Panel)
             .border(1.dp, Brand.Line, RoundedCornerShape(12.dp))
             .padding(14.dp),
     ) {
@@ -111,7 +112,7 @@ private fun Panel(title: String, content: @Composable () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
+            .background(Brand.Panel)
             .border(1.dp, Brand.Line, RoundedCornerShape(12.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -15,7 +15,13 @@ const main = path.join(__dirname, "..", "dist", "main.js");
 interface StandIn {
   apiUrl: string;
   webUrl: string;
-  state: { stages: Map<string, string>; log: string[]; redirectConfig: boolean; tokens: Map<string, string> };
+  state: {
+    stages: Map<string, string>;
+    log: string[];
+    redirectConfig: boolean;
+    tokens: Map<string, string>;
+    lastMatchesQuery: string;
+  };
   close(): Promise<void>;
 }
 
@@ -39,6 +45,8 @@ async function launch(extra: string[] = []): Promise<{ app: ElectronApplication;
   const app = await electron.launch({
     args,
     env: { ...process.env, HIRELOOP_DESKTOP_USER_DATA: dataDir } as Record<string, string>,
+    // No stand-in light theme: the Appearance test reads the app's own.
+    colorScheme: null,
   });
   // Links that leave the app are recorded, not opened.
   await app.evaluate(({ shell }) => {
@@ -77,6 +85,8 @@ test("wrong password, then sign in and swipe", async () => {
 
   await expect(page.locator("#card .company")).toHaveText("Acmeworks");
   await expect(page.locator("#card")).toContainText("$120k to $150k a year");
+  // A screen reader hears each new top card.
+  await expect(page.locator("#announce")).toHaveText("Software Engineer at Acmeworks");
   await expect(page.locator(".who")).toHaveText(EMAIL);
 
   await page.click("#queue");
@@ -115,7 +125,7 @@ test("Date Posted narrows the deck and is remembered", async () => {
     await expect(page.locator("#card .company")).toHaveText(company);
     await page.click("#queue");
   }
-  await expect(page.locator("#deck-empty")).toContainText("No more matches with this Date Posted choice.");
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
   await app.close();
 
   const again = await launch();
@@ -123,6 +133,26 @@ test("Date Posted narrows the deck and is remembered", async () => {
   if (await again.page.locator("#address").isVisible()) await signIn(again.page);
   await expect(again.page.locator(".chip[aria-pressed=true]")).toHaveText("Past 3 Days");
   await again.app.close();
+});
+
+test("Filters narrow the deck as the Jobs page's do", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click("#filters-button");
+  await page.click('[data-filter="workStyles:remote"]');
+  await expect(page.locator("#filters-button")).toHaveText("Filters (1)");
+  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
+  expect(server.state.lastMatchesQuery).toContain("work_style=remote");
+  await page.click('[data-filter="jobTypes:internship"]');
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
+  await page.click("#clear-filters");
+  await expect(page.locator("#filters-button")).toHaveText("Filters");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click('[data-filter="visa"]');
+  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
+  expect(server.state.lastMatchesQuery).toContain("visa=sponsors");
+  await app.close();
 });
 
 test("Statistics count every stage", async () => {
@@ -136,6 +166,18 @@ test("Statistics count every stage", async () => {
   await expect(page.locator("#tile-response .value")).toHaveText("67%");
   await expect(page.locator("#tile-interview .value")).toHaveText("33%");
   await expect(page.locator("#stage-interviewing")).toHaveText("1");
+  await expect(page.locator("#tile-needs-you .value")).toHaveText("1");
+  await app.close();
+});
+
+test("the Dock badge shows the jobs that need the applicant (Mac)", async () => {
+  test.skip(process.platform !== "darwin", "Only the Mac has a Dock badge");
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card")).toBeVisible();
+  await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(1);
+  await page.click("#sign-out");
+  await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(0);
   await app.close();
 });
 
@@ -169,6 +211,38 @@ test("the HireLoop tab shows the website and keeps to it", async () => {
   const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()));
   expect(urls).toContain(`${server.webUrl}/jobs`);
   expect(urls.some((u) => u.includes("example.com"))).toBe(false);
+  await app.close();
+});
+
+test("View > Appearance turns the app and the website dark and is remembered", async () => {
+  let { app, page } = await launch();
+  const dark = (p: Page) => p.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  const canvas = (p: Page) => p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const light = await canvas(page);
+  await app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
+    const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
+    look.submenu!.items.find((i) => i.label === "Dark")!.click();
+  });
+  await expect.poll(() => dark(page)).toBe(true);
+  expect(await canvas(page)).not.toBe(light);
+
+  // The website inside follows: its own default is the computer's setting.
+  await signIn(page);
+  await page.click("#tab-website");
+  const site = async () => app.windows().find((p) => p.url().startsWith(server.webUrl)) ?? null;
+  await expect.poll(async () => (await site()) !== null).toBe(true);
+  await expect.poll(async () => dark((await site())!)).toBe(true);
+  await app.close();
+
+  ({ app, page } = await launch());
+  await expect.poll(() => dark(page)).toBe(true);
+  const checked = await app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
+    const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
+    return look.submenu!.items.find((i) => i.checked)!.label;
+  });
+  expect(checked).toBe("Dark");
   await app.close();
 });
 
