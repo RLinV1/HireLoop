@@ -6,6 +6,8 @@ struct SwipeView: View {
     /// A button press flings the top card the same way a drag does.
     @State private var fling: Swipe?
     @State private var showFilters = false
+    /// Counts swipes, for the tap the phone gives on each.
+    @State private var swiped = 0
 
     var body: some View {
         let state = model.deckState
@@ -44,6 +46,7 @@ struct SwipeView: View {
                     SwipeableCard(card: state.cards[0], fling: $fling) { direction in
                         fling = nil
                         model.swipe(direction)
+                        swiped += 1
                     }
                     .id(state.cards[0].id)
                 }
@@ -91,6 +94,8 @@ struct SwipeView: View {
             }
         }
         .animation(.default, value: state.message)
+        .sensoryFeedback(.impact(weight: .light), trigger: swiped)
+        .sensoryFeedback(.warning, trigger: state.message) { _, new in new == Unreachable.message }
         .sheet(isPresented: $showFilters) {
             FiltersSheet(start: model.filters) { model.setFilters($0) }
         }

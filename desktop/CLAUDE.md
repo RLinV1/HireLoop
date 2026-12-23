@@ -22,8 +22,13 @@ Node and esbuild.
   (`job-format.ts`). Everything with logic lives here, with a test in
   `test/`. Keep it in step with `android/core/` when a rule changes there.
 - `src/main/`: the main process. The window, the menu, the IPC handlers,
-  the encrypted session file (`session-store.ts`), settings, and the
-  HireLoop tab's website view (`website.ts`).
+  the encrypted session file (`session-store.ts`), settings, the
+  HireLoop tab's website view (`website.ts`), and the menu bar or tray icon
+  with its background check (`tray.ts`; what it counts and when it
+  notifies is `src/core/alerts.ts`).
+- `src/tray/`: the icon's images: a template image for the Mac's menu bar
+  (black on clear, 16 and 32 px) and a color one for Windows, drawn from
+  the Orbit mark like `assets/icon.png`.
 - `src/preload/`: the window's only bridge to the main process.
 - `src/shared/ipc.ts`: the bridge's contract (channels, `Result`).
 - `src/renderer/`: the window: sign-in, the top bar, Swipe, Statistics.
@@ -125,6 +130,12 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - **Packaged builds flip Electron's fuses** (`electron-builder.yml`): no
   `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, the app only
   from its `app.asar`, whose integrity is checked, and encrypted cookies.
+- **The background check reads only the user's server**: the applications
+  list, while signed in, at start, every ten minutes, when the window comes
+  forward and after a swipe right or its Undo. A notification goes out only
+  when the number of jobs that need the applicant goes up (never for the
+  first look after sign-in), and only while Notify Me is on (`settings.json`
+  `notify`). Signing out stops the checks and clears the Dock badge.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
   as the Android app's `Theme.kt`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
@@ -146,7 +157,8 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - **No auto-update or GitHub Release** yet. Publishing the packages with each
   weekly release would mean a step in the Release workflow; auto-update
   (electron-updater) needs signed builds on the Mac.
-- No menu bar or tray icon, and no notifications.
+- Windows shows notifications for the installed app (its Start menu
+  shortcut carries the app id); the `.zip` copy may show none.
 - The HireLoop tab can't sign in with Google (it opens the browser).
 - Company logos aren't drawn on cards (same open item as Android).
 - The deck has Date Posted only; the matches route also takes the Jobs

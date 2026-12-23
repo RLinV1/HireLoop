@@ -177,8 +177,14 @@ export class Website {
     this.layout();
   }
 
+  /** The window closed: its page goes too, so clear() later never touches the destroyed window. */
+  dispose() {
+    this.destroyView();
+  }
+
   private detach() {
-    if (this.view && this.win.contentView.children.includes(this.view)) this.win.contentView.removeChildView(this.view);
+    if (!this.view || this.win.isDestroyed()) return;
+    if (this.win.contentView.children.includes(this.view)) this.win.contentView.removeChildView(this.view);
   }
 
   private destroyView() {

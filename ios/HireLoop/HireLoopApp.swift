@@ -9,6 +9,9 @@ struct HireLoopApp: App {
         WindowGroup {
             RootView(model: model)
                 .tint(Brand.indigo)
+                // The app's colors are the web app's light ones (as on Android): in dark
+                // mode, system text would turn white on the light cards.
+                .preferredColorScheme(.light)
         }
     }
 }

@@ -223,11 +223,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
-    /**
-     * The server couldn't be reached at launch. The session stays: the
-     * Offline screen's Try again opens it with no password, and its Sign out
-     * ends it.
-     */
     /** Reads the Location and Role choices once per sign-in; again only after a failure. */
     fun loadFilterOptions() {
         val client = api ?: return
@@ -256,6 +251,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
+    /**
+     * The server couldn't be reached at launch. The session stays: the
+     * Offline screen's Try again opens it with no password, and its Sign out
+     * ends it.
+     */
     private fun offline(why: String) {
         deck = null
         _screen.value = Screen.Offline(why)
