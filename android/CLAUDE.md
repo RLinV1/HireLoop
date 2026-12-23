@@ -149,7 +149,11 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   and `RoleSlug` patterns and capped at its 60 each), Workplace, Job Type,
   Experience and Visa (`frontend/.../jobs/filter-query.ts`
   `WORKPLACE_OPTIONS`, `JOB_TYPE_OPTIONS`, `EXPERIENCE_OPTIONS`,
-  `VISA_OPTIONS`), sent with `GET /jobs`' own names (`routers/jobs.py`
+  `VISA_OPTIONS`), Salary (the `PAY_OPTIONS` presets as `min_pay` and
+  `pay_per`, Hourly or Yearly only as `payUnits` allows for the picked job
+  types; a pay in a unit they no longer use is dropped), Start Date
+  (`/jobs/facets`' `start_term`, checked against `SeasonKey`, at most 12)
+  and Auto Apply Supported (`auto_apply=true`), sent with `GET /jobs`' own names (`routers/jobs.py`
   `read_filters`, which `matches` reads). `core/DeckFilters.kt` keeps the
   lists; a saved value that is no longer offered is dropped on read. Keep it
   in step with the Jobs page.
@@ -160,8 +164,9 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 
 - Company logos aren't drawn (a letter stands in); drawing `logo_url` needs
   an image loader and a decision on fetching third-party images.
-- The deck has no Pay or Start Date filter yet; `matches` takes them
-  (`min_pay`, `start_term`), but they need the Jobs page's pickers.
+- The deck's Salary has the Jobs page's presets only, a minimum; the Jobs
+  page's typed minimum and maximum aren't offered (a saved typed minimum
+  still shows, to turn off).
 - The HireLoop tab can't sign in with Google (Google refuses web views).
   Handing the app's session to the website would need the API to accept the
   app's sessions at `/apply-app/web-view-code`, a change to D28's rule.

@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.Pay
 import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.android.FilterOptions
 import io.github.rlinv1.hireloop.core.JobCard
@@ -188,7 +189,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     }
 }
 
-/** The Jobs page's Location, Role, Workplace, Job Type, Experience and Visa filters, for the deck. */
+/** The Jobs page's All Filters, for the deck: Location, Role, Workplace, Job Type, Experience, Salary, Start Date, Visa and Auto Apply. */
 @Composable
 private fun FiltersDialog(
     current: DeckFilters,
@@ -207,23 +208,38 @@ private fun FiltersDialog(
                     options.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Loading places and roles…", color = Brand.Muted)
+                        Text("Loading places, roles and start dates…", color = Brand.Muted)
                     }
                     options.error != null -> Column {
-                        Text("Couldn't load places and roles. ${options.error}", color = Brand.Muted)
+                        Text("Couldn't load places, roles and start dates. ${options.error}", color = Brand.Muted)
                         TextButton(onClick = onRetry) { Text("Try again") }
                     }
                 }
                 LongFilterGroup("Location", options.places, picked.places, DeckFilters.MAX_PLACES) { picked = picked.copy(places = it) }
                 LongFilterGroup("Role", options.roles, picked.roles, DeckFilters.MAX_ROLES) { picked = picked.copy(roles = it) }
                 FilterGroup("Workplace", DeckFilters.WORKPLACE, picked.workStyles) { picked = picked.copy(workStyles = it) }
-                FilterGroup("Job Type", DeckFilters.JOB_TYPE, picked.jobTypes) { picked = picked.copy(jobTypes = it) }
+                FilterGroup("Job Type", DeckFilters.JOB_TYPE, picked.jobTypes) { picked = picked.withJobTypes(it) }
                 FilterGroup("Experience", DeckFilters.EXPERIENCE, picked.levels) { picked = picked.copy(levels = it) }
+                SalaryGroup(picked.pay, DeckFilters.payUnits(picked.jobTypes)) { picked = picked.copy(pay = it) }
+                if (options.loaded && options.seasons.isEmpty() && picked.startTerms.isEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Start Date", fontWeight = FontWeight.SemiBold)
+                        Text("No start dates in the feed yet.", color = Brand.Muted)
+                    }
+                } else {
+                    LongFilterGroup("Start Date", options.seasons, picked.startTerms, DeckFilters.MAX_SEASONS) { picked = picked.copy(startTerms = it) }
+                }
                 Text("Visa", fontWeight = FontWeight.SemiBold)
                 FilterChip(
                     selected = picked.sponsorsVisas,
                     onClick = { picked = picked.copy(sponsorsVisas = !picked.sponsorsVisas) },
                     label = { Text(DeckFilters.SPONSORS_VISAS) },
+                )
+                Text("Auto Apply", fontWeight = FontWeight.SemiBold)
+                FilterChip(
+                    selected = picked.autoApply,
+                    onClick = { picked = picked.copy(autoApply = !picked.autoApply) },
+                    label = { Text(DeckFilters.AUTO_APPLY) },
                 )
             }
         },
@@ -248,6 +264,40 @@ private fun LongFilterGroup(
     FilterGroup(title, shown, picked) { next -> if (next.size <= max) onChange(next) }
     if (!all && options.size > FilterChoices.SHORT_LIST) {
         TextButton(onClick = { all = true }) { Text("Show all ${options.size}") }
+    }
+}
+
+/**
+ * Salary as the Jobs page's presets: Hourly or Yearly (only the units the
+ * picked job types are paid in), then one minimum. Tapping the picked one
+ * turns it off.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SalaryGroup(pay: Pay?, units: List<String>, onChange: (Pay?) -> Unit) {
+    var chosen by remember { mutableStateOf(pay?.per ?: units.first()) }
+    val unit = if (chosen in units) chosen else units.first()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Salary", fontWeight = FontWeight.SemiBold)
+        if (units.size > 1) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeckFilters.PAY_UNITS.filter { it.first in units }.forEach { (value, label) ->
+                    FilterChip(selected = unit == value, onClick = { chosen = value }, label = { Text(label) })
+                }
+            }
+        }
+        val presets = DeckFilters.PAY_OPTIONS.getValue(unit).map { Pay(it, unit) }
+        // A saved minimum that isn't a preset still shows, to turn off.
+        val shown = if (pay != null && pay.per == unit && pay !in presets) presets + pay else presets
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            shown.forEach { option ->
+                FilterChip(
+                    selected = option == pay,
+                    onClick = { onChange(if (option == pay) null else option) },
+                    label = { Text(option.label) },
+                )
+            }
+        }
     }
 }
 

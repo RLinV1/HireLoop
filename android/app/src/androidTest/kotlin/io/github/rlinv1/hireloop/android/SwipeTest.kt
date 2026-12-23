@@ -7,12 +7,14 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.FilterChoices
+import io.github.rlinv1.hireloop.core.Pay
 import io.github.rlinv1.hireloop.core.Stages
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -198,6 +200,39 @@ class SwipeTest {
             compose.onNodeWithText("Show matches").performClick()
             compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
             compose.waitFor("the best match in $label") { compose.exists(topCardIs(there.first())) }
+        }
+    }
+
+    @Test
+    fun aYearlyMinimumPayLeavesNoSeededPosting() {
+        // No seeded posting lists its pay, and a pay filter keeps only those that do.
+        assertTrue(server.matchCompanies(filters = DeckFilters(pay = Pay(80_000, DeckFilters.YEAR))).isEmpty())
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText("Yearly").performScrollTo().performClick()
+            compose.onNodeWithText("$80k+/yr").performScrollTo().performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+        }
+    }
+
+    @Test
+    fun autoApplySupportedDealsWhatTheServerSays() {
+        // The seeded postings are all on Greenhouse; the server decides which auto apply can fill.
+        val supported = server.matchCompanies(filters = DeckFilters(autoApply = true))
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.onNodeWithText(DeckFilters.AUTO_APPLY).performScrollTo().performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+            if (supported.isEmpty()) {
+                compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
+            } else {
+                compose.waitFor("the best supported match") { compose.exists(topCardIs(supported.first())) }
+            }
         }
     }
 }

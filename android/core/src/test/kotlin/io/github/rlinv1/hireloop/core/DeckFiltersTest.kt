@@ -58,6 +58,65 @@ class DeckFiltersTest {
     }
 }
 
+class PayAndSeasonFiltersTest {
+    @Test
+    fun payStartDateAndAutoApplyAreSavedAndCounted() {
+        val filters = DeckFilters(
+            jobTypes = setOf("internship"),
+            pay = Pay(45, DeckFilters.HOUR),
+            startTerms = setOf("summer-2027", "2028"),
+            autoApply = true,
+        )
+        assertEquals(5, filters.count)
+        assertEquals(
+            "job_type=internship&min_pay=45&pay_per=hour&start_term=2028&start_term=summer-2027&auto_apply=true",
+            filters.encode(),
+        )
+        assertEquals(filters, DeckFilters.decode(filters.encode()))
+    }
+
+    @Test
+    fun aSavedPayOrSeasonTheApiWouldRefuseIsDropped() {
+        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=0&pay_per=hour"))
+        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=99999999&pay_per=year"))
+        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=50&pay_per=week"))
+        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=50"))
+        assertEquals(DeckFilters(), DeckFilters.decode("start_term=someday&start_term=summer-1999&auto_apply=yes"))
+        val many = (2030..2050).joinToString("&") { "start_term=$it" }
+        assertEquals(DeckFilters.MAX_SEASONS, DeckFilters.decode(many).startTerms.size)
+    }
+
+    @Test
+    fun payUnitsFollowTheJobTypes() {
+        assertEquals(listOf("hour", "year"), DeckFilters.payUnits(emptySet()))
+        assertEquals(listOf("hour"), DeckFilters.payUnits(setOf("internship", "part_time")))
+        assertEquals(listOf("year"), DeckFilters.payUnits(setOf("full_time")))
+        assertEquals(listOf("hour", "year"), DeckFilters.payUnits(setOf("internship", "full_time")))
+        assertEquals(listOf("hour", "year"), DeckFilters.payUnits(setOf("contract")))
+    }
+
+    @Test
+    fun aPayInAUnitTheJobTypesDontUseIsDropped() {
+        val hourly = DeckFilters(pay = Pay(25, DeckFilters.HOUR))
+        assertEquals(null, hourly.withJobTypes(setOf("full_time")).pay)
+        assertEquals(Pay(25, "hour"), hourly.withJobTypes(setOf("internship")).pay)
+        assertEquals(setOf("full_time"), hourly.withJobTypes(setOf("full_time")).jobTypes)
+    }
+
+    @Test
+    fun payAndSeasonsReadAsTheJobsPageWritesThem() {
+        assertEquals("$25+/hr", Pay(25, "hour").label)
+        assertEquals("$120k+/yr", Pay(120_000, "year").label)
+        assertEquals("$1,500+/yr", Pay(1_500, "year").label)
+        assertEquals("Summer 2027", DeckFilters.seasonLabel("summer-2027"))
+        assertEquals("2028 (Season Not Stated)", DeckFilters.seasonLabel("2028"))
+        assertEquals(
+            listOf("fall-2027" to "Fall 2027", "2028" to "2028 (Season Not Stated)"),
+            FilterChoices.seasons(listOf(FacetCount("fall-2027", 4), FacetCount("2028", 1))),
+        )
+    }
+}
+
 class FilterChoicesTest {
     private val places = listOf(
         LocationOption("US", "United States", 40),
