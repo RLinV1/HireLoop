@@ -98,3 +98,25 @@ object Stages {
     /** The stages that mean the applicant applied (the API's APPLIED_STAGES). */
     val APPLIED_STAGES = setOf(APPLIED, INTERVIEWING, OFFER, REJECTED)
 }
+
+/** GET /jobs/locations: one place the Jobs page's Location filter offers. */
+@Serializable
+data class LocationOption(
+    val code: String,
+    val label: String,
+    val jobs: Int = 0,
+)
+
+/** One job_roles role, as GET /jobs/facets' `role` lists it. */
+@Serializable
+data class RoleOption(
+    val value: String,
+    val label: String,
+    val jobs: Int = 0,
+)
+
+/** The part of GET /jobs/facets the app reads. */
+@Serializable
+data class Facets(
+    val role: List<RoleOption> = emptyList(),
+)

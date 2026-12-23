@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.FilterChoices
+import io.github.rlinv1.hireloop.android.FilterOptions
 import io.github.rlinv1.hireloop.core.JobCard
 import io.github.rlinv1.hireloop.core.JobFormat
 import io.github.rlinv1.hireloop.core.Swipe
@@ -171,8 +173,12 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
     }
     if (editingFilters) {
+        val options by model.filterOptions.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { model.loadFilterOptions() }
         FiltersDialog(
             current = filters,
+            options = options,
+            onRetry = { model.loadFilterOptions() },
             onDone = {
                 editingFilters = false
                 model.setFilters(it)
@@ -182,15 +188,34 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     }
 }
 
-/** The Jobs page's Workplace, Job Type, Experience and Visa filters, for the deck. */
+/** The Jobs page's Location, Role, Workplace, Job Type, Experience and Visa filters, for the deck. */
 @Composable
-private fun FiltersDialog(current: DeckFilters, onDone: (DeckFilters) -> Unit, onDismiss: () -> Unit) {
+private fun FiltersDialog(
+    current: DeckFilters,
+    options: FilterOptions,
+    onRetry: () -> Unit,
+    onDone: (DeckFilters) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var picked by remember(current) { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Filters") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    options.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Loading places and roles…", color = Brand.Muted)
+                    }
+                    options.error != null -> Column {
+                        Text("Couldn't load places and roles. ${options.error}", color = Brand.Muted)
+                        TextButton(onClick = onRetry) { Text("Try again") }
+                    }
+                }
+                LongFilterGroup("Location", options.places, picked.places, DeckFilters.MAX_PLACES) { picked = picked.copy(places = it) }
+                LongFilterGroup("Role", options.roles, picked.roles, DeckFilters.MAX_ROLES) { picked = picked.copy(roles = it) }
                 FilterGroup("Workplace", DeckFilters.WORKPLACE, picked.workStyles) { picked = picked.copy(workStyles = it) }
                 FilterGroup("Job Type", DeckFilters.JOB_TYPE, picked.jobTypes) { picked = picked.copy(jobTypes = it) }
                 FilterGroup("Experience", DeckFilters.EXPERIENCE, picked.levels) { picked = picked.copy(levels = it) }
@@ -205,6 +230,25 @@ private fun FiltersDialog(current: DeckFilters, onDone: (DeckFilters) -> Unit, o
         confirmButton = { TextButton(onClick = { onDone(picked) }) { Text("Show matches") } },
         dismissButton = { TextButton(onClick = { onDone(DeckFilters()) }, enabled = picked.count > 0 || current.count > 0) { Text("Clear all") } },
     )
+}
+
+/** A group that can run long (Location, Role): the busiest choices, then Show all. Hidden while it has nothing to show. */
+@Composable
+private fun LongFilterGroup(
+    title: String,
+    options: List<Pair<String, String>>,
+    picked: Set<String>,
+    max: Int,
+    onChange: (Set<String>) -> Unit,
+) {
+    var all by remember { mutableStateOf(false) }
+    val shown = FilterChoices.shown(options, picked, if (all) null else FilterChoices.SHORT_LIST)
+    if (shown.isEmpty()) return
+    // The API takes at most [max]; past it, a new choice isn't added.
+    FilterGroup(title, shown, picked) { next -> if (next.size <= max) onChange(next) }
+    if (!all && options.size > FilterChoices.SHORT_LIST) {
+        TextButton(onClick = { all = true }) { Text("Show all ${options.size}") }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

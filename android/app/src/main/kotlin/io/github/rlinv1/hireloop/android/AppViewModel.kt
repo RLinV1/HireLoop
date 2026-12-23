@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
@@ -37,6 +38,15 @@ sealed interface Screen {
 }
 
 data class SignInState(val busy: Boolean = false, val error: String? = null)
+
+/** The Filters dialog's Location and Role choices, read from the server when it first opens. */
+data class FilterOptions(
+    val loading: Boolean = false,
+    val places: List<Pair<String, String>> = emptyList(),
+    val roles: List<Pair<String, String>> = emptyList(),
+    val error: String? = null,
+    val loaded: Boolean = false,
+)
 
 data class StatsState(val loading: Boolean = false, val stats: Stats? = null, val error: String? = null)
 
@@ -73,6 +83,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _postedWithin = MutableStateFlow(DatePosted.valid(settings.postedWithin))
     /** The swipe deck's Date Posted choice, as the Jobs page's. */
     val postedWithin: StateFlow<Int?> = _postedWithin.asStateFlow()
+
+    private val _filterOptions = MutableStateFlow(FilterOptions())
+    val filterOptions: StateFlow<FilterOptions> = _filterOptions.asStateFlow()
 
     private val _filters = MutableStateFlow(settings.deckFilters)
     /** The swipe deck's Workplace, Job Type, Experience and Visa filters, as the Jobs page's. */
@@ -210,11 +223,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
-    /**
-     * The server couldn't be reached at launch. The session stays: the
-     * Offline screen's Try again opens it with no password, and its Sign out
-     * ends it.
-     */
+    /** Reads the Location and Role choices once per sign-in; again only after a failure. */
+    fun loadFilterOptions() {
+        val client = api ?: return
+        val now = _filterOptions.value
+        if (now.loading || now.loaded) return
+        _filterOptions.value = now.copy(loading = true, error = null)
+        viewModelScope.launch {
+            _filterOptions.value = try {
+                FilterOptions(
+                    places = FilterChoices.places(client.locations()),
+                    roles = FilterChoices.roles(client.roles()),
+                    loaded = true,
+                )
+            } catch (e: IOException) {
+                FilterOptions(error = e.message ?: Unreachable.MESSAGE)
+            }
+        }
+    }
+
     /** New filters deal a new deck, as a new Date Posted choice does. */
     fun setFilters(filters: DeckFilters) {
         if (filters == _filters.value) return
@@ -224,6 +251,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
+    /**
+     * The server couldn't be reached at launch. The session stays: the
+     * Offline screen's Try again opens it with no password, and its Sign out
+     * ends it.
+     */
     private fun offline(why: String) {
         deck = null
         _screen.value = Screen.Offline(why)
@@ -301,6 +333,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clientStore = null
         statsJob?.cancel()
         statsJob = null
+        _filterOptions.value = FilterOptions()
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()

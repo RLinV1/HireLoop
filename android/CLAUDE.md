@@ -143,7 +143,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `POSTED_WITHIN_DAYS`). The server keeps every list to the last two weeks
   (`RECENT_DAYS`); the chips pass `?posted_within=` to `matches`. Keep
   `core/DatePosted.kt` in step when the Jobs page's choices change.
-- **The deck's Filters are the Jobs page's too**: Workplace, Job Type,
+- **The deck's Filters are the Jobs page's too**: Location and Role (choices
+  from `GET /jobs/locations` and `GET /jobs/facets`' `role`, read once per
+  sign-in when the dialog first opens, checked against the API's `PlaceCode`
+  and `RoleSlug` patterns and capped at its 60 each), Workplace, Job Type,
   Experience and Visa (`frontend/.../jobs/filter-query.ts`
   `WORKPLACE_OPTIONS`, `JOB_TYPE_OPTIONS`, `EXPERIENCE_OPTIONS`,
   `VISA_OPTIONS`), sent with `GET /jobs`' own names (`routers/jobs.py`
@@ -157,10 +160,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 
 - Company logos aren't drawn (a letter stands in); drawing `logo_url` needs
   an image loader and a decision on fetching third-party images.
-- The deck has no Location, Role, Pay or Start Date filter yet; `matches`
-  takes them (`location`, `role`, `min_pay`, `start_term`), but they need
-  the Jobs page's pickers (place codes, role slugs, seasons from
-  `GET /jobs/facets`).
+- The deck has no Pay or Start Date filter yet; `matches` takes them
+  (`min_pay`, `start_term`), but they need the Jobs page's pickers.
 - The HireLoop tab can't sign in with Google (Google refuses web views).
   Handing the app's session to the website would need the API to accept the
   app's sessions at `/apply-app/web-view-code`, a change to D28's rule.
