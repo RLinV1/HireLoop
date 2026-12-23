@@ -60,16 +60,15 @@ class DeckFiltersTest {
 
 class PayAndSeasonFiltersTest {
     @Test
-    fun payStartDateAndAutoApplyAreSavedAndCounted() {
+    fun payAndStartDateAreSavedAndCounted() {
         val filters = DeckFilters(
             jobTypes = setOf("internship"),
             pay = Pay(45, DeckFilters.HOUR),
             startTerms = setOf("summer-2027", "2028"),
-            autoApply = true,
         )
-        assertEquals(5, filters.count)
+        assertEquals(4, filters.count)
         assertEquals(
-            "job_type=internship&min_pay=45&pay_per=hour&start_term=2028&start_term=summer-2027&auto_apply=true",
+            "job_type=internship&min_pay=45&pay_per=hour&start_term=2028&start_term=summer-2027",
             filters.encode(),
         )
         assertEquals(filters, DeckFilters.decode(filters.encode()))
@@ -81,7 +80,7 @@ class PayAndSeasonFiltersTest {
         assertEquals(DeckFilters(), DeckFilters.decode("min_pay=99999999&pay_per=year"))
         assertEquals(DeckFilters(), DeckFilters.decode("min_pay=50&pay_per=week"))
         assertEquals(DeckFilters(), DeckFilters.decode("min_pay=50"))
-        assertEquals(DeckFilters(), DeckFilters.decode("start_term=someday&start_term=summer-1999&auto_apply=yes"))
+        assertEquals(DeckFilters(), DeckFilters.decode("start_term=someday&start_term=summer-1999&auto_apply=true"))
         val many = (2030..2050).joinToString("&") { "start_term=$it" }
         assertEquals(DeckFilters.MAX_SEASONS, DeckFilters.decode(many).startTerms.size)
     }
