@@ -53,6 +53,8 @@ data class JobCard(
     @SerialName("job_type") val jobType: String? = null,
     @SerialName("posted_at") val postedAt: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
+    /** The employer's website ("acme.com"), whose icon the server keeps (GET /company-logos/{domain}). */
+    @SerialName("company_domain") val companyDomain: String? = null,
     @SerialName("start_term") val startTerm: String? = null,
     val salary: Double? = null,
     @SerialName("salary_min") val salaryMin: Double? = null,

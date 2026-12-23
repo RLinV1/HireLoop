@@ -55,6 +55,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val sessions = EncryptedSessionStore(app)
     private var api: HireLoopApi? = null
+
+    /** The deck's company logos, from the signed-in server. */
+    val logos = Logos { api }
     // Declared before init, which sets it: a property declared after init would be reset to null.
     /** The store of the client in use; retired with it, so an old client's late request can't touch the next session. */
     private var clientStore: ClientSessionStore? = null
@@ -338,6 +341,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         statsJob?.cancel()
         statsJob = null
         _filterOptions.value = FilterOptions()
+        logos.clear()
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()

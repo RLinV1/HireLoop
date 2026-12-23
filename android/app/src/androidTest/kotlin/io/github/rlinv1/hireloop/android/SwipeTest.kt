@@ -1,6 +1,8 @@
 package io.github.rlinv1.hireloop.android
 
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -215,6 +217,21 @@ class SwipeTest {
             compose.onNodeWithText("Show matches").performClick()
             compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
             compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+        }
+    }
+
+    @Test
+    fun theTopCardShowsItsCompanysLogoFromTheServer() {
+        // seed.py gives every seeded company a website and keeps its icon in the stack.
+        val top = server.topMatch()
+        assertTrue("The server has a logo for $top", kotlinx.coroutines.runBlocking {
+            server.api.logo(server.api.matches(server.id, 20, null).first().companyDomain)
+        } != null)
+        E2e.launch().use {
+            openSwipeTab()
+            compose.waitFor("$top's logo on the top card") {
+                compose.exists(hasTestTag("swipe-card") and hasAnyDescendant(hasContentDescription("$top logo")))
+            }
         }
     }
 }
