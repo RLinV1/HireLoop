@@ -1,0 +1,9 @@
+## 1. Stack
+
+- [x] 1.1 Store the page's posting date in the description update
+- [x] 1.2 Keep the stored date and location when an import states none
+- [x] 1.3 Fill an empty location from the page's places
+
+## 2. Docs
+
+- [x] 2.1 Update backend and job pipeline docs

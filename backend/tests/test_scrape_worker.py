@@ -195,7 +195,7 @@ async def _seed_cycle_lease(conn):
 
 
 async def test_a_dry_run_writes_nothing(database, boards_csv, monkeypatch):
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -220,7 +220,7 @@ async def test_boards_are_read_and_published(database, boards_csv, monkeypatch):
     """One board is read, published and its schedule advanced."""
     from workit_scraper.board_read import BoardRead, ReadStatus
 
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -255,7 +255,7 @@ async def test_unchanged_board_skips_import_but_advances_reads(database, boards_
     advance_reads still runs (D2: two-read closure rule preserved)."""
     from workit_scraper.board_read import BoardRead, ReadStatus
 
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -320,7 +320,7 @@ async def test_parallel_workers_read_all_boards(database, tmp_path, monkeypatch)
         encoding="utf-8",
     )
 
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
 
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
@@ -352,7 +352,7 @@ async def test_parallel_workers_read_all_boards(database, tmp_path, monkeypatch)
 
 async def test_lease_prevents_concurrent_cycles(database, boards_csv, monkeypatch):
     """A second cycle cannot take the lease while the first holds it (D5)."""
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -377,7 +377,7 @@ async def test_lease_lost_mid_batch_rolls_back(database, boards_csv, monkeypatch
     counts as failed, and no task-log or schedule change is committed."""
     from workit_scraper.board_read import BoardRead, ReadStatus
 
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -814,7 +814,7 @@ async def test_bulk_log_tasks_mixes_failed_and_done_rows():
 async def test_a_boards_logo_is_read_once_and_reaches_its_jobs(database, boards_csv, monkeypatch):
     """The board page's uploaded logo and the website it names reach the jobs,
     are kept on the schedule, and the page is not read again next round."""
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -853,7 +853,7 @@ async def test_a_boards_logo_is_read_once_and_reaches_its_jobs(database, boards_
 async def test_a_favicon_is_not_kept_as_the_logo(database, boards_csv, monkeypatch):
     """A board with no upload gives its jobs the website's domain only: the Jobs
     page draws that icon from the stack, never from Google."""
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
@@ -881,7 +881,7 @@ async def test_a_favicon_is_not_kept_as_the_logo(database, boards_csv, monkeypat
 
 
 async def test_logos_off_reads_no_logo_page(database, boards_csv, monkeypatch):
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
     monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)

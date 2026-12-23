@@ -392,7 +392,11 @@ catalog of boards is `../scraper/boards.csv`.
   through `import_feed`. Phase 2
   fetches description pages for postings that lack the current
   `description_version` (capped per cycle, retried up to 3 times). A
-  description is enrichment; it never filters a posting out.
+  description is enrichment; it never filters a posting out. The page's
+  posting date is stored too (it can then age a posting out of the window), and
+  its places fill an empty location. A page read once is not read again, so
+  `import_feed` keeps a stored date and location when a listing states none:
+  most page-reading systems' lists state neither, and writing NULL lost them.
 - **Reader and writer split.** A few async readers pull boards from a queue
   (no database), and one writer batches results into transactions. A cycle
   lease (`scraper_cycle_leases`) keeps two cycles from running at once; a
