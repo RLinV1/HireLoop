@@ -176,3 +176,27 @@ def test_the_company_filter_is_an_exact_match_on_its_spellings():
     assert clause == "job_postings.company_name IN ('Acme', 'ACME')"
     (nobody,) = sql(JobFilters(companies=()))
     assert "IN" in nobody and "Acme" not in nobody
+
+
+@pytest.mark.parametrize(
+    ("texts", "expected"),
+    [
+        (
+            ["Contact Jane Doe at jane.doe@acme.com.", "Contact Jane Doe at jdoe2@acme.com."],
+            {("Jane Doe", "jane.doe@acme.com"), ("Jane Doe", "jdoe2@acme.com")},
+        ),
+        (
+            ["Contact Jane Doe at jobs@acme.com.", "Contact Sam Lee at jobs@acme.com."],
+            {("Jane Doe", "jobs@acme.com"), ("Sam Lee", "jobs@acme.com")},
+        ),
+        (
+            ["Recruiter: Jane Doe", "Write to jane.doe@acme.com.", "Contact Jane Doe at jane.doe@acme.com."],
+            {("Jane Doe", "jane.doe@acme.com")},
+        ),
+    ],
+)
+def test_contacts_merge_only_when_nothing_about_them_differs(texts, expected):
+    rows = [(str(i), "Engineer", text) for i, text in enumerate(texts)]
+    listed = found.contacts_across(rows)
+    assert len(listed) == len(expected)
+    assert {(c["name"], c["email"]) for c in listed} == expected

@@ -87,7 +87,7 @@ _LABELED = re.compile(
 )
 # "reach out to Jane Doe at jane@acme.com", "contact Jane Doe (jane@acme.com)"
 _REACH_OUT = re.compile(
-    r"\b(?:reach out to|contact|email|questions\?? (?:to|for))\s+" + _NAME + r"\s*(?:at|\(|,|:)?\s*"
+    r"\b(?i:reach out to|contact|email|questions\?? (?:to|for))\s+" + _NAME + r"\s*(?:at|\(|,|:)?\s*"
     r"<?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24})",
 )
 # Words a name match catches that are no one's name.
@@ -162,16 +162,18 @@ def contacts_across(postings) -> list[dict]:
     for job_id, job_title, description in postings:
         for contact in contacts_in_posting(description):
             entry = {**vars(contact), "job_id": job_id, "job_title": job_title}
-            same = next((i for i, other in enumerate(found) if _same_person(other, entry)), None)
-            if same is None:
+            same = [i for i, other in enumerate(found) if _same_person(other, entry)]
+            if not same:
                 found.append(entry)
-            elif _detail(entry) > _detail(found[same]):
-                found[same] = entry
+            elif all(_detail(entry) > _detail(found[i]) for i in same):
+                found[same[0]] = entry
+                found = [other for i, other in enumerate(found) if i not in same[1:]]
     return found[:MAX_CONTACTS]
 
 
 def _same_person(one: dict, other: dict) -> bool:
-    return any(one[key] and other[key] and one[key].lower() == other[key].lower() for key in ("email", "name"))
+    shared = [one[key].lower() == other[key].lower() for key in ("email", "name") if one[key] and other[key]]
+    return bool(shared) and all(shared)
 
 
 def _detail(contact: dict) -> tuple[bool, bool]:
