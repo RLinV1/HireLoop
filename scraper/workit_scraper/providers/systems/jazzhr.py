@@ -34,8 +34,13 @@ _JAZZHR_JOB = re.compile(
     re.I,
 )
 
-#: Location entries on the listing page: inside <ul> under the job link.
-_LOCATION = re.compile(r"<li>\s*([^<]+?)\s*</li>")
+#: The location after a job link: the <li> with the map marker icon, or on a
+#: table board the location cell.
+_LOCATION = re.compile(
+    r"""(?:<li>\s*<i class=['"]fa fa-map-marker['"]></i>"""
+    r"""|<td class="resumator-job-location-column">)"""
+    r"""\s*([^<]+?)\s*</(?:li|td)>"""
+)
 
 
 def jazzhr(token: str, company: str) -> list[Job]:
@@ -53,7 +58,7 @@ def jazzhr(token: str, company: str) -> list[Job]:
         url, job_id = match.groups()
         if job_id in jobs:
             continue
-        # The location <ul> sits after this link, within ~200 chars, and never past
+        # The location sits after this link, within ~200 chars, and never past
         # the next posting's link: a posting with no location would take the next
         # one's.
         end = next((n.start() for n in links[at + 1 :] if n[2] != job_id), len(text))

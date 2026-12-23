@@ -189,6 +189,8 @@ private fun newWebView(context: Context): WebView = WebView(context).apply {
     }
     CookieManager.getInstance().setAcceptCookie(true)
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+    // The app's own page color shows until the website draws, so a dark phone doesn't flash white.
+    setBackgroundColor(android.graphics.Color.TRANSPARENT)
 }
 
 private class SiteClient(val web: String, val holder: WebHolder, val context: Context) : WebViewClient() {

@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.models.scraper import Job_Source
-from app.scraper.constants import MASS_CLOSE_FLOOR, MASS_CLOSE_SHARE
+from app.scraper.constants import MASS_CLOSE_FLOOR, MASS_CLOSE_SHARE, RECENT_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,12 @@ WITH stale AS (
     WHERE ss.enabled = TRUE
       AND ss.prior_read_at IS NOT NULL
       AND js.last_seen_at < ss.prior_read_at
+      AND NOT (ss.ats = 'workday' AND EXISTS (
+          SELECT 1 FROM job_postings p
+          WHERE p.apply_url = js.apply_url
+            AND (p.posted_at IS NULL
+                 OR p.posted_at < ss.last_read_at - make_interval(days => :recent_days))
+      ))
 ),
 supported AS (
     SELECT js.apply_url
@@ -192,7 +198,7 @@ async def detect_and_close(conn: AsyncConnection) -> int:
     row = (
         await conn.execute(
             _DETECT_AND_CLOSE_SQL,
-            {"floor": MASS_CLOSE_FLOOR, "share": MASS_CLOSE_SHARE},
+            {"floor": MASS_CLOSE_FLOOR, "share": MASS_CLOSE_SHARE, "recent_days": RECENT_DAYS},
         )
     ).one()
 

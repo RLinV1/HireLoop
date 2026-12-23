@@ -18,14 +18,16 @@ import datetime
 import logging
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scraper import logos, providers
 from workit_scraper.board_read import BoardRead, ReadStatus, read_board
 from workit_scraper.polite import Robots
-from workit_scraper.providers import PROVIDERS, Board, Job
+from workit_scraper.providers import PROVIDERS, Board, Job, fetch
+from workit_scraper.providers.model import _placeless
+from workit_scraper.providers.text import _work_style as _stated_style
 from workit_scraper.scheduling import fingerprint as compute_fingerprint
 from workit_scraper.shortlist import classify, recent
 
@@ -177,6 +179,10 @@ async def _board_logo(schedule, kept: bool) -> tuple[tuple[str | None, str | Non
 
 def job_to_listing(job, company: str) -> JobListing:
     """Convert a provider's Job object into a JobListing for import_feed."""
+    location = job.location
+    if _placeless(location):
+        job = replace(job, work_style=job.work_style or _stated_style(location, None))
+        location = None
     facts = job.page.facts if job.page else None
     pay = facts.pay if facts else None
 
@@ -188,7 +194,7 @@ def job_to_listing(job, company: str) -> JobListing:
         form_url=job.form_url,
         experience_level=_experience_level(facts),
         work_style=_work_style(job, facts),
-        location=job.location,
+        location=location,
         location_label=None,
         posted_at=job.posted_at,
         logo_url=None,
@@ -208,6 +214,11 @@ def job_to_listing(job, company: str) -> JobListing:
 
 
 
+def _read_order(due: list) -> list:
+    never = datetime.datetime.min.replace(tzinfo=datetime.UTC)
+    return sorted(due, key=lambda s: (s.ats == "workday", s.ats, s.last_read_at or never))
+
+
 # ---------------------------------------------------------------------------
 # Reader (network only, no database)
 # ---------------------------------------------------------------------------
@@ -217,6 +228,8 @@ async def _reader(
     queue: asyncio.Queue,
     results: asyncio.Queue,
     robots: Robots,
+    summary: dict,
+    started: dict[str, float],
 ) -> None:
     """Take boards from *queue*, read them over the network, put _Read results
     on *results*.  Runs until it gets None from the queue (sentinel)."""
@@ -235,6 +248,12 @@ async def _reader(
                 started_at=started_at,
                 finished_at=datetime.datetime.now(tz=datetime.UTC),
             ))
+            continue
+
+        first = started.setdefault(schedule.ats, time.monotonic())
+        spent = provider.budget_s is not None and time.monotonic() - first > provider.budget_s
+        if spent or (provider.subdomains and fetch.given_up(provider.subdomains)):
+            summary["boards_deferred"] += 1
             continue
 
         board = Board(schedule.ats, schedule.token, schedule.company)
@@ -281,6 +300,10 @@ async def _reader(
                 started_at=started_at,
                 finished_at=finished_at,
             ))
+            continue
+
+        if result.reason == "refused":
+            summary["boards_deferred"] += 1
             continue
 
         if result.status is ReadStatus.MISSING:
@@ -697,6 +720,7 @@ async def run_cycle(
         "boards_unchanged": 0,
         "boards_missing": 0,
         "boards_failed": 0,
+        "boards_deferred": 0,
         "boards_changed": 0,
         "jobs_scraped": 0,
         "descriptions_fetched": 0,
@@ -744,16 +768,20 @@ async def run_cycle(
         input_queue: asyncio.Queue = asyncio.Queue()
         results_queue: asyncio.Queue = asyncio.Queue(maxsize=BATCH_BOARDS * 2)
 
-        for schedule in due:
+        for schedule in _read_order(due):
             input_queue.put_nowait(schedule)
         # Sentinel per reader so each one stops.
         for _ in range(workers):
             input_queue.put_nowait(None)
 
         robots = Robots()
+        fetch.reset_refusals()
 
+        started: dict[str, float] = {}
         reader_tasks = [
-            asyncio.create_task(_reader(input_queue, results_queue, robots))
+            asyncio.create_task(
+                _reader(input_queue, results_queue, robots, summary, started)
+            )
             for _ in range(workers)
         ]
 
@@ -795,6 +823,8 @@ async def run_cycle(
                 drained += 1
             if drained:
                 logger.warning("Drained %d unread boards as failed", drained)
+            if summary["boards_deferred"]:
+                logger.info("%d boards left for the next cycle", summary["boards_deferred"])
 
             # Signal the writer that all results are in.
             await results_queue.put(_SENTINEL)
@@ -817,7 +847,9 @@ async def run_cycle(
                 else:
                     await conn.commit()
                     try:
-                        await fetch_descriptions(conn, summary, robots=robots)
+                        await fetch_descriptions(
+                            conn, summary, robots=robots, resolver=resolver
+                        )
                     except Exception:
                         await conn.rollback()
                         logger.exception(

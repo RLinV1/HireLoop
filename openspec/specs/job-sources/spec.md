@@ -130,12 +130,17 @@ seeded.
 ### Requirement: Seeded postings no board read finds again close
 
 Each round SHALL close, with reason `unknown`, a published board posting that
-no complete board read has listed and that has not changed for two days, but
-only once some board has had two complete reads.
+no complete board read has listed and that has not changed for two days (a
+`myworkdayjobs.com` posting: two weeks), but only once some board has had two
+complete reads.
 
 #### Scenario: A posting closed before the stack started
 - **WHEN** a seeded posting is listed by no board read for two days after some board's second complete read
 - **THEN** it closes with reason `unknown`
+
+#### Scenario: A Workday posting not reached yet
+- **WHEN** a seeded Workday posting is three days old and no run has reached its board
+- **THEN** it stays open
 
 #### Scenario: A stack that cannot reach the internet
 - **WHEN** no board has been read twice
@@ -247,3 +252,139 @@ A job card SHALL show the name of the site its application link opens: the hirin
 #### Scenario: A company's own careers page
 - **WHEN** a posting's link is on a host HireLoop does not know
 - **THEN** its card shows "Company Site"
+
+### Requirement: A Workday board is read through the two-week window
+
+The scraper SHALL page a Workday company job board only as far as the two-week window,
+and a posting older than the window SHALL NOT be closed as gone from its board.
+
+#### Scenario: A long board
+
+- **WHEN** two pages in a row hold only postings older than 15 days
+- **THEN** the read ends there and counts as complete
+
+#### Scenario: A posting ages out
+
+- **WHEN** a Workday posting with no date, or older than the window at the board's last read, is no longer returned
+- **THEN** it is left off the Jobs page as any aged-out posting is
+
+### Requirement: Workday refusals are waited out briefly
+
+The scraper SHALL ask a refused Workday request at most five more times, and SHALL
+stop asking Workday for the run after 25 refusals with no answer between them. A board
+it does not read for either reason SHALL record no failure.
+
+#### Scenario: A random refusal
+
+- **WHEN** Workday answers 429 once and then answers
+- **THEN** the board is read
+
+#### Scenario: A site that blocks us
+
+- **WHEN** 25 requests in a row are refused
+- **THEN** the boards not yet read are left for a later run and record no failure
+
+### Requirement: A board posting keeps its own page's date and places
+
+The stack SHALL store the posting date a board posting's own page states when
+it has none, and SHALL fill the posting's location from the places the page states when it has
+none. An import that states no date or no location SHALL keep the stored one.
+
+#### Scenario: The list gives no date
+
+- **WHEN** a posting's list states no date and its page does
+- **THEN** the posting is dated by the page, and leaves the Jobs page two weeks after that date
+
+#### Scenario: A later read of the board
+
+- **WHEN** the board is imported again and states no date or location for the posting
+- **THEN** the stored date, location and location filters are unchanged
+
+#### Scenario: The list names no place
+
+- **WHEN** a posting has no stored location and its page names places
+- **THEN** the posting shows them and location filters find it
+
+### Requirement: An import never clears what a page gave
+
+An import of a posting with no description SHALL keep the stored description and
+every page fact the import does not state. An import with a description SHALL
+replace them, clearing a fact it no longer states.
+
+#### Scenario: A board's list changes
+
+- **WHEN** a board whose list has no descriptions is imported again after its page was read
+- **THEN** the posting's description, facts and embedding are unchanged
+
+#### Scenario: Wiped postings are repaired
+
+- **WHEN** an existing install upgrades
+- **THEN** its published board postings from the last two weeks with no description have their pages read again
+
+#### Scenario: An older wiped posting
+
+- **WHEN** an existing install upgrades and a wiped posting is older than two weeks
+- **THEN** its page is not read
+
+### Requirement: A board list states only real places and past dates
+
+A list location that names only a work style SHALL set the work style and no location. A posting date after now SHALL be treated as no date.
+
+#### Scenario: A list says In-Office
+
+- **WHEN** a list's location is "In-Office" and the page names an office
+- **THEN** the posting is on site at that office
+
+#### Scenario: A page states a future date
+
+- **WHEN** a posting's page is dated after now
+- **THEN** no date is stored from it
+
+### Requirement: The newest postings' pages are read first
+
+The stack SHALL read posting pages newest posting first.
+
+#### Scenario: More pages wait than one cycle reads
+
+- **WHEN** more postings await their page than a cycle reads
+- **THEN** the newest are read in that cycle
+
+### Requirement: A Jobvite title holds no page markup
+
+The scraper SHALL store a Jobvite posting's title and location as text, without
+the HTML around them.
+
+#### Scenario: A list-style board
+
+- **WHEN** a Jobvite board's job link holds separate title and location blocks
+- **THEN** the title is the title block's text and the location is the location block's
+
+### Requirement: A Jobvite board is read whole
+
+The scraper SHALL read every posting of a Jobvite board, including those behind a
+category's search link, whatever its text, and SHALL treat a read that comes up short as
+incomplete.
+
+#### Scenario: A category is cut off
+
+- **WHEN** a board page links a category's search pages
+- **THEN** every page of that category's postings is read
+
+#### Scenario: The pages come up short
+
+- **WHEN** the pages hold fewer postings than the count they state
+- **THEN** the board's read is incomplete and no posting is closed by it
+
+### Requirement: JazzHR and Jobvite places are read where they are stated
+
+The scraper SHALL read a JazzHR posting's location from its board, and a Jobvite
+posting's from its board when the board names one place. A Jobvite board gives
+no place for a posting listed as "N Locations"; its places are those its own
+page states, read for kept postings only: the first place of its JobPosting
+data, else the places its details line separates. A Jobvite page without
+JobPosting data SHALL give its description from its HTML.
+
+#### Scenario: A Jobvite page without structured data
+
+- **WHEN** a kept Jobvite posting's page has no JobPosting data
+- **THEN** its description and the places on its details line are read from the page

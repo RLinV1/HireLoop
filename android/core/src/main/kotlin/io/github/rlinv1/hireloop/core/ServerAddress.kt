@@ -13,7 +13,7 @@ object ServerAddress {
 
     /** The address with no trailing slash, or throws [Invalid] with a sentence for the user. */
     fun parse(input: String): String {
-        val raw = input.trim().let { if ("://" in it) it else "https://$it" }
+        val raw = input.trim().let { if ("://" in it) it else "${defaultScheme(it)}://$it" }
         val uri = try {
             URI(raw)
         } catch (e: Exception) {
@@ -34,6 +34,20 @@ object ServerAddress {
         val path = (uri.rawPath ?: "").trimEnd('/')
         val shownHost = if (':' in host) "[$host]" else host
         return "$scheme://$shownHost$port$path"
+    }
+
+    /**
+     * The scheme for an address typed without one, as the extension picks it:
+     * http for this device or a private network (a home server rarely has a
+     * certificate), https anywhere else.
+     */
+    private fun defaultScheme(typed: String): String {
+        val host = try {
+            URI("http://$typed").host
+        } catch (_: Exception) {
+            null
+        } ?: return "https"
+        return if (isPrivate(host)) "http" else "https"
     }
 
     /** This device or a private network: loopback, RFC 1918, link-local, .local and .lan names. */
