@@ -177,5 +177,8 @@ test("View > Appearance turns the signed-in website dark", async () => {
     await site.goto(`${WEB}${where}`);
     await site.waitForLoadState("networkidle").catch(() => {});
     await site.screenshot({ path: path.join(shots, `dark${where.replace(/\//g, "-")}.png`) });
+    const jpg = (await site.screenshot({ type: "jpeg", quality: 45 })).toString("base64");
+    console.log(`SHOTDARK ${where} ${await site.evaluate(() => document.documentElement.className)}`);
+    for (let i = 0; i < jpg.length; i += 3000) console.log(`SHOT${where}|${jpg.slice(i, i + 3000)}`);
   }
 });
