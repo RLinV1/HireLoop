@@ -108,7 +108,7 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   statistics. A new count belongs in `src/core/stats.ts` with a test.
 - **The web app's wording and grouping win.** Statistics counts a saved job
   as In progress, as the Tracker does (`frontend/.../applications/
-  tracker-stage.ts`); a card names its posting's site with the web app's
+tracker-stage.ts`); a card names its posting's site with the web app's
   list (`frontend/src/lib/job-source.ts`, `jobSite` here). Keep both in
   step when the website's change.
 - **Sign-in is the extension's**: `POST /autofill/session`, `/refresh`,
