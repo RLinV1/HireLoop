@@ -161,6 +161,13 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `read_filters`, which `matches` reads). `core/DeckFilters.kt` keeps the
   lists; a saved value that is no longer offered is dropped on read. Keep it
   in step with the Jobs page.
+- **Logos come from the user's own server only**: `HireLoopApi.logo` asks
+  `GET /company-logos/{domain}` with no token, takes only an `image/*`
+  answer up to the server's own 512 KB cap, and checks the domain against
+  the server's `DOMAIN` pattern first. `Logos.kt` decodes it at most 192 px
+  a side (and nothing claiming over 4096 x 4096 pixels) and keeps it, or
+  "none", in memory until sign-out. The tile is white in both themes, as
+  the website's.
 - The app's colors are the web app's, light and dark
   (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):
   `ui/Theme.kt`'s `LightBrand` and `DarkBrand`, read through `Brand`. The
@@ -172,8 +179,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 
 ## Open
 
-- Company logos aren't drawn (a letter stands in); drawing `logo_url` needs
-  an image loader and a decision on fetching third-party images.
+- The cards draw only the server's own copy of a company's icon
+  (`GET /company-logos/{domain}`), never the employer's uploaded `logo_url`
+  or Brandfetch, which are other sites; a company with no `company_domain`
+  or no icon there shows its letter.
 - The deck's Salary has the Jobs page's presets only, a minimum; the Jobs
   page's typed minimum and maximum aren't offered (a saved typed minimum
   still shows, to turn off).

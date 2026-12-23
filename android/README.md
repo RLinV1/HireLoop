@@ -29,6 +29,10 @@ Workplace (On-Site, Hybrid, Remote), Job Type, Experience, a minimum
 Salary (by the hour or the year), Start Date, Sponsors Visas and Auto Apply
 Supported, as on the Jobs page, and the app remembers them.
 
+Each card shows the company's logo when your HireLoop server has its
+website's icon (the same one the Jobs page shows), and its first letter
+otherwise.
+
 The app follows your phone's dark mode, and so does the HireLoop tab's
 website when its theme is set to System.
 

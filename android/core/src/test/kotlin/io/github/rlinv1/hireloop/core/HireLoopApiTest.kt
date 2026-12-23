@@ -276,6 +276,36 @@ class HireLoopApiTest {
     }
 
     @Test
+    fun aLogoComesFromTheServerWithNoToken() = runTest {
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 1, 2, 3)
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/png").setBody(okio.Buffer().write(png)))
+        val bytes = api(signedIn()).logo("Acme.com")
+        assertTrue(png.contentEquals(bytes))
+        val request = server.takeRequest()
+        assertEquals("/company-logos/acme.com", request.path)
+        assertNull(request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun aLogoThatIsntASmallImageIsNone() = runTest {
+        val api = api(signedIn())
+        server.enqueue(json("""{"detail":"No logo"}""", 404))
+        assertNull(api.logo("acme.com"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("<html>"))
+        assertNull(api.logo("acme.com"))
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "image/png")
+                .setBody(okio.Buffer().write(ByteArray(HireLoopApi.MAX_LOGO_BYTES + 1))),
+        )
+        assertNull(api.logo("acme.com"))
+        // Not a domain the server takes: nothing is asked.
+        assertNull(api.logo("../autofill/config"))
+        assertNull(api.logo("localhost"))
+        assertNull(api.logo(null))
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
     fun placesAndRolesGoInTheMatchesQuery() = runTest {
         server.enqueue(json("[]"))
         api(signedIn()).matches(applicant, filters = DeckFilters(places = setOf("US-CA"), roles = setOf("software_engineer")))
