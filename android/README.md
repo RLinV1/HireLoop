@@ -24,7 +24,9 @@ Only jobs that auto apply can fill are dealt (the same matches the web app's
 Auto Apply batch uses), only ones with no application yet, and, as on the
 Jobs page, only ones posted in the last two weeks. The **Date Posted** chips
 over the deck (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow
-it the way the Jobs page's filter does.
+it the way the Jobs page's filter does. **Filters** picks Workplace (On-
+Site, Hybrid, Remote), Job Type, Experience and Sponsors Visas, as on the
+Jobs page, and the app remembers them.
 
 ## Install it
 
@@ -63,6 +65,11 @@ reach, so the app uses your API's host with the website's port instead
 open, the tab asks for the website's address. The website has its own
 sign-in: sign in there once with your email and password. Signing in with
 Google doesn't work inside an app, so use a password.
+
+If the app opens while your server is off or your phone is offline, it
+says it can't reach HireLoop and keeps you signed in: press **Try again**
+once the server is back. If your session ends at the server (you signed out
+everywhere, or it expired), the app asks you to sign in again.
 
 Your session's tokens are kept encrypted on the phone (Android Keystore),
 and left out of backups. **Sign out** on the Statistics tab ends the session

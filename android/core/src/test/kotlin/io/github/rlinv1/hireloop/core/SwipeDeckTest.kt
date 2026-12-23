@@ -92,6 +92,37 @@ class SwipeDeckTest {
     }
 
     @Test
+    fun anUndoThatCantReachTheServerCanBeTriedAgain() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        source.fail = Unreachable(IOException("Failed to connect to /10.0.2.2:8000"))
+        deck.undo()
+        // Nothing changed at the server, so Undo is still there, with a plain sentence.
+        assertEquals("a", deck.state.value.undo?.first?.id)
+        assertEquals(Unreachable.MESSAGE, deck.state.value.message)
+        assertEquals(listOf("b", "c"), deck.state.value.cards.map { it.id })
+
+        source.fail = null
+        deck.undo()
+        assertEquals("a", deck.state.value.cards.first().id)
+        assertNull(source.stages["a"])
+    }
+
+    @Test
+    fun anUndoTheServerRefusesIsDropped() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        source.fail = ApiException(409, "The extension already started this application.")
+        deck.undo()
+        assertNull(deck.state.value.undo)
+        assertEquals("The extension already started this application.", deck.state.value.message)
+    }
+
+    @Test
     fun aJobAutoApplyCantTakeLeavesWithTheServersReason() = runTest {
         val source = FakeSource(listOf("a", "b", "c"))
         val deck = SwipeDeck(source, refillBelow = 0)

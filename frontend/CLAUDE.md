@@ -362,6 +362,10 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **Tailwind v4 is configured in `src/app/globals.css`** through
   `@theme static`, and the tokens live in `src/shared-ui/tokens.css`. Name a
   variant for its role, never its look.
+- **Every colour comes from a token, so the dark theme follows** (the
+  `.dark` class, `src/app/theme-dark.css`, `docs/design.md`). A new colour
+  token takes a dark value there too. `bg-white`, `text-black` and slate steps
+  stay light in the dark theme.
 - **Every white block on a seeker page is `ui/card.tsx`.** Reuse before
   drawing: before you draw a banner, a toolbar control, a group heading or a
   panel, find the one the app has and use it. Move it to `components/` if it

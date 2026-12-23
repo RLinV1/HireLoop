@@ -93,6 +93,10 @@ Python tooling.
   left to skip it, and statistics on the applications. It never fills or
   submits an application: the extension fills the queue and a real person
   submits. `android/CLAUDE.md`.
+- `desktop/`: the Mac and Windows app (Electron, TypeScript): the same
+  HireLoop tab, swiping and statistics as the Android app, from one
+  codebase built and tested on both systems in CI. It never fills or
+  submits an application. `desktop/CLAUDE.md`.
 - `ios/`: the iOS app (SwiftUI), the Android app's twin: the HireLoop tab
   is the website in an in-app view, plus swiping on matches and statistics.
   Its logic is the `HireLoopCore` Swift package. `ios/CLAUDE.md`.
