@@ -104,6 +104,8 @@ type AccountMenuProps = {
   onOpenChange?: (open: boolean) => void;
   /** Small print under the last row, set apart by a rule (the website's version line). */
   footer?: ReactNode;
+  /** Rows after the links, before Sign Out: the website's Appearance (2026-12-23). */
+  extra?: ReactNode;
 };
 
 export function AccountMenu({
@@ -119,6 +121,7 @@ export function AccountMenu({
   signOutLabel = "Sign Out",
   onOpenChange,
   footer,
+  extra,
 }: AccountMenuProps) {
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
@@ -188,6 +191,8 @@ export function AccountMenu({
             </DropdownMenuItem>
           ),
         )}
+
+        {extra}
 
         {/* A rule between the rows and Sign Out, so the one row that ends
             the session stands apart from the ones that go somewhere. */}
