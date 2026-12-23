@@ -279,8 +279,8 @@ cases the same way, including ones that must be rejected.
   run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" gives no
   date, so such a posting is dated by when it was first seen.
 - **A Workday read covers the two-week window, not the whole board**
-  (`providers.workday`, `docs/workday.md`). A posting older than the window that a
-  read does not return is filtered out, never "gone" (`feed.closings`,
+  (`providers.workday`, `docs/workday.md`). A posting that left the window, or has
+  no date, is filtered out or left open, never "gone" (`feed.closings`,
   `Store.missed_once`, the API's `closures.py`).
 - **A posting closes only after two complete reads of its board in a row
   without it** (`Store.is_listed`, `BoardReads.last_read_at`,
@@ -331,10 +331,10 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - **A 429 holds the whole host** (`fetch._hold`): every request waits for
   `Retry-After`, else `HOLD_FIRST` (1 s), doubling to `HOLD_LONGEST` (a
   minute). The request that got it is retried once. A 5xx holds no one.
-- **Workday's 429s are random**, so only the refused request waits (1, 2, 4 s;
-  the host only for a `Retry-After`), and 25 refusals in a row end its lane for
-  the run (`fetch.given_up`): those boards are deferred, never unread, so none
-  rests for it. A new run must call `fetch.reset_refusals`. A hold that doubled
+- **Workday's 429s are random**, so only the refused request waits (1, 2, 4, 4,
+  4 s; the host only for a `Retry-After`). A board still refused is deferred, and
+  25 refusals in a row end its lane for the run (`fetch.given_up`). A deferred
+  board records no failure, so none rests for it. A new run must call `fetch.reset_refusals`. A hold that doubled
   to a minute read no Workday board at all on 2026-12-21 (`docs/workday.md`).
 - `web.get` and `web.post` refuse a cross-origin redirect.
 - **Speed comes from lanes and quiet boards, never from less pacing.** One lane
@@ -357,7 +357,8 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - **A lane can have a time budget** (`Provider.budget_s`; Workday, Oracle,
   Jibe and Eightfold, 12 minutes). A budget does not cut a board short, so a lane whose boards
   can be huge also needs a size cap (`WORKDAY_MAX`, `JIBE_MAX`, Oracle's),
-  raising `TooLarge` after the first page.
+  raising `TooLarge` after the first page (Workday: only once a read reaches the
+  size cap without leaving the two-week window).
 - **Three deadlines make a run end and save** (`PAGES_UNTIL_S` 20 min,
   `BOARDS_UNTIL_S` 30 min, `READS_UNTIL_S` 40 min). After them no page, board or
   further page is asked for; the rest is left for the next run. A cancelled run

@@ -91,7 +91,7 @@ def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
             retry_after = error.headers.get("Retry-After") if error.headers else None
             if error.code == 429 and waits:
                 if attempt > len(waits):
-                    raise
+                    raise Refused(f"{host} refused {attempt} times") from error
                 if retry_after and retry_after.isdigit():
                     _hold(host, retry_after)
                 else:
@@ -160,13 +160,17 @@ def _hold(host: str, retry_after: str | None) -> None:
 
 
 def _wait_out(host: str, delay: float | None = None) -> None:
-    with _holding:
-        now = time.monotonic()
-        at = max(now, _holds.get(host, (0.0, 0.0))[0])
-        if delay:
-            at = max(at, _slots.get(host, 0.0))
-            _slots[host] = at + delay
-    if at > now:
+    while True:
+        with _holding:
+            now = time.monotonic()
+            at = _holds.get(host, (0.0, 0.0))[0]
+            if at <= now:
+                if not delay:
+                    return
+                at = _slots.get(host, 0.0)
+                if at <= now:
+                    _slots[host] = now + delay
+                    return
         time.sleep(at - now)
 
 

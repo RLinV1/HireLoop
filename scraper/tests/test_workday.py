@@ -342,23 +342,27 @@ class TestWindow:
         jobs = providers.workday(AXOS, "Axos", pace=lambda url: None)
         return [j.external_id.removeprefix("/job/x/") for j in jobs], len(asked)
 
-    def test_a_read_stops_at_the_first_page_wholly_older_than_the_window(self, monkeypatch) -> None:
+    def test_a_read_stops_at_two_pages_in_a_row_older_than_the_window(self, monkeypatch) -> None:
         jobs = self.read(
             monkeypatch,
             [dated(1, NEW), dated(2, NEW)],
             [dated(3, EDGE), dated(4, OLD)],
             [dated(5, OLD), dated(6, OLDEST)],
+            [dated(7, OLD), dated(8, OLDEST)],
+            [dated(9, OLD), dated(10, OLDEST)],
         )
-        assert jobs == (["1", "2", "3", "4", "5", "6"], 3)
+        assert jobs[1] == 4
 
-    def test_the_first_page_never_stops_a_read_since_it_can_be_pinned(self, monkeypatch) -> None:
+    def test_one_old_page_stops_nothing_since_it_can_be_pinned(self, monkeypatch) -> None:
         jobs = self.read(
             monkeypatch,
             [dated(1, OLDEST), dated(2, OLDEST)],
             [dated(3, NEW), dated(4, NEW)],
             [dated(5, OLDEST), dated(6, OLDEST)],
+            [dated(7, NEW), dated(8, NEW)],
+            total=8,
         )
-        assert jobs == (["1", "2", "3", "4", "5", "6"], 3)
+        assert jobs[1] == 4
 
     def test_a_row_with_no_readable_date_never_stops_a_read(self, monkeypatch) -> None:
         jobs = self.read(
@@ -367,18 +371,21 @@ class TestWindow:
             [dated(3, None), dated(4, OLD)],
             [dated(5, "Posted recently"), dated(6, OLD)],
             [dated(7, OLD), dated(8, OLD)],
+            [dated(9, OLD), dated(10, OLD)],
         )
-        assert jobs[1] == 4
+        assert jobs[1] == 5
 
     @pytest.mark.parametrize("patches", [{"WORKDAY_MAX": 6}, {"WORKDAY_CAP": 100}])
     def test_a_board_too_large_or_capped_is_read_through_its_window(
         self, monkeypatch, patches
     ) -> None:
-        jobs = self.read(monkeypatch, [dated(1, NEW)] * 2, [dated(3, OLD)] * 2, **patches)
-        assert jobs == (["1", "3"], 2)
+        jobs = self.read(
+            monkeypatch, [dated(1, NEW)] * 2, [dated(3, OLD)] * 2, [dated(5, OLD)] * 2, **patches
+        )
+        assert jobs == (["1", "3", "5"], 3)
 
     def test_a_window_past_the_cap_is_split_by_facets(self, monkeypatch) -> None:
-        monkeypatch.setattr(providers.systems.workday, "WORKDAY_CAP", 2)
+        monkeypatch.setattr(providers.systems.workday, "WORKDAY_CAP", 3)
         facets = [
             {"facetParameter": "jobFamilyGroup", "values": [
                 {"id": "eng", "count": 1}, {"id": "univ", "count": 2}]},
@@ -387,10 +394,10 @@ class TestWindow:
         asked = board_pages(
             monkeypatch,
             {
-                ((), 0): {"total": 2, "jobPostings": [dated(1, NEW)], "facets": facets},
+                ((), 0): {"total": 3, "jobPostings": [dated(1, NEW)], "facets": facets},
                 ((("jobFamilyGroup", "eng"),), 0): {"total": 1, "jobPostings": [dated(1, NEW)]},
                 ((("jobFamilyGroup", "univ"),), 0): {
-                    "total": 1,
+                    "total": 2,
                     "jobPostings": [dated(2, NEW), dated(3, NEW)],
                 },
             },
@@ -435,15 +442,29 @@ class TestRefusals:
         headers = {"Retry-After": retry_after} if retry_after else {}
         return urllib.error.HTTPError(self.URL, 429, "Too Many Requests", headers, None)
 
-    def test_a_refusal_waits_briefly_and_is_asked_three_more_times(self, clock) -> None:
+    def test_a_refusal_waits_briefly_and_is_asked_five_more_times(self, clock) -> None:
         fetch, asked = self.answers(self.refusal())
         for _ in range(2):
             clock.slept.clear()
             asked.clear()
-            with pytest.raises(urllib.error.HTTPError):
+            with pytest.raises(providers.Refused):
                 providers.fetch._fetched(self.URL, fetch)
-            assert len(asked) == 4
-            assert clock.slept[-3:] == [1.0, 2.0, 4.0]
+            assert len(asked) == 6
+            assert clock.slept[-5:] == [1.0, 2.0, 4.0, 4.0, 4.0]
+
+    def test_a_retry_after_holds_a_request_already_waiting(self, clock) -> None:
+        sleep = clock.sleep
+
+        def held_meanwhile(seconds: float) -> None:
+            if not clock.slept:
+                providers.fetch._holds["myworkdayjobs.com"] = (clock.now + 30, 30.0)
+            sleep(seconds)
+
+        clock.sleep = held_meanwhile
+        providers.fetch._holds["myworkdayjobs.com"] = (clock.now + 5, 5.0)
+        fetch, _ = self.answers(b"{}")
+        providers.fetch._fetched(self.URL, fetch)
+        assert clock.now == 1030.0
 
     def test_a_refusal_with_no_retry_after_holds_no_other_board(self, clock) -> None:
         fetch, _ = self.answers(self.refusal(), b"{}")
@@ -463,11 +484,9 @@ class TestRefusals:
 
     def test_refusals_in_a_row_end_the_asking(self) -> None:
         fetch, asked = self.answers(self.refusal())
-        for _ in range(6):
-            with pytest.raises(urllib.error.HTTPError):
+        for _ in range(8):
+            with pytest.raises(providers.Refused):
                 providers.fetch._fetched(self.URL, fetch)
-        with pytest.raises(providers.Refused):
-            providers.fetch._fetched(self.URL, fetch)
         assert len(asked) == 25
         assert providers.fetch.given_up("myworkdayjobs.com")
 
@@ -486,8 +505,20 @@ class TestRefusals:
         boards = [providers.Board("workday", f"t{i}.wd1/s", "T") for i in range(20)]
         robots = SimpleNamespace(allows=lambda url: True, pace=lambda url: None)
         _, stats, read, _ = run.scrape(boards, robots, {})
-        assert (stats.boards_failed, stats.boards_deferred, read) == (6, 14, [])
-        assert len(stats.unread) == 6
+        assert (stats.boards_failed, stats.boards_deferred, read) == (0, 20, [])
+        assert stats.unread == {}
+
+    def test_a_given_up_lane_reads_no_board_and_no_page(self, monkeypatch) -> None:
+        providers.fetch._refusals["myworkdayjobs.com"] = 25
+        monkeypatch.setattr(run, "_scrape_one", lambda b, robots: pytest.fail("read"))
+        board = providers.Board("workday", "a.wd1/s", "A")
+        robots = SimpleNamespace(
+            allows=lambda url: pytest.fail("asked"), pace=lambda url: pytest.fail("paced")
+        )
+        lane = run._lane([board], robots, {})
+        assert lane[0] == [(run.Outcome.DEFERRED, [])]
+        job = Job("workday", board.token, "A", "/job/1", "Software Engineer Intern", "u")
+        assert run.with_page(job, robots) is job
 
     def test_a_new_run_asks_again(self, monkeypatch) -> None:
         providers.fetch._refusals["myworkdayjobs.com"] = 25
@@ -741,7 +772,7 @@ class TestPostedOn:
             ("Posted 3 Days Ago", "2026-10-07T00:00:00+00:00"),
             ("Posted 29 Days Ago", "2026-09-11T00:00:00+00:00"),
             # Older than 30 days, by how much it does not say.
-            ("Posted 30+ Days Ago", None),
+            ("Posted 30+ Days Ago", "2026-09-10T00:00:00+00:00"),
             # Some tenants put another field where the date goes.
             ("Tempe, AZ", None),
             (None, None),

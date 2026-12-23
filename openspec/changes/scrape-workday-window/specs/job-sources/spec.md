@@ -7,18 +7,19 @@ and a posting older than the window SHALL NOT be closed as gone from its board.
 
 #### Scenario: A long board
 
-- **WHEN** a page after the first holds only postings older than 15 days
+- **WHEN** two pages in a row hold only postings older than 15 days
 - **THEN** the read ends there and counts as complete
 
 #### Scenario: A posting ages out
 
-- **WHEN** a Workday posting older than the window is no longer returned by a read
+- **WHEN** a Workday posting with no date, or older than the window at the board's last read, is no longer returned
 - **THEN** it is left off the Jobs page as any aged-out posting is
 
 ### Requirement: Workday refusals are waited out briefly
 
-The scraper SHALL ask a refused Workday request at most three more times, and SHALL
-stop asking Workday for the run after 25 refusals with no answer between them.
+The scraper SHALL ask a refused Workday request at most five more times, and SHALL
+stop asking Workday for the run after 25 refusals with no answer between them. A board
+it does not read for either reason SHALL record no failure.
 
 #### Scenario: A random refusal
 

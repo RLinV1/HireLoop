@@ -217,6 +217,8 @@ async def _reader(
     queue: asyncio.Queue,
     results: asyncio.Queue,
     robots: Robots,
+    summary: dict,
+    started: dict[str, float],
 ) -> None:
     """Take boards from *queue*, read them over the network, put _Read results
     on *results*.  Runs until it gets None from the queue (sentinel)."""
@@ -237,7 +239,10 @@ async def _reader(
             ))
             continue
 
-        if provider.subdomains and fetch.given_up(provider.subdomains):
+        first = started.setdefault(schedule.ats, time.monotonic())
+        spent = provider.budget_s is not None and time.monotonic() - first > provider.budget_s
+        if spent or (provider.subdomains and fetch.given_up(provider.subdomains)):
+            summary["boards_deferred"] += 1
             continue
 
         board = Board(schedule.ats, schedule.token, schedule.company)
@@ -287,6 +292,7 @@ async def _reader(
             continue
 
         if result.reason == "refused":
+            summary["boards_deferred"] += 1
             continue
 
         if result.status is ReadStatus.MISSING:
@@ -703,6 +709,7 @@ async def run_cycle(
         "boards_unchanged": 0,
         "boards_missing": 0,
         "boards_failed": 0,
+        "boards_deferred": 0,
         "boards_changed": 0,
         "jobs_scraped": 0,
         "descriptions_fetched": 0,
@@ -750,7 +757,8 @@ async def run_cycle(
         input_queue: asyncio.Queue = asyncio.Queue()
         results_queue: asyncio.Queue = asyncio.Queue(maxsize=BATCH_BOARDS * 2)
 
-        for schedule in due:
+        never = datetime.datetime.min.replace(tzinfo=datetime.UTC)
+        for schedule in sorted(due, key=lambda s: s.last_read_at or never):
             input_queue.put_nowait(schedule)
         # Sentinel per reader so each one stops.
         for _ in range(workers):
@@ -759,8 +767,11 @@ async def run_cycle(
         robots = Robots()
         fetch.reset_refusals()
 
+        started: dict[str, float] = {}
         reader_tasks = [
-            asyncio.create_task(_reader(input_queue, results_queue, robots))
+            asyncio.create_task(
+                _reader(input_queue, results_queue, robots, summary, started)
+            )
             for _ in range(workers)
         ]
 
@@ -802,6 +813,8 @@ async def run_cycle(
                 drained += 1
             if drained:
                 logger.warning("Drained %d unread boards as failed", drained)
+            if summary["boards_deferred"]:
+                logger.info("%d boards left for the next cycle", summary["boards_deferred"])
 
             # Signal the writer that all results are in.
             await results_queue.put(_SENTINEL)

@@ -9,28 +9,35 @@ paged the whole board, though the Jobs page shows only two weeks.
 
 ## What Changes
 
-- A Workday board is paged only until a page, after the first, is wholly older than the
-  window. Capped and very large boards are read the same way.
-- A Workday posting older than the window is filtered out, never closed as gone, in the
-  scraper and in the API's closure step.
-- Workday is asked every half second. A refused request waits 1, 2, 4 s (or
-  `Retry-After`) and is asked up to three more times. After 25 refusals in a row the
-  lane ends and its other boards wait for the next run.
+- A Workday board is paged only until two pages in a row are wholly older than the
+  window. Capped and very large boards are read the same way. "Posted 30+ Days Ago"
+  is dated 30 days back.
+- A Workday posting with no date, or older than the window at the board's last read,
+  is never closed as gone, in the scraper or in the API's closure step.
+- Workday is asked every half second. A refused request waits 1, 2, 4, 4, 4 s (or
+  `Retry-After`) and is asked up to five more times; a board still refused is left for
+  later with no failure recorded. After 25 refusals in a row the lane ends.
+- The API's worker keeps each lane's time budget, and never stamps a description it
+  was refused or did not ask for.
+
+## What remains
+
+- A Workday posting removed after it has left the window stays open in the tracker.
+- A run reaches only part of Workday, so a posting appears or closes days late.
+- A list that names oldest postings first would be cut short. None has been seen.
 
 ## Measured
 
-The real reader, live, 2026-12-22, same boards in the same order, stopped at 18
-requests each (the task's cap of 60 live requests left room for no more, so this is
-not the full 12-board, one-minute comparison), at least 1 s apart:
+One lane run of the final reader, live, 2026-12-22, the first 60 never-read Workday
+boards, capped at 300 requests and 3 minutes:
 
-| | Boards read | Requests | Refused | Seconds |
+| Boards read | Deferred | Failed | Gone | Skipped (robots.txt) |
 |---|---|---|---|---|
-| Before | 1 | 18 | 10 | 28.7 |
-| After | 2 | 18 | 9 | 26.6 |
+| 21 | 6 | 28 (27 cut off by the request cap, 1 a 403) | 3 | 2 |
 
-Before, `eversource` (209 postings) failed on its 429s. After, it was read through the
-window: 120 postings. The "after" run held the whole host for each refusal; the code
-now waits for the refused request only, which was not measured live.
+300 requests, 127 answered, 168 refused (56%), 157.5 s, 1,449 postings listed and 20
+kept. No description page was read before the cap. Estimate from this: a 12-minute run
+reaches roughly 100 to 160 of ~1,650 boards.
 
 ## Impact
 

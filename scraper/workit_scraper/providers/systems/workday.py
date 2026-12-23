@@ -51,9 +51,9 @@ def workday(
 
     The list comes 20 postings a request, and `pace` is called before each one but
     the first, which the caller paces like any board's one request. The list names
-    newest postings first, so the read stops at the first page, after the first,
-    whose every row is older than the window (`_past_window`): the first page can
-    carry pinned older rows. A read that reaches the end of the list and does not
+    newest postings first, so the read stops after two pages in a row whose every
+    row is older than the window (`_past_window`): one page can be pinned older
+    rows. A read that reaches the end of the list and does not
     add up to the count Workday gave raises `Incomplete`.
 
     A board reporting exactly WORKDAY_CAP, or past WORKDAY_MAX, is read through
@@ -165,9 +165,9 @@ def _page_slice(
     window: bool = False,
 ) -> bool:
     """Page one (possibly filtered) query to exhaustion, or to `limit` rows,
-    collecting rows. With `window`, stop at the first page after the first that is
-    wholly older than the window, and say so."""
-    offset, expected = 0, None
+    collecting rows. With `window`, stop after two pages in a row wholly older
+    than the window, and say so."""
+    offset, expected, old_pages = 0, None, 0
     while expected is None or offset < (expected if limit is None else min(expected, limit)):
         if offset:
             pace(url)
@@ -186,7 +186,9 @@ def _page_slice(
             rows.setdefault(row.get("externalPath") or json.dumps(row, sort_keys=True), row)
         if not postings:
             break
-        if window and offset and all(_past_window(row.get("postedOn")) for row in postings):
+        old = all(_past_window(row.get("postedOn")) for row in postings)
+        old_pages = old_pages + 1 if old else 0
+        if window and old_pages == 2:
             return True
         offset += WORKDAY_PAGE
     return False
@@ -243,8 +245,9 @@ def _workday_location(text: str | None) -> str | None:
 def _workday_posted(text: str | None, today: date) -> str | None:
     """A date from "Posted Today", "Posted Yesterday" or "Posted 3 Days Ago",
     counted back from today in UTC (so a day either side of the employer's own).
-    "Posted 30+ Days Ago" says only that it is older, so it gives no date."""
-    match = re.fullmatch(r"Posted (?:(Today)|(Yesterday)|(\d+) Days? Ago)", (text or "").strip())
+    "Posted 30+ Days Ago" is dated 30 days back: at least that old, so outside
+    the window."""
+    match = re.fullmatch(r"Posted (?:(Today)|(Yesterday)|(\d+)\+? Days? Ago)", (text or "").strip())
     if not match:
         return None
     days = 0 if match[1] else 1 if match[2] else int(match[3])
@@ -353,7 +356,7 @@ PROVIDER = Provider(
     # finished. 12 minutes keeps a run near 15 of its 30.
     budget_s=12 * 60,
     delay_s=0.5,
-    refusal_waits=(1.0, 2.0, 4.0),
+    refusal_waits=(1.0, 2.0, 4.0, 4.0, 4.0),
     refusal_limit=25,
     # The careers site's settings, as JSON: what its header draws from. Its logo
     # (`/{site}/assets/logo`) is the site's banner, not a square -- NVIDIA's is

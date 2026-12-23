@@ -128,9 +128,9 @@ def _scrape_one(board: Board, robots: Robots) -> tuple[Outcome, list[Job], str |
 
 def newest_first(jobs: list[Job]) -> bool | None:
     """Whether a board's list names its newest postings first, by the dates the list
-    itself gives (Workday's "Posted 3 Days Ago"; none for "30+ Days Ago", the
-    oldest). None when it gives too few dates to tell. An arrival scan, which would
-    read only a list's first pages each run, needs True (docs/coverage.md)."""
+    itself gives (Workday's "Posted 3 Days Ago"; "30+ Days Ago" counts as 30).
+    None when it gives too few dates to tell. An arrival scan, which would read only
+    a list's first pages each run, needs True (docs/coverage.md)."""
     dates = [job.posted_at or "" for job in jobs]
     if len(set(dates)) < 2:
         return None
@@ -339,7 +339,7 @@ def with_page(job: Job, robots: Robots) -> Job:
     Called on postings a board just listed, so one that has left its board is never
     asked for. A page that fails or is disallowed leaves the posting without one.
     """
-    if not needs_page(job):
+    if not needs_page(job) or fetch.given_up(providers.PROVIDERS[job.ats].subdomains):
         return job
     url = providers.job_url(job.ats, job.token, job.external_id)
     if not robots.allows(url):

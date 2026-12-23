@@ -160,11 +160,22 @@ class TestClosings:
         run = self.runs((self.MON, [kept, gone]), (self.TUE, [kept]), (self.WED, [kept]))
         assert self.found(run) == {gone.apply_url: "gone_from_board"}
 
-    def test_an_unlisted_posting_older_than_the_window_is_filtered_out(self) -> None:
-        kept = self.job("1")
-        aged = replace(self.job("2"), posted_at="2026-10-01T00:00:00+00:00")
-        run = self.runs((self.MON, [kept, aged]), (self.TUE, [kept]), (self.WED, [kept]))
-        assert self.found(run) == {aged.apply_url: "filtered_out"}
+    @pytest.mark.parametrize(
+        ("ats", "posted", "why"),
+        [
+            ("workday", "2026-10-01T00:00:00+00:00", "filtered_out"),
+            ("workday", None, "filtered_out"),
+            ("workday", "2026-10-25T00:00:00+00:00", "gone_from_board"),
+            ("greenhouse", "2026-10-01T00:00:00+00:00", "gone_from_board"),
+        ],
+    )
+    def test_only_an_aged_or_undated_workday_posting_is_filtered_unlisted(
+        self, ats: str, posted: str | None, why: str
+    ) -> None:
+        kept = replace(self.job("1"), ats=ats)
+        dropped = replace(self.job("2"), ats=ats, posted_at=posted)
+        run = self.runs((self.MON, [kept, dropped]), (self.TUE, [kept]), (self.WED, [kept]))
+        assert self.found(run) == {dropped.apply_url: why}
 
     def test_one_missed_read_is_no_closing(self) -> None:
         kept, missed = self.job("1"), self.job("2")

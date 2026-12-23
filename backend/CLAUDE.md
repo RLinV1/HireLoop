@@ -400,7 +400,13 @@ catalog of boards is `../scraper/boards.csv`.
   both.
 - **Closure.** A posting stale on every enabled board for two complete reads
   and supported by no other board is closed (`gone_from_board`). A surge
-  guard refuses mass closures (`tests/test_closures.py`).
+  guard refuses mass closures (`tests/test_closures.py`). A Workday board is read
+  only through the two-week window, so a Workday posting with no date, or older
+  than the window at the board's last read, is left open: a later removal of one
+  is never seen, and the Jobs page hides it by date.
+- **A board left for later** (its lane's `budget_s` is spent, or Workday keeps
+  refusing) is counted as `boards_deferred` and writes nothing, and a refused
+  description is not stamped, so neither counts against it.
 - **The catalog sync upserts in batches** (`SYNC_BATCH`): asyncpg takes 32,767
   bind parameters per statement, and a board is 8. One insert of the whole
   catalog failed once the catalog passed 4,095 boards.

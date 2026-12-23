@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 from workit_scraper import providers
 from workit_scraper.polite import Robots
-from workit_scraper.providers import PROVIDERS, Job
+from workit_scraper.providers import PROVIDERS, Job, Refused, fetch
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +144,8 @@ def _describe_one(row, robots: Robots) -> tuple[object, Job | None, str | None]:
     provider = PROVIDERS.get(row.ats)
     if not provider or not provider.job_url:
         return row, None, None
+    if provider.subdomains and fetch.given_up(provider.subdomains):
+        return row, None, "refused"
     try:
         url = providers.job_url(row.ats, row.token, row.external_id)
         if not robots.allows(url):
@@ -163,6 +165,8 @@ def _describe_one(row, robots: Robots) -> tuple[object, Job | None, str | None]:
         )
         described = providers.describe(job)
         return row, described, None
+    except Refused:
+        return row, None, "refused"
     except Exception as exc:
         return row, None, str(exc)[:200]
 
@@ -240,6 +244,8 @@ async def commit_description_batch(
     fetched = 0
     failed = 0
     for row, described, error in batch:
+        if error == "refused":
+            continue
         if described and described.page:
             facts = described.page.facts
             pay = facts.pay if facts else None

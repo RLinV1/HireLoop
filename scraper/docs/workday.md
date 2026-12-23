@@ -31,18 +31,20 @@ others carry on.
 ## The window read
 
 The Jobs page shows two weeks (`shortlist.RECENT_DAYS`) and the list names newest
-postings first (8 of 9 boards, 2026-12-22), so `providers.workday` stops paging at
-the first page, after the first, whose every row is older than `RECENT_DAYS + 1`
-days. "Posted 30+ Days Ago" is older; a row with no readable date is not old, so it
-never stops a read. The first page never stops one: it can carry pinned older rows
-(GlobalFoundries' starts with a page of them, and today's postings follow). A read
-stopped that way is whole for the window: its rows are returned. A list that names
-oldest postings first would be cut short, and no such board has been seen.
+postings first (8 of 9 boards, 2026-12-22), so `providers.workday` stops paging after
+two pages in a row whose every row is older than `RECENT_DAYS + 1` days. One such
+page can be pinned older rows (GlobalFoundries' first page is mostly old, and today's
+postings follow). "Posted 30+ Days Ago" is older, and is dated 30 days back
+(`_workday_posted`); a row with no readable date is not old, so it never stops a
+read. A read stopped that way is whole for the window: its rows are returned. A list
+that names oldest postings first would be cut short; none has been seen.
 
 A posting older than the window is no longer listed by its board's read, so
-`feed.closings` calls it `filtered_out` whether or not it is listed, `missed_once`
-asks no second read for it, and the API's closure step leaves a Workday posting
-older than the window alone (`backend/app/scraper/closures.py`).
+`feed.closings` calls a Workday posting that is old or undated `filtered_out` whether
+or not it is listed, and `missed_once` asks no second read for an old one. The API's
+closure step (`backend/app/scraper/closures.py`) closes no Workday posting that has
+no date or was older than the window at the board's last read. So a posting removed
+after it left the window stays open in a student's tracker.
 
 A read that reaches the end of the list counts only if the distinct postings add up
 to the count Workday gave; otherwise it raises `Incomplete`, which is evidence of
@@ -56,11 +58,18 @@ that cannot be split raises `TooLarge`, and so does one past `WORKDAY_MAX`.
 ## Several runs to go round
 
 A run reads as many boards as fit in `Provider.budget_s` (12 minutes), least
-recently read first (`Store.to_read`), and leaves the rest (`Outcome.DEFERRED`). A
-deferred board is simply not read: its postings stay listed, its `last_read_at`
-does not move, and it is first in line next run. A board started in time is always
-finished. The accepted cost: a new posting on a Workday board can appear hours
-late, and a closed one stays listed as long.
+recently read first (`Store.to_read`), and leaves the rest (`Outcome.DEFERRED`). The
+API's worker keeps the same budget and leaves the rest for its next cycle, so other
+systems' descriptions and closures do not wait for all of Workday. A deferred board
+is simply not read: its postings stay listed and its `last_read_at` does not move.
+A board started in time is finished.
+
+**Measured, 2026-12-22**, one lane run on 60 never-read boards from a home network,
+cut off at 300 requests: 21 read, 3 gone, 2 refused by robots.txt, 1 403, 6 deferred
+after refusals, 27 cut off by the cap; 168 of the 300 requests were refused (56%);
+157 s. **Estimate from that:** a 12-minute run reaches roughly 100 to 160 boards, so
+going round ~1,650 boards takes 10 or more runs. At one run every 6 hours that is
+days, and a posting appears or closes that late.
 
 ## Politeness
 
@@ -79,9 +88,11 @@ retries included.
 `Retry-After`, and the same 7 boards asked again answered differently each time.
 The 2026-12-21 GitHub run read none of 1,650 boards: the hold on all of
 myworkdayjobs.com doubled to a minute, 63 boards failed and 1,583 were never
-reached. So a refused request waits 1, 2, then 4 s (`Provider.refusal_waits`) and
-is asked up to three more times, without holding the other boards; a `Retry-After`
-does hold the host, up to a minute. After 25 refusals with no answer between them
+reached. So a refused request waits 1, 2, 4, 4, then 4 s (`Provider.refusal_waits`)
+and is asked up to five more times, without holding the other boards; a
+`Retry-After` does hold the host, up to a minute, requests already waiting included.
+A board still refused then is deferred: no failure is recorded and it never rests
+for it. After 25 refusals with no answer between them
 (`Provider.refusal_limit`) the site is taken to be blocking us: the lane ends, its
 other boards are deferred, and the next run asks again. Never go round a refusal.
 

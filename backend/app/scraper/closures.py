@@ -38,7 +38,8 @@ WITH stale AS (
       AND NOT (ss.ats = 'workday' AND EXISTS (
           SELECT 1 FROM job_postings p
           WHERE p.apply_url = js.apply_url
-            AND COALESCE(p.posted_at, p.created_at) < now() - make_interval(days => :recent_days)
+            AND (p.posted_at IS NULL
+                 OR p.posted_at < ss.last_read_at - make_interval(days => :recent_days))
       ))
 ),
 supported AS (

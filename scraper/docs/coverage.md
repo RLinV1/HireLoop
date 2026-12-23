@@ -41,7 +41,7 @@ little. Lists that link to an aggregator, never the employer, cannot seed
 ## Ideas, in order
 
 1. **Workday window read: built (2026-12-22).** A Workday board is paged only as far
-   as the two-week window (`workday.md`). Still not built: a self-check for a board
+   as the two-week window (`workday.md`). A run still reaches only part of Workday. Still not built: a self-check for a board
    whose list is not newest first, which would be cut short. `newest_first` in
    `metrics.json` now covers only the rows a window read returns.
 2. **New readers** by the cause table, each after its robots.txt check.
