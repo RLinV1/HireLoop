@@ -25,6 +25,17 @@ import java.util.concurrent.TimeUnit
 /** The API answered with an error. `message` is the API's own `detail` when it gave one. */
 class ApiException(val status: Int, message: String) : IOException(message)
 
+/**
+ * The server couldn't be reached at all (no network, wrong address, server
+ * down, a timeout). The message is a sentence for the user; OkHttp's own
+ * ("Failed to connect to /192.168.1.20:8000") is kept only as the cause.
+ */
+class Unreachable(cause: IOException) : IOException(MESSAGE, cause) {
+    companion object {
+        const val MESSAGE = "Couldn't reach your HireLoop server. Check your connection and try again."
+    }
+}
+
 /** Where the signed-in session lives between launches (the app keeps it encrypted). */
 interface SessionStore {
     fun load(): Session?
@@ -39,6 +50,28 @@ class MemorySessionStore(private var session: Session? = null) : SessionStore {
 }
 
 /**
+ * One sign-in's view of the session store. After [retire] (signed out, or
+ * a new client took over) it reads as signed out and writes nothing, so a
+ * request still in flight from the old client can never pick up the next
+ * sign-in's tokens (and send them to the old client's server) or clear
+ * them.
+ */
+class ClientSessionStore(private val inner: SessionStore) : SessionStore {
+    @Volatile
+    private var retired = false
+
+    fun retire() {
+        retired = true
+    }
+
+    override fun load(): Session? = if (retired) null else inner.load()
+
+    override fun save(session: Session?) {
+        if (!retired) inner.save(session)
+    }
+}
+
+/**
  * The HireLoop API, as the app uses it: the same sign-in the extension uses
  * (/autofill/session), the Auto Apply routes and the applications list.
  * Talks only to the one server the user typed.
@@ -48,6 +81,8 @@ class HireLoopApi(
     private val sessions: SessionStore,
     private val client: OkHttpClient = defaultClient(),
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
+    /** Called once when the server refuses the refresh token, so the app can show sign-in again. */
+    private val onSignedOut: () -> Unit = {},
 ) {
     private val base: HttpUrl = ServerAddress.parse(baseUrl).toHttpUrl()
     private val refreshLock = Mutex()
@@ -88,15 +123,69 @@ class HireLoopApi(
 
     suspend fun me(): Account = decode(send(get("/auth/me")))
 
-    /** The best matches not yet queued, skipped or applied, best first (only jobs auto apply fills). */
     /**
      * The applicant's best matches. The server keeps to the Jobs page's
      * two-week window; [postedWithin] (days, one of [DatePosted.OPTIONS])
-     * narrows it as the Jobs page's Date Posted does.
+     * narrows it as the Jobs page's Date Posted does, and [filters] as its
+     * Workplace, Job Type, Experience and Visa filters do.
      */
-    suspend fun matches(applicantId: String, size: Int = 20, postedWithin: Int? = null): List<JobCard> {
-        val query = listOfNotNull("size" to size.toString(), postedWithin?.let { "posted_within" to it.toString() })
+    suspend fun matches(
+        applicantId: String,
+        size: Int = 20,
+        postedWithin: Int? = null,
+        filters: DeckFilters = DeckFilters(),
+    ): List<JobCard> {
+        val query = listOfNotNull("size" to size.toString(), postedWithin?.let { "posted_within" to it.toString() }) +
+            filters.query()
         return decode(send(get("/applicants/$applicantId/auto-apply/matches", *query.toTypedArray())))
+    }
+
+    /**
+     * The places the Jobs page's Location filter offers (only those with a
+     * job), and its roles and Start Date seasons (from /jobs/facets, also
+     * only those with a job).
+     * Anything the server sends that the API couldn't take back is dropped.
+     */
+    suspend fun locations(): List<LocationOption> =
+        decode<List<LocationOption>>(send(get("/jobs/locations"))).filter { DeckFilters.isPlace(it.code) }
+
+    suspend fun facets(): Facets {
+        val all = decode<Facets>(send(get("/jobs/facets")))
+        return Facets(
+            role = all.role.filter { DeckFilters.isRole(it.value) },
+            startTerm = all.startTerm.filter { DeckFilters.isSeason(it.value) },
+        )
+    }
+
+    /**
+     * The company's logo as the server keeps it: its website's icon, read
+     * by the server (`GET /company-logos/{domain}`), the same one the Jobs
+     * page shows. Sent with no token, as the route is public. Null with no
+     * logo, a domain the server wouldn't take, an answer that isn't an
+     * image, or one over [MAX_LOGO_BYTES]: the card shows the company's
+     * letter then. Only the user's own server is asked, never the
+     * employer's own logo address, which is another site.
+     */
+    suspend fun logo(domain: String?): ByteArray? {
+        val name = domain?.lowercase()?.takeIf { DOMAIN.matches(it) } ?: return null
+        val request = get("/company-logos/$name").header("Accept", "image/*").build()
+        return try {
+            withContext(Dispatchers.IO) {
+                client.newCall(request).execute().use { answer ->
+                    val type = answer.body?.contentType()
+                    if (!answer.isSuccessful || type?.type != "image") return@use null
+                    val length = answer.body?.contentLength() ?: -1
+                    if (length > MAX_LOGO_BYTES) return@use null
+                    val bytes = answer.body?.source()?.let { src ->
+                        src.request(MAX_LOGO_BYTES + 1L)
+                        src.buffer.readByteArray(minOf(src.buffer.size, MAX_LOGO_BYTES + 1L))
+                    } ?: return@use null
+                    bytes.takeIf { it.isNotEmpty() && it.size <= MAX_LOGO_BYTES }
+                }
+            }
+        } catch (_: IOException) {
+            null
+        }
     }
 
     /** Right swipe: puts the job in the auto-apply queue the extension fills. */
@@ -151,7 +240,10 @@ class HireLoopApi(
         val fresh: Session = try {
             decode(send(post("/autofill/session/refresh", body), auth = false))
         } catch (e: ApiException) {
-            if (e.status == 401) sessions.save(null)
+            if (e.status == 401) {
+                sessions.save(null)
+                onSignedOut()
+            }
             throw e
         }
         sessions.save(fresh.copy(email = fresh.email ?: current.email))
@@ -162,8 +254,12 @@ class HireLoopApi(
         val used = if (auth) token() else null
         if (used != null) builder.header("Authorization", "Bearer $used")
         builder.header("Accept", "application/json")
-        val (code, text) = withContext(Dispatchers.IO) {
-            client.newCall(builder.build()).execute().use { it.code to (it.body?.string() ?: "") }
+        val (code, text) = try {
+            withContext(Dispatchers.IO) {
+                client.newCall(builder.build()).execute().use { it.code to (it.body?.string() ?: "") }
+            }
+        } catch (e: IOException) {
+            throw Unreachable(e)
         }
         if (code == 401 && auth && retry && used != null) {
             refresh(used)
@@ -174,12 +270,30 @@ class HireLoopApi(
         return text
     }
 
-    private inline fun <reified T> decode(text: String): T = JSON.decodeFromString(text)
+    /**
+     * The answer as [T]. An answer that isn't the JSON the app expects (a
+     * captive portal's page, a proxy's error, an older or newer server)
+     * becomes an [ApiException], so callers that handle I/O errors handle it
+     * too instead of the app crashing.
+     */
+    private inline fun <reified T> decode(text: String): T = try {
+        JSON.decodeFromString(text)
+    } catch (e: IllegalArgumentException) {
+        // kotlinx.serialization's SerializationException is an IllegalArgumentException.
+        throw ApiException(0, UNREADABLE)
+    }
 
     companion object {
         val JSON = Json { ignoreUnknownKeys = true; explicitNulls = false }
         private val JSON_TYPE = "application/json".toMediaType()
         private val EMPTY = ByteArray(0).toRequestBody(null)
+        const val UNREADABLE = "Your HireLoop server sent an answer this app can't read. Check the address, or update the app."
+
+        /** The server's own cap on a logo (services/company_logos.py MAX_BYTES). */
+        const val MAX_LOGO_BYTES = 512 * 1024
+
+        /** A registered domain, as the server's company_logos.DOMAIN takes it. */
+        private val DOMAIN = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

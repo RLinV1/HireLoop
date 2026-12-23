@@ -1,0 +1,39 @@
+// What the app's background check says, from two looks at the
+// applications list: the counts its tray menu shows, and whether to tell
+// the applicant that jobs need them. A notification goes out only when the
+// number that need them goes up, so a job that keeps needing them isn't
+// announced again on every check.
+
+import { Stages, type Application } from "./models.ts";
+
+export interface Counts {
+  queued: number;
+  needsYou: number;
+}
+
+export function countsOf(applications: Application[]): Counts {
+  let queued = 0;
+  let needsYou = 0;
+  for (const a of applications) {
+    if (a.stage === Stages.QUEUED) queued++;
+    else if (a.stage === Stages.NEEDS_YOU) needsYou++;
+  }
+  return { queued, needsYou };
+}
+
+/** The notification for this check, or null. `before` is null on the first check after sign-in: nothing is announced then. */
+export function alertFor(before: Counts | null, now: Counts): { title: string; body: string } | null {
+  if (!before || now.needsYou <= before.needsYou) return null;
+  const n = now.needsYou;
+  return {
+    title: n === 1 ? "An application needs you" : `${n} applications need you`,
+    body: "Auto Apply stopped at a question only you can answer. Open Auto Apply to finish it.",
+  };
+}
+
+/** The tray menu's summary line. */
+export function summary(c: Counts | null): string {
+  if (!c) return "Checking your queue…";
+  const queue = c.queued === 1 ? "1 job in your queue" : `${c.queued} jobs in your queue`;
+  return c.needsYou ? `${queue} · ${c.needsYou} need you` : queue;
+}

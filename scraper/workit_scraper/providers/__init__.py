@@ -46,6 +46,7 @@ from workit_scraper.providers.model import (
     Job,
     Page,
     Provider,
+    Refused,
     TooLarge,
 )
 from workit_scraper.providers.registry import (
@@ -116,6 +117,7 @@ __all__ = [
     "PROVIDERS",
     "Page",
     "Provider",
+    "Refused",
     "TIMEOUT_S",
     "TooLarge",
     "ashby",

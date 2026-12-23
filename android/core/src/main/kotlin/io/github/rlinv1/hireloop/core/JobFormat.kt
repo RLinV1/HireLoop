@@ -1,7 +1,10 @@
 package io.github.rlinv1.hireloop.core
 
 import java.net.URI
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -16,11 +19,11 @@ object JobFormat {
     private val PERIOD = mapOf("year" to "year", "month" to "month", "week" to "week", "hour" to "hour", "day" to "day")
 
     /** Place and work style, the job type and start, the pay, when it was posted. Empty facts are left out. */
-    fun facts(card: JobCard, today: LocalDate = LocalDate.now()): List<String> = listOfNotNull(
+    fun facts(card: JobCard, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): List<String> = listOfNotNull(
         listOfNotNull(card.place, card.workStyle?.let { WORK_STYLE[it] ?: it }).joinToString(" · ").ifEmpty { null },
         listOfNotNull(card.jobType?.let { JOB_TYPE[it] ?: it }, card.startTerm).joinToString(" · ").ifEmpty { null },
         pay(card),
-        posted(card.postedAt, today),
+        posted(card.postedAt, today, zone),
     )
 
     /** "$120k to $150k a year", "$45 an hour". Null when the posting names no pay. */
@@ -40,21 +43,38 @@ object JobFormat {
         return "$amount ${if (period == "hour") "an" else "a"} $period"
     }
 
-    /** "Posted today", "Posted 3 days ago", else "Posted Dec 2". */
-    fun posted(iso: String?, today: LocalDate): String? {
-        val day = iso?.takeIf { it.length >= 10 }?.let {
-            try {
-                LocalDate.parse(it.substring(0, 10))
-            } catch (_: Exception) {
-                null
-            }
-        } ?: return null
+    /**
+     * "Posted today", "Posted 3 days ago", else "Posted Dec 2". A time with
+     * an offset counts on the phone's own calendar ([zone]): a posting from
+     * 02:00 UTC is "yesterday" for someone in New York that evening. A bare
+     * date is taken as it is.
+     */
+    fun posted(iso: String?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String? {
+        val day = iso?.let { day(it, zone) } ?: return null
         val days = today.toEpochDay() - day.toEpochDay()
         return when {
             days <= 0 -> "Posted today"
             days == 1L -> "Posted yesterday"
             days < 7 -> "Posted $days days ago"
             else -> "Posted ${day.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))}"
+        }
+    }
+
+    private fun day(iso: String, zone: ZoneId): LocalDate? {
+        if ('T' in iso) {
+            try {
+                return OffsetDateTime.parse(iso).atZoneSameInstant(zone).toLocalDate()
+            } catch (_: Exception) {
+            }
+            try {
+                return Instant.parse(iso).atZone(zone).toLocalDate()
+            } catch (_: Exception) {
+            }
+        }
+        return try {
+            if (iso.length >= 10) LocalDate.parse(iso.substring(0, 10)) else null
+        } catch (_: Exception) {
+            null
         }
     }
 

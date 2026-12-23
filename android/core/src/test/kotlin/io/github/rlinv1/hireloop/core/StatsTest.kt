@@ -22,7 +22,7 @@ class StatsTest {
         val stats = Stats.from(
             listOf(
                 app(Stages.QUEUED), app(Stages.QUEUED), app(Stages.NEEDS_YOU), app(Stages.SKIPPED),
-                app(Stages.SAVED),
+                app(Stages.SAVED), app(Stages.IN_PROGRESS),
                 app(Stages.APPLIED, "2026-12-15T09:00:00+00:00"),
                 app(Stages.APPLIED, "2026-12-09T09:00:00.123456+00:00"),
                 app(Stages.INTERVIEWING, "2026-12-01T09:00:00Z"),
@@ -34,6 +34,7 @@ class StatsTest {
         assertEquals(1, stats.needsYou)
         assertEquals(1, stats.skipped)
         assertEquals(1, stats.saved)
+        assertEquals(1, stats.inProgress)
         assertEquals(4, stats.applied)
         assertEquals(1, stats.interviewing)
         assertEquals(1, stats.rejected)

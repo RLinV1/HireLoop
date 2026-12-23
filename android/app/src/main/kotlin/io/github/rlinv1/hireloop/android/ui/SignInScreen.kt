@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -20,8 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +40,8 @@ fun SignInScreen(model: AppViewModel) {
     val state by model.signIn.collectAsStateWithLifecycle()
     var address by rememberSaveable { mutableStateOf(model.savedAddress) }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    // Not rememberSaveable: the password never goes into the saved state Android keeps for the activity.
+    var password by remember { mutableStateOf("") }
 
     Column(
         Modifier
@@ -99,5 +103,39 @@ fun SignInScreen(model: AppViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Signed in, but the server didn't answer at launch (the phone is offline,
+ * or the server is off). The session is kept, so Try again needs no
+ * password; Sign out ends it.
+ */
+@Composable
+fun OfflineScreen(model: AppViewModel, why: String) {
+    val signingOut by model.signingOut.collectAsStateWithLifecycle()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text("Can't reach HireLoop", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(why)
+        Text(
+            "You're still signed in to ${model.savedAddress}. Check that your server is running and your phone can reach it, then try again.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = { model.retry() },
+            enabled = !signingOut,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text("Try again") }
+        OutlinedButton(
+            onClick = { model.signOut() },
+            enabled = !signingOut,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (signingOut) "Signing out…" else "Sign out") }
     }
 }

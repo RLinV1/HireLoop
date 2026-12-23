@@ -66,13 +66,10 @@ little. Lists that link to an aggregator, never the employer, cannot seed
 
 ## Ideas, in order
 
-1. **Workday arrival scan.** Read page one of every board each run, and read whole
-   the boards with the most shown roles. It is safe only if Workday lists name
-   their newest postings first; `newest_first` in `metrics.json` measures that.
-   It needs three rules: a posting first seen after its board's last complete read
-   is listed; complete reads go first to boards with the most roles; and a
-   self-check sends a board back to complete reads if a scan misses a posting.
-   Add a periodic full sweep so closings clear within a day.
+1. **Workday window read: built (2026-12-22).** A Workday board is paged only as far
+   as the two-week window (`workday.md`). A run still reaches only part of Workday. Still not built: a self-check for a board
+   whose list is not newest first, which would be cut short. `newest_first` in
+   `metrics.json` now covers only the rows a window read returns.
 2. **New readers** by the cause table, each after its robots.txt check.
 3. **A hot tier:** read the boards of companies with several new early-career
    postings in the last two weeks more often. Reading everything every few minutes
