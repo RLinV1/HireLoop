@@ -96,7 +96,7 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
                 putBack(card, e.message)
             }
         } catch (e: IOException) {
-            putBack(card, "Couldn't reach your HireLoop server. Check your connection and try again.")
+            putBack(card, UNREACHABLE)
         }
         if (_state.value.cards.size < refillBelow) refill(force = false)
     }
@@ -116,13 +116,20 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
                     queuedCount = it.queuedCount - if (direction == Swipe.RIGHT) 1 else 0,
                 )
             }
-        } catch (e: IOException) {
+        } catch (e: ApiException) {
             // A 409: the extension already started this job, so it stays.
             _state.update { it.copy(undo = null, message = e.message) }
+        } catch (e: IOException) {
+            // The server wasn't reached, so nothing changed: Undo stays, to try again.
+            _state.update { it.copy(message = UNREACHABLE) }
         }
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
+
+    private companion object {
+        const val UNREACHABLE = Unreachable.MESSAGE
+    }
 
     private fun putBack(card: JobCard, why: String?) =
         _state.update { it.copy(cards = listOf(card) + it.cards, message = why) }
