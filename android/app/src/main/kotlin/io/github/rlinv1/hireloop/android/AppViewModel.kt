@@ -20,6 +20,7 @@ import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.deckSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +47,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // Declared before init, which sets it: a property declared after init would be reset to null.
     /** The store of the client in use; retired with it, so an old client's late request can't touch the next session. */
     private var clientStore: ClientSessionStore? = null
+    /** The statistics read in flight, if any. */
+    private var statsJob: Job? = null
 
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -253,7 +256,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val client = api ?: return
         val account = (screen.value as? Screen.SignedIn)?.account ?: return
         _stats.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
+        // The newest read wins: an older one still in flight (a swipe, then a tab press) is
+        // cancelled, so it can't land later and show stale counts.
+        statsJob?.cancel()
+        statsJob = viewModelScope.launch {
             try {
                 val stats = Stats.from(client.applications(account.id))
                 _stats.value = StatsState(stats = stats)
@@ -293,6 +299,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun leave() {
         clientStore?.retire()
         clientStore = null
+        statsJob?.cancel()
+        statsJob = null
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
