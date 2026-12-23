@@ -35,5 +35,16 @@
     "esbuild": "0.28.2",
     "prettier": "3.10.3",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "tar": "^8.1.12",
+    "plist": "^5.0.1",
+    "app-builder-lib": {
+      "semver": "^7.8.6",
+      "minimatch": "^11.0.22"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.22"
+    }
   }
 }
