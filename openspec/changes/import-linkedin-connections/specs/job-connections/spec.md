@@ -9,6 +9,15 @@ address. HireLoop SHALL NOT open or read LinkedIn, log these details or send
 them to a model or another server. Another account SHALL NOT read them, and
 deleting the account SHALL delete them.
 
+The upload SHALL be a drop area that also opens the file picker by click, tap,
+Enter or Space. A wrong type, a .zip, more than one file or a file over 5 MB
+SHALL be refused with a message before anything is uploaded, and a file dropped
+beside the area SHALL NOT be opened by the browser.
+
+#### Scenario: Dropping LinkedIn's .zip
+- **WHEN** the applicant drops the downloaded .zip on the area
+- **THEN** they are told to unzip it and choose Connections.csv, and nothing is uploaded
+
 #### Scenario: A file that is not the export
 - **WHEN** the applicant uploads another file over an earlier import
 - **THEN** it is refused with a message naming Connections.csv and the earlier import stays

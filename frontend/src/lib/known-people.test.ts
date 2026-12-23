@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { connectionsFileError, profileHref } from "./known-people.ts";
+import { connectionsFilesError, profileHref } from "./known-people.ts";
 
 test("only an https www.linkedin.com address becomes a link", () => {
   assert.equal(
@@ -21,9 +21,13 @@ test("only an https www.linkedin.com address becomes a link", () => {
   }
 });
 
-test("a file is checked before it is uploaded", () => {
-  assert.equal(connectionsFileError({ name: "Connections.csv", size: 10 }), null);
-  assert.equal(connectionsFileError({ name: "CONNECTIONS.CSV", size: 5 * 1024 * 1024 }), null);
-  assert.match(connectionsFileError({ name: "export.zip", size: 10 }) ?? "", /Unzip/);
-  assert.match(connectionsFileError({ name: "a.csv", size: 5 * 1024 * 1024 + 1 }) ?? "", /5 MB/);
+test("files are checked before anything is uploaded", () => {
+  const csv = { name: "Connections.csv", size: 10 };
+  const limit = 5 * 1024 * 1024;
+  assert.equal(connectionsFilesError([csv]), null);
+  assert.equal(connectionsFilesError([{ name: "CONNECTIONS.CSV", size: limit }]), null);
+  assert.match(connectionsFilesError([csv, csv]) ?? "", /one file/);
+  assert.match(connectionsFilesError([{ name: "Export.ZIP", size: 10 }]) ?? "", /\.zip.*inside/);
+  assert.match(connectionsFilesError([{ name: "a.pdf", size: 10 }]) ?? "", /\.csv/);
+  assert.match(connectionsFilesError([{ name: "a.csv", size: limit + 1 }]) ?? "", /5 MB/);
 });

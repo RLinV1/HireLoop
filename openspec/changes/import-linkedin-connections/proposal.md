@@ -7,7 +7,7 @@ applicant already knows at a company without reading LinkedIn.
 ## What Changes
 
 - An applicant uploads, replaces and removes their Connections.csv in Settings >
-  Integrations. Email addresses are not read or stored.
+  Integrations, by dropping or choosing it. Email addresses are not read or stored.
 - Wherever Possible Connections shows, "People You Know at {company}" is listed
   first (at most 10, with a count of the rest).
 - New routes `GET`, `PUT`, `DELETE /connections/mine`; `GET /jobs/{id}/connections`

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { TrashIcon, UploadIcon } from "@/components/icons";
+import { TrashIcon } from "@/components/icons";
+import { ResumeUpload } from "@/components/resume-upload";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { formatDate } from "@/lib/format-date";
-import { connectionsFileError, type MyConnections } from "@/lib/known-people";
+import { connectionsFilesError, type MyConnections } from "@/lib/known-people";
 import { getMyConnections, removeMyConnections, uploadMyConnections } from "@/lib/linkedin-actions";
 
 export function LinkedInConnections() {
@@ -20,9 +21,8 @@ export function LinkedInConnections() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
-  const picker = useRef<HTMLInputElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const upload = useRef<HTMLButtonElement>(null);
+  const area = useRef<HTMLDivElement>(null);
 
   const read = useCallback(
     () =>
@@ -40,15 +40,27 @@ export function LinkedInConnections() {
   useEffect(() => {
     if (asking) keep.current?.focus();
   }, [asking]);
+  useEffect(() => {
+    function guard(event: DragEvent) {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "none";
+    }
+    window.addEventListener("dragover", guard);
+    window.addEventListener("drop", guard);
+    return () => {
+      window.removeEventListener("dragover", guard);
+      window.removeEventListener("drop", guard);
+    };
+  }, []);
 
-  async function choose(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  function refuse(files: File[]) {
     setDone("");
-    const refused = connectionsFileError(file);
-    setError(refused);
-    if (refused) return;
+    setError(null);
+    return connectionsFilesError(files);
+  }
+
+  async function send(file: File) {
     setBusy("uploading");
     const body = new FormData();
     body.append("file", file);
@@ -61,6 +73,7 @@ export function LinkedInConnections() {
     setMine(result.mine);
     setAsking(false);
     setDone(`Imported ${result.mine.count.toLocaleString("en-US")} connections.`);
+    requestAnimationFrame(() => area.current?.querySelector("button")?.focus());
   }
 
   async function remove() {
@@ -75,7 +88,7 @@ export function LinkedInConnections() {
     setAsking(false);
     setMine({ count: 0, imported_at: null, people: [], total: 0 });
     setDone("Your imported connections are removed.");
-    requestAnimationFrame(() => upload.current?.focus());
+    requestAnimationFrame(() => area.current?.querySelector("button")?.focus());
   }
 
   return (
@@ -91,8 +104,8 @@ export function LinkedInConnections() {
       </div>
       <ol className="text-body text-ink flex list-decimal flex-col gap-1 pl-5">
         <li>On LinkedIn, open Settings, Data Privacy, then Get a Copy of Your Data.</li>
-        <li>Pick Connections and request the file. LinkedIn emails you a link.</li>
-        <li>Unzip the download and upload Connections.csv here.</li>
+        <li>Pick Connections and request the file. LinkedIn emails you a link to a .zip.</li>
+        <li>Unzip it. Connections.csv is inside: add that file here.</li>
       </ol>
       <p className="text-note text-ink-meta">
         HireLoop saves each person&apos;s name, profile link, company, position and the date you
@@ -121,50 +134,57 @@ export function LinkedInConnections() {
         <>
           <p className="text-body text-ink">
             {mine.count > 0 && mine.imported_at
-              ? `${mine.count.toLocaleString("en-US")} connections, imported ${formatDate(mine.imported_at)}.`
+              ? `${mine.count.toLocaleString("en-US")} connections, imported ${formatDate(mine.imported_at)}. A new file replaces this import.`
               : "No connections imported yet."}
           </p>
-          {asking ? (
-            <div className="flex flex-col gap-2">
-              <p className="text-body text-ink">Remove all your imported connections?</p>
-              <ConfirmButtons
-                act="Remove All"
-                size="sm"
-                keepRef={keep}
-                busy={busy === "removing"}
-                onKeep={() => setAsking(false)}
-                onAct={() => void remove()}
-                className="justify-start"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
+          <div ref={area}>
+            <ResumeUpload
+              zone={{
+                accept: ".csv,text/csv",
+                prompt:
+                  mine.count > 0
+                    ? "Drag and drop a new Connections.csv here to replace your import, or "
+                    : "Drag and drop Connections.csv here or ",
+                over: "Drop it here",
+                busy: busy === "removing" ? "Removing…" : "Uploading your connections…",
+                formats: "Connections.csv, from inside LinkedIn's .zip",
+                refuse,
+              }}
+              file={null}
+              onFileChange={(file) => void send(file)}
+              onRemove={() => {}}
+              busy={busy != null}
+            />
+          </div>
+          {mine.count > 0 &&
+            (asking ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-body text-ink">Remove all your imported connections?</p>
+                <ConfirmButtons
+                  act="Remove All"
+                  size="sm"
+                  keepRef={keep}
+                  busy={busy === "removing"}
+                  onKeep={() => setAsking(false)}
+                  onAct={() => void remove()}
+                  className="justify-start"
+                />
+              </div>
+            ) : (
               <Button
-                ref={upload}
-                variant="secondary"
+                variant="ghost"
                 size="sm"
                 disabled={busy != null}
-                onClick={() => picker.current?.click()}
+                onClick={() => {
+                  setDone("");
+                  setAsking(true);
+                }}
+                className="self-start"
               >
-                <UploadIcon className="size-4" />
-                {busy === "uploading" ? "Uploading…" : mine.count > 0 ? "Replace" : "Upload File"}
+                <TrashIcon className="size-4" />
+                Remove All
               </Button>
-              {mine.count > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy != null}
-                  onClick={() => {
-                    setDone("");
-                    setAsking(true);
-                  }}
-                >
-                  <TrashIcon className="size-4" />
-                  Remove All
-                </Button>
-              )}
-            </div>
-          )}
+            ))}
         </>
       )}
       <p role="status" className="text-note text-ink-meta empty:hidden">
@@ -175,7 +195,6 @@ export function LinkedInConnections() {
           {error}
         </p>
       )}
-      <input ref={picker} type="file" accept=".csv,text/csv" onChange={choose} hidden />
     </Card>
   );
 }

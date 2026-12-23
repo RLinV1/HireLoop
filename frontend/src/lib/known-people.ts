@@ -29,9 +29,12 @@ export function profileHref(url: string | null): string | null {
   }
 }
 
-export function connectionsFileError(file: { name: string; size: number }): string | null {
-  if (!file.name.toLowerCase().endsWith(".csv")) {
-    return "Unzip LinkedIn's download and choose Connections.csv.";
+export function connectionsFilesError(files: { name: string; size: number }[]): string | null {
+  if (files.length !== 1) return "Drop one file at a time.";
+  const name = files[0].name.toLowerCase();
+  if (name.endsWith(".zip")) {
+    return "That is LinkedIn's .zip. Unzip it and choose the Connections.csv inside.";
   }
-  return file.size > MAX_BYTES ? "The file must be 5 MB or less." : null;
+  if (!name.endsWith(".csv")) return "Only Connections.csv, a .csv file, is accepted.";
+  return files[0].size > MAX_BYTES ? "The file must be 5 MB or less." : null;
 }

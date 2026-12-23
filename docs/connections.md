@@ -92,7 +92,10 @@ bills its own searches.
 
 The applicant may upload `Connections.csv`, the file LinkedIn gives each member
 (Settings, Data Privacy, Get a Copy of Your Data, Connections), in Settings >
-Integrations. It is the one list of people HireLoop stores.
+Integrations. It is the one list of people HireLoop stores. The upload is a drop
+area (`ResumeUpload` with its `zone` option); `connectionsFilesError` in
+`frontend/src/lib/known-people.ts` refuses a wrong type, a .zip, several files or
+over 5 MB before anything is sent.
 
 | Route | Use |
 | --- | --- |
