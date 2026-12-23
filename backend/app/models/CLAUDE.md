@@ -471,7 +471,8 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
 - **One row per (schedule, `apply_url`).** `external_id` is the posting's id on
   its hiring system, written by `update_sources`.
 - **`description_version`** is the `PAGE_VERSION` at the last successful
-  description fetch. NULL means "needs fetch"; only a success stamps it.
+  description fetch. NULL means "needs fetch"; only a success stamps it, also
+  when the page has no description, so that page is not read again.
 - **`description_attempts`** counts failed fetches (NOT NULL, default 0); the
   worker stops at `MAX_DESCRIPTION_ATTEMPTS`. A success resets it.
 - **`description_fetched_at`** is when the description was last fetched.

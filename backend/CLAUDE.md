@@ -395,8 +395,13 @@ catalog of boards is `../scraper/boards.csv`.
   description is enrichment; it never filters a posting out. The page's
   posting date fills a missing one (it can then age a posting out of the window), and
   its places fill an empty location. A page read once is not read again, so
-  `import_feed` keeps a stored date and location when a listing states none:
-  most page-reading systems' lists state neither, and writing NULL lost them.
+  **a listing that states nothing never clears what is stored** (`_upsert` in
+  `import_jobs.py`): most page-reading systems' lists carry no description,
+  facts, date or place, and writing NULL lost them at each change of a board's
+  list. A listing with no description still updates a fact it does state (a
+  list's work style, a feed's level from the title); one with a description
+  replaces every fact, so a removed one is cleared. A new page column joins
+  `_PAGE_COLUMNS` there.
 - **Reader and writer split.** A few async readers pull boards from a queue
   (no database), and one writer batches results into transactions. A cycle
   lease (`scraper_cycle_leases`) keeps two cycles from running at once; a

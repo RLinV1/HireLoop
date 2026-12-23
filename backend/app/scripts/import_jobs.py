@@ -140,6 +140,11 @@ _FEED_COLUMNS = (
 # over them undid it every round, and cleared the job's embedding too.
 _LOGO_COLUMNS = ("company_logo_url", "company_domain")
 _KEPT_COLUMNS = (*_LOGO_COLUMNS, "posted_at", "location_raw")
+_PAGE_COLUMNS = (
+    "experience_level", "work_style", "job_type", "min_years_experience",
+    "start_term", "sponsorship",
+)
+_PAY_COLUMNS = ("salary", "salary_min", "salary_max", "salary_currency", "salary_period")
 # asyncpg allows 32,767 parameters a statement; a row here binds 22.
 _CHUNK = 1000
 # Keyword extractions a run makes by default, among its own new and changed
@@ -333,28 +338,30 @@ def _text_array(values: list[str]):
 async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> None:
     for start in range(0, len(rows), _CHUNK):
         stmt = insert(_jobs).values(rows[start:start + _CHUNK])
-        label = case(
-            (stmt.excluded.location_raw.is_(None), _jobs.c.location_label),
-            else_=stmt.excluded.location_label,
+        new = stmt.excluded
+        unread = new.description.is_(None)
+        unpaid = and_(unread, new.salary.is_(None), new.salary_min.is_(None), new.salary_max.is_(None))
+        merged = {col: new[col] for col in _FEED_COLUMNS}
+        for col in (*_KEPT_COLUMNS, "description"):
+            merged[col] = func.coalesce(new[col], _jobs.c[col])
+        for col in _PAGE_COLUMNS:
+            merged[col] = case((unread, func.coalesce(new[col], _jobs.c[col])), else_=new[col])
+        for col in _PAY_COLUMNS:
+            merged[col] = case((unpaid, _jobs.c[col]), else_=new[col])
+        merged["location_label"] = case(
+            (new.location_raw.is_(None), _jobs.c.location_label), else_=new.location_label
         )
         changed = or_(
             _jobs.c.status != dto.job_post_status.published,
             # A job a student added from its form (KAN-515) that the feed now lists.
             _jobs.c.added_by_student.is_(True),
-            *(_jobs.c[col].is_distinct_from(stmt.excluded[col]) for col in _FEED_COLUMNS),
-            *(
-                and_(stmt.excluded[col].is_not(None), _jobs.c[col].is_distinct_from(stmt.excluded[col]))
-                for col in _KEPT_COLUMNS
-            ),
-            _jobs.c.location_label.is_distinct_from(label),
+            *(_jobs.c[col].is_distinct_from(value) for col, value in merged.items()),
         )
-        description_changed = _jobs.c.description.is_distinct_from(stmt.excluded.description)
+        description_changed = _jobs.c.description.is_distinct_from(merged["description"])
         stmt = stmt.on_conflict_do_update(
             index_elements=[_jobs.c.apply_url],
             set_={
-                **{col: stmt.excluded[col] for col in _FEED_COLUMNS},
-                **{col: func.coalesce(stmt.excluded[col], _jobs.c[col]) for col in _KEPT_COLUMNS},
-                "location_label": label,
+                **merged,
                 "status": dto.job_post_status.published,
                 # A job a student added (KAN-515) is the feed's now, on the Jobs page.
                 "added_by_student": False,

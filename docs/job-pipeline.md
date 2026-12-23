@@ -190,7 +190,7 @@ changes.
 |---|---|
 | 1. Check | Every row is validated against `schemas/jobs.py` |
 | 2. Read places | Each location text becomes place codes (section 5.2) |
-| 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A row that states no date or location keeps the stored one. A job a user added by link whose job is in the feed under another form of its link is taken over first |
+| 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A row that states no date or location keeps the stored one, and a row with no description keeps the stored description and every fact it does not state. A job a user added by link whose job is in the feed under another form of its link is taken over first |
 | 4. Places | Each posting's `job_locations` rows are brought in line |
 | 5. Role tags | Each title is matched against `job_roles`; `job_role_tags` rows are brought in line. The report lists titles that matched no role |
 | 6. Close | Postings no longer in the feed are closed, with the reason from `closings.json` (`board_gone`, `gone_from_board`, `filtered_out`, `replaced`), else `unknown`. `filtered_out` also covers a posting that aged out of the two-week window |
