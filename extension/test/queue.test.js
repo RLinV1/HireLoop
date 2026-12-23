@@ -744,7 +744,7 @@ test("an Apply button is not pressed: the tab says to press it, in the badge and
   assert.equal(await w.report(hint({ press: true })), "needs_you");
   assert.deepEqual(w.navigations, []);
   assert.equal(await w.reason(), "press_apply");
-  assert.match(w.badges.at(-1).title, /Press Apply on this page\. HireLoop fills a form that opens here/);
+  assert.match(w.badges.at(-1).title, /HireLoop fills a form that opens here/);
   assert.equal(await w.report(hint(), 0, { total: 5, needs: 0, questions: 0 }), "ready");
   assert.equal(await w.reason(), undefined);
 });
@@ -921,4 +921,26 @@ test("a fill the applicant asks for on a Press Fill page takes the reason away, 
   assert.equal(await w.reason(), undefined);
   assert.equal(w.puts().length, puts);
   assert.match(w.badges.at(-1).title, /Needs you/);
+});
+
+test("a link to another host name is followed only when it is a known hiring system", async () => {
+  for (const [from, link] of [
+    ["https://acme.jobs.personio.de/job/1", "https://evil.jobs.personio.de/job/9/apply"],
+    ["https://acme.teamtailor.com/jobs/1", "https://evil.teamtailor.com/jobs/9/applications/new"],
+    ["https://careers.acme.com/jobs/1", "https://jobs.acme.com/jobs/1/apply"],
+  ]) {
+    const w = await onPosting();
+    const all = await w.deps.store.get("queueTabs");
+    const site = new URL(from).hostname.split(".").slice(-2).join(".");
+    Object.assign(all[w.tab], { url: from, sites: [site], postings: { [site]: null } });
+    await w.report(hint({ link, press: true }), 0, NONE, from);
+    assert.deepEqual(w.navigations, [], from);
+    assert.equal(await w.reason(), "press_apply", from);
+  }
+});
+
+test("the Press Apply reason says that pressing may send the application", async () => {
+  const w = await onPosting();
+  await w.report(hint({ press: true }));
+  assert.match(w.badges.at(-1).title, /Press Apply on this page when you are ready to apply\. On some sites that sends it at once\. /);
 });

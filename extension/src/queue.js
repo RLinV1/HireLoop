@@ -29,7 +29,7 @@
   /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
   const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
   const REASONS = {
-    press_apply: "Press Apply on this page. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
+    press_apply: "Press Apply on this page when you are ready to apply. On some sites that sends it at once. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
     bot_check: "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
     press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
     site_down: "This site isn't answering. Try again later.",
@@ -421,8 +421,9 @@
     function keepsCompany(from, to) {
       const here = new URL(from);
       if (companyUnknown(here)) return false;
-      if (!SHARED_HOSTS.test(here.hostname) && !(deps.hiringHost && deps.hiringHost(here.hostname))) return true;
-      return to.hostname === here.hostname && companyOf(to) === companyOf(here);
+      if (to.hostname === here.hostname) return companyOf(to) === companyOf(here);
+      const system = (host) => Boolean(deps.hiringHost && deps.hiringHost(host));
+      return system(to.hostname) && !system(here.hostname) && !SHARED_HOSTS.test(here.hostname);
     }
 
     async function follow(tabId, link, from) {

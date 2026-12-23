@@ -16,7 +16,7 @@ When a queue tab first lands on a page with no application form, and every Apply
 
 ### Requirement: A followed link stays with the posting's company
 
-The address SHALL be followed only on the page's own site (and not another posting) or a known hiring system the extension may open, and on a shared hiring host only on the same host name and company. No link SHALL be followed from Jobvite `/careers/`, Dayforce `CandidatePortal`, SuccessFactors, `myworkdaysite.com` or Paylocity.
+The address SHALL be followed only on the page's own host name and company (and not another posting), or from a company's own site to a known hiring system the extension may open. No link SHALL be followed from Jobvite `/careers/`, Dayforce `CandidatePortal`, SuccessFactors, `myworkdaysite.com` or Paylocity.
 
 #### Scenario: A link somewhere else
 
@@ -25,7 +25,7 @@ The address SHALL be followed only on the page's own site (and not another posti
 
 ### Requirement: Nothing is followed past a control that may send
 
-Nothing SHALL be followed when an Apply control may send: a button of a form with text boxes or beside typed boxes with no form, or a one-click or easy apply. "I'm interested" and links with `data-method` SHALL not be followed. A form the extension filled SHALL never be left.
+Nothing SHALL be followed when an Apply control may send: a button of a form with text boxes or beside typed boxes with no form, or a one-click or easy apply, or any other control starting with "Apply" that leads elsewhere ("Apply with/via/using" and "Apply filters" aside). "I'm interested" and links with `data-method` or to a document or archive SHALL not be followed. A form the extension filled SHALL never be left.
 
 #### Scenario: A one-page form
 
@@ -49,7 +49,7 @@ A queue tab that cannot reach a form SHALL give its reason in the toolbar badge 
 #### Scenario: An Apply button
 
 - **WHEN** a queued job's page has an Apply button and no form
-- **THEN** the tab says "Press Apply on this page. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel."
+- **THEN** the tab says "Press Apply on this page when you are ready to apply. On some sites that sends it at once. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel."
 
 ### Requirement: A form that appears later is filled
 

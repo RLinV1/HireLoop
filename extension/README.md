@@ -303,17 +303,20 @@ application form (no name, resume or password box) and every Apply control
 on it is a plain Apply link (`Apply`, `Apply now`, `Apply for this job`) to
 one address, the tab opens that address, once
 (`src/content/apply-link.js`). It must be on the page's own site (and not
-another posting) or a hiring system; on a shared hiring host it must also
-keep the same host name and, where the path names the company, the same
-company. The address is read before anything is filled and opened as the
+another posting) or a hiring system. To another host name it goes only from
+a company's own site to a known hiring system; on the same host it keeps,
+where the path names the company, the same company. The address is read before anything is filled and opened as the
 page wrote it. Nothing is clicked. The site's nav, header and footer don't
 count (a header or footer inside the job's own `main`, `article` or
 `section` does), and a form the fill worked on is never left. A button that
 belongs to a form with text boxes, or sits beside typed boxes with no form,
-may be the Submit: nothing is followed and you are not told to press it. The
+may be the Submit (with no form, boxes past the button's own `section`,
+`dialog` or `main` don't count): nothing is followed and you are not told to press it. The
 same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
 can send an application at once. **I'm interested** is yours to press. No
-link with `data-method` is followed, and nothing is on a host that can't
+link with `data-method` or to a document or archive is followed. Nothing is
+followed while another control that starts with "Apply" leads elsewhere
+("Apply with/via/using …" and "Apply filters" aside), and nothing is on a host that can't
 tell one company from another (Jobvite `/careers/`, Dayforce
 `CandidatePortal`, SuccessFactors, `myworkdaysite.com`, Paylocity).
 Otherwise the tab waits and says why, on its badge, in the side panel and on the Auto Apply
@@ -333,9 +336,8 @@ page:
   restarts, unless you pick it. If you take that tab somewhere else, it is
   not filled there unless it is the posting's site or a hiring system.
 
-A box you typed in, or a list, radio button or checkbox you chose while a
-fill was running, is left as you set it. Custom dropdowns are not checked
-this way.
+A box you typed in, or a list, radio button, checkbox or Yes/No button you
+chose while a fill was running, is left as you set it.
 
 Filling a tab yourself (**Fill**) never moves it to another page.
 

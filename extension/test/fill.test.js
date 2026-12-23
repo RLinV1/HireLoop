@@ -734,3 +734,37 @@ test("a search box that drops free text gets the closest suggestion, marked to c
   assert.equal(box.value, "SUNY at Stony Brook");
   assert.equal(result.status, "review");
 });
+
+test("a custom list or Yes/No pick made while a fill runs is kept", async () => {
+  const body = `<label>Resume<input type="file" id="r"></label>
+    <label id="sl">State</label><button id="s" type="button" aria-haspopup="listbox" aria-controls="u" aria-labelledby="sl">Select One</button>
+    <ul id="u" role="listbox"><li role="option">New York</li><li role="option">Texas</li></ul>
+    <p>Are you legally authorized to work in the United States?</p><div id="g"><button type="button" id="yes">Yes</button><button type="button" id="no">No</button></div>`;
+  const wire = (doc) => {
+    for (const o of doc.querySelectorAll("li")) o.onclick = () => { doc.getElementById("s").textContent = o.textContent; };
+    for (const b of doc.querySelectorAll("#g button")) b.onclick = () => b.setAttribute("aria-pressed", "true");
+  };
+  const untouched = await whileFilling(body, wire);
+  assert.equal(untouched.doc.getElementById("s").textContent, "New York");
+  assert.equal(untouched.doc.getElementById("yes").getAttribute("aria-pressed"), "true");
+  const { doc, status } = await whileFilling(body, (d) => {
+    wire(d);
+    d.getElementById("s").textContent = "Texas";
+    d.getElementById("no").setAttribute("aria-pressed", "true");
+  });
+  assert.equal(doc.getElementById("s").textContent, "Texas");
+  assert.equal(doc.getElementById("yes").getAttribute("aria-pressed"), null);
+  assert.equal(status.s, "kept");
+});
+
+test("states the page refills during a fill are not the person's choice", async () => {
+  const { doc } = await whileFilling(
+    `<label>Resume<input type="file" id="r"></label><label>State<select id="s"><option value="">Select</option><option>Ontario</option></select></label>`,
+    (d) => {
+      d.getElementById("s").innerHTML = "<option>Alabama</option><option>New York</option>";
+      d.getElementById("s").selectedIndex = 1;
+      d.getElementById("s").selectedIndex = 0;
+    },
+  );
+  assert.equal(doc.getElementById("s").value, "New York");
+});

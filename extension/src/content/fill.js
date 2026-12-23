@@ -11,6 +11,7 @@
     matcher: req ? require("./matcher.js") : root.__jfh.matcher,
     options: req ? require("./options.js") : root.__jfh.options,
     profile: req ? require("./profile.js") : root.__jfh.profile,
+    scan: req ? require("./scan.js") : root.__jfh.scan,
   };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -18,7 +19,7 @@
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text, matcher, options, profile } = deps;
+  const { text, matcher, options, profile, scan } = deps;
 
   const STYLE_ID = "jfh-style";
   const TEXT_KINDS = new Set(["text", "email", "tel", "url", "number", "date", "month", "textarea", "editable"]);
@@ -344,6 +345,10 @@
       const index = options[near ? "closest" : "choose"](key, value, found.map((o) => ({ label: optionText(o) })), facts);
       if (index < 0) return null;
       const label = optionText(found[index]);
+      if (!typed && scan.filledNow(d)) {
+        close();
+        return { status: "kept" };
+      }
       if (!pointerClick(found[index])) return null;
       await (ctx.wait || wait)(100);
       return near ? { status: "review", value: label, reason: nearReason(key, value) } : { status: "filled", value: label };
@@ -473,7 +478,11 @@
   }
 
   function pickedSince(d, ctx) {
-    if (d.kind === "select") return Boolean(ctx.was && d.el.value && d.el.selectedIndex !== ctx.was.get(d.el));
+    if (d.kind === "buttons" || LIST_KINDS.has(d.kind)) return scan.filledNow(d);
+    if (d.kind === "select") {
+      const was = ctx.was && ctx.was.get(d.el);
+      return Boolean(was && d.el.value && d.el.contains(was) && d.el.selectedOptions[0] !== was);
+    }
     if (d.kind === "checkbox") return d.el.checked;
     return (d.kind === "radio" || d.kind === "checkboxes") && d.options.some((o) => o.el.checked);
   }
@@ -568,6 +577,7 @@
     }
 
     if (PICK_KINDS.has(d.kind)) {
+      if (d.kind === "select") d.options = Array.from(d.el.options).map((o) => ({ label: text.cleanLabel(o.textContent || ""), value: o.value, el: o }));
       const exact = options.choose(key, value, d.options, facts);
       const index = exact >= 0 ? exact : options.closest(key, value, d.options, facts);
       if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -631,7 +641,7 @@
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
-    ctx = { ...ctx, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedIndex])) };
+    ctx = { ...ctx, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
     for (const [i, d] of fields.entries()) {
       const m = matches[i];
       if (m.key === "never") {

@@ -2,7 +2,7 @@ const REASONS = {
   press_apply: {
     label: "Press Apply",
     title:
-      "Press Apply on this page. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
+      "Press Apply on this page when you are ready to apply. On some sites that sends it at once. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
   },
   bot_check: {
     label: "Check You're a Person",

@@ -227,3 +227,37 @@ test("a one-click or easy apply is never asked for, and nothing is followed past
 test("a link that sends by another method is not followed", () => {
   assert.equal(look(`<a href="/jobs/1/apply" data-method="post">Apply</a>`).link, null);
 });
+
+test("nothing is followed while another Apply control on the page leads elsewhere", () => {
+  const similar = `<div>Similar: <a href="/jobs/2">Apply</a></div>`;
+  for (const body of [
+    `<main><button>Apply for Software Intern</button></main>`,
+    `<main><a href="/jobs/1/apply">Apply here</a></main>`,
+    `<form><label>Vorname<input></label><label>Land<select><option>DE</option></select></label><button>Apply now</button></form>`,
+    `<a href="mailto:jobs@acme.com">Apply by email</a>`,
+  ]) {
+    assert.equal(look(body + similar).link, null, body);
+  }
+  for (const body of [
+    `<a href="/in">Apply with LinkedIn</a>`,
+    `<button>Apply via Indeed</button>`,
+    `<a href="/x">Apply using your profile</a>`,
+    `<button>Apply filters</button>`,
+    `<nav><a href="/students">Apply to our program</a></nav>`,
+    `<a href="/jobs/1/apply">Apply here</a>`,
+  ]) {
+    assert.equal(look(`${body}<a href="/jobs/1/apply">Apply</a>`).link, "https://acme.bamboohr.com/jobs/1/apply", body);
+  }
+  assert.equal(look(`<form><label>Vorname<input></label><select></select><button>Apply now</button></form>${similar}`).press, false);
+});
+
+test("a link to a document or an archive is not followed", () => {
+  for (const file of ["form.rtf", "form.odt", "pack.ZIP"]) assert.equal(look(`<a href="/${file}">Apply</a>`).link, null, file);
+});
+
+test("a box in another section doesn't hide the Apply button", () => {
+  for (const wrap of ["section", "main", "dialog open"]) {
+    const end = wrap.split(" ")[0];
+    assert.equal(look(`<div id="root"><${wrap}><div><button>Apply now</button></div></${end}><div><label>Newsletter<input type="email"></label></div></div>`).press, true, wrap);
+  }
+});
