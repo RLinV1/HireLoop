@@ -1,0 +1,220 @@
+import Foundation
+
+/// Tokens from POST /autofill/session, as the extension keeps them. `expiresAt` is Unix seconds.
+public struct Session: Codable, Equatable, Sendable {
+    public var accessToken: String
+    public var refreshToken: String
+    public var expiresAt: Int64
+    public var email: String?
+
+    public init(accessToken: String, refreshToken: String, expiresAt: Int64 = 0, email: String? = nil) {
+        self.accessToken = accessToken
+        self.refreshToken = refreshToken
+        self.expiresAt = expiresAt
+        self.email = email
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case accessToken = "access_token", refreshToken = "refresh_token", expiresAt = "expires_at", email
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        accessToken = try c.decode(String.self, forKey: .accessToken)
+        refreshToken = try c.decode(String.self, forKey: .refreshToken)
+        expiresAt = try c.decodeIfPresent(Int64.self, forKey: .expiresAt) ?? 0
+        email = try c.decodeIfPresent(String.self, forKey: .email)
+    }
+}
+
+/// GET /auth/me. An applicant's id is also their applicant id in every /applicants/{id} route.
+public struct Account: Decodable, Equatable, Sendable {
+    public var id: String
+    public var email: String
+    public var fullName: String
+    public var accountType: String
+
+    public init(id: String, email: String, fullName: String = "", accountType: String = "") {
+        self.id = id
+        self.email = email
+        self.fullName = fullName
+        self.accountType = accountType
+    }
+
+    enum CodingKeys: String, CodingKey { case id, email, fullName = "full_name", accountType = "account_type" }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        email = try c.decodeIfPresent(String.self, forKey: .email) ?? ""
+        fullName = try c.decodeIfPresent(String.self, forKey: .fullName) ?? ""
+        accountType = try c.decodeIfPresent(String.self, forKey: .accountType) ?? ""
+    }
+}
+
+/// GET /autofill/config: the public check that an address is a HireLoop API.
+public struct ServerConfig: Decodable, Equatable, Sendable {
+    public var service: String
+    public var version: Int
+    public var webUrl: String
+
+    enum CodingKeys: String, CodingKey { case service, version, webUrl = "web_url" }
+
+    public init(service: String = "", version: Int = 0, webUrl: String = "") {
+        self.service = service
+        self.version = version
+        self.webUrl = webUrl
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        service = try c.decodeIfPresent(String.self, forKey: .service) ?? ""
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 0
+        webUrl = try c.decodeIfPresent(String.self, forKey: .webUrl) ?? ""
+    }
+}
+
+/// One reason a job matches, or doesn't (the Jobs page's match rail).
+public struct Highlight: Decodable, Equatable, Sendable {
+    public var text: String
+    public var met: Bool
+
+    public init(text: String, met: Bool = true) {
+        self.text = text
+        self.met = met
+    }
+
+    enum CodingKeys: String, CodingKey { case text, met }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        met = try c.decodeIfPresent(Bool.self, forKey: .met) ?? true
+    }
+}
+
+/// A job posting as the Jobs page's card has it (the API's JobListing and
+/// ScoredJob). Only the fields the app shows; the rest are ignored.
+public struct JobCard: Decodable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var company: String
+    public var applyUrl: String = ""
+    public var location: String?
+    public var locationLabel: String?
+    public var workStyle: String?
+    public var experienceLevel: String?
+    public var jobType: String?
+    public var postedAt: String?
+    public var logoUrl: String?
+    public var startTerm: String?
+    public var salary: Double?
+    public var salaryMin: Double?
+    public var salaryMax: Double?
+    public var salaryCurrency: String?
+    public var salaryPeriod: String?
+    public var match: Int?
+    public var highlights: [Highlight] = []
+
+    public init(id: String, title: String, company: String) {
+        self.id = id
+        self.title = title
+        self.company = company
+    }
+
+    /// "San Francisco, CA", else the raw location.
+    public var place: String? { locationLabel ?? location }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, company, location, salary, match, highlights
+        case applyUrl = "apply_url", locationLabel = "location_label", workStyle = "work_style"
+        case experienceLevel = "experience_level", jobType = "job_type", postedAt = "posted_at"
+        case logoUrl = "logo_url", startTerm = "start_term", salaryMin = "salary_min", salaryMax = "salary_max"
+        case salaryCurrency = "salary_currency", salaryPeriod = "salary_period"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        company = try c.decodeIfPresent(String.self, forKey: .company) ?? ""
+        applyUrl = try c.decodeIfPresent(String.self, forKey: .applyUrl) ?? ""
+        location = try c.decodeIfPresent(String.self, forKey: .location)
+        locationLabel = try c.decodeIfPresent(String.self, forKey: .locationLabel)
+        workStyle = try c.decodeIfPresent(String.self, forKey: .workStyle)
+        experienceLevel = try c.decodeIfPresent(String.self, forKey: .experienceLevel)
+        jobType = try c.decodeIfPresent(String.self, forKey: .jobType)
+        postedAt = try c.decodeIfPresent(String.self, forKey: .postedAt)
+        logoUrl = try c.decodeIfPresent(String.self, forKey: .logoUrl)
+        startTerm = try c.decodeIfPresent(String.self, forKey: .startTerm)
+        salary = try c.decodeIfPresent(Double.self, forKey: .salary)
+        salaryMin = try c.decodeIfPresent(Double.self, forKey: .salaryMin)
+        salaryMax = try c.decodeIfPresent(Double.self, forKey: .salaryMax)
+        salaryCurrency = try c.decodeIfPresent(String.self, forKey: .salaryCurrency)
+        salaryPeriod = try c.decodeIfPresent(String.self, forKey: .salaryPeriod)
+        // A score the server sends as 87.0 still reads as 87.
+        if let m = try? c.decodeIfPresent(Int.self, forKey: .match) {
+            match = m
+        } else if let m = try? c.decodeIfPresent(Double.self, forKey: .match) {
+            match = Int(m.rounded())
+        }
+        highlights = (try? c.decodeIfPresent([Highlight].self, forKey: .highlights)) ?? []
+    }
+}
+
+/// One row of GET /applicants/{id}/applications.
+public struct Application: Decodable, Equatable, Sendable {
+    public var job: JobCard
+    public var stage: String
+    public var addedAt: String
+    public var appliedAt: String?
+    public var open: Bool
+
+    public init(job: JobCard, stage: String, addedAt: String = "", appliedAt: String? = nil, open: Bool = true) {
+        self.job = job
+        self.stage = stage
+        self.addedAt = addedAt
+        self.appliedAt = appliedAt
+        self.open = open
+    }
+
+    enum CodingKeys: String, CodingKey { case job, stage, open, addedAt = "added_at", appliedAt = "applied_at" }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        job = try c.decode(JobCard.self, forKey: .job)
+        stage = try c.decode(String.self, forKey: .stage)
+        addedAt = try c.decodeIfPresent(String.self, forKey: .addedAt) ?? ""
+        appliedAt = try c.decodeIfPresent(String.self, forKey: .appliedAt)
+        open = try c.decodeIfPresent(Bool.self, forKey: .open) ?? true
+    }
+}
+
+/// Where one job's application stands after a write.
+public struct ApplicationStage: Decodable, Equatable, Sendable {
+    public var jobId: String
+    public var stage: String
+
+    public init(jobId: String, stage: String) {
+        self.jobId = jobId
+        self.stage = stage
+    }
+
+    enum CodingKeys: String, CodingKey { case jobId = "job_id", stage }
+}
+
+/// The API's stages (backend app/models/dto.py, application_stage).
+public enum Stages {
+    public static let saved = "saved"
+    public static let inProgress = "in_progress"
+    public static let queued = "queued"
+    public static let needsYou = "needs_you"
+    public static let skipped = "skipped"
+    public static let applied = "applied"
+    public static let interviewing = "interviewing"
+    public static let offer = "offer"
+    public static let rejected = "rejected"
+
+    /// The stages that mean the applicant applied (the API's APPLIED_STAGES).
+    public static let appliedStages: Set<String> = [applied, interviewing, offer, rejected]
+}

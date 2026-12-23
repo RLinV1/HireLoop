@@ -27,6 +27,7 @@ each one yourself.
 | Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
 | Desktop app (`desktop.yml`) | when `desktop/**` changes | on macOS, Windows and Linux runners: the type check, unit tests, the built app's end-to-end tests against a stand-in API, the unsigned packages, a start of the packaged app; the Mac and Windows packages kept as artifacts (`desktop/CLAUDE.md`) |
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
+| iOS app (`ios.yml`) | when `ios/**` changes | HireLoopCore's unit tests, the app's UI tests on an iPhone simulator against a stand-in API, and an unsigned `.ipa` kept as the run's artifact, on a macOS runner (`ios/CLAUDE.md`) |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
@@ -42,7 +43,7 @@ while CI was red or still running, as #196 did.
 
 - **Renaming a required job blocks every merge** until the ruleset has the new
   name. Add a new `ci.yml` job to the ruleset too, or it blocks nothing.
-- **Never require a workflow that runs only for some paths** (Android, Desktop,
+- **Never require a workflow that runs only for some paths** (Android, Desktop, iOS,
   Extension in Chromium, Gmail, Infra plan): on other pull requests it never
   reports, and they wait forever.
 - The release pull request gets its results from the Release workflow
