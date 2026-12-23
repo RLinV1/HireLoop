@@ -263,14 +263,14 @@ class HireLoopApiTest {
     }
 
     @Test
-    fun payStartDateAndAutoApplyGoInTheMatchesQuery() = runTest {
+    fun payAndStartDateGoInTheMatchesQuery() = runTest {
         server.enqueue(json("[]"))
         api(signedIn()).matches(
             applicant, size = 20, postedWithin = null,
-            filters = DeckFilters(pay = Pay(35, "hour"), startTerms = setOf("summer-2027"), autoApply = true),
+            filters = DeckFilters(pay = Pay(35, "hour"), startTerms = setOf("summer-2027")),
         )
         assertEquals(
-            "/applicants/$applicant/auto-apply/matches?size=20&min_pay=35&pay_per=hour&start_term=summer-2027&auto_apply=true",
+            "/applicants/$applicant/auto-apply/matches?size=20&min_pay=35&pay_per=hour&start_term=summer-2027",
             server.takeRequest().path,
         )
     }

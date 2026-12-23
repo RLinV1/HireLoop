@@ -5,11 +5,15 @@ package io.github.rlinv1.hireloop.core
  * Role (codes and slugs from GET /jobs/locations and GET /jobs/facets), and
  * its Workplace, Job Type, Experience and Visa (frontend
  * jobs/filter-query.ts WORKPLACE_OPTIONS, JOB_TYPE_OPTIONS,
- * EXPERIENCE_OPTIONS, VISA_OPTIONS), its Salary presets (PAY_OPTIONS), Start
- * Date seasons (GET /jobs/facets' start_term) and Auto Apply Supported,
+ * EXPERIENCE_OPTIONS, VISA_OPTIONS), its Salary presets (PAY_OPTIONS) and
+ * Start Date seasons (GET /jobs/facets' start_term),
  * sent as GET /jobs' own query names (backend routers/jobs.py read_filters),
  * which the matches route reads too. Within a group any choice matches;
  * groups combine.
+ *
+ * The Jobs page's Auto Apply Supported isn't here: the matches route only
+ * deals postings auto apply can fill (auto_apply/pipeline.py get_matches),
+ * so the deck is always that.
  */
 data class DeckFilters(
     /** Place codes, "US" or "US-CA" (the API's PlaceCode). */
@@ -24,12 +28,10 @@ data class DeckFilters(
     /** Season keys, "summer-2027" or a bare year (the API's SeasonKey). */
     val startTerms: Set<String> = emptySet(),
     val sponsorsVisas: Boolean = false,
-    /** Only postings auto apply can fill, as the Jobs page's Auto Apply Supported. */
-    val autoApply: Boolean = false,
 ) {
     /** How many choices are on, for the Filters chip. */
     val count: Int get() = places.size + roles.size + workStyles.size + jobTypes.size + levels.size +
-        (if (pay != null) 1 else 0) + startTerms.size + (if (sponsorsVisas) 1 else 0) + (if (autoApply) 1 else 0)
+        (if (pay != null) 1 else 0) + startTerms.size + (if (sponsorsVisas) 1 else 0)
 
     /**
      * New job types, dropping a pay whose unit none of them is paid in (an
@@ -48,8 +50,7 @@ data class DeckFilters(
             EXPERIENCE.filter { it.first in levels }.map { "experience" to it.first } +
             (pay?.let { listOf("min_pay" to it.min.toString(), "pay_per" to it.per) } ?: emptyList()) +
             startTerms.sorted().map { "start_term" to it } +
-            (if (sponsorsVisas) listOf("visa" to "sponsors") else emptyList()) +
-            if (autoApply) listOf("auto_apply" to "true") else emptyList()
+            if (sponsorsVisas) listOf("visa" to "sponsors") else emptyList()
 
     /** For the phone's settings: the query, as `key=value` joined by `&`. */
     fun encode(): String = query().joinToString("&") { (k, v) -> "$k=$v" }
@@ -62,7 +63,6 @@ data class DeckFilters(
         )
         val EXPERIENCE = listOf("new_grad" to "Entry Level / New Grad", "experienced" to "Experienced")
         const val SPONSORS_VISAS = "Sponsors Visas"
-        const val AUTO_APPLY = "Auto Apply Supported"
 
         const val HOUR = "hour"
         const val YEAR = "year"
@@ -127,7 +127,6 @@ data class DeckFilters(
                 pay = pay(pairs),
                 startTerms = matching("start_term", ::isSeason, MAX_SEASONS),
                 sponsorsVisas = pairs.any { it == ("visa" to "sponsors") },
-                autoApply = pairs.any { it == ("auto_apply" to "true") },
             )
         }
     }
