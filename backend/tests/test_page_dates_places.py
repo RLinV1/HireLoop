@@ -48,6 +48,11 @@ async def test_the_page_date_is_sent_to_the_update():
     assert params["posted_ats"] == [datetime.datetime(2026, 11, 2, tzinfo=UTC)]
 
 
+def test_the_page_date_only_fills_a_missing_one():
+    sql = str(descriptions._BULK_UPDATE_POSTINGS)
+    assert "posted_at = COALESCE(jp.posted_at, v.posted_at)" in sql
+
+
 async def test_an_import_that_states_nothing_keeps_the_date_and_place():
     conn = AsyncMock()
     conn.execute.return_value = []
@@ -55,6 +60,7 @@ async def test_an_import_that_states_nothing_keeps_the_date_and_place():
     sql = str(conn.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
     assert "posted_at = coalesce(excluded.posted_at, job_postings.posted_at)" in sql
     assert "location_raw = coalesce(excluded.location_raw, job_postings.location_raw)" in sql
+    assert "excluded.posted_at IS NOT NULL AND job_postings.posted_at IS DISTINCT FROM" in sql
 
 
 async def _posting(conn):
@@ -87,7 +93,7 @@ async def _resolver(conn):
     [
         (None, PAGE, datetime.datetime(2026, 11, 2, tzinfo=UTC)),
         (LISTED, None, LISTED),
-        (LISTED, PAGE, datetime.datetime(2026, 11, 2, tzinfo=UTC)),
+        (LISTED, PAGE, LISTED),
     ],
 )
 async def test_the_page_date_is_stored(database, stored, page, expected):
@@ -134,7 +140,8 @@ async def test_an_import_without_a_date_or_place_keeps_both(database):
             conn, [_listing(location="Austin, TX", posted_at=PAGE)], close_missing=False
         )
         before = await _posting(conn)
-        await import_feed(conn, [_listing()], close_missing=False)
+        report = await import_feed(conn, [_listing()], close_missing=False)
+        assert (report.updated, report.unchanged) == (0, 1)
         assert await _posting(conn) == before
         assert await _places(conn) == [("US", "US-TX")]
 

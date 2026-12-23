@@ -10,9 +10,12 @@ read the date on each posting's page and dropped it, so an old job showed for
   places the page states.
 - An import that states no date or no location keeps the stored one.
 
-A page's date wins over the list's when phase 2 reads it: the only lists that
-state a date and whose pages do too (Workday, Oracle, SuccessFactors) give a
-rough one. A later import that states a date still updates it.
+The page's date only fills a missing one, so a date already stored never moves
+when a page is read. An import that states a date still updates it.
+
+A posting already described is not read again, so it gets no date from its page
+unless `PAGE_VERSION` rises or its `job_sources.description_version` is cleared.
+Until then it is dated by its import and leaves the Jobs page two weeks after it.
 
 ## Capabilities
 

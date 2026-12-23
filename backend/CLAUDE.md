@@ -393,7 +393,7 @@ catalog of boards is `../scraper/boards.csv`.
   fetches description pages for postings that lack the current
   `description_version` (capped per cycle, retried up to 3 times). A
   description is enrichment; it never filters a posting out. The page's
-  posting date is stored too (it can then age a posting out of the window), and
+  posting date fills a missing one (it can then age a posting out of the window), and
   its places fill an empty location. A page read once is not read again, so
   `import_feed` keeps a stored date and location when a listing states none:
   most page-reading systems' lists state neither, and writing NULL lost them.

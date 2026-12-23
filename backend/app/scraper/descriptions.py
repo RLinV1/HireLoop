@@ -105,7 +105,7 @@ _BULK_UPDATE_POSTINGS = text("""\
         min_years_experience = v.min_years,
         start_term = v.start_term,
         sponsorship = v.sponsorship::visa_sponsorship,
-        posted_at = COALESCE(v.posted_at, jp.posted_at),
+        posted_at = COALESCE(jp.posted_at, v.posted_at),
         updated_at = now()
     FROM unnest(
         CAST(:apply_urls AS varchar[]), CAST(:descriptions AS text[]),
