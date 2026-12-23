@@ -10,12 +10,8 @@ its postings, and find people to contact there.
 HireLoop SHALL list every company with at least one posting the Jobs page
 lists now, with its name, logo, open job count and newest posting date.
 Spellings that differ only in case, punctuation or an ending such as "Inc."
-SHALL be one company under its most common spelling. The list SHALL be
-searchable by part of the name, sortable by openings, name or newest, and
-paged. A name with no
-Latin letters or digits SHALL NOT be in the directory. The list MAY lag the
-job postings: a change to them shows within about a minute, and a posting that
-only ages out of the two weeks within an hour.
+SHALL be one company under its most common spelling. A name with no
+Latin letters or digits SHALL NOT be in the directory.
 
 #### Scenario: Two spellings
 - **WHEN** open postings name "Acme, Inc." and "ACME"
@@ -25,9 +21,21 @@ only ages out of the two weeks within an hour.
 - **WHEN** a company's postings are all closed or older than the Jobs page's two weeks
 - **THEN** it is not listed and its page is not found
 
+### Requirement: The directory can be searched, sorted and paged
+The list SHALL be searchable by part of the name, sortable by openings, name
+or newest, and paged.
+
 #### Scenario: Searching
 - **WHEN** someone searches "%"
 - **THEN** only names holding a "%" match
+
+### Requirement: The directory keeps up with the job postings
+The list MAY lag the job postings. A change to them SHALL show within about a
+minute, and a posting that only ages out of the two weeks within an hour.
+
+#### Scenario: A posting ages out
+- **WHEN** a company's only posting passes two weeks and nothing else changes
+- **THEN** the company leaves the list within an hour
 
 ### Requirement: A company page shows its openings and connections
 A company's page SHALL show its name, logo, website link when known, open job
