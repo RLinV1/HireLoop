@@ -1,7 +1,8 @@
 # company-directory Specification
 
 ## Purpose
-TBD - created by archiving change company-directory. Update Purpose after archive.
+Let applicants browse the companies that have open job postings, open one to see
+its postings, and find people to contact there.
 
 ## Requirements
 
