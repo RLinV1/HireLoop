@@ -126,6 +126,15 @@ Colour carries meaning, so each hue has one job.
 - **Scout amber** marks the assistant. **`updates` pink** is for inherited marketing pages only and shares nothing with the match ramp.
 - **Step chips** (onboarding intake) say what became of each section with a corner badge: a check on `--color-step-done` green, a dash on `ink-faint` for a skip, on a white chip with a `--color-step-outline` edge (dashed when skipped). Brand marks where the walk is and never stands for a state. Their colours are measured on the stage card's light indigo.
 
+## Light and dark
+
+The site has a dark theme (2026-12-23). The student picks System, Light or Dark under Appearance in the account menu (`components/theme-menu.tsx`), kept in this browser's localStorage; System follows the computer. `lib/theme.ts` puts `.dark` on `<html>` before the first paint, and `src/app/theme-dark.css` gives every colour token a dark value with the same role, so a page drawn with the tokens needs nothing more.
+
+- **Draw with tokens, never `bg-white`, `text-black` or a slate step.** A raw colour stays light in the dark theme. White stays only where white is the point: the resume paper and its PDF pages, a company's logo tile, the white label on a brand fill.
+- **The marketing pages and the sign-in grid stay light.** Their palette (`landing.css`, `GridFrame`) was drawn for white, so their root carries `data-light-only` and the dark tokens step aside while one is on screen.
+- **Contrast holds in both.** In the dark palette a text role holds 4.5:1 on `--color-panel`, and a fill that carries white words (brand, danger, the Positive button's green) holds 3:1. A token used both as words and as a white-labelled fill (`--color-brand`, `--color-positive-ink`) takes a middle value that meets both.
+- **A canvas reads its colours from the tokens,** so it repaints when the class changes (Home's streak skyline watches `<html>`).
+
 ## Type sizes and weights
 
 See the table under Legibility. In code: `text-<token>` only. `Inter` is the sans face and Geist Mono the mono face. A page's name is the only 700 text. A card or section title is 600. Labels are 450.
