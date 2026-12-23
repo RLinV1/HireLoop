@@ -14,6 +14,7 @@ while that board listed it.
   does. It still imports nothing.
 - The board fingerprint covers each kept posting's apply link as well as its id, so a
   posting whose link changes under the same id is imported again instead of closing.
+- A board read once supports the postings it listed.
 - The sources upsert is one statement over `unnest` arrays.
 
 ## Merge order
@@ -21,7 +22,6 @@ while that board listed it.
 This change needs `fix/keep-page-facts` first, and it is on main. The new fingerprint
 makes every board read "changed" once, and without that fix an import wipes the facts
 read from a posting's page.
-- A board read once supports the postings it listed.
 
 ## An existing install
 
