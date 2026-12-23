@@ -801,6 +801,9 @@ try {
 
     await toolbar();
     await until(shown, "the panel on the page");
+    // The host can be on the page a moment before its frame is attached and
+    // laid out (size() is [0, 0] until then), so wait for the size itself.
+    await until(async () => (await size()).join("x") === "380x800", "the panel to cover the right edge, top to bottom");
     assert.deepEqual(await size(), [380, 800], "it covers the right edge, top to bottom");
     assert.equal(await sidePanels(), 0);
     await panel().waitForSelector("#ready:not([hidden])");
@@ -828,6 +831,7 @@ try {
 
     await pressIcon();
     await until(shown, "the panel again");
+    await until(async () => Boolean(panel()), "the panel's frame");
     await panel().waitForSelector("#settings:not([hidden])");
     await panel().click("#settings");
     await page.screenshot({ path: path.join(work, "on-page-settings.png") });
