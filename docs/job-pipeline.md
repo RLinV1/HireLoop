@@ -56,7 +56,7 @@ when the download works (`backend/app/scraper/snapshot.py`). The bundled copy
 is refreshed by hand. Once its postings are older than the Jobs page's two
 weeks, a stack that falls back to it shows nothing until its own first round. Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
-board read lists within two days closes (reason `unknown`). The Simplify and
+board read lists within two days (a Workday posting: two weeks) closes (reason `unknown`). The Simplify and
 Jobright postings are not in the snapshot; each stack reads those lists itself.
 
 Each user's stack still scrapes for itself; the snapshot only fills the page
@@ -105,12 +105,13 @@ How each hiring system is read:
 | Greenhouse, Ashby, Lever, Recruitee, Pinpoint | One request. Greenhouse then reads each kept posting's page; Lever asks for a one-second delay |
 | Workable, BambooHR, Rippling, JazzHR, Jobvite | A list, then each kept posting's page or record |
 | iCIMS | Its sitemap in one request, then each kept posting's page |
-| Workday, Oracle | Paged (20 or 200 a request), so a run reads as many whole boards as fit in a 12-minute budget, least recently read first |
+| Workday, Oracle | Paged (20 or 200 a request), so a run reads as many boards as fit in a 12-minute budget, least recently read first. A Workday board is paged only as far as the two-week window |
 | TikTok, Jibe, SuccessFactors, Eightfold | Paged, read whole or not at all |
 
-Workday is the biggest and slowest: its boards are read about every fourth run, some
-are skipped (robots.txt asks crawlers to stay off, or over 5,000 postings), and a
-Workday posting can take about half a day to appear or leave (`scraper/docs/workday.md`).
+Workday is the biggest and slowest. A 12-minute run reaches roughly 100 to 160 of
+its ~1,650 boards (an estimate from a short live run, `scraper/docs/workday.md`), so a
+Workday posting can take days to appear or leave. Some boards are skipped
+(robots.txt asks crawlers to stay off, or too large to read).
 Quirks per system: `scraper/docs/providers.md`.
 
 ## 3. Scraping
@@ -165,7 +166,9 @@ whole board. Partial and failed reads count as nothing. When most of one hiring
 system's boards with postings answer empty in the same run, those answers count as
 no read. A board holding a posting missed once is read first next run. A board that
 answers "no such board" twice after we read it before counts as a complete read with
-nothing open. A Workday board is read whole or not at all. A board that fails to
+nothing open. A Workday board is read through the two-week window or not at all, and
+a Workday posting that was already older than the window at the board's last read
+(or has no date) is not closed as gone. A board that fails to
 load keeps its postings as they were.
 
 ### Logos
@@ -316,6 +319,6 @@ matching a fact it never stated.
 | Limit | Why |
 |---|---|
 | Employers' own careers sites (TikTok is the exception, Apple, Amazon) and SmartRecruiters' postings go mostly unread | No board to read, or its robots.txt disallows bots |
-| A Workday posting can take about 12 hours to appear or leave | Boards are read whole about every fourth run |
-| The biggest Workday boards are skipped | Over 5,000 postings, or capped at 2,000 with no filter to split them |
+| A Workday posting can take days to appear or leave | A run reaches only part of Workday, which refuses many requests |
+| The biggest Workday boards can be skipped | The two-week window holds more than a read's limit, and no filter splits it |
 | Some Workday cards have no logo | Careers-page images are banners; some careers sites link no website |

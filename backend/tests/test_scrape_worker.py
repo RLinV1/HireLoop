@@ -2,12 +2,16 @@
 (backend/CLAUDE.md, "Tests against real Postgres"). No test here reads a real
 board: the provider read is replaced."""
 
+import asyncio
 import datetime
 import time
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
+from workit_scraper import providers
+from workit_scraper.board_read import BoardRead, ReadStatus
+from workit_scraper.providers import fetch
 
 from app.db import get_engine
 from app.scraper import descriptions, schedules, tasks, worker
@@ -903,3 +907,79 @@ async def test_logos_off_reads_no_logo_page(database, boards_csv, monkeypatch):
 
     summary = await worker.run_cycle(get_engine())
     assert summary["boards_ok"] == 1
+
+
+def _workday_queue(*tokens):
+    queue = asyncio.Queue()
+    for token in tokens:
+        queue.put_nowait(SimpleNamespace(ats="workday", token=token, company="A"))
+    queue.put_nowait(None)
+    return queue
+
+
+@pytest.mark.parametrize(
+    ("refusals", "spent"), [(0, False), (25, False), (0, True)], ids=["refused", "given-up", "late"]
+)
+async def test_a_board_not_read_this_cycle_is_counted_and_records_nothing(
+    monkeypatch, refusals, spent
+):
+    def read(board, robots):
+        if refusals or spent:
+            pytest.fail("read a board left for later")
+        return BoardRead(ReadStatus.FAILED, reason="refused"), [], 0.0
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    monkeypatch.setitem(fetch._refusals, "myworkdayjobs.com", refusals)
+    results, summary = asyncio.Queue(), {"boards_deferred": 0}
+    started = {"workday": time.monotonic() - 13 * 60} if spent else {}
+
+    await worker._reader(_workday_queue("a.wd1/s", "b.wd1/s"), results, None, summary, started)
+
+    assert results.empty()
+    assert summary["boards_deferred"] == 2
+
+
+async def test_a_refused_description_is_neither_asked_nor_stamped(monkeypatch):
+    row = SimpleNamespace(
+        ats="workday", token="a.wd1/s", company="A", external_id="/job/1",
+        title="Intern", apply_url="u", work_style=None, schedule_id=1,
+    )
+    robots = SimpleNamespace(allows=lambda url: True, pace=lambda url: None)
+
+    def refuse(job):
+        raise providers.Refused("x")
+
+    monkeypatch.setattr(descriptions.providers, "describe", refuse)
+    monkeypatch.setitem(fetch._refusals, "myworkdayjobs.com", 0)
+    results = [descriptions._describe_one(row, robots)]
+    fetch._refusals["myworkdayjobs.com"] = 25
+    silent = SimpleNamespace(
+        allows=lambda url: pytest.fail("asked"), pace=lambda url: pytest.fail("paced")
+    )
+    results.append(descriptions._describe_one(row, silent))
+
+    async def execute(*args):
+        pytest.fail("stamped")
+
+    async def commit():
+        pass
+
+    conn = SimpleNamespace(execute=execute, commit=commit)
+    assert await descriptions.commit_description_batch(conn, results) == (0, 0)
+
+
+def test_boards_are_queued_one_system_at_a_time_and_workday_last():
+    def board(ats, token, day):
+        read = None if day is None else datetime.datetime(2026, 12, day, tzinfo=datetime.UTC)
+        return SimpleNamespace(ats=ats, token=token, last_read_at=read)
+
+    due = [
+        board("workday", "w1", 1),
+        board("oracle", "o2", 3),
+        board("greenhouse", "g", 9),
+        board("jibe", "j", 2),
+        board("workday", "w0", None),
+        board("oracle", "o1", 2),
+    ]
+    order = [b.token for b in worker._read_order(due)]
+    assert order == ["g", "j", "o1", "o2", "w0", "w1"]
