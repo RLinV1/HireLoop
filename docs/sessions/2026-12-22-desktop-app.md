@@ -1,0 +1,35 @@
+# 2026-12-22: HireLoop for Mac and Windows
+
+Branch `feat/desktop-app`. OpenSpec change `desktop-app`.
+
+Raymond asked to "start working on the mac app and the windows app".
+
+## What changed
+
+- New `desktop/`: one Electron and TypeScript app for macOS and Windows, with the Android app's scope: the HireLoop tab (the website in a view), Swipe (right queues for auto apply, left skips, Undo; buttons, arrow keys, drag; Date Posted) and Statistics. It never fills or submits an application; a link opens Auto Apply in the browser, where the extension is.
+- `.github/workflows/desktop.yml`: type check, Prettier, unit tests, end-to-end tests of the built app (Playwright against `desktop/e2e/stand-in.mjs`), unsigned packages and a start of the packaged app, on macOS, Windows and Linux runners. The Mac and Windows packages are the run's artifacts.
+- `ci.yml` audits `desktop/`'s lockfile; Release Please writes the version into `desktop/package.json` and its lockfile.
+
+## Decisions
+
+- Electron over Tauri: one codebase, and Playwright drives Electron on all three runners, so the tests run on the system they are for. Tauri's WebDriver doesn't run on macOS.
+- Same API routes and rules as the Android app; `src/core` is a TypeScript port of `android/core` with the Android audit's lessons built in (an unreadable answer is an error, a refused refresh goes back to sign-in, Undo offline keeps the undo).
+- Tokens never leave the main process. The window is served from `hireloop-app://` with a CSP that allows no inline style, so styles are set through `el.style`.
+- Linux keeps the session in memory only: Electron's Linux fallback key protects nothing, and Linux isn't shipped.
+- Unsigned packages; the Mac app is ad-hoc signed so Apple silicon runs it. Signing needs paid certificates (`desktop/CLAUDE.md`, Open).
+
+## Learned the hard way
+
+- Electron's `session.fetch` throws "Redirect was cancelled" for `redirect: "manual"` instead of returning the 3xx; the client reads that as a redirect.
+- Playwright waits forever for a navigation the app stopped (`will-navigate`); the tests click those links from the page instead.
+- Electron's spell checker downloads dictionaries from Google on Windows and Linux; it is off there.
+- The root `.gitignore` ignores every `build/` folder, so the icon lives in `desktop/assets/`.
+
+## Pick up
+
+- Run the packages on a real Mac and Windows PC: Gatekeeper and SmartScreen's first-run prompts, the Keychain prompt, a server on another machine, saving a file from the website.
+- Next: a tray or menu bar icon with the queue count, and notifications when jobs need the applicant.
+
+## Follow-up: tests against the real stack
+
+Branch `test/desktop-against-stack`. `desktop/e2e/stack.spec.ts` drives the app against the Compose stack, seeded by `android/e2e/seed.py`, in `.github/workflows/desktop-stack.yml`. It checks the app against what the API itself answers (job ids from the card's `data-job`), so it doesn't depend on the seed's company names or the order of tied matches. The seed belongs to the Android tests; the workflow runs when it changes, so a change there that breaks these shows up.

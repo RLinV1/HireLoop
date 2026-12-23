@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/shadcn/tooltip";
 import { ToastProvider } from "@/components/ui/toast";
 import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 import { SIGNED_IN_HINT } from "@/lib/supabase/cookies";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 import { hero } from "./(landing)/data";
 import "./globals.css";
@@ -59,7 +60,8 @@ const SIGNED_IN_SCRIPT = `if(/(?:^|; )${SIGNED_IN_HINT}=1(?:;|$)/.test(document.
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: SIGNED_IN_SCRIPT sets data-signed-in before hydration.
+    // suppressHydrationWarning: SIGNED_IN_SCRIPT sets data-signed-in and THEME_SCRIPT
+    // sets the dark class before hydration.
     <html
       lang="en"
       className={`${inter.variable} ${geistMono.variable} h-full`}
@@ -73,6 +75,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             in the (landing) layout, so it runs only on a full load: React
             never runs a script it renders on a client navigation. */}
         <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_SCRIPT }} />
+        {/* Light or dark before the first paint (lib/theme.ts), so a dark
+            page never flashes white. It also sets the class this script's
+            suppressHydrationWarning covers. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
         {/* Here rather than in a shell: every icon-only button carries a
