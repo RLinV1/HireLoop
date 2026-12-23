@@ -177,13 +177,11 @@ final class HireLoopUITests: XCTestCase {
         signIn()
         XCTAssertEqual(topTitle(), "Backend Engineer")
         app.buttons["filters-chip"].tap()
+        // Location and Role come first, so Workplace can be below the sheet's fold.
         let remote = app.switches["filter:Remote"]
-        XCTAssertTrue(remote.waitForExistence(timeout: 10))
-        // A SwiftUI Toggle shows as a row with the switch inside; the row's own tap doesn't flip it.
-        let inner = remote.switches.firstMatch
-        if inner.exists { inner.tap() } else { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
-        if (remote.value as? String) != "1" { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
-        XCTAssertEqual(remote.value as? String, "1", "Remote didn't switch on")
+        _ = app.switches["filter:California, US"].waitForExistence(timeout: 10)
+        for _ in 0..<4 where !(remote.exists && remote.isHittable) { app.swipeUp() }
+        switchOn(remote)
         app.buttons["filters-apply"].tap()
         XCTAssertTrue(app.buttons["filters-chip"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"), app.buttons["filters-chip"].label)
