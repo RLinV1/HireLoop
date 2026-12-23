@@ -2,7 +2,7 @@
 
 Jobvite hosts company boards at ``jobs.jobvite.com/{slug}``, HTML with titles,
 URLs and locations in a table or a list but no descriptions or dates. The board
-page shows at most 20 postings of a category, then a "Show More" link to
+page shows at most 20 postings of a category, then a link (it reads "Show More") to
 ``/{slug}/search?c=<category>&p=0``, which pages them and states "x-y of N".
 
 Some kept postings' detail pages carry a schema.org ``JobPosting`` in JSON-LD:
@@ -41,7 +41,7 @@ from workit_scraper.providers.text import (
 
 #: A job link on the listing page: /{slug}/job/{id}
 _JOBVITE_JOB = re.compile(
-    r'<a[^>]*href="/([a-z0-9-]+)/job/([a-zA-Z0-9]+)"[^>]*>\s*(.*?)\s*</a>',
+    r'<a[^>]*href="/([a-z0-9-]+)/job/([a-zA-Z0-9]+)"[^>]*>(.*?)</a>',
     re.S,
 )
 
@@ -51,10 +51,9 @@ _LOCATION = re.compile(r'<(td|div)[^>]*class="[^"]*jv-job-list-location"[^>]*>(.
 #: The title's own block, where the link holds more than the title.
 _NAME = re.compile(r'<div[^>]*class="[^"]*jv-job-list-name[^"]*"[^>]*>(.*?)</div>', re.S)
 
-#: A category's "Show More" link: its board's slug and its query.
-_MORE = re.compile(
-    r'<a[^>]*href="/([a-z0-9-]+)/search/?\?([^"]*)"[^>]*>\s*(?:<strong>\s*)?Show More'
-)
+#: A link to a board's search pages: its slug and its query. One with a ``c=``
+#: value is a cut category's, whatever its text says.
+_MORE = re.compile(r'<a[^>]*href="/([a-z0-9-]+)/search/?\?([^"]*)"')
 
 #: A search page's "x-y of N".
 _COUNT = re.compile(r'class="jv-pagination-text">\s*[\d,]+\s*-\s*([\d,]+)\s+of\s+([\d,]+)')
@@ -90,11 +89,12 @@ def jobvite(
         raise
     jobs: dict[str, Job] = {}
     _collect(jobs, text, token, company)
-    categories = (
-        parse_qs(html.unescape(query), keep_blank_values=True).get("c", [""])[0]
+    queries = (
+        parse_qs(html.unescape(query), keep_blank_values=True)
         for slug, query in _MORE.findall(text)
         if slug == token
     )
+    categories = (query["c"][0] for query in queries if "c" in query)
     pages = 0
     for category in dict.fromkeys(categories):
         seen: set[str] = set()

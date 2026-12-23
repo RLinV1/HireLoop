@@ -6,6 +6,7 @@ Each fixture in ``fixtures/providers/`` is a trimmed Jobvite response.
 
 from __future__ import annotations
 
+import time
 import urllib.error
 from pathlib import Path
 
@@ -109,6 +110,25 @@ class TestJobvite:
         assert paced == asked[1:]
         assert [j.external_id for j in jobs] == ["oAAA0001", "oAAA0002", "oAAA0003"]
         assert jobs[1].location == "Zürich & Bern, Switzerland"
+
+    @pytest.mark.parametrize("label", ["View all 3 jobs", "<span>Show More</span>"])
+    def test_a_search_link_is_followed_whatever_its_text(self, monkeypatch, label) -> None:
+        listed = fixture_text("jobvite-list-more.html").replace("<strong>Show More</strong>", label)
+
+        def get(url: str) -> str:
+            if "/search" not in url:
+                return listed
+            return fixture_text(f"jobvite-search-{url[-1]}.html")
+
+        monkeypatch.setattr(providers.fetch, "_get_text", get)
+        assert len(providers.jobvite("examplecorp", "Example Corp")) == 3
+
+    def test_an_unclosed_job_link_over_blank_space_returns_quickly(self, monkeypatch) -> None:
+        page = '<a href="/examplecorp/job/oAAA0001">' + " " * 2000
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: page)
+        started = time.monotonic()
+        assert providers.jobvite("examplecorp", "Example Corp") == []
+        assert time.monotonic() - started < 2
 
     @pytest.mark.parametrize("second", ["", "<p>moved</p>", None])
     def test_a_short_read_is_incomplete(self, monkeypatch, second) -> None:
