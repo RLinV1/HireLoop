@@ -413,7 +413,8 @@
       fire(el, "mousedown", "MouseEvent");
       fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
     }
-    let found = await waitForOptions(el, ctx);
+    let found = await waitForOptions(el, ctx, 1);
+    if (!found.length && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
     if (!found.length && d.kind === "combobox" && pointerClick(el)) found = await waitForOptions(el, ctx);
     if (!found.length) {
       close();

@@ -71,3 +71,12 @@ same name.
 #### Scenario: A fixed list without the school
 - **WHEN** a school list has no matching school and has "Other (not Listed)"
 - **THEN** Other is picked and marked to check
+
+### Requirement: A closed list is opened without waiting out its options
+The extension SHALL press a combobox that still says it is closed after the
+keyboard's attempt to open it, without first waiting for options that cannot
+appear.
+
+#### Scenario: Greenhouse Yes or No question
+- **WHEN** a list opens only on a mouse press
+- **THEN** it is pressed after one short wait and the saved answer is picked

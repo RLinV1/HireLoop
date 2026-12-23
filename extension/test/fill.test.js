@@ -693,3 +693,18 @@ test("a school list searched by the full name is searched by its short name, the
   assert.deepEqual(await listed((q) => (q === "Stony Brook" ? ["SUNY Stony Brook"] : [])), ["SUNY Stony Brook", "review"]);
   assert.deepEqual(await listed((q) => (q === "" ? ["Clemson", "Other (not Listed)"] : [])), ["Other (not Listed)", "review"]);
 });
+
+test("a closed react-select that opens only on a press is pressed without first waiting out its options", async () => {
+  const doc = load("greenhouse-like.html").window.document;
+  doc.body.innerHTML = '<form><label for="d">Are you legally authorized to work in the United States?</label><input id="d" role="combobox" aria-expanded="false" type="text"><ul id="list"></ul></form>';
+  const box = doc.getElementById("d");
+  box.addEventListener("mousedown", (e) => {
+    if (e.buttons !== 1) return;
+    box.setAttribute("aria-expanded", "true");
+    doc.getElementById("list").innerHTML = '<li role="option">Yes</li><li role="option">No</li>';
+  });
+  let waited = 0;
+  const [result] = await fillAll(scan(doc), buildFacts(sampleData()), { ...quick, wait: async (ms) => { waited += ms; } });
+  assert.equal(result.status, "filled");
+  assert.ok(waited <= 500, `${waited} ms`);
+});

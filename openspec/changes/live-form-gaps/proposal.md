@@ -6,6 +6,10 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- A Greenhouse list is pressed open after one short wait instead of about
+  1.4 seconds. Live, three runs each, page to report: bgeinc 21-23 s to
+  18 s, samsungresearchamerica 29 s to 19-20 s, with the same picks.
+
 - A school list is also searched by the short name ("Stony Brook"), falls
   back to its Other entry, and never takes a college for a university.
 
