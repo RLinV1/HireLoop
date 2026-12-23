@@ -156,7 +156,7 @@ characters (`scraper/docs/sections.md`).
 
 ### The backend worker
 
-Four async readers read boards (no database) and queue results; one writer batches 50 boards or 60 seconds into one transaction (`import_feed`, source and schedule updates, a task log). A **cycle lease** stops two workers at once. An unchanged board fingerprint skips the import but still advances the read, so the two-read closing rule holds. Phase 2 fetches description pages (up to 500 a cycle); a description only enriches a posting, never filters one out. Closure detection runs last. State lives in `scraper_schedules`, `scraper_tasks` and `job_sources` (the CLI keeps it in `jobs.json`).
+Four async readers read boards (no database) and queue results; one writer batches 50 boards or 60 seconds into one transaction (`import_feed`, source and schedule updates, a task log). A **cycle lease** stops two workers at once. An unchanged board fingerprint skips the import but still advances the read, so the two-read closing rule holds. Phase 2 fetches description pages (up to 500 a cycle, newest posting first); a description only enriches a posting, never filters one out. It also fills a missing posting date and an empty location from what the page states. Closure detection runs last. State lives in `scraper_schedules`, `scraper_tasks` and `job_sources` (the CLI keeps it in `jobs.json`).
 
 ### When a posting closes
 
@@ -193,7 +193,7 @@ changes.
 |---|---|
 | 1. Check | Every row is validated against `schemas/jobs.py` |
 | 2. Read places | Each location text becomes place codes (section 5.2) |
-| 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A job a user added by link whose job is in the feed under another form of its link is taken over first |
+| 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A row that states no date or location keeps the stored one, and a row with no description keeps the stored description and every fact it does not state. A job a user added by link whose job is in the feed under another form of its link is taken over first |
 | 4. Places | Each posting's `job_locations` rows are brought in line |
 | 5. Role tags | Each title is matched against `job_roles`; `job_role_tags` rows are brought in line. The report lists titles that matched no role |
 | 6. Close | Postings no longer in the feed are closed, with the reason from `closings.json` (`board_gone`, `gone_from_board`, `filtered_out`, `replaced`), else `unknown`. `filtered_out` also covers a posting that aged out of the two-week window |

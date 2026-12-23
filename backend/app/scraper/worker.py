@@ -18,7 +18,7 @@ import datetime
 import logging
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -26,6 +26,8 @@ from workit_scraper import logos, providers
 from workit_scraper.board_read import BoardRead, ReadStatus, read_board
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Board, Job, fetch
+from workit_scraper.providers.model import _placeless
+from workit_scraper.providers.text import _work_style as _stated_style
 from workit_scraper.scheduling import fingerprint as compute_fingerprint
 from workit_scraper.shortlist import classify, recent
 
@@ -177,6 +179,10 @@ async def _board_logo(schedule, kept: bool) -> tuple[tuple[str | None, str | Non
 
 def job_to_listing(job, company: str) -> JobListing:
     """Convert a provider's Job object into a JobListing for import_feed."""
+    location = job.location
+    if _placeless(location):
+        job = replace(job, work_style=job.work_style or _stated_style(location, None))
+        location = None
     facts = job.page.facts if job.page else None
     pay = facts.pay if facts else None
 
@@ -188,7 +194,7 @@ def job_to_listing(job, company: str) -> JobListing:
         form_url=job.form_url,
         experience_level=_experience_level(facts),
         work_style=_work_style(job, facts),
-        location=job.location,
+        location=location,
         location_label=None,
         posted_at=job.posted_at,
         logo_url=None,
@@ -841,7 +847,9 @@ async def run_cycle(
                 else:
                     await conn.commit()
                     try:
-                        await fetch_descriptions(conn, summary, robots=robots)
+                        await fetch_descriptions(
+                            conn, summary, robots=robots, resolver=resolver
+                        )
                     except Exception:
                         await conn.rollback()
                         logger.exception(

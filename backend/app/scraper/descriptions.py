@@ -16,6 +16,9 @@ from workit_scraper import providers
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Job, Refused, fetch
 
+from app.scripts.import_jobs import Report, _sync_locations, parse_posted_at
+from app.services.location_resolver import LocationResolver
+
 logger = logging.getLogger(__name__)
 
 # Same work_style mapping as feed.py.  Used by both phase 1 (job_to_listing
@@ -60,6 +63,7 @@ _STALE_QUERY = text("""\
         SELECT js.apply_url, js.external_id, js.schedule_id,
                ss.ats, ss.token, ss.company,
                jp.title, jp.work_style, js.first_seen_at,
+               COALESCE(jp.posted_at, jp.created_at) AS dated_at,
                ROW_NUMBER() OVER (
                    PARTITION BY js.apply_url
                    ORDER BY js.schedule_id, js.first_seen_at
@@ -79,7 +83,7 @@ _STALE_QUERY = text("""\
            ats, token, company, title, work_style
     FROM candidates
     WHERE rn = 1
-    ORDER BY schedule_id, first_seen_at
+    ORDER BY dated_at DESC, schedule_id, first_seen_at
     LIMIT :cap
 """)
 
@@ -102,6 +106,7 @@ _BULK_UPDATE_POSTINGS = text("""\
         min_years_experience = v.min_years,
         start_term = v.start_term,
         sponsorship = v.sponsorship::visa_sponsorship,
+        posted_at = COALESCE(jp.posted_at, v.posted_at),
         updated_at = now()
     FROM unnest(
         CAST(:apply_urls AS varchar[]), CAST(:descriptions AS text[]),
@@ -111,12 +116,28 @@ _BULK_UPDATE_POSTINGS = text("""\
         CAST(:salary_currencies AS char(3)[]),
         CAST(:salary_periods AS varchar[]),
         CAST(:min_years AS int[]),
-        CAST(:start_terms AS text[]), CAST(:sponsorships AS varchar[])
+        CAST(:start_terms AS text[]), CAST(:sponsorships AS varchar[]),
+        CAST(:posted_ats AS timestamptz[])
     ) AS v(apply_url, description, job_type, experience_level, work_style,
            salary_min, salary_max, salary_currency, salary_period,
-           min_years, start_term, sponsorship)
+           min_years, start_term, sponsorship, posted_at)
     WHERE jp.apply_url = v.apply_url
       AND jp.company_id IS NULL AND jp.status = 'published'
+""")
+
+_BULK_FILL_LOCATIONS = text("""\
+    UPDATE job_postings jp SET
+        location_raw = v.location_raw,
+        location_label = v.location_label,
+        updated_at = now()
+    FROM unnest(
+        CAST(:apply_urls AS varchar[]), CAST(:locations AS text[]),
+        CAST(:labels AS text[])
+    ) AS v(apply_url, location_raw, location_label)
+    WHERE jp.apply_url = v.apply_url
+      AND jp.company_id IS NULL AND jp.status = 'published'
+      AND COALESCE(jp.location_raw, '') = ''
+    RETURNING jp.id, jp.apply_url
 """)
 
 _BULK_STAMP_OK = text("""\
@@ -172,12 +193,16 @@ def _describe_one(row, robots: Robots) -> tuple[object, Job | None, str | None]:
 
 
 async def fetch_descriptions(
-    conn: AsyncConnection, summary: dict, *, robots: Robots | None = None
+    conn: AsyncConnection,
+    summary: dict,
+    *,
+    robots: Robots | None = None,
+    resolver: LocationResolver | None = None,
 ) -> None:
     """Phase 2: fetch descriptions for postings that lack a current one.
 
     Queries job_sources for rows whose description_version is NULL or stale,
-    ordered by schedule_id and first_seen_at.
+    the newest posting first.
     Fetches pages in threads, batch-commits every DESCRIPTION_BATCH_SIZE."""
     rows = (
         await conn.execute(
@@ -203,7 +228,7 @@ async def fetch_descriptions(
         )
     for offset in range(0, len(results), DESCRIPTION_BATCH_SIZE):
         fetched, failed = await commit_description_batch(
-            conn, results[offset : offset + DESCRIPTION_BATCH_SIZE]
+            conn, results[offset : offset + DESCRIPTION_BATCH_SIZE], resolver
         )
         summary["descriptions_fetched"] += fetched
         summary["descriptions_failed"] += failed
@@ -214,8 +239,26 @@ async def fetch_descriptions(
     )
 
 
+async def _fill_locations(
+    conn: AsyncConnection, offices: dict[str, str], resolver: LocationResolver
+) -> None:
+    resolved = {url: resolver.resolve(location) for url, location in offices.items()}
+    filled = await conn.execute(_BULK_FILL_LOCATIONS, {
+        "apply_urls": list(offices),
+        "locations": list(offices.values()),
+        "labels": [resolved[url].label for url in offices],
+    })
+    ids = {row.apply_url: row.id for row in filled}
+    if ids:
+        await _sync_locations(
+            conn, {url: resolved[url].places for url in ids}, ids, Report()
+        )
+
+
 async def commit_description_batch(
-    conn: AsyncConnection, batch: list[tuple]
+    conn: AsyncConnection,
+    batch: list[tuple],
+    resolver: LocationResolver | None = None,
 ) -> tuple[int, int]:
     """Write one batch of description results to the database and commit.
     Returns ``(fetched_count, failed_count)``.
@@ -235,6 +278,8 @@ async def commit_description_batch(
     myrs: list[int | None] = []
     sterms: list[str | None] = []
     spons: list[str | None] = []
+    posted: list = []
+    offices: dict[str, str] = {}
     # Source stamp arrays
     ok_urls: list[str] = []
     ok_sids: list = []
@@ -261,6 +306,9 @@ async def commit_description_batch(
             myrs.append(facts.min_years if facts else None)
             sterms.append(facts.start_term if facts else None)
             spons.append(facts.sponsorship if facts else None)
+            posted.append(parse_posted_at(described.posted_at))
+            if described.page.offices:
+                offices[row.apply_url] = "; ".join(described.page.offices)
             ok_urls.append(row.apply_url)
             ok_sids.append(row.schedule_id)
             fetched += 1
@@ -283,7 +331,10 @@ async def commit_description_batch(
             "salary_currencies": scurs, "salary_periods": spers,
             "min_years": myrs, "start_terms": sterms,
             "sponsorships": spons,
+            "posted_ats": posted,
         })
+    if offices and resolver:
+        await _fill_locations(conn, offices, resolver)
     if ok_urls:
         await conn.execute(_BULK_STAMP_OK, {
             "urls": ok_urls, "sids": ok_sids,
