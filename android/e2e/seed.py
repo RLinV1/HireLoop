@@ -8,7 +8,9 @@ postings are the ones written here.
     python3 android/e2e/seed.py --api http://127.0.0.1:8000 --env-file "$GITHUB_ENV"
 
 1. Writes a small feed.json and imports it with the API image's own
-   importer (app.scripts.import_jobs), through `docker compose run`.
+   importer (app.scripts.import_jobs), through `docker compose run`, and
+   puts each company's logo in the stack's company_logos (one plain square
+   each), so the app's cards can draw them with no website read.
 2. Signs up a throwaway applicant (random email and password, made here)
    with an experience bank the seeded postings match well above Auto
    Apply's cut-off (pipeline.MIN_MATCH). The API has no company signup
@@ -28,12 +30,14 @@ import datetime
 import json
 import os
 import secrets
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 
 COMPOSE = ["docker", "compose", "-f", "selfhost/docker-compose.yml"]
 
@@ -51,6 +55,41 @@ STALE = ["Ironpeak"]  # 20 days old: outside the two-week window, never dealt
 HISTORY = {"Junipera": "applied", "Kestrel Labs": "interviewing", "Lumenrock": "rejected"}  # 2 days old
 
 
+def domain(company: str) -> str:
+    """Each company's website, whose icon seed_logos puts in the stack."""
+    return company.lower().replace(" ", "") + ".example"
+
+
+def png(rgb: tuple[int, int, int], size: int = 16) -> bytes:
+    """A plain square PNG of one colour, standard library only."""
+    row = b"\x00" + bytes(rgb) * size
+    raw = row * size
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    head = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def seed_logos(companies: list[str]) -> None:
+    """Every seeded company's icon, kept fresh in company_logos, so GET
+    /company-logos/{domain} serves it with no read of a real website
+    (COMPANY_LOGOS=0 in the emulator job)."""
+    rows = ",\n".join(
+        f"('{domain(c)}', decode('{png((75, 61, 245)).hex()}', 'hex'), 'image/png', now())" for c in companies
+    )
+    sql = (
+        "INSERT INTO company_logos (domain, content, content_type, fetched_at) VALUES\n"
+        f"{rows}\nON CONFLICT (domain) DO UPDATE SET content = EXCLUDED.content, "
+        "content_type = EXCLUDED.content_type, fetched_at = now();"
+    )
+    subprocess.run(
+        [*COMPOSE, "exec", "-T", "db", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+        input=sql.encode(), check=True,
+    )
+
+
 def posting(company: str, days_old: int) -> dict:
     slug = company.lower().replace(" ", "")
     posted = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days_old)
@@ -64,7 +103,7 @@ def posting(company: str, days_old: int) -> dict:
         "location": "New York, NY",
         "posted_at": posted.isoformat(timespec="seconds"),
         "logo_url": None,
-        "company_domain": None,
+        "company_domain": domain(company),
         "description": DESCRIPTION,
         "job_type": "full_time",
     }
@@ -136,6 +175,7 @@ def main() -> int:
 
     if not args.skip_import:
         import_feed(feed())
+        seed_logos(FRESH + OLDER + STALE + list(HISTORY))
 
     api = Api(args.api)
     wait_for(api)

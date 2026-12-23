@@ -1015,8 +1015,8 @@ def too_many(url: str, retry_after: str | None = None) -> urllib.error.HTTPError
 class TestHostHold:
     """A 429 holds every request to its host, not only the one that got it."""
 
-    ACME = "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/jobs"
-    GLOBEX = "https://globex.wd1.myworkdayjobs.com/wday/cxs/globex/jobs"
+    ACME = "https://acme.bamboohr.com/careers/list"
+    GLOBEX = "https://globex.bamboohr.com/careers/list"
 
     @pytest.fixture(autouse=True)
     def clock(self, monkeypatch) -> Clock:
@@ -1053,39 +1053,39 @@ class TestHostHold:
 
     def test_each_hold_after_the_last_is_up_doubles_to_a_minute(self, clock: Clock) -> None:
         for _ in range(8):
-            providers.fetch._hold("myworkdayjobs.com", None)
+            providers.fetch._hold("bamboohr.com", None)
             clock.now += 120
-        assert providers.fetch._holds["myworkdayjobs.com"][1] == providers.fetch.HOLD_LONGEST
+        assert providers.fetch._holds["bamboohr.com"][1] == providers.fetch.HOLD_LONGEST
         lengths = []
         providers.fetch._holds.clear()
         for _ in range(3):
-            providers.fetch._hold("myworkdayjobs.com", None)
-            lengths.append(providers.fetch._holds["myworkdayjobs.com"][1])
+            providers.fetch._hold("bamboohr.com", None)
+            lengths.append(providers.fetch._holds["bamboohr.com"][1])
             clock.now += 120
         assert lengths == [1.0, 2.0, 4.0]
 
     def test_a_burst_of_429s_counts_once(self, clock: Clock) -> None:
         for _ in range(5):
-            providers.fetch._hold("myworkdayjobs.com", None)
-        assert providers.fetch._holds["myworkdayjobs.com"] == (clock.now + 1.0, 1.0)
+            providers.fetch._hold("bamboohr.com", None)
+        assert providers.fetch._holds["bamboohr.com"] == (clock.now + 1.0, 1.0)
 
     def test_retry_after_sets_the_hold_up_to_a_minute(self, clock: Clock) -> None:
-        providers.fetch._hold("myworkdayjobs.com", "7")
-        assert providers.fetch._holds["myworkdayjobs.com"][1] == 7.0
+        providers.fetch._hold("bamboohr.com", "7")
+        assert providers.fetch._holds["bamboohr.com"][1] == 7.0
         clock.now += 10
-        providers.fetch._hold("myworkdayjobs.com", "3600")
-        assert providers.fetch._holds["myworkdayjobs.com"][1] == 60.0
+        providers.fetch._hold("bamboohr.com", "3600")
+        assert providers.fetch._holds["bamboohr.com"][1] == 60.0
 
     def test_a_success_after_the_hold_starts_over(self, clock: Clock) -> None:
-        providers.fetch._hold("myworkdayjobs.com", "8")
+        providers.fetch._hold("bamboohr.com", "8")
         clock.now += 10
         providers.fetch._fetched(self.ACME, self.answers(b"{}"))
         assert providers.fetch._holds == {}
 
     def test_a_success_sent_before_the_hold_leaves_it(self, clock: Clock) -> None:
-        providers.fetch._hold("myworkdayjobs.com", "8")
-        providers.fetch._release("myworkdayjobs.com")
-        assert "myworkdayjobs.com" in providers.fetch._holds
+        providers.fetch._hold("bamboohr.com", "8")
+        providers.fetch._release("bamboohr.com")
+        assert "bamboohr.com" in providers.fetch._holds
 
     def test_a_5xx_holds_no_one(self, clock: Clock) -> None:
         error = urllib.error.HTTPError(self.ACME, 503, "Unavailable", {}, None)

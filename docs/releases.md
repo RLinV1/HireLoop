@@ -21,7 +21,8 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    rule of 2026-12-11). Every Monday at 15:00 UTC the same workflow merges the
    release pull request, then tags `vX.Y.Z`, makes the GitHub Release with the
    same notes, and attaches `hireloop-extension-X.Y.Z.zip`. Before the merge
-   it runs the checks `main` requires (below), which takes about 16 minutes. With no release
+   it approves and waits for the release pull request's own checks (below),
+   which takes about 16 minutes. With no release
    pull request open, the weekly run does nothing. The merge uses the
    workflow's own token, so it starts no new run; the workflow's second
    Release Please step makes the release. It merges only a pull request from
@@ -81,8 +82,10 @@ put `Release-As: 1.0.0` in a commit body.
 `.release-please-manifest.json` holds the current version. Release Please
 writes the same number into `package.json`, `frontend/package.json`,
 `frontend/package-lock.json`, `extension/package.json`,
-`extension/package-lock.json` and `extension/manifest.json` (the list is
-`extra-files` in `release-please-config.json`). Never edit these by hand.
+`extension/package-lock.json`, `extension/manifest.json`,
+`desktop/package.json` and `desktop/package-lock.json` (the list is
+`extra-files` in `release-please-config.json`; the desktop app shows it as
+its version). Never edit these by hand.
 `.github/workflows/versions.yml` runs `.github/scripts/check-version.mjs` on
 every pull request and push to `main`, and fails if any of them disagree; it
 also runs the release-notes tidy-up's tests. A new file that carries
@@ -113,15 +116,19 @@ repository's Settings > Actions > General > Workflow permissions, choose
 approve pull requests". Without it the Release workflow fails with
 "GitHub Actions is not permitted to create or approve pull requests".
 
-A pull request opened by that token gets no check results of its own: GitHub
-holds its runs for approval. `main` requires checks (`docs/ci.md`, "Required
-checks"), and a personal repository cannot exempt GitHub Actions from that
-rule. So before the merge, `.github/scripts/run-release-checks.mjs` starts
-CI, OpenSpec and Versions on the release branch with `workflow_dispatch`
-(the job's `actions: write`) and waits up to 45 minutes. Their results count
-for the release commit. Secrets (gitleaks) is skipped on such a run, which
-GitHub counts as passed; every change in the release was scanned in its own
-pull request.
+A pull request opened by that token gets no check results of its own:
+GitHub holds its runs for approval. `main` requires checks (`docs/ci.md`,
+"Required checks"), a personal repository cannot exempt GitHub Actions from
+that rule, and the rule counts only the pull request's own runs. Runs of the
+same workflows started with `workflow_dispatch` on the release commit do not
+count: the weekly run of 2026-12-21 started them, all passed, and the merge
+was still refused ("14 of 14 required status checks are expected"). So
+before the merge, `.github/scripts/run-release-checks.mjs` approves the
+release pull request's held CI, OpenSpec and Versions runs on the head commit
+(the job's `actions: write`), once each, and waits up to 45 minutes for them.
+If GitHub refuses the approval, the run stops and says so: approve the
+waiting runs on the release pull request yourself, then run the Release
+workflow again.
 
 The release is not merged when a check fails, or when `main` changed while the
 checks ran: the tag would then cover a change its notes do not list. Run the

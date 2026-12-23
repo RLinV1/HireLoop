@@ -24,7 +24,8 @@ Jobs page would be empty. `seed` fills it from the snapshot once:
 
 `sweep` closes what the cycle never claims. A seeded job has no
 `job_sources` row until a board read lists it, so one still without a row
-`SNAPSHOT_KEEP` after its last update was not found by any complete read: its
+`SNAPSHOT_KEEP` after its last update (a Workday posting: `RECENT_DAYS`, as a
+round of its boards takes days) was not found by any complete read: its
 posting closed between the snapshot and the stack's first reads. It closes
 with reason `unknown`. Only once the cycle has completed two reads of some
 board (`prior_read_at`), so a stack that cannot reach the internet keeps its
@@ -43,13 +44,14 @@ import urllib.request
 from pathlib import Path
 
 from pydantic import TypeAdapter
-from sqlalchemy import and_, exists, func, select, text, update
+from sqlalchemy import and_, case, exists, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.models import dto
 from app.models.jobs import Job_Post
 from app.models.scraper import Job_Source
 from app.schemas.jobs import JobListing
+from app.scraper.constants import RECENT_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +62,7 @@ _FEED = TypeAdapter(list[JobListing])
 BUNDLED = Path(__file__).parents[2] / "data" / "feed.json"
 DEFAULT_URL = "https://raw.githubusercontent.com/RLinV1/HireLoop/job-postings/feed.json.gz"
 # Long enough for every board to be read twice: quiet boards wait at most a
-# day (scraper QUIET_LONGEST), Workday's about every fourth 3-hour round.
+# day (scraper QUIET_LONGEST). Not Workday's: `sweep` keeps those longer.
 SNAPSHOT_KEEP = dt.timedelta(days=2)
 DOWNLOAD_TIMEOUT_S = 120
 # The download and the JSON inside it. A full feed was 19 MB gzipped, 88 MB
@@ -155,7 +157,11 @@ async def sweep(engine: AsyncEngine, *, keep: dt.timedelta = SNAPSHOT_KEEP) -> i
                 _jobs.c.source.is_(None),
                 _jobs.c.added_by_student.is_(False),
                 _jobs.c.status == dto.job_post_status.published,
-                _jobs.c.updated_at < now - keep,
+                _jobs.c.updated_at < case(
+                    (_jobs.c.apply_url.contains(".myworkdayjobs.com/", autoescape=True),
+                     now - dt.timedelta(days=RECENT_DAYS)),
+                    else_=now - keep,
+                ),
                 ~exists().where(_sources.c.apply_url == _jobs.c.apply_url),
             ))
             .values(status=dto.job_post_status.closed, closes_at=now, closed_reason="unknown",

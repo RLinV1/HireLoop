@@ -52,7 +52,7 @@ export function ConsentForm({ requestId }: { requestId: string }) {
         className={cn(
           BUTTON_SHAPE,
           BUTTON_SIZES.lg,
-          "text-ink w-full bg-slate-900/[0.06] transition-colors hover:bg-slate-900/[0.1] disabled:cursor-progress",
+          "text-ink bg-ink/[0.06] hover:bg-ink/[0.1] w-full transition-colors disabled:cursor-progress",
         )}
       >
         Deny

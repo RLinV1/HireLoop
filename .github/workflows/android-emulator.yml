@@ -40,7 +40,7 @@ jobs:
     env:
       COMPOSE: docker compose -f selfhost/docker-compose.yml
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # The runner image ships JDK 17 and the Android SDK; AGP 8.10 runs on 17.
@@ -99,7 +99,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://10.0.2.2:8000 -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:3000 -Pandroid.testInstrumentationRunnerArguments.email="$HIRELOOP_E2E_EMAIL" -Pandroid.testInstrumentationRunnerArguments.password="$HIRELOOP_E2E_PASSWORD" || (adb logcat -d > logcat.txt; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mFocusedWindow"; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity"; adb logcat -d | grep -iE "focus|autofill|not responding|ANR" | tail -80; exit 1)
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: android-emulator-test-report

@@ -166,4 +166,152 @@ class HireLoopApiTest {
         assertNull(store.load())
         assertTrue(server.takeRequest().path!!.endsWith("/autofill/session/logout"))
     }
+
+    @Test
+    fun anAnswerThatIsntJsonIsAnApiErrorNotACrash() = runTest {
+        // A captive portal or a proxy answers 200 with its own page.
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "text/html").setBody("<html>Sign in to the Wi-Fi</html>"))
+        val e = assertFailsWith<ApiException> { api(signedIn()).applications(applicant) }
+        assertEquals(HireLoopApi.UNREADABLE, e.message)
+    }
+
+    @Test
+    fun anAnswerOfTheWrongShapeIsAnApiError() = runTest {
+        server.enqueue(json("""{"detail":"not a list"}"""))
+        assertFailsWith<ApiException> { api(signedIn()).matches(applicant) }
+    }
+
+    @Test
+    fun aServerThatIsntThereSaysSoInPlainWords() = runTest {
+        val url = server.url("/").toString()
+        server.shutdown()
+        val e = assertFailsWith<Unreachable> { HireLoopApi(url, signedIn(), now = { 1_000 }).applications(applicant) }
+        assertEquals(Unreachable.MESSAGE, e.message)
+        // OkHttp's own words stay out of the message, as the cause.
+        assertTrue(e.cause is java.io.IOException)
+    }
+
+    @Test
+    fun aRefusedRefreshTokenSignsOutAndSaysSoOnce() = runTest {
+        server.enqueue(json("""{"detail":"Session expired."}""", 401))
+        val store = signedIn(expiresAt = 1_000)
+        var signedOut = 0
+        val api = HireLoopApi(server.url("/").toString(), store, now = { 1_000 }, onSignedOut = { signedOut++ })
+        assertFailsWith<ApiException> { api.applications(applicant) }
+        assertNull(store.load())
+        assertEquals(1, signedOut)
+        // Once signed out, a later call fails without asking the server or calling back again.
+        assertFailsWith<ApiException> { api.applications(applicant) }
+        assertEquals(1, signedOut)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun aRefreshTheServerCantDoRightNowKeepsTheSession() = runTest {
+        server.enqueue(json("""{"detail":"Sign-in service down."}""", 502))
+        val store = signedIn(expiresAt = 1_000)
+        var signedOut = 0
+        val api = HireLoopApi(server.url("/").toString(), store, now = { 1_000 }, onSignedOut = { signedOut++ })
+        assertFailsWith<ApiException> { api.applications(applicant) }
+        assertEquals("old-refresh", store.load()?.refreshToken)
+        assertEquals(0, signedOut)
+    }
+
+    @Test
+    fun aRetiredClientNeverUsesTheNextSignInsTokens() = runTest {
+        val shared = MemorySessionStore(Session("old-access", "old-refresh", 1_000, "sam@example.com"))
+        val oldStore = ClientSessionStore(shared)
+        var signedOut = 0
+        val old = HireLoopApi(server.url("/").toString(), oldStore, now = { 1_000 }, onSignedOut = { signedOut++ })
+        // Signed out, then signed in again (perhaps to another server): the shared store holds new tokens.
+        oldStore.retire()
+        shared.save(Session("new-access", "new-refresh", 10_000, "sam@example.com"))
+
+        val e = assertFailsWith<ApiException> { old.applications(applicant) }
+        assertEquals(401, e.status)
+        // Nothing sent, nothing cleared, no sign-out callback for the new session.
+        assertEquals(0, server.requestCount)
+        assertEquals("new-access", shared.load()?.accessToken)
+        assertEquals(0, signedOut)
+        assertTrue(!old.signedIn)
+    }
+
+    @Test
+    fun theDecksFiltersGoInTheMatchesQuery() = runTest {
+        server.enqueue(json("[]"))
+        api(signedIn()).matches(
+            applicant, size = 20, postedWithin = 7,
+            filters = DeckFilters(workStyles = setOf("remote"), jobTypes = setOf("internship"), sponsorsVisas = true),
+        )
+        assertEquals(
+            "/applicants/$applicant/auto-apply/matches?size=20&posted_within=7&work_style=remote&job_type=internship&visa=sponsors",
+            server.takeRequest().path,
+        )
+    }
+
+    @Test
+    fun locationsRolesAndSeasonsAreTheJobsPagesOptions() = runTest {
+        server.enqueue(json("""[{"code":"US","label":"United States","jobs":40},{"code":"US-CA","label":"California","jobs":12},{"code":"bad code","label":"x"}]"""))
+        server.enqueue(json("""{"work_style":[],"role":[{"value":"software_engineer","label":"Software Engineer","jobs":30},{"value":"Bad!","label":"x"}],"experience":[],"start_term":[{"value":"summer-2027","jobs":9},{"value":"2028","jobs":2},{"value":"someday","jobs":1}]}"""))
+        val api = api(signedIn())
+        assertEquals(listOf("US", "US-CA"), api.locations().map { it.code })
+        assertEquals("/jobs/locations", server.takeRequest().path)
+        val facets = api.facets()
+        assertEquals(listOf("Software Engineer"), facets.role.map { it.label })
+        assertEquals(listOf("summer-2027", "2028"), facets.startTerm.map { it.value })
+        assertEquals("/jobs/facets", server.takeRequest().path)
+    }
+
+    @Test
+    fun payAndStartDateGoInTheMatchesQuery() = runTest {
+        server.enqueue(json("[]"))
+        api(signedIn()).matches(
+            applicant, size = 20, postedWithin = null,
+            filters = DeckFilters(pay = Pay(35, "hour"), startTerms = setOf("summer-2027")),
+        )
+        assertEquals(
+            "/applicants/$applicant/auto-apply/matches?size=20&min_pay=35&pay_per=hour&start_term=summer-2027",
+            server.takeRequest().path,
+        )
+    }
+
+    @Test
+    fun aLogoComesFromTheServerWithNoToken() = runTest {
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 1, 2, 3)
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/png").setBody(okio.Buffer().write(png)))
+        val bytes = api(signedIn()).logo("Acme.com")
+        assertTrue(png.contentEquals(bytes))
+        val request = server.takeRequest()
+        assertEquals("/company-logos/acme.com", request.path)
+        assertNull(request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun aLogoThatIsntASmallImageIsNone() = runTest {
+        val api = api(signedIn())
+        server.enqueue(json("""{"detail":"No logo"}""", 404))
+        assertNull(api.logo("acme.com"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("<html>"))
+        assertNull(api.logo("acme.com"))
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "image/png")
+                .setBody(okio.Buffer().write(ByteArray(HireLoopApi.MAX_LOGO_BYTES + 1))),
+        )
+        assertNull(api.logo("acme.com"))
+        // Not a domain the server takes: nothing is asked.
+        assertNull(api.logo("../autofill/config"))
+        assertNull(api.logo("localhost"))
+        assertNull(api.logo(null))
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun placesAndRolesGoInTheMatchesQuery() = runTest {
+        server.enqueue(json("[]"))
+        api(signedIn()).matches(applicant, filters = DeckFilters(places = setOf("US-CA"), roles = setOf("software_engineer")))
+        assertEquals(
+            "/applicants/$applicant/auto-apply/matches?size=20&location=US-CA&role=software_engineer",
+            server.takeRequest().path,
+        )
+    }
 }
