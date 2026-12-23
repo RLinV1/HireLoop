@@ -663,3 +663,33 @@ test("a search box that drops free text gets the closest suggestion, marked to c
   assert.equal(box.value, "SUNY at Stony Brook");
   assert.equal(result.status, "review");
 });
+
+test("a school under another of its names is the closest one, never another campus or a college", () => {
+  const { closest } = require("../src/content/options.js");
+  const near = (value, label) => closest("school", value, [{ label }], {});
+  for (const label of ["SUNY Stony Brook", "State University of New York at Stony Brook", "The State University of New York - Stony Brook"]) {
+    assert.equal(near("Stony Brook University", label), 0, label);
+  }
+  assert.equal(near("Stony Brook University", "SUNY Buffalo"), -1);
+  assert.equal(near("Boston University", "Boston College"), -1);
+});
+
+test("a school list searched by the full name is searched by its short name, then its Other entry", async () => {
+  const facts = { ...buildFacts(sampleData()), school: "Stony Brook University" };
+  const listed = async (answer) => {
+    const doc = load("greenhouse-like.html").window.document;
+    doc.body.innerHTML = '<form><label for="s">School</label><input id="s" type="text" role="combobox" aria-autocomplete="list" aria-controls="list"><ul id="list" role="listbox"></ul></form>';
+    const box = doc.getElementById("s");
+    const list = doc.getElementById("list");
+    let picked = "";
+    box.addEventListener("input", () => {
+      list.innerHTML = answer(box.value).map((label) => `<li role="option">${label}</li>`).join("");
+      for (const o of list.children) o.addEventListener("click", () => { picked = box.value = o.textContent; list.innerHTML = ""; });
+    });
+    box.addEventListener("focusout", () => { if (box.value !== picked) box.value = ""; });
+    const [result] = await fillAll(scan(doc), facts, quick);
+    return [box.value, result.status];
+  };
+  assert.deepEqual(await listed((q) => (q === "Stony Brook" ? ["SUNY Stony Brook"] : [])), ["SUNY Stony Brook", "review"]);
+  assert.deepEqual(await listed((q) => (q === "" ? ["Clemson", "Other (not Listed)"] : [])), ["Other (not Listed)", "review"]);
+});

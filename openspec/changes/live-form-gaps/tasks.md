@@ -6,3 +6,4 @@
 - [x] 1.4 A certification is a consent even when it names a supervisor
 - [x] 1.5 Job alert boxes are left out
 - [x] 1.8 Location preference lists are left to the applicant
+- [x] 1.7 School lists: short-name search, Other entry, no college for a university

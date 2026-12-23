@@ -384,6 +384,11 @@
     return best;
   }
 
+  function otherKind(a, b) {
+    const kind = (w) => (/\bcollege\b/.test(w) ? "college" : /\buniversity\b/.test(w) ? "university" : "");
+    return Boolean(kind(a) && kind(b) && kind(a) !== kind(b));
+  }
+
   function closest(key, value, options, facts = {}) {
     if (!CLOSEST.has(key) || value == null || value === "" || Array.isArray(value)) return -1;
     const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
@@ -408,7 +413,7 @@
       const same = level ? labels.findIndex((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : -1;
       return same >= 0 ? same : other;
     }
-    const near = closestByWords(labels, want);
+    const near = closestByWords(key === "school" ? labels.map((w) => (otherKind(w, want) ? "" : w)) : labels, want);
     return near >= 0 ? near : other;
   }
 

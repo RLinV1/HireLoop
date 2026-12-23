@@ -6,6 +6,9 @@ asks for the wrong thing or names the wrong reason.
 
 ## What Changes
 
+- A school list is also searched by the short name ("Stony Brook"), falls
+  back to its Other entry, and never takes a college for a university.
+
 - Location preference lists are no longer answered with the applicant's
   address.
 

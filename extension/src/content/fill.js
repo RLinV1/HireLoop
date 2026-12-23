@@ -328,6 +328,10 @@
       const city = value.split(",")[0].trim();
       if (city.length >= 3) out.push(city);
     }
+    if (key === "school") {
+      const short = value.replace(/^the\s+/i, "").replace(/\s+university$/i, "");
+      if (short !== value && short.length >= 3) out.push(short);
+    }
     if ((key === "location" || key === "city") && options.inNewYorkCity(value, facts)) out.push("New York City", "New York");
     return out;
   }
@@ -391,7 +395,7 @@
         return { status: "review", value: typed, reason: sawOptions ? "Typed in; no suggestion matched, so check it" : "Typed in; check the suggestion list" };
       }
       if (el.value) typeInto(el, "");
-      if (sawOptions || key === "how_heard") {
+      if (sawOptions || key === "how_heard" || key === "school") {
         el.focus && el.focus();
         if (d.kind === "combobox") pointerClick(el);
         typeInto(el, nearSearch || "");

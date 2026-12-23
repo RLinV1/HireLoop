@@ -57,3 +57,17 @@ location" list, to the applicant.
 #### Scenario: Greenhouse Location Preference
 - **WHEN** a required list is labelled "Location Preference"
 - **THEN** it is left blank with the reason "Not in your saved data"
+
+### Requirement: A school list is searched by the short name too
+The extension SHALL search a school list by the name without a trailing
+"University" when the full name finds nothing, then take the list's Other
+entry, marked to check. It SHALL NOT take a college for a university of the
+same name.
+
+#### Scenario: The list words it "SUNY Stony Brook"
+- **WHEN** the saved school is "Stony Brook University" and only a search for "Stony Brook" lists "SUNY Stony Brook"
+- **THEN** that option is picked and marked to check
+
+#### Scenario: A fixed list without the school
+- **WHEN** a school list has no matching school and has "Other (not Listed)"
+- **THEN** Other is picked and marked to check
