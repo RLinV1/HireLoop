@@ -175,6 +175,15 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   CSP allows `data:` for images only). With none, the tile shows the
   company's first letter, hidden from screen readers; the logo is named
   "<company> logo", as on Android.
+- **Build-tool overrides** (`package.json` `overrides`): electron-builder
+  26.18 still asks for tar 7, plist 3, and minimatch 10 and semver 7.7 in
+  app-builder-lib and @electron/universal, which carry known advisories
+  (dev only, so CI's `--omit=dev` audit doesn't see them). The overrides
+  move them to tar 8, plist 5 and minimatch 11 (ESM packages with the same
+  named exports, which Node 22 can `require`) and semver 7.8.6. Run plain
+  `npm audit` here after changing a dev dependency. Drop an override once
+  electron-builder asks for that version itself; the desktop workflow's
+  packaging on all three systems is what checks they still work.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
   as the Android app's `Theme.kt`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
