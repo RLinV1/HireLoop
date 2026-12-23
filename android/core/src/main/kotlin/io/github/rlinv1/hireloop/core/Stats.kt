@@ -15,6 +15,8 @@ data class WeekCount(val start: LocalDate, val applied: Int)
 data class Stats(
     val queued: Int,
     val needsYou: Int,
+    /** Started at an employer's form (the extension filled it), not yet submitted. */
+    val inProgress: Int,
     val applied: Int,
     val interviewing: Int,
     val offers: Int,
@@ -51,6 +53,7 @@ data class Stats(
             return Stats(
                 queued = n(Stages.QUEUED),
                 needsYou = n(Stages.NEEDS_YOU),
+                inProgress = n(Stages.IN_PROGRESS),
                 applied = applied,
                 interviewing = n(Stages.INTERVIEWING),
                 offers = n(Stages.OFFER),

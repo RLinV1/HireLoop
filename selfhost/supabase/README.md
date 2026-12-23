@@ -83,9 +83,9 @@ Alembic is the only way to change the schema. Do not edit tables by hand.
 
 ## Email
 
-Sign-up goes through the API. It creates the user through the admin API and
-then asks Auth to send the confirmation email. Password sign-in refuses an
-unconfirmed email, so Auth must be able to send mail somewhere.
+Sign-up goes through the API. By default, the Compose stack creates the
+account already confirmed. When `AUTH_AUTOCONFIRM=false`, the API asks Auth
+to send a confirmation link that the user opens before signing in.
 
 - **Default: Mailpit.** Every email lands at http://localhost:8025. Nothing
   leaves the machine.

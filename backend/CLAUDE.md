@@ -33,9 +33,11 @@ it.
 
 Check the lock for known advisories before a release:
 `uv export --frozen --no-hashes --all-groups --no-emit-project | grep -v workit > /tmp/req.txt`,
-then `uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip`. `pypdf` is held
-below 7 (`pyproject.toml`) until someone checks the 7.0 changes against
-`services/text_extraction.py` and `services/pdf_spaces.py`.
+then `uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip`. `pypdf` is at 7.2
+or newer for CVE-2026-150312 and held below 7.4.2 (`pyproject.toml`):
+7.2.0 to 7.4.1 pass `tests/test_pdf_spaces.py`, 7.4.2 fails it (2026-12-22,
+it changed the layout-mode text state `services/pdf_spaces.py` reads). Run
+those tests and `tests/test_text_extraction.py` before raising the cap.
 
 ```
 uv sync                                         install from the lock
@@ -390,7 +392,19 @@ catalog of boards is `../scraper/boards.csv`.
   through `import_feed`. Phase 2
   fetches description pages for postings that lack the current
   `description_version` (capped per cycle, retried up to 3 times). A
-  description is enrichment; it never filters a posting out.
+  description is enrichment; it never filters a posting out. The newest
+  postings are read first. A date after now is no date (`parse_posted_at`),
+  and a list location that names only a work style ("In-Office", "Hybrid")
+  is no place: `job_to_listing` keeps the style and drops the location. The page's
+  posting date fills a missing one (it can then age a posting out of the window), and
+  its places fill an empty location. A page read once is not read again, so
+  **a listing that states nothing never clears what is stored** (`_upsert` in
+  `import_jobs.py`): most page-reading systems' lists carry no description,
+  facts, date or place, and writing NULL lost them at each change of a board's
+  list. A listing with no description still updates a fact it does state (a
+  list's work style, a feed's level from the title); one with a description
+  replaces every fact, so a removed one is cleared. A new page column joins
+  `_PAGE_COLUMNS` there.
 - **Reader and writer split.** A few async readers pull boards from a queue
   (no database), and one writer batches results into transactions. A cycle
   lease (`scraper_cycle_leases`) keeps two cycles from running at once; a
@@ -400,7 +414,14 @@ catalog of boards is `../scraper/boards.csv`.
   both.
 - **Closure.** A posting stale on every enabled board for two complete reads
   and supported by no other board is closed (`gone_from_board`). A surge
-  guard refuses mass closures (`tests/test_closures.py`).
+  guard refuses mass closures (`tests/test_closures.py`). A Workday board is read
+  only through the two-week window, so a Workday posting with no date, or older
+  than the window at the board's last read, is left open: a later removal of one
+  is never seen. The Jobs page hides it by date; an undated one it dates by
+  import, so that one can stay up to 14 days.
+- **A board left for later** (its lane's `budget_s` is spent, or Workday keeps
+  refusing) is counted as `boards_deferred` and writes nothing, and a refused
+  description is not stamped, so neither counts against it.
 - **The catalog sync upserts in batches** (`SYNC_BATCH`): asyncpg takes 32,767
   bind parameters per statement, and a board is 8. One insert of the whole
   catalog failed once the catalog passed 4,095 boards.
@@ -484,7 +505,8 @@ imports it when the database holds no scraped board job: the newest copy from
 Seeded rows are plain board jobs (source NULL), imported with
 `close_missing=False`; a board read claims each it lists by writing its
 `job_sources` row. Each round's `sweep` closes, as `unknown`, a published
-board job with no `job_sources` row and no update in two days, but only once
+board job with no `job_sources` row and no update in two days (a
+`myworkdayjobs.com` one: `RECENT_DAYS`), but only once
 some board has two complete reads, so an offline stack keeps its snapshot.
 Seeding is skipped on any stack with scraped jobs, so an old snapshot never
 overwrites newer reads.

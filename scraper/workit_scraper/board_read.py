@@ -43,6 +43,8 @@ def failure_reason(error: Exception) -> str:
         return "connection"
     if isinstance(error, providers.Incomplete):
         return "incomplete"
+    if isinstance(error, providers.Refused):
+        return "refused"
     if isinstance(error, ValueError | AssertionError):
         return "unreadable answer"
     return type(error).__name__

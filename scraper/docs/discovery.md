@@ -26,7 +26,8 @@ and commit the diff yourself.
 Channels:
 
 - `curated`: the public internship and new-grad lists, plus crypto-jobs-fyi's
-  datasets. `hn`: monthly "Who is hiring?" threads.
+  datasets. An Eightfold link there has no `domain=`, so it names no board.
+  `hn`: monthly "Who is hiring?" threads.
 - `ddg`, `github`, `google`: search channels. GitHub needs `GITHUB_TOKEN` or
   `GH_TOKEN`; Google needs `GOOGLE_CSE_KEY` and `GOOGLE_CSE_CX`; DuckDuckGo needs
   no key and may refuse requests.
