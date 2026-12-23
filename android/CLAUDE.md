@@ -161,8 +161,14 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `read_filters`, which `matches` reads). `core/DeckFilters.kt` keeps the
   lists; a saved value that is no longer offered is dropped on read. Keep it
   in step with the Jobs page.
-- The app's colors are the web app's (`frontend/src/shared-ui/tokens.css`):
-  `ui/Theme.kt`'s `Brand`.
+- The app's colors are the web app's, light and dark
+  (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):
+  `ui/Theme.kt`'s `LightBrand` and `DarkBrand`, read through `Brand`. The
+  app follows the phone's dark mode, as the website's System choice follows
+  the computer; `res/values-night/themes.xml` gives the window a dark theme,
+  which the HireLoop tab's web view passes to the website as
+  `prefers-color-scheme: dark`. Draw cards and tiles with `Brand.Panel`,
+  never a fixed white.
 
 ## Open
 

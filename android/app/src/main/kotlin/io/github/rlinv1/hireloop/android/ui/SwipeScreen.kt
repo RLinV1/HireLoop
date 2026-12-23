@@ -160,7 +160,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                     onClick = { fling = Swipe.LEFT },
                     enabled = enabled,
                     modifier = Modifier.size(64.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Brand.Skip),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Panel, contentColor = Brand.Skip),
                 ) { Icon(Icons.Filled.Close, contentDescription = "Skip this job", modifier = Modifier.size(32.dp)) }
                 TextButton(onClick = { model.undo() }, enabled = state.undo != null) { Text("Undo") }
                 FilledIconButton(
@@ -404,7 +404,7 @@ fun JobCardView(card: JobCard, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(Brand.Panel)
             .border(1.dp, Brand.Line, RoundedCornerShape(20.dp))
             .padding(20.dp),
     ) {
