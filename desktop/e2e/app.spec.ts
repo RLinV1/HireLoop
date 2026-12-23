@@ -156,6 +156,64 @@ test("Filters narrow the deck as the Jobs page's do", async () => {
   await app.close();
 });
 
+test("Location, Role, Salary and Start Date come from the server's lists", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click("#filters-button");
+
+  // Location: the busiest twelve, then Show all; a state names its country.
+  const places = page.locator('[aria-label="Location"] [data-filter^="places:"]');
+  await expect(places).toHaveCount(12);
+  await page.click('[data-show-all="places"]');
+  await expect(places).toHaveCount(15);
+  await page.click('[data-filter="places:US-CA"]');
+  await expect(page.locator('[data-filter="places:US-CA"]')).toHaveText("California, US");
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  expect(server.state.lastMatchesQuery).toContain("location=US-CA");
+  await page.click('[data-filter="places:US-CA"]');
+
+  await page.click('[data-filter="roles:data_scientist"]');
+  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
+  expect(server.state.lastMatchesQuery).toContain("role=data_scientist");
+  await page.click("#clear-filters");
+
+  // Salary: Yearly $120k+ keeps Acmeworks only.
+  await page.click('[data-filter="payUnit:year"]');
+  await page.click('[data-filter="pay:year:120000"]');
+  await expect(page.locator("#filters-button")).toHaveText("Filters (1)");
+  expect(server.state.lastMatchesQuery).toContain("min_pay=120000&pay_per=year");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click("#queue");
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
+  await page.click("#undo");
+  // An internship is paid by the hour: picking it drops the yearly minimum and offers Hourly only.
+  await page.click('[data-filter="jobTypes:internship"]');
+  await expect(page.locator("#filters-button")).toHaveText("Filters (1)");
+  await expect(page.locator('[data-filter="payUnit:year"]')).toHaveCount(0);
+  await page.click('[data-filter="pay:hour:35"]');
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  await page.click("#clear-filters");
+
+  await page.click('[data-filter="startTerms:summer-2027"]');
+  await expect(page.locator('[data-filter="startTerms:summer-2027"]')).toHaveText("Summer 2027");
+  expect(server.state.lastMatchesQuery).toContain("start_term=summer-2027");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await page.click("#queue");
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  await page.click("#queue");
+  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
+  await app.close();
+
+  // The filters are kept for the next launch.
+  const again = await launch();
+  // Where the system can't keep the session (Linux with no keyring), sign in again.
+  if (await again.page.locator("#address").isVisible()) await signIn(again.page);
+  await again.page.click("#filters-button");
+  await expect(again.page.locator('[data-filter="startTerms:summer-2027"]')).toHaveAttribute("aria-pressed", "true");
+  await again.app.close();
+});
+
 test("a card shows its company's logo from the user's server, or its letter", async () => {
   const { app, page } = await launch();
   await signIn(page);

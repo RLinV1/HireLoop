@@ -8,8 +8,19 @@ import {
   EXPERIENCE_OPTIONS,
   filterCount,
   JOB_TYPE_OPTIONS,
+  NO_FILTERS,
+  PAY_OPTIONS,
+  PAY_UNITS,
+  payLabel,
+  payUnits,
+  SHORT_LIST,
+  shownChoices,
   WORKPLACE_OPTIONS,
+  withJobTypes,
   type DeckFilters,
+  type FilterOption,
+  type FilterOptions,
+  type Pay,
 } from "../core/deck-filters.ts";
 import { companyLetter, jobFacts } from "../core/job-format.ts";
 import { Stages, type JobCard } from "../core/models.ts";
@@ -59,6 +70,7 @@ function unwrap<T>(r: Result<T>): T {
 // --- start ---
 
 bridge.onSignedOut(async () => {
+  filterOptions = null;
   state = await bridge.state();
   render();
 });
@@ -202,6 +214,7 @@ function topBar(): HTMLElement {
         id: "sign-out",
         onclick: async () => {
           state = await bridge.signOut();
+          filterOptions = null;
           render();
         },
       },
@@ -321,6 +334,7 @@ function swipePage(): HTMLElement {
         const open = panel.hidden;
         panel.hidden = !open;
         filtersButton.setAttribute("aria-expanded", String(open));
+        if (open) panel.dispatchEvent(new Event("opened"));
       },
     },
     filtersLabel(),
@@ -338,9 +352,20 @@ function filtersLabel(): string {
   return n ? `Filters (${n})` : "Filters";
 }
 
-/** Workplace, Job Type, Experience and Sponsors Visas, as on the Jobs page. Each change deals again. */
+/** What the server lists for Location, Role and Start Date: loaded when the panel first opens, dropped at sign-out. */
+let filterOptions: FilterOptions | null = null;
+
+/**
+ * The Jobs page's filters: Location, Role, Workplace, Job Type, Experience,
+ * Salary, Start Date and Sponsors Visas. Each change deals again.
+ */
 function filtersPanel(): HTMLElement {
   const panel = h("section", { class: "filters", id: "filters", hidden: true, "aria-label": "Filters" });
+  const showAll = { places: false, roles: false };
+  let loading = false;
+  let loadError: string | null = null;
+  let payUnit: Pay["per"] | null = state.filters.pay?.per ?? null;
+
   const apply = async (next: DeckFilters) => {
     state.filters = await bridge.setFilters(next);
     const button = document.getElementById("filters-button");
@@ -348,51 +373,153 @@ function filtersPanel(): HTMLElement {
     draw();
     await sharedDeck?.restart();
   };
-  const group = (
-    title: string,
-    key: "workStyles" | "jobTypes" | "experience",
-    options: ReadonlyArray<readonly [string, string]>,
-  ) =>
+  const toggled = (list: readonly string[], value: string) =>
+    list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+
+  const load = async () => {
+    if (filterOptions || loading) return;
+    loading = true;
+    loadError = null;
+    draw();
+    const r = await bridge.filterOptions();
+    loading = false;
+    if (r.ok) filterOptions = r.value;
+    else loadError = r.message;
+    draw();
+  };
+  panel.addEventListener("opened", () => void load());
+
+  const chip = (filter: string, pressed: boolean, label: string, onclick: () => void) =>
+    h("button", { class: "chip", "data-filter": filter, "aria-pressed": String(pressed), onclick }, label);
+  const group = (title: string, ...children: Array<Node | null>) =>
     h(
       "div",
-      { class: "filter-group" },
+      { class: "filter-group", role: "group", "aria-label": title },
       h("div", { class: "filter-title" }, title),
+      ...children,
+    );
+  const fixed = (title: string, key: "workStyles" | "experience", options: ReadonlyArray<readonly [string, string]>) =>
+    group(
+      title,
       ...options.map(([value, label]) =>
-        h(
-          "button",
-          {
-            class: "chip",
-            "data-filter": `${key}:${value}`,
-            "aria-pressed": String(state.filters[key].includes(value)),
-            onclick: () => {
-              const list = state.filters[key];
-              const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-              void apply({ ...state.filters, [key]: next });
-            },
-          },
+        chip(
+          `${key}:${value}`,
+          state.filters[key].includes(value),
           label,
+          () => void apply({ ...state.filters, [key]: toggled(state.filters[key], value) }),
         ),
       ),
     );
-  const draw = () => {
-    panel.replaceChildren();
-    panel.append(
-      group("Workplace", "workStyles", WORKPLACE_OPTIONS),
-      group("Job Type", "jobTypes", JOB_TYPE_OPTIONS),
-      group("Experience", "experience", EXPERIENCE_OPTIONS),
+  /** Location, Role or Start Date: from the server, or a note while it loads or failed. */
+  const listed = (title: string, key: "places" | "roles" | "startTerms", options: FilterOption[] | undefined) => {
+    if (!options) {
+      if (loadError) {
+        return group(
+          title,
+          h("span", { class: "filter-note" }, loadError),
+          h("button", { class: "link-button", "data-retry": key, onclick: () => void load() }, "Try again"),
+        );
+      }
+      return group(title, h("span", { class: "filter-note" }, "Loading…"));
+    }
+    if (key === "startTerms" && options.length === 0) {
+      return group(title, h("span", { class: "filter-note" }, "No start dates in the feed yet."));
+    }
+    const all = key === "startTerms" || showAll[key];
+    const shown = shownChoices(options, state.filters[key], all ? null : SHORT_LIST);
+    const more =
+      !all && options.length > SHORT_LIST
+        ? h(
+            "button",
+            {
+              class: "link-button",
+              "data-show-all": key,
+              onclick: () => {
+                showAll[key as "places" | "roles"] = true;
+                draw();
+              },
+            },
+            `Show all ${options.length}`,
+          )
+        : null;
+    return group(
+      title,
+      ...shown.map((o) =>
+        chip(
+          `${key}:${o.value}`,
+          state.filters[key].includes(o.value),
+          o.label,
+          () => void apply({ ...state.filters, [key]: toggled(state.filters[key], o.value) }),
+        ),
+      ),
+      more,
+    );
+  };
+  const salary = () => {
+    const units = payUnits(state.filters.jobTypes);
+    const unit = payUnit && units.includes(payUnit) ? payUnit : units[0];
+    return group(
+      "Salary",
+      // Hourly or Yearly picks which presets show: one of two, so a radio pair.
       h(
-        "div",
-        { class: "filter-group" },
-        h("div", { class: "filter-title" }, "Visa"),
-        h(
-          "button",
-          {
-            class: "chip",
-            "data-filter": "visa",
-            "aria-pressed": String(state.filters.visa),
-            onclick: () => void apply({ ...state.filters, visa: !state.filters.visa }),
-          },
+        "span",
+        { class: "units", role: "radiogroup", "aria-label": "Pay by" },
+        ...PAY_UNITS.filter(([u]) => units.includes(u)).map(([u, label]) =>
+          h(
+            "button",
+            {
+              class: "chip",
+              role: "radio",
+              "data-filter": `payUnit:${u}`,
+              "aria-checked": String(u === unit),
+              onclick: () => {
+                payUnit = u;
+                draw();
+              },
+            },
+            label,
+          ),
+        ),
+      ),
+      h("span", { class: "filter-gap" }),
+      ...PAY_OPTIONS[unit].map((min) => {
+        const pay: Pay = { min, per: unit };
+        const on = state.filters.pay?.min === min && state.filters.pay.per === unit;
+        return chip(
+          `pay:${unit}:${min}`,
+          on,
+          payLabel(pay),
+          () => void apply({ ...state.filters, pay: on ? null : pay }),
+        );
+      }),
+    );
+  };
+  const draw = () => {
+    panel.replaceChildren(
+      listed("Location", "places", filterOptions?.places),
+      listed("Role", "roles", filterOptions?.roles),
+      fixed("Workplace", "workStyles", WORKPLACE_OPTIONS),
+      group(
+        "Job Type",
+        ...JOB_TYPE_OPTIONS.map(([value, label]) =>
+          chip(
+            `jobTypes:${value}`,
+            state.filters.jobTypes.includes(value),
+            label,
+            () => void apply(withJobTypes(state.filters, toggled(state.filters.jobTypes, value))),
+          ),
+        ),
+      ),
+      fixed("Experience", "experience", EXPERIENCE_OPTIONS),
+      salary(),
+      listed("Start Date", "startTerms", filterOptions?.seasons),
+      group(
+        "Visa",
+        chip(
+          "visa",
+          state.filters.visa,
           "Sponsors Visas",
+          () => void apply({ ...state.filters, visa: !state.filters.visa }),
         ),
       ),
     );
@@ -400,11 +527,7 @@ function filtersPanel(): HTMLElement {
       panel.append(
         h(
           "button",
-          {
-            class: "link-button",
-            id: "clear-filters",
-            onclick: () => void apply({ workStyles: [], jobTypes: [], experience: [], visa: false }),
-          },
+          { class: "link-button", id: "clear-filters", onclick: () => void apply(NO_FILTERS) },
           "Clear filters",
         ),
       );

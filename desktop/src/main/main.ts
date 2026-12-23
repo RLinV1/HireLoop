@@ -456,6 +456,13 @@ function registerIpc() {
     settings.update({ datePosted: validDatePosted(a.days) });
   });
 
+  handle(Channels.filterOptions, () =>
+    attempt(async () => {
+      if (!api) throw new ApiError(401, "Signed out. Sign in again.");
+      return api.filterOptions();
+    }),
+  );
+
   handle<{ filters: unknown }, unknown>(Channels.setFilters, (a) => {
     settings.update({ filters: cleanFilters(a.filters) });
     return settings.get().filters;

@@ -18,6 +18,7 @@ const bridge: HireLoopBridge = {
   logo: (domain) => ipcRenderer.invoke(Channels.logo, { domain }),
   setDatePosted: (days) => ipcRenderer.invoke(Channels.setDatePosted, { days }),
   setFilters: (filters) => ipcRenderer.invoke(Channels.setFilters, { filters }),
+  filterOptions: () => ipcRenderer.invoke(Channels.filterOptions),
   showWebsite: (show) => ipcRenderer.invoke(Channels.showWebsite, { show }),
   setWebAddress: (address) => ipcRenderer.invoke(Channels.setWebAddress, { address }),
   openPosting: (url) => ipcRenderer.invoke(Channels.openPosting, { url }),

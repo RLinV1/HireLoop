@@ -129,9 +129,16 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   website's port (`guessWebAddress`); the user can type another.
 - **The deck's filters are the Jobs page's** (`src/core/deck-filters.ts`,
   from `frontend/.../jobs/filter-query.ts` and the API's `read_filters`):
-  Date Posted, Workplace, Job Type, Experience and Sponsors Visas, sent to
-  `matches` as the same query parameters. Keep the options in step when the
-  Jobs page's change. Location and role aren't offered yet.
+  Date Posted, Location, Role, Workplace, Job Type, Experience, Salary
+  presets, Start Date and Sponsors Visas, sent to `matches` as the same
+  query parameters, as the Android app's `DeckFilters.kt` does. Location,
+  Role and Start Date come from `GET /jobs/locations` and `GET /jobs/facets`
+  (`HireLoopApi.filterOptions`, loaded when the panel first opens, dropped
+  at sign-out); codes, slugs and seasons must match the API's own patterns
+  and caps (60, 60, 12) on read, on save and before any query. Salary offers
+  only the units the picked job types are paid in, and a job type change
+  drops a pay that no longer fits (`withJobTypes`), as the Jobs page greys
+  it out. Keep the options in step when the Jobs page's change.
 - **Packaged builds flip Electron's fuses** (`electron-builder.yml`): no
   `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, the app only
   from its `app.asar`, whose integrity is checked, and encrypted cookies.

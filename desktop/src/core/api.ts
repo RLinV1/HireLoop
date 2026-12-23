@@ -5,7 +5,14 @@
 // host. Plain TypeScript: the fetch it uses is passed in (Electron's
 // network stack in the app, a stand-in in tests).
 
-import { filterQuery, type DeckFilters } from "./deck-filters.ts";
+import {
+  filterQuery,
+  placeChoices,
+  roleChoices,
+  seasonChoices,
+  type DeckFilters,
+  type FilterOptions,
+} from "./deck-filters.ts";
 import type { Account, Application, ApplicationStage, JobCard, ServerConfig, Session } from "./models.ts";
 import { parseServerAddress } from "./server-address.ts";
 
@@ -163,6 +170,26 @@ export class HireLoopApi {
       throw notHireLoop();
     }
     return list;
+  }
+
+  /**
+   * What the Filters panel offers from the server: the places the Jobs
+   * page's Location filter lists (GET /jobs/locations), and the roles and
+   * Start Date seasons GET /jobs/facets counts. Values that don't match the
+   * API's own patterns are dropped, so none reaches a query unchecked.
+   */
+  async filterOptions(): Promise<FilterOptions> {
+    const [places, facets] = await Promise.all([
+      this.json<unknown>("GET", "/jobs/locations"),
+      this.json<unknown>("GET", "/jobs/facets"),
+    ]);
+    if (!Array.isArray(places) || !isObject(facets)) throw notHireLoop();
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter(isObject) : []);
+    return {
+      places: placeChoices(list(places) as Array<{ code: string; label: string; jobs?: number }>),
+      roles: roleChoices(list(facets.role) as Array<{ value: string; label: string; jobs?: number }>),
+      seasons: seasonChoices(list(facets.start_term) as Array<{ value: string; jobs?: number }>),
+    };
   }
 
   /**

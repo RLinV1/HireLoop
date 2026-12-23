@@ -3,7 +3,7 @@
 // the main process through these channels, and every answer is a Result, so
 // a failure keeps its status and sentence across the bridge.
 
-import type { DeckFilters } from "../core/deck-filters.ts";
+import type { DeckFilters, FilterOptions } from "../core/deck-filters.ts";
 import type { Application, ApplicationStage, JobCard } from "../core/models.ts";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; status: number; message: string; network?: boolean };
@@ -49,6 +49,8 @@ export interface HireLoopBridge {
   logo(domain: string): Promise<string | null>;
   setDatePosted(days: number | null): Promise<void>;
   setFilters(filters: DeckFilters): Promise<DeckFilters>;
+  /** The places, roles and Start Date seasons the server lists, for the Filters panel. */
+  filterOptions(): Promise<Result<FilterOptions>>;
   /** Shows the HireLoop tab's website under the top bar, or hides it. */
   showWebsite(show: boolean): Promise<WebStatus>;
   /** The website's address the user typed, when the guess didn't open. */
@@ -75,6 +77,7 @@ export const Channels = {
   logo: "hireloop:logo",
   setDatePosted: "hireloop:set-date-posted",
   setFilters: "hireloop:set-filters",
+  filterOptions: "hireloop:filter-options",
   showWebsite: "hireloop:show-website",
   setWebAddress: "hireloop:set-web-address",
   openPosting: "hireloop:open-posting",

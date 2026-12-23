@@ -102,6 +102,14 @@ test("the deck is the API's matches, and a swipe right queues the job", async ()
   await expect.poll(topJob).toBe(job);
 });
 
+test("the Filters panel lists the stack's places and roles", async () => {
+  await expect(page.locator("#card")).toBeVisible();
+  await page.click("#filters-button");
+  await expect(page.locator('[data-filter^="places:"]').first()).toBeVisible();
+  await expect(page.locator('[data-filter^="roles:"]').first()).toBeVisible();
+  await page.click("#filters-button");
+});
+
 test("the top card shows its company's logo from the stack", async () => {
   // android/e2e/seed.py keeps a logo for every seeded company's domain.
   await expect(page.locator("#card")).toBeVisible();

@@ -31,8 +31,35 @@ const job = (n, company, daysAgo, extra = {}) => ({
     { text: "Python", met: true },
     { text: "Kotlin", met: false },
   ],
+  // The stand-in's own: where the job is and its role, for Location and Role.
+  place: "US-NY",
+  role: "software_engineer",
   ...extra,
 });
+
+/**
+ * GET /jobs/locations: New York, California and Texas hold the deck's jobs;
+ * twelve more places hold none here, so the list runs past the short list.
+ */
+const LOCATIONS = [
+  { code: "US", label: "United States", jobs: 5 },
+  { code: "US-NY", label: "New York", jobs: 3 },
+  { code: "US-CA", label: "California", jobs: 1 },
+  { code: "US-TX", label: "Texas", jobs: 1 },
+  ...[
+    "Alberta",
+    "Bavaria",
+    "Catalonia",
+    "Dublin",
+    "Essex",
+    "Flanders",
+    "Galicia",
+    "Hesse",
+    "Iowa",
+    "Jutland",
+    "Kent",
+  ].map((label, i) => ({ code: `ZZ-${String.fromCharCode(65 + i)}${String.fromCharCode(65 + i)}`, label, jobs: 0 })),
+];
 
 export function startStandIn() {
   const state = {
@@ -42,9 +69,18 @@ export function startStandIn() {
         salary_max: 150000,
         salary_period: "year",
         company_domain: "acmeworks.example",
+        start_term: "summer-2027",
       }),
-      job(2, "Brightwave", 1, { job_type: "internship", company_domain: "brightwave.example" }),
-      job(3, "Cobaltix", 2, { work_style: "remote", sponsors: true }),
+      job(2, "Brightwave", 1, {
+        job_type: "internship",
+        company_domain: "brightwave.example",
+        salary_min: 40,
+        salary_max: 45,
+        salary_period: "hour",
+        start_term: "summer-2027",
+        place: "US-CA",
+      }),
+      job(3, "Cobaltix", 2, { work_style: "remote", sponsors: true, place: "US-TX", role: "data_scientist" }),
       job(4, "Driftline", 9, { work_style: "onsite" }),
       job(5, "Emberly", 10),
     ],
@@ -132,6 +168,19 @@ export function startStandIn() {
       });
     }
     const prefix = `/applicants/${APPLICANT}`;
+    if (route === "GET /jobs/locations") {
+      return send(200, LOCATIONS);
+    }
+    if (route === "GET /jobs/facets") {
+      return send(200, {
+        role: [
+          { value: "software_engineer", label: "Software Engineer", jobs: 4 },
+          { value: "data_scientist", label: "Data Scientist", jobs: 1 },
+        ],
+        start_term: [{ value: "summer-2027", jobs: 2 }],
+        work_style: [],
+      });
+    }
     if (!url.pathname.startsWith(prefix)) return send(404, { detail: "Not Found" });
     const rest = url.pathname.slice(prefix.length);
     if (req.method === "GET" && rest === "/auto-apply/matches") {
@@ -147,6 +196,16 @@ export function startStandIn() {
         .filter((j) => Date.now() - Date.parse(j.posted_at) <= within * day)
         .filter((j) => any("work_style", j.work_style) && any("job_type", j.job_type))
         .filter((j) => url.searchParams.get("visa") !== "sponsors" || j.sponsors)
+        .filter((j) => {
+          const places = url.searchParams.getAll("location");
+          return places.length === 0 || places.some((p) => j.place === p || j.place.startsWith(`${p}-`));
+        })
+        .filter((j) => any("role", j.role) && any("start_term", j.start_term))
+        .filter((j) => {
+          const min = Number(url.searchParams.get("min_pay") ?? 0);
+          if (!min) return true;
+          return j.salary_period === url.searchParams.get("pay_per") && (j.salary_max ?? j.salary_min ?? 0) >= min;
+        })
         .slice(0, size);
       return send(200, list);
     }

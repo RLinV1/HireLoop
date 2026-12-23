@@ -22,7 +22,7 @@ export interface Settings {
   apiAddress: string | null;
   webAddress: string | null;
   datePosted: number | null;
-  /** The Swipe deck's Workplace, Job Type, Experience and visa filters. */
+  /** The Swipe deck's filters (core/deck-filters.ts), cleaned on every read. */
   filters: DeckFilters;
   bounds: Bounds | null;
   /** Notifications when jobs need the applicant; on unless turned off. */

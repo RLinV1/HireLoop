@@ -229,7 +229,8 @@ input[type="url"] {
   padding: 5px 12px;
   font-size: 13px;
 }
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"] {
   background: var(--tint);
   border-color: var(--indigo);
   color: var(--indigo);
@@ -532,6 +533,17 @@ input[type="url"] {
   width: 96px;
   color: var(--muted);
   font-size: 13px;
+}
+.filter-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.filter-gap {
+  width: 10px;
+}
+.units {
+  display: inline-flex;
+  gap: 6px;
 }
 
 .visually-hidden {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError, HireLoopApi, MemorySessionStore, NetworkError, type Fetch } from "../src/core/api.ts";
+import { NO_FILTERS } from "../src/core/deck-filters.ts";
 
 interface Call {
   url: string;
@@ -173,13 +174,19 @@ test("matches pass Date Posted and ids are one path segment", async () => {
     sessions: new MemorySessionStore(session(1)),
   });
   const list = await api.matches("u/1", 20, 3, {
+    ...NO_FILTERS,
+    places: ["US-NY"],
+    roles: ["software_engineer"],
     workStyles: ["remote", "hybrid"],
-    jobTypes: [],
-    experience: [],
+    pay: { min: 25, per: "hour" },
+    startTerms: ["summer-2027"],
     visa: true,
   });
   assert.equal(list[0].id, "j1");
-  assert.match(s.calls[0].url, /size=20&posted_within=3&work_style=remote&work_style=hybrid&visa=sponsors$/);
+  assert.match(
+    s.calls[0].url,
+    /size=20&posted_within=3&location=US-NY&role=software_engineer&work_style=remote&work_style=hybrid&min_pay=25&pay_per=hour&start_term=summer-2027&visa=sponsors$/,
+  );
   assert.equal((await api.pass("u1", "j?1")).stage, "skipped");
 });
 
@@ -277,4 +284,54 @@ test("a logo that isn't one of the server's small image types is none", async ()
     sessions: new MemorySessionStore(),
   });
   assert.equal(await offline.logo("acme.com"), null);
+});
+
+test("filter options come from the Jobs page's routes, unchecked values dropped", async () => {
+  const s = server({
+    "GET /jobs/locations": () => [
+      200,
+      [
+        { code: "US", label: "United States", jobs: 40 },
+        { code: "US-CA", label: "California", jobs: 12 },
+        { code: "../x", label: "Bad", jobs: 99 },
+      ],
+    ],
+    "GET /jobs/facets": () => [
+      200,
+      {
+        role: [
+          { value: "data_scientist", label: "Data Scientist", jobs: 3 },
+          { value: "software_engineer", label: "Software Engineer", jobs: 30 },
+          { value: "Not A Slug", label: "x", jobs: 1 },
+        ],
+        start_term: [
+          { value: "summer-2027", jobs: 4 },
+          { value: "2028", jobs: 1 },
+          { value: "someday", jobs: 1 },
+        ],
+        work_style: [{ value: "remote", jobs: 5 }],
+      },
+    ],
+  });
+  const api = new HireLoopApi("http://localhost:8000", {
+    fetch: s.fetch,
+    sessions: new MemorySessionStore(session(1)),
+  });
+  const o = await api.filterOptions();
+  assert.deepEqual(
+    o.places.map((p) => [p.value, p.label]),
+    [
+      ["US", "United States"],
+      ["US-CA", "California, US"],
+    ],
+  );
+  assert.deepEqual(
+    o.roles.map((r) => r.value),
+    ["software_engineer", "data_scientist"],
+  );
+  assert.deepEqual(
+    o.seasons.map((x) => x.label),
+    ["Summer 2027", "2028 (Season Not Stated)"],
+  );
+  assert.ok(s.calls.every((c) => c.auth === "Bearer a1"));
 });
