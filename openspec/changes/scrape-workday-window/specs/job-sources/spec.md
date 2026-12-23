@@ -30,3 +30,24 @@ it does not read for either reason SHALL record no failure.
 
 - **WHEN** 25 requests in a row are refused
 - **THEN** the boards not yet read are left for a later run and record no failure
+
+## MODIFIED Requirements
+
+### Requirement: Seeded postings no board read finds again close
+
+Each round SHALL close, with reason `unknown`, a published board posting that
+no complete board read has listed and that has not changed for two days (a
+`myworkdayjobs.com` posting: two weeks), but only once some board has had two
+complete reads.
+
+#### Scenario: A posting closed before the stack started
+- **WHEN** a seeded posting is listed by no board read for two days after some board's second complete read
+- **THEN** it closes with reason `unknown`
+
+#### Scenario: A Workday posting not reached yet
+- **WHEN** a seeded Workday posting is three days old and no run has reached its board
+- **THEN** it stays open
+
+#### Scenario: A stack that cannot reach the internet
+- **WHEN** no board has been read twice
+- **THEN** every seeded posting stays open

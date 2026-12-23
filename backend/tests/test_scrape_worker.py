@@ -966,3 +966,20 @@ async def test_a_refused_description_is_neither_asked_nor_stamped(monkeypatch):
 
     conn = SimpleNamespace(execute=execute, commit=commit)
     assert await descriptions.commit_description_batch(conn, results) == (0, 0)
+
+
+def test_boards_are_queued_one_system_at_a_time_and_workday_last():
+    def board(ats, token, day):
+        read = None if day is None else datetime.datetime(2026, 12, day, tzinfo=datetime.UTC)
+        return SimpleNamespace(ats=ats, token=token, last_read_at=read)
+
+    due = [
+        board("workday", "w1", 1),
+        board("oracle", "o2", 3),
+        board("greenhouse", "g", 9),
+        board("jibe", "j", 2),
+        board("workday", "w0", None),
+        board("oracle", "o1", 2),
+    ]
+    order = [b.token for b in worker._read_order(due)]
+    assert order == ["g", "j", "o1", "o2", "w0", "w1"]

@@ -276,8 +276,8 @@ cases the same way, including ones that must be rejected.
   `posted_at`, else its `first_seen_at`, and one with neither counts as just
   found. Anything older stays in `jobs.json` but leaves `feed.json`, gets no
   page read, and is closed as `filtered_out`. The window counts back from the
-  run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" gives no
-  date, so such a posting is dated by when it was first seen.
+  run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" is dated
+  30 days back, so it is outside the window.
 - **A Workday read covers the two-week window, not the whole board**
   (`providers.workday`, `docs/workday.md`). A posting that left the window, or has
   no date, is filtered out or left open, never "gone" (`feed.closings`,

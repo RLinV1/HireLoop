@@ -56,7 +56,7 @@ when the download works (`backend/app/scraper/snapshot.py`). The bundled copy
 is refreshed by hand. Once its postings are older than the Jobs page's two
 weeks, a stack that falls back to it shows nothing until its own first round. Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
-board read lists within two days closes (reason `unknown`). The Simplify and
+board read lists within two days (a Workday posting: two weeks) closes (reason `unknown`). The Simplify and
 Jobright postings are not in the snapshot; each stack reads those lists itself.
 
 Each user's stack still scrapes for itself; the snapshot only fills the page

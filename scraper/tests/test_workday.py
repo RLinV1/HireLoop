@@ -1186,6 +1186,7 @@ class TestPost:
             def do_POST(self) -> None:  # noqa: N802 - the stdlib's name
                 if self.path == "/away":
                     # A 302, which urllib would follow (as a GET) on its own.
+                    self.rfile.read(int(self.headers["Content-Length"]))
                     self.send_response(302)
                     self.send_header("Location", "http://127.0.0.2:1/elsewhere")
                     self.end_headers()

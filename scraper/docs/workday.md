@@ -22,9 +22,8 @@ others carry on.
   "international") and missed many early-career titles. No board is read by search.
 - A record's `startDate` is the day the posting went up, not when the job starts.
   The list's `postedOn` is only relative ("Posted 3 Days Ago").
-  "Posted 30+ Days Ago" gives no date (`_workday_posted`), so such a posting is
-  dated by when it was first seen; one the list dates before the last two weeks
-  is not kept.
+  "Posted 30+ Days Ago" is dated 30 days back (`_workday_posted`); one the list
+  dates before the last two weeks is not kept.
 - Unknown tenant, or the right one on the wrong `wd{N}`: a 422, read as "no such
   board". A careers site that does not exist: a 404.
 

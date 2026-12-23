@@ -385,7 +385,7 @@ def carry(job: Job, before: dict[str, Job]) -> Job:
 
     A Workday or Oracle listing's date is the reverse (`Provider.page_date`): it
     has one, but only roughly -- Workday's counted back from "Posted 3 Days Ago",
-    a day out either way and gone at "30+ Days Ago", Oracle's a bare day -- while
+    a day out either way and no nearer than 30 at "30+ Days Ago", Oracle's a bare day -- while
     its page gave the exact one. So a bare listing keeps the stored date; one
     whose page was just read brings that page's date. Without it every Oracle
     role went back to midnight on its second run.

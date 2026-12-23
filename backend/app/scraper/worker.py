@@ -208,6 +208,11 @@ def job_to_listing(job, company: str) -> JobListing:
 
 
 
+def _read_order(due: list) -> list:
+    never = datetime.datetime.min.replace(tzinfo=datetime.UTC)
+    return sorted(due, key=lambda s: (s.ats == "workday", s.ats, s.last_read_at or never))
+
+
 # ---------------------------------------------------------------------------
 # Reader (network only, no database)
 # ---------------------------------------------------------------------------
@@ -757,8 +762,7 @@ async def run_cycle(
         input_queue: asyncio.Queue = asyncio.Queue()
         results_queue: asyncio.Queue = asyncio.Queue(maxsize=BATCH_BOARDS * 2)
 
-        never = datetime.datetime.min.replace(tzinfo=datetime.UTC)
-        for schedule in sorted(due, key=lambda s: s.last_read_at or never):
+        for schedule in _read_order(due):
             input_queue.put_nowait(schedule)
         # Sentinel per reader so each one stops.
         for _ in range(workers):

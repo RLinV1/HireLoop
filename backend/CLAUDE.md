@@ -403,7 +403,8 @@ catalog of boards is `../scraper/boards.csv`.
   guard refuses mass closures (`tests/test_closures.py`). A Workday board is read
   only through the two-week window, so a Workday posting with no date, or older
   than the window at the board's last read, is left open: a later removal of one
-  is never seen, and the Jobs page hides it by date.
+  is never seen. The Jobs page hides it by date; an undated one it dates by
+  import, so that one can stay up to 14 days.
 - **A board left for later** (its lane's `budget_s` is spent, or Workday keeps
   refusing) is counted as `boards_deferred` and writes nothing, and a refused
   description is not stamped, so neither counts against it.
@@ -490,7 +491,8 @@ imports it when the database holds no scraped board job: the newest copy from
 Seeded rows are plain board jobs (source NULL), imported with
 `close_missing=False`; a board read claims each it lists by writing its
 `job_sources` row. Each round's `sweep` closes, as `unknown`, a published
-board job with no `job_sources` row and no update in two days, but only once
+board job with no `job_sources` row and no update in two days (a
+`myworkdayjobs.com` one: `RECENT_DAYS`), but only once
 some board has two complete reads, so an offline stack keeps its snapshot.
 Seeding is skipped on any stack with scraped jobs, so an old snapshot never
 overwrites newer reads.
