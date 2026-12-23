@@ -75,7 +75,7 @@
       if (i && block === buffer[i - 1][1]) blocks[blocks.length - 1] += ` ${t}`;
       else blocks.push(t);
     });
-    while (blocks.length > 1 && blocks.join(" ").length > 400) blocks.shift();
+    while (blocks.length > 1 && blocks.join(" ").length > 400 && !(blocks[0].includes("?") || REQUIRED_MARK.test(blocks[0]))) blocks.shift();
     const label = cleanLabel(blocks.join(" "));
     return label.length <= 1500 ? label : `${label.slice(0, 600)} … ${label.slice(-600)}`;
   }
@@ -213,7 +213,12 @@
    */
   function siteAutofill(el) {
     const doc = el.ownerDocument;
-    if (doc.querySelectorAll("input[type=file]").length < 2) return false;
+    const another = Array.from(doc.querySelectorAll("input[type=file]")).some((f) => {
+      if (f === el) return false;
+      const said = words(`${labelFor(f)} ${f.id} ${f.name}`);
+      return /\b(resume|résumé|cv|curriculum vitae)\b/.test(said) && !/\bcover\b/.test(said);
+    });
+    if (!another) return false;
     let n = el.parentElement;
     for (let i = 0; n && i < 5; i++, n = n.parentElement) {
       // Stop at a box that holds another file field: its words are not ours.
@@ -411,10 +416,16 @@
 
   const BUTTON_ANSWERS = /^(yes|no|y|n|true|false|i do|i don t|i am|i am not|decline|prefer not to say)$/;
 
-  const JOB_ALERT = /\breceive (an? )?alerts?\b|\bemail jobs to me\b|\b(create|get|sign up for|subscribe to)( a| an)?( new)?( job)? alerts?/i;
+  const JOB_ALERT = /\bjob alerts?|\bemail jobs to me/i;
   const APPLICATION_CONTROLS = "input[type=file], input[type=password], input[type=checkbox], textarea";
 
+  function namesApplicant(input) {
+    return input.type === "tel" || /\b(name|phone)\b/.test(words(`${labelFor(input)} ${input.name} ${input.id} ${input.getAttribute("autocomplete") || ""}`));
+  }
+
   function jobAlert(el) {
+    const form = el.closest("form");
+    if (form && (form.querySelector(APPLICATION_CONTROLS) || Array.from(form.querySelectorAll("input:not([type=hidden])")).some(namesApplicant))) return false;
     for (let n = el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 5; n = n.parentElement, i++) {
       if (n.querySelector(APPLICATION_CONTROLS) || n.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]), select").length > 3) return false;
       const said = (n.textContent || "").replace(/\s+/g, " ").trim();

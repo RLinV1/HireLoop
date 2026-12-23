@@ -355,12 +355,25 @@
       return named >= 0 || !SEASONS[m - 1] ? named : only(real, (w) => w === `${SEASONS[m - 1]} ${year}`);
     }
     if (/_month$/.test(key)) return chooseMonth(real, Number(value));
+    if (key === "school") {
+      const name = words(value).replace(/^the /, "");
+      return only(real, (w) => w.replace(/^the /, "") === name);
+    }
     const others = otherNames(key, value);
     for (const name of others.length ? [value, ...others] : []) {
       const i = only(real, (w) => w === words(name));
       if (i >= 0) return i;
     }
     return byText(real, String(value));
+  }
+
+  function schoolCore(name) {
+    return name
+      .replace(/^the /, "")
+      .replace(/\b(state university of new york|suny)\b|\bat\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/ university$/, "");
   }
 
   const CLOSEST = new Set(["school", "degree", "degree_completed", "field_of_study", "how_heard", "location", "graduation"]);
@@ -382,11 +395,6 @@
       if (now > score || (now === score && best >= 0 && w.length < labels[best].length)) [best, score] = [i, now];
     });
     return best;
-  }
-
-  function otherKind(a, b) {
-    const kind = (w) => (/\bcollege\b/.test(w) ? "college" : /\buniversity\b/.test(w) ? "university" : "");
-    return Boolean(kind(a) && kind(b) && kind(a) !== kind(b));
   }
 
   function closest(key, value, options, facts = {}) {
@@ -413,7 +421,12 @@
       const same = level ? labels.findIndex((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : -1;
       return same >= 0 ? same : other;
     }
-    const near = closestByWords(key === "school" ? labels.map((w) => (otherKind(w, want) ? "" : w)) : labels, want);
+    if (key === "school") {
+      const mine = schoolCore(want);
+      const same = mine ? labels.findIndex((w) => schoolCore(w) === mine) : -1;
+      return same >= 0 ? same : other;
+    }
+    const near = closestByWords(labels, want);
     return near >= 0 ? near : other;
   }
 
@@ -492,5 +505,5 @@
     return facts[key];
   }
 
-  return { choose, closest, otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
+  return { choose, closest, isOther: (label) => OTHER.test(words(label)), otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
 });

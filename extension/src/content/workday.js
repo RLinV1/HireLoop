@@ -86,7 +86,7 @@
   }
 
   function desc(el, kind, label, extra = {}) {
-    return { el, kind, label, aria: "", name: "", id: el.id || "", placeholder: "", autocomplete: "", automation: "", required: /[*✱]/.test(label) || el.getAttribute("aria-required") === "true", options: [], filled: false, ...extra };
+    return { el, kind, label, aria: "", name: "", id: el.id || "", placeholder: "", autocomplete: "", automation: "", required: /[*✱]|\(\s*required\s*\)/i.test(label) || el.getAttribute("aria-required") === "true", options: [], filled: false, ...extra };
   }
 
   const month = (v) => (v ? String(v).slice(5, 7) : "");
@@ -608,7 +608,7 @@
       const d = desc(boxes[0], "checkboxes", cleanLabel((legend && legend.textContent) || "") || (key === "disability_status" ? "Disability" : "Veteran status"), {
         els: boxes, options: boxes.map((b, i) => ({ label: labels[i], value: labels[i], el: b })),
       });
-      d.required = d.required || /[*✱]/.test(d.label);
+      d.required = d.required || /[*✱]|\(\s*required\s*\)/i.test(d.label);
       d.filled = boxes.some((b) => b.checked);
       const r = await fill.fillOne(d, { key }, facts, ctx);
       results.push({ d, key, ...r });

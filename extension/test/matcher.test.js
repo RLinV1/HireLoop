@@ -338,3 +338,15 @@ test("a list of places the applicant would work is not their address (BGE, Green
   }
   assert.equal(match(d("Location (City)*")).key, "location");
 });
+
+test("a written question or a relocation question about places is not skipped as a location preference", () => {
+  const d = (label, kind) => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("What are your location preferences and why?*", "textarea")).key, "question");
+  assert.equal(match(d("Are you willing to relocate to your preferred location?", "select")).key, "willing_to_relocate");
+});
+
+test("'(required)' is not part of what a label asks", () => {
+  const d = (label) => ({ kind: "text", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("Address (required)")).key, match(d("Address *")).key);
+  assert.equal(match(d("Address (required)")).key, "address_line1");
+});

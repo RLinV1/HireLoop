@@ -8,3 +8,4 @@
 - [x] 1.8 Location preference lists are left to the applicant
 - [x] 1.7 School lists: short-name search, Other entry, no college for a university
 - [x] 1.6 Greenhouse fill time
+- [x] 1.10 Review findings: other controls' options, job alert boxes, long questions, resume uploads, schools, location preferences, live run sending, "(required)"

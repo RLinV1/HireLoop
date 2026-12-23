@@ -275,6 +275,16 @@
     return false;
   }
 
+  const CLAIMS = ["aria-controls", "aria-owns", "aria-activedescendant"];
+
+  function claimedByOther(option, el) {
+    const doc = el.ownerDocument;
+    const list = option.closest("[role='listbox']");
+    return Array.from(doc.querySelectorAll(CLAIMS.map((a) => `[${a}]`).join(", "))).some((c) => c !== el && !c.contains(el) && !el.contains(c)
+      && CLAIMS.flatMap((a) => (c.getAttribute(a) || "").split(/\s+/)).filter(Boolean).map((id) => doc.getElementById(id))
+        .some((n) => n && (n === option || n === list || Boolean(list && list.contains(n)))));
+  }
+
   /** The options a combobox or listbox button opened, nearest list first. */
   function openOptions(el) {
     const doc = el.ownerDocument;
@@ -286,7 +296,7 @@
         if (found.length) return found;
       }
     }
-    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el));
+    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el) && !claimedByOther(o, el));
     if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
     // Lever's location suggestions are plain divs beside the box.
     const near = el.closest(".application-question, .application-field, li, form") || doc;
@@ -382,7 +392,8 @@
         sawOptions = sawOptions || found.length > 0;
         const done = found.length ? await pick(found) : null;
         if (done) return done;
-        if (nearSearch === null && options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0) nearSearch = search;
+        const index = options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts);
+        if (nearSearch === null && index >= 0 && !options.isOther(optionText(found[index]))) nearSearch = search;
       }
       // No option to pick. Some boxes keep free text; others (react-select)
       // drop it when they lose focus. Leave the words only where they stay.
@@ -395,7 +406,7 @@
         return { status: "review", value: typed, reason: sawOptions ? "Typed in; no suggestion matched, so check it" : "Typed in; check the suggestion list" };
       }
       if (el.value) typeInto(el, "");
-      if (sawOptions || key === "how_heard" || key === "school") {
+      if (sawOptions || key === "how_heard") {
         el.focus && el.focus();
         if (d.kind === "combobox") pointerClick(el);
         typeInto(el, nearSearch || "");
@@ -413,8 +424,9 @@
       fire(el, "mousedown", "MouseEvent");
       fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
     }
-    let found = await waitForOptions(el, ctx, 1);
-    if (!found.length && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
+    const drawnAtOnce = d.kind === "combobox" && el.classList.contains("select__input");
+    let found = await waitForOptions(el, ctx, drawnAtOnce ? 1 : 6);
+    if (!found.length && drawnAtOnce && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
     if (!found.length && d.kind === "combobox" && pointerClick(el)) found = await waitForOptions(el, ctx);
     if (!found.length) {
       close();

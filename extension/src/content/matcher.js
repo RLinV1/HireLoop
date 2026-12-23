@@ -209,7 +209,7 @@
 
   /** Everything the form says about a field, split by how much we trust it. */
   function hay(d) {
-    const primary = norm([d.label, d.aria].filter(Boolean).join(" "));
+    const primary = norm([d.label, d.aria].filter(Boolean).join(" ").replace(/\(\s*required\s*\)/gi, " "));
     const secondary = norm([d.name, d.id, d.automation, d.placeholder].filter(Boolean).join(" "));
     return { primary, secondary, all: `${primary} ${secondary}`.trim() };
   }
@@ -349,7 +349,7 @@
       return { key: null, via: "none" };
     }
 
-    if (PLACE_WISH.test(h.primary)) return { key: null, via: "preference" };
+    if (PLACE_WISH.test(h.primary) && !/\brelocat/.test(h.primary) && !isQuestion(d, h)) return { key: null, via: "preference" };
 
     // One box of a date split in parts ("Month", "Year"): which date it is
     // lives in a heading this field doesn't carry, and an id such as
