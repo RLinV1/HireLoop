@@ -16,6 +16,18 @@ class ServerAddressTest {
     @Test
     fun aBareNameIsHttps() {
         assertEquals("https://api.example.com", ServerAddress.parse("api.example.com"))
+        assertEquals("https://8.8.8.8:8000", ServerAddress.parse("8.8.8.8:8000"))
+    }
+
+    @Test
+    fun aBareHomeAddressIsHttpAsInTheExtension() {
+        assertEquals("http://192.168.1.20:8000", ServerAddress.parse("192.168.1.20:8000"))
+        assertEquals("http://10.0.2.2:8000", ServerAddress.parse(" 10.0.2.2:8000/ "))
+        assertEquals("http://nas.local:8000", ServerAddress.parse("nas.local:8000"))
+        assertEquals("http://localhost:8000", ServerAddress.parse("localhost:8000"))
+        assertEquals("http://[::1]:8000", ServerAddress.parse("[::1]:8000"))
+        // A home address typed with https keeps it.
+        assertEquals("https://192.168.1.20:8443", ServerAddress.parse("https://192.168.1.20:8443"))
     }
 
     @Test

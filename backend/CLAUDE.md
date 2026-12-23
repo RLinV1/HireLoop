@@ -33,9 +33,11 @@ it.
 
 Check the lock for known advisories before a release:
 `uv export --frozen --no-hashes --all-groups --no-emit-project | grep -v workit > /tmp/req.txt`,
-then `uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip`. `pypdf` is held
-below 7 (`pyproject.toml`) until someone checks the 7.0 changes against
-`services/text_extraction.py` and `services/pdf_spaces.py`.
+then `uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip`. `pypdf` is at 7.2
+or newer for CVE-2026-150312 and held below 7.4.2 (`pyproject.toml`):
+7.2.0 to 7.4.1 pass `tests/test_pdf_spaces.py`, 7.4.2 fails it (2026-12-22,
+it changed the layout-mode text state `services/pdf_spaces.py` reads). Run
+those tests and `tests/test_text_extraction.py` before raising the cap.
 
 ```
 uv sync                                         install from the lock

@@ -16,7 +16,7 @@ each one yourself.
 | Android | the app's `core` unit tests and a debug APK, kept as the run's artifact (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
 | Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
 | Terraform | `fmt` and `validate` for `infra/` | `terraform fmt -check -recursive infra`, then in each of `infra/aws`, `infra/aws/bootstrap`, `infra/gcp` and `infra/gcp/bootstrap`: `terraform init -backend=false && terraform validate` |
-| Secrets, audits, Trivy | gitleaks (blocks); dependency audits and the Terraform config scan (report only) | the comments in `ci.yml` |
+| Secrets, audits, Trivy | gitleaks (blocks); dependency audits (`frontend`, `extension`, `desktop`, Python) and the Terraform config scan (report only) | the comments in `ci.yml` |
 
 ## Other workflows
 
@@ -25,7 +25,10 @@ each one yourself.
 | OpenSpec (`openspec.yml`) | every pull request and push to `main` | `openspec validate --all --strict` |
 | Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release scripts' tests (`docs/releases.md`) |
 | Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
+| Desktop app (`desktop.yml`) | when `desktop/**` changes | on macOS, Windows and Linux runners: the type check, unit tests, the built app's end-to-end tests against a stand-in API, the unsigned packages, a start of the packaged app; the Mac and Windows packages kept as artifacts (`desktop/CLAUDE.md`) |
+| Desktop app against the Compose stack (`desktop-stack.yml`) | when `desktop/**`, the seed, the auth, session or auto apply backend files, or the Compose file change | the desktop app's end-to-end tests against the Compose stack with seeded postings and a throwaway account (`desktop/CLAUDE.md`, Tests) |
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
+| iOS app (`ios.yml`) | when `ios/**` changes | HireLoopCore's unit tests, the app's UI tests on an iPhone simulator against a stand-in API, and an unsigned `.ipa` kept as the run's artifact, on a macOS runner (`ios/CLAUDE.md`) |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
@@ -41,7 +44,7 @@ while CI was red or still running, as #196 did.
 
 - **Renaming a required job blocks every merge** until the ruleset has the new
   name. Add a new `ci.yml` job to the ruleset too, or it blocks nothing.
-- **Never require a workflow that runs only for some paths** (Android,
+- **Never require a workflow that runs only for some paths** (Android, Desktop, iOS,
   Extension in Chromium, Gmail, Infra plan): on other pull requests it never
   reports, and they wait forever.
 - The release pull request gets its results from the Release workflow
@@ -96,3 +99,14 @@ them off on a machine that has none.
 - The extension's live runs (`test:workday-live`, `test:personas`,
   `test:ollama`) read real hiring-system pages or need a local model, so they
   stay manual.
+
+## Skipping one advisory for a while
+
+The Python audit (`pip-audit`) is a required check on `main`, so a new
+advisory against a dependency with no fixed release blocks every pull
+request. The pip-audit step's `SKIP_UNTIL` takes `id=last-day` entries: each
+advisory is skipped through that day (UTC) and fails the audit again after
+it, with a warning in the log. The comment above it says why each one is
+there. Add one only on the owner's call, keep it short, and remove it when
+the fix is upgraded in. Today: CVE-2026-137940 in Pillow 13.0.0, until
+2027-01-22 (Raymond, 2026-12-22).

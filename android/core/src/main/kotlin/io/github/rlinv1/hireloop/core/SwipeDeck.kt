@@ -19,9 +19,14 @@ interface DeckSource {
     suspend fun unpass(jobId: String)
 }
 
-/** [postedWithin] is read at each refill, so a new Date Posted choice applies from the next [SwipeDeck.restart]. */
-fun HireLoopApi.deckSource(applicantId: String, size: Int = 20, postedWithin: () -> Int? = { null }) = object : DeckSource {
-    override suspend fun matches() = this@deckSource.matches(applicantId, size, postedWithin())
+/** [postedWithin] and [filters] are read at each refill, so a new choice applies from the next [SwipeDeck.restart]. */
+fun HireLoopApi.deckSource(
+    applicantId: String,
+    size: Int = 20,
+    postedWithin: () -> Int? = { null },
+    filters: () -> DeckFilters = { DeckFilters() },
+) = object : DeckSource {
+    override suspend fun matches() = this@deckSource.matches(applicantId, size, postedWithin(), filters())
     override suspend fun queue(jobId: String) = this@deckSource.queue(applicantId, jobId)
     override suspend fun dequeue(jobId: String) = this@deckSource.dequeue(applicantId, jobId)
     override suspend fun pass(jobId: String) = this@deckSource.pass(applicantId, jobId)
@@ -56,6 +61,13 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
     /** Every job shown this session: a refill never deals one twice. */
     private val seen = mutableSetOf<String>()
     private val lock = Mutex()
+    /**
+     * One server write at a time, in the order the swipes were made: a fast
+     * second swipe waits for the first, and Undo waits for every swipe
+     * before it, so it always takes back the last one. (kotlinx's Mutex
+     * serves waiters first come, first served.)
+     */
+    private val writes = Mutex()
 
     suspend fun load() = refill(force = true)
 
@@ -72,8 +84,14 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
     }
 
     suspend fun swipe(direction: Swipe) {
+        // The card leaves at once, before any wait, so the next swipe takes the next card.
         val card = _state.value.cards.firstOrNull() ?: return
         _state.update { it.copy(cards = it.cards.drop(1), undo = null) }
+        writes.withLock { send(card, direction) }
+        if (_state.value.cards.size < refillBelow) refill(force = false)
+    }
+
+    private suspend fun send(card: JobCard, direction: Swipe) {
         try {
             val stage = when (direction) {
                 Swipe.RIGHT -> source.queue(card.id)
@@ -96,14 +114,13 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
                 putBack(card, e.message)
             }
         } catch (e: IOException) {
-            putBack(card, "Couldn't reach your HireLoop server. Check your connection and try again.")
+            putBack(card, UNREACHABLE)
         }
-        if (_state.value.cards.size < refillBelow) refill(force = false)
     }
 
     /** Takes back the last swipe: the job leaves the queue (or stops being skipped) and returns on top. */
-    suspend fun undo() {
-        val (card, direction) = _state.value.undo ?: return
+    suspend fun undo() = writes.withLock {
+        val (card, direction) = _state.value.undo ?: return@withLock
         try {
             when (direction) {
                 Swipe.RIGHT -> source.dequeue(card.id)
@@ -116,13 +133,20 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
                     queuedCount = it.queuedCount - if (direction == Swipe.RIGHT) 1 else 0,
                 )
             }
-        } catch (e: IOException) {
+        } catch (e: ApiException) {
             // A 409: the extension already started this job, so it stays.
             _state.update { it.copy(undo = null, message = e.message) }
+        } catch (e: IOException) {
+            // The server wasn't reached, so nothing changed: Undo stays, to try again.
+            _state.update { it.copy(message = UNREACHABLE) }
         }
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
+
+    private companion object {
+        const val UNREACHABLE = Unreachable.MESSAGE
+    }
 
     private fun putBack(card: JobCard, why: String?) =
         _state.update { it.copy(cards = listOf(card) + it.cards, message = why) }
@@ -150,7 +174,8 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
             }
             _state.update { it.copy(loading = false, message = why) }
         } catch (e: IOException) {
-            _state.update { it.copy(loading = false, message = "Couldn't reach your HireLoop server. Pull to try again.") }
+            // The empty deck's Check again button tries again (there is no pull to refresh).
+            _state.update { it.copy(loading = false, message = UNREACHABLE) }
         }
     }
 }

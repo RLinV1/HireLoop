@@ -63,6 +63,7 @@ class StatsTest {
             shows("1 rejected", stage("Rejected", 1))
             shows("no offers", stage("Offers", 0))
             shows("no skips", stage("Skipped", 0))
+            shows("none in progress", stage("In progress", 0))
 
             compose.onNode(tab("Swipe")).performClick()
             val first = E2e.server.topMatch()
