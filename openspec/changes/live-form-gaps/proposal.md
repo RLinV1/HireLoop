@@ -28,9 +28,15 @@ asks for the wrong thing or names the wrong reason.
 
 - Paylocity's "Apply with resume" upload, which says it will automatically
   fill out the application, is left alone like other site autofill uploads.
-- The live form runs answer a page's blocked fetches locally. Paylocity
-  reloads the whole page when a fetch fails, so the runs never finished a
-  fill there.
+- The live form runs answer a page's blocked fetches locally, still sending
+  nothing out.
+
+The Paylocity fill that never reported was not the extension's fault.
+Paylocity's own script reloads the page when any fetch fails
+(`"Failed to fetch" === t.message && window.location.reload()`), so the test
+harness's aborted POSTs reloaded it in the middle of the fill. With those
+fetches answered locally the same fill finishes in 7 seconds. No control in
+the extension stalled, so no time limit was added.
 
 ## Capabilities
 
