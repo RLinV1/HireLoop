@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ fun HireLoopApp(model: AppViewModel) {
             CircularProgressIndicator()
         }
         Screen.SignIn -> SignInScreen(model)
+        is Screen.Offline -> OfflineScreen(model, s.why)
         is Screen.SignedIn -> SignedIn(model, s)
     }
 }
@@ -47,6 +49,17 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     // Back on Swipe or Statistics goes to the HireLoop tab first, as in most tabbed apps; the
     // HireLoop tab's own Back steps through the website's pages (WebScreen) before the app closes.
     BackHandler(enabled = tab != 0) { tab = 0 }
+    // Leaving the signed-in screen (Sign out, a session that ended) ends the view too, with its
+    // history of the website's pages. A rotation keeps this screen (configChanges), so it stays then.
+    DisposableEffect(web) {
+        onDispose {
+            web.view?.apply {
+                stopLoading()
+                destroy()
+            }
+            web.view = null
+        }
+    }
     Scaffold(
         bottomBar = {
             NavigationBar {

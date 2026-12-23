@@ -1,0 +1,92 @@
+import HireLoopCore
+import SwiftUI
+
+@main
+struct HireLoopApp: App {
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView(model: model)
+                .tint(Brand.indigo)
+                // The app's colors are the web app's light ones (as on Android): in dark
+                // mode, system text would turn white on the light cards.
+                .preferredColorScheme(.light)
+        }
+    }
+}
+
+struct RootView: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        switch model.screen {
+        case .starting:
+            ProgressView().controlSize(.large)
+        case .signIn:
+            SignInView(model: model)
+        case let .offline(why):
+            OfflineView(model: model, why: why)
+        case let .signedIn(account):
+            MainTabs(model: model, account: account)
+        }
+    }
+}
+
+struct MainTabs: View {
+    @Bindable var model: AppModel
+    let account: Account
+
+    var body: some View {
+        TabView(selection: $model.tab) {
+            WebTab(model: model)
+                .tabItem { Label("HireLoop", systemImage: "house") }
+                .tag(Tab.web)
+            SwipeView(model: model)
+                .tabItem { Label("Swipe", systemImage: "rectangle.stack") }
+                .tag(Tab.swipe)
+            StatsView(model: model, account: account)
+                .tabItem { Label("Statistics", systemImage: "chart.bar") }
+                .tag(Tab.stats)
+        }
+        .onChange(of: model.tab) { _, tab in
+            if tab == .stats { model.refreshStats() }
+        }
+        .sheet(item: $model.savedFile) { file in
+            ShareSheet(items: [file.url])
+        }
+    }
+}
+
+/// The share sheet, where a file the website saved goes to Files or another app.
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct OfflineView: View {
+    let model: AppModel
+    let why: String
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.system(size: 44))
+                .foregroundStyle(Brand.muted)
+            Text("Can't reach HireLoop").font(.title2.bold())
+            Text(why)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Brand.muted)
+            Text(model.savedAddress).font(.footnote).foregroundStyle(Brand.muted)
+            Button("Try again") { model.retry() }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("retry-button")
+            Button("Sign out", role: .destructive) { model.signOut() }
+                .disabled(model.signingOut)
+        }
+        .padding(32)
+    }
+}

@@ -8,7 +8,7 @@
  * stay the website's.
  */
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark:not(:has([data-light-only])) *));
 
 /* NO SCROLL BOUNCES (2026-11-02): a hard scroll stops at the end of the page.
  * It stretched the page and carried the sticky panels with it. Moved here
@@ -40,11 +40,12 @@ body {
  * (2026-11-17). For a page made to fit one window, never for content. */
 @custom-variant short (@media (max-height: 47.5rem));
 
-/* Dark theme is deliberately undefined — see the note above the body rule.
- * `@custom-variant dark` is bound to a `.dark` class rather than the OS
- * preference on purpose: nothing in the app sets that class, so shadcn's
- * built-in `dark:` utilities stay inert instead of firing on a visitor's
- * system setting and painting dark utilities over a light-only palette. */
+/* `@custom-variant dark` is bound to a `.dark` class rather than the OS
+ * preference on purpose. The website sets that class from the student's pick
+ * or the computer's setting (src/lib/theme.ts, 2026-12-23), and its dark
+ * palette (src/app/theme-dark.css) steps aside on a page marked
+ * data-light-only, so the variant does too. HireLoop Auto Apply's window
+ * never sets the class, so its `dark:` utilities stay inert. */
 
 @layer base {
   * {

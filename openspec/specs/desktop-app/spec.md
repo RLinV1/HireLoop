@@ -1,0 +1,85 @@
+# desktop-app Specification
+
+## Purpose
+
+The Mac and Windows app: the HireLoop website in its HireLoop tab, swiping
+on auto-apply matches (right queues, left skips) and statistics on the
+applicant's applications. It never fills or submits an application. Notes:
+`desktop/CLAUDE.md`.
+
+## Requirements
+
+### Requirement: The desktop app shows the HireLoop website
+
+The Mac and Windows app SHALL show the HireLoop website in its HireLoop tab, and SHALL keep that view on the website's origin: a link, redirect or new window to any other address SHALL open in the default browser instead.
+
+#### Scenario: A link to another site
+
+- **WHEN** the applicant clicks a link on the website that leads to another site
+- **THEN** the link opens in the default browser and the HireLoop tab stays where it was
+
+#### Scenario: The website doesn't open
+
+- **WHEN** the website's address doesn't load
+- **THEN** the tab says so and asks for the website's address
+
+### Requirement: Swiping in the desktop app fills the auto-apply queue
+
+The desktop app SHALL deal the applicant's auto-apply matches as cards, best first. A right swipe, the check button or the Right arrow key SHALL queue the job for auto apply; a left swipe, the cross button or the Left arrow key SHALL skip it; Undo or the U key SHALL take back the last swipe that changed the job's stage. The app SHALL NOT fill or submit any application.
+
+#### Scenario: Queue and undo
+
+- **WHEN** the applicant presses the Right arrow on a match, then U
+- **THEN** the job is queued, then leaves the queue and its card is on top again
+
+#### Scenario: Server unreachable
+
+- **WHEN** the applicant swipes and the server can't be reached
+- **THEN** the card comes back on top with a sentence saying the server couldn't be reached
+
+#### Scenario: Date Posted
+
+- **WHEN** the applicant picks Past 3 Days
+- **THEN** only matches posted in the last 3 days are dealt, and the choice is kept for the next launch
+
+### Requirement: Desktop statistics come from the applications list
+
+The desktop app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued and need them, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage.
+
+#### Scenario: Rates with no applications
+
+- **WHEN** the applicant has applied to nothing
+- **THEN** the rates show "None yet" instead of 0%
+
+### Requirement: The desktop app talks only to the server its user typed
+
+The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop API before sending a password, SHALL follow no redirect, and SHALL keep the session's tokens out of every web page, encrypted with the system's own store where it has one.
+
+#### Scenario: A server that redirects
+
+- **WHEN** the address answers with a redirect
+- **THEN** the app says it didn't answer as a HireLoop API and never sends the password
+
+#### Scenario: Sign out
+
+- **WHEN** the applicant presses Sign out
+- **THEN** the session ends on the server, the saved session is deleted and the website's own sign-in is cleared
+
+### Requirement: The desktop app says when jobs need the applicant
+
+While signed in, the desktop app SHALL look at the applicant's applications in the background and show, from its menu bar or tray icon, how many jobs are queued and how many need the applicant. When the number that need the applicant goes up, it SHALL send a notification, unless the applicant turned notifications off. It SHALL NOT notify for jobs that already needed the applicant at its first look after sign-in.
+
+#### Scenario: A job starts to need the applicant
+
+- **WHEN** a queued job's application moves to needs you and the app looks again
+- **THEN** a notification says an application needs the applicant, and clicking it opens Auto Apply in the browser
+
+#### Scenario: Nothing new
+
+- **WHEN** the same jobs need the applicant as at the last look
+- **THEN** no notification is sent
+
+#### Scenario: Signed out
+
+- **WHEN** the applicant signs out
+- **THEN** the app stops looking and clears the count

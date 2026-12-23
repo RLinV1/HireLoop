@@ -1,0 +1,206 @@
+import XCTest
+
+/// The real app on a simulator against `ios/e2e/fake_server.py` (the
+/// workflow starts it). xcodebuild passes `TEST_RUNNER_HIRELOOP_API` to these
+/// tests as `HIRELOOP_API`; without it every test is skipped.
+final class HireLoopUITests: XCTestCase {
+    static let email = "ios-tests@example.com"
+    static let password = "not-a-real-password-123"
+    var api: String!
+    var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        guard let api = ProcessInfo.processInfo.environment["HIRELOOP_API"], !api.isEmpty else {
+            throw XCTSkip("HIRELOOP_API isn't set")
+        }
+        self.api = api
+        try server("POST", "/__reset")
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset"]
+        app.launch()
+    }
+
+    // MARK: helpers
+
+    @discardableResult
+    func server(_ method: String, _ path: String) throws -> [String: Any] {
+        var req = URLRequest(url: URL(string: api + path)!)
+        req.httpMethod = method
+        let done = expectation(description: path)
+        var result: [String: Any] = [:]
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            if let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { result = obj }
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
+    func stages() throws -> [String: String] {
+        (try server("GET", "/__state")["applications"] as? [String: String]) ?? [:]
+    }
+
+    func signIn(password: String = HireLoopUITests.password) {
+        let address = app.textFields["address-field"]
+        XCTAssertTrue(address.waitForExistence(timeout: 15))
+        address.tap()
+        address.typeText(api)
+        let email = app.textFields["email-field"]
+        email.tap()
+        email.typeText(HireLoopUITests.email)
+        let pw = app.secureTextFields["password-field"]
+        pw.tap()
+        pw.typeText(password)
+        app.buttons["sign-in-button"].tap()
+    }
+
+    /// Taps a tab bar button where it is drawn: XCUITest's own scroll-to-visible can fail on the tab bar.
+    func tapTab(_ name: String) {
+        let button = app.tabBars.buttons[name]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    func topTitle() -> String? {
+        let title = app.staticTexts.matching(identifier: "card-title").firstMatch
+        return title.waitForExistence(timeout: 15) ? title.label : nil
+    }
+
+    func waitFor(_ element: XCUIElement, label: String, timeout: TimeInterval = 10) {
+        let p = NSPredicate(format: "label CONTAINS %@", label)
+        expectation(for: p, evaluatedWith: element)
+        waitForExpectations(timeout: timeout)
+    }
+
+    // MARK: tests
+
+    func testWrongPasswordShowsTheServersSentence() throws {
+        signIn(password: "wrong-password")
+        let error = app.staticTexts["sign-in-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15))
+        XCTAssertEqual(error.label, "Wrong email or password.")
+    }
+
+    func testHttpOutsideHomeIsRefusedBeforeAnyRequest() throws {
+        let address = app.textFields["address-field"]
+        XCTAssertTrue(address.waitForExistence(timeout: 15))
+        address.tap()
+        address.typeText("http://hireloop.example.com")
+        app.textFields["email-field"].tap()
+        app.textFields["email-field"].typeText(HireLoopUITests.email)
+        app.secureTextFields["password-field"].tap()
+        app.secureTextFields["password-field"].typeText("x")
+        app.buttons["sign-in-button"].tap()
+        XCTAssertEqual(app.staticTexts["sign-in-error"].label, "Use https:// for a server outside your home network.")
+    }
+
+    func testRightSwipeQueuesAndUndoTakesItBack() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["queue-button"].tap()
+        XCTAssertTrue(app.staticTexts["queued-count"].waitForExistence(timeout: 10))
+        XCTAssertEqual(topTitle(), "iOS Engineer")
+        XCTAssertEqual(try stages()["00000000-0000-4000-8000-000000000001"], "queued")
+        let undo = app.buttons["undo-button"]
+        XCTAssertTrue(undo.isEnabled)
+        undo.tap()
+        expectation(for: NSPredicate(format: "label == %@", "Backend Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertNil(try stages()["00000000-0000-4000-8000-000000000001"])
+    }
+
+    func testDragLeftSkips() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        let card = app.otherElements["swipe-card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let end = card.coordinate(withNormalizedOffset: CGVector(dx: -0.6, dy: 0.4))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        expectation(for: NSPredicate(format: "label == %@", "iOS Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        // The write follows the card's exit.
+        let deadline = Date().addingTimeInterval(10)
+        while try stages()["00000000-0000-4000-8000-000000000001"] == nil && Date() < deadline { usleep(200_000) }
+        XCTAssertEqual(try stages()["00000000-0000-4000-8000-000000000001"], "skipped")
+    }
+
+    func testDatePostedNarrowsTheDeck() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["chip:Past 3 Days"].tap()
+        // Only the postings from the last 3 days: Backend (1 day), iOS (2 days).
+        app.buttons["queue-button"].tap()
+        XCTAssertEqual(topTitle(), "iOS Engineer")
+        app.buttons["queue-button"].tap()
+        XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["No more matches with these filters."].exists)
+    }
+
+    func testWorkplaceFilterNarrowsTheDeck() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["filters-chip"].tap()
+        let remote = app.switches["filter:Remote"]
+        XCTAssertTrue(remote.waitForExistence(timeout: 10))
+        // A SwiftUI Toggle shows as a row with the switch inside; the row's own tap doesn't flip it.
+        let inner = remote.switches.firstMatch
+        if inner.exists { inner.tap() } else { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        if (remote.value as? String) != "1" { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        XCTAssertEqual(remote.value as? String, "1", "Remote didn't switch on")
+        app.buttons["filters-apply"].tap()
+        XCTAssertTrue(app.buttons["filters-chip"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"), app.buttons["filters-chip"].label)
+        // Only the remote posting is dealt.
+        expectation(for: NSPredicate(format: "label == %@", "iOS Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"))
+        app.buttons["skip-button"].tap()
+        XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
+    }
+
+    func testStatisticsTab() throws {
+        signIn()
+        _ = topTitle()
+        tapTab("Statistics")
+        let applied = app.descendants(matching: .any).matching(identifier: "tile:Applied").firstMatch
+        XCTAssertTrue(applied.waitForExistence(timeout: 10))
+        waitFor(applied, label: "3")
+        waitFor(app.descendants(matching: .any).matching(identifier: "tile:Heard back").firstMatch, label: "67%")
+        waitFor(app.descendants(matching: .any).matching(identifier: "tile:Interview rate").firstMatch, label: "33%")
+        waitFor(app.descendants(matching: .any).matching(identifier: "stage:Interviewing").firstMatch, label: "1")
+    }
+
+    func testSessionSurvivesARelaunchAndSignOutEndsIt() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        tapTab("Statistics")
+        let signOut = app.buttons["sign-out-button"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 10))
+        signOut.tap()
+        XCTAssertTrue(app.textFields["address-field"].waitForExistence(timeout: 10))
+        XCTAssertEqual(try server("GET", "/__state")["tokens"] as? Int, 0)
+    }
+
+    func testHireLoopTabShowsTheWebsite() throws {
+        signIn()
+        _ = topTitle()
+        tapTab("HireLoop")
+        let heading = app.webViews.staticTexts["HireLoop website"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 20))
+        let link = app.webViews.links["Jobs page"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        let jobs = app.webViews.staticTexts["The Jobs page"]
+        if !jobs.waitForExistence(timeout: 10), link.exists {
+            // A tap that lands while the page is still settling can be lost; once more.
+            link.tap()
+        }
+        XCTAssertTrue(jobs.waitForExistence(timeout: 15))
+    }
+}

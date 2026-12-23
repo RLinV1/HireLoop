@@ -59,7 +59,10 @@ fun StatsScreen(model: AppViewModel, account: Account) {
         }
         Spacer(Modifier.height(12.dp))
         Text("Signed in as ${account.email}", color = Brand.Muted, style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { model.signOut() }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+        val signingOut by model.signingOut.collectAsStateWithLifecycle()
+        OutlinedButton(onClick = { model.signOut() }, enabled = !signingOut, modifier = Modifier.fillMaxWidth()) {
+            Text(if (signingOut) "Signing out…" else "Sign out")
+        }
     }
 }
 
