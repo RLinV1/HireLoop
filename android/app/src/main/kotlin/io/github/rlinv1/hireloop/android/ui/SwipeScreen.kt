@@ -198,7 +198,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     }
 }
 
-/** The Jobs page's All Filters, for the deck: Location, Role, Workplace, Job Type, Experience, Salary, Start Date, Visa and Auto Apply. */
+/** The Jobs page's All Filters, for the deck: Location, Role, Workplace, Job Type, Experience, Salary, Start Date and Visa. */
 @Composable
 private fun FiltersDialog(
     current: DeckFilters,
@@ -243,12 +243,6 @@ private fun FiltersDialog(
                     selected = picked.sponsorsVisas,
                     onClick = { picked = picked.copy(sponsorsVisas = !picked.sponsorsVisas) },
                     label = { Text(DeckFilters.SPONSORS_VISAS) },
-                )
-                Text("Auto Apply", fontWeight = FontWeight.SemiBold)
-                FilterChip(
-                    selected = picked.autoApply,
-                    onClick = { picked = picked.copy(autoApply = !picked.autoApply) },
-                    label = { Text(DeckFilters.AUTO_APPLY) },
                 )
             }
         },

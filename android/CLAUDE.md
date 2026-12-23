@@ -155,10 +155,12 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `WORKPLACE_OPTIONS`, `JOB_TYPE_OPTIONS`, `EXPERIENCE_OPTIONS`,
   `VISA_OPTIONS`), Salary (the `PAY_OPTIONS` presets as `min_pay` and
   `pay_per`, Hourly or Yearly only as `payUnits` allows for the picked job
-  types; a pay in a unit they no longer use is dropped), Start Date
-  (`/jobs/facets`' `start_term`, checked against `SeasonKey`, at most 12)
-  and Auto Apply Supported (`auto_apply=true`), sent with `GET /jobs`' own names (`routers/jobs.py`
-  `read_filters`, which `matches` reads). `core/DeckFilters.kt` keeps the
+  types; a pay in a unit they no longer use is dropped) and Start Date
+  (`/jobs/facets`' `start_term`, checked against `SeasonKey`, at most 12),
+  sent with `GET /jobs`' own names (`routers/jobs.py`
+  `read_filters`, which `matches` reads). Not Auto Apply Supported:
+  `matches` deals only postings auto apply can fill, so it would change
+  nothing. `core/DeckFilters.kt` keeps the
   lists; a saved value that is no longer offered is dropped on read. Keep it
   in step with the Jobs page.
 - **Logos come from the user's own server only**: `HireLoopApi.logo` asks

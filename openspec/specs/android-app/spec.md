@@ -127,7 +127,7 @@ When the app opens with a saved session and the server can't be reached, the app
 
 ### Requirement: The swipe deck takes the Jobs page's filters
 
-The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, Experience, Salary, Start Date, Visa and Auto Apply Supported choices, deal only matches that fit them, and keep them on the phone across launches. Location, Role and Start Date SHALL list the server's own choices. Salary SHALL offer only the pay units the picked job types are paid in. Any choice within a group SHALL match, and the groups SHALL combine.
+The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, Experience, Salary, Start Date and Visa choices, deal only matches that fit them, and keep them on the phone across launches. Location, Role and Start Date SHALL list the server's own choices. Salary SHALL offer only the pay units the picked job types are paid in. Any choice within a group SHALL match, and the groups SHALL combine.
 
 #### Scenario: Remote only
 
@@ -156,8 +156,8 @@ The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, 
 
 #### Scenario: Auto Apply Supported
 
-- **WHEN** the applicant turns on Auto Apply Supported
-- **THEN** the deck is dealt again with only matches auto apply can fill
+- **WHEN** the applicant opens Filters, or the phone kept Auto Apply Supported from an earlier version of the app
+- **THEN** no Auto Apply Supported choice is offered or kept, since every match the deck deals is one auto apply can fill
 
 ### Requirement: Sign out leaves nothing of the website behind
 

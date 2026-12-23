@@ -221,24 +221,6 @@ class SwipeTest {
     }
 
     @Test
-    fun autoApplySupportedDealsWhatTheServerSays() {
-        // The seeded postings are all on Greenhouse; the server decides which auto apply can fill.
-        val supported = server.matchCompanies(filters = DeckFilters(autoApply = true))
-        E2e.launch().use {
-            openSwipeTab()
-            compose.onNodeWithTag("deck-filters").performClick()
-            compose.onNodeWithText(DeckFilters.AUTO_APPLY).performScrollTo().performClick()
-            compose.onNodeWithText("Show matches").performClick()
-            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
-            if (supported.isEmpty()) {
-                compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
-            } else {
-                compose.waitFor("the best supported match") { compose.exists(topCardIs(supported.first())) }
-            }
-        }
-    }
-
-    @Test
     fun theTopCardShowsItsCompanysLogoFromTheServer() {
         // seed.py gives every seeded company a website and keeps its icon in the stack.
         val top = server.topMatch()
