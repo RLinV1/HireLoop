@@ -97,24 +97,34 @@ struct SwipeView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: swiped)
         .sensoryFeedback(.warning, trigger: state.message) { _, new in new == Unreachable.message }
         .sheet(isPresented: $showFilters) {
-            FiltersSheet(start: model.filters) { model.setFilters($0) }
+            FiltersSheet(model: model, start: model.filters) { model.setFilters($0) }
         }
     }
 }
 
-/// The Jobs page's Workplace, Job Type, Experience and Visa, for the deck.
+/// The Jobs page's filters for the deck: Location, Role, Workplace, Job
+/// Type, Experience, Salary, Start Date and Visa. Location, Role and Start
+/// Date list what the user's server lists (`AppModel.loadFilterLists`).
 struct FiltersSheet: View {
+    let model: AppModel
     let start: DeckFilters
     let apply: (DeckFilters) -> Void
     @State private var draft = DeckFilters()
+    @State private var payUnit = DeckFilters.hour
+    @State private var allPlaces = false
+    @State private var allRoles = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
+                listed("Location", model.filterLists?.places, \.places, showAll: $allPlaces)
+                listed("Role", model.filterLists?.roles, \.roles, showAll: $allRoles)
                 group("Workplace", DeckFilters.workplace, \.workStyles)
-                group("Job Type", DeckFilters.jobType, \.jobTypes)
+                jobTypes
                 group("Experience", DeckFilters.experience, \.levels)
+                salary
+                startDate
                 Section("Visa") {
                     Toggle(DeckFilters.sponsorsVisasLabel, isOn: $draft.sponsorsVisas)
                         .accessibilityIdentifier("filter:\(DeckFilters.sponsorsVisasLabel)")
@@ -136,20 +146,118 @@ struct FiltersSheet: View {
                 }
             }
         }
-        .onAppear { draft = start }
+        .onAppear {
+            draft = start
+            payUnit = start.pay?.per ?? DeckFilters.payUnits(start.jobTypes)[0]
+            model.loadFilterLists()
+        }
         .presentationDetents([.medium, .large])
+    }
+
+    private func toggle(_ label: String, _ value: String, _ key: WritableKeyPath<DeckFilters, Set<String>>) -> some View {
+        Toggle(label, isOn: Binding(
+            get: { draft[keyPath: key].contains(value) },
+            set: { on in
+                if on { draft[keyPath: key].insert(value) } else { draft[keyPath: key].remove(value) }
+            }
+        ))
+        .accessibilityIdentifier("filter:\(label)")
     }
 
     private func group(_ title: String, _ options: [DeckFilters.Option], _ key: WritableKeyPath<DeckFilters, Set<String>>) -> some View {
         Section(title) {
-            ForEach(options) { option in
+            ForEach(options) { option in toggle(option.label, option.value, key) }
+        }
+    }
+
+    /// Job Type drops a minimum pay the new types aren't paid in, as the Jobs page greys it out.
+    private var jobTypes: some View {
+        Section("Job Type") {
+            ForEach(DeckFilters.jobType) { option in
                 Toggle(option.label, isOn: Binding(
-                    get: { draft[keyPath: key].contains(option.value) },
+                    get: { draft.jobTypes.contains(option.value) },
                     set: { on in
-                        if on { draft[keyPath: key].insert(option.value) } else { draft[keyPath: key].remove(option.value) }
+                        var types = draft.jobTypes
+                        if on { types.insert(option.value) } else { types.remove(option.value) }
+                        draft = draft.withJobTypes(types)
+                        let units = DeckFilters.payUnits(types)
+                        if !units.contains(payUnit) { payUnit = units[0] }
                     }
                 ))
                 .accessibilityIdentifier("filter:\(option.label)")
+            }
+        }
+    }
+
+    /// Location or Role: the busiest first, then Show all; a note while it loads or after a failure.
+    @ViewBuilder
+    private func listed(
+        _ title: String, _ options: [FilterChoice]?, _ key: WritableKeyPath<DeckFilters, Set<String>>, showAll: Binding<Bool>
+    ) -> some View {
+        Section(title) {
+            if let options {
+                let limit = showAll.wrappedValue ? nil : FilterChoices.shortList
+                ForEach(FilterChoices.shown(options, picked: draft[keyPath: key], limit: limit)) { choice in
+                    toggle(choice.label, choice.value, key)
+                }
+                if !showAll.wrappedValue && options.count > FilterChoices.shortList {
+                    Button("Show all \(options.count)") { showAll.wrappedValue = true }
+                        .accessibilityIdentifier("show-all:\(title)")
+                }
+            } else {
+                loadingRow
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var loadingRow: some View {
+        if let error = model.filterListsError {
+            Text(error).foregroundStyle(Brand.muted)
+            Button("Try again") { model.loadFilterLists() }
+        } else {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Loading…").foregroundStyle(Brand.muted)
+            }
+        }
+    }
+
+    /// Hourly or Yearly (only the units the picked job types are paid in), then the Jobs page's presets.
+    private var salary: some View {
+        Section("Salary") {
+            let units = DeckFilters.payUnits(draft.jobTypes)
+            if units.count > 1 {
+                Picker("Pay by", selection: $payUnit) {
+                    ForEach(units, id: \.self) { unit in Text(DeckFilters.payUnitLabels[unit] ?? unit).tag(unit) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("pay-unit")
+            }
+            let unit = units.contains(payUnit) ? payUnit : units[0]
+            ForEach(DeckFilters.payOptions[unit] ?? [], id: \.self) { min in
+                if let pay = Pay.valid(min: min, per: unit) {
+                    Toggle(pay.label, isOn: Binding(
+                        get: { draft.pay == pay },
+                        set: { on in draft.pay = on ? pay : (draft.pay == pay ? nil : draft.pay) }
+                    ))
+                    .accessibilityIdentifier("filter:\(pay.label)")
+                }
+            }
+        }
+    }
+
+    private var startDate: some View {
+        Section("Start Date") {
+            if let seasons = model.filterLists?.seasons {
+                if seasons.isEmpty && draft.startTerms.isEmpty {
+                    Text("No start dates in the feed yet.").foregroundStyle(Brand.muted)
+                }
+                ForEach(FilterChoices.shown(seasons, picked: draft.startTerms, limit: nil)) { choice in
+                    toggle(choice.label, choice.value, \.startTerms)
+                }
+            } else {
+                loadingRow
             }
         }
     }
