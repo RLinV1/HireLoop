@@ -11,8 +11,9 @@ import IntentLink from "@/components/intent-link";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { listBuiltResumes } from "@/lib/built-resume-actions";
+import { companyHref, companyKey } from "@/lib/companies";
 import { cn } from "@/lib/cn";
-import type { Connections } from "@/lib/connections";
+import { hasConnections, type Connections } from "@/lib/connections";
 import { listSentResumes } from "@/lib/sent-resume-actions";
 
 import type { ApplicationStage } from "../../auto-apply/actions";
@@ -28,6 +29,7 @@ import { factText, toPosting } from "../to-posting";
 import { ApplySplitButton } from "../apply-split-button";
 import { JobMoreMenu } from "../job-more-menu";
 import { ApplyButton } from "../apply-button";
+import { ConnectionsSection } from "./connections";
 import { JobDescription } from "./description";
 import { getCompany, getConnections, type JobCompany } from "./company-tab";
 import { getRequirements, KeyRequirementsCard, type Requirement } from "./key-requirements";
@@ -107,7 +109,7 @@ export type FromList = { match: JobMatch };
  * Apply?" is offered to an applicant from the token (a listed job is never
  * applied: the feed leaves applied jobs out), and the Tailor button's label
  * comes from the tailored ids /jobs read once (./tailor-label.tsx), not a
- * second read of every built resume. 5 reads where there were 8.
+ * second read of every built resume. 6 reads where there were 9.
  */
 export async function loadJobView(
   jobId: string,
@@ -136,9 +138,7 @@ export async function loadJobView(
       descriptionOnly ? NO_REQUIREMENTS : getRequirements(jobId),
       descriptionOnly ? NO_COMPANY : getCompany(jobId),
       fromList ? fromList.match : getJobMatch(jobId),
-      descriptionOnly
-        ? NO_CONNECTIONS
-        : appliedRead.then((read) => (read?.appliedAt != null ? getConnections(jobId) : null)),
+      descriptionOnly ? NO_CONNECTIONS : getConnections(jobId),
     ]);
   // The sent resumes linked to this posting, newest first, so the first is
   // the last one sent.
@@ -262,7 +262,9 @@ export function JobViewHeader({
   actions,
   titleAs,
   match = null,
+  companyKey: directoryKey,
 }: {
+  companyKey?: string | null;
   job: JobListing;
   actions?: ReactNode;
   titleAs?: "h1" | "h2";
@@ -272,6 +274,7 @@ export function JobViewHeader({
     <JobDetailHeader
       posting={toPosting(job)}
       titleAs={titleAs}
+      companyHref={companyKey(directoryKey) ? companyHref(directoryKey as string) : undefined}
       inPanel
       rail={
         match && (
@@ -426,6 +429,16 @@ export function JobViewBody({
           (docs/ats_score.md), scored on their own server. Applicants only:
           `applied` is null for a signed-out viewer or a company. */}
       {!descriptionOnly && view.applied && <AtsScorePanel jobPostingId={job.id} />}
+
+      {!descriptionOnly && hasConnections(view.connections) && (
+        <ConnectionsSection
+          target={{ jobId: job.id }}
+          connections={view.connections}
+          canDraft={view.applied != null}
+          heading="h2"
+          className=""
+        />
+      )}
 
       {/* Its title is for screen readers: the Overview tab names it, and
           the description's own 20px section headings (description.tsx)

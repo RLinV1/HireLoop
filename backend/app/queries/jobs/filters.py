@@ -254,6 +254,10 @@ class JobFilters:
     # Only these job postings: the Applications page's saved and applied
     # jobs, scored as the Jobs page scores them (KAN-256). None: any.
     job_ids: Sequence[uuid.UUID] | None = None
+    # One company's openings (?company=): every spelling its directory key
+    # folds together (queries/companies.py), matched exactly. None: any
+    # company; empty matches nothing.
+    companies: Sequence[str] | None = None
 
 
 def job_type_matches(job_types: Sequence[str]) -> ColumnElement[bool]:
@@ -385,6 +389,8 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     if filters.start_terms is not None:
         # An empty list renders as an always-false IN.
         clauses.append(Job_Post.start_term.in_(filters.start_terms))
+    if filters.companies is not None:
+        clauses.append(Job_Post.company_name.in_(list(filters.companies)))
     if filters.query_companies:
         clauses.append(Job_Post.company_name.in_(filters.query_companies))
     # Each role a search names narrows on its own: "ml software" is jobs

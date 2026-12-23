@@ -40,8 +40,7 @@ never see yours.
   voluntary self-identification questions (gender, race, ethnicity, veteran
   and disability status). A question it is unsure about is left out.
 - It shows no Possible connections. Those appear in the HireLoop web app
-  only, after you apply, and nothing about the people goes through the
-  extension.
+  only, and nothing about the people goes through the extension.
 
 If your server is set to use an AI model (a local Ollama model, your own
 Claude or ChatGPT through HireLoop's MCP server, or your own Anthropic or

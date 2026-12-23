@@ -20,6 +20,8 @@ import {
 const PAGES: [RegExp, string][] = [
   [/^\/home$/, "Home"],
   [/^\/jobs$/, "Jobs"],
+  [/^\/companies$/, "Companies"],
+  [/^\/companies\/[^/]+$/, "Company"],
   [/^\/jobs\/[^/]+$/, "Job Posting"],
   [/^\/jobs\/[^/]+\/tailor$/, "Tailor"],
   [/^\/search$/, "Search"],

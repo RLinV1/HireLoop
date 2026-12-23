@@ -616,7 +616,8 @@ applications for them. The consent page is in the web app
   answer into `missing`, so the applicant never gets it in the box. Messages
   to the extension call the model "HireLoop AI" (`AI` in the router); real
   names stay where the user must know the service.
-- **Possible connections are for applied jobs, in the web app.**
+- **Possible connections show in the web app before applying too**, for a
+  job and for a company (`GET /companies/{key}/connections`).
   `GET /jobs/{id}/connections` uses `postings.reachable` for a signed-in
   applicant (a listed job, or one they track that the feed doesn't list or has
   closed) and `postings.listed` otherwise. `POST /autofill/connections` is
