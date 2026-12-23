@@ -114,7 +114,6 @@ export function ResumeUpload({
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
         }}
-        onDragEnd={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
           "border-border-control bg-panel rounded-card hover:border-ink-meta hover:bg-well/50 focus-visible:ring-brand-ring flex w-full flex-col items-center border border-dashed px-6 py-12 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",

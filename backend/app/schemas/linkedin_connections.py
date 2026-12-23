@@ -17,5 +17,3 @@ class KnownPersonOut(BaseModel):
 class MyConnections(BaseModel):
     count: int
     imported_at: datetime.datetime | None = None
-    people: list[KnownPersonOut] = []
-    total: int = 0

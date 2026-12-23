@@ -21,6 +21,7 @@ export function LinkedInConnections() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
+  const [removals, setRemovals] = useState(0);
   const keep = useRef<HTMLButtonElement>(null);
   const area = useRef<HTMLDivElement>(null);
 
@@ -54,10 +55,16 @@ export function LinkedInConnections() {
     };
   }, []);
 
+  function focusArea() {
+    requestAnimationFrame(() => area.current?.querySelector("button")?.focus());
+  }
+
   function refuse(files: File[]) {
     setDone("");
     setError(null);
-    return connectionsFilesError(files);
+    const refused = connectionsFilesError(files);
+    if (refused) focusArea();
+    return refused;
   }
 
   async function send(file: File) {
@@ -68,12 +75,13 @@ export function LinkedInConnections() {
     setBusy(null);
     if (!result?.mine) {
       setError(result?.error ?? "Could not reach the server.");
+      focusArea();
       return;
     }
     setMine(result.mine);
     setAsking(false);
     setDone(`Imported ${result.mine.count.toLocaleString("en-US")} connections.`);
-    requestAnimationFrame(() => area.current?.querySelector("button")?.focus());
+    focusArea();
   }
 
   async function remove() {
@@ -83,12 +91,14 @@ export function LinkedInConnections() {
     setBusy(null);
     if (!result || result.error) {
       setError(result?.error ?? "Could not reach the server.");
+      focusArea();
       return;
     }
+    setRemovals((count) => count + 1);
     setAsking(false);
-    setMine({ count: 0, imported_at: null, people: [], total: 0 });
+    setMine({ count: 0, imported_at: null });
     setDone("Your imported connections are removed.");
-    requestAnimationFrame(() => area.current?.querySelector("button")?.focus());
+    focusArea();
   }
 
   return (
@@ -109,7 +119,8 @@ export function LinkedInConnections() {
       </ol>
       <p className="text-note text-ink-meta">
         HireLoop saves each person&apos;s name, profile link, company, position and the date you
-        connected. It does not save their email addresses. Only you can see them.
+        connected. It does not save their email addresses. Other users of this server cannot see
+        them.
       </p>
 
       {mine == null && !failed && (
@@ -139,6 +150,7 @@ export function LinkedInConnections() {
           </p>
           <div ref={area}>
             <ResumeUpload
+              key={removals}
               zone={{
                 accept: ".csv,text/csv",
                 prompt:

@@ -41,6 +41,10 @@ match.
 - **WHEN** the job's company is "Acme" and an imported person works at "Acme, Inc."
 - **THEN** that person is listed under People You Know at Acme
 
+#### Scenario: Names that differ only in other letters
+- **WHEN** the job's company is "ABC 商事" and an imported person works at "ABC 銀行"
+- **THEN** that person is not listed
+
 #### Scenario: A near name
 - **WHEN** the job's company is "Acme" and an imported person works at "Acme Labs"
 - **THEN** that person is not listed

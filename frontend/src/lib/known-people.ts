@@ -8,8 +8,6 @@ export type KnownPerson = {
 export type MyConnections = {
   count: number;
   imported_at: string | null;
-  people: KnownPerson[];
-  total: number;
 };
 
 const MAX_BYTES = 5 * 1024 * 1024;

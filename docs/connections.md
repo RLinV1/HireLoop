@@ -99,16 +99,20 @@ over 5 MB before anything is sent.
 
 | Route | Use |
 | --- | --- |
-| `GET /connections/mine[?company=]` | Count and import date; with `company`, the people there (10, and `total`). |
+| `GET /connections/mine` | Count and import date. |
 | `PUT /connections/mine` | Upload. Replaces the import in one transaction. |
 | `DELETE /connections/mine` | Remove all. |
 
-- `services/linkedin_import.py` reads it: 5 MB and 30,000 rows at most, the
+- `services/linkedin_import.py` reads it: 5 MB and 30,000 rows at most (every
+  line counts, blank ones too, with 100 more allowed for the notes), the
   header found by its column names after the "Notes:" lines. A refused file, or
   one with no connections, keeps the old import. A profile address is kept only
   as `https://www.linkedin.com/...`.
 - The email column is never read into a row, so it is never stored.
 - A company matches by `briefs.company_key`, the fold behind `company_briefs`.
+  When either name has letters outside a-z, the casefolded names must also be
+  equal (`same_company`), since the fold drops those letters. A name with no
+  a-z letter or digit matches nothing.
   A near name ("Acme Labs" for "Acme") is not a match. Another surface gets
   them from `queries/linkedin_connections.people_at`.
 - These are other people's details: never log them, never send them to a model,

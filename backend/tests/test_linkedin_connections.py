@@ -1,15 +1,20 @@
+import asyncio
 import datetime
 import uuid
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
+from app.db import get_session
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.main import app
+from app.queries import linkedin_connections as store
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.services import linkedin_import as imports
-from tests.test_saved_jobs import student  # noqa: F401
+from tests.test_saved_jobs import _seed_posting, student  # noqa: F401
 
 pytestmark = pytest.mark.anyio
 
@@ -98,6 +103,110 @@ def test_size_and_row_limits(monkeypatch):
     assert long.value.status == 413
 
 
+@pytest.mark.parametrize("filler", [b"\n", b",\n"])
+def test_blank_lines_count_against_the_limit(monkeypatch, filler):
+    monkeypatch.setattr(imports, "MAX_ROWS", 2)
+    for data in (filler * 100 + export(ADA), export(ADA) + filler * 100):
+        with pytest.raises(imports.BadFile) as long:
+            imports.parse(data)
+        assert long.value.status == 413
+
+
+def test_the_refusal_says_not_to_resave_the_file():
+    with pytest.raises(imports.BadFile, match="without opening and saving it in Excel"):
+        imports.parse(b"name,email\n")
+
+
+class FakeSession:
+    def __init__(self, rows: list | None = None) -> None:
+        self.events: list[str] = []
+        self.rows = rows or []
+
+    async def commit(self):
+        self.events.append("commit")
+
+    async def rollback(self):
+        self.events.append("rollback")
+
+    async def execute(self, *_):
+        return self
+
+    def scalars(self):
+        return self
+
+    def all(self):
+        return self.rows
+
+
+@pytest.mark.parametrize(("wanted", "written", "same"), [
+    ("Acme", "Acme, Inc.", True),
+    ("Nestlé", "Nestle", True),
+    ("ABC 商事", "ABC 商事", True),
+    ("abc 商事", "ABC  商事", True),
+    ("ABC 商事", "ABC 銀行", False),
+    ("ABC", "ABC 銀行", False),
+    ("ABC 商事", "ABC", False),
+    ("Acme", "Acme Labs", False),
+    ("!!!", "", False),
+])
+def test_a_name_with_other_letters_must_be_the_same_name(wanted, written, same):
+    assert imports.same_company(wanted, written) is same
+
+
+async def test_people_at_leaves_out_another_company_with_the_same_fold():
+    rows = [SimpleNamespace(company="ABC 銀行"), SimpleNamespace(company="ABC 商事")]
+    people, total = await store.people_at(FakeSession(rows), uuid.uuid4(), "ABC 商事")
+    assert (people, total) == ([rows[1]], 1)
+
+
+@pytest.fixture
+def fake_session():
+    session = FakeSession()
+    _as(uuid.uuid4())
+    app.dependency_overrides[get_session] = lambda: session
+    yield session
+    app.dependency_overrides.pop(get_session, None)
+    app.dependency_overrides.pop(get_current_account, None)
+
+
+async def _put(data: bytes):
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        return await _upload(client, data)
+
+
+async def test_the_database_is_released_before_the_file_is_parsed(fake_session, monkeypatch):
+    def parse(data):
+        fake_session.events.append("parse")
+        raise imports.BadFile("no")
+
+    monkeypatch.setattr(imports, "parse", parse)
+    assert (await _put(b"x")).status_code == 422
+    assert fake_session.events == ["commit", "parse"]
+
+
+class Violation(Exception):
+    def __init__(self, constraint: str) -> None:
+        self.constraint_name = constraint
+
+
+def _conflict(constraint: str) -> IntegrityError:
+    orig = Exception("violation")
+    orig.__cause__ = Violation(constraint)
+    return IntegrityError("insert", None, orig)
+
+
+async def test_only_a_second_import_is_called_one(fake_session, monkeypatch):
+    async def replace(*_):
+        raise _conflict(raised)
+
+    monkeypatch.setattr(store, "replace", replace)
+    raised = "linkedin_connections_pkey"
+    assert (await _put(export(ADA))).status_code == 409
+    raised = "linkedin_connections_applicant_id_fkey"
+    with pytest.raises(IntegrityError):
+        await _put(export(ADA))
+
+
 def _upload(client, data: bytes):
     return client.put("/connections/mine", files={"file": ("Connections.csv", data, "text/csv")})
 
@@ -123,7 +232,7 @@ async def _other(database) -> uuid.UUID:
 async def test_import_replace_and_remove(student):  # noqa: F811
     client, _ = student
     empty = (await client.get("/connections/mine")).json()
-    assert empty == {"count": 0, "imported_at": None, "people": [], "total": 0}
+    assert empty == {"count": 0, "imported_at": None}
 
     first = await _upload(client, export(ADA, BEN))
     assert first.status_code == 200
@@ -144,29 +253,76 @@ async def test_an_oversized_upload_is_refused(student):  # noqa: F811
     assert (await _upload(client, b"x" * (imports.MAX_BYTES + 1))).status_code == 413
 
 
+async def _known(client, applicant_id: uuid.UUID, company: str) -> dict:
+    link = {"url": f"https://lockheedmartin.eightfold.ai/careers/job/{uuid.uuid4().int % 10**10}",
+            "company": company, "title": "Software Engineer Intern", "track_only": True}
+    job = (await client.post("/jobs/added-by-link", json=link)).json()["job_id"]
+    app.dependency_overrides[get_signed_in_applicant_id] = lambda: applicant_id
+    try:
+        return (await client.get(f"/jobs/{job}/connections")).json()
+    finally:
+        app.dependency_overrides.pop(get_signed_in_applicant_id, None)
+
+
 async def test_people_at_a_company_match_the_fold_and_not_a_near_name(student):  # noqa: F811
-    client, _ = student
+    client, me = student
     rows = [f"Gil{i},Reed,,,Acme LLC,Dev,0{i % 9 + 1} Mar 2025" for i in range(12)]
     await _upload(client, export(ADA, BEN, *rows))
 
-    lockheed = (await client.get("/connections/mine", params={"company": "LOCKHEED MARTIN, Inc."})).json()
-    assert [p["name"] for p in lockheed["people"]] == ["Ada Quill"]
-    assert lockheed["total"] == 1 and lockheed["count"] == 14
+    lockheed = await _known(client, me, "LOCKHEED MARTIN, Inc.")
+    assert [p["name"] for p in lockheed["known"]] == ["Ada Quill"] and lockheed["known_total"] == 1
 
-    acme = (await client.get("/connections/mine", params={"company": "Acme"})).json()
-    assert len(acme["people"]) == 10 and acme["total"] == 12
-    assert acme["people"][0]["connected_on"] == "2025-03-09"
+    acme = await _known(client, me, "Acme")
+    assert len(acme["known"]) == 10 and acme["known_total"] == 12
+    assert acme["known"][0]["connected_on"] == "2025-03-09"
 
-    for near in ("Lockheed", "Acm", "Acme Labs", "%", "!!!"):
-        assert (await client.get("/connections/mine", params={"company": near})).json()["people"] == []
+    for near in ("Lockheed", "Acm", "Acme Labs"):
+        assert (await _known(client, me, near))["known"] == []
+
+
+def _returns(value):
+    return lambda: value
+
+
+async def test_only_the_importer_gets_known_people_on_a_job(student, database):  # noqa: F811
+    client, me = student
+    await _upload(client, export("Ada,Quill,,,Acme,Dev,"))
+    job = await _seed_posting(database)
+    other = await _other(database)
+    seen = []
+    try:
+        for viewer in (me, other, None):
+            app.dependency_overrides[get_signed_in_applicant_id] = _returns(viewer)
+            found = (await client.get(f"/jobs/{job}/connections")).json()
+            seen.append((len(found["known"]), found["known_total"]))
+    finally:
+        app.dependency_overrides.pop(get_signed_in_applicant_id, None)
+    assert seen == [(1, 1), (0, 0), (0, 0)]
+
+
+async def test_two_uploads_at_once_keep_one_whole_import(student, monkeypatch):  # noqa: F811
+    client, _ = student
+    both = asyncio.Barrier(2)
+    remove = store.remove
+
+    async def remove_then_wait(session, applicant_id):
+        await remove(session, applicant_id)
+        await both.wait()
+
+    monkeypatch.setattr(store, "remove", remove_then_wait)
+    answers = await asyncio.wait_for(
+        asyncio.gather(_upload(client, export(ADA)), _upload(client, export(ADA, BEN))), 30)
+    assert sorted(a.status_code for a in answers) == [200, 409]
+    won = next(a for a in answers if a.status_code == 200).json()
+    assert (await client.get("/connections/mine")).json()["count"] == won["count"]
 
 
 async def test_no_applicant_reads_or_removes_anothers(student, database):  # noqa: F811
     client, me = student
     await _upload(client, export(ADA))
     _as(await _other(database))
-    theirs = (await client.get("/connections/mine", params={"company": "Lockheed Martin"})).json()
-    assert theirs == {"count": 0, "imported_at": None, "people": [], "total": 0}
+    theirs = (await client.get("/connections/mine")).json()
+    assert theirs == {"count": 0, "imported_at": None}
     assert (await client.delete("/connections/mine")).status_code == 204
     _as(me)
     assert (await client.get("/connections/mine")).json()["count"] == 1
@@ -181,20 +337,6 @@ async def test_only_a_signed_in_applicant(student):  # noqa: F811
     app.dependency_overrides.pop(get_current_account)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as anonymous:
         assert (await anonymous.get("/connections/mine")).status_code == 401
-
-
-async def test_a_jobs_connections_name_the_people_you_know_there(student, database):  # noqa: F811
-    client, me = student
-    link = {"url": "https://lockheedmartin.eightfold.ai/careers/job/7123456", "company": "Lockheed Martin",
-            "title": "Software Engineer Intern", "track_only": True}
-    job = (await client.post("/jobs/added-by-link", json=link)).json()["job_id"]
-    await _upload(client, export(ADA, BEN))
-    try:
-        app.dependency_overrides[get_signed_in_applicant_id] = lambda: me
-        mine = (await client.get(f"/jobs/{job}/connections")).json()
-        assert [p["name"] for p in mine["known"]] == ["Ada Quill"] and mine["known_total"] == 1
-    finally:
-        app.dependency_overrides.pop(get_signed_in_applicant_id, None)
 
 
 async def test_deleting_the_account_deletes_the_import(student, database):  # noqa: F811

@@ -7,7 +7,9 @@ import uuid
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auto_apply.briefs import company_key
 from app.models.linkedin_connections import Linkedin_Connection as Row
+from app.services.linkedin_import import same_company
 
 SHOWN = 10
 
@@ -32,16 +34,16 @@ async def summary(session: AsyncSession, applicant_id: uuid.UUID) -> tuple[int, 
     return count, imported_at
 
 
-async def people_at(session: AsyncSession, applicant_id: uuid.UUID, company_key: str) -> tuple[list[Row], int]:
-    """At most `SHOWN` people at the company with this folded key
-    (`briefs.company_key`), newest connection first, and how many there are."""
-    if not company_key:
+async def people_at(session: AsyncSession, applicant_id: uuid.UUID, company: str) -> tuple[list[Row], int]:
+    """At most `SHOWN` people at this company (`same_company`), newest
+    connection first, and how many there are."""
+    key = company_key(company)
+    if not key:
         return [], 0
     found = await session.execute(
-        select(Row, func.count().over())
-        .where(Row.applicant_id == applicant_id, Row.company_key == company_key)
+        select(Row)
+        .where(Row.applicant_id == applicant_id, Row.company_key == key)
         .order_by(Row.connected_on.desc().nulls_last(), Row.name, Row.position_in_file)
-        .limit(SHOWN)
     )
-    rows = found.all()
-    return [row[0] for row in rows], rows[0][1] if rows else 0
+    people = [row for row in found.scalars().all() if same_company(company, row.company)]
+    return people[:SHOWN], len(people)
