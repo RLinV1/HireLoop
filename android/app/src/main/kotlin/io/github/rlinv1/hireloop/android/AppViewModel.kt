@@ -121,7 +121,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clientStore?.retire()
         val store = ClientSessionStore(sessions)
         clientStore = store
-        return HireLoopApi(address, store, onSignedOut = ::sessionEnded)
+        // A retired client's late refusal must not sign out the session that replaced it.
+        return HireLoopApi(address, store, onSignedOut = { if (clientStore === store) sessionEnded() })
     }
 
     /**
@@ -152,7 +153,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val account = client.me()
             if (account.accountType != "applicant") {
                 client.signOut()
-                _screen.value = Screen.SignIn
+                leave()
                 _signIn.value = SignInState(error = "Sign in with an applicant account.")
                 return
             }
@@ -165,7 +166,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             refreshStats()
         } catch (e: ApiException) {
             if (e.status == 401) {
-                _screen.value = Screen.SignIn
+                // leave() here, not only in sessionEnded(): that one runs later and
+                // finds the sign-in screen already up, so the website's cookies stayed.
+                leave()
                 _signIn.value = SignInState(error = "Signed out. Sign in again.")
             } else {
                 offline(e.message ?: Unreachable.MESSAGE)
