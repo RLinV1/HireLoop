@@ -1,0 +1,271 @@
+"""A stand-in HireLoop API and website for the iOS app's UI tests.
+
+GitHub's macOS runners have no Docker, so the Compose stack can't run next
+to the iOS simulator. This server answers the routes the app uses the way
+the real API does (backend/app/routers/autofill.py, auth.py, auto_apply.py),
+with one throwaway applicant and a few made-up job postings, and serves a
+tiny page as the website. Standard library only; it listens on loopback
+only and never reaches the internet.
+
+    python3 ios/e2e/fake_server.py            # API :8765, website :8766
+
+The tests reset it with POST /__reset and read it with GET /__state.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import secrets
+import threading
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+EMAIL = "ios-tests@example.com"
+PASSWORD = "not-a-real-password-123"
+APPLICANT_ID = "8f6f6c8e-2b51-4d7e-9a0c-1d2e3f4a5b6c"
+
+LOCK = threading.Lock()
+STATE: dict = {}
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def iso(days_ago: float) -> str:
+    return (now() - timedelta(days=days_ago)).isoformat()
+
+
+def job(n: int, title: str, company: str, days_ago: float, match: int, work_style: str = "hybrid", sponsors: bool = False) -> dict:
+    return {
+        "id": f"00000000-0000-4000-8000-{n:012d}",
+        "title": title,
+        "company": company,
+        "apply_url": f"https://boards.greenhouse.io/example/jobs/{n}",
+        "location_label": "New York, NY",
+        "work_style": work_style,
+        "experience_level": "experienced",
+        "sponsors_visas": sponsors,
+        "job_type": "full_time",
+        "posted_at": iso(days_ago),
+        "salary_min": 120000,
+        "salary_max": 150000,
+        "salary_period": "year",
+        "match": match,
+        "highlights": [{"text": "Python", "met": True}, {"text": "5 years of Go", "met": False}],
+    }
+
+
+def reset() -> None:
+    """Fresh data. Call with LOCK held."""
+    STATE.clear()
+    STATE["jobs"] = [
+        job(1, "Backend Engineer", "Northwind", 1, 92),
+        job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"),
+        job(3, "Data Engineer", "Fabrikam", 5, 81, sponsors=True),
+        job(4, "Platform Engineer", "Tailspin", 9, 77),
+        job(5, "Site Reliability Engineer", "Litware", 12, 70),
+    ]
+    applied = [
+        ("applied", job(91, "Frontend Engineer", "Adatum", 10, 60), 3),
+        ("interviewing", job(92, "Mobile Engineer", "Proseware", 15, 60), 9),
+        ("rejected", job(93, "Systems Engineer", "Lucerne", 30, 60), 40),
+    ]
+    STATE["stages"] = {}
+    STATE["applications"] = {}
+    for stage, j, days in applied:
+        STATE["applications"][j["id"]] = {
+            "job": j, "stage": stage, "added_at": iso(days + 1), "applied_at": iso(days), "open": True,
+        }
+    STATE["tokens"] = {}
+    STATE["refresh"] = {}
+    STATE["log"] = []
+
+
+def recent_matches(posted_within: int | None, size: int, query: dict) -> list[dict]:
+    """As the real route filters (backend routers/jobs.py read_filters): within a group any choice, groups combine."""
+    window = min(posted_within or 14, 14)
+    cutoff = now() - timedelta(days=window)
+    out = []
+    for j in STATE["jobs"]:
+        if j["id"] in STATE["applications"]:
+            continue
+        if datetime.fromisoformat(j["posted_at"]) < cutoff:
+            continue
+        if query.get("work_style") and j["work_style"] not in query["work_style"]:
+            continue
+        if query.get("job_type") and j["job_type"] not in query["job_type"]:
+            continue
+        if query.get("experience") and j["experience_level"] not in query["experience"]:
+            continue
+        if query.get("visa") == ["sponsors"] and not j["sponsors_visas"]:
+            continue
+        out.append(j)
+    return sorted(out, key=lambda j: -j["match"])[:size]
+
+
+def new_session() -> dict:
+    access, refresh = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
+    STATE["tokens"][access] = True
+    STATE["refresh"][refresh] = True
+    return {
+        "access_token": access,
+        "refresh_token": refresh,
+        "expires_at": int((now() + timedelta(hours=1)).timestamp()),
+        "email": EMAIL,
+    }
+
+
+class Api(BaseHTTPRequestHandler):
+    web_url = "http://localhost:8766"
+
+    def log_message(self, fmt, *args):  # quiet
+        pass
+
+    def reply(self, status: int, body=None) -> None:
+        data = b"" if body is None else json.dumps(body).encode()
+        self.send_response(status)
+        if body is not None:
+            self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n))
+        except ValueError:
+            return {}
+
+    def authed(self) -> bool:
+        scheme, _, token = (self.headers.get("Authorization") or "").partition(" ")
+        return scheme.lower() == "bearer" and STATE["tokens"].get(token.strip(), False)
+
+    def route(self, method: str) -> None:
+        url = urlparse(self.path)
+        parts = [p for p in url.path.split("/") if p]
+        query = parse_qs(url.query)
+        with LOCK:
+            STATE.setdefault("log", []).append(f"{method} {url.path}")
+            if method == "POST" and url.path == "/__reset":
+                reset()
+                return self.reply(204)
+            if method == "GET" and url.path == "/__state":
+                apps = {k: v["stage"] for k, v in STATE["applications"].items()}
+                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"])})
+            if method == "GET" and url.path == "/autofill/config":
+                return self.reply(200, {"service": "workit-autofill", "version": 1, "web_url": self.web_url})
+            if method == "POST" and url.path == "/autofill/session":
+                b = self.body()
+                if b.get("email", "").lower() != EMAIL or b.get("password") != PASSWORD:
+                    return self.reply(401, {"detail": "Wrong email or password."})
+                return self.reply(200, new_session())
+            if method == "POST" and url.path == "/autofill/session/refresh":
+                token = self.body().get("refresh_token", "")
+                if not STATE["refresh"].pop(token, False):
+                    return self.reply(401, {"detail": "Signed out. Sign in again."})
+                return self.reply(200, new_session())
+            if method == "POST" and url.path == "/autofill/session/logout":
+                scheme, _, token = (self.headers.get("Authorization") or "").partition(" ")
+                STATE["tokens"].pop(token.strip(), None)
+                return self.reply(204)
+            if not self.authed():
+                return self.reply(401, {"detail": "Not signed in."})
+            if method == "GET" and url.path == "/auth/me":
+                return self.reply(200, {"id": APPLICANT_ID, "email": EMAIL, "full_name": "iOS Tests", "account_type": "applicant"})
+            if len(parts) < 3 or parts[0] != "applicants" or parts[1] != APPLICANT_ID:
+                return self.reply(404, {"detail": "Not found"})
+            rest = parts[2:]
+            apps = STATE["applications"]
+            jobs = {j["id"]: j for j in STATE["jobs"]}
+            if method == "GET" and rest == ["auto-apply", "matches"]:
+                within = query.get("posted_within", [None])[0]
+                size = int(query.get("size", ["20"])[0])
+                return self.reply(200, recent_matches(int(within) if within else None, size, query))
+            if method == "GET" and rest == ["applications"]:
+                return self.reply(200, list(apps.values()))
+            if method == "POST" and rest == ["applications"]:
+                job_id = self.body().get("job_id", "")
+                if job_id not in jobs:
+                    return self.reply(404, {"detail": "That job isn't one auto apply can fill."})
+                if job_id not in apps:
+                    apps[job_id] = {"job": jobs[job_id], "stage": "queued", "added_at": iso(0), "applied_at": None, "open": True}
+                return self.reply(200, {"job_id": job_id, "stage": apps[job_id]["stage"]})
+            if len(rest) >= 2 and rest[0] == "applications":
+                job_id = rest[1]
+                if method == "DELETE" and len(rest) == 2:
+                    if apps.get(job_id, {}).get("stage") != "queued":
+                        return self.reply(409, {"detail": "The extension already started this job."})
+                    del apps[job_id]
+                    return self.reply(204)
+                if rest[2:] == ["pass"] and method == "POST":
+                    if job_id not in jobs:
+                        return self.reply(404, {"detail": "Not found"})
+                    if job_id not in apps:
+                        apps[job_id] = {"job": jobs[job_id], "stage": "skipped", "added_at": iso(0), "applied_at": None, "open": True}
+                    return self.reply(200, {"job_id": job_id, "stage": apps[job_id]["stage"]})
+                if rest[2:] == ["pass"] and method == "DELETE":
+                    if apps.get(job_id, {}).get("stage") == "skipped":
+                        del apps[job_id]
+                    return self.reply(204)
+            return self.reply(404, {"detail": "Not found"})
+
+    def do_GET(self):
+        self.route("GET")
+
+    def do_POST(self):
+        self.route("POST")
+
+    def do_DELETE(self):
+        self.route("DELETE")
+
+
+PAGE = """<!doctype html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>HireLoop</title></head>
+<body style="font-family: -apple-system; padding: 24px">
+<h1>HireLoop website</h1>
+<p><a href="/jobs">Jobs page</a></p>
+<p><a href="https://example.com/">Another site</a></p>
+</body></html>"""
+
+JOBS = """<!doctype html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Jobs</title></head>
+<body style="font-family: -apple-system; padding: 24px"><h1>The Jobs page</h1><p><a href="/">Home</a></p></body></html>"""
+
+
+class Web(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):
+        page = JOBS if urlparse(self.path).path == "/jobs" else PAGE
+        data = page.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api-port", type=int, default=8765)
+    parser.add_argument("--web-port", type=int, default=8766)
+    args = parser.parse_args()
+    Api.web_url = f"http://localhost:{args.web_port}"
+    with LOCK:
+        reset()
+    api = ThreadingHTTPServer(("127.0.0.1", args.api_port), Api)
+    web = ThreadingHTTPServer(("127.0.0.1", args.web_port), Web)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    print(f"API on http://127.0.0.1:{args.api_port}, website on {Api.web_url}", flush=True)
+    api.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
