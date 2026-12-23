@@ -146,8 +146,14 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   step. Only the installed app offers it (`app.isPackaged`): from a dev or
   test Electron it would register that Electron. On Windows the login start
   passes `--hidden` and the window waits for the tray icon.
-- **Light only.** The website the HireLoop tab shows has no dark theme, so
-  the app's own screens stay light to match it.
+- **Light and dark** (View > Appearance: System, Light, Dark, kept in
+  settings). It sets `nativeTheme.themeSource`, so every page in the app
+  reports that theme through `prefers-color-scheme`: the app's screens switch
+  palette in `styles.css`, and the website follows on its own default
+  (System). A pick made in the website's account menu still wins inside the
+  HireLoop tab. The window's background before paint matches
+  (`core/appearance.ts`). Playwright emulates a light page by default, so the
+  e2e launches pass `colorScheme: null`.
 - **Screen readers**: the Swipe buttons name their keys
   (`aria-keyshortcuts`), messages are a `role=status` region, and a hidden
   `aria-live` region (`#announce`) says each new top card once. Keep every

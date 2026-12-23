@@ -66,6 +66,8 @@ test.beforeEach(async () => {
   app = await electron.launch({
     args,
     env: { ...process.env, HIRELOOP_DESKTOP_USER_DATA: dataDir } as Record<string, string>,
+    // The app's own theme, not Playwright's stand-in light one.
+    colorScheme: null,
   });
   await app.evaluate(({ shell }) => {
     shell.openExternal = async () => {};
@@ -148,4 +150,32 @@ test("the HireLoop tab opens the stack's website", async () => {
   const site = app.windows().find((w) => w.url().startsWith(WEB));
   expect(site).toBeTruthy();
   await expect(site!.locator("body")).toContainText(/HireLoop/i);
+});
+
+test("View > Appearance turns the signed-in website dark", async () => {
+  test.skip(!WEB, "HIRELOOP_E2E_WEB not set");
+  await expect(page.locator("#card")).toBeVisible();
+  await app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
+    const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
+    look.submenu!.items.find((i) => i.label === "Dark")!.click();
+  });
+  await page.click("#tab-website");
+  await expect.poll(() => app.windows().some((w) => w.url().startsWith(WEB))).toBe(true);
+  const site = app.windows().find((w) => w.url().startsWith(WEB))!;
+  await expect.poll(() => site.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(true);
+
+  // The website's own sign-in, then its main screens, pictured for review
+  // (uploaded by the workflow as desktop-stack-screens).
+  await site.goto(`${WEB}/login`);
+  await site.fill("#email", EMAIL);
+  await site.fill("#password", PASSWORD);
+  await site.press("#password", "Enter");
+  await expect.poll(() => new URL(site.url()).pathname, { timeout: 30_000 }).not.toBe("/login");
+  const shots = path.join(__dirname, "..", "test-results", "screens");
+  for (const where of ["/home", "/jobs", "/applications", "/auto-apply", "/resumes"]) {
+    await site.goto(`${WEB}${where}`);
+    await site.waitForLoadState("networkidle").catch(() => {});
+    await site.screenshot({ path: path.join(shots, `dark${where.replace(/\//g, "-")}.png`) });
+  }
 });

@@ -45,6 +45,8 @@ async function launch(extra: string[] = []): Promise<{ app: ElectronApplication;
   const app = await electron.launch({
     args,
     env: { ...process.env, HIRELOOP_DESKTOP_USER_DATA: dataDir } as Record<string, string>,
+    // No stand-in light theme: the Appearance test reads the app's own.
+    colorScheme: null,
   });
   // Links that leave the app are recorded, not opened.
   await app.evaluate(({ shell }) => {
@@ -209,6 +211,38 @@ test("the HireLoop tab shows the website and keeps to it", async () => {
   const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()));
   expect(urls).toContain(`${server.webUrl}/jobs`);
   expect(urls.some((u) => u.includes("example.com"))).toBe(false);
+  await app.close();
+});
+
+test("View > Appearance turns the app and the website dark and is remembered", async () => {
+  let { app, page } = await launch();
+  const dark = (p: Page) => p.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  const canvas = (p: Page) => p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const light = await canvas(page);
+  await app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
+    const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
+    look.submenu!.items.find((i) => i.label === "Dark")!.click();
+  });
+  await expect.poll(() => dark(page)).toBe(true);
+  expect(await canvas(page)).not.toBe(light);
+
+  // The website inside follows: its own default is the computer's setting.
+  await signIn(page);
+  await page.click("#tab-website");
+  const site = async () => app.windows().find((p) => p.url().startsWith(server.webUrl)) ?? null;
+  await expect.poll(async () => (await site()) !== null).toBe(true);
+  await expect.poll(async () => dark((await site())!)).toBe(true);
+  await app.close();
+
+  ({ app, page } = await launch());
+  await expect.poll(() => dark(page)).toBe(true);
+  const checked = await app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
+    const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
+    return look.submenu!.items.find((i) => i.checked)!.label;
+  });
+  expect(checked).toBe("Dark");
   await app.close();
 });
 
