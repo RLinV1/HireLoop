@@ -5,6 +5,8 @@
 @import "../shared-ui/tokens.css";
 @import "../shared-ui/shadcn-roles.css";
 @import "../shared-ui/base.css";
+/* The dark palette, on <html class="dark"> (lib/theme.ts). */
+@import "./theme-dark.css";
 
 /*
  * The landing page's colour scale (app/(landing)/, the page at /). The page
@@ -204,8 +206,10 @@
   }
 }
 
-/* The mockup defines a light theme only. No dark palette is declared here on
- * purpose: guessing one would bake in colors nobody designed. */
+/* The mockup defines a light theme only. The dark palette (./theme-dark.css,
+ * 2026-12-23) was drawn from the same roles when the student asked for a dark
+ * mode: each token keeps its role and takes a value that holds its contrast
+ * on the dark panel. */
 
 body {
   background: var(--color-canvas);

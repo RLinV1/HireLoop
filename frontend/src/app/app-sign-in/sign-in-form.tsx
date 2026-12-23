@@ -21,7 +21,7 @@ function appLink(code: string): string {
 const SECONDARY = cn(
   BUTTON_SHAPE,
   BUTTON_SIZES.lg,
-  "text-ink w-full bg-slate-900/[0.06] transition-colors hover:bg-slate-900/[0.1]",
+  "text-ink w-full bg-ink/[0.06] transition-colors hover:bg-ink/[0.1]",
 );
 
 /**

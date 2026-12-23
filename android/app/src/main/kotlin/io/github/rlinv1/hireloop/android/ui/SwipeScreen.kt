@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
 import io.github.rlinv1.hireloop.core.DatePosted
+import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.JobCard
 import io.github.rlinv1.hireloop.core.JobFormat
 import io.github.rlinv1.hireloop.core.Swipe
@@ -76,6 +80,8 @@ import kotlin.math.abs
 fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     val state by deck.state.collectAsStateWithLifecycle()
     val postedWithin by model.postedWithin.collectAsStateWithLifecycle()
+    val filters by model.filters.collectAsStateWithLifecycle()
+    var editingFilters by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // A button press flings the top card the same way a drag does.
     var fling by remember { mutableStateOf<Swipe?>(null) }
@@ -103,6 +109,12 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                FilterChip(
+                    selected = filters.count > 0,
+                    onClick = { editingFilters = true },
+                    label = { Text(if (filters.count > 0) "Filters · ${filters.count}" else "Filters") },
+                    modifier = Modifier.testTag("deck-filters"),
+                )
                 DatePosted.OPTIONS.forEach { (days, label) ->
                     FilterChip(
                         selected = postedWithin == days,
@@ -115,7 +127,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                 val cards = state.cards
                 when {
                     cards.isEmpty() && state.loading -> CircularProgressIndicator()
-                    cards.isEmpty() -> EmptyDeck(state.exhausted) { model.reloadDeck() }
+                    cards.isEmpty() -> EmptyDeck(state.exhausted, filtered = filters.count > 0 || postedWithin != null) { model.reloadDeck() }
                     else -> {
                         cards.getOrNull(1)?.let { next ->
                             key(next.id) {
@@ -157,6 +169,58 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+    }
+    if (editingFilters) {
+        FiltersDialog(
+            current = filters,
+            onDone = {
+                editingFilters = false
+                model.setFilters(it)
+            },
+            onDismiss = { editingFilters = false },
+        )
+    }
+}
+
+/** The Jobs page's Workplace, Job Type, Experience and Visa filters, for the deck. */
+@Composable
+private fun FiltersDialog(current: DeckFilters, onDone: (DeckFilters) -> Unit, onDismiss: () -> Unit) {
+    var picked by remember(current) { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Filters") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilterGroup("Workplace", DeckFilters.WORKPLACE, picked.workStyles) { picked = picked.copy(workStyles = it) }
+                FilterGroup("Job Type", DeckFilters.JOB_TYPE, picked.jobTypes) { picked = picked.copy(jobTypes = it) }
+                FilterGroup("Experience", DeckFilters.EXPERIENCE, picked.levels) { picked = picked.copy(levels = it) }
+                Text("Visa", fontWeight = FontWeight.SemiBold)
+                FilterChip(
+                    selected = picked.sponsorsVisas,
+                    onClick = { picked = picked.copy(sponsorsVisas = !picked.sponsorsVisas) },
+                    label = { Text(DeckFilters.SPONSORS_VISAS) },
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(picked) }) { Text("Show matches") } },
+        dismissButton = { TextButton(onClick = { onDone(DeckFilters()) }, enabled = picked.count > 0 || current.count > 0) { Text("Clear all") } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterGroup(title: String, options: List<Pair<String, String>>, picked: Set<String>, onChange: (Set<String>) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, fontWeight = FontWeight.SemiBold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { (value, label) ->
+                FilterChip(
+                    selected = value in picked,
+                    onClick = { onChange(if (value in picked) picked - value else picked + value) },
+                    label = { Text(label) },
+                )
+            }
+        }
     }
 }
 
@@ -319,10 +383,14 @@ private fun MatchBadge(match: Int) {
 }
 
 @Composable
-private fun EmptyDeck(exhausted: Boolean, onReload: () -> Unit) {
+private fun EmptyDeck(exhausted: Boolean, filtered: Boolean, onReload: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
         Text(
-            if (exhausted) "You've seen every match for now." else "No matches loaded.",
+            when {
+                exhausted && filtered -> "No more matches with these filters."
+                exhausted -> "You've seen every match for now."
+                else -> "No matches loaded."
+            },
             style = MaterialTheme.typography.titleMedium,
         )
         Text(

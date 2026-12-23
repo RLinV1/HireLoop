@@ -1,0 +1,109 @@
+name: iOS app
+
+# The iOS companion app (ios/): HireLoopCore's unit tests, then the app on an
+# iPhone simulator driven by its UI tests against ios/e2e/fake_server.py, a
+# stand-in API on loopback (macOS runners have no Docker for the Compose
+# stack). Builds are unsigned: no Apple account or secret is used. The
+# simulator app and an unsigned device build are kept as this run's
+# artifacts (ios/README.md). Nothing here reaches a real HireLoop server.
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS (core tests, simulator UI tests, unsigned build)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Core tests
+        working-directory: ios/HireLoopCore
+        run: swift test
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Pick an iPhone simulator
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          id=$(xcrun simctl list devices available -j | python3 ios/e2e/pick_simulator.py "$sdk")
+          echo "Simulator SDK: $sdk"
+          echo "Simulator: $id"
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" || true
+      - name: Start the stand-in API
+        run: |
+          nohup python3 -I ios/e2e/fake_server.py > "$RUNNER_TEMP/fake_server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/autofill/config && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/fake_server.log"; exit 1
+      - name: Build and UI tests on the simulator
+        working-directory: ios
+        env:
+          TEST_RUNNER_HIRELOOP_API: http://127.0.0.1:8765
+        run: |
+          set +e
+          xcodebuild test \
+            -project HireLoop.xcodeproj -scheme HireLoop \
+            -destination "id=$SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/HireLoop.xcresult" \
+            CODE_SIGNING_REQUIRED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1
+          status=$?
+          grep -E "error:|Test Case .*(passed|failed|skipped)|Executed|\*\* " "$RUNNER_TEMP/xcodebuild.log" | tail -300
+          if [ $status -ne 0 ]; then tail -80 "$RUNNER_TEMP/xcodebuild.log"; fi
+          exit $status
+      - name: Unsigned device build
+        working-directory: ios
+        run: |
+          xcodebuild build -project HireLoop.xcodeproj -scheme HireLoop -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/dd-device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -5
+          app="$RUNNER_TEMP/dd-device/Build/Products/Release-iphoneos/HireLoop.app"
+          test -d "$app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/HireLoop-unsigned.ipa" Payload)
+          sim="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/HireLoop.app"
+          (cd "$(dirname "$sim")" && zip -qry "$RUNNER_TEMP/HireLoop-simulator.zip" HireLoop.app)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hireloop-ios
+          path: |
+            ${{ runner.temp }}/HireLoop-unsigned.ipa
+            ${{ runner.temp }}/HireLoop-simulator.zip
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: hireloop-ios-test-results
+          path: |
+            ${{ runner.temp }}/HireLoop.xcresult
+            ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/fake_server.log
+          retention-days: 7
+          if-no-files-found: ignore

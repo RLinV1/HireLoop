@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.web.sugar.Web.onWebView
 import androidx.test.espresso.web.webdriver.DriverAtoms.clearElement
@@ -102,6 +103,29 @@ class WebTabTest {
 
             // Signed in, the website leaves /login and stays on its own address.
             waitForUrl(scenario, "the website past its sign-in page") { it.startsWith(E2e.webUrl) && "/login" !in it }
+        }
+    }
+
+    @Test
+    fun signOutSignsTheWebsiteOutToo() {
+        E2e.launch().use { scenario ->
+            compose.signIn()
+            compose.onNode(tab("HireLoop")).performClick()
+            waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
+            onWebView()
+                .withElement(findElement(Locator.ID, "email")).perform(clearElement()).perform(webKeys(E2e.email))
+                .withElement(findElement(Locator.ID, "password")).perform(clearElement()).perform(webKeys(E2e.password))
+                .withElement(findElement(Locator.CSS_SELECTOR, "form#sign-in button[type=submit]")).perform(webClick())
+            waitForUrl(scenario, "the website past its sign-in page") { it.startsWith(E2e.webUrl) && "/login" !in it }
+
+            compose.onNode(tab("Statistics")).performClick()
+            compose.onNode(hasText("Sign out") and hasClickAction()).performScrollTo().performClick()
+            compose.waitFor("the sign-in screen") { compose.exists(hasText("Sign in") and hasClickAction()) }
+
+            // Signed in to the app again, the website asks for its own sign-in: nothing of the last session is left.
+            compose.signIn()
+            compose.onNode(tab("HireLoop")).performClick()
+            waitForUrl(scenario, "the website's sign-in page again") { it.startsWith(E2e.webUrl) && "/login" in it }
         }
     }
 }
