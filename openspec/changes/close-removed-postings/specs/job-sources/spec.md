@@ -25,6 +25,11 @@ not the board's other postings changed between those reads.
 - **WHEN** one read of a board does not list a posting and the next one does
 - **THEN** it stays open
 
+#### Scenario: New link under the same id
+
+- **WHEN** a board lists a kept posting under the same id with a new apply link
+- **THEN** the read counts as changed and the posting is imported under the new link
+
 #### Scenario: Still listed
 
 - **WHEN** a board lists the same postings read after read

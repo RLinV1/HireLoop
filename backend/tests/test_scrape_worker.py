@@ -1005,14 +1005,15 @@ async def test_real_cycles_close_only_what_left_the_board(
     assert open_now == still_open
 
 
-async def test_an_unchanged_read_carries_the_board_list_and_nothing_to_import(monkeypatch):
+async def _read_once(monkeypatch, fingerprinted, moved=""):
     import asyncio
+    import dataclasses
     from types import SimpleNamespace
 
     from workit_scraper.board_read import BoardRead, ReadStatus
-    from workit_scraper.scheduling import fingerprint
 
     jobs = [_job("Software Engineering Intern", 1), _job("Senior Account Executive", 2)]
+    jobs = [dataclasses.replace(job, apply_url=job.apply_url + moved) for job in jobs]
 
     def read(board, robots=None):
         return BoardRead(ReadStatus.OK, jobs=jobs), jobs[:1], 0.1
@@ -1020,15 +1021,26 @@ async def test_an_unchanged_read_carries_the_board_list_and_nothing_to_import(mo
     monkeypatch.setattr(worker, "read_board_listing", read)
     schedule = SimpleNamespace(
         ats="ashby", token="acme", company="Acme", has_kept=True,
-        fingerprint=fingerprint(["1"]), logo_read_at="read", logo_url=None, website=None,
+        fingerprint=fingerprinted, logo_read_at="read", logo_url=None, website=None,
     )
     queue, results = asyncio.Queue(), asyncio.Queue()
     for item in (schedule, None):
         queue.put_nowait(item)
-
     await worker._reader(queue, results, None)
+    return results.get_nowait(), jobs
 
-    result = results.get_nowait()
+
+async def test_an_unchanged_read_carries_the_board_list_and_nothing_to_import(monkeypatch):
+    first, _ = await _read_once(monkeypatch, None)
+    result, jobs = await _read_once(monkeypatch, first.fingerprint)
+
     assert result.unchanged
     assert [url for url, _ in result.all_postings] == [job.apply_url for job in jobs]
     assert result.listings == [] and result.inline_urls == []
+
+
+async def test_a_new_link_under_the_same_id_reads_as_changed(monkeypatch):
+    first, _ = await _read_once(monkeypatch, None)
+    result, _ = await _read_once(monkeypatch, first.fingerprint, moved="-moved")
+
+    assert not result.unchanged

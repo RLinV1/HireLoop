@@ -335,7 +335,7 @@ async def _reader(
         # Compute fingerprint for hot boards (D1).
         has_kept = bool(jobs)
         if has_kept or schedule.has_kept:
-            fp = compute_fingerprint(job.external_id for job in jobs)
+            fp = compute_fingerprint(f"{job.external_id}\n{job.apply_url}" for job in jobs)
         else:
             fp = None
 

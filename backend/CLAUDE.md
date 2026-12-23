@@ -404,7 +404,8 @@ catalog of boards is `../scraper/boards.csv`.
   and supported by no other board is closed (`gone_from_board`). A surge
   guard refuses mass closures (`tests/test_closures.py`). Every complete read,
   unchanged ones too, upserts the board's own list into `job_sources`; only the
-  import is skipped. Never mark a source seen from anything but that list:
+  import is skipped. "Unchanged" means the same ids **and apply links**: on ids
+  alone a moved link closed the posting and imported nothing. Never mark a source seen from anything but that list:
   touching every source kept a removed posting open for good, and touching
   those of the last read closed open ones. A board read once supports what it
   listed (`prior_read_at IS NULL`), so a posting that moves there stays open.

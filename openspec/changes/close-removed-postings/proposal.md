@@ -12,6 +12,15 @@ while that board listed it.
 
 - An unchanged read writes the board's own list to `job_sources`, as a changed read
   does. It still imports nothing.
+- The board fingerprint covers each kept posting's apply link as well as its id, so a
+  posting whose link changes under the same id is imported again instead of closing.
+- The sources upsert is one statement over `unnest` arrays.
+
+## Merge order
+
+This change merges **after `fix/keep-page-facts`**. The new fingerprint makes every
+board read "changed" once, and until that fix an import wipes the facts read from a
+posting's page.
 - A board read once supports the postings it listed.
 
 ## An existing install
@@ -53,17 +62,31 @@ The exact number is in the worker's "Surge guard: refusing to close N of M" log 
 
 ## Cost
 
-Each unchanged read now upserts one row per listed posting, in statements of 4,000 rows
-(28,000 bind parameters, under asyncpg's 32,767). Before, one UPDATE per batch rewrote
-every source row those boards had ever had, which is at least as many rows.
+Each unchanged read now upserts one row per listed posting, in one statement of four
+array parameters per batch of boards. Before, one UPDATE per batch rewrote every source
+row those boards had ever had, which is at least as many rows.
+
+After the upgrade every board is imported once more. An unchanged posting is left alone
+by the upsert, and a closed one its board still keeps opens again.
+
+## Apply links
+
+A link that differed from read to read would make its board read "changed" every time.
+Bamboohr, jibe, jobvite, oracle, smartrecruiters and tiktok links are built from the
+token and the posting id. Workday, successfactors and eightfold add the path the board
+gives to a fixed host. Ashby, greenhouse, lever, icims, jazzhr, pinpoint, recruitee,
+rippling and workable pass on the board's own link. No reader adds a timestamp or a
+session value; that no board itself varies its links has not been checked against live
+reads. A link already identifies a posting, so one that varied would store a new
+posting at every changed read today.
 
 ## What remains
 
-- A board that changes a posting's link but keeps its id reads as unchanged: the old
-  link closes after two reads and the new one is imported at the next changed read.
+- A posting whose link changes is stored as a new posting, and the old link closes, as
+  on any changed read before.
 - A closed posting listed again on an unchanged board stays closed until a changed read
   keeps it, as before.
 
 ## Impact
 
-`backend/app/scraper/closures.py`, `backend/app/scraper/worker.py`.
+`backend/app/scraper/closures.py`, `backend/app/scraper/worker.py`. No schema change.
