@@ -12,6 +12,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.core.Stages
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -180,6 +181,24 @@ class SwipeTest {
             server.matchCompanies(),
             server.matchCompanies(filters = DeckFilters(workStyles = setOf("onsite"), jobTypes = setOf("full_time"))),
         )
+    }
+
+    @Test
+    fun locationFromTheServersListNarrowsTheDeck() {
+        // The seeded postings are all in New York; the server lists the places it has jobs in.
+        val places = FilterChoices.places(kotlinx.coroutines.runBlocking { server.api.locations() })
+        val (code, label) = places.first { it.first.startsWith("US-") }
+        val there = server.matchCompanies(filters = DeckFilters(places = setOf(code)))
+        assertTrue("Seeded matches in $label", there.isNotEmpty())
+        E2e.launch().use {
+            openSwipeTab()
+            compose.onNodeWithTag("deck-filters").performClick()
+            compose.waitFor("the $label chip") { compose.exists(hasText(label)) }
+            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText("Show matches").performClick()
+            compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
+            compose.waitFor("the best match in $label") { compose.exists(topCardIs(there.first())) }
+        }
     }
 }
 

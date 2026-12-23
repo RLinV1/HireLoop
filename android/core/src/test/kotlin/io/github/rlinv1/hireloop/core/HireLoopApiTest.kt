@@ -248,4 +248,25 @@ class HireLoopApiTest {
             server.takeRequest().path,
         )
     }
+
+    @Test
+    fun locationsAndRolesAreTheJobsPagesOptions() = runTest {
+        server.enqueue(json("""[{"code":"US","label":"United States","jobs":40},{"code":"US-CA","label":"California","jobs":12},{"code":"bad code","label":"x"}]"""))
+        server.enqueue(json("""{"work_style":[],"role":[{"value":"software_engineer","label":"Software Engineer","jobs":30},{"value":"Bad!","label":"x"}],"experience":[]}"""))
+        val api = api(signedIn())
+        assertEquals(listOf("US", "US-CA"), api.locations().map { it.code })
+        assertEquals("/jobs/locations", server.takeRequest().path)
+        assertEquals(listOf("Software Engineer"), api.roles().map { it.label })
+        assertEquals("/jobs/facets", server.takeRequest().path)
+    }
+
+    @Test
+    fun placesAndRolesGoInTheMatchesQuery() = runTest {
+        server.enqueue(json("[]"))
+        api(signedIn()).matches(applicant, filters = DeckFilters(places = setOf("US-CA"), roles = setOf("software_engineer")))
+        assertEquals(
+            "/applicants/$applicant/auto-apply/matches?size=20&location=US-CA&role=software_engineer",
+            server.takeRequest().path,
+        )
+    }
 }

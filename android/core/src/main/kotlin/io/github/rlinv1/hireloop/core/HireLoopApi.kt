@@ -140,6 +140,17 @@ class HireLoopApi(
         return decode(send(get("/applicants/$applicantId/auto-apply/matches", *query.toTypedArray())))
     }
 
+    /**
+     * The places the Jobs page's Location filter offers (only those with a
+     * job), and its roles (from /jobs/facets, also only those with a job).
+     * Anything the server sends that the API couldn't take back is dropped.
+     */
+    suspend fun locations(): List<LocationOption> =
+        decode<List<LocationOption>>(send(get("/jobs/locations"))).filter { DeckFilters.isPlace(it.code) }
+
+    suspend fun roles(): List<RoleOption> =
+        decode<Facets>(send(get("/jobs/facets"))).role.filter { DeckFilters.isRole(it.value) }
+
     /** Right swipe: puts the job in the auto-apply queue the extension fills. */
     suspend fun queue(applicantId: String, jobId: String): ApplicationStage =
         decode(send(post("/applicants/$applicantId/applications", buildJsonObject { put("job_id", jobId) })))
