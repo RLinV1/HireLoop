@@ -3,6 +3,7 @@
 board: the provider read is replaced."""
 
 import asyncio
+import dataclasses
 import datetime
 import time
 from types import SimpleNamespace
@@ -149,7 +150,6 @@ def test_a_board_read_goes_through_read_board_and_the_shortlist(monkeypatch):
 def test_a_board_read_keeps_only_the_last_two_weeks(monkeypatch):
     # The list's own date decides; a posting it gives no date is kept, and
     # the Jobs page dates it by its first import.
-    import dataclasses
 
     from workit_scraper.board_read import BoardRead, ReadStatus
     from workit_scraper.providers import Board
@@ -920,6 +920,15 @@ def _listed(*kept, unkept=()):
 
 _BOTH = _listed(1, 2)
 _ONE = _listed(1)
+_NEW_LINK = (2, 9)
+
+
+def _kept_job(number):
+    if isinstance(number, int):
+        return _job("Software Engineering Intern", number)
+    number, link = number
+    moved = _job("Software Engineering Intern", link)
+    return dataclasses.replace(moved, external_id=str(number))
 
 
 @pytest.mark.parametrize(
@@ -947,6 +956,7 @@ _ONE = _listed(1)
             ["failed", "failed", _listed(2), "missing", "missing"],
             {1},
         ),
+        ([_BOTH, _listed(1, _NEW_LINK), _listed(1, _NEW_LINK), _listed(1, _NEW_LINK)], None, {1, 9}),
     ],
     ids=[
         "gone",
@@ -962,6 +972,7 @@ _ONE = _listed(1)
         "missed-by-one-changed-read-then-back",
         "moved-to-a-board-read-once",
         "moved-to-a-board-that-then-goes",
+        "new-link-under-the-same-id",
     ],
 )
 async def test_real_cycles_close_only_what_left_the_board(
@@ -969,7 +980,7 @@ async def test_real_cycles_close_only_what_left_the_board(
 ):
     from workit_scraper.board_read import BoardRead, ReadStatus
 
-    async def skip_descriptions(conn, summary, robots=None):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
         pass
 
     monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
@@ -988,7 +999,7 @@ async def test_real_cycles_close_only_what_left_the_board(
         if step == "missing":
             return BoardRead(ReadStatus.MISSING), [], 0.1
         kept, unkept = step
-        jobs = [_job("Software Engineering Intern", number) for number in kept]
+        jobs = [_kept_job(number) for number in kept]
         others = [_job("Senior Account Executive", number) for number in unkept]
         return BoardRead(ReadStatus.OK, jobs=jobs + others), jobs, 0.1
 
@@ -1011,7 +1022,6 @@ async def test_real_cycles_close_only_what_left_the_board(
 
 async def _read_once(monkeypatch, fingerprinted, moved=""):
     import asyncio
-    import dataclasses
     from types import SimpleNamespace
 
     from workit_scraper.board_read import BoardRead, ReadStatus
