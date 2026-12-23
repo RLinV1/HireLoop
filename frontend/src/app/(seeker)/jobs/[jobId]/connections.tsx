@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { GrowTextarea } from "@/components/grow-textarea";
 import { ExternalLinkIcon, LinkedInIcon, MailIcon, UserIcon } from "@/components/icons";
+import IntentLink from "@/components/intent-link";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { draftConnectionNote, searchConnectionPeople } from "@/lib/connection-actions";
@@ -80,12 +80,12 @@ export function ConnectionsSection({
                   {contact.job_id && contact.job_title ? (
                     <span className="text-ink-meta">
                       · Named in{" "}
-                      <Link
+                      <IntentLink
                         href={`/jobs/${encodeURIComponent(contact.job_id)}`}
                         className="text-brand hover:text-brand-hover underline underline-offset-2"
                       >
                         {contact.job_title}
-                      </Link>
+                      </IntentLink>
                     </span>
                   ) : (
                     <span className="text-ink-meta">· Named in the posting</span>

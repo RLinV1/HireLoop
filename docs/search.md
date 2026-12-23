@@ -177,4 +177,6 @@ which ignores weights.
 (`briefs.company_key`), which only Python can compute, so
 `queries/companies.py` reads every (name, logo, domain) group once and keeps
 it until the postings change (`kept_options`). Search, sort and paging run on
-that list. `GET /jobs?company={key}` matches the key's spellings exactly.
+that list, which can be an hour behind when a posting only ages out. A name
+with no Latin letters or digits folds to nothing or to a legal ending alone
+and is left out. `GET /jobs?company={key}` matches the key's spellings exactly.

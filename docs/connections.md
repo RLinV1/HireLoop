@@ -5,7 +5,7 @@ recruiters, the team that hires for the role, people doing the job now, and
 alumni of their schools at the company. It shows in the web app only, before
 applying too: in the job page's Overview, on the application's own page and on
 the company's page (`/companies/{key}`), which lists recruiter, alumni and
-team-page searches and the contacts its newest 100 postings name (at most 5,
+team-page searches and the contacts its newest 20 postings name (at most 5,
 each with its posting). The extension no longer shows it, so the side panel
 stays short and the extension keeps nothing about people.
 

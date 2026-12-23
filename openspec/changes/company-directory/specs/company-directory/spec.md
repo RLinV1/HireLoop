@@ -6,7 +6,10 @@ lists now, with its name, logo, open job count and newest posting date.
 Spellings that differ only in case, punctuation or an ending such as "Inc."
 SHALL be one company under its most common spelling. The list SHALL be
 searchable by part of the name, sortable by openings, name or newest, and
-paged. It MAY lag the job postings by up to a minute.
+paged. A name with no
+Latin letters or digits SHALL NOT be in the directory. The list MAY lag the
+job postings: a change to them shows within about a minute, and a posting that
+only ages out of the two weeks within an hour.
 
 #### Scenario: Two spellings
 - **WHEN** open postings name "Acme, Inc." and "ACME"

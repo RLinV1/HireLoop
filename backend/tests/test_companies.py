@@ -40,6 +40,11 @@ def test_a_name_with_no_key_is_left_out():
     assert queries.directory([_row("!!!"), _row(None)]) == {}
 
 
+@pytest.mark.parametrize("name", ["\u042f\u043d\u0434\u0435\u043a\u0441 LLC", "\u0413\u0430\u0437\u043f\u0440\u043e\u043c LLC", "Inc.", "Co"])
+def test_a_key_that_is_only_a_legal_ending_is_left_out(name):
+    assert queries.directory([_row(name)]) == {}
+
+
 def test_the_logo_is_the_one_most_of_its_postings_carry():
     acme = queries.directory([
         _row("Acme", 1, logo="https://x/old.png"),
@@ -132,6 +137,33 @@ def test_connections_are_recruiters_alumni_team_pages_and_posting_contacts(clien
 def test_company_contacts_are_capped():
     rows = [(uuid.uuid4(), "Engineer", f"person{i}@acme.com") for i in range(20)]
     assert len(found.contacts_across(rows)) == found.MAX_CONTACTS
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_person_named_with_and_without_an_email_is_listed_once_with_it(order):
+    rows = [
+        (uuid.uuid4(), "Engineer", "Recruiter: Jane Doe"),
+        (uuid.uuid4(), "Designer", "Please reach out to Jane Doe at jane@acme.com."),
+        (uuid.uuid4(), "Analyst", "Send it to jane@acme.com."),
+    ][::order]
+    (contact,) = found.contacts_across(rows)
+    assert (contact["name"], contact["email"], contact["job_title"]) == ("Jane Doe", "jane@acme.com", "Designer")
+
+
+def test_company_contacts_are_read_from_a_few_postings():
+    assert queries.POSTINGS_READ_FOR_CONTACTS == 20
+
+
+def test_a_note_names_the_role_only_when_there_is_one():
+    system, user = found.note_prompt("recruiter", "facts", company="Acme", title=None)
+    assert "ROLE:" not in user["content"]
+    assert "only when a ROLE line is given" in system["content"]
+    assert "ROLE: Engineer" in found.note_prompt("recruiter", "f", company="Acme", title="Engineer")[1]["content"]
+
+
+def test_the_recruiter_line_does_not_assume_an_application():
+    (recruiter, *_) = found.search_links("Acme", None)
+    assert recruiter.why == "A recruiter can tell you who is hiring and what they look for."
 
 
 def test_the_company_filter_is_an_exact_match_on_its_spellings():

@@ -20,6 +20,7 @@ Public, as the Jobs page is. A signed-in applicant's token changes only the
 connections' alumni searches.
 """
 
+import asyncio
 import uuid
 from typing import Annotated, Literal
 
@@ -80,7 +81,7 @@ async def company_connections(
     company = await _company(db, key)
     schools = await schools_of(db, applicant_id) if applicant_id else []
     links = found.search_links(company.name, None, schools, company.company_domain)
-    contacts = found.contacts_across(await postings_of(db, company.spellings))
+    contacts = await asyncio.to_thread(found.contacts_across, await postings_of(db, company.spellings))
     return Connections(
         company=company.name,
         title="",

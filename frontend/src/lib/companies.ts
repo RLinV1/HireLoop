@@ -66,6 +66,16 @@ export function companyQuery(query: string, value: string | null | undefined): s
   return `${query ? `${query}&` : "?"}company=${key}`;
 }
 
+/** The company page a job list came from, and its query without the
+ *  company: what the filter row beside a job narrows. */
+export function companyList(query: string): { path: string; query: string } | null {
+  const params = new URLSearchParams(query);
+  const key = companyKey(params.get("company"));
+  if (!key) return null;
+  params.delete("company");
+  return { path: companyHref(key), query: params.size ? `?${params}` : "" };
+}
+
 export function openJobs(count: number): string {
   return `${count.toLocaleString("en-US")} open ${count === 1 ? "job" : "jobs"}`;
 }

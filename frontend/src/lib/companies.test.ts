@@ -5,6 +5,7 @@ import {
   companiesHref,
   companyHref,
   companyKey,
+  companyList,
   companyQuery,
   openJobs,
   readCompaniesQuery,
@@ -48,6 +49,16 @@ test("a company's key rides on a job list's query", () => {
   assert.equal(companyQuery("?role=data", "acme"), "?role=data&company=acme");
   assert.equal(companyQuery("?role=data", null), "?role=data");
   assert.equal(companyQuery("", "a&limit=1"), "");
+});
+
+test("a company's list is narrowed on its own page, without the key in the query", () => {
+  assert.deepEqual(companyList("?role=data&company=acme"), {
+    path: "/companies/acme",
+    query: "?role=data",
+  });
+  assert.deepEqual(companyList("?company=acme"), { path: "/companies/acme", query: "" });
+  assert.equal(companyList("?role=data"), null);
+  assert.equal(companyList("?company=../x"), null);
 });
 
 test("the open job count reads as English", () => {

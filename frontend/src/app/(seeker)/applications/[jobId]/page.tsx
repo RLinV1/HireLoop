@@ -28,7 +28,7 @@ import {
   loadJobView,
   type KnownApplication,
 } from "../../jobs/[jobId]/job-view";
-import { getConnections } from "../../jobs/[jobId]/company-tab";
+import { getCompany, getConnections } from "../../jobs/[jobId]/company-tab";
 import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
 import { getEmailsOnce, getNow, getTracker } from "../data";
@@ -152,15 +152,17 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
       appliedAt: row.appliedOn,
     };
   });
-  const [{ applications, error }, view, { emails }, answers, connections] = await Promise.all([
-    tracker,
-    // About the Role alone on its tab, so no Key Requirements read.
-    loadJobView(jobId, { descriptionOnly: true, application: known }),
-    // No emails are read while the Inbox is archived (KAN-428).
-    INBOX_LIVE ? getEmailsOnce() : { emails: null },
-    getSentAnswers(jobId),
-    getConnections(jobId),
-  ]);
+  const [{ applications, error }, view, { emails }, answers, connections, company] =
+    await Promise.all([
+      tracker,
+      // About the Role alone on its tab, so no Key Requirements read.
+      loadJobView(jobId, { descriptionOnly: true, application: known }),
+      // No emails are read while the Inbox is archived (KAN-428).
+      INBOX_LIVE ? getEmailsOnce() : { emails: null },
+      getSentAnswers(jobId),
+      getConnections(jobId),
+      getCompany(jobId),
+    ]);
   const { job } = view;
 
   if (applications == null) {
@@ -216,6 +218,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
               job={job}
               actions={actionable ? <JobCardActions view={view} job={job} /> : undefined}
               match={view.match}
+              companyKey={company?.key}
             />
           }
         />

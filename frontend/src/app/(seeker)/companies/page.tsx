@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { CompanyLogo } from "@/components/company-logo";
 import { CompanyIcon } from "@/components/icons";
+import Link from "@/components/intent-link";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -95,7 +95,6 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
               <li key={company.key}>
                 <Link
                   href={companyHref(company.key)}
-                  prefetch={false}
                   className="focus-visible:ring-brand-ring group rounded-card block h-full focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <Card elevated={false} className="flex h-full items-center gap-3">

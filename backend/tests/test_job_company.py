@@ -52,6 +52,12 @@ def test_company_with_no_domain_or_brief_answers_empty(client):
     assert body == {"company": "Acme", "key": "acme", "website": None, "facts": []}
 
 
+def test_a_company_not_in_the_directory_has_no_key(client):
+    http, listed, _ = client
+    listed.return_value = SimpleNamespace(company_name="Globex", company_domain=None)
+    assert http.get(f"/jobs/{uuid4()}/company").json()["key"] is None
+
+
 def test_closed_job_is_not_found(client):
     http, listed, _ = client
     listed.return_value = None

@@ -129,7 +129,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
             ) : jobs.length === 0 ? (
               <EmptyState
                 Icon={BriefcaseIcon}
-                title={isFiltered(filters) ? "No Jobs Match These Filters" : "No Jobs Left to Show"}
+                title={isFiltered(filters) ? "No Jobs Match These Filters" : "No Jobs to Show"}
                 className="mt-4"
                 action={
                   isFiltered(filters) ? (
@@ -141,7 +141,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
               >
                 {isFiltered(filters)
                   ? "Loosen a filter to see more of this company's jobs."
-                  : "You have saved or applied to every open job here."}
+                  : "No open jobs to show here right now."}
               </EmptyState>
             ) : (
               <FeedList

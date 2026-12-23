@@ -9,6 +9,7 @@ the filter options are. Searching, sorting and paging are done on the kept
 companies.
 """
 
+import asyncio
 import datetime
 import uuid
 from collections import Counter
@@ -18,12 +19,12 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auto_apply.briefs import company_key
+from app.auto_apply.briefs import _ENDINGS, company_key
 from app.models.jobs import Job_Post
 from app.queries.jobs.filters import on_jobs_page
 from app.queries.jobs.kept_options import kept_options
 
-POSTINGS_READ_FOR_CONTACTS = 100
+POSTINGS_READ_FOR_CONTACTS = 20
 
 
 @dataclass(frozen=True)
@@ -39,10 +40,11 @@ class Company:
 
 def directory(rows: Iterable[tuple]) -> dict[str, Company]:
     """Companies by key from (name, logo_url, domain, jobs, newest) rows. A
-    name that folds to nothing has no key and is left out."""
+    name that folds to nothing, or to a legal ending alone as one with no
+    Latin letters does ("llc"), has no key of its own and is left out."""
     groups: dict[str, list[tuple]] = {}
     for row in rows:
-        if key := company_key(row[0] or ""):
+        if (key := company_key(row[0] or "")) and key not in _ENDINGS:
             groups.setdefault(key, []).append(tuple(row))
     companies = {}
     for key, group in groups.items():
@@ -84,7 +86,7 @@ async def fetch_directory(db: AsyncSession) -> dict[str, Company]:
     columns = (Job_Post.company_name, Job_Post.company_logo_url, Job_Post.company_domain)
     newest = func.max(func.coalesce(Job_Post.posted_at, Job_Post.created_at))
     rows = await db.execute(select(*columns, func.count(), newest).where(on_jobs_page()).group_by(*columns))
-    return directory(rows.all())
+    return await asyncio.to_thread(directory, rows.all())
 
 
 async def listed_directory(db: AsyncSession) -> dict[str, Company]:
