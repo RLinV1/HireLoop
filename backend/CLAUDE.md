@@ -402,10 +402,12 @@ catalog of boards is `../scraper/boards.csv`.
   both.
 - **Closure.** A posting stale on every enabled board for two complete reads
   and supported by no other board is closed (`gone_from_board`). A surge
-  guard refuses mass closures (`tests/test_closures.py`). An unchanged board
-  writes no sources, so `touch_unchanged_sources` bumps only those seen at its
-  last read (`last_seen_at >= last_read_at`, before `advance_reads`, in the same
-  transaction). Touching every source kept a removed posting open for good.
+  guard refuses mass closures (`tests/test_closures.py`). Every complete read,
+  unchanged ones too, upserts the board's own list into `job_sources`; only the
+  import is skipped. Never mark a source seen from anything but that list:
+  touching every source kept a removed posting open for good, and touching
+  those of the last read closed open ones. A board read once supports what it
+  listed (`prior_read_at IS NULL`), so a posting that moves there stays open.
 - **The catalog sync upserts in batches** (`SYNC_BATCH`): asyncpg takes 32,767
   bind parameters per statement, and a board is 8. One insert of the whole
   catalog failed once the catalog passed 4,095 boards.

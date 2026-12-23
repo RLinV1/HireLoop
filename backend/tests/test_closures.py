@@ -10,11 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import get_engine
-from app.scraper.closures import (
-    detect_and_close,
-    touch_unchanged_sources,
-    update_sources,
-)
+from app.scraper.closures import detect_and_close, update_sources
 
 pytestmark = pytest.mark.anyio
 
@@ -239,66 +235,22 @@ async def test_update_sources_empty_list_is_noop(database):
         assert count == 0
 
 
-@pytest.mark.parametrize(
-    ("seen_after_read", "read_at", "touched"),
-    [
-        ("0 seconds", "now()", True),
-        ("1 second", "now()", True),
-        ("-1 microsecond", "now()", False),
-        ("-1 day", "now()", False),
-        ("0 seconds", "NULL", False),
-    ],
-)
-async def test_only_a_source_seen_at_the_last_read_is_touched(
-    database, seen_after_read, read_at, touched
-):
+async def test_a_read_without_inline_descriptions_keeps_the_stored_version(database):
     async with get_engine().begin() as conn:
         board = await _seed_schedule(conn)
-        await conn.execute(
-            text("UPDATE scraper_schedules SET last_read_at = now() - interval '1 hour'")
-        )
-        await _seed_source(conn, board, URL_A)
-        await conn.execute(
-            text(
-                "UPDATE job_sources SET last_seen_at ="
-                " now() - interval '1 hour' + CAST(:after AS text)::interval"
-            ),
-            {"after": seen_after_read},
-        )
-        if read_at == "NULL":
-            await conn.execute(text("UPDATE scraper_schedules SET last_read_at = NULL"))
+        await update_sources(conn, board, [(URL_A, "1")], inline_versions={URL_A: 3})
+        await update_sources(conn, board, [(URL_A, "1")])
 
-        await touch_unchanged_sources(conn, [board])
-
-        now_seen = await conn.scalar(text("SELECT last_seen_at = now() FROM job_sources"))
-        assert now_seen is touched
+        row = (await conn.execute(
+            text("SELECT description_version, description_fetched_at FROM job_sources")
+        )).one()
+        assert row.description_version == 3
+        assert row.description_fetched_at is not None
 
 
-async def test_touch_keeps_the_board_that_still_lists_a_posting(database):
+async def test_a_link_listed_twice_is_written_once(database):
     async with get_engine().begin() as conn:
-        dropped = await _seed_schedule(conn)
-        listing = await _seed_schedule(conn)
-        await conn.execute(
-            text("UPDATE scraper_schedules SET last_read_at = now() - interval '1 hour'")
-        )
-        await _seed_posting(conn, URL_A)
-        await _seed_source(conn, dropped, URL_A)
-        await _seed_source(conn, listing, URL_A)
-        await conn.execute(
-            text(
-                "UPDATE job_sources SET last_seen_at = now() - CASE WHEN schedule_id = :dropped"
-                " THEN interval '3 hours' ELSE interval '1 hour' END"
-            ),
-            {"dropped": dropped},
-        )
+        board = await _seed_schedule(conn)
+        await update_sources(conn, board, [(URL_A, "1"), (URL_A, "2")])
 
-        await touch_unchanged_sources(conn, [dropped, listing])
-        await detect_and_close(conn)
-
-        seen = dict(
-            (await conn.execute(
-                text("SELECT schedule_id, last_seen_at = now() FROM job_sources")
-            )).all()
-        )
-        assert seen == {dropped: False, listing: True}
-        assert await _status(conn, URL_A) == "published"
+        assert await conn.scalar(text("SELECT count(*) FROM job_sources")) == 1

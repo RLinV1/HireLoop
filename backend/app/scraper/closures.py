@@ -41,8 +41,7 @@ supported AS (
     FROM job_sources js
     JOIN scraper_schedules ss ON js.schedule_id = ss.id
     WHERE ss.enabled = TRUE
-      AND ss.prior_read_at IS NOT NULL
-      AND js.last_seen_at >= ss.prior_read_at
+      AND (ss.prior_read_at IS NULL OR js.last_seen_at >= ss.prior_read_at)
 ),
 to_close AS (
     SELECT DISTINCT s.apply_url FROM stale s
@@ -122,7 +121,7 @@ async def bulk_update_sources(
     rows: list[dict] = []
     for schedule_id, postings, inline_versions in boards:
         iv = inline_versions or {}
-        for url, eid in postings:
+        for url, eid in dict(postings).items():
             rows.append({
                 "schedule_id": schedule_id,
                 "apply_url": url,
@@ -160,32 +159,6 @@ async def bulk_update_sources(
             },
         )
         await conn.execute(stmt)
-
-
-async def touch_unchanged_sources(
-    conn: AsyncConnection, schedule_ids: list[uuid.UUID]
-) -> None:
-    """Bump last_seen_at for what each unchanged board listed at its last read.
-
-    Unchanged boards skip update_sources, but their jobs are still listed.
-    Without this touch, last_seen_at freezes while advance_reads advances
-    prior_read_at, and after two unchanged reads the closure detection
-    falsely closes every job on those boards.
-
-    Only a source seen at `last_read_at` is listed: the upsert, this touch and
-    advance_reads share one transaction, so one now(). Run it before
-    advance_reads. Touching every source kept a gone posting open for good."""
-    if not schedule_ids:
-        return
-    await conn.execute(
-        text(
-            "UPDATE job_sources js SET last_seen_at = GREATEST(js.last_seen_at, now())"
-            " FROM scraper_schedules ss"
-            " WHERE js.schedule_id = ss.id AND js.schedule_id = ANY(:sids)"
-            "   AND js.last_seen_at >= ss.last_read_at"
-        ),
-        {"sids": schedule_ids},
-    )
 
 
 async def detect_and_close(conn: AsyncConnection) -> int:

@@ -5,31 +5,65 @@
 A read of a board whose kept postings had not changed marked every posting the board
 had ever listed as seen, gone ones too. A read without a posting is "changed" and the
 next one is usually "unchanged", so a removed posting stayed open unless two changed
-reads came in a row.
+reads came in a row. Separately, a posting that moved to a board read only once closed
+while that board listed it.
 
 ## What Changes
 
-- An unchanged read marks as seen only the postings the board listed at its last read.
+- An unchanged read writes the board's own list to `job_sources`, as a changed read
+  does. It still imports nothing.
+- A board read once supports the postings it listed.
 
 ## An existing install
 
-- Nothing closes all at once. A posting already marked wrongly looks seen, so it stays
-  marked until its board next reads "changed"; the read after that closes it.
-- A board's kept postings change at the latest when one leaves the two-week window, so
-  dated boards let go of them over about two weeks, spread across cycles.
-- **Not cleaned up:** a board with no kept posting left (its only one removed) reads the
-  same empty list from then on, so its wrongly marked posting stays open until the board
-  lists a kept posting again. So does one beside a posting with no date.
-- The surge guard refuses a cycle that would close more than half the published scraped
-  postings (over 20). A refused set stays stale and is counted again every cycle, so it
-  keeps refusing until new postings bring the share down. Board closures have no
-  override. The drain above is spread out, so this is not expected.
+The old marks cannot be told apart from real ones, so the database cannot say which
+postings are gone. Within about two reads of each board, all of them turn stale at
+once. The surge guard refuses a cycle that would close more than half the published
+scraped postings (over 20). A refused set is counted again every cycle, so it keeps
+refusing until new postings bring the share down; board closures have no override.
+Nothing closes while it refuses. The guard is unchanged.
+
+Before upgrading, this read-only query gives the guard's total and the limits of what
+can close:
+
+```sql
+WITH board AS (
+    SELECT js.apply_url,
+           bool_or(ss.prior_read_at IS NOT NULL AND js.last_seen_at < ss.prior_read_at) AS stale,
+           bool_or(ss.prior_read_at IS NULL OR js.last_seen_at >= ss.prior_read_at) AS held
+    FROM job_sources js
+    JOIN scraper_schedules ss ON ss.id = js.schedule_id AND ss.enabled
+    GROUP BY js.apply_url
+)
+SELECT count(*) AS total,
+       count(*) FILTER (WHERE b.stale AND NOT b.held) AS would_close_now,
+       count(b.apply_url) AS could_close_at_most,
+       count(b.apply_url) FILTER (
+           WHERE COALESCE(p.posted_at, p.created_at) < now() - interval '14 days'
+       ) AS of_those_older_than_the_window
+FROM job_postings p
+LEFT JOIN board b ON b.apply_url = p.apply_url
+WHERE p.company_id IS NULL AND p.status = 'published' AND p.added_by_student = FALSE;
+```
+
+If `could_close_at_most` is at most half of `total`, the guard cannot refuse. Above
+that, `of_those_older_than_the_window` shows the likely size of the backlog; it is not
+a count of gone postings (it holds old ones still listed, and misses recent gone ones).
+The exact number is in the worker's "Surge guard: refusing to close N of M" log line.
+
+## Cost
+
+Each unchanged read now upserts one row per listed posting, in statements of 4,000 rows
+(28,000 bind parameters, under asyncpg's 32,767). Before, one UPDATE per batch rewrote
+every source row those boards had ever had, which is at least as many rows.
 
 ## What remains
 
-A posting the title or date rules do not keep does not change the fingerprint, so if it
-leaves a board whose kept postings stay the same, it is marked until they change.
+- A board that changes a posting's link but keeps its id reads as unchanged: the old
+  link closes after two reads and the new one is imported at the next changed read.
+- A closed posting listed again on an unchanged board stays closed until a changed read
+  keeps it, as before.
 
 ## Impact
 
-`backend/app/scraper/closures.py`.
+`backend/app/scraper/closures.py`, `backend/app/scraper/worker.py`.

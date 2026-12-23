@@ -155,7 +155,7 @@ characters (`scraper/docs/sections.md`).
 
 ### The backend worker
 
-Four async readers read boards (no database) and queue results; one writer batches 50 boards or 60 seconds into one transaction (`import_feed`, source and schedule updates, a task log). A **cycle lease** stops two workers at once. An unchanged board fingerprint skips the import but still advances the read, and marks as seen only what the board listed at its read before, so the two-read closing rule holds. Phase 2 fetches description pages (up to 500 a cycle); a description only enriches a posting, never filters one out. Closure detection runs last. State lives in `scraper_schedules`, `scraper_tasks` and `job_sources` (the CLI keeps it in `jobs.json`).
+Four async readers read boards (no database) and queue results; one writer batches 50 boards or 60 seconds into one transaction (`import_feed`, source and schedule updates, a task log). A **cycle lease** stops two workers at once. An unchanged board fingerprint skips the import; the board's list is still written to `job_sources` and the read still advances, so the two-read closing rule holds. Phase 2 fetches description pages (up to 500 a cycle); a description only enriches a posting, never filters one out. Closure detection runs last. State lives in `scraper_schedules`, `scraper_tasks` and `job_sources` (the CLI keeps it in `jobs.json`).
 
 ### When a posting closes
 
