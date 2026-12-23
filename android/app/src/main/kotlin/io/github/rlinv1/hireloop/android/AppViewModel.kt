@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.DatePosted
+import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
@@ -68,6 +69,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _postedWithin = MutableStateFlow(DatePosted.valid(settings.postedWithin))
     /** The swipe deck's Date Posted choice, as the Jobs page's. */
     val postedWithin: StateFlow<Int?> = _postedWithin.asStateFlow()
+
+    private val _filters = MutableStateFlow(settings.deckFilters)
+    /** The swipe deck's Workplace, Job Type, Experience and Visa filters, as the Jobs page's. */
+    val filters: StateFlow<DeckFilters> = _filters.asStateFlow()
 
     val savedAddress: String get() = settings.serverAddress.orEmpty()
 
@@ -148,7 +153,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _signIn.value = SignInState(error = "Sign in with an applicant account.")
                 return
             }
-            deck = SwipeDeck(client.deckSource(account.id, postedWithin = { _postedWithin.value }))
+            deck = SwipeDeck(
+                client.deckSource(account.id, postedWithin = { _postedWithin.value }, filters = { _filters.value }),
+            )
             _screen.value = Screen.SignedIn(account)
             if (_webAddress.value == null) findWebAddress(client)
             deck?.load()
@@ -204,6 +211,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Offline screen's Try again opens it with no password, and its Sign out
      * ends it.
      */
+    /** New filters deal a new deck, as a new Date Posted choice does. */
+    fun setFilters(filters: DeckFilters) {
+        if (filters == _filters.value) return
+        settings.deckFilters = filters
+        _filters.value = filters
+        val d = deck ?: return
+        viewModelScope.launch { d.restart() }
+    }
+
     private fun offline(why: String) {
         deck = null
         _screen.value = Screen.Offline(why)

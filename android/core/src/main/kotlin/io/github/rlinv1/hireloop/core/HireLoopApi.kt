@@ -126,10 +126,17 @@ class HireLoopApi(
     /**
      * The applicant's best matches. The server keeps to the Jobs page's
      * two-week window; [postedWithin] (days, one of [DatePosted.OPTIONS])
-     * narrows it as the Jobs page's Date Posted does.
+     * narrows it as the Jobs page's Date Posted does, and [filters] as its
+     * Workplace, Job Type, Experience and Visa filters do.
      */
-    suspend fun matches(applicantId: String, size: Int = 20, postedWithin: Int? = null): List<JobCard> {
-        val query = listOfNotNull("size" to size.toString(), postedWithin?.let { "posted_within" to it.toString() })
+    suspend fun matches(
+        applicantId: String,
+        size: Int = 20,
+        postedWithin: Int? = null,
+        filters: DeckFilters = DeckFilters(),
+    ): List<JobCard> {
+        val query = listOfNotNull("size" to size.toString(), postedWithin?.let { "posted_within" to it.toString() }) +
+            filters.query()
         return decode(send(get("/applicants/$applicantId/auto-apply/matches", *query.toTypedArray())))
     }
 

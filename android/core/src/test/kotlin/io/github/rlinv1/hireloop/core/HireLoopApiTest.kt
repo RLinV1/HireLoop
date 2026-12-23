@@ -235,4 +235,17 @@ class HireLoopApiTest {
         assertEquals(0, signedOut)
         assertTrue(!old.signedIn)
     }
+
+    @Test
+    fun theDecksFiltersGoInTheMatchesQuery() = runTest {
+        server.enqueue(json("[]"))
+        api(signedIn()).matches(
+            applicant, size = 20, postedWithin = 7,
+            filters = DeckFilters(workStyles = setOf("remote"), jobTypes = setOf("internship"), sponsorsVisas = true),
+        )
+        assertEquals(
+            "/applicants/$applicant/auto-apply/matches?size=20&posted_within=7&work_style=remote&job_type=internship&visa=sponsors",
+            server.takeRequest().path,
+        )
+    }
 }
