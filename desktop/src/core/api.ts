@@ -301,7 +301,11 @@ function notHireLoop() {
 
 /** One path segment: ids are the API's UUIDs and posting ids, never a path of their own. */
 function seg(id: string): string {
-  if (typeof id !== "string" || !id || id.length > 2048) throw new ApiError(0, "That job isn't valid.");
+  // "." and ".." pass encodeURIComponent unchanged and new URL() would then
+  // climb a path step (DELETE .../applications/.. reaches the applicant).
+  if (typeof id !== "string" || !id || id === "." || id === ".." || id.length > 2048) {
+    throw new ApiError(0, "That job isn't valid.");
+  }
   return encodeURIComponent(id);
 }
 

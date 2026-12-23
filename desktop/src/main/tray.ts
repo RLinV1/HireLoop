@@ -29,6 +29,8 @@ export class StatusIcon {
   private counts: Counts | null = null;
   private timer: NodeJS.Timeout | null = null;
   private checking = false;
+  /** Raised by stop(): a check that started before it keeps nothing it read. */
+  private generation = 0;
   private readonly hooks: TrayHooks;
 
   constructor(hooks: TrayHooks) {
@@ -51,6 +53,7 @@ export class StatusIcon {
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.generation++;
     this.counts = null;
     if (process.platform === "darwin") app.setBadgeCount(0);
     this.draw();
@@ -60,9 +63,10 @@ export class StatusIcon {
   async check() {
     if (this.checking) return;
     this.checking = true;
+    const generation = this.generation;
     try {
       const list = await this.hooks.applications();
-      if (!list) return;
+      if (!list || generation !== this.generation) return;
       const now = countsOf(list);
       const alert = alertFor(this.counts, now);
       this.counts = now;
