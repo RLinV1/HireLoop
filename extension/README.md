@@ -691,11 +691,14 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   (`test/browser/live-forms.mjs`) fills real postings with a made-up
   applicant and needs no Docker or running stack. It opens each posting on
   its form page, fills it, and writes `<n>.json`, `<n>.jpg` and
-  `blocked.txt`. Every request that is not a GET, HEAD, OPTIONS or a
-  read-only GraphQL `query` stays on your computer: a page's own fetch or XHR
-  is answered with an empty reply, anything else is stopped, and nothing is
-  submitted or uploaded. The empty reply matters: Paylocity reloads the whole
-  page on any failed fetch, which threw the fill away.
+  `blocked.txt`. Only GET, HEAD, OPTIONS and a read-only GraphQL `query` (one
+  holding no `mutation` or `subscription`) go out. A page's other fetch or
+  XHR is answered with an empty reply, anything else is stopped, WebSockets
+  are closed and the page's service workers are off, so nothing is submitted
+  or uploaded. GET requests do go out, so whatever a fill types into a search
+  box reaches that site; the applicant is made up. The empty reply matters:
+  Paylocity reloads the whole page on any failed fetch, which threw the fill
+  away.
 - `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
   postings through Auto Apply in test Chrome against a running local stack,
   with a fresh test applicant. `jobs.json` is a list of

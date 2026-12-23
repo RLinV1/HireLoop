@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { testCopy, launch, fillAndReview } from "./harness.mjs";
+import { readsOnly } from "./reads-only.mjs";
 
 const require = createRequire(import.meta.url);
 const { sampleData } = require("../helpers.js");
@@ -45,16 +46,15 @@ const apiUrl = `http://localhost:${api.address().port}`;
 const { work, copy } = testCopy(["http://localhost/*", "https://*/*"], { openPanel: true });
 const { context, worker, extensionId } = await launch(copy, work);
 
-function readsOnly(req) {
-  if (["GET", "HEAD", "OPTIONS"].includes(req.method())) return true;
-  if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
-  try {
-    return [JSON.parse(req.postData() || "")].flat().every((op) => typeof op.query === "string" && /^\s*(query\b|\{)/.test(op.query));
-  } catch {
-    return false;
-  }
-}
 const blocked = new Set();
+await context.addInitScript(() => {
+  if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.reject(new Error("off in live form runs"));
+});
+await context.routeWebSocket(/.*/, (ws) => {
+  blocked.add(`WEBSOCKET ${ws.url().replace(/\?.*/, "").slice(0, 160)}`);
+  ws.close();
+});
+console.log("# GET requests go out, so whatever a fill types into a search box reaches that site. Every saved value here is made up.");
 await context.route("**/*", (route) => {
   const req = route.request();
   if (/^(http:\/\/(localhost|127\.0\.0\.1)[:/]|chrome-extension:)/.test(req.url()) || readsOnly(req)) return route.continue();
