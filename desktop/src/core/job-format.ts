@@ -19,14 +19,53 @@ const JOB_TYPE: Record<string, string> = {
 const PERIOD: Record<string, string> = { year: "year", month: "month", week: "week", hour: "hour", day: "day" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Place and work style, the job type and start, the pay, when it was posted. Empty facts are left out. */
+/**
+ * The site a posting's link opens, as the web app's job card names it
+ * (frontend lib/job-source.ts): the hiring system or job site when the host
+ * is one of these, else "Company Site". Kept in step with that list.
+ */
+const SITES: ReadonlyArray<readonly [string, string]> = [
+  ["greenhouse.io", "Greenhouse"],
+  ["lever.co", "Lever"],
+  ["ashbyhq.com", "Ashby"],
+  ["myworkdayjobs.com", "Workday"],
+  ["myworkdaysite.com", "Workday"],
+  ["workable.com", "Workable"],
+  ["smartrecruiters.com", "SmartRecruiters"],
+  ["rippling.com", "Rippling"],
+  ["oraclecloud.com", "Oracle"],
+  ["icims.com", "iCIMS"],
+  ["bamboohr.com", "BambooHR"],
+  ["eightfold.ai", "Eightfold"],
+  ["successfactors.com", "SuccessFactors"],
+  ["successfactors.eu", "SuccessFactors"],
+  ["jobs2web.com", "SuccessFactors"],
+  ["jobvite.com", "Jobvite"],
+  ["applytojob.com", "JazzHR"],
+  ["recruitee.com", "Recruitee"],
+  ["pinpointhq.com", "Pinpoint"],
+  ["lifeattiktok.com", "TikTok"],
+  ["jobright.ai", "Jobright"],
+];
+
+/** "Greenhouse", "Company Site", or null for a link that isn't a web address. */
+export function jobSite(applyUrl: string | null | undefined): string | null {
+  if (!applyUrl || !URL.canParse(applyUrl)) return null;
+  const u = new URL(applyUrl);
+  if ((u.protocol !== "https:" && u.protocol !== "http:") || !u.hostname) return null;
+  const host = u.hostname.toLowerCase();
+  const hit = SITES.find(([s]) => host === s || host.endsWith(`.${s}`));
+  return hit ? hit[1] : "Company Site";
+}
+
+/** Place and work style, the job type and start, the pay, when it was posted and where. Empty facts are left out. */
 export function jobFacts(card: JobCard, today: Date = new Date()): string[] {
   const line = (parts: Array<string | null | undefined>) => parts.filter((p): p is string => !!p).join(" · ");
   return [
     line([place(card), card.work_style ? (WORK_STYLE[card.work_style] ?? card.work_style) : null]),
     line([card.job_type ? (JOB_TYPE[card.job_type] ?? card.job_type) : null, card.start_term]),
     pay(card),
-    posted(card.posted_at, today),
+    line([posted(card.posted_at, today), jobSite(card.apply_url)]),
   ].filter((f): f is string => !!f);
 }
 

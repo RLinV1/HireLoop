@@ -154,6 +154,9 @@ test("Statistics match the applications list", async () => {
   for (const stage of ["applied", "interviewing", "rejected"]) {
     await expect(page.locator(`#stage-${stage}`)).toHaveText(String(apps.filter((a) => a.stage === stage).length));
   }
+  // A saved job counts as In progress, as in the web app's Tracker.
+  const started = apps.filter((a) => a.stage === "in_progress" || a.stage === "saved").length;
+  await expect(page.locator("#stage-in_progress")).toHaveText(String(started));
 });
 
 test("the HireLoop tab opens the stack's website", async () => {

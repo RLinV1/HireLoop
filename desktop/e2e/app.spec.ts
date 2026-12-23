@@ -86,6 +86,8 @@ test("wrong password, then sign in and swipe", async () => {
 
   await expect(page.locator("#card .company")).toHaveText("Acmeworks");
   await expect(page.locator("#card")).toContainText("$120k to $150k a year");
+  // The posting's site, as the web app's job card names it.
+  await expect(page.locator("#card")).toContainText("Company Site");
   // A screen reader hears each new top card.
   await expect(page.locator("#announce")).toHaveText("Software Engineer at Acmeworks");
   await expect(page.locator(".who")).toHaveText(EMAIL);
@@ -252,6 +254,9 @@ test("Statistics count every stage", async () => {
   await expect(page.locator("#tile-interview .value")).toHaveText("33%");
   await expect(page.locator("#stage-interviewing")).toHaveText("1");
   await expect(page.locator("#tile-needs-you .value")).toHaveText("1");
+  // Saved counts as In progress, as in the web app's Tracker; there is no Saved row.
+  await expect(page.locator("#stage-in_progress")).toHaveText("2");
+  await expect(page.locator("#stage-saved")).toHaveCount(0);
   await app.close();
 });
 

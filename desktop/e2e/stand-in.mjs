@@ -96,6 +96,8 @@ export function startStandIn() {
       { job: job(21, "Kestrel Labs", 4), stage: "interviewing", added_at: iso(10), applied_at: iso(9) },
       { job: job(22, "Lumenrock", 4), stage: "rejected", added_at: iso(12), applied_at: iso(11) },
       { job: job(23, "Moonfield", 3), stage: "needs_you", added_at: iso(1), applied_at: null },
+      { job: job(24, "Northgate", 3), stage: "saved", added_at: iso(2), applied_at: null },
+      { job: job(25, "Oakhollow", 3), stage: "in_progress", added_at: iso(2), applied_at: null },
     ],
     webUrl: "",
   };

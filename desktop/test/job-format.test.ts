@@ -35,3 +35,26 @@ test("facts leave empty lines out", () => {
   );
   assert.deepEqual(jobFacts(card(), today), []);
 });
+
+test("a card names the posting's site as the web app's does", async () => {
+  const { jobSite, jobFacts } = await import("../src/core/job-format.ts");
+  assert.equal(jobSite("https://boards.greenhouse.io/acme/jobs/1"), "Greenhouse");
+  assert.equal(jobSite("https://acme.wd5.myworkdayjobs.com/x"), "Workday");
+  assert.equal(jobSite("https://jobs.lever.co/acme/1"), "Lever");
+  assert.equal(jobSite("https://careers.acme.com/1"), "Company Site");
+  assert.equal(jobSite("https://notgreenhouse.io/1"), "Company Site");
+  assert.equal(jobSite("javascript:alert(1)"), null);
+  assert.equal(jobSite("not a link"), null);
+  assert.equal(jobSite(undefined), null);
+  const facts = jobFacts(
+    {
+      id: "1",
+      title: "T",
+      company: "C",
+      apply_url: "https://jobs.ashbyhq.com/acme/1",
+      posted_at: new Date().toISOString(),
+    },
+    new Date(),
+  );
+  assert.equal(facts.at(-1), "Posted today · Ashby");
+});

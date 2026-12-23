@@ -29,9 +29,9 @@ test("counts every stage", () => {
   );
   assert.equal(s.queued, 2);
   assert.equal(s.needsYou, 1);
-  assert.equal(s.inProgress, 1);
+  // A saved job counts as In progress, as in the web app's Tracker.
+  assert.equal(s.inProgress, 2);
   assert.equal(s.skipped, 1);
-  assert.equal(s.saved, 1);
   assert.equal(s.applied, 4);
   assert.equal(s.appliedLast7Days, 1);
   assert.equal(s.responseRate, 3 / 4);

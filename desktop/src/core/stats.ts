@@ -14,13 +14,17 @@ export interface WeekCount {
 export interface Stats {
   queued: number;
   needsYou: number;
+  /**
+   * Started at an employer's form, or saved: the web app's Tracker shows a
+   * saved job as In Progress (frontend applications/tracker-stage.ts), so
+   * this does too. Queued and Needs you stay apart, as on the Auto Apply page.
+   */
   inProgress: number;
   applied: number;
   interviewing: number;
   offers: number;
   rejected: number;
   skipped: number;
-  saved: number;
   appliedLast7Days: number;
   /** Applications that heard back (an interview, an offer or a rejection), as a share of all applied. Null with none applied. */
   responseRate: number | null;
@@ -58,13 +62,12 @@ export function computeStats(applications: Application[], today: Date = new Date
   return {
     queued: n(Stages.QUEUED),
     needsYou: n(Stages.NEEDS_YOU),
-    inProgress: n(Stages.IN_PROGRESS),
+    inProgress: n(Stages.IN_PROGRESS) + n(Stages.SAVED),
     applied,
     interviewing: n(Stages.INTERVIEWING),
     offers: n(Stages.OFFER),
     rejected: n(Stages.REJECTED),
     skipped: n(Stages.SKIPPED),
-    saved: n(Stages.SAVED),
     appliedLast7Days: appliedDays.filter((d) => todayNumber - d >= 0 && todayNumber - d <= 6).length,
     responseRate: applied > 0 ? heard / applied : null,
     interviewRate: applied > 0 ? (n(Stages.INTERVIEWING) + n(Stages.OFFER)) / applied : null,

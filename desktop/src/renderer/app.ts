@@ -24,7 +24,7 @@ import {
 } from "../core/deck-filters.ts";
 import { companyLetter, jobFacts } from "../core/job-format.ts";
 import { Stages, type JobCard } from "../core/models.ts";
-import { computeStats, percent } from "../core/stats.ts";
+import { computeStats, percent, type Stats } from "../core/stats.ts";
 import { SwipeDeck, type DeckSource, type DeckState, type Swipe } from "../core/swipe-deck.ts";
 import type { AppState, HireLoopBridge, Result, Tab, WebStatus } from "../shared/ipc.ts";
 
@@ -780,16 +780,16 @@ document.addEventListener("keydown", (e) => {
 
 // --- Statistics ---
 
-const STAGE_LABELS: Array<[string, string]> = [
-  [Stages.QUEUED, "In the queue"],
-  [Stages.NEEDS_YOU, "Needs you"],
-  [Stages.IN_PROGRESS, "In progress"],
-  [Stages.APPLIED, "Applied"],
-  [Stages.INTERVIEWING, "Interviewing"],
-  [Stages.OFFER, "Offer"],
-  [Stages.REJECTED, "Rejected"],
-  [Stages.SAVED, "Saved"],
-  [Stages.SKIPPED, "Skipped"],
+/** The rows of "Where every application stands": a saved job counts as In progress, as in the web app's Tracker. */
+const STAGE_ROWS: Array<[string, string, (s: Stats, by: Map<string, number>) => number]> = [
+  [Stages.QUEUED, "In the queue", (s) => s.queued],
+  [Stages.NEEDS_YOU, "Needs you", (s) => s.needsYou],
+  [Stages.IN_PROGRESS, "In progress", (s) => s.inProgress],
+  [Stages.APPLIED, "Applied", (_s, by) => by.get(Stages.APPLIED) ?? 0],
+  [Stages.INTERVIEWING, "Interviewing", (s) => s.interviewing],
+  [Stages.OFFER, "Offer", (s) => s.offers],
+  [Stages.REJECTED, "Rejected", (s) => s.rejected],
+  [Stages.SKIPPED, "Skipped", (s) => s.skipped],
 ];
 
 function statsPage(): HTMLElement {
@@ -852,9 +852,9 @@ function statsPage(): HTMLElement {
         h(
           "div",
           { class: "stages" },
-          ...STAGE_LABELS.flatMap(([stage, label]) => [
+          ...STAGE_ROWS.flatMap(([stage, label, count]) => [
             h("div", { class: "s" }, label),
-            h("div", { id: `stage-${stage}` }, String(by.get(stage) ?? 0)),
+            h("div", { id: `stage-${stage}` }, String(count(s, by))),
           ]),
         ),
       ),
