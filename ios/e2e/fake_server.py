@@ -38,14 +38,16 @@ def iso(days_ago: float) -> str:
     return (now() - timedelta(days=days_ago)).isoformat()
 
 
-def job(n: int, title: str, company: str, days_ago: float, match: int) -> dict:
+def job(n: int, title: str, company: str, days_ago: float, match: int, work_style: str = "hybrid", sponsors: bool = False) -> dict:
     return {
         "id": f"00000000-0000-4000-8000-{n:012d}",
         "title": title,
         "company": company,
         "apply_url": f"https://boards.greenhouse.io/example/jobs/{n}",
         "location_label": "New York, NY",
-        "work_style": "hybrid",
+        "work_style": work_style,
+        "experience_level": "experienced",
+        "sponsors_visas": sponsors,
         "job_type": "full_time",
         "posted_at": iso(days_ago),
         "salary_min": 120000,
@@ -61,8 +63,8 @@ def reset() -> None:
     STATE.clear()
     STATE["jobs"] = [
         job(1, "Backend Engineer", "Northwind", 1, 92),
-        job(2, "iOS Engineer", "Contoso", 2, 88),
-        job(3, "Data Engineer", "Fabrikam", 5, 81),
+        job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"),
+        job(3, "Data Engineer", "Fabrikam", 5, 81, sponsors=True),
         job(4, "Platform Engineer", "Tailspin", 9, 77),
         job(5, "Site Reliability Engineer", "Litware", 12, 70),
     ]
@@ -82,7 +84,8 @@ def reset() -> None:
     STATE["log"] = []
 
 
-def recent_matches(posted_within: int | None, size: int) -> list[dict]:
+def recent_matches(posted_within: int | None, size: int, query: dict) -> list[dict]:
+    """As the real route filters (backend routers/jobs.py read_filters): within a group any choice, groups combine."""
     window = min(posted_within or 14, 14)
     cutoff = now() - timedelta(days=window)
     out = []
@@ -90,6 +93,14 @@ def recent_matches(posted_within: int | None, size: int) -> list[dict]:
         if j["id"] in STATE["applications"]:
             continue
         if datetime.fromisoformat(j["posted_at"]) < cutoff:
+            continue
+        if query.get("work_style") and j["work_style"] not in query["work_style"]:
+            continue
+        if query.get("job_type") and j["job_type"] not in query["job_type"]:
+            continue
+        if query.get("experience") and j["experience_level"] not in query["experience"]:
+            continue
+        if query.get("visa") == ["sponsors"] and not j["sponsors_visas"]:
             continue
         out.append(j)
     return sorted(out, key=lambda j: -j["match"])[:size]
@@ -175,7 +186,7 @@ class Api(BaseHTTPRequestHandler):
             if method == "GET" and rest == ["auto-apply", "matches"]:
                 within = query.get("posted_within", [None])[0]
                 size = int(query.get("size", ["20"])[0])
-                return self.reply(200, recent_matches(int(within) if within else None, size))
+                return self.reply(200, recent_matches(int(within) if within else None, size, query))
             if method == "GET" and rest == ["applications"]:
                 return self.reply(200, list(apps.values()))
             if method == "POST" and rest == ["applications"]:

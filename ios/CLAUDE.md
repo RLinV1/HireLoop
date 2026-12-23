@@ -98,8 +98,12 @@ when the screens change.
     sheet. Sign out deletes them and the website's data store.
 - **The website comes from `/autofill/config`'s `web_url`**, with a loopback
   one turned into the API's host with the website's port (`WebAddress.guess`).
-- **Date Posted is the Jobs page's** (`frontend/.../jobs/filter-query.ts`,
-  `backend/app/queries/jobs/filters.py`). Keep `DatePosted.swift` in step.
+- **Date Posted and the Filters sheet are the Jobs page's**
+  (`frontend/.../jobs/filter-query.ts`, `backend/app/routers/jobs.py`
+  `read_filters`, which `matches` reads too). Filters sends Workplace, Job
+  Type, Experience and Visa as `work_style`, `job_type`, `experience`,
+  `visa=sponsors`. Keep `DatePosted.swift` and `DeckFilters.swift` in step,
+  and the stand-in's filtering with them.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`): `Brand`.
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the
   release version (as Android's is).
@@ -108,8 +112,6 @@ when the screens change.
 
 - No App Store listing, no signing; CI builds are unsigned.
 - Company logos aren't drawn (a letter stands in), as on Android.
-- The deck has Date Posted only; the Jobs page's other filters are query
-  parameters `matches` already takes (Android adds them in #215).
 - The HireLoop tab can't sign in with Google (Google refuses web views).
 - The UI tests run against a stand-in, not the real stack; the core's API
   contract is only checked against the stand-in and the Android app's

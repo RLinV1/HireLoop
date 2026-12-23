@@ -5,6 +5,7 @@ struct SwipeView: View {
     @Bindable var model: AppModel
     /// A button press flings the top card the same way a drag does.
     @State private var fling: Swipe?
+    @State private var showFilters = false
 
     var body: some View {
         let state = model.deckState
@@ -21,14 +22,16 @@ struct SwipeView: View {
             }
             .padding(.horizontal)
             .padding(.top, 12)
-            DatePostedChips(selected: model.postedWithin) { model.setPostedWithin($0) }
-                .padding(.vertical, 8)
+            DatePostedChips(selected: model.postedWithin, filterCount: model.filters.count, openFilters: { showFilters = true }) {
+                model.setPostedWithin($0)
+            }
+            .padding(.vertical, 8)
             ZStack {
                 if state.cards.isEmpty {
                     if state.loading {
                         ProgressView()
                     } else {
-                        EmptyDeck(exhausted: state.exhausted, filtered: model.postedWithin != nil) { model.reloadDeck() }
+                        EmptyDeck(exhausted: state.exhausted, filtered: model.postedWithin != nil || model.filters.count > 0) { model.reloadDeck() }
                     }
                 } else {
                     if state.cards.count > 1 {
@@ -88,17 +91,85 @@ struct SwipeView: View {
             }
         }
         .animation(.default, value: state.message)
+        .sheet(isPresented: $showFilters) {
+            FiltersSheet(start: model.filters) { model.setFilters($0) }
+        }
+    }
+}
+
+/// The Jobs page's Workplace, Job Type, Experience and Visa, for the deck.
+struct FiltersSheet: View {
+    let start: DeckFilters
+    let apply: (DeckFilters) -> Void
+    @State private var draft = DeckFilters()
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                group("Workplace", DeckFilters.workplace, \.workStyles)
+                group("Job Type", DeckFilters.jobType, \.jobTypes)
+                group("Experience", DeckFilters.experience, \.levels)
+                Section("Visa") {
+                    Toggle(DeckFilters.sponsorsVisasLabel, isOn: $draft.sponsorsVisas)
+                        .accessibilityIdentifier("filter:\(DeckFilters.sponsorsVisasLabel)")
+                }
+            }
+            .navigationTitle("Filters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Clear") { draft = DeckFilters() }
+                        .disabled(draft.count == 0)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Show matches") {
+                        apply(draft)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("filters-apply")
+                }
+            }
+        }
+        .onAppear { draft = start }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func group(_ title: String, _ options: [DeckFilters.Option], _ key: WritableKeyPath<DeckFilters, Set<String>>) -> some View {
+        Section(title) {
+            ForEach(options) { option in
+                Toggle(option.label, isOn: Binding(
+                    get: { draft[keyPath: key].contains(option.value) },
+                    set: { on in
+                        if on { draft[keyPath: key].insert(option.value) } else { draft[keyPath: key].remove(option.value) }
+                    }
+                ))
+                .accessibilityIdentifier("filter:\(option.label)")
+            }
+        }
     }
 }
 
 /// The Jobs page's Date Posted: none picked is the whole two weeks the server lists.
 struct DatePostedChips: View {
     let selected: Int?
+    var filterCount = 0
+    var openFilters: () -> Void = {}
     let pick: (Int?) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                Button { openFilters() } label: {
+                    Label(filterCount > 0 ? "Filters (\(filterCount))" : "Filters", systemImage: "line.3.horizontal.decrease")
+                }
+                .font(.subheadline.weight(filterCount > 0 ? .semibold : .regular))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .foregroundStyle(filterCount > 0 ? Brand.indigoDark : Brand.ink)
+                .background(filterCount > 0 ? Brand.tint : .white, in: Capsule())
+                .overlay(Capsule().stroke(filterCount > 0 ? Brand.indigo : Brand.line))
+                .accessibilityIdentifier("filters-chip")
                 ForEach(DatePosted.options) { option in
                     let on = selected == option.days
                     Button(option.label) { pick(on ? nil : option.days) }
@@ -256,7 +327,7 @@ struct EmptyDeck: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(filtered && exhausted ? "No more matches with this Date Posted choice."
+            Text(filtered && exhausted ? "No more matches with these filters."
                  : exhausted ? "You've seen every match for now." : "No matches loaded.")
                 .font(.headline)
                 .multilineTextAlignment(.center)

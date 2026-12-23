@@ -135,7 +135,29 @@ final class HireLoopUITests: XCTestCase {
         XCTAssertEqual(topTitle(), "iOS Engineer")
         app.buttons["queue-button"].tap()
         XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["No more matches with this Date Posted choice."].exists)
+        XCTAssertTrue(app.staticTexts["No more matches with these filters."].exists)
+    }
+
+    func testWorkplaceFilterNarrowsTheDeck() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["filters-chip"].tap()
+        let remote = app.switches["filter:Remote"]
+        XCTAssertTrue(remote.waitForExistence(timeout: 10))
+        // A SwiftUI Toggle shows as a row with the switch inside; the row's own tap doesn't flip it.
+        let inner = remote.switches.firstMatch
+        if inner.exists { inner.tap() } else { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        if (remote.value as? String) != "1" { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        XCTAssertEqual(remote.value as? String, "1", "Remote didn't switch on")
+        app.buttons["filters-apply"].tap()
+        XCTAssertTrue(app.buttons["filters-chip"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"), app.buttons["filters-chip"].label)
+        // Only the remote posting is dealt.
+        expectation(for: NSPredicate(format: "label == %@", "iOS Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"))
+        app.buttons["skip-button"].tap()
+        XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
     }
 
     func testStatisticsTab() throws {

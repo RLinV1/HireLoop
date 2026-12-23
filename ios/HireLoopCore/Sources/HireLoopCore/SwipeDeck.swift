@@ -11,23 +11,29 @@ public protocol DeckSource: Sendable {
     func unpass(_ jobId: String) async throws
 }
 
-/// The API as a deck's source for one applicant. `postedWithin` is read at
-/// each refill, so a new Date Posted choice applies from the next `restart()`.
+/// The API as a deck's source for one applicant. `postedWithin` and
+/// `filters` are read at each refill, so a new choice applies from the next `restart()`.
 public struct APIDeckSource: DeckSource {
     let api: HireLoopAPI
     let applicantId: String
     let size: Int
     let postedWithin: @Sendable () -> Int?
+    let filters: @Sendable () -> DeckFilters
 
-    public init(api: HireLoopAPI, applicantId: String, size: Int = 20, postedWithin: @escaping @Sendable () -> Int? = { nil }) {
+    public init(
+        api: HireLoopAPI, applicantId: String, size: Int = 20,
+        postedWithin: @escaping @Sendable () -> Int? = { nil },
+        filters: @escaping @Sendable () -> DeckFilters = { DeckFilters() }
+    ) {
         self.api = api
         self.applicantId = applicantId
         self.size = size
         self.postedWithin = postedWithin
+        self.filters = filters
     }
 
     public func matches() async throws -> [JobCard] {
-        try await api.matches(applicantId: applicantId, size: size, postedWithin: postedWithin())
+        try await api.matches(applicantId: applicantId, size: size, postedWithin: postedWithin(), filters: filters())
     }
     public func queue(_ jobId: String) async throws -> ApplicationStage { try await api.queue(applicantId: applicantId, jobId: jobId) }
     public func dequeue(_ jobId: String) async throws { try await api.dequeue(applicantId: applicantId, jobId: jobId) }
