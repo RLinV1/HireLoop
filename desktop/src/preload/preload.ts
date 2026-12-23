@@ -15,6 +15,7 @@ const bridge: HireLoopBridge = {
   pass: (jobId) => ipcRenderer.invoke(Channels.pass, { jobId }),
   unpass: (jobId) => ipcRenderer.invoke(Channels.unpass, { jobId }),
   applications: () => ipcRenderer.invoke(Channels.applications),
+  logo: (domain) => ipcRenderer.invoke(Channels.logo, { domain }),
   setDatePosted: (days) => ipcRenderer.invoke(Channels.setDatePosted, { days }),
   setFilters: (filters) => ipcRenderer.invoke(Channels.setFilters, { filters }),
   showWebsite: (show) => ipcRenderer.invoke(Channels.showWebsite, { show }),

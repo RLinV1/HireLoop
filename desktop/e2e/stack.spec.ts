@@ -102,6 +102,14 @@ test("the deck is the API's matches, and a swipe right queues the job", async ()
   await expect.poll(topJob).toBe(job);
 });
 
+test("the top card shows its company's logo from the stack", async () => {
+  // android/e2e/seed.py keeps a logo for every seeded company's domain.
+  await expect(page.locator("#card")).toBeVisible();
+  const logo = page.locator("#card .logo img");
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute("src", /^data:image\/png;base64,/);
+});
+
 test("a swipe left skips the job for good, and Undo brings it back", async () => {
   await expect(page.locator("#card")).toBeVisible();
   const job = (await topJob())!;

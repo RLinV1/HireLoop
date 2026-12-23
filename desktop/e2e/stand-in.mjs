@@ -11,6 +11,11 @@ export const PASSWORD = "correct horse battery staple";
 export const APPLICANT = "6f1c2a3e-0000-4000-8000-000000000001";
 
 const day = 86_400_000;
+/** A 16 px indigo PNG: the one company logo the stand-in keeps (acmeworks.example). */
+export const LOGO_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPwd3tKEmIY1TCqYfhqAABe7noQUGj3EgAAAABJRU5ErkJggg==",
+  "base64",
+);
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * day).toISOString();
 const job = (n, company, daysAgo, extra = {}) => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -32,8 +37,13 @@ const job = (n, company, daysAgo, extra = {}) => ({
 export function startStandIn() {
   const state = {
     jobs: [
-      job(1, "Acmeworks", 1, { salary_min: 120000, salary_max: 150000, salary_period: "year" }),
-      job(2, "Brightwave", 1, { job_type: "internship" }),
+      job(1, "Acmeworks", 1, {
+        salary_min: 120000,
+        salary_max: 150000,
+        salary_period: "year",
+        company_domain: "acmeworks.example",
+      }),
+      job(2, "Brightwave", 1, { job_type: "internship", company_domain: "brightwave.example" }),
       job(3, "Cobaltix", 2, { work_style: "remote", sponsors: true }),
       job(4, "Driftline", 9, { work_style: "onsite" }),
       job(5, "Emberly", 10),
@@ -42,6 +52,8 @@ export function startStandIn() {
     tokens: new Map(),
     log: [],
     redirectConfig: false,
+    /** The Authorization header each logo request came with ("" for none). */
+    logoAuth: [],
     lastMatchesQuery: "",
     history: [
       { job: job(20, "Junipera", 4), stage: "applied", added_at: iso(5), applied_at: iso(2) },
@@ -74,6 +86,16 @@ export function startStandIn() {
     const auth = (req.headers.authorization ?? "").replace(/^Bearer /, "");
     state.log.push(`${req.method} ${url.pathname}`);
     const route = `${req.method} ${url.pathname}`;
+
+    // Public, as the real route is (backend/app/routers/company_logos.py):
+    // only acmeworks.example has a logo.
+    const logo = url.pathname.match(/^\/company-logos\/([^/]+)$/);
+    if (req.method === "GET" && logo) {
+      state.logoAuth.push(req.headers.authorization ?? "");
+      if (logo[1] !== "acmeworks.example") return send(404, { detail: "No logo" });
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Length": LOGO_PNG.length });
+      return res.end(LOGO_PNG);
+    }
 
     if (route === "GET /autofill/config") {
       if (state.redirectConfig) {

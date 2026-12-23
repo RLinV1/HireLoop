@@ -45,6 +45,8 @@ export interface HireLoopBridge {
   pass(jobId: string): Promise<Result<ApplicationStage>>;
   unpass(jobId: string): Promise<Result<null>>;
   applications(): Promise<Result<Application[]>>;
+  /** A company's logo from the user's own server, as a data: URL, or null for the letter. */
+  logo(domain: string): Promise<string | null>;
   setDatePosted(days: number | null): Promise<void>;
   setFilters(filters: DeckFilters): Promise<DeckFilters>;
   /** Shows the HireLoop tab's website under the top bar, or hides it. */
@@ -70,6 +72,7 @@ export const Channels = {
   pass: "hireloop:pass",
   unpass: "hireloop:unpass",
   applications: "hireloop:applications",
+  logo: "hireloop:logo",
   setDatePosted: "hireloop:set-date-posted",
   setFilters: "hireloop:set-filters",
   showWebsite: "hireloop:show-website",

@@ -165,6 +165,45 @@ export class HireLoopApi {
     return list;
   }
 
+  /**
+   * The company's logo as the user's own server keeps it: its website's
+   * icon, read by the server (`GET /company-logos/{domain}`), the one the
+   * Jobs page shows. Sent with no token, as the route is public, and never
+   * to the employer's own logo address, which is another site. Null with no
+   * logo, a domain the server wouldn't take, a redirect, an answer that
+   * isn't one of the image types the server sends, or one over
+   * `MAX_LOGO_BYTES`: the card shows the company's letter then.
+   */
+  async logo(domain: string | null | undefined): Promise<Logo | null> {
+    const name = typeof domain === "string" ? domain.toLowerCase() : "";
+    if (!name || name.length > 253 || !DOMAIN.test(name)) return null;
+    let res: Response;
+    try {
+      res = await this.opts.fetch(this.url(`/company-logos/${name}`), {
+        method: "GET",
+        headers: { Accept: "image/*" },
+        redirect: "manual",
+        credentials: "omit",
+        cache: "no-store",
+        signal: AbortSignal.timeout(this.opts.timeoutMs),
+      });
+    } catch {
+      return null;
+    }
+    const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const length = Number(res.headers.get("content-length") ?? "-1");
+    if (res.status !== 200 || !LOGO_TYPES.has(type) || length > MAX_LOGO_BYTES || !res.body) {
+      await res.body?.cancel().catch(() => {});
+      return null;
+    }
+    try {
+      const bytes = await readAtMost(res.body, MAX_LOGO_BYTES);
+      return bytes && bytes.length > 0 ? { type, bytes } : null;
+    } catch {
+      return null;
+    }
+  }
+
   // --- plumbing ---
 
   url(path: string, query: Array<[string, string]> = []): string {
@@ -261,6 +300,52 @@ export class HireLoopApi {
     this.opts.sessions.save(null);
     if (had) this.opts.onSignedOut?.();
   }
+}
+
+/** A logo's bytes and its type, one of `LOGO_TYPES`. */
+export interface Logo {
+  type: string;
+  bytes: Uint8Array;
+}
+
+/** The server's own cap on a logo (backend services/company_logos.py MAX_BYTES). */
+export const MAX_LOGO_BYTES = 512 * 1024;
+
+/** The types the server sends a logo as (services/company_logos.py). */
+export const LOGO_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/x-icon",
+  "image/svg+xml",
+]);
+
+/** A registered domain, as the server's company_logos.DOMAIN takes it. */
+const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
+/** Reads a body up to `max` bytes; null if it is longer (the rest is never read). */
+async function readAtMost(body: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array | null> {
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 interface SendOptions {

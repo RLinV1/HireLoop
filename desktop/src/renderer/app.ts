@@ -11,7 +11,7 @@ import {
   WORKPLACE_OPTIONS,
   type DeckFilters,
 } from "../core/deck-filters.ts";
-import { jobFacts } from "../core/job-format.ts";
+import { companyLetter, jobFacts } from "../core/job-format.ts";
 import { Stages, type JobCard } from "../core/models.ts";
 import { computeStats, percent } from "../core/stats.ts";
 import { SwipeDeck, type DeckSource, type DeckState, type Swipe } from "../core/swipe-deck.ts";
@@ -548,7 +548,7 @@ function cardEl(card: JobCard, under: boolean): HTMLElement {
     h("div", { class: "stamp yes" }, "QUEUE"),
     h("div", { class: "stamp no" }, "SKIP"),
     typeof card.match === "number" ? h("div", { class: "match" }, `${Math.round(card.match)}% match`) : null,
-    h("div", { class: "company" }, card.company),
+    h("div", { class: "company-row" }, companyTile(card), h("div", { class: "company" }, card.company)),
     h("h2", {}, card.title),
     h("ul", { class: "facts" }, ...facts.map((f) => h("li", {}, f))),
     highlights.length
@@ -566,6 +566,25 @@ function cardEl(card: JobCard, under: boolean): HTMLElement {
         )
       : null,
   );
+}
+
+/**
+ * The company's tile: its first letter, replaced by its logo when the
+ * user's own server has one (src/core/logos.ts). Decorative: the company's
+ * name is next to it.
+ */
+function companyTile(card: JobCard): HTMLElement {
+  const tile = h("div", { class: "logo", "aria-hidden": "true" }, companyLetter(card.company));
+  const domain = card.company_domain;
+  if (typeof domain === "string" && domain) {
+    void bridge.logo(domain).then((src) => {
+      if (!src || !tile.isConnected) return;
+      const img = h("img", { alt: "", draggable: "false" });
+      img.addEventListener("load", () => tile.replaceChildren(img), { once: true });
+      img.src = src;
+    });
+  }
+  return tile;
 }
 
 function go(direction: Swipe) {

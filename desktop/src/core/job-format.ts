@@ -81,3 +81,9 @@ export function dayNumber(d: Date): number {
 function num(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
+
+/** The letter a card's company tile shows when there is no logo: the company's first letter or digit. */
+export function companyLetter(company: string): string {
+  const m = /[\p{L}\p{N}]/u.exec(company);
+  return m ? m[0].toLocaleUpperCase() : "?";
+}

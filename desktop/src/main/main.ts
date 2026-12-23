@@ -20,6 +20,7 @@ import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
 import { cleanFilters } from "../core/deck-filters.ts";
+import { LogoCache } from "../core/logos.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
 import { guessWebAddress, isWebAddress, parseWebAddress } from "../core/web-address.ts";
 import { reachable } from "../core/window-bounds.ts";
@@ -44,6 +45,8 @@ let settings: SettingsFile;
 let store: EncryptedSessionFile;
 let website: Website;
 let api: HireLoopApi | null = null;
+/** The deck's logos for this session (src/core/logos.ts), from the signed-in server only. */
+const logos = new LogoCache((domain) => (api ? api.logo(domain) : Promise.resolve(null)));
 let statusIcon: StatusIcon;
 let shownOnce = false;
 
@@ -177,6 +180,7 @@ function makeApi(address: string, fetch: Fetch): HireLoopApi {
     fetch,
     sessions: store.tokens(parseServerAddress(address)),
     onSignedOut: () => {
+      logos.clear();
       void website.clear();
       statusIcon?.stop();
       win?.webContents.send(Channels.signedOut);
@@ -381,6 +385,7 @@ function registerIpc() {
       statusIcon.stop();
       if (api) await api.signOut();
       store.set(null);
+      logos.clear();
       await website.clear();
       const next = makeApi(parsed, apiFetch);
       const config = await next.config().catch(() => null);
@@ -407,6 +412,7 @@ function registerIpc() {
     store.set(null);
     api = null;
     statusIcon.stop();
+    logos.clear();
     await website.clear();
     return appState();
   });
@@ -440,6 +446,11 @@ function registerIpc() {
     jobCall((id, job) => api!.unpass(id, job)),
   );
   handle(Channels.applications, () => attempt(async () => api!.applications(await applicantId())));
+  handle<{ domain: unknown }, string | null>(Channels.logo, async (a) => {
+    const domain = text(a.domain, 253);
+    if (!domain || !api) return null;
+    return logos.get(domain);
+  });
 
   handle<{ days: unknown }, void>(Channels.setDatePosted, (a) => {
     settings.update({ datePosted: validDatePosted(a.days) });

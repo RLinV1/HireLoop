@@ -44,6 +44,8 @@ export interface JobCard {
   job_type?: string | null;
   posted_at?: string | null;
   logo_url?: string | null;
+  /** The employer's website ("acme.com"), whose icon the server keeps (GET /company-logos/{domain}). */
+  company_domain?: string | null;
   start_term?: string | null;
   salary?: number | null;
   salary_min?: number | null;

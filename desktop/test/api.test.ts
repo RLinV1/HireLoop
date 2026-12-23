@@ -220,3 +220,61 @@ test("signed out: no request leaves", async () => {
   await assert.rejects(api.me(), { status: 401 });
   assert.equal(s.calls.length, 0);
 });
+
+test("a logo comes from the user's server, with no token and no redirect", async () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const calls: Array<{ url: string; init: RequestInit }> = [];
+  const fetch: Fetch = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/company-logos/acme.com")) return new Response(png, { headers: { "Content-Type": "image/png" } });
+    return new Response(JSON.stringify({ detail: "No logo" }), { status: 404 });
+  };
+  const api = new HireLoopApi("http://localhost:8000", { fetch, sessions: new MemorySessionStore(session(1)) });
+  const logo = await api.logo("Acme.com");
+  assert.equal(logo?.type, "image/png");
+  assert.deepEqual([...(logo?.bytes ?? [])], [...png]);
+  assert.equal(calls[0].url, "http://localhost:8000/company-logos/acme.com");
+  const headers = calls[0].init.headers as Record<string, string>;
+  assert.equal(headers.Authorization, undefined);
+  assert.equal(calls[0].init.redirect, "manual");
+  assert.equal(calls[0].init.credentials, "omit");
+  assert.equal(await api.logo("brightwave.com"), null);
+});
+
+test("a domain the server wouldn't take is never put in a path", async () => {
+  const calls: string[] = [];
+  const fetch: Fetch = async (url) => {
+    calls.push(url);
+    return new Response("x", { headers: { "Content-Type": "image/png" } });
+  };
+  const api = new HireLoopApi("http://localhost:8000", { fetch, sessions: new MemorySessionStore() });
+  for (const bad of ["../autofill/config", "acme", "acme.com/x", "acme.com?x=1", "-acme.com", "", null, undefined]) {
+    assert.equal(await api.logo(bad), null);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("a logo that isn't one of the server's small image types is none", async () => {
+  const answers: Array<() => Response> = [
+    () => new Response("<html>", { headers: { "Content-Type": "text/html" } }),
+    () => new Response("x", { headers: { "Content-Type": "image/tiff" } }),
+    () => new Response(new Uint8Array(512 * 1024 + 1), { headers: { "Content-Type": "image/png" } }),
+    () => new Response("x", { headers: { "Content-Type": "image/png", "Content-Length": String(600 * 1024) } }),
+    () => new Response(null, { status: 302, headers: { Location: "https://elsewhere.example/a.png" } }),
+    () => new Response("", { headers: { "Content-Type": "image/png" } }),
+  ];
+  for (const answer of answers) {
+    const api = new HireLoopApi("http://localhost:8000", {
+      fetch: async () => answer(),
+      sessions: new MemorySessionStore(),
+    });
+    assert.equal(await api.logo("acme.com"), null);
+  }
+  const offline = new HireLoopApi("http://localhost:8000", {
+    fetch: async () => {
+      throw new TypeError("fetch failed");
+    },
+    sessions: new MemorySessionStore(),
+  });
+  assert.equal(await offline.logo("acme.com"), null);
+});

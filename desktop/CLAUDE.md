@@ -67,7 +67,7 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   the swipe deck, addresses, statistics, the card's wording.
 - End to end (`e2e/app.spec.ts`): the built app against
   `e2e/stand-in.mjs`, a local stand-in for the routes the app uses. Sign-in,
-  swiping right and left, Undo, the keys, Date Posted, Statistics, the
+  swiping right and left, Undo, the keys, Date Posted, a card's company logo or letter, Statistics, the
   HireLoop tab keeping to the website, a website that doesn't open, a server
   that redirects, Sign out, a refused session and a relaunch. Links leaving
   the app are recorded by replacing `shell.openExternal` in the test, never
@@ -158,6 +158,15 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   (`aria-keyshortcuts`), messages are a `role=status` region, and a hidden
   `aria-live` region (`#announce`) says each new top card once. Keep every
   drag or key action on a button too.
+- **Company logos** on the cards come only from the user's own server
+  (`GET /company-logos/{domain}`, `HireLoopApi.logo`), the icon the Jobs
+  page shows, as the Android app does: no token goes with it, the domain
+  must match the server's own `DOMAIN` pattern before it is put in a path,
+  and only the six image types the server sends, up to 512 KB, are read.
+  The main process keeps them for the session (`core/logos.ts`, 200, a miss
+  kept too, emptied at sign-out) and hands the window a `data:` URL (the
+  CSP allows `data:` for images only). With none, the tile shows the
+  company's first letter.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
   as the Android app's `Theme.kt`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
@@ -182,7 +191,6 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - Windows shows notifications for the installed app (its Start menu
   shortcut carries the app id); the `.zip` copy may show none.
 - The HireLoop tab can't sign in with Google (it opens the browser).
-- Company logos aren't drawn on cards (same open item as Android).
 - Not run on a real Mac or Windows PC by a person yet: CI covers the app's
   flows on both, but not Gatekeeper's and SmartScreen's first-run prompts,
   Keychain prompts on a user's Mac, a server on another machine, or saving a

@@ -21,6 +21,7 @@ interface StandIn {
     redirectConfig: boolean;
     tokens: Map<string, string>;
     lastMatchesQuery: string;
+    logoAuth: string[];
   };
   close(): Promise<void>;
 }
@@ -152,6 +153,31 @@ test("Filters narrow the deck as the Jobs page's do", async () => {
   await page.click('[data-filter="visa"]');
   await expect(page.locator("#card .company")).toHaveText("Cobaltix");
   expect(server.state.lastMatchesQuery).toContain("visa=sponsors");
+  await app.close();
+});
+
+test("a card shows its company's logo from the user's server, or its letter", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  const logo = page.locator("#card .logo img");
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute("src", /^data:image\/png;base64,/);
+  expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(16);
+
+  // Brightwave's server has no logo: its letter stays.
+  await page.click("#queue");
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  await expect(page.locator("#card .logo")).toHaveText("B");
+  await expect(page.locator("#card .logo img")).toHaveCount(0);
+
+  // Undo brings Acmeworks back from the cache, not a second request.
+  await page.click("#undo");
+  await expect(page.locator("#card .logo img")).toBeVisible();
+  const asked = server.state.log.filter((l) => l === "GET /company-logos/acmeworks.example");
+  expect(asked).toHaveLength(1);
+  // The route is public: no token goes with a logo.
+  expect(server.state.logoAuth.every((a) => a === "")).toBe(true);
   await app.close();
 });
 
