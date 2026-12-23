@@ -99,7 +99,7 @@ struct Tile: View {
                 .accessibilityIdentifier("tile-value:\(label)")
             Text(note).font(.caption).foregroundStyle(Brand.muted)
         }
-        .panel(fill: accent ? Brand.tint : .white)
+        .panel(fill: accent ? Brand.tint : Brand.panel)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tile:\(label)")
     }

@@ -104,10 +104,12 @@ when the screens change.
   Type, Experience and Visa as `work_style`, `job_type`, `experience`,
   `visa=sponsors`. Keep `DatePosted.swift` and `DeckFilters.swift` in step,
   and the stand-in's filtering with them.
-- Colors are the web app's light ones (`frontend/src/shared-ui/tokens.css`):
-  `Brand`. The app is light only (`preferredColorScheme(.light)` and
-  `UIUserInterfaceStyle`): in dark mode, system text turned white on the
-  light cards.
+- Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
+  and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
+  that follows the phone's appearance. Draw cards and panels with
+  `Brand.panel`, never `.white`, or dark mode shows white boxes. The HireLoop
+  tab's website follows the phone too (its System pick reads
+  `prefers-color-scheme`, which WebKit takes from the app).
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the
   release version (as Android's is).
 

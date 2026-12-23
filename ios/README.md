@@ -23,7 +23,8 @@ HireLoop extension on your computer, and you review and submit each one
 there. Only jobs auto apply can fill are dealt, only ones with no
 application yet, and only ones posted in the last two weeks.
 
-iOS 17 or newer.
+iOS 17 or newer. The app follows your iPhone's light or dark setting, and so
+does the website in the HireLoop tab, unless you picked Light or Dark there.
 
 ## Install it
 
