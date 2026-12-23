@@ -211,7 +211,7 @@ async def _stored(conn):
 
 FACTS = Facts(
     job_type="full_time", work_style="Hybrid", min_years=2, start_term="Summer 2027",
-    sponsorship="sponsors", pay=Pay(100000, 120000, "CAD", "year"),
+    sponsorship="sponsors", pay=Pay("CAD", 100000, 120000, "year"),
 )
 
 
