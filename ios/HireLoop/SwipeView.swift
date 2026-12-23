@@ -59,7 +59,7 @@ struct SwipeView: View {
                     Image(systemName: "xmark").font(.title.bold()).frame(width: 64, height: 64)
                 }
                 .foregroundStyle(Brand.skip)
-                .background(.white, in: Circle())
+                .background(Brand.panel, in: Circle())
                 .overlay(Circle().stroke(Brand.line))
                 .disabled(!enabled)
                 .accessibilityLabel("Skip this job")
@@ -172,7 +172,7 @@ struct DatePostedChips: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .foregroundStyle(filterCount > 0 ? Brand.indigoDark : Brand.ink)
-                .background(filterCount > 0 ? Brand.tint : .white, in: Capsule())
+                .background(filterCount > 0 ? Brand.tint : Brand.panel, in: Capsule())
                 .overlay(Capsule().stroke(filterCount > 0 ? Brand.indigo : Brand.line))
                 .accessibilityIdentifier("filters-chip")
                 ForEach(DatePosted.options) { option in
@@ -182,7 +182,7 @@ struct DatePostedChips: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .foregroundStyle(on ? Brand.indigoDark : Brand.ink)
-                        .background(on ? Brand.tint : .white, in: Capsule())
+                        .background(on ? Brand.tint : Brand.panel, in: Capsule())
                         .overlay(Capsule().stroke(on ? Brand.indigo : Brand.line))
                         .accessibilityIdentifier("chip:\(option.label)")
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -320,7 +320,7 @@ struct JobCardView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Brand.line))
     }
 }
@@ -352,10 +352,10 @@ struct Toast: View {
     var body: some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(.white)
+            .foregroundStyle(Brand.onInverse)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(Brand.ink.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+            .background(Brand.inverse.opacity(0.94), in: RoundedRectangle(cornerRadius: 10))
             .padding(.horizontal)
             .accessibilityIdentifier("toast")
     }

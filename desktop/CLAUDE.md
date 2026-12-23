@@ -127,6 +127,11 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
 - **The website comes from `GET /autofill/config`'s `web_url`.** A loopback
   `web_url` with the API on another host becomes the API's host with the
   website's port (`guessWebAddress`); the user can type another.
+- **The deck's filters are the Jobs page's** (`src/core/deck-filters.ts`,
+  from `frontend/.../jobs/filter-query.ts` and the API's `read_filters`):
+  Date Posted, Workplace, Job Type, Experience and Sponsors Visas, sent to
+  `matches` as the same query parameters. Keep the options in step when the
+  Jobs page's change. Location and role aren't offered yet.
 - **Packaged builds flip Electron's fuses** (`electron-builder.yml`): no
   `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, the app only
   from its `app.asar`, whose integrity is checked, and encrypted cookies.
@@ -161,8 +166,6 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   shortcut carries the app id); the `.zip` copy may show none.
 - The HireLoop tab can't sign in with Google (it opens the browser).
 - Company logos aren't drawn on cards (same open item as Android).
-- The deck has Date Posted only; the matches route also takes the Jobs
-  page's other filters.
 - Not run on a real Mac or Windows PC by a person yet: CI covers the app's
   flows on both, but not Gatekeeper's and SmartScreen's first-run prompts,
   Keychain prompts on a user's Mac, a server on another machine, or saving a

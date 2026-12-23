@@ -21,6 +21,12 @@ final class HireLoopUITests: XCTestCase {
         app.launch()
     }
 
+    override func tearDown() {
+        // Leave the simulator light for the next test.
+        XCUIDevice.shared.appearance = .light
+        super.tearDown()
+    }
+
     // MARK: helpers
 
     @discardableResult
@@ -185,6 +191,22 @@ final class HireLoopUITests: XCTestCase {
         signOut.tap()
         XCTAssertTrue(app.textFields["address-field"].waitForExistence(timeout: 10))
         XCTAssertEqual(try server("GET", "/__state")["tokens"] as? Int, 0)
+    }
+
+    func testEveryTabOpensInDarkMode() throws {
+        XCUIDevice.shared.appearance = .dark
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["queue-button"].tap()
+        XCTAssertTrue(app.staticTexts["queued-count"].waitForExistence(timeout: 10))
+        tapTab("Statistics")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "tile:Applied").firstMatch.waitForExistence(timeout: 10))
+        tapTab("HireLoop")
+        XCTAssertTrue(app.webViews.staticTexts["HireLoop website"].waitForExistence(timeout: 20))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Dark mode"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testHireLoopTabShowsTheWebsite() throws {

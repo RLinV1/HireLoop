@@ -13,7 +13,7 @@ statistics. The Chrome extension still does the applying.
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
   **Undo** takes back the last swipe.
 - **Statistics**: how many jobs you applied to (and in the last 7 days),
-  what is in the queue, how many heard back, your interview rate, a chart of
+  what is in the queue, what you started, how many heard back, your interview rate, a chart of
   applications per week and where every application stands.
 
 The app never fills or submits an application. Queued jobs are filled by the

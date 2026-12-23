@@ -4,11 +4,13 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, shell, type IpcMainInvokeEvent } from "electron";
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
+import { cleanFilters } from "../core/deck-filters.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
 import { guessWebAddress, isWebAddress, parseWebAddress } from "../core/web-address.ts";
+import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type Result, type Tab, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
 import { EncryptedSessionFile } from "./session-store.ts";
@@ -150,11 +152,20 @@ function makeApi(address: string, fetch: Fetch): HireLoopApi {
 
 function createWindow() {
   const bounds = settings.get().bounds;
+  // Where it was last, unless that is off every screen now (a monitor unplugged since).
+  const place =
+    bounds &&
+    reachable(
+      bounds,
+      screen.getAllDisplays().map((d) => d.workArea),
+    )
+      ? bounds
+      : null;
   win = new BrowserWindow({
     width: bounds?.width ?? 1200,
     height: bounds?.height ?? 820,
-    x: bounds?.x,
-    y: bounds?.y,
+    x: place?.x,
+    y: place?.y,
     minWidth: 760,
     minHeight: 560,
     title: "HireLoop",
@@ -258,6 +269,7 @@ function appState(): AppState {
     apiAddress: saved?.apiAddress ?? s.apiAddress,
     webAddress: webAddress(),
     datePosted: s.datePosted,
+    filters: s.filters,
     sessionKept: store.kept,
     platform: process.platform,
     version: app.getVersion(),
@@ -360,8 +372,10 @@ function registerIpc() {
     return appState();
   });
 
-  handle<{ postedWithin: unknown }, unknown>(Channels.matches, (a) =>
-    attempt(async () => api!.matches(await applicantId(), 20, validDatePosted(a.postedWithin))),
+  handle<{ postedWithin: unknown; filters: unknown }, unknown>(Channels.matches, (a) =>
+    attempt(async () =>
+      api!.matches(await applicantId(), 20, validDatePosted(a.postedWithin), cleanFilters(a.filters)),
+    ),
   );
   const jobCall = (fn: (id: string, job: string) => Promise<unknown>) => (a: { jobId: unknown }) =>
     attempt(async () => {
@@ -390,6 +404,11 @@ function registerIpc() {
 
   handle<{ days: unknown }, void>(Channels.setDatePosted, (a) => {
     settings.update({ datePosted: validDatePosted(a.days) });
+  });
+
+  handle<{ filters: unknown }, unknown>(Channels.setFilters, (a) => {
+    settings.update({ filters: cleanFilters(a.filters) });
+    return settings.get().filters;
   });
 
   handle<{ show: unknown }, WebStatus>(Channels.showWebsite, (a) => {

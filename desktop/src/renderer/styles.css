@@ -464,3 +464,26 @@ input[type="url"] {
   color: var(--muted);
   padding: 40px;
 }
+
+.filters {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin: -6px 0 18px;
+}
+.filters[hidden] {
+  display: none;
+}
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.filter-title {
+  width: 96px;
+  color: var(--muted);
+  font-size: 13px;
+}
