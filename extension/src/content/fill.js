@@ -577,6 +577,7 @@
     if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, { ...ctx, facts });
 
     if (TEXT_KINDS.has(d.kind)) {
+      if (!d.filled && String(d.el.value ?? d.el.textContent).trim()) return { status: "kept" };
       const words = options.textFor(key, facts, d);
       if (words == null && key === "expected_pay") {
         return { status: "needs", reason: "You saved an hourly rate; this asks for a salary. Type it yourself" };
@@ -689,12 +690,13 @@
   function countLeft(results, account) {
     const done = results.filter((r) => ["filled", "kept", "review"].includes(r.status));
     const onlyContact = done.some((r) => r.key === "email") && done.every((r) => CONTACT_STEP.has(r.key));
+    const onlyUpload = results.every((r) => r.status === "never" || (r.d && r.d.kind === "file"));
     const touched = results.some((r) => !["never", "unmatched"].includes(r.status) && !(done.includes(r) && SITE_PICKERS.has(r.key)));
     return {
       total: (touched ? results.filter((r) => r.status !== "never").length : 0) + (account ? account.results.length : 0),
       needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
       questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
-      account: Boolean(account) || onlyContact,
+      account: Boolean(account) || onlyContact || (onlyUpload && done.length > 0),
     };
   }
 

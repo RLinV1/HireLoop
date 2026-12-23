@@ -2,7 +2,7 @@
 
 ### Requirement: A queue tab follows a posting's Apply link
 
-When a queue tab first lands on a page with no application form, and the page has exactly one distinct Apply destination that is a plain https link, the extension SHALL open that address in the same tab, once for the job, only when it is on the page's own site (and not another posting) or a known hiring system the extension may open. It SHALL never press a button or click a link, SHALL never add anything to the address, and SHALL never navigate a tab that is not the queue's.
+When a queue tab first lands on a page with no application form, and every Apply control outside the site's nav, header, footer and typed-in forms is a plain Apply link (not "I'm interested" or a one-click or easy apply) to one https address, the extension SHALL open that address in the same tab, once for the job, only when it is on the page's own site (and not another posting) or a known hiring system the extension may open, and on a shared hiring host only on the same host name and for the same company. It SHALL never leave a form it filled. It SHALL never press a button or click a link, SHALL never add anything to the address, and SHALL never navigate a tab that is not the queue's.
 
 #### Scenario: One Apply link
 
@@ -14,6 +14,16 @@ When a queue tab first lands on a page with no application form, and the page ha
 - **WHEN** the only Apply link leads to a site that is neither the page's own nor a known hiring system
 - **THEN** the tab is not navigated and says to press Apply
 
+#### Scenario: A one-page form
+
+- **WHEN** the form's own Submit button reads "Apply now"
+- **THEN** the tab is not told to press it and does not leave the form
+
+#### Scenario: A link that may send the application
+
+- **WHEN** the only Apply control reads "I'm interested" or "1-Click Apply"
+- **THEN** the tab is not navigated and says to press Apply
+
 #### Scenario: A manual fill
 
 - **WHEN** the applicant presses Fill on a tab that is not the queue's
@@ -21,17 +31,17 @@ When a queue tab first lands on a page with no application form, and the page ha
 
 ### Requirement: A waiting queue tab says why
 
-A queue tab that cannot reach a form SHALL give its reason in the toolbar badge title, the side panel and `run/status`: `press_apply` for an Apply control it will not press or follow, `bot_check` for a check that the applicant is a person, `site_down` for a page that never loads. The web app's Auto Apply page SHALL show the reason, and its usual words when none is sent. A page that never loads SHALL leave the job queued.
+A queue tab that cannot reach a form SHALL give its reason in the toolbar badge title, the side panel and `run/status`: `press_apply` for an Apply control it will not press or follow, `press_fill` for a waiting tab that moved to a page the queue may not fill, `bot_check` for a check that the applicant is a person, `site_down` for a page that never loads. The web app's Auto Apply page SHALL show the reason, and its usual words when none is sent. A page that never loads SHALL leave the job queued, hold none of the five slots, and once closed SHALL not be offered again in the same browser session unless picked.
 
 #### Scenario: An Apply button
 
 - **WHEN** a queued job's page has an Apply button and no form
-- **THEN** the tab says "Press Apply on this page. HireLoop fills the form when it opens."
+- **THEN** the tab says "Press Apply on this page. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel."
 
 #### Scenario: The applicant presses Apply
 
-- **WHEN** the applicant presses Apply and the page draws the form, with or without loading a new page
-- **THEN** the form is filled and the reason is cleared
+- **WHEN** the applicant presses Apply and the same tab draws the form, with or without loading a new page
+- **THEN** the form is filled and the reason is cleared, and nothing the applicant typed meanwhile is written over
 
 #### Scenario: A site that is offline
 

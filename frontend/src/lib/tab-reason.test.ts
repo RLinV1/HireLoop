@@ -7,8 +7,9 @@ test("a reason the extension sends has its own words", () => {
   assert.equal(tabReason("press_apply")?.label, "Press Apply");
   assert.equal(
     tabReason("bot_check")?.title,
-    "This site wants to check you are a person. Finish its check and HireLoop fills the form.",
+    "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
   );
+  assert.equal(tabReason("press_fill")?.label, "Press Fill");
   assert.equal(tabReason("site_down")?.label, "Site Not Answering");
 });
 

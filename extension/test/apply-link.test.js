@@ -20,7 +20,7 @@ const look = (body, options) => {
 };
 
 test("one Apply link is the way to the form, its address resolved against the page", () => {
-  for (const label of ["Apply", "Apply now", "Apply Now »", "Apply for this job", "Apply for This Position", "I'm interested", "I’m Interested", "Apply online"]) {
+  for (const label of ["Apply", "Apply now", "Apply Now »", "Apply for this job", "Apply for This Position", "Apply online"]) {
     assert.deepEqual(look(`<a href="/careers/1/apply">${label}</a>`), { link: "https://acme.bamboohr.com/careers/1/apply", press: true, botCheck: false }, label);
   }
 });
@@ -28,6 +28,52 @@ test("one Apply link is the way to the form, its address resolved against the pa
 test("the same destination twice is one link, two destinations are none", () => {
   assert.equal(look(`<a href="/apply/1">Apply</a><a href="/apply/1#top">Apply now</a>`).link, "https://acme.bamboohr.com/apply/1");
   assert.deepEqual(look(`<a href="/apply/1">Apply</a><a href="/apply/2">Apply</a>`), { link: null, press: true, botCheck: false });
+});
+
+test("a link that may send the application by itself is the applicant's to press", () => {
+  for (const label of ["I'm interested", "I’m Interested", "Easy Apply", "1-Click Apply", "Quick Apply", "Start your application"]) {
+    assert.deepEqual(look(`<a href="/careers/1/apply">${label}</a>`), { link: null, press: true, botCheck: false }, label);
+  }
+  assert.equal(look(`<a href="/careers/1/apply" aria-label="Apply"><svg></svg></a>`).link, null);
+  assert.equal(look(`<a href="/apply">Apply</a><a href="/apply">I'm interested</a>`).link, null);
+});
+
+test("a link is followed only when every Apply control goes to its address", () => {
+  assert.deepEqual(
+    look(`<h1>Intern</h1><button>Apply for this job</button><div>Similar jobs: Sales Rep <a href="/jobs/2">Apply</a></div>`),
+    { link: null, press: true, botCheck: false },
+  );
+  assert.equal(look(`<a href="/apply/1">Apply</a><a href="#top">Apply now</a>`).link, null);
+});
+
+test("Apply links in the site's own nav, header and footer are not the posting's", () => {
+  for (const tag of ["nav", "header", "footer", 'div role="navigation"', 'div role="banner"', 'div role="contentinfo"']) {
+    const end = tag.split(" ")[0];
+    const body = `<${tag}><a href="https://www.acme.com/credit-card/apply">Apply now</a></${end}>`;
+    assert.deepEqual(look(body), { link: null, press: false, botCheck: false }, tag);
+    assert.deepEqual(look(`${body}<button>Apply for this job</button>`), { link: null, press: true, botCheck: false }, tag);
+    assert.equal(look(`${body}<a href="/apply">Apply</a>`).link, "https://acme.bamboohr.com/apply", tag);
+  }
+});
+
+test("an Apply control of a form with text boxes is that form's Submit, in any language", () => {
+  for (const body of [
+    `<form><label>Your name <input name="applicant"></label><label>Email <input type="email"></label><button type="submit">Apply now</button></form>`,
+    `<form><label>Ihr Vorname <input name="x"></label><input type="submit" value="Apply"></form>`,
+    `<form><label>Pourquoi nous ? <textarea></textarea></label><button>Apply</button></form>`,
+    `<form><input><a href="/apply">Apply</a></form>`,
+  ]) {
+    assert.deepEqual(look(body), { link: null, press: false, botCheck: false }, body);
+  }
+  assert.ok(look(`<form><input type="hidden" name="t"><a href="/apply">Apply</a></form>`).link);
+  assert.ok(look(`<form><input type="text" style="display:none"><a href="/apply">Apply</a></form>`).link);
+});
+
+test("a title that only sounds like a check doesn't hold back a page with an Apply control", () => {
+  for (const title of ["Airport Security Checkpoint Officer - Acme", "Human Verification Engineer", "Security Check Specialist"]) {
+    assert.deepEqual(look(`<a href="/apply">Apply now</a>`, { title }), { link: "https://acme.bamboohr.com/apply", press: true, botCheck: false }, title);
+  }
+  assert.equal(look(`<p>About the job</p>`, { title: "Airport Security Checkpoint Officer" }).botCheck, false);
 });
 
 test("only a plain https link is followed: a button, a script link or an in-page anchor is the applicant's to press", () => {
@@ -96,6 +142,21 @@ test("watch calls once when a form appears after a redraw, and not before", asyn
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(calls, 1);
   stop();
+});
+
+test("watch ends by itself, and a style change alone does not wake it", async () => {
+  const doc = page(`<div id="root"></div>`);
+  let looks = 0;
+  applyLink.watch(doc, () => (looks++, false), () => {}, { delay: 10, life: 80 });
+  await new Promise((r) => setTimeout(r, 30));
+  const first = looks;
+  doc.getElementById("root").setAttribute("style", "color: red");
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(looks, first);
+  await new Promise((r) => setTimeout(r, 60));
+  doc.getElementById("root").appendChild(doc.createElement("p"));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(looks, first);
 });
 
 test("watch waits while a fill is still running", async () => {

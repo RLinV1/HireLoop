@@ -29,10 +29,21 @@
   /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
   const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
   const REASONS = {
-    press_apply: "Press Apply on this page. HireLoop fills the form when it opens.",
-    bot_check: "This site wants to check you are a person. Finish its check and HireLoop fills the form.",
+    press_apply: "Press Apply on this page. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
+    bot_check: "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
+    press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
     site_down: "This site isn't answering. Try again later.",
   };
+
+  const WAITING = new Set(["press_apply", "bot_check", "press_fill"]);
+  const SHARED_HOSTS = /(^|\.)(rippling\.com|paylocity\.com|ultipro\.com|dayforcehcm\.com|avature\.net|oraclecloud\.com)$/;
+  const COMPANY_IN_PATH = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|rippling\.com|jobvite\.com|smartrecruiters\.com|workable\.com|ultipro\.com|dayforcehcm\.com)$/;
+
+  function companyOf(url) {
+    if (!COMPANY_IN_PATH.test(url.hostname)) return "";
+    const first = url.pathname.split("/").find((part) => part && !/^[a-z]{2}-[a-z]{2}$/i.test(part)) || "";
+    return (first === "embed" ? url.searchParams.get("for") || "" : first).toLowerCase();
+  }
 
   const POSTINGS = [
     { host: /(^|\.)greenhouse\.io$/, id: /\/jobs\/(\d+)|[?&](?:token|gh_jid)=(\d+)/ },
@@ -180,6 +191,13 @@
       await deps.store.set({ queueClosed: list.slice(-MAX_CLOSED) });
     }
 
+    async function down() {
+      return (await deps.store.get("queueDown")) || [];
+    }
+    async function saveDown(list) {
+      await deps.store.set({ queueDown: list.slice(-MAX_CLOSED) });
+    }
+
     function base(applicant) {
       return `/applicants/${applicant}/applications`;
     }
@@ -227,8 +245,9 @@
         const applicant = await deps.applicantId();
         const all = await tabs();
         const started = [];
-        let free = MAX_TABS - openJobs(all).length;
+        let free = MAX_TABS - openJobs(all).filter((t) => t.reason !== "site_down").length;
         const skip = openJobs(all).map((t) => t.jobId);
+        skip.push(...(await down()).filter((id) => !picked.includes(id) && !skip.includes(id)));
         let blocked = 0;
         // The server takes at most MAX_SKIP jobs to skip: past that, a queue of
         // jobs on sites not allowed yet stops here instead of failing.
@@ -285,7 +304,10 @@
         if (!started.length && blocked) {
           throw new Error("HireLoop isn't allowed to fill job sites yet. Open Settings in the HireLoop side panel and tick Work on every job site.");
         }
-        if (started.length) await saveClosed((await closed()).filter((id) => !started.includes(id)));
+        if (started.length) {
+          await saveClosed((await closed()).filter((id) => !started.includes(id)));
+          await saveDown((await down()).filter((id) => !started.includes(id)));
+        }
         const reply = answer(await tabs(), started.length ? "started" : "kept");
         return reply || { opened: false, reason: "queue_empty" };
       });
@@ -356,6 +378,7 @@
       if (!entry) return;
       delete all[tabId];
       await saveTabs(all);
+      if (entry.reason === "site_down") await saveDown([...(await down()).filter((id) => id !== entry.jobId), entry.jobId]);
       if (wasClosedByApplicant && !entry.closing && OPEN_STATES.has(entry.state)) {
         await saveClosed([...(await closed()).filter((id) => id !== entry.jobId), entry.jobId]);
       }
@@ -388,18 +411,25 @@
       return sites.includes(siteOf(host)) ? ownsPage(entry, url) : Boolean(deps.hiringHost && deps.hiringHost(host));
     }
 
-    async function follow(tabId, link) {
+    function keepsCompany(from, to) {
+      const here = new URL(from);
+      if (!SHARED_HOSTS.test(here.hostname) && !(deps.hiringHost && deps.hiringHost(here.hostname))) return true;
+      return to.hostname === here.hostname && companyOf(to) === companyOf(here);
+    }
+
+    async function follow(tabId, link, from) {
       let url;
       try {
         url = new URL(link);
+        if (!keepsCompany(from, url)) return false;
       } catch {
         return false;
       }
       const all = await tabs();
       const entry = all[tabId];
-      if ((entry.state !== "filling" && entry.reason !== "site_down") || entry.followed) return false;
+      if ((entry.state !== "filling" && !["site_down", "bot_check"].includes(entry.reason)) || entry.followed) return false;
       if (url.protocol !== "https:" || url.username || url.password || !mayFill(entry, url.href) || !(await deps.permitted(url.href))) return false;
-      all[tabId] = { ...entry, followed: true, frames: {} };
+      all[tabId] = { ...entry, followed: true, frames: {}, state: "filling", reason: undefined };
       await saveTabs(all);
       try {
         await deps.tabs.update(tabId, { url: url.href });
@@ -453,7 +483,9 @@
       if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) {
         await serial(async () => {
           const now = (await tabs())[tabId];
-          if (now && now.followed && now.state === "filling") await report(tabId, now.jobId, "needs_you");
+          if (now && OPEN_STATES.has(now.state) && ((now.followed && now.state === "filling") || WAITING.has(now.reason))) {
+            await report(tabId, now.jobId, "needs_you", "press_fill");
+          }
         });
         return;
       }
@@ -466,9 +498,10 @@
         } catch (err) {
           await serial(async () => {
             const now = (await tabs())[tabId];
-            if (!now || now.state !== "filling") return; // A later page of a form it already filled, or failed already.
+            if (!now || (now.state !== "filling" && now.reason !== "site_down")) return; // A later page of a form it already filled, or failed already.
             if (/showing error page/i.test(err && err.message)) {
-              await setState(tabId, "needs_you", false, "site_down");
+              const entry = await setState(tabId, "needs_you", false, "site_down");
+              await saveTabs({ ...(await tabs()), [tabId]: { ...entry, landed: false } });
               return;
             }
             await setState(tabId, "failed");
@@ -498,10 +531,10 @@
         let state = fillState(combine(Object.values(frames)));
         let reason;
         const top = frames[0] && frames[0].page;
-        if (top && !Object.entries(frames).some(([id, c]) => id !== "0" && c && c.total)) {
+        if (top && !(frames[0].total && !frames[0].account) && !Object.entries(frames).some(([id, c]) => id !== "0" && c && c.total)) {
           if (top.botCheck) reason = "bot_check";
           else if (top.press) {
-            if (top.link && (await follow(tabId, top.link))) return "filling";
+            if (top.link && (await follow(tabId, top.link, page || entry.url))) return "filling";
             reason = "press_apply";
           }
           if (reason) state = "needs_you";

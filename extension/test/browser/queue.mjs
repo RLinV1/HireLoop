@@ -379,9 +379,9 @@ try {
     assert.equal(finishes().some((f) => f.jobId === job(8)), false, "it stays queued");
     for (const id of added.filter((id) => id !== job(8))) await until(() => lastFill(id), 60000, `${id}'s fill state`);
     if (!added.includes(job(9))) {
-      await app.evaluate((id) => window.webApp.closeRunTab(id), job(8));
-      const more = await app.evaluate((id) => window.webApp.openNextApplication([id]), job(9));
-      assert.ok(more.opened && more.jobIds.includes(job(9)), "the closed tab's place goes to the picked job");
+      const more = await app.evaluate(() => window.webApp.openNextApplication());
+      assert.ok(more.opened && more.jobIds.includes(job(9)), "the site_down tab holds no slot: Start opens the next job");
+      assert.ok(more.jobIds.includes(job(8)), "and keeps the site_down tab");
     }
   });
 

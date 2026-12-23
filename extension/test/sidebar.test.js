@@ -157,7 +157,7 @@ test("the side panel says why the queue's tab waits, and follows the change", as
   const storage = { session: { get: async () => stored }, onChanged: { addListener(fn) { changed = fn; } } };
   await setup({ tabs: { 1: { id: 1, url: "https://example.com/blog", title: "Blog" } }, storage });
   const line = document.getElementById("queue-reason");
-  assert.equal(line.textContent, "Press Apply on this page. HireLoop fills the form when it opens.");
+  assert.equal(line.textContent, require("../src/queue.js").REASONS.press_apply);
   assert.equal(line.hidden, false);
   delete stored.queueTabs[1].reason;
   changed({ queueTabs: {} }, "session");

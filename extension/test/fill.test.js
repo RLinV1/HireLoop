@@ -429,6 +429,25 @@ test("a search box is searched only after the list the field before left open is
   assert.equal(out[0].status, "filled");
 });
 
+test("what the applicant types while a fill runs is not written over", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const fields = scan(doc);
+  doc.getElementById("phone").value = "+44 7000 TYPED";
+  const results = await fillAll(fields, buildFacts(sampleData()), quick);
+  assert.equal(doc.getElementById("phone").value, "+44 7000 TYPED");
+  assert.equal(results.find((r) => r.d.el.id === "phone").status, "kept");
+  assert.equal(doc.getElementById("first_name").value, "Sam");
+});
+
+test("countLeft: a step that only asks for a file is not an application ready to submit", () => {
+  const { countLeft } = require("../src/content/fill.js");
+  const upload = { status: "filled", key: "resume", d: { kind: "file" } };
+  assert.equal(countLeft([upload], null).account, true);
+  assert.equal(countLeft([upload, { status: "never", d: { kind: "text" } }], null).account, true);
+  assert.equal(countLeft([upload, { status: "filled", key: "first_name", d: { kind: "text" } }], null).account, false);
+});
+
 test("countLeft: a page whose only field is never touched holds no form; every empty required field counts", () => {
   const { countLeft } = require("../src/content/fill.js");
   assert.equal(countLeft([{ status: "never", d: {} }], null).total, 0);

@@ -1,12 +1,17 @@
 const REASONS = {
   press_apply: {
     label: "Press Apply",
-    title: "Press Apply on this page. HireLoop fills the form when it opens.",
+    title:
+      "Press Apply on this page. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
   },
   bot_check: {
     label: "Check You're a Person",
     title:
-      "This site wants to check you are a person. Finish its check and HireLoop fills the form.",
+      "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
+  },
+  press_fill: {
+    label: "Press Fill",
+    title: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
   },
   site_down: {
     label: "Site Not Answering",

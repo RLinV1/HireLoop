@@ -190,7 +190,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed",
+    "queueTabs", "queueClosed", "queueDown",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);

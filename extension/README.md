@@ -299,21 +299,33 @@ Next** gets that resume, for its file and its AI answers:
   Apply page.
 
 **A posting page with no form.** When the page a queue tab lands on has no
-application form (no name, resume or password box) and exactly one plain
-Apply link (`Apply`, `Apply now`, `Apply for this job`, `I'm interested`),
-the tab opens that address, once, on the page's own site or a hiring system
-(`src/content/apply-link.js`). The address is read before anything is
-filled and opened as the page wrote it. Nothing is clicked. Otherwise the
-tab waits and says why, on its badge, in the side panel and on the Auto
-Apply page:
+application form (no name, resume or password box) and every Apply control
+on it is a plain Apply link (`Apply`, `Apply now`, `Apply for this job`) to
+one address, the tab opens that address, once
+(`src/content/apply-link.js`). It must be on the page's own site (and not
+another posting) or a hiring system; on a shared hiring host it must also
+keep the same host name and, where the path names the company, the same
+company. The address is read before anything is filled and opened as the
+page wrote it. Nothing is clicked. Links in the site's nav, header and
+footer don't count, nor does a control in a form with text boxes (that is
+the form's own Submit), and a form the fill worked on is never left. **I'm
+interested**, **Easy Apply**, **1-Click Apply** and **Quick Apply** can send
+an application by themselves, so they are yours to press. Otherwise the tab
+waits and says why, on its badge, in the side panel and on the Auto Apply
+page:
 
-- **Press Apply on this page** for an Apply button, two different Apply
-  links, or a link elsewhere. The form that appears is then filled, after a
-  page load or a redraw. A form that opens in a new tab is not followed.
+- **Press Apply on this page.** A form that then appears in this tab is
+  filled, after a page load or a redraw (watched for five minutes).
 - **This site wants to check you are a person.** The extension never touches
-  the check; the form is filled once you finish it.
+  the check; once you finish it the form is filled, or the Apply link
+  followed.
+- **Press Fill in the side panel** when a waiting tab moves to a page the
+  queue may not fill. It also covers a form the tab can't see, such as one
+  opened in a new tab.
 - **This site isn't answering** for a page that never loads. The job stays
-  queued and is not marked failed.
+  queued, is not marked failed, and its tab holds none of the five slots.
+  Once you close it, Start doesn't offer it again until the browser
+  restarts, unless you pick it.
 
 Filling a tab yourself (**Fill**) never moves it to another page.
 

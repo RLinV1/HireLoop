@@ -744,7 +744,7 @@ test("an Apply button is not pressed: the tab says to press it, in the badge and
   assert.equal(await w.report(hint({ press: true })), "needs_you");
   assert.deepEqual(w.navigations, []);
   assert.equal(await w.reason(), "press_apply");
-  assert.match(w.badges.at(-1).title, /Press Apply on this page\. HireLoop fills the form when it opens\./);
+  assert.match(w.badges.at(-1).title, /Press Apply on this page\. HireLoop fills a form that opens here/);
   assert.equal(await w.report(hint(), 0, { total: 5, needs: 0, questions: 0 }), "ready");
   assert.equal(await w.reason(), undefined);
 });
@@ -806,4 +806,85 @@ test("a tab reloaded after its site didn't answer still follows the Apply link",
   await w.q.loaded(w.tab);
   assert.equal(await w.report(hint({ link: `${POSTING}/apply`, press: true })), "filling");
   assert.deepEqual(w.navigations, [`${POSTING}/apply`]);
+});
+
+test("a form the fill worked on is never left, and the tab is not told to press its Submit", async () => {
+  const w = await onPosting();
+  const page = hint({ link: `${POSTING}/apply`, press: true });
+  assert.equal(await w.report(page, 0, { total: 4, needs: 0, questions: 0, account: false }), "ready");
+  assert.deepEqual(w.navigations, []);
+  assert.equal(await w.reason(), undefined);
+});
+
+test("a lone email box does not count as a form the fill worked on", async () => {
+  const w = await onPosting();
+  assert.equal(await w.report(hint({ link: `${POSTING}/apply`, press: true }), 0, { total: 1, needs: 0, questions: 0, account: true }), "filling");
+});
+
+test("tabs whose site isn't answering free their slot, and closed ones are not offered again", async () => {
+  let down = true;
+  const w = world({ queued: 8, inject: async () => { if (down) throw new Error("Frame with ID 0 is showing error page"); } });
+  await w.q.open({ windowId: 7 });
+  for (const id of [...w.tabs.keys()]) await w.q.loaded(id);
+  down = false;
+  assert.deepEqual((await w.q.open({ windowId: 7 })).jobIds.slice(5), [job(6), job(7), job(8)]);
+  for (const n of [1, 2, 3, 4, 5]) await w.q.close(job(n));
+  for (const n of [6, 7, 8]) await w.q.close(job(n));
+  const again = await w.q.open({ windowId: 7 });
+  assert.deepEqual(again.jobIds, [job(6), job(7), job(8)]);
+  const picked = await w.q.open({ jobIds: [job(1)], windowId: 7 });
+  assert.ok(picked.jobIds.includes(job(1)), "picking it opens it again");
+});
+
+test("a waiting tab that lands somewhere the queue may not fill says to press Fill", async () => {
+  for (const reason of [{ press: true }, { botCheck: true }]) {
+    const w = await onPosting();
+    await w.report(hint(reason));
+    w.tabs.get(w.tab).url = "https://recruiting.ultipro.com/ACM/apply";
+    await w.q.loaded(w.tab);
+    assert.equal(await w.reason(), "press_fill");
+    assert.match(w.badges.at(-1).title, /Press Fill in the HireLoop side panel/);
+  }
+});
+
+test("on a shared hiring host the link stays with the same company", async () => {
+  const lever = "https://jobs.lever.co/acme/00000000-0000-4000-8000-000000000009";
+  for (const [from, link, followed] of [
+    ["https://acme.bamboohr.com/careers/1", "https://evil.bamboohr.com/careers/9", false],
+    ["https://acme.bamboohr.com/careers/1", "https://acme.bamboohr.com/careers/1/apply", true],
+    [lever, `${lever}/apply`, true],
+    [lever, "https://jobs.lever.co/evil/apply", false],
+    [lever, "https://jobs.eu.lever.co/acme/apply", false],
+    ["https://boards.greenhouse.io/embed/job_app?for=acme", "https://boards.greenhouse.io/embed/job_app?for=evil", false],
+    ["https://ats.rippling.com/en-GB/acme/jobs/1", "https://ats.rippling.com/en-GB/evil/jobs/1/apply", false],
+    ["https://jobs.dayforcehcm.com/en-US/acme/x/jobs/1", "https://jobs.dayforcehcm.com/en-US/evil/x/apply", false],
+  ]) {
+    const w = await onPosting();
+    w.deps.hiringHost = (host) => /(bamboohr\.com|lever\.co|greenhouse\.io)$/.test(host);
+    const all = await w.deps.store.get("queueTabs");
+    const site = new URL(from).hostname.split(".").slice(-2).join(".");
+    Object.assign(all[w.tab], { url: from, sites: [site], postings: { [site]: null } });
+    await w.report(hint({ link, press: true }), 0, NONE, from);
+    assert.deepEqual(w.navigations, followed ? [link] : [], `${from} -> ${link}`);
+  }
+});
+
+test("after a passed bot check the Apply link is followed", async () => {
+  const w = await onPosting();
+  await w.report(hint({ botCheck: true }));
+  await w.q.loaded(w.tab);
+  assert.equal(await w.report(hint({ link: `${POSTING}/apply`, press: true })), "filling");
+  assert.deepEqual(w.navigations, [`${POSTING}/apply`]);
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "filling" }]);
+});
+
+test("after a site that didn't answer, the next page that loads is the first one again", async () => {
+  let down = true;
+  const w = await onPosting({ inject: async () => { if (down) throw new Error("Frame with ID 0 is showing error page"); } });
+  down = false;
+  let injected = 0;
+  w.deps.inject = async () => injected++;
+  w.tabs.get(w.tab).url = "https://careers.other-host.com/jobs/1";
+  await w.q.loaded(w.tab);
+  assert.equal(injected, 1);
 });
