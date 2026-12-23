@@ -250,14 +250,29 @@ class HireLoopApiTest {
     }
 
     @Test
-    fun locationsAndRolesAreTheJobsPagesOptions() = runTest {
+    fun locationsRolesAndSeasonsAreTheJobsPagesOptions() = runTest {
         server.enqueue(json("""[{"code":"US","label":"United States","jobs":40},{"code":"US-CA","label":"California","jobs":12},{"code":"bad code","label":"x"}]"""))
-        server.enqueue(json("""{"work_style":[],"role":[{"value":"software_engineer","label":"Software Engineer","jobs":30},{"value":"Bad!","label":"x"}],"experience":[]}"""))
+        server.enqueue(json("""{"work_style":[],"role":[{"value":"software_engineer","label":"Software Engineer","jobs":30},{"value":"Bad!","label":"x"}],"experience":[],"start_term":[{"value":"summer-2027","jobs":9},{"value":"2028","jobs":2},{"value":"someday","jobs":1}]}"""))
         val api = api(signedIn())
         assertEquals(listOf("US", "US-CA"), api.locations().map { it.code })
         assertEquals("/jobs/locations", server.takeRequest().path)
-        assertEquals(listOf("Software Engineer"), api.roles().map { it.label })
+        val facets = api.facets()
+        assertEquals(listOf("Software Engineer"), facets.role.map { it.label })
+        assertEquals(listOf("summer-2027", "2028"), facets.startTerm.map { it.value })
         assertEquals("/jobs/facets", server.takeRequest().path)
+    }
+
+    @Test
+    fun payStartDateAndAutoApplyGoInTheMatchesQuery() = runTest {
+        server.enqueue(json("[]"))
+        api(signedIn()).matches(
+            applicant, size = 20, postedWithin = null,
+            filters = DeckFilters(pay = Pay(35, "hour"), startTerms = setOf("summer-2027"), autoApply = true),
+        )
+        assertEquals(
+            "/applicants/$applicant/auto-apply/matches?size=20&min_pay=35&pay_per=hour&start_term=summer-2027&auto_apply=true",
+            server.takeRequest().path,
+        )
     }
 
     @Test

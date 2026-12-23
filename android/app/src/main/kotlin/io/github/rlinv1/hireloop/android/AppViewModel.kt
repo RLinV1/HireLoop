@@ -39,11 +39,12 @@ sealed interface Screen {
 
 data class SignInState(val busy: Boolean = false, val error: String? = null)
 
-/** The Filters dialog's Location and Role choices, read from the server when it first opens. */
+/** The Filters dialog's Location, Role and Start Date choices, read from the server when it first opens. */
 data class FilterOptions(
     val loading: Boolean = false,
     val places: List<Pair<String, String>> = emptyList(),
     val roles: List<Pair<String, String>> = emptyList(),
+    val seasons: List<Pair<String, String>> = emptyList(),
     val error: String? = null,
     val loaded: Boolean = false,
 )
@@ -88,7 +89,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val filterOptions: StateFlow<FilterOptions> = _filterOptions.asStateFlow()
 
     private val _filters = MutableStateFlow(settings.deckFilters)
-    /** The swipe deck's Workplace, Job Type, Experience and Visa filters, as the Jobs page's. */
+    /** The swipe deck's filters past Date Posted, as the Jobs page's All Filters. */
     val filters: StateFlow<DeckFilters> = _filters.asStateFlow()
 
     val savedAddress: String get() = settings.serverAddress.orEmpty()
@@ -223,7 +224,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
-    /** Reads the Location and Role choices once per sign-in; again only after a failure. */
+    /** Reads the Location, Role and Start Date choices once per sign-in; again only after a failure. */
     fun loadFilterOptions() {
         val client = api ?: return
         val now = _filterOptions.value
@@ -231,9 +232,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _filterOptions.value = now.copy(loading = true, error = null)
         viewModelScope.launch {
             _filterOptions.value = try {
+                val places = FilterChoices.places(client.locations())
+                val facets = client.facets()
                 FilterOptions(
-                    places = FilterChoices.places(client.locations()),
-                    roles = FilterChoices.roles(client.roles()),
+                    places = places,
+                    roles = FilterChoices.roles(facets.role),
+                    seasons = FilterChoices.seasons(facets.startTerm),
                     loaded = true,
                 )
             } catch (e: IOException) {

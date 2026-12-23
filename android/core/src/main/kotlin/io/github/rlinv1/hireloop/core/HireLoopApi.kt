@@ -142,14 +142,20 @@ class HireLoopApi(
 
     /**
      * The places the Jobs page's Location filter offers (only those with a
-     * job), and its roles (from /jobs/facets, also only those with a job).
+     * job), and its roles and Start Date seasons (from /jobs/facets, also
+     * only those with a job).
      * Anything the server sends that the API couldn't take back is dropped.
      */
     suspend fun locations(): List<LocationOption> =
         decode<List<LocationOption>>(send(get("/jobs/locations"))).filter { DeckFilters.isPlace(it.code) }
 
-    suspend fun roles(): List<RoleOption> =
-        decode<Facets>(send(get("/jobs/facets"))).role.filter { DeckFilters.isRole(it.value) }
+    suspend fun facets(): Facets {
+        val all = decode<Facets>(send(get("/jobs/facets")))
+        return Facets(
+            role = all.role.filter { DeckFilters.isRole(it.value) },
+            startTerm = all.startTerm.filter { DeckFilters.isSeason(it.value) },
+        )
+    }
 
     /** Right swipe: puts the job in the auto-apply queue the extension fills. */
     suspend fun queue(applicantId: String, jobId: String): ApplicationStage =

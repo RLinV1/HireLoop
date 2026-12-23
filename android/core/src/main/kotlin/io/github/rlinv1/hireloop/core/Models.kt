@@ -115,8 +115,16 @@ data class RoleOption(
     val jobs: Int = 0,
 )
 
-/** The part of GET /jobs/facets the app reads. */
+/** One filter option and how many jobs hold it, as GET /jobs/facets lists start_term. */
+@Serializable
+data class FacetCount(
+    val value: String,
+    val jobs: Int = 0,
+)
+
+/** The part of GET /jobs/facets the app reads: Role and Start Date. */
 @Serializable
 data class Facets(
     val role: List<RoleOption> = emptyList(),
+    @SerialName("start_term") val startTerm: List<FacetCount> = emptyList(),
 )

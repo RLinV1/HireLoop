@@ -58,7 +58,7 @@ class Settings(context: Context) {
         get() = prefs.getInt("posted_within", 0).takeIf { it > 0 }
         set(value) = prefs.edit().putInt("posted_within", value ?: 0).apply()
 
-    /** The swipe deck's other filters (Workplace, Job Type, Experience, Visa), as `DeckFilters.encode()` wrote them. */
+    /** The swipe deck's other filters (Location, Role, Workplace, Job Type, Experience, Salary, Start Date, Visa, Auto Apply), as `DeckFilters.encode()` wrote them. */
     var deckFilters: DeckFilters
         get() = DeckFilters.decode(prefs.getString("deck_filters", null))
         set(value) = prefs.edit().putString("deck_filters", value.encode()).apply()
