@@ -15,7 +15,7 @@ SHOWN = 10
 async def replace(session: AsyncSession, applicant_id: uuid.UUID, rows: list[dict]) -> None:
     await remove(session, applicant_id)
     await session.execute(
-        insert(Row),
+        insert(Row.__table__),
         [{"applicant_id": applicant_id, "position_in_file": at, **row} for at, row in enumerate(rows)],
     )
 

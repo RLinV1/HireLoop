@@ -63,7 +63,9 @@ def _row(line: list[str], columns: dict[str, int]) -> dict | None:
     def cell(column: str) -> str:
         at = columns[column]
         value = line[at] if at < len(line) else ""
-        return " ".join("".join(c if c.isprintable() else " " for c in value).split())
+        if not value.isprintable():
+            value = "".join(c if c.isprintable() else " " for c in value)
+        return " ".join(value.split())
 
     name = f"{cell('first name')} {cell('last name')}".strip()[:MAX_NAME]
     if not name:
