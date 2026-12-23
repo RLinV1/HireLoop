@@ -570,8 +570,9 @@ function cardEl(card: JobCard, under: boolean): HTMLElement {
 
 /**
  * The company's tile: its first letter, replaced by its logo when the
- * user's own server has one (src/core/logos.ts). Decorative: the company's
- * name is next to it.
+ * user's own server has one (src/core/logos.ts). The letter is hidden from
+ * screen readers (the name is next to it); the logo is named
+ * "<company> logo", as on Android.
  */
 function companyTile(card: JobCard): HTMLElement {
   const tile = h("div", { class: "logo", "aria-hidden": "true" }, companyLetter(card.company));
@@ -579,8 +580,15 @@ function companyTile(card: JobCard): HTMLElement {
   if (typeof domain === "string" && domain) {
     void bridge.logo(domain).then((src) => {
       if (!src || !tile.isConnected) return;
-      const img = h("img", { alt: "", draggable: "false" });
-      img.addEventListener("load", () => tile.replaceChildren(img), { once: true });
+      const img = h("img", { alt: `${card.company} logo`, draggable: "false" });
+      img.addEventListener(
+        "load",
+        () => {
+          tile.replaceChildren(img);
+          tile.removeAttribute("aria-hidden");
+        },
+        { once: true },
+      );
       img.src = src;
     });
   }

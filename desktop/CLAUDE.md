@@ -166,7 +166,8 @@ Linux runners and keeps the Mac (`.dmg`, `.zip`, arm64 and x64) and Windows
   The main process keeps them for the session (`core/logos.ts`, 200, a miss
   kept too, emptied at sign-out) and hands the window a `data:` URL (the
   CSP allows `data:` for images only). With none, the tile shows the
-  company's first letter.
+  company's first letter, hidden from screen readers; the logo is named
+  "<company> logo", as on Android.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), the same
   as the Android app's `Theme.kt`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is

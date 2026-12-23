@@ -163,6 +163,7 @@ test("a card shows its company's logo from the user's server, or its letter", as
   const logo = page.locator("#card .logo img");
   await expect(logo).toBeVisible();
   await expect(logo).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(page.getByRole("img", { name: "Acmeworks logo" })).toBeVisible();
   expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(16);
 
   // Brightwave's server has no logo: its letter stays.
