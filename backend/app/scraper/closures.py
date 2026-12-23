@@ -165,18 +165,24 @@ async def bulk_update_sources(
 async def touch_unchanged_sources(
     conn: AsyncConnection, schedule_ids: list[uuid.UUID]
 ) -> None:
-    """Bump last_seen_at for all sources on unchanged boards.
+    """Bump last_seen_at for what each unchanged board listed at its last read.
 
     Unchanged boards skip update_sources, but their jobs are still listed.
     Without this touch, last_seen_at freezes while advance_reads advances
     prior_read_at, and after two unchanged reads the closure detection
-    falsely closes every job on those boards."""
+    falsely closes every job on those boards.
+
+    Only a source seen at `last_read_at` is listed: the upsert, this touch and
+    advance_reads share one transaction, so one now(). Run it before
+    advance_reads. Touching every source kept a gone posting open for good."""
     if not schedule_ids:
         return
     await conn.execute(
         text(
-            "UPDATE job_sources SET last_seen_at = GREATEST(last_seen_at, now())"
-            " WHERE schedule_id = ANY(:sids)"
+            "UPDATE job_sources js SET last_seen_at = GREATEST(js.last_seen_at, now())"
+            " FROM scraper_schedules ss"
+            " WHERE js.schedule_id = ss.id AND js.schedule_id = ANY(:sids)"
+            "   AND js.last_seen_at >= ss.last_read_at"
         ),
         {"sids": schedule_ids},
     )

@@ -903,3 +903,68 @@ async def test_logos_off_reads_no_logo_page(database, boards_csv, monkeypatch):
 
     summary = await worker.run_cycle(get_engine())
     assert summary["boards_ok"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Closing over real cycles
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reads", "still_open"),
+    [
+        ([(1, 2), (1,), (1,)], {1}),
+        ([(1, 2), (1,), (1,), (1,), (1,)], {1}),
+        ([(1, 2), (1,), "failed", (1,)], {1}),
+        ([(1,), (), ()], set()),
+        ([(1, 2), (1, 2), (1, 2), (1, 2), (1, 2)], {1, 2}),
+        ([(1, 2), "failed", (1, 2), (1, 2)], {1, 2}),
+        ([(1, 2), (1,), (1, 2), (1, 2), (1, 2)], {1, 2}),
+        ([(1, 2), (1,), (1,), (1, 2), (1, 2)], {1, 2}),
+    ],
+    ids=[
+        "gone",
+        "gone-stays-closed",
+        "gone-over-a-failed-read",
+        "all-gone",
+        "present-unchanged",
+        "present-over-a-failed-read",
+        "gone-then-back",
+        "closed-then-back",
+    ],
+)
+async def test_real_cycles_close_only_what_left_the_board(
+    database, boards_csv, monkeypatch, reads, still_open
+):
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    async def skip_descriptions(conn, summary, robots=None):
+        pass
+
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    monkeypatch.setenv("COMPANY_LOGOS", "0")
+    left = list(reads)
+
+    def read(board, robots=None):
+        listed = left.pop(0)
+        if listed == "failed":
+            return BoardRead(ReadStatus.FAILED, reason="403"), [], 0.1
+        jobs = [_job("Software Engineering Intern", number) for number in listed]
+        return BoardRead(ReadStatus.OK, jobs=jobs), jobs, 0.1
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    for _ in reads:
+        await worker.run_cycle(get_engine(), full=True)
+
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(
+            text("SELECT apply_url FROM job_postings WHERE status = 'published'")
+        )
+        open_now = {int(row.apply_url.rsplit("/", 1)[1]) for row in rows}
+    assert left == []
+    assert open_now == still_open
