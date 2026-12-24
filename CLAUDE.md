@@ -106,6 +106,8 @@ Python tooling.
 - `ios/`: the iOS app (SwiftUI), the Android app's twin: the HireLoop tab
   is the website in an in-app view, plus swiping on matches and statistics.
   Its logic is the `HireLoopCore` Swift package. `ios/CLAUDE.md`.
+- `shared/`: the lists the website and the apps share, and the script that
+  copies them into each part (`node shared/sync.mjs`). `docs/app-parity.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that
