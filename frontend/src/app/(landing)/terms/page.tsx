@@ -45,9 +45,11 @@ export default function TermsPage() {
 
       <h2>Auto-Apply And The Extension</h2>
       <p>
-        The Chrome extension fills application forms from your saved data. It never presses Submit
-        or Create Account and never solves a CAPTCHA or an email code: you do that yourself, after
-        you review the form. You are responsible for every application you send.
+        The Chrome extension fills application forms from your saved data. It never presses Create
+        Account and never solves a CAPTCHA or an email code: you do that yourself. With Submit for
+        Me on in Settings (on until you turn it off), it submits the forms of the jobs you queue
+        that it filled completely, and with Tick Terms Boxes on, it accepts those forms&apos; terms
+        and privacy boxes for you. You are responsible for every application you send.
       </p>
 
       <h2>AI Suggestions</h2>

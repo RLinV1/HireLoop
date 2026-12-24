@@ -1,4 +1,4 @@
-// The HireLoop API address the user types, checked the way the extension
+// The HireLoop website address the user types, checked the way the extension
 // and the Android app check it: https anywhere, plain http only for this
 // computer and private networks (a home server at 192.168.x.x), never a
 // user name, password, query or fragment.
@@ -8,8 +8,8 @@ export class InvalidAddress extends Error {}
 /** The address with no trailing slash, or throws InvalidAddress with a sentence for the user. */
 export function parseServerAddress(input: string): string {
   const trimmed = input.trim();
-  if (!trimmed) throw new InvalidAddress("Enter your HireLoop API address, such as https://hireloop.example.com.");
-  const raw = trimmed.includes("://") ? trimmed : `https://${trimmed}`;
+  if (!trimmed) throw new InvalidAddress("Enter your HireLoop address, such as http://localhost:3000.");
+  const raw = trimmed.includes("://") ? trimmed : `${bareScheme(trimmed)}://${trimmed}`;
   // Checked on the text too: URL() quietly drops an empty "?" or "#".
   if (/[?#]/.test(raw) || /^[a-z]+:\/\/[^/]*@/i.test(raw)) {
     throw new InvalidAddress("Enter the address alone, with no user name, ? or #.");
@@ -23,7 +23,7 @@ export function parseServerAddress(input: string): string {
   const scheme = url.protocol.replace(/:$/, "").toLowerCase();
   const host = url.hostname.toLowerCase();
   if (!host || (scheme !== "https" && scheme !== "http")) {
-    throw new InvalidAddress("Enter your HireLoop API address, such as https://hireloop.example.com.");
+    throw new InvalidAddress("Enter your HireLoop address, such as http://localhost:3000.");
   }
   if (url.username || url.password) {
     throw new InvalidAddress("Enter the address alone, with no user name, ? or #.");
@@ -33,6 +33,14 @@ export function parseServerAddress(input: string): string {
   }
   const path = url.pathname.replace(/\/+$/, "");
   return `${scheme}://${url.host.toLowerCase()}${path}`;
+}
+
+function bareScheme(address: string): "http" | "https" {
+  try {
+    return isPrivateHost(new URL(`http://${address}`).hostname) ? "http" : "https";
+  } catch {
+    return "https";
+  }
 }
 
 /** This computer or a private network: loopback, RFC 1918, link-local, .local and .lan names. */
@@ -53,10 +61,4 @@ export function isPrivateHost(input: string): boolean {
     (n[0] === 192 && n[1] === 168) ||
     (n[0] === 169 && n[1] === 254)
   );
-}
-
-/** Whether a host is this computer. */
-export function isLoopbackHost(input: string): boolean {
-  const h = input.toLowerCase().replace(/^\[|\]$/g, "");
-  return h === "localhost" || h.endsWith(".localhost") || h === "::1" || /^127\./.test(h);
 }

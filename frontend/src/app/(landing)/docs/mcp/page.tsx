@@ -25,8 +25,9 @@ export default function McpDocsPage() {
           HireLoop fills your job applications in Chrome. The connector lets your own Claude write the
           answers to their written questions, such as &quot;Why do you want to work here?&quot;.
           Claude reads one application at a time and saves its answers to HireLoop, and the HireLoop
-          extension fills each one into that application&apos;s open tab. HireLoop never submits an
-          application: you review each one and submit it yourself.
+          extension fills each one into that application&apos;s open tab. Claude never submits an
+          application. The extension submits a queued form for you only while Submit for Me is on
+          in Settings &gt; Auto Apply, and only once nothing on it is left for you.
         </p>
 
         <h2>What You Need</h2>

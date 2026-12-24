@@ -26,6 +26,13 @@ import java.util.concurrent.TimeUnit
 class ApiException(val status: Int, message: String) : IOException(message)
 
 /**
+ * True when the server has no such route: a HireLoop server older than the
+ * feature asked for. FastAPI answers a missing route with 404 "Not Found" (or
+ * 405 when only the method is missing); a 404 with its own words is a real answer.
+ */
+val IOException.olderServer: Boolean get() = this is ApiException && (status == 405 || (status == 404 && message == "Not Found"))
+
+/**
  * The server couldn't be reached at all (no network, wrong address, server
  * down, a timeout). The message is a sentence for the user; OkHttp's own
  * ("Failed to connect to /192.168.1.20:8000") is kept only as the cause.
@@ -204,6 +211,20 @@ class HireLoopApi(
     /** Undo on a left swipe. */
     suspend fun unpass(applicantId: String, jobId: String) {
         send(Request.Builder().url(url("/applicants/$applicantId/applications/$jobId/pass")).delete())
+    }
+
+    /** Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab). */
+    suspend fun autoApplySettings(applicantId: String): AutoApplySettings =
+        decode(send(get("/applicants/$applicantId/auto-apply/settings")))
+
+    /** Saves the whole object; answers what the server kept. */
+    suspend fun saveAutoApplySettings(applicantId: String, settings: AutoApplySettings): AutoApplySettings {
+        val body = buildJsonObject {
+            put("submit_for_me", settings.submitForMe)
+            put("tick_terms", settings.tickTerms)
+            put("swipe_deck", settings.swipeDeck)
+        }
+        return decode(send(Request.Builder().url(url("/applicants/$applicantId/auto-apply/settings")).put(body.toString().toRequestBody(JSON_TYPE))))
     }
 
     /** Every application, any stage: what the statistics count. */
