@@ -234,10 +234,39 @@ final class HireLoopUITests: XCTestCase {
         XCTAssertEqual(topTitle(), "Backend Engineer")
     }
 
+    func testSwipeIsTheMainScreenWithFourTabs() throws {
+        signIn()
+        // Straight to the deck, with no tab tapped.
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        let names = app.tabBars.buttons.allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(names, ["Swipe", "Auto Apply", "Documents", "Profile"])
+    }
+
+    func testAutoApplySwitchesSaveToTheServer() throws {
+        signIn()
+        _ = topTitle()
+        tapTab("Auto Apply")
+        let submit = app.switches["switch-submit-for-me"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 10))
+        XCTAssertEqual(submit.value as? String, "1", "Submit for me is on until turned off")
+        XCTAssertEqual(app.switches["switch-tick-terms"].value as? String, "1")
+        let inner = submit.switches.firstMatch
+        if inner.exists { inner.tap() } else { submit.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        var saved: [String: Bool] = [:]
+        for _ in 0..<40 {
+            saved = (try server("GET", "/__state")["auto_apply"] as? [String: Bool]) ?? [:]
+            if saved["submit_for_me"] == false { break }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        XCTAssertEqual(saved["submit_for_me"], false, "Submit for me saved off")
+        XCTAssertEqual(saved["tick_terms"], true, "Tick terms boxes kept")
+        XCTAssertEqual(saved["swipe_deck"], false, "the website's Swipe choice kept")
+    }
+
     func testStatisticsTab() throws {
         signIn()
         _ = topTitle()
-        tapTab("Statistics")
+        tapTab("Auto Apply")
         let applied = app.descendants(matching: .any).matching(identifier: "tile:Applied").firstMatch
         XCTAssertTrue(applied.waitForExistence(timeout: 10))
         waitFor(applied, label: "3")
@@ -256,7 +285,7 @@ final class HireLoopUITests: XCTestCase {
         app.launchArguments = []
         app.launch()
         XCTAssertEqual(topTitle(), "Backend Engineer")
-        tapTab("Statistics")
+        tapTab("Profile")
         let signOut = app.buttons["sign-out-button"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 10))
         signOut.tap()
@@ -270,20 +299,22 @@ final class HireLoopUITests: XCTestCase {
         XCTAssertEqual(topTitle(), "Backend Engineer")
         app.buttons["queue-button"].tap()
         XCTAssertTrue(app.staticTexts["queued-count"].waitForExistence(timeout: 10))
-        tapTab("Statistics")
+        tapTab("Auto Apply")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "tile:Applied").firstMatch.waitForExistence(timeout: 10))
-        tapTab("HireLoop")
+        tapTab("Documents")
         XCTAssertTrue(app.webViews.staticTexts["HireLoop website"].waitForExistence(timeout: 20))
+        tapTab("Profile")
+        XCTAssertTrue(app.buttons["sign-out-button"].waitForExistence(timeout: 10))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Dark mode"
         shot.lifetime = .keepAlways
         add(shot)
     }
 
-    func testHireLoopTabShowsTheWebsite() throws {
+    func testDocumentsTabShowsTheWebsite() throws {
         signIn()
         _ = topTitle()
-        tapTab("HireLoop")
+        tapTab("Documents")
         let heading = app.webViews.staticTexts["HireLoop website"]
         XCTAssertTrue(heading.waitForExistence(timeout: 20))
         let link = app.webViews.links["Jobs page"]

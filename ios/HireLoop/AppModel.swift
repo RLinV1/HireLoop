@@ -11,7 +11,8 @@ enum Screen: Equatable {
     case signedIn(Account)
 }
 
-enum Tab: Hashable { case web, swipe, stats }
+/// The four tabs, in bar order. Swipe is the main screen, the one shown at sign-in.
+enum Tab: Hashable { case swipe, autoApply, documents, profile }
 
 /// The app's state and what the screens can do. Logic lives in HireLoopCore;
 /// this only wires it to the Keychain, the settings and the website view.
@@ -28,11 +29,16 @@ final class AppModel {
     private(set) var statsLoading = false
     private(set) var statsError: String?
 
+    /// The Auto Apply tab's two switches (the website's Settings > Auto Apply); nil until read.
+    private(set) var autoApply: AutoApplySettings?
+    private(set) var autoApplySaving = false
+    private(set) var autoApplyError: String?
+
     private(set) var deck: SwipeDeck?
     private(set) var deckState = DeckState()
 
     private(set) var signingOut = false
-    /// The website the HireLoop tab shows, or nil until the API names one or the user types it.
+    /// The website the Documents and Profile tabs show, or nil until the API names one or the user types it.
     private(set) var webAddress: String?
     /// The swipe deck's Date Posted choice, as the Jobs page's.
     private(set) var postedWithin: Int?
@@ -45,7 +51,10 @@ final class AppModel {
     /// A file the website saved, for the share sheet.
     var savedFile: SavedFile?
 
-    @ObservationIgnored let web = WebHolder()
+    /// The Documents and Profile tabs' website views.
+    @ObservationIgnored let documents = WebHolder(path: "/resumes")
+    @ObservationIgnored let profile = WebHolder(path: "/profile")
+    var websites: [WebHolder] { [documents, profile] }
     @ObservationIgnored private let settings = Settings()
     @ObservationIgnored private let sessions = KeychainSessionStore()
     @ObservationIgnored private var api: HireLoopAPI?
@@ -72,7 +81,9 @@ final class AppModel {
         webAddress = settings.webAddress
         postedWithin = DatePosted.valid(settings.postedWithin)
         filters = DeckFilters.decode(settings.deckFilters)
-        web.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
+        for holder in websites {
+            holder.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
+        }
         if let address = settings.serverAddress, sessions.load() != nil, let client = try? makeClient(address) {
             api = client
             Task { await openAccount() }
@@ -194,11 +205,11 @@ final class AppModel {
         }
     }
 
-    /// Back to asking for the website's address (the HireLoop tab's Change address).
+    /// Back to asking for the website's address (a website tab's Change address).
     func forgetWebAddress() {
         settings.webAddress = nil
         webAddress = nil
-        web.reset()
+        websites.forEach { $0.reset() }
     }
 
     /// A new Date Posted choice deals a new deck.
@@ -287,6 +298,45 @@ final class AppModel {
         }
     }
 
+    /// Reads Auto Apply's settings, as the Auto Apply tab opens.
+    func refreshAutoApply() {
+        guard let client = api, case let .signedIn(account) = screen else { return }
+        Task {
+            do {
+                let read = try await client.autoApplySettings(applicantId: account.id)
+                if !autoApplySaving {
+                    autoApply = read
+                    autoApplyError = nil
+                }
+            } catch {
+                autoApplyError = error.userMessage
+            }
+        }
+    }
+
+    /// Saves one switch. The server takes the whole object, so this reads it
+    /// first: a change made on the website since the tab opened is kept. The
+    /// switch flips at once and goes back if the save fails.
+    func setAutoApply(_ change: @escaping @Sendable (inout AutoApplySettings) -> Void) {
+        guard let client = api, case let .signedIn(account) = screen, let shown = autoApply else { return }
+        var flipped = shown
+        change(&flipped)
+        autoApply = flipped
+        autoApplySaving = true
+        autoApplyError = nil
+        Task {
+            do {
+                var current = try await client.autoApplySettings(applicantId: account.id)
+                change(&current)
+                autoApply = try await client.saveAutoApplySettings(applicantId: account.id, current)
+            } catch {
+                autoApply = shown
+                autoApplyError = error.userMessage
+            }
+            autoApplySaving = false
+        }
+    }
+
     func signOut() {
         let client = api
         signingOut = true
@@ -298,12 +348,12 @@ final class AppModel {
         }
     }
 
-    /// Signed out here: the HireLoop tab's website session and saved files go too.
+    /// Signed out here: the website tabs' session and saved files go too.
     private func leave() {
         clientStore?.retire()
         clientStore = nil
         sessions.save(nil)
-        web.reset()
+        websites.forEach { $0.reset() }
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
         WebHolder.removeSavedFiles()
         api = nil
@@ -314,6 +364,8 @@ final class AppModel {
         deckState = DeckState()
         stats = nil
         statsError = nil
+        autoApply = nil
+        autoApplyError = nil
         savedFile = nil
         tab = .swipe
         screen = .signIn
