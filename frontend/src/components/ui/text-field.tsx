@@ -2,6 +2,8 @@ import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { PasswordBox } from "./password-box";
+
 /**
  * A labelled text input, optionally with a leading icon.
  *
@@ -115,12 +117,17 @@ type TextInputProps = {
  * <label>.
  */
 export function TextInput({ size = "default", icon: Icon, ...input }: TextInputProps) {
-  const box = (
-    <input
-      className={cn(FIELD_CONTROL, INPUT_SIZE[size], Icon ? INPUT_WITH_ICON : INPUT_WITHOUT_ICON)}
-      {...input}
-    />
+  const className = cn(
+    FIELD_CONTROL,
+    INPUT_SIZE[size],
+    Icon ? INPUT_WITH_ICON : INPUT_WITHOUT_ICON,
   );
+  const box =
+    input.type === "password" ? (
+      <PasswordBox className={className} {...input} />
+    ) : (
+      <input className={className} {...input} />
+    );
   if (!Icon) return box;
   return (
     <div className="relative">

@@ -227,7 +227,7 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   The browser-side call can only write `user_metadata`, which the user can
   edit, so it cannot hold the account type. After signup the user confirms
   the email link at `/auth/confirm` (or, on a stack with `AUTH_AUTOCONFIRM`,
-  signs in at once).
+  the signup action signs them in).
 - **Never export a token-returning helper from a `"use server"` file.** Every
   export there is a browser-callable endpoint. Token helpers (`session.ts`)
   and Server-Component-only reads (`job-queries.ts`) live in `server-only`

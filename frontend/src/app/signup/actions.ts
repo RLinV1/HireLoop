@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 
 import { API_UNREACHABLE, reach } from "@/lib/api-answer";
-import { apiFetch, extractErrorMessage } from "@/lib/auth";
+import { apiFetch, extractErrorMessage, homePath } from "@/lib/auth";
+import { passwordSignIn } from "@/lib/password-sign-in";
 
 // firstName/lastName/email round-trip the submitted values back
 // into the form on failure. React resets a useActionState-bound form's
@@ -31,9 +32,9 @@ export type SignupState = {
  * `supabase.auth.signUp()` because only the API can set the account type
  * where the user can't edit it.
  *
- * The action redirects to /signup/check-email after a successful signup. The
- * user signs in after clicking the confirm link, or at once on a stack that
- * sends no confirmation email.
+ * A stack that sends no confirmation email signs the user straight in. Any
+ * other redirects to /signup/check-email, and the user signs in after
+ * clicking the confirm link.
  */
 function fieldValue(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -122,7 +123,8 @@ export async function createAccount(
   const account = (await response.json().catch(() => null)) as {
     confirmation_sent?: boolean;
   } | null;
-  redirect(
-    account?.confirmation_sent === false ? "/signup/check-email?sent=0" : "/signup/check-email",
-  );
+  if (account?.confirmation_sent !== false) redirect("/signup/check-email");
+
+  const signedIn = await passwordSignIn(email, password, accountType);
+  redirect("error" in signedIn ? "/signup/check-email?sent=0" : homePath(signedIn.account));
 }
