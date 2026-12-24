@@ -57,6 +57,15 @@ let page: Page;
 
 test.beforeAll(async () => {
   await direct.signIn();
+  // The Swipe tab is an experimental feature on the desktop app: on for these
+  // tests. A stack older than the setting answers 404 and shows it anyway.
+  await direct
+    .call("PUT", `/applicants/${direct.id}/auto-apply/settings`, {
+      submit_for_me: true,
+      tick_terms: true,
+      swipe_deck: true,
+    })
+    .catch(() => null);
 });
 
 test.beforeEach(async () => {

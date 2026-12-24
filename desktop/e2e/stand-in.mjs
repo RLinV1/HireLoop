@@ -88,6 +88,8 @@ export function startStandIn() {
     tokens: new Map(),
     log: [],
     redirectConfig: false,
+    /** Settings > Auto Apply; the experimental Swipe tab on, so the swipe tests see it. */
+    autoApply: { submit_for_me: true, tick_terms: true, swipe_deck: true },
     /** The Authorization header each logo request came with ("" for none). */
     logoAuth: [],
     lastMatchesQuery: "",
@@ -185,6 +187,9 @@ export function startStandIn() {
     }
     if (!url.pathname.startsWith(prefix)) return send(404, { detail: "Not Found" });
     const rest = url.pathname.slice(prefix.length);
+    if (req.method === "GET" && rest === "/auto-apply/settings") {
+      return send(200, state.autoApply);
+    }
     if (req.method === "GET" && rest === "/auto-apply/matches") {
       const within = Number(url.searchParams.get("posted_within") ?? 14);
       const size = Number(url.searchParams.get("size") ?? 20);

@@ -8,7 +8,9 @@ statistics. The Chrome extension still does the applying.
   rest). Links that leave HireLoop, such as an employer's application form,
   open in your default browser. Files the website makes, like a resume PDF,
   are saved where you choose.
-- **Swipe**: your best matches, one card at a time, best first. Press the
+- **Swipe** (experimental, off until you turn on **Swipe** in the website's
+  Settings > Experimental Features; the phone apps have it always): your best
+  matches, one card at a time, best first. Press the
   check, the Right arrow key, or drag the card right to add the job to your
   auto-apply queue. Press the cross, the Left arrow key, or drag left to skip
   it, so it never comes back. **Undo** (or the U key) takes back the last
@@ -41,7 +43,7 @@ area until you open it.
 the HireLoop website inside it included. System follows your computer.
 
 The keyboard: Cmd+1, Cmd+2 and Cmd+3 (Ctrl on Windows) switch between
-HireLoop, Swipe and Statistics, and Cmd+R reloads the website.
+HireLoop, Swipe (when it's on) and Statistics, and Cmd+R reloads the website.
 
 ## Install it
 

@@ -18,6 +18,8 @@ export interface TrayHooks {
   open(tab?: "website" | "swipe" | "stats"): void;
   openAutoApply(): void;
   notify(): boolean;
+  /** Whether the experimental Swipe tab is on. */
+  swipe(): boolean;
   setNotify(on: boolean): void;
   /** Null where the system has no login items the app can set (Linux). */
   openAtLogin(): boolean | null;
@@ -50,6 +52,11 @@ export class StatusIcon {
   }
 
   /** Signed out: no more checks, no counts, no badge. */
+  /** Draws the menu again, as when the Swipe tab was turned on or off. */
+  redraw() {
+    this.draw();
+  }
+
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -96,7 +103,7 @@ export class StatusIcon {
     if (signedIn) {
       items.push(
         { label: summary(this.counts), enabled: false },
-        { label: "Swipe on Matches", click: () => this.hooks.open("swipe") },
+        ...(this.hooks.swipe() ? [{ label: "Swipe on Matches", click: () => this.hooks.open("swipe") }] : []),
         { label: "Statistics", click: () => this.hooks.open("stats") },
         { label: "Open Auto Apply in Browser", click: () => this.hooks.openAutoApply() },
         { type: "separator" },

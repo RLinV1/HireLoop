@@ -32,6 +32,9 @@ const bridge: HireLoopBridge = {
   onGoTo: (fn) => {
     ipcRenderer.on(Channels.goTo, (_e, tab: Tab) => fn(tab));
   },
+  onSwipe: (fn) => {
+    ipcRenderer.on(Channels.swipe, (_e, on: boolean) => fn(on === true));
+  },
   ready: () => ipcRenderer.send(Channels.ready),
 };
 

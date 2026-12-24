@@ -3,8 +3,13 @@
 HireLoop for Mac, Windows and Linux: one Electron app, built, packaged and
 tested on all three in CI. Like the Android app (`android/CLAUDE.md`), its HireLoop tab is the
 website itself in a view, and its own screens swipe on matches (right: queue
-for auto apply; left: skip) and show statistics. It never fills or submits
-an application. Its own code talks to one host, the HireLoop API its user
+for auto apply; left: skip) and show statistics. Swipe is experimental here
+(Raymond, 2026-12-23: the phone apps are the ones with swipe; the main app
+gets it behind Settings > Experimental Features): its tab, Go menu item and
+tray item show only while the website's `swipe_deck` is on, read at sign-in,
+at start, when the window comes to the front and when the HireLoop tab is
+left (`refreshSwipe` in `main.ts`). A server older than the setting shows it.
+It never fills or submits an application. Its own code talks to one host, the HireLoop API its user
 typed; the view shows one site, the HireLoop website. How to use it:
 `README.md`.
 

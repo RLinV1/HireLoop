@@ -132,6 +132,7 @@ async function start() {
     openAutoApply: () => void openAutoApply().catch(() => openApp("website")),
     notify: () => settings.get().notify,
     setNotify: (on) => settings.update({ notify: on }),
+    swipe: () => swipeOn,
     openAtLogin: () => {
       if (!loginItems()) return null;
       if (process.platform === "linux") return linuxOpenAtLogin();
@@ -272,6 +273,7 @@ function createWindow() {
   });
   win.on("focus", () => {
     if (api?.signedIn && !smoke) void statusIcon.check();
+    if (api?.signedIn) void refreshSwipe();
   });
   win.on("close", () => {
     if (win && !win.isMinimized() && !win.isFullScreen()) settings.update({ bounds: win.getBounds() });
@@ -358,7 +360,33 @@ function appState(): AppState {
     sessionKept: store.kept,
     platform: process.platform,
     version: app.getVersion(),
+    swipe: swipeOn,
   };
+}
+
+/** The experimental Swipe tab's switch as last read; shown until the server says otherwise. */
+let swipeOn = true;
+
+/**
+ * Reads the website's Settings > Experimental Features > Swipe and, when it
+ * changed, redraws the Go menu and the tray and tells the window. Read after
+ * sign-in, at start, when the window comes back to the front and when the
+ * HireLoop tab's website is left, where the applicant turns it on or off.
+ */
+async function refreshSwipe() {
+  if (!api || !store.get()) return;
+  let on: boolean | null;
+  try {
+    on = await api.swipeDeck(await applicantId());
+  } catch {
+    return; // Offline or signed out: keep what was shown.
+  }
+  const next = on ?? true;
+  if (next === swipeOn) return;
+  swipeOn = next;
+  buildMenu();
+  statusIcon.redraw();
+  win?.webContents.send(Channels.swipe, swipeOn);
 }
 
 // --- IPC ---
@@ -411,6 +439,7 @@ async function refreshWebsiteGuess() {
 function registerIpc() {
   handle(Channels.state, () => {
     if (api && !guessedWeb) void refreshWebsiteGuess();
+    if (api) void refreshSwipe();
     return appState();
   });
 
@@ -444,6 +473,8 @@ function registerIpc() {
       settings.update({ apiAddress: parsed });
       guessedWeb = guessWebAddress(config?.web_url, parsed);
       website.setAddress(webAddress());
+      swipeOn = (await next.swipeDeck(me.id).catch(() => null)) ?? true;
+      buildMenu();
       statusIcon.start();
       return appState();
     }),
@@ -511,7 +542,11 @@ function registerIpc() {
   });
 
   handle<{ show: unknown }, WebStatus>(Channels.showWebsite, (a) => {
-    if (a.show !== true) return website.hide();
+    if (a.show !== true) {
+      // Leaving the website, where Settings > Experimental Features turns Swipe on or off.
+      void refreshSwipe();
+      return website.hide();
+    }
     if (website.current.phase === "failed") website.retry();
     return website.show();
   });
@@ -565,7 +600,7 @@ function buildMenu() {
       label: "Go",
       submenu: [
         { label: "HireLoop", accelerator: "CmdOrCtrl+1", click: () => goTo("website") },
-        { label: "Swipe", accelerator: "CmdOrCtrl+2", click: () => goTo("swipe") },
+        ...(swipeOn ? [{ label: "Swipe", accelerator: "CmdOrCtrl+2", click: () => goTo("swipe") }] : []),
         { label: "Statistics", accelerator: "CmdOrCtrl+3", click: () => goTo("stats") },
         { type: "separator" },
         { label: "Reload Website", accelerator: "CmdOrCtrl+R", click: () => website.reload() },

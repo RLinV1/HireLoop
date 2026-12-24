@@ -22,6 +22,7 @@ interface StandIn {
     tokens: Map<string, string>;
     lastMatchesQuery: string;
     logoAuth: string[];
+    autoApply: { submit_for_me: boolean; tick_terms: boolean; swipe_deck: boolean };
   };
   close(): Promise<void>;
 }
@@ -115,6 +116,37 @@ test("wrong password, then sign in and swipe", async () => {
 
   await page.click("#card .posting");
   await expect.poll(() => opened(app)).toContain("https://jobs.example.com/brightwave");
+  await app.close();
+});
+
+test("Swipe is an experimental tab, shown only once the website's setting turns it on", async () => {
+  server.state.autoApply.swipe_deck = false;
+  const { app, page } = await launch();
+  await signIn(page);
+  // Off: the HireLoop tab opens, and there is no Swipe tab or menu item.
+  await expect(page.locator("#tab-website")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#tab-swipe")).toHaveCount(0);
+  const goMenu = () =>
+    app.evaluate(({ Menu }) => {
+      const go = Menu.getApplicationMenu()?.items.find((i) => i.label === "Go");
+      return go?.submenu?.items.map((i) => i.label) ?? [];
+    });
+  expect(await goMenu()).not.toContain("Swipe");
+
+  // Turned on on the website: leaving its tab shows Swipe.
+  server.state.autoApply.swipe_deck = true;
+  await page.click("#tab-stats");
+  await expect(page.locator("#tab-swipe")).toHaveCount(1);
+  await expect.poll(goMenu).toContain("Swipe");
+  await page.click("#tab-swipe");
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+
+  // And off again: Swipe goes, and the window leaves it.
+  server.state.autoApply.swipe_deck = false;
+  await page.click("#tab-stats");
+  await page.click("#tab-website");
+  await page.click("#tab-stats");
+  await expect(page.locator("#tab-swipe")).toHaveCount(0);
   await app.close();
 });
 

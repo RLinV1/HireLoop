@@ -163,6 +163,21 @@ export class HireLoopApi {
     await this.send("DELETE", `/applicants/${seg(applicantId)}/applications/${seg(jobId)}/pass`);
   }
 
+  /**
+   * Whether the applicant turned on the experimental Swipe tab (the
+   * website's Settings > Experimental Features, `swipe_deck`). Null from a
+   * server older than the setting (404), which has no way to turn it off.
+   */
+  async swipeDeck(applicantId: string): Promise<boolean | null> {
+    try {
+      const s = await this.json<{ swipe_deck?: unknown }>("GET", `/applicants/${seg(applicantId)}/auto-apply/settings`);
+      return isObject(s) && typeof s.swipe_deck === "boolean" ? s.swipe_deck : null;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null;
+      throw e;
+    }
+  }
+
   /** Every application, any stage: what the statistics count. */
   async applications(applicantId: string): Promise<Application[]> {
     const list = await this.json<Application[]>("GET", `/applicants/${seg(applicantId)}/applications`);

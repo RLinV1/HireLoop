@@ -23,6 +23,9 @@ export interface AppState {
   sessionKept: boolean;
   platform: string;
   version: string;
+  /** Whether the Swipe tab shows: an experimental feature the applicant ticks on in the website's
+   *  Settings > Experimental Features. A server older than the setting shows it, as before. */
+  swipe: boolean;
 }
 
 export interface WebStatus {
@@ -61,6 +64,8 @@ export interface HireLoopBridge {
   onSignedOut(fn: () => void): void;
   onWebStatus(fn: (s: WebStatus) => void): void;
   onGoTo(fn: (tab: Tab) => void): void;
+  /** The Swipe tab was turned on or off on the website. */
+  onSwipe(fn: (on: boolean) => void): void;
   ready(): void;
 }
 
@@ -87,4 +92,5 @@ export const Channels = {
   signedOut: "hireloop:signed-out",
   webStatus: "hireloop:web-status",
   goTo: "hireloop:go-to",
+  swipe: "hireloop:swipe",
 } as const;

@@ -83,6 +83,11 @@ bridge.onGoTo((t) => {
   tab = t;
   if (state?.signedIn) select(t);
 });
+bridge.onSwipe((on) => {
+  if (!state || state.swipe === on) return;
+  state = { ...state, swipe: on };
+  if (state.signedIn) render();
+});
 
 void (async () => {
   state = await bridge.state();
@@ -101,6 +106,8 @@ function render() {
     root.append(signInScreen());
     return;
   }
+  // Swipe is an experimental tab here: the website when it is off.
+  if (tab === "swipe" && !state.swipe) tab = "website";
   root.append(topBar(), h("main", { class: "page", id: "page" }));
   select(tab);
 }
@@ -139,7 +146,7 @@ function signInScreen(): HTMLElement {
         }
         password.value = "";
         state = r.value;
-        tab = "swipe";
+        tab = state.swipe ? "swipe" : "website";
         render();
       },
     },
@@ -187,7 +194,7 @@ function signInScreen(): HTMLElement {
 function topBar(): HTMLElement {
   const tabs: Array<[Tab, string]> = [
     ["website", "HireLoop"],
-    ["swipe", "Swipe"],
+    ...(state.swipe ? [["swipe", "Swipe"] as [Tab, string]] : []),
     ["stats", "Statistics"],
   ];
   return h(
@@ -224,7 +231,8 @@ function topBar(): HTMLElement {
 }
 
 function select(next: Tab) {
-  tab = next;
+  tab = next === "swipe" && !state.swipe ? "website" : next;
+  next = tab;
   for (const b of root.querySelectorAll<HTMLButtonElement>(".tab")) {
     b.setAttribute("aria-selected", String(b.id === `tab-${next}`));
   }
