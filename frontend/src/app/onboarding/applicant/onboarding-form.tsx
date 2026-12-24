@@ -2,13 +2,9 @@
 
 import { FileArrowUpIcon, NotePencilIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import {
-  NO_FILTERS,
-  statesNarrowCountries,
-  type FeedFilters,
-} from "@/app/(seeker)/jobs/filter-query";
+import { statesNarrowCountries, type FeedFilters } from "@/app/(seeker)/jobs/filter-query";
 import type { PickOption } from "@/components/filter-controls";
 import { ArrowLeftIcon } from "@/components/icons";
 import { Logo } from "@/components/logo";
@@ -42,6 +38,7 @@ import {
 
 import { savePreferences } from "./actions";
 import { ClaudeStep, useClaudeConnected } from "./claude-step";
+import { changeDraft, draftOf, onboardingDraft } from "./draft";
 import { LinkFields, LINKS, LocationField, NO_CONTACT, type Contact } from "./contact-fields";
 import { CAN_INSTALL, ExtensionStep, useExtensionState } from "./extension-step";
 import { nextPracticeTab, practiceDone, PracticeStep, usePracticeStatus } from "./practice-step";
@@ -322,8 +319,9 @@ export function OnboardingForm({
   /** The answer bank as saved (lib/autofill-answers-actions): what Find Jobs
    *  compares Authorization's answers with. Never shown. */
   savedAnswers?: AutofillAnswers;
-  /** The profile's location and links as saved: what Find Jobs compares
-   *  Contact's fields with. Never shown. */
+  /** The profile's location and links as saved: what Contact's fields start
+   *  with, so a reload after a resume filled them keeps them, and what Find
+   *  Jobs compares them with. */
   savedContact?: Contact;
   /** The account's name, written on the resume step's sketch. */
   name?: string | null;
@@ -361,12 +359,15 @@ export function OnboardingForm({
   /** Set once the seeker changes page. The question the page opens on is not
    *  focused: nothing has changed under the reader yet. */
   const moved = useRef(false);
-  const [answers, setAnswers] = useState<FeedFilters>(NO_FILTERS);
+  const kept = useSyncExternalStore(onboardingDraft.subscribe, onboardingDraft.read, () => null);
+  /** `unsure`: the pages the student left open with Not Sure Yet (./steps): a
+   *  required page counts as answered, and the preview says "Any role". */
+  const { answers, unsure } = useMemo(() => draftOf(kept), [kept]);
   const [profile, setProfile] = useState<AutofillAnswers>(NO_ANSWERS);
   /** What the bank holds as far as this page knows: the saved answers, then
    *  whatever its last save sent, so Find Jobs sends only what differs. */
   const bankSaved = useRef<AutofillAnswers>(savedAnswers);
-  const [contact, setContact] = useState<Contact>(NO_CONTACT);
+  const [contact, setContact] = useState<Contact>(savedContact);
   /** A resume's header filled some of Contact's fields (`fillContact`). */
   const [contactFilled, setContactFilled] = useState(false);
   /** The profile as saved, so Find Jobs sends only what changed (as bankSaved). */
@@ -408,10 +409,7 @@ export function OnboardingForm({
   const done = practiceDone(practice);
   const practiceTab = nextPracticeTab(practice);
 
-  const set = (change: Partial<FeedFilters>) => setAnswers((a) => ({ ...a, ...change }));
-  /** The pages the student left open with Not Sure Yet (./steps): a
-   *  required page counts as answered, and the preview says "Any role". */
-  const [unsure, setUnsure] = useState<ReadonlySet<Page>>(new Set());
+  const set = (change: Partial<FeedFilters>) => changeDraft(change);
   const piece = { answers, set, labelledBy: QUESTION_ID };
 
   // What each page needs before its forward button turns on.
@@ -723,6 +721,7 @@ export function OnboardingForm({
       // A picked state narrows its country, as All Filters' Apply does.
       const { error: saveError } = await savePreferences(statesNarrowCountries(answers));
       if (saveError) return fail(saveError);
+      onboardingDraft.write(null);
       // Stays "Saving…" until the Jobs page replaces this one, for every
       // student: one who made or uploaded a resume saw it, and could change
       // it, on the resume step (./made-review).
@@ -738,9 +737,7 @@ export function OnboardingForm({
    *  drops the file read; the extension track's leave for the Jobs page. */
   function skipPage() {
     if (isUnsurePage(page)) {
-      const clears = unsureClears(page);
-      if (clears) set(clears);
-      setUnsure((open) => new Set(open).add(page));
+      changeDraft(unsureClears(page) ?? {}, page);
     }
     if (page === "Authorization") setProfile((p) => ({ ...p, work_authorized_us: null }));
     if (page === "Sponsorship") setProfile((p) => ({ ...p, needs_sponsorship: null }));
