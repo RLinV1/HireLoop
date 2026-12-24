@@ -3,14 +3,14 @@
 ### Requirement: The local model stays close to the facts it is given
 HireLoop SHALL ask the stack's own Ollama model at a low temperature with no
 presence penalty, unless the endpoint sets its own temperature. It SHALL send
-neither setting to a hosted model.
+neither setting to a hosted model, unless its endpoint sets a temperature.
 
 #### Scenario: Local AI writes
 - **WHEN** a feature asks the stack's own Ollama model
 - **THEN** the request carries temperature 0.2 and a presence penalty of 0
 
 #### Scenario: A hosted model
-- **WHEN** a feature asks a hosted model
+- **WHEN** a feature asks a hosted model whose endpoint sets no temperature
 - **THEN** the request carries no temperature and no presence penalty
 
 ### Requirement: Tailoring keeps the numbers a bullet shows

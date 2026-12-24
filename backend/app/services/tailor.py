@@ -94,8 +94,8 @@ MAX_NEW_GROUPS = 2
 PROMPT = """\
 You tailor a student's resume to one job posting. You may rephrase \
 facts the student gave, using the posting's words: never add a number, \
-result, skill or tool that the bullet or the student's skills do not \
-already hold. Keep every number the bullet holds, such as 40% or 1,200 \
+result, skill or tool that the bullet, the student's skills or the skills \
+under "Place these skills" do not already hold. Keep every number the bullet holds, such as 40% or 1,200 \
 users: a rewording that loses one is thrown away. \
 Answer with JSON only: \
 {"rewords": [{"bullet": "b1", "text": ...}], "placements": [{"skill": ..., "group": ..., "after": 2}]}.
@@ -463,7 +463,7 @@ def keeps_its_bullet(text: str, original: str) -> bool:
 
 
 _SPELLED = {w: str(n) for n, w in enumerate(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], 1)}
-_RESULT = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*")
+_RESULT = re.compile(r"(?<![\w.])(?<![A-Za-z]-)\d+(?:[.,]\d+)*")
 
 
 def _results(text: str) -> list[str]:
@@ -472,7 +472,7 @@ def _results(text: str) -> list[str]:
 
 def lost_numbers(text: str, before: str) -> list[str]:
     """The numbers `before` holds and a rewording leaves out, each once. A
-    small one may be spelled out, and one inside a name ("S3") is no result."""
+    small one may be spelled out, and one inside a name ("S3", "GPT-4") is no result."""
     kept = {*_results(text), *(_SPELLED[w] for w in re.findall(r"[a-z]+", text.lower()) if w in _SPELLED)}
     return [n for n in dict.fromkeys(_results(before)) if n not in kept]
 
@@ -510,7 +510,7 @@ def propose(
     keywords: Sequence[Keyword],
     skills: Sequence[str] = (),
 ) -> tuple[list[TailorChange], int]:
-    """(changes, how many wordings the truth rule dropped), for the bullets
+    """(changes, how many wordings were dropped: ones that add a fact or lose a number), for the bullets
     `view` shows. `bank` gives each bullet's own wording; the truth rule
     reads `skills` beside it (`known`)."""
     ids = handles(view)

@@ -284,6 +284,7 @@ def test_a_number_may_change_its_form_but_not_go_missing():
 
 def test_a_number_inside_a_name_is_not_a_result():
     assert tailor.lost_numbers("Moved uploads to AWS", "Moved uploads to S3 and EC2") == []
+    assert tailor.lost_numbers("Built a chat helper", "Built a chat helper with GPT-4") == []
 
 
 def test_a_rewording_that_loses_a_result_is_dropped():
