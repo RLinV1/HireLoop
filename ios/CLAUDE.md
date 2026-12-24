@@ -14,7 +14,7 @@ HireLoop website. How to use it: `README.md`.
 - `HireLoopCore/`: a Swift package, Foundation only (no UIKit), so
   `swift test` runs it on a Mac with no simulator. The API client
   (`HireLoopAPI`, an actor), the address checks (`ServerAddress`,
-  `WebAddress`), the swipe deck (`SwipeDeck`), `DatePosted`, `Stats`,
+  `WebAddress`), the swipe deck (`SwipeDeck`), `AppContract`, `Stats`,
   `JobFormat`, `Days` (calendar days as integers), `Latest` (only the
   newest read's answer is shown) and `AutoApplyPanel` (the Auto Apply
   tab's switches, as Android's). Everything with logic
@@ -125,25 +125,19 @@ when the screens change.
     sheet. Sign out deletes them and the website's data store.
 - **The website comes from `/autofill/config`'s `web_url`**, with a loopback
   one turned into the API's host with the website's port (`WebAddress.guess`).
-- **Date Posted and the Filters sheet are the Jobs page's**
-  (`frontend/.../jobs/filter-query.ts`, `backend/app/routers/jobs.py`
-  `read_filters`, which `matches` reads too), as the Android app's
-  `DeckFilters.kt`: Location (`location`), Role (`role`), Workplace, Job
-  Type, Experience, the Salary presets (`min_pay`, `pay_per`), Start Date
-  (`start_term`) and `visa=sponsors`. Location, Role and Start Date list
-  what `GET /jobs/locations` and `GET /jobs/facets` return
-  (`AppModel.loadFilterLists`, once per sign-in, when Filters opens), and
-  every code, slug and season must match the API's own pattern and cap
-  (60, 60, 12) before it is saved or sent (`DeckFilters.isPlace`, `isRole`,
-  `isSeason`). Salary offers only the units the picked job types are paid
-  in, and a job type change drops a pay that no longer fits
-  (`withJobTypes`). Keep `DatePosted.swift` and `DeckFilters.swift` in
-  step, and the stand-in's filtering with them.
-- **The web app's wording and grouping win.** Statistics counts a saved
-  job as In progress, as the Tracker does
-  (`frontend/.../applications/tracker-stage.ts`); a card names its posting's
-  site with the web app's list (`frontend/src/lib/job-source.ts`,
-  `JobFormat.site`). Keep both in step when the website's change.
+- **Date Posted, the Filters sheet and the names on a card come from the
+  website's own list** (`docs/app-parity.md`): the server's
+  `GET /app-contract`, kept in the phone's settings, else the copy the app
+  came with (`BundledContract.swift`, written by `node shared/sync.mjs`,
+  never by hand). `AppContract` reads it and `DeckFilters` holds the picks by
+  query name, so a new choice or filter needs no app change. Only a new kind
+  of filter does: until then the app skips it. A list the server names
+  (`options_from`) also needs its values' pattern in
+  `JobFilter.serverTakes`, or the API answers 422.
+- **A rule the app works out itself is in `shared/parity-cases.json`**, which
+  `ParityTests` runs, as the Android app and the website do.
+- A `+` in a query is sent as `%2B` (`HireLoopAPI.request`). `URLComponents`
+  leaves it, and the server would read "C++" as "C" and two spaces.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
   and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
   that follows the phone's appearance. Draw cards and panels with

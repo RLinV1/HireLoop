@@ -43,7 +43,7 @@ final class JobFormatTests: XCTestCase {
     func testFacts() {
         let today = Days.from(year: 2026, month: 12, day: 22)
         XCTAssertEqual(JobFormat.facts(card(), today: today, zone: utc), [
-            "New York, NY · Hybrid", "Full time · Summer 2027", "$120k to $150k a year", "Posted 3 days ago",
+            "New York, NY · Hybrid", "Full-Time · Summer 2027", "$120k to $150k a year", "Posted 3 days ago",
         ])
     }
 
@@ -119,20 +119,6 @@ final class StatsTests: XCTestCase {
         XCTAssertNil(s.responseRate)
         XCTAssertEqual(Stats.percent(s.responseRate), "–")
         XCTAssertEqual(Stats.percent(0.333), "33%")
-    }
-}
-
-final class JobSiteTests: XCTestCase {
-    func testACardNamesThePostingsSiteAsTheWebAppDoes() {
-        XCTAssertEqual(JobFormat.site("https://boards.greenhouse.io/acme/jobs/1"), "Greenhouse")
-        XCTAssertEqual(JobFormat.site("https://acme.wd5.myworkdayjobs.com/x"), "Workday")
-        XCTAssertEqual(JobFormat.site("https://careers.acme.com/1"), "Company Site")
-        XCTAssertEqual(JobFormat.site("https://notgreenhouse.io/1"), "Company Site")
-        XCTAssertNil(JobFormat.site("javascript:alert(1)"))
-        XCTAssertNil(JobFormat.site(""))
-        var card = JobCard(id: "1", title: "T", company: "C")
-        card.applyUrl = "https://jobs.ashbyhq.com/acme/1"
-        XCTAssertEqual(JobFormat.facts(card, today: 0).last, "Ashby")
     }
 }
 

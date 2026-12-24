@@ -42,6 +42,8 @@ final class AppModel {
     private(set) var signingOut = false
     /// The website the Documents and Profile tabs show, or nil until the API names one or the user types it.
     private(set) var webAddress: String?
+    /// The Jobs page's filters, as the signed-in server lists them (docs/app-parity.md).
+    private(set) var contract = AppContract.bundled
     /// The swipe deck's Date Posted choice, as the Jobs page's.
     private(set) var postedWithin: Int?
     /// The deck's filters, as the Jobs page's (HireLoopCore/DeckFilters.swift).
@@ -85,8 +87,9 @@ final class AppModel {
             settings.installed = true
         }
         webAddress = settings.webAddress
-        postedWithin = DatePosted.valid(settings.postedWithin)
-        filters = DeckFilters.decode(settings.deckFilters)
+        contract = settings.contract
+        postedWithin = contract.validDays(settings.postedWithin)
+        filters = DeckFilters.decode(settings.deckFilters, contract)
         autoApplyPanel.onChange = { [weak self] state in self?.autoApplyState = state }
         for holder in websites {
             holder.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
@@ -181,6 +184,7 @@ final class AppModel {
             self.deck = deck
             deckState = deck.state
             screen = .signedIn(account)
+            Task { await readContract(client) }
             if webAddress == nil { await findWebAddress(client) }
             await deck.load()
             refreshStats()
@@ -219,9 +223,24 @@ final class AppModel {
         websites.forEach { $0.reset() }
     }
 
+    /// Reads the server's filters. A choice it no longer offers is dropped, which deals a new deck.
+    private func readContract(_ client: HireLoopAPI) async {
+        let text: String?
+        do {
+            text = try await client.contract()
+        } catch {
+            return
+        }
+        guard api === client else { return }
+        settings.keepContract(text)
+        contract = settings.contract
+        setPostedWithin(postedWithin)
+        setFilters(filters)
+    }
+
     /// A new Date Posted choice deals a new deck.
     func setPostedWithin(_ days: Int?) {
-        let valid = DatePosted.valid(days)
+        let valid = contract.validDays(days)
         guard valid != postedWithin else { return }
         settings.postedWithin = valid
         postedWithin = valid
@@ -250,7 +269,7 @@ final class AppModel {
     }
 
     func setFilters(_ new: DeckFilters) {
-        let clean = DeckFilters.decode(new.encode())
+        let clean = new.kept(contract)
         guard clean != filters else { return }
         settings.deckFilters = clean.encode()
         filters = clean
