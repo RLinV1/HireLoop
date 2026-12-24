@@ -61,6 +61,10 @@ def job(n: int, title: str, company: str, days_ago: float, match: int, work_styl
         "salary_period": "year",
         "match": match,
         "highlights": [{"text": "Python", "met": True}, {"text": "5 years of Go", "met": False}],
+        # The stand-in's own: where the job is and its role, for Location and Role.
+        "place": "US-NY",
+        "role": "software_engineer",
+        "start_term": None,
     }
 
 
@@ -69,7 +73,8 @@ def reset() -> None:
     STATE.clear()
     STATE["jobs"] = [
         {**job(1, "Backend Engineer", "Northwind", 1, 92), "company_domain": "northwind.example"},
-        {**job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"), "company_domain": "contoso.example"},
+        {**job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"), "company_domain": "contoso.example",
+         "place": "US-CA", "role": "mobile_engineer", "start_term": "summer-2027"},
         job(3, "Data Engineer", "Fabrikam", 5, 81, sponsors=True),
         job(4, "Platform Engineer", "Tailspin", 9, 77),
         job(5, "Site Reliability Engineer", "Litware", 12, 70),
@@ -92,6 +97,22 @@ def reset() -> None:
     STATE["logos"] = []
 
 
+# GET /jobs/locations and /jobs/facets, as the real routes answer (backend routers/jobs.py).
+LOCATIONS = [
+    {"code": "US", "label": "United States", "jobs": 5},
+    {"code": "US-NY", "label": "New York", "jobs": 4},
+    {"code": "US-CA", "label": "California", "jobs": 1},
+]
+FACETS = {
+    "role": [
+        {"value": "software_engineer", "label": "Software Engineer", "jobs": 4},
+        {"value": "mobile_engineer", "label": "Mobile Engineer", "jobs": 1},
+    ],
+    "start_term": [{"value": "summer-2027", "jobs": 1}],
+    "work_style": [],
+}
+
+
 def recent_matches(posted_within: int | None, size: int, query: dict) -> list[dict]:
     """As the real route filters (backend routers/jobs.py read_filters): within a group any choice, groups combine."""
     window = min(posted_within or 14, 14)
@@ -110,6 +131,16 @@ def recent_matches(posted_within: int | None, size: int, query: dict) -> list[di
             continue
         if query.get("visa") == ["sponsors"] and not j["sponsors_visas"]:
             continue
+        places = query.get("location", [])
+        if places and not any(j["place"] == p or j["place"].startswith(p + "-") for p in places):
+            continue
+        if query.get("role") and j["role"] not in query["role"]:
+            continue
+        if query.get("start_term") and j["start_term"] not in query["start_term"]:
+            continue
+        if query.get("min_pay"):
+            if j["salary_period"] != query.get("pay_per", [""])[0] or j["salary_max"] < int(query["min_pay"][0]):
+                continue
         out.append(j)
     return sorted(out, key=lambda j: -j["match"])[:size]
 
@@ -195,6 +226,10 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(204)
             if not self.authed():
                 return self.reply(401, {"detail": "Not signed in."})
+            if method == "GET" and url.path == "/jobs/locations":
+                return self.reply(200, LOCATIONS)
+            if method == "GET" and url.path == "/jobs/facets":
+                return self.reply(200, FACETS)
             if method == "GET" and url.path == "/auth/me":
                 return self.reply(200, {"id": APPLICANT_ID, "email": EMAIL, "full_name": "iOS Tests", "account_type": "applicant"})
             if len(parts) < 3 or parts[0] != "applicants" or parts[1] != APPLICANT_ID:
