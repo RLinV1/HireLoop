@@ -22,7 +22,7 @@ in `assets/` (see `README.md` here). The package is built with
 **Name** (from the manifest): HireLoop: Job Application Autofill
 
 **Summary** (from the manifest, 132 characters at most):
-Fills job applications from your own self-hosted HireLoop server. You review every field and press Submit yourself.
+Fills job applications from your own self-hosted HireLoop server. You review every field, and Auto Apply can submit the forms it fills completely.
 
 **Category:** Productivity → Tools (or Workflow & Planning)
 
@@ -41,11 +41,11 @@ WHAT IT DOES
 • Adds an "Autofill with HireLoop AI" button to each empty written question ("Why do you want to work here?"). One press drafts that answer from your saved experience into the box for you to read and edit. Nothing is drafted until you press, and you can hide the buttons.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
-• Tracks the job as In Progress when you fill its form, and as Applied when you submit the form yourself and the site confirms it. Your answers are saved to your own server only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers (you can turn this off).
+• Tracks the job as In Progress when you fill its form, and as Applied when the form is submitted, by you or by Submit for me, and the site confirms it. Your answers are saved to your own server only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers (you can turn this off).
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
-• It never presses Submit, Next, Create Account or Sign In.
+• It never presses Next, Create Account or Sign In. It presses Submit only for Auto Apply's Submit for me, which you can turn off in Settings.
 • It never touches CAPTCHAs, emailed codes or consent boxes.
 • It talks to one host only: the server you configured. No analytics, no tracking, no third parties.
 
@@ -67,7 +67,7 @@ tile `assets/promo-small-440x280.png`; marquee `assets/promo-marquee-1400x560.pn
 **Single purpose:**
 
 ```
-Fill job application forms with the user's own data from the user's self-hosted HireLoop server, for the user to review and submit.
+Fill job application forms with the user's own data from the user's self-hosted HireLoop server, for the user to review and submit, or for Auto Apply to submit when the user's Submit for me setting allows.
 ```
 
 **Permission justifications:**
@@ -95,7 +95,7 @@ though it only passes them between the page and the user's own server:
 - Web history: no
 - User activity: no
 - Website content: yes (the form fields and questions on the page the user
-  fills, and, after the user presses that form's Submit, whether the page
+  fills, and, after that form's Submit is pressed, whether the page
   says the application went in)
 - Health, financial and payment information: no. (Self-identification
   answers such as disability or veteran status count as PII here.)
