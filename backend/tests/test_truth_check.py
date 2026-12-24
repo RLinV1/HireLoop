@@ -289,11 +289,12 @@ def test_without_the_posting_only_the_applicants_own_clause_is_judged():
     ("I managed teams of twelve.", ["twelve"]),
     ("I led the team of ten engineers.", ["ten"]),
     ("I oversaw ten engineers.", ["ten"]),
+    ("I possess solid Docker skills.", ["Docker"]),
     ("I would like to work with the platform team of ten engineers.", []),
     ("I am excited to join a team of ten engineers.", []),
 ])
 def test_a_team_the_student_led_is_theirs_and_the_posting_s_team_is_not(answer, claims):
-    posting = "Join a team of ten engineers. Teams of twelve run the platform team."
+    posting = "Docker. Join a team of ten engineers. Teams of twelve run the platform team."
     found = unsupported(answer, "Built a parser in Python.", posting=posting, spelled=True)
     assert [c.text for c in found] == claims
 

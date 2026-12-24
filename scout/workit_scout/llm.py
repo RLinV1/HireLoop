@@ -180,7 +180,7 @@ def _effort(endpoint: Endpoint) -> dict[str, str]:
 def _sampling(endpoint: Endpoint) -> dict[str, float]:
     if endpoint.temperature is None:
         return {}
-    return {"temperature": endpoint.temperature, "presence_penalty": 0}
+    return {"temperature": endpoint.temperature, "presence_penalty": 1.5}
 
 
 def _log_failure(endpoint: Endpoint, exc: Exception) -> None:

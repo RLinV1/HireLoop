@@ -6,10 +6,11 @@ from app.auto_apply.hosts import SYSTEM_HOSTS
 JobSiteKey = Literal[
     "ashby", "bamboohr", "dayforce", "eightfold", "greenhouse", "icims", "jazzhr", "jobvite",
     "lever", "oracle", "paylocity", "pinpoint", "recruitee", "rippling", "smartrecruiters",
-    "successfactors", "tiktok", "ukg", "workable", "workday", "simplify", "jobright", "company",
+    "successfactors", "tiktok", "ukg", "workable", "workday", "company", "boards", "simplify", "jobright",
 ]
+JobSourceKey = Literal["boards", "simplify", "jobright"]
 SITE_KEYS: tuple[str, ...] = get_args(JobSiteKey)
-LIST_SITES = ("simplify", "jobright")
+SOURCE_KEYS: tuple[str, ...] = get_args(JobSourceKey)
 FOLDED = {"jibe": "icims"}
 
 HOSTS = SYSTEM_HOSTS | {

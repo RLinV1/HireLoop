@@ -2381,3 +2381,9 @@ def test_an_extra_section_that_names_a_fixed_one_is_dropped_and_its_wrapped_line
     ]})
     (summary,) = model_drafts(reading, text)
     assert summary.bullets == ["Veteran offering over 8 years of experience as a technician and supervisor, managing teams"]
+
+
+def test_a_date_between_commas_leaves_one_comma():
+    raw = "Sam Rivera\nEducation\nExample State University, BS Computer Science, Expected May 2027, GPA 3.8\n"
+    entry = read(raw)[0][0]
+    assert ",," not in entry.title and entry.end_month.year == 2027

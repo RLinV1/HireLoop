@@ -820,7 +820,7 @@ def test_sampling_is_sent_only_to_an_endpoint_that_sets_it():
     assert llm_module._sampling(Endpoint("http://a/v1", "m")) == {}
     assert llm_module._sampling(Endpoint("http://a/v1", "m", temperature=0.2)) == {
         "temperature": 0.2,
-        "presence_penalty": 0,
+        "presence_penalty": 1.5,
     }
     sent = []
     model = mocked(sent)
@@ -832,4 +832,4 @@ def test_sampling_is_sent_only_to_an_endpoint_that_sets_it():
     sent.clear()
     ask_json(model)
     reply(collect(model, "hello"))
-    assert [(b["temperature"], b["presence_penalty"]) for b in sent] == [(0.2, 0), (0.2, 0)]
+    assert [(b["temperature"], b["presence_penalty"]) for b in sent] == [(0.2, 1.5), (0.2, 1.5)]

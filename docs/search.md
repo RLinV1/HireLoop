@@ -189,26 +189,28 @@ alphabet (`min(ats)`), not the newest read.
 
 `job_postings.source` adds where it was found (`simplify`, `jobright`).
 `GET /jobs` sends both; the frontend names them (`lib/job-source.ts`,
-"Paylocity · via Simplify").
+"Simplify · Paylocity", or "Company Job Board · Greenhouse" with no source).
 
-- **`?job_site=`** (repeatable, any of) is the Job Site filter. A list's key
-  keeps the jobs found through it. Unknown keys are 422.
-- **Settings > Job Preferences > Job Sites** stores what the user turned *off*
-  (`applicant_preferences.hidden_job_sites`), so a new hiring system is on for
-  everybody. A job is left out when its site or its list is off. The server
+- **`?job_site=`** (repeatable) carries two filters: Source (`boards`,
+  `simplify`, `jobright`) and Job Site (the hiring systems and `company`). Any
+  of within one, both together across the two. Unknown keys are 422.
+- **Settings > Job Preferences > Job Sources** stores what the user turned *off*
+  (`applicant_preferences.hidden_job_sites`), so a new source is on for
+  everybody. It holds sources only (the user's call, 2026-12-24): hiring
+  systems were on offer for a day, and one saved then is ignored
+  (`known_sources`). The server
   applies it for a signed-in applicant to `GET /jobs`, `/jobs/count`,
   Best Match, Home, job alerts and auto apply's matches. Never to jobs named by
   id (the Tracker's and the queue's scores) or a job's own page.
 - **A `?job_site=` pick wins** over the setting for that view.
 - `PUT .../preferences` without `hidden_job_sites` keeps what is saved
-  (onboarding sends none). Hiding every key, or every key but `simplify` (no
-  job's site is Simplify, so that hides every job), is refused.
-- While the setting applies and hides a site, the empty Jobs page and a
+  (onboarding sends none). Hiding every source is refused.
+- While the setting applies and hides a source, the empty Jobs page and a
   company's page say so. The company directory's counts stay global.
-- **Cost:** the site is read per row only when a filter or a hidden site asks
+- **Cost:** the site is read per row only when a filter asks
   for it, one indexed `job_sources(apply_url)` probe and at most one regular
   expression or two; a feed page also reads it for its own rows. Measured on
-  real data with a hidden site: a full count about 0.15 s warm, a feed page
+  real data with a site filter: a full count about 0.15 s warm, a feed page
   1 ms, so no stored column.
 
 ## The company directory

@@ -1,3 +1,9 @@
+export const SOURCE_OPTIONS: { value: string; label: string }[] = [
+  { value: "boards", label: "Company Job Boards" },
+  { value: "simplify", label: "Simplify" },
+  { value: "jobright", label: "Jobright" },
+];
+
 export const SITE_OPTIONS: { value: string; label: string }[] = [
   { value: "ashby", label: "Ashby" },
   { value: "bamboohr", label: "BambooHR" },
@@ -19,28 +25,25 @@ export const SITE_OPTIONS: { value: string; label: string }[] = [
   { value: "ukg", label: "UKG" },
   { value: "workable", label: "Workable" },
   { value: "workday", label: "Workday" },
-  { value: "simplify", label: "Simplify" },
-  { value: "jobright", label: "Jobright" },
   { value: "company", label: "Company Site" },
 ];
 
-const LABELS = new Map(SITE_OPTIONS.map((o) => [o.value, o.label]));
+const LABELS = new Map([...SITE_OPTIONS, ...SOURCE_OPTIONS].map((o) => [o.value, o.label]));
 
-export function orderSites(sites: string[]): string[] {
-  return SITE_OPTIONS.map((o) => o.value).filter((v) => sites.includes(v));
+export function orderSources(sources: string[]): string[] {
+  return SOURCE_OPTIONS.map((o) => o.value).filter((v) => sources.includes(v));
 }
 
-export function toggleSite(hidden: string[], site: string): string[] {
-  return orderSites(hidden.includes(site) ? hidden.filter((s) => s !== site) : [...hidden, site]);
+export function toggleSource(hidden: string[], source: string): string[] {
+  return orderSources(
+    hidden.includes(source) ? hidden.filter((s) => s !== source) : [...hidden, source],
+  );
 }
 
-export function hiddenSitesError(hidden: string[]): string | null {
-  const shown = SITE_OPTIONS.filter((o) => !hidden.includes(o.value));
-  if (shown.length === 0) return "Keep at least one job site on.";
-  if (shown.length === 1 && shown[0].value === "simplify") {
-    return "Keep at least one site besides Simplify on.";
-  }
-  return null;
+export function hiddenSourcesError(hidden: string[]): string | null {
+  return SOURCE_OPTIONS.every((o) => hidden.includes(o.value))
+    ? "Keep at least one job source on."
+    : null;
 }
 
 export function siteLabel(job: {
@@ -48,8 +51,8 @@ export function siteLabel(job: {
   site?: string | null;
   source?: string | null;
 }): string | null {
-  const name = LABELS.get(job.site ?? "");
-  if (!name || !URL.canParse(job.apply_url)) return null;
-  const list = job.source && job.source !== job.site ? LABELS.get(job.source) : undefined;
-  return list ? `${name} · via ${list}` : name;
+  const site = LABELS.get(job.site ?? "");
+  if (!site || !URL.canParse(job.apply_url)) return null;
+  const source = job.source ? LABELS.get(job.source) : "Company Job Board";
+  return !source || source === site ? site : `${source} · ${site}`;
 }

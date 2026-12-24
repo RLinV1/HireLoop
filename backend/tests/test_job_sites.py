@@ -20,10 +20,17 @@ from app.main import app
 from app.queries.jobs import home
 from app.queries.jobs.filters import JobFilters, matching
 from app.queries.jobs.listings import fetch_listings
+from app.queries.preferences import known_sources
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.jobs import HomeMatches
 from app.schemas.preferences import JobPreferences
-from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, SITE_KEYS
+from app.services.job_sites import (
+    FOLDED,
+    HOST_PATTERN,
+    HOST_SITE,
+    SITE_KEYS,
+    SOURCE_KEYS,
+)
 
 
 def host_site(url):
@@ -74,13 +81,23 @@ def test_the_filter_reads_the_scrapers_system_before_the_host():
 
 def test_picking_a_list_keeps_the_jobs_found_through_it():
     assert "job_sources" not in sql(JobFilters(sites=["simplify"]))
-    assert "coalesce(job_postings.source, '') IN ('simplify')" in sql(JobFilters(sites=["simplify"]))
+    assert "coalesce(job_postings.source, 'boards') IN ('simplify')" in sql(JobFilters(sites=["simplify"]))
 
 
-def test_a_hidden_site_drops_a_job_on_it_or_found_through_it():
-    clause = sql(JobFilters(hidden_sites=["paylocity", "simplify"]))
-    assert clause.startswith("NOT (")
-    assert "coalesce(job_postings.source, '') IN ('simplify')" in clause
+def test_a_source_and_a_hiring_system_narrow_each_other():
+    clause = sql(JobFilters(sites=["ashby", "boards"]))
+    assert "job_sources" in clause
+    assert "AND coalesce(job_postings.source, 'boards') IN ('boards')" in clause
+
+
+def test_a_saved_hiring_system_no_longer_hides_anything():
+    assert known_sources(["lever", "simplify"]) == ["simplify"]
+    assert known_sources(None) == []
+
+
+def test_a_hidden_source_drops_the_jobs_found_through_it():
+    clause = sql(JobFilters(hidden_sites=["boards", "simplify"]))
+    assert "coalesce(job_postings.source, 'boards') NOT IN ('boards', 'simplify')" in clause
 
 
 def test_an_explicit_pick_wins_over_the_hidden_sites():
@@ -93,22 +110,22 @@ def test_jobs_named_by_id_are_never_hidden():
 
 def test_preferences_keep_hidden_sites_once_and_leave_them_out_when_unsent():
     assert JobPreferences().hidden_job_sites is None
-    assert JobPreferences(hidden_job_sites=["lever", "lever"]).hidden_job_sites == ["lever"]
+    assert JobPreferences(hidden_job_sites=["simplify", "simplify"]).hidden_job_sites == ["simplify"]
 
 
 @pytest.mark.parametrize(("bad", "said"), [
     (["monster"], "Input should be"),
-    (list(SITE_KEYS), "Keep at least one job site on."),
-    ([k for k in SITE_KEYS if k != "simplify"], "Keep at least one site besides Simplify on."),
-    (["lever"] * (len(SITE_KEYS) + 1), "at most"),
+    (["lever"], "Input should be"),
+    (list(SOURCE_KEYS), "Keep at least one job source on."),
+    (["simplify"] * (len(SOURCE_KEYS) + 1), "at most"),
 ])
 def test_preferences_refuse_hidden_sites_that_are_unknown_too_many_or_leave_no_job(bad, said):
     with pytest.raises(ValidationError, match=said):
         JobPreferences(hidden_job_sites=bad)
 
 
-def test_one_real_site_left_on_is_enough():
-    hidden = [k for k in SITE_KEYS if k not in ("simplify", "jobright")]
+def test_one_source_left_on_is_enough():
+    hidden = ["boards", "simplify"]
     assert JobPreferences(hidden_job_sites=hidden).hidden_job_sites == hidden
 
 
@@ -240,5 +257,6 @@ async def test_postgres_names_and_filters_each_jobs_site(database):
             ["successfactors", "paylocity", "company", "icims"],
             strict=True,
         ))
-        assert set(await sites(sites=["simplify", "icims"])) == {jobs[1][0], jobs[3][0]}
-        assert set(await sites(hidden_sites=["simplify", "company"])) == {jobs[0][0], jobs[3][0]}
+        assert set(await sites(sites=["boards", "icims"])) == {jobs[3][0]}
+        assert set(await sites(sites=["simplify"])) == {jobs[1][0]}
+        assert set(await sites(hidden_sites=["boards"])) == {jobs[1][0]}

@@ -10,7 +10,7 @@ import { ExternalLinkIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useToast } from "@/components/ui/toast";
-import { hiddenSitesError, orderSites, SITE_OPTIONS, toggleSite } from "@/lib/job-source";
+import { hiddenSourcesError, orderSources, SOURCE_OPTIONS, toggleSource } from "@/lib/job-source";
 
 import { useUnsavedChanges } from "../unsaved-changes";
 
@@ -39,13 +39,13 @@ export function PreferencesForm({
   const toast = useToast();
   const [saved, setSaved] = useState(initial);
   const [answers, setAnswers] = useState(initial);
-  const [savedHidden, setSavedHidden] = useState(() => orderSites(initialHidden));
+  const [savedHidden, setSavedHidden] = useState(() => orderSources(initialHidden));
   const [hidden, setHidden] = useState(savedHidden);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const changed = JSON.stringify([answers, hidden]) !== JSON.stringify([saved, savedHidden]);
-  const siteError = hiddenSitesError(hidden);
+  const siteError = hiddenSourcesError(hidden);
   const complete =
     // A role the student typed counts as a role (2026-11-16).
     answers.roles.length + answers.customRoles.length > 0 &&
@@ -85,20 +85,20 @@ export function PreferencesForm({
         seasons={seasons}
       />
 
-      <Field dense Icon={ExternalLinkIcon} label="Job Sites" tag={false}>
-        <div role="group" aria-label="Job Sites" className="flex flex-wrap gap-2">
-          {SITE_OPTIONS.map((o) => (
+      <Field dense Icon={ExternalLinkIcon} label="Job Sources" tag={false}>
+        <div role="group" aria-label="Job Sources" className="flex flex-wrap gap-2">
+          {SOURCE_OPTIONS.map((o) => (
             <Chip
               key={o.value}
               pressed={!hidden.includes(o.value)}
-              onClick={() => setHidden((now) => toggleSite(now, o.value))}
+              onClick={() => setHidden((now) => toggleSource(now, o.value))}
             >
               {o.label}
             </Chip>
           ))}
         </div>
         <p className="text-note text-ink-meta mt-2">
-          A job found through Simplify or Jobright is hidden when that list or its site is off.
+          Where HireLoop finds jobs. Turn one off to hide its jobs.
         </p>
       </Field>
 

@@ -213,7 +213,7 @@ def _normal(number: str) -> str:
 
 
 _VERB = (r"(?:\w+ed|\w+ing(?!\s+to\b)|built|led|ran|wrote|made|grew|taught|won|cut|gave|took|brought|set|spent|sold"
-         r"|oversaw|got|did|run|hold|maintain|commit\w*|available|work|serve|manage|know|bring|have|use|develop|design|write|proficient|familiar|fluent|skilled)")
+         r"|oversaw|got|did|run|hold|possess|maintain|commit\w*|available|work|serve|manage|know|bring|have|use|develop|design|write|proficient|familiar|fluent|skilled)")
 _NOT_DOING = (r"(?!(?:excited|interested|impressed|inspired|drawn|thrilled|pleased|attracted|intrigued|motivated"
               r"|passionate|noticed|read|admired|followed|need|applying|writing|looking|hoping|seeking)\b)"
               r"(?!applied\s+(?:to|for)\b)(?!learned\s+(?:about|that)\b)")

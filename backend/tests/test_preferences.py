@@ -201,7 +201,7 @@ def test_get_maps_the_saved_row_back_to_query_names(client):
         max_pay=None,
         pay_per="hour",
         visa=None,
-        hidden_job_sites=["paylocity"],
+        hidden_job_sites=["simplify"],
     )
     session.found = (row, ["software_engineer"], ["US-CA"])
     res = http.get(URL)
@@ -213,7 +213,7 @@ def test_get_maps_the_saved_row_back_to_query_names(client):
     assert body["custom_role"] == ["UX Researcher"]
     assert body["pay_per"] == "hour"
     assert body["min_pay"] == 45  # a number, not "45.00"
-    assert body["hidden_job_sites"] == ["paylocity"]
+    assert body["hidden_job_sites"] == ["simplify"]
 
 
 # Against real Postgres ---------------------------------------------------------
@@ -282,7 +282,7 @@ async def test_hidden_sites_are_kept_by_a_save_that_does_not_send_them(database)
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            await client.put(URL, json={"hidden_job_sites": ["paylocity"]})
+            await client.put(URL, json={"hidden_job_sites": ["simplify"]})
             await client.put(URL, json={"job_type": ["internship"]})
             kept = await client.get(URL)
             await client.put(URL, json={"hidden_job_sites": []})
@@ -290,5 +290,5 @@ async def test_hidden_sites_are_kept_by_a_save_that_does_not_send_them(database)
     finally:
         app.dependency_overrides.pop(get_current_account, None)
 
-    assert kept.json()["hidden_job_sites"] == ["paylocity"]
+    assert kept.json()["hidden_job_sites"] == ["simplify"]
     assert cleared.json()["hidden_job_sites"] == []
