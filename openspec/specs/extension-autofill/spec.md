@@ -177,8 +177,8 @@ from the profile.
 
 ### Requirement: The user's own submit is tracked as Applied
 After the user fills a page with the extension, the extension SHALL watch
-for the user's own press of a submit control on it, and SHALL never press
-one itself. When the page then shows that the application went in, the
+for the user's own press of a submit control on it, and SHALL press one
+itself only as Submit for me allows. When the page then shows that the application went in, the
 extension SHALL add the job to the user's applications tracker at the
 Applied stage, with its company, title, posting link and the date, once
 per submit, unless the user turned off "Track my applications and save my
@@ -1468,6 +1468,54 @@ The server SHALL keep the labels of the consent boxes the extension reports it t
 - **WHEN** a report names more than 20 boxes or a label longer than 300 characters
 - **THEN** the server refuses it with 422
 
+### Requirement: Tick terms boxes ticks only terms, privacy and data-processing boxes
+
+With the applicant's Tick terms boxes setting on (the default), a fill SHALL tick a checkbox whose words only accept the site's terms, its privacy policy or the processing of the applicant's data, SHALL show it in the review as ticked for them, and SHALL report its words to the server. It SHALL NOT tick a box that states a fact about the applicant or a marketing or SMS opt-in.
+
+#### Scenario: A privacy box and a certify box
+
+- **WHEN** a form has "I agree to the privacy policy" and "I certify that my answers are true"
+- **THEN** the privacy box is ticked and listed for the application, and the certify box is left for the applicant
+
+#### Scenario: The setting is off
+
+- **WHEN** the applicant turned Tick terms boxes off
+- **THEN** no consent box is ticked
+
+#### Scenario: A job site's account form
+
+- **WHEN** the page holds a Create Account or Sign In form with a terms box
+- **THEN** no box on that page is ticked, since agreeing there opens an account
+
+### Requirement: Submit for me presses a queued job's one final Submit
+
+With the applicant's Submit for me setting on (the default), Auto Apply SHALL press the Submit of a Ready queue tab once, only when the tab has one frame with a form holding exactly one visible final Submit and no bot check, password box or further steps, checked again just before the press. A press the page does not confirm within 20 seconds SHALL show Needs you.
+
+#### Scenario: A plain one-page form
+
+- **WHEN** a queued job's one-page form is filled with nothing left and has one "Submit application" button
+- **THEN** the extension presses it, and the page's thank-you finishes the job as submitted
+
+#### Scenario: A CAPTCHA on the form
+
+- **WHEN** a Ready form has a reCAPTCHA, hCaptcha or Turnstile widget
+- **THEN** its Submit is left for the applicant
+
+#### Scenario: The page shows an error
+
+- **WHEN** the pressed form stays on the page without saying the application went in
+- **THEN** the tab and the application show Needs you
+
+#### Scenario: A posting page's Apply button
+
+- **WHEN** a page's only button that says Apply sits outside any form, as a posting page's button that opens the form does
+- **THEN** it is not the final Submit, and it is never pressed for the applicant
+
+#### Scenario: Submit for me is off
+
+- **WHEN** the applicant turned Submit for me off
+- **THEN** every Ready tab waits for the applicant's own Submit
+
 ### Requirement: A queue tab follows a posting's Apply link
 
 When a queue tab first lands on a page with no application form, and every Apply control of the job is a plain Apply link to one https address, the extension SHALL open that address in the same tab, once for the job. Controls in the site's nav, header and footer are not the job's; those in a header or footer inside `main`, `article` or `section` are. It SHALL never press a button or click a link, never add to the address, and never navigate a tab that is not the queue's.
@@ -1709,8 +1757,8 @@ The extension SHALL match a label without its "(required)".
 ### Requirement: A submitted queue tab closes by itself
 Four seconds after the server records a queue tab's submit, the extension SHALL
 close that tab. It SHALL leave the tab open when the server did not record the
-submit, when the tab went to another site meanwhile, or when it is the only tab
-in its window.
+submit or when the tab went to another site meanwhile. It SHALL close even as
+the only tab in its window.
 
 #### Scenario: Submitted
 - **WHEN** the applicant submits a queue tab's form and the server records it
@@ -1719,6 +1767,10 @@ in its window.
 #### Scenario: The server did not record it
 - **WHEN** the server can't be told about the submit
 - **THEN** the tab stays open and its badge says so
+
+#### Scenario: Alone in its window
+- **WHEN** the submitted tab is the only one in its window
+- **THEN** the tab closes, and its window with it
 
 ### Requirement: The Auto Apply count follows the queue
 The web app's sidebar SHALL read the number of queued jobs again when the page

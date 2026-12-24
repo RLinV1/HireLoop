@@ -23,8 +23,15 @@ You stay in charge of every application.
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude. Hide the buttons with **Show Autofill with
   HireLoop AI on job questions** in Settings.
-- It **never presses Submit**, Next, Create Account or Sign In. It never
-  touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
+- It **never presses** Next, Create Account or Sign In, and presses Submit
+  only for Auto Apply's **Submit for me** (below). It never touches
+  CAPTCHAs or emailed codes. With **Tick terms boxes** on (Settings > Auto
+  Apply on the web app, on by default) it ticks a box that only accepts the
+  site's terms, its privacy policy or the processing of your data, and
+  shows it in the review to untick. It never ticks a box that states a fact
+  about you (that your answers are true, that you can work here, your age,
+  a background check, an EEO answer, a signature) or a marketing, SMS or
+  "future roles" box. It never puts your
   details into someone else's fields (references, emergency contacts,
   referrers). A block about a reference or an emergency contact is found by
   its heading (References, Emergency Contact) or by a Relationship box, and is
@@ -278,7 +285,13 @@ marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
-  press Submit yourself. A page where nothing was filled, where only its
+  press Submit yourself, or, with **Submit for me** on (Settings > Auto
+  Apply on the web app, on by default), the extension presses the form's
+  Submit for you (badge `↑`) when the tab's one form has exactly one final
+  Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
+  further steps (Workday's are left to you). If the page doesn't say the
+  application went in within 20 seconds, or the form comes back, the tab
+  shows Needs you, and it is never pressed a second time. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
@@ -346,15 +359,15 @@ Filling a tab yourself (**Fill**) never moves it to another page.
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
 extension doesn't add its own for a queue job). The tab closes by itself four
-seconds later, unless your server didn't record the submit, you went to another
-site in it, or it is the window's last tab. A queue tab is never set to
-In Progress, but its answers are saved as you type and at your own submit, as above, unless
+seconds later, and its window with it when it is the only tab there, unless
+your server didn't record the submit or you went to another site in it. A
+queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above, unless
 auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
-Continue, and the tab's mark follows. The extension never presses Submit,
-Next or Create Account for you.
+Continue, and the tab's mark follows. The extension never presses Next or
+Create Account for you, and Submit only as Submit for me says above.
 
 A tab's mark counts every frame with a form, so a careers page that embeds
 the hiring system's form shows **Needs you** while that form has gaps, even
@@ -513,9 +526,12 @@ Routes (`backend/app/routers/site_accounts.py`):
   worker, which keeps sign-in, server and token requests side-panel-only
   (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
-- **A real person always presses Submit.** The helper never clicks Submit,
-  Apply, Next, Continue, Save, Create Account, Sign In or any button that
-  would send the form. Every click it makes (opening a dropdown, picking an
+- **A real person presses Submit, unless Submit for me does it.** Outside
+  that one checked press (`pressSubmit` in `src/content/submit.js`, asked
+  for by the queue only for a Ready tab, and only when the page has one
+  final Submit and no CAPTCHA, password box or Workday steps), the helper
+  never clicks Submit, Apply, Next, Continue, Save, Create Account, Sign In
+  or any button that would send the form. Every other click it makes (opening a dropdown, picking an
   option, ticking a box) goes through `safeClick` in `src/content/fill.js`,
   which refuses such a button (a submit-type button or input, or a button
   whose words say it sends or moves on) and cancels any form submission that

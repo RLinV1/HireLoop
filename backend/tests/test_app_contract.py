@@ -3,9 +3,14 @@ import httpx
 import pytest
 
 from app.main import app
-from app.queries.jobs.filters import POSTED_WITHIN_DAYS
+from app.queries.jobs.filters import (
+    EVERY_JOB_TYPE,
+    EVERY_LEVEL,
+    EVERY_SITE,
+    EVERY_WORKPLACE,
+    POSTED_WITHIN_DAYS,
+)
 from app.routers.app_contract import contract
-from app.services.job_sites import SITE_KEYS
 
 
 def _filter(name: str) -> dict:
@@ -34,7 +39,10 @@ def test_every_filter_is_one_the_jobs_api_reads():
 
 
 def test_choices_are_the_apis_own():
-    assert sorted(_values("job_source") + _values("job_site")) == sorted(SITE_KEYS)
+    assert set(_values("job_site")) == EVERY_SITE
+    assert set(_values("work_style")) == EVERY_WORKPLACE
+    assert set(_values("job_type")) == EVERY_JOB_TYPE
+    assert set(_values("experience")) == EVERY_LEVEL
     assert [int(v) for v in _values("date_posted")] == list(POSTED_WITHIN_DAYS)
 
 

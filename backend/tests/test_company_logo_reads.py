@@ -4,14 +4,24 @@ answered with no icon is a miss (asked again in a week), and every request
 goes to the address that was checked. httpx's MockTransport and a stand-in
 DNS: no network, no database."""
 
+import io
 import socket
+import struct
 
 import httpx
 import pytest
+from PIL import Image
 
 from app.services import company_logos
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+
+def _png(side: int) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (side, side), "navy").save(out, "PNG")
+    return out.getvalue()
+
+
+PNG = _png(180)
 PUBLIC = "93.184.216.34"
 DNS = {"acme.example": [PUBLIC], "www.acme.example": [PUBLIC]}
 
@@ -203,3 +213,113 @@ def test_a_site_that_refuses_its_icon_too_stays_a_miss(monkeypatch):
     seen = _serve(monkeypatch, lambda request: httpx.Response(403))
     assert company_logos.fetch_icon("acme.example") is None
     assert len(seen) <= 6
+
+
+def _ico(*sides: int) -> bytes:
+    frames = [_png(side) for side in sides]
+    at, entries = 6 + 16 * len(frames), b""
+    for side, data in zip(sides, frames, strict=True):
+        entries += struct.pack("<BBBBHHII", side % 256, side % 256, 0, 0, 1, 32, len(data), at)
+        at += len(data)
+    return b"\x00\x00\x01\x00" + struct.pack("<H", len(frames)) + entries + b"".join(frames)
+
+
+def test_an_ico_is_served_at_its_largest_size():
+    assert company_logos.drawable(_ico(16, 256, 48), "image/x-icon") == (_png(256), "image/png", 256)
+
+
+def test_a_bitmap_ico_keeps_only_its_largest_size():
+    out = io.BytesIO()
+    Image.new("RGBA", (64, 64), "navy").save(out, "ICO", sizes=[(16, 16), (64, 64)], bitmap_format="bmp")
+    content, kind, side = company_logos.drawable(out.getvalue(), "image/x-icon")
+    assert (kind, side) == ("image/x-icon", 64)
+    assert struct.unpack_from("<H", content, 4) == (1,)
+    with Image.open(io.BytesIO(content)) as image:
+        assert image.size == (64, 64)
+        assert image.convert("RGB").getpixel((30, 30)) == (0, 0, 128)
+
+
+@pytest.mark.parametrize("broken", [b"\x00\x00\x01\x00", b"\x00\x00\x01\x00\x02\x00", _ico(64)[:-5]])
+def test_a_broken_ico_is_no_icon(broken):
+    assert company_logos.drawable(broken, "image/x-icon") is None
+
+
+def _shaded(side: int, drawn_at: int) -> bytes:
+    image = Image.new("RGB", (drawn_at, drawn_at))
+    image.putdata([(i % 256, i // 256, 90) for i in range(drawn_at * drawn_at)])
+    out = io.BytesIO()
+    image.resize((side, side), Image.Resampling.NEAREST).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_a_tiny_icon_blown_up_counts_as_tiny():
+    assert company_logos.drawable(_shaded(256, 16), "image/png") is None
+    assert company_logos.drawable(_shaded(128, 32), "image/png") is None
+    assert company_logos.drawable(_shaded(256, 256), "image/png")[2] == 256
+    assert company_logos.drawable(_png(256), "image/png")[2] == 256
+
+
+def test_a_blown_up_icon_gives_way_to_a_real_one(monkeypatch):
+    icons = {"/big.png": _shaded(256, 16), "/favicon.ico": _ico(96)}
+
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(200, text='<link rel="icon" href="/big.png">')
+        icon = icons.get(request.url.path)
+        return httpx.Response(200, content=icon) if icon else httpx.Response(404)
+
+    _serve(monkeypatch, handler)
+    assert company_logos.fetch_icon("acme.example") == (_png(96), "image/png")
+
+
+def _two_frames(big: bytes, good: bytes) -> bytes:
+    head = struct.pack("<HHH", 0, 1, 2)
+    first = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(big), 38)
+    second = struct.pack("<BBBBHHII", 64, 64, 0, 0, 1, 32, len(good), 38 + len(big))
+    return head + first + second + big + good
+
+
+@pytest.mark.parametrize("junk", [b"\x07" * 90, b"\x89PNG\r\n\x1a\n" + b"\x00" * 24])
+def test_a_broken_frame_gives_way_to_the_next_largest(junk):
+    icon = company_logos.drawable(_two_frames(junk, _png(64)), "image/x-icon")
+    assert icon == (_png(64), "image/png", 64)
+
+
+def test_an_ico_is_never_opened_by_pillow(monkeypatch):
+    out = io.BytesIO()
+    Image.new("RGBA", (64, 64), "navy").save(out, "ICO", sizes=[(64, 64)], bitmap_format="bmp")
+    monkeypatch.setattr(company_logos.Image, "open", lambda *a, **k: pytest.fail("decoded"))
+    assert company_logos.drawable(out.getvalue(), "image/x-icon")[2] == 64
+
+
+def test_a_corrupt_icon_never_beats_a_real_one(monkeypatch):
+    corrupt = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+    icons = {"/bad.png": corrupt, "/favicon.ico": _ico(96)}
+
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(200, text='<link rel="apple-touch-icon" href="/bad.png">')
+        icon = icons.get(request.url.path)
+        return httpx.Response(200, content=icon) if icon else httpx.Response(404)
+
+    _serve(monkeypatch, handler)
+    assert company_logos.fetch_icon("acme.example") == (_png(96), "image/png")
+
+
+def test_a_tiny_icon_is_not_drawn():
+    assert company_logos.drawable(_png(32), "image/png") is None
+    assert company_logos.drawable(_png(48), "image/png") == (_png(48), "image/png", 48)
+
+
+def test_the_largest_real_icon_wins_over_the_first(monkeypatch):
+    page = '<link rel="apple-touch-icon" href="/small.png"><link rel="icon" href="/big.png">'
+    icons = {"/small.png": _png(48), "/big.png": _png(96), "/favicon.ico": _ico(16, 64)}
+
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(200, text=page)
+        icon = icons.get(request.url.path)
+        return httpx.Response(200, content=icon) if icon else httpx.Response(404)
+
+    _serve(monkeypatch, handler)
+    assert company_logos.fetch_icon("acme.example") == (_png(96), "image/png")

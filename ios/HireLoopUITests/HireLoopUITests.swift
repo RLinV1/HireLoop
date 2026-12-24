@@ -244,6 +244,9 @@ final class HireLoopUITests: XCTestCase {
         waitFor(app.descendants(matching: .any).matching(identifier: "tile:Heard back").firstMatch, label: "67%")
         waitFor(app.descendants(matching: .any).matching(identifier: "tile:Interview rate").firstMatch, label: "33%")
         waitFor(app.descendants(matching: .any).matching(identifier: "stage:Interviewing").firstMatch, label: "1")
+        // A saved job counts as In progress, as in the web app's Tracker; there is no Saved row.
+        waitFor(app.descendants(matching: .any).matching(identifier: "stage:In progress").firstMatch, label: "2")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "stage:Saved").firstMatch.exists)
     }
 
     func testSessionSurvivesARelaunchAndSignOutEndsIt() throws {

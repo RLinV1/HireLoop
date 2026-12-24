@@ -1,5 +1,5 @@
 import { contractFilter, filterOptions } from "../../../lib/contract-options.ts";
-import { SITE_OPTIONS, SOURCE_OPTIONS } from "../../../lib/job-source.ts";
+import { SITE_OPTIONS } from "../../../lib/job-source.ts";
 import type { JobType, WorkStyle } from "./data";
 
 /**
@@ -302,7 +302,7 @@ export function readFilters(params: Params): FeedFilters {
     customRoles: tidyCustomRoles(all(params.custom_role)),
     levels: pick(params.experience, EXPERIENCE_OPTIONS),
     jobTypes: withLegacyStudent(params, pick(params.job_type, JOB_TYPE_OPTIONS)),
-    sites: pick(params.job_site, [...SOURCE_OPTIONS, ...SITE_OPTIONS]),
+    sites: pick(params.job_site, SITE_OPTIONS),
     postedWithin: DATE_POSTED_OPTIONS.some((o) => o.value === posted) ? posted : null,
     minPay,
     maxPay,

@@ -117,6 +117,11 @@ when the screens change.
   in, and a job type change drops a pay that no longer fits
   (`withJobTypes`). Keep `DatePosted.swift` and `DeckFilters.swift` in
   step, and the stand-in's filtering with them.
+- **The web app's wording and grouping win.** Statistics counts a saved
+  job as In progress, as the Tracker does
+  (`frontend/.../applications/tracker-stage.ts`); a card names its posting's
+  site with the web app's list (`frontend/src/lib/job-source.ts`,
+  `JobFormat.site`). Keep both in step when the website's change.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
   and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
   that follows the phone's appearance. Draw cards and panels with

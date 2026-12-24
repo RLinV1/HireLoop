@@ -61,7 +61,7 @@ The Application Answers card SHALL NOT show a School Year section, and Screener 
 
 ### Requirement: A resume upload shows a popup until it is read
 While an uploaded resume is read, the web app SHALL show a popup with the
-file's name and a loading bar. The rest of the page SHALL not take clicks, and
+file's name, a loading bar and an estimated percentage that never reads 100. The rest of the page SHALL not take clicks, and
 the popup SHALL close by itself when the reading ends or fails.
 
 #### Scenario: Uploading a resume

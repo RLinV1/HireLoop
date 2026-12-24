@@ -2,13 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import {
-  hiddenSourcesError,
-  SITE_OPTIONS,
-  siteLabel,
-  SOURCE_OPTIONS,
-  toggleSource,
-} from "./job-source.ts";
+import { hiddenSourcesError, SITE_OPTIONS, siteLabel, toggleSource } from "./job-source.ts";
 
 const link = "https://recruiting.paylocity.com/1";
 
@@ -38,7 +32,7 @@ test("offers exactly the sites the API knows", () => {
   );
   const literal = python.match(/JobSiteKey = Literal\[([^\]]*)\]/)?.[1] ?? "";
   const keys = [...literal.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...SITE_OPTIONS, ...SOURCE_OPTIONS].map((o) => o.value).sort(), keys.sort());
+  assert.deepEqual([...SITE_OPTIONS.map((o) => o.value), "boards"].sort(), keys.sort());
 });
 
 test("turning a source off and on again leaves the list as it was, in the options' order", () => {
