@@ -66,6 +66,7 @@ export type JobPosting = {
 
   /** Company side only. */
   applicantCount?: number;
+  site?: string | null;
   unreviewedCount?: number;
 
   /** Seeker side only. */

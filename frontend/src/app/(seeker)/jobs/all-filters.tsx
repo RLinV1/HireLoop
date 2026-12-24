@@ -9,6 +9,7 @@ import {
   CalendarIcon,
   ClockIcon,
   CoinIcon,
+  ExternalLinkIcon,
   LevelIcon,
   levelIcon,
   PinIcon,
@@ -23,6 +24,7 @@ import {
   FilterSection,
 } from "@/components/all-filters-dialog";
 import { OptionChip as Chip, SalaryPicker, SearchPicker } from "@/components/filter-controls";
+import { SITE_OPTIONS } from "@/lib/job-source";
 
 import { countJobs } from "./actions";
 import {
@@ -229,6 +231,18 @@ function PanelBody({
           ))}
         </FilterSection>
       </div>
+
+      <FilterSection Icon={ExternalLinkIcon} label="Job Site">
+        {SITE_OPTIONS.map((o) => (
+          <Chip
+            key={o.value}
+            pressed={draft.sites.includes(o.value)}
+            onClick={() => set({ sites: toggle(draft.sites, o.value, SITE_OPTIONS) })}
+          >
+            {o.label}
+          </Chip>
+        ))}
+      </FilterSection>
 
       <FilterSection Icon={CoinIcon} label="Salary">
         <SalaryPicker

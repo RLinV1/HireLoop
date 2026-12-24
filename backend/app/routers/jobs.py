@@ -108,6 +108,7 @@ from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
 from app.queries.jobs.recommendations import score_jobs
 from app.queries.jobs.search import read_search, terms_in
+from app.queries.preferences import fetch_hidden_sites
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import (
     MAX_CUSTOM_ROLES,
@@ -130,6 +131,7 @@ from app.schemas.jobs import (
 from app.schemas.requirements import JobRequirement
 from app.services import postings, requirements
 from app.services.bank import load_bank
+from app.services.job_sites import SITE_KEYS, JobSiteKey
 from app.services.role_resolver import raw_words
 from app.services.search_facts import without_words
 
@@ -150,6 +152,7 @@ async def read_filters(
     custom_role: list[CustomRole] = Query([], max_length=MAX_CUSTOM_ROLES),
     experience: list[Literal["student", "new_grad", "experienced"]] = Query([], max_length=3),
     job_type: list[JobTypeKey] = Query([], max_length=4),
+    job_site: list[JobSiteKey] = Query([], max_length=len(SITE_KEYS)),
     # Days back from now: 1, 3, 7 or 14 from the board, any whole number up to
     # the Jobs page's window here (filters.py RECENT_DAYS).
     posted_within: int | None = Query(None, ge=1, le=RECENT_DAYS),
@@ -183,8 +186,13 @@ async def read_filters(
     if company is not None:
         hit = (await listed_directory(db)).get(company)
         companies = hit.spellings if hit else ()
+    hidden_sites = (
+        await fetch_hidden_sites(db, applicant_id) if applicant_id and not job_site else ()
+    )
     return JobFilters(
         companies=companies,
+        sites=job_site,
+        hidden_sites=hidden_sites,
         places=location,
         work_styles=work_style,
         roles=role,
@@ -405,14 +413,19 @@ async def recommended_home(
     up. Served from the kept result while nothing it was made from has
     changed. 404 while the bank is empty."""
     assert_applicant_owns(account, applicant_id)
-    key = (account.id, await kept.made_from(db, account.id), posted_within, min_match, limit)
+    hidden_sites = await fetch_hidden_sites(db, account.id)
+    key = (
+        account.id, await kept.made_from(db, account.id), posted_within, min_match, limit,
+        tuple(hidden_sites),
+    )
     if (hit := home.KEPT.get(key)) is not None:
         return hit
     bank = await load_bank(db, account.id)
     if not bank.entries and not bank.skills:
         raise HTTPException(404, "Your experience bank is empty")
     matches = await home.home_matches(
-        db, account, bank, posted_within=posted_within, min_match=min_match, limit=limit
+        db, account, bank, posted_within=posted_within, min_match=min_match, limit=limit,
+        hidden_sites=hidden_sites,
     )
     home.KEPT.put(key, matches)
     return matches

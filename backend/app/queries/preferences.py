@@ -46,6 +46,14 @@ async def unknown_codes(session: AsyncSession, roles: list[str], places: list[st
     ]
 
 
+async def fetch_hidden_sites(session: AsyncSession, applicant_id: uuid.UUID) -> list[str]:
+    hidden = await session.scalar(
+        select(Applicant_Preferences.hidden_job_sites)
+        .where(Applicant_Preferences.applicant_id == applicant_id)
+    )
+    return hidden or []
+
+
 async def fetch_preferences(session: AsyncSession, applicant_id: uuid.UUID) -> JobPreferences | None:
     """The saved preferences, or None when the applicant has saved none."""
     found = (await session.execute(
@@ -71,6 +79,7 @@ async def fetch_preferences(session: AsyncSession, applicant_id: uuid.UUID) -> J
         pay_per=row.pay_per,
         start_term=row.start_terms,
         visa=row.visa,
+        hidden_job_sites=row.hidden_job_sites,
     )
 
 
@@ -93,6 +102,8 @@ async def save_preferences(
         "pay_per": body.pay_per,
         "visa": body.visa,
     }
+    if body.hidden_job_sites is not None:
+        values["hidden_job_sites"] = body.hidden_job_sites
     await session.execute(
         pg_insert(Applicant_Preferences)
         .values(applicant_id=applicant_id, **values)

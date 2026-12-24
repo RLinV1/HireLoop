@@ -24,6 +24,7 @@ from app.schemas.jobs import (
     RoleSlug,
     SeasonKey,
 )
+from app.services.job_sites import SITE_KEYS, JobSiteKey
 
 # Above any posting's pay, as GET /jobs caps ?min_pay=.
 _MAX_PAY = 10_000_000
@@ -54,6 +55,7 @@ class JobPreferences(BaseModel):
     pay_per: Literal["hour", "year"] = "year"
     start_term: list[SeasonKey] = Field(default_factory=list, max_length=12)
     visa: Literal["sponsors"] | None = None
+    hidden_job_sites: list[JobSiteKey] | None = Field(None, max_length=len(SITE_KEYS))
 
     @model_validator(mode="after")
     def _tidy(self) -> "JobPreferences":
@@ -70,6 +72,13 @@ class JobPreferences(BaseModel):
                 seen.add(typed.casefold())
                 kept.append(typed)
         self.custom_role = kept
+        if self.hidden_job_sites is not None:
+            self.hidden_job_sites = list(dict.fromkeys(self.hidden_job_sites))
+            shown = set(SITE_KEYS) - set(self.hidden_job_sites)
+            if not shown:
+                raise ValueError("Keep at least one job site on.")
+            if shown == {"simplify"}:
+                raise ValueError("Keep at least one site besides Simplify on.")
         if self.min_pay is not None and self.max_pay is not None and self.min_pay > self.max_pay:
             self.min_pay, self.max_pay = self.max_pay, self.min_pay
         return self

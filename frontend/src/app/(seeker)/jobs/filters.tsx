@@ -3,7 +3,14 @@
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, use, useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 
-import { JobTypeIcon, ChevronDownIcon, PinIcon, RoleIcon, workStyleIcon } from "@/components/icons";
+import {
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  JobTypeIcon,
+  PinIcon,
+  RoleIcon,
+  workStyleIcon,
+} from "@/components/icons";
 import { facetClasses, FacetLabel, FieldFacet, type FacetOption } from "@/components/field-facet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/shadcn/popover";
 import { SortMenu } from "@/components/sort-menu";
@@ -11,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { CheckRowBox, checkRowClasses } from "@/components/ui/check-row";
 import { AllFiltersButton, ClearFiltersButton } from "@/components/filter-actions";
 import { cn } from "@/lib/cn";
+import { SITE_OPTIONS } from "@/lib/job-source";
 import { SearchFacet } from "@/shared-ui/search-facet";
 
 import {
@@ -456,6 +464,16 @@ export function JobFilters({
         className={className}
       />
     ),
+    jobSite: (className: string) => (
+      <FieldFacet
+        Icon={ExternalLinkIcon}
+        label="Job Site"
+        options={optionsOf(SITE_OPTIONS)}
+        values={shown.sites}
+        onChange={(sites) => set({ sites })}
+        className={className}
+      />
+    ),
     location: (className: string) => (
       <Location
         locations={locations}
@@ -513,6 +531,7 @@ export function JobFilters({
           {facet.role("hidden min-w-36 @min-[36.25rem]:flex")}
           {facet.workplace("hidden min-w-36 @min-[46.25rem]:flex")}
           {facet.jobType("hidden min-w-36 @min-[55.75rem]:flex")}
+          {facet.jobSite("hidden min-w-36 @min-[65.25rem]:flex")}
         </>
       ) : (
         <>
@@ -520,6 +539,7 @@ export function JobFilters({
           {facet.role("hidden min-w-36 @min-[26.75rem]:flex")}
           {facet.workplace("hidden min-w-36 @min-[36.25rem]:flex")}
           {facet.jobType("hidden min-w-36 @min-[46.25rem]:flex")}
+          {facet.jobSite("hidden min-w-36 @min-[55.75rem]:flex")}
         </>
       )}
 

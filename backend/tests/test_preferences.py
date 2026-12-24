@@ -186,7 +186,7 @@ def test_get_answers_empty_preferences_when_none_are_saved(client):
     http, _ = client
     res = http.get(URL)
     assert res.status_code == 200
-    assert res.json() == JobPreferences().model_dump(mode="json")
+    assert res.json() == JobPreferences(hidden_job_sites=[]).model_dump(mode="json")
 
 
 def test_get_maps_the_saved_row_back_to_query_names(client):
@@ -201,6 +201,7 @@ def test_get_maps_the_saved_row_back_to_query_names(client):
         max_pay=None,
         pay_per="hour",
         visa=None,
+        hidden_job_sites=["paylocity"],
     )
     session.found = (row, ["software_engineer"], ["US-CA"])
     res = http.get(URL)
@@ -212,6 +213,7 @@ def test_get_maps_the_saved_row_back_to_query_names(client):
     assert body["custom_role"] == ["UX Researcher"]
     assert body["pay_per"] == "hour"
     assert body["min_pay"] == 45  # a number, not "45.00"
+    assert body["hidden_job_sites"] == ["paylocity"]
 
 
 # Against real Postgres ---------------------------------------------------------
@@ -247,7 +249,7 @@ async def test_a_save_reads_back_whole_in_one_query(database):
     finally:
         app.dependency_overrides.pop(get_current_account, None)
 
-    assert empty.json() == JobPreferences().model_dump(mode="json")
+    assert empty.json() == JobPreferences(hidden_job_sites=[]).model_dump(mode="json")
     assert saved.status_code == again.status_code == 200
     body = res.json()
     # The second save replaced the first's places and roles.
@@ -260,3 +262,33 @@ async def test_a_save_reads_back_whole_in_one_query(database):
             "SELECT onboarding_completed_at IS NOT NULL FROM applicant_profiles WHERE id = :id"
         ), {"id": APPLICANT})
     assert stamped
+
+
+@pytest.mark.anyio
+async def test_hidden_sites_are_kept_by_a_save_that_does_not_send_them(database):
+    async with database() as session:
+        await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": APPLICANT})
+        await session.execute(
+            text("INSERT INTO applicant_profiles (id, email, full_name)"
+                 " VALUES (:id, 'a@example.com', 'A')"),
+            {"id": APPLICANT},
+        )
+        await session.commit()
+
+    app.dependency_overrides[get_current_account] = lambda: AuthenticatedAccount(
+        id=APPLICANT, email="a@example.com", full_name="A",
+        account_type=AccountType.APPLICANT, onboarding_completed=False,
+    )
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            await client.put(URL, json={"hidden_job_sites": ["paylocity"]})
+            await client.put(URL, json={"job_type": ["internship"]})
+            kept = await client.get(URL)
+            await client.put(URL, json={"hidden_job_sites": []})
+            cleared = await client.get(URL)
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+    assert kept.json()["hidden_job_sites"] == ["paylocity"]
+    assert cleared.json()["hidden_job_sites"] == []

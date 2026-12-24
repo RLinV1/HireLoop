@@ -6,6 +6,7 @@ import {
   payUnits,
   filtersFromPreferences,
   filtersQuery,
+  hidesSites,
   NO_FILTERS,
   preferencesBody,
   readFilters,
@@ -116,4 +117,20 @@ test("a Date Posted past the two-week window reads as none", () => {
 
 test("Date Posted goes into the query as days", () => {
   assert.equal(filtersQuery({ ...NO_FILTERS, postedWithin: 3 }), "?posted_within=3");
+});
+
+test("job sites round-trip through the address, and unknown ones are dropped", () => {
+  const filters = readFilters({ job_site: ["simplify", "monster", "paylocity"] });
+  assert.deepEqual(filters.sites, ["paylocity", "simplify"]);
+  assert.equal(filtersQuery(filters), "?job_site=paylocity&job_site=simplify");
+  assert.equal(facetsOn(filters), 1);
+  assert.equal("job_site" in preferencesBody(filters), false);
+});
+
+test("says sites are hidden only when the setting applies to the list", () => {
+  const saved = { hidden_job_sites: ["lever"] };
+  assert.equal(hidesSites(saved, NO_FILTERS), true);
+  assert.equal(hidesSites(saved, { ...NO_FILTERS, sites: ["lever"] }), false);
+  assert.equal(hidesSites({ hidden_job_sites: [] }, NO_FILTERS), false);
+  assert.equal(hidesSites(null, NO_FILTERS), false);
 });
