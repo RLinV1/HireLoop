@@ -14,10 +14,12 @@ GET /companies/{key}/connections   -> Connections
      People the applicant could reach out to there (docs/connections.md):
      recruiter and team-page searches, alumni searches for a signed-in
      applicant's schools, and the contacts its newest postings name, each
-     with the posting it came from. `title` is empty. Reads only.
+     with the posting it came from, and the people the signed-in applicant
+     imported who work there under any of its spellings. `title` is empty.
+     Reads only.
 
 Public, as the Jobs page is. A signed-in applicant's token changes only the
-connections' alumni searches.
+connections' alumni searches and the people they know.
 """
 
 import asyncio
@@ -31,6 +33,7 @@ from app.db import get_session
 from app.deps import get_signed_in_applicant_id
 from app.queries.companies import Company, listed_directory, postings_of, search
 from app.queries.connections import schools_of
+from app.routers.connections import add_known
 from app.schemas.companies import CompanyOut, CompanyPage
 from app.schemas.connections import Connections, PostingContactOut, SearchLinkOut
 from app.services import connections as found
@@ -82,7 +85,7 @@ async def company_connections(
     schools = await schools_of(db, applicant_id) if applicant_id else []
     links = found.search_links(company.name, None, schools, company.company_domain)
     contacts = await asyncio.to_thread(found.contacts_across, await postings_of(db, company.spellings))
-    return Connections(
+    answer = Connections(
         company=company.name,
         title="",
         schools=found.pick_schools(schools),
@@ -90,3 +93,6 @@ async def company_connections(
         searches=[SearchLinkOut(**vars(link)) for link in links if link.kind in COMPANY_SEARCHES],
         web_search=search_enabled(),
     )
+    if applicant_id:
+        await add_known(db, applicant_id, answer, *company.spellings)
+    return answer

@@ -52,6 +52,7 @@ from app.routers.gmail import router as gmail_router
 from app.routers.intake import router as intake_router
 from app.routers.job_system_requests import router as job_system_requests_router
 from app.routers.jobs import router as jobs_router
+from app.routers.linkedin_connections import router as linkedin_connections_router
 from app.routers.notifications import router as notifications_router
 from app.routers.pasted_answers import router as pasted_answers_router
 from app.routers.preferences import router as preferences_router
@@ -183,6 +184,7 @@ app.include_router(apply_app_router)
 app.include_router(apply_reports_router)
 app.include_router(education_router)
 app.include_router(connections_router)
+app.include_router(linkedin_connections_router)
 # The connector's MCP server and its OAuth endpoints (app/connector/server.py).
 app.router.routes.extend(CONNECTOR_ROUTES)
 
