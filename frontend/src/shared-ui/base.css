@@ -35,8 +35,7 @@ body {
 :not(main)[class*="overflow-scroll"] {
   overscroll-behavior: none;
 }
-[data-slot="table-container"],
-:not(main)[class*="overflow-x-auto"]:not([class*="overflow-y-auto"]) {
+:not(main)[class*="overflow-x-auto"]:not([class~="overflow-y-auto"]) {
   overscroll-behavior-y: auto;
 }
 /* A window under 760px tall (a 1366 x 768 laptop, less the browser's bars):
