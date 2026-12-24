@@ -117,6 +117,22 @@ Python tooling.
   instance changes both.
 - `docs/`: design notes that span the repo (below).
 
+## Keep the apps in sync with the website
+
+The website is the main app. Android, iPhone, Windows and Mac follow it, by
+the standard in `docs/app-parity.md`.
+
+- **After every change to `frontend/`, or to an API route the apps call, run
+  the `port-sync` agent (`.claude/agents/port-sync.md`) before you open the
+  pull request.** It checks each app and updates the ones that fall behind.
+  Put its result, one line per app, in the pull request. Raymond asked for
+  this (2026-12-24) because website fixes were not reaching the apps.
+- **Swipe is the default screen on Android and iPhone only.** On the website
+  and the Windows and Mac apps it is experimental: off until the user turns it
+  on in Settings > Experimental Features.
+- **The Windows and Mac app looks identical to the website.** It adds only the
+  window, menu, tray icon, notifications and connecting to a server.
+
 ## The database
 
 Postgres, reached only by the backend through SQLAlchemy. The Next.js app has
@@ -215,6 +231,8 @@ of its files. When you learn something the hard way, write it into the nearest
   `CLAUDE.md`.
 - `docs/architecture.md`: how the parts fit together. Start here if you are
   new.
+- `docs/app-parity.md`: the standard that keeps the phone and desktop apps
+  in sync with the website.
 - `docs/job-pipeline.md`, `docs/search.md`: how postings are scraped, stored,
   searched and filtered.
 - `docs/resume.md`, `job_posting.md`, `avatar.md`, `auth.md`: schema and auth

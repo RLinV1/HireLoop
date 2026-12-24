@@ -133,6 +133,9 @@ class Application(BaseModel):
     # The sent resume it went out with (KAN-267): job_applications'
     # `sent_resume_id`, null when none was sent or it was since deleted.
     sent_resume: SentResumeResponse | None = None
+    # The consent boxes the extension ticked on this application's form, by
+    # their labels (Settings > Auto Apply).
+    ticked_consents: list[str] = []
     # False once the job posting has closed: the extension skips it. True
     # on a job a student added (KAN-515), which is open though no feed lists it.
     open: bool
@@ -195,6 +198,11 @@ class FillRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     state: Literal["ready", "needs_you"]
+    # The consent boxes this fill ticked (Settings > Auto Apply, "Tick terms
+    # and privacy boxes"), by their labels; kept on the application.
+    ticked: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] = Field(
+        default_factory=list, max_length=20
+    )
 
 
 # The longest question label and answer kept: Workable's cover letter takes
