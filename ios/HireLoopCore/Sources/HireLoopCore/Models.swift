@@ -221,3 +221,88 @@ public enum Stages {
     /// The stages that mean the applicant applied (the API's APPLIED_STAGES).
     public static let appliedStages: Set<String> = [applied, interviewing, offer, rejected]
 }
+
+/// GET /jobs/locations: one place the Jobs page's Location filter offers.
+public struct LocationOption: Decodable, Equatable, Sendable {
+    public var code: String
+    public var label: String
+    public var jobs: Int = 0
+
+    public init(code: String, label: String, jobs: Int = 0) {
+        self.code = code
+        self.label = label
+        self.jobs = jobs
+    }
+
+    enum CodingKeys: String, CodingKey { case code, label, jobs }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = try c.decode(String.self, forKey: .code)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? code
+        jobs = (try? c.decodeIfPresent(Int.self, forKey: .jobs)) ?? 0
+    }
+}
+
+/// One job_roles role, as GET /jobs/facets' `role` lists it.
+public struct RoleOption: Decodable, Equatable, Sendable {
+    public var value: String
+    public var label: String
+    public var jobs: Int = 0
+
+    public init(value: String, label: String, jobs: Int = 0) {
+        self.value = value
+        self.label = label
+        self.jobs = jobs
+    }
+
+    enum CodingKeys: String, CodingKey { case value, label, jobs }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        value = try c.decode(String.self, forKey: .value)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? value
+        jobs = (try? c.decodeIfPresent(Int.self, forKey: .jobs)) ?? 0
+    }
+}
+
+/// One filter option and how many jobs hold it, as GET /jobs/facets lists start_term.
+public struct FacetCount: Decodable, Equatable, Sendable {
+    public var value: String
+    public var jobs: Int = 0
+
+    public init(value: String, jobs: Int = 0) {
+        self.value = value
+        self.jobs = jobs
+    }
+
+    enum CodingKeys: String, CodingKey { case value, jobs }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        value = try c.decode(String.self, forKey: .value)
+        jobs = (try? c.decodeIfPresent(Int.self, forKey: .jobs)) ?? 0
+    }
+}
+
+/// The part of GET /jobs/facets the app reads: Role and Start Date.
+public struct Facets: Decodable, Equatable, Sendable {
+    public var role: [RoleOption] = []
+    public var startTerm: [FacetCount] = []
+
+    public init(role: [RoleOption] = [], startTerm: [FacetCount] = []) {
+        self.role = role
+        self.startTerm = startTerm
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case role
+        case startTerm = "start_term"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decodeIfPresent([RoleOption].self, forKey: .role) ?? []
+        startTerm = try c.decodeIfPresent([FacetCount].self, forKey: .startTerm) ?? []
+    }
+}

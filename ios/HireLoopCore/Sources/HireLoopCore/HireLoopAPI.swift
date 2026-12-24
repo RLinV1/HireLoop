@@ -113,6 +113,18 @@ public actor HireLoopAPI {
         try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
     }
 
+    /// The places the Jobs page's Location filter lists, only those whose code the API takes.
+    public func locations() async throws -> [LocationOption] {
+        let list: [LocationOption] = try decode(try await send(request("GET", "/jobs/locations")))
+        return list.filter { DeckFilters.isPlace($0.code) }
+    }
+
+    /// GET /jobs/facets' roles and Start Date seasons, only those the API takes back.
+    public func facets() async throws -> Facets {
+        let all: Facets = try decode(try await send(request("GET", "/jobs/facets")))
+        return Facets(role: all.role.filter { DeckFilters.isRole($0.value) }, startTerm: all.startTerm.filter { DeckFilters.isSeason($0.value) })
+    }
+
     /// The company's logo as the user's own server keeps it: its website's
     /// icon, read by the server (`GET /company-logos/{domain}`), the one the
     /// Jobs page shows. Sent with no token, as the route is public, and
