@@ -16,3 +16,7 @@ first and last page, and SHALL mark the current one.
 #### Scenario: In the middle
 - **WHEN** someone is on page 18 of 35
 - **THEN** the links read 1 … 16 17 18 19 20 … 35 with 18 marked as the current page
+
+#### Scenario: A page past the end
+- **WHEN** someone opens page 99 of 35
+- **THEN** page 35 opens

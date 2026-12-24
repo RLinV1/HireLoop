@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { CompanyLogo } from "@/components/company-logo";
 import { CompanyIcon } from "@/components/icons";
@@ -31,6 +32,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
   const query = readCompaniesQuery(await searchParams);
   const data = await getCompanies(query);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  if (data && query.page > pages) redirect(companiesHref({ ...query, page: pages }));
 
   return (
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
@@ -71,17 +73,17 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
       ) : data.companies.length === 0 ? (
         <EmptyState
           Icon={CompanyIcon}
-          title={query.q || query.page > 1 ? "No Companies Found" : "No Companies Yet"}
+          title={query.q ? "No Companies Found" : "No Companies Yet"}
           className="mt-4"
           action={
-            query.q || query.page > 1 ? (
+            query.q ? (
               <ButtonLink href="/companies" variant="secondary" size="sm">
                 Show All Companies
               </ButtonLink>
             ) : undefined
           }
         >
-          {query.q || query.page > 1
+          {query.q
             ? "Try part of a company's name, or show every company with open jobs."
             : "Companies show here once job postings have been collected."}
         </EmptyState>
@@ -122,7 +124,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
 
       {data != null && pages > 1 && (
         <PageLinks
-          page={Math.min(query.page, pages)}
+          page={query.page}
           pages={pages}
           href={(page) => companiesHref({ ...query, page })}
         />
