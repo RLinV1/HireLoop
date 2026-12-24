@@ -51,6 +51,7 @@ export function SuggestField({
   onPick,
   onEnter,
   suggest,
+  keepTyped = false,
   openOnFocus = false,
   browse = false,
   placeholder,
@@ -72,6 +73,9 @@ export function SuggestField({
   onEnter?: () => void;
   /** The suggestions for what is typed, best first; at once or from the API. */
   suggest: (typed: string) => Suggestion[] | Promise<Suggestion[]>;
+  /** Nothing is active until an arrow key or the pointer picks it, so Enter
+   *  keeps the words typed ("Texas", not Texas City). */
+  keepTyped?: boolean;
   /** List the suggestions as soon as the box takes focus, before any typing:
    *  for a short list (the degrees). */
   openOnFocus?: boolean;
@@ -110,7 +114,7 @@ export function SuggestField({
         asked.text === "" ? found : found.filter((s) => s.name !== value || found.length > 1);
       const current = shown.findIndex((s) => s.name === value);
       setItems(shown);
-      setActive(current >= 0 ? current : 0);
+      setActive(current >= 0 || keepTyped ? current : 0);
       setOpen(shown.length > 0);
     }, WAIT_MS);
     return () => {
@@ -170,7 +174,7 @@ export function SuggestField({
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={open && items.length ? optionId(active) : undefined}
+        aria-activedescendant={open && items[active] ? optionId(active) : undefined}
         value={value}
         // Room for the caret, so a long degree never runs under it.
         style={browse ? { paddingRight: "2.5rem" } : undefined}
@@ -205,6 +209,11 @@ export function SuggestField({
           } else if (event.key === "Enter" && items[active]) {
             event.preventDefault();
             pick(items[active]);
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            setAsked(null);
+            setOpen(false);
+            onEnter?.();
           } else if (event.key === "Escape") {
             event.stopPropagation();
             setOpen(false);

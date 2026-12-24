@@ -74,6 +74,7 @@ export function LocationField({
       value={value ?? ""}
       onValueChange={onChange}
       suggest={suggestPlaces}
+      keepTyped
     />
   );
   if (labelledBy) return box;

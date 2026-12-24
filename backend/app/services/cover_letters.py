@@ -308,16 +308,22 @@ def body_of(text: str) -> str:
     return letter_body(_SALUTATION.split(text.replace("\r\n", "\n"), maxsplit=1)[-1])
 
 
+_FIELD = (
+    r"(?:,?\s+(?:in|degree)\b|,?\s+(?!(?:Office|Excel|Word|PowerPoint|Access|Project|Teams|SQL|Visio)\b)"
+    r"(?:\w+\s+){0,2}(?:Science|Engineering|Mathematics|Statistics|Economics|Finance|Physics|Chemistry"
+    r"|Biology|Business|Psychology|Analytics|Systems|Studies|Design|Management|Education)\b|\s*$)"
+)
 _DEGREES = {
-    r"\bB\.?S\.?(?!\w)": "Bachelor of Science",
-    r"\bB\.?A\.?(?!\w)": "Bachelor of Arts",
-    r"\bM\.?S\.?(?!\w)": "Master of Science",
+    re.compile(rf"(?:^|(?<=[\s(]))B\.?S\.?{_FIELD}"): "Bachelor of Science",
+    re.compile(rf"(?:^|(?<=[\s(]))B\.?A\.?{_FIELD}"): "Bachelor of Arts",
+    re.compile(rf"(?:^|(?<=[\s(]))M\.?S\.?{_FIELD}"): "Master of Science",
 }
+_STATE_END = re.compile(r",\s*MS\s*$")
 
 
 def _checker(own: list[str], company: str | None, title: str | None, posting: str):
     named = [t for t in (company, title, "Hiring Manager") if t]
-    named += [name for short, name in _DEGREES.items() if any(re.search(short, text) for text in own)]
+    named += [name for short, name in _DEGREES.items() if any(short.search(_STATE_END.sub("", text)) for text in own)]
     return truth.checker(own, named, posting=posting or None, company=company, spelled=True)
 
 

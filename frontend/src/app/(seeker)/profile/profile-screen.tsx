@@ -546,6 +546,7 @@ function ContactSection({
                         onValueChange={(place) => set("location", place)}
                         placeholder={placeholder}
                         suggest={suggestPlaces}
+                        keepTyped
                         labelledBy="edit-location-label"
                       />
                     ) : (

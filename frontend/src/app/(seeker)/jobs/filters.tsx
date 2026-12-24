@@ -493,7 +493,7 @@ export function JobFilters({
       {/* THE FACETS STEP OUT ONE AT A TIME, least used first, from the right,
           and All Filters stays at every width, a 36px icon named by its
           tooltip (KAN-519; components/filter-actions.tsx, shared with the
-          Tracker since 2026-11-10). Each facet is at least 144px and as wide
+          Tracker since 2026-11-10). Each facet is as wide
           as its label needs, Clear (a text button with a cross) about 70,
           with 8px gaps, so the row fits them on one line from these widths of
           row (the page's @container, so an open sidebar or Scout counts): on

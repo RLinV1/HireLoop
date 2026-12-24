@@ -117,7 +117,7 @@ SITE = func.coalesce(
 def on_sites(sites: Sequence[str]) -> ColumnElement[bool]:
     both = []
     if systems := [s for s in sites if s not in SOURCE_KEYS]:
-        both.append(SITE.in_(systems))
+        both.append(SITE.in_([*systems, "jobright"] if "company" in systems else systems))
     if sources := [s for s in sites if s in SOURCE_KEYS]:
         both.append(func.coalesce(Job_Post.source, "boards").in_(sources))
     return and_(*both)

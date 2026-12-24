@@ -513,8 +513,14 @@ export function OnboardingForm({
   /** The upload's contact details, saved on the profile where it holds none
    *  and shown in Contact's fields. A value already there is left alone. */
   async function fillEmptyProfile(uploadedId: string) {
-    const { changes } = await previewPrimaryResume(uploadedId);
-    const empty = (changes ?? []).filter((change) => !change.current);
+    const [{ changes }, { profile }] = await Promise.all([
+      previewPrimaryResume(uploadedId),
+      getProfile(),
+    ]);
+    if (!profile) return;
+    const empty = (changes ?? []).filter(
+      ({ field }) => field !== "full_name" && field !== "resume_header_extra" && !profile[field],
+    );
     if (!empty.length || (await setPrimaryResume(uploadedId, empty)).error) return;
     fillContact(Object.fromEntries(empty.map((change) => [change.field, change.value])));
   }
@@ -632,6 +638,7 @@ export function OnboardingForm({
     if (preview?.duplicate_of) {
       setSavedResume(preview.duplicate_of.name);
       setMade({ uploaded_resume_id: preview.duplicate_of.resume_id });
+      void fillEmptyProfile(preview.duplicate_of.resume_id);
       pickResume(null);
       showMade();
     } else if (preview) saveResume();

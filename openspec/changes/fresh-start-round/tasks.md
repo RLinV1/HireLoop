@@ -3,6 +3,7 @@
 - [x] 1.1 `GET /places` and its search, with tests
 - [x] 1.2 Sources in the job filter and preferences, with tests
 - [x] 1.3 Read the public lists before the first round, with a test
+- [x] 1.5 Links behind a resume header's words, with tests
 - [x] 1.4 Presence penalty 1.5, "possess", written-out degrees, stray commas, with tests
 
 ## 2. Web app

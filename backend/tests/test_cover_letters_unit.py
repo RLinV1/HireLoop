@@ -231,5 +231,11 @@ def test_many_letters_are_checked_on_plain_data_and_each_posting_is_read_once(mo
 
 def test_a_degree_written_out_is_the_one_the_resume_shortens():
     body = "I am working toward a Bachelor of Science in Computer Science."
+    master = "I hold a Master of Science from Hunter College."
+    for own in ("MS Office, MS Excel, data analytics", "Lab Assistant, Jackson, MS", "MS Office and Management"):
+        assert letters.claims(master, [own, "Hunter College"], company=None, title=None), own
+    for own in ("MS", "M.S. in Biology", "Hunter College, MS Data Science"):
+        found = letters.claims(master, [own, "Hunter College"], company=None, title=None)
+        assert not any("Master" in c.text for c in found), own
     assert letters.claims(body, ["BS Computer Science"], company=None, title=None) == []
     assert [c.text for c in letters.claims(body, ["Computer Science"], company=None, title=None)] == ["Bachelor of Science"]

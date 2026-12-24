@@ -61,7 +61,7 @@ def _score(query: str, tokens: list[str], city: _City) -> int | None:
         return 1
     if any(w.startswith(tokens[0]) for w in city.words) and _words_lead(tokens, city.words + city.around):
         return 1 if query.startswith(city.name) else 2
-    return 3 if query in city.aliases else None
+    return 1 if query in city.aliases else None
 
 
 def search_places(text: str, limit: int = LIMIT) -> list[str]:

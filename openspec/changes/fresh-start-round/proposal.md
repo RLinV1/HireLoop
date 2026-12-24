@@ -9,7 +9,8 @@ at 1.5.
 
 ## What Changes
 
-- Onboarding saves the resume's contact details where the profile has none.
+- Onboarding saves the resume's contact details where the profile has none,
+  including a link behind the word "LinkedIn", which the reader dropped.
 - Location boxes suggest cities from the GeoNames file the API already ships.
 - Job Preferences turns job sources on and off (Company Job Boards, Simplify,
   Jobright) in place of hiring systems. The Jobs page gets a Source filter

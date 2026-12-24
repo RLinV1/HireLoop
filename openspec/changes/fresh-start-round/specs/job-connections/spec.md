@@ -30,7 +30,7 @@ exist.
 
 #### Scenario: A job not applied to yet
 - **WHEN** someone signed in opens a job they have not applied to
-- **THEN** its Overview shows Possible Connections
+- **THEN** its Connections tab shows Possible Connections
 
 #### Scenario: A job the Jobs page doesn't list
 - **WHEN** a signed-in applicant tracks a job added by link, or a posting that closed after they applied

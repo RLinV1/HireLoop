@@ -237,6 +237,7 @@ export function ApplicationAnswers({
               value={draft.internship_location ?? ""}
               onValueChange={(place) => set({ internship_location: place || null })}
               suggest={suggestPlaces}
+              keepTyped
             />
           </Group>
 

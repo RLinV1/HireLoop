@@ -15,6 +15,7 @@ from app.services.place_list import search_places
     ("brooklyn ny", "Brooklyn, NY"),
     ("New York", "New York, NY"),
     ("nyc", "New York, NY"),
+    ("sf", "San Francisco, CA"),
     ("aust", "Austin, TX"),
     ("Austin, MN", "Austin, MN"),
     ("cambridge", "Cambridge, MA"),

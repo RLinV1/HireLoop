@@ -137,6 +137,7 @@ export function RankedListField({
               onPick={add}
               onEnter={() => add()}
               suggest={suggest}
+              keepTyped
             />
           ) : (
             <TextField

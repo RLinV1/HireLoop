@@ -18,7 +18,7 @@ router = APIRouter()
 
 
 @router.get("/places")
-async def places(
+def places(
     q: str = Query("", max_length=120),
     _account: AuthenticatedAccount = Depends(get_current_account),
 ) -> list[str]:
