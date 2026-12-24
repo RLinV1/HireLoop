@@ -9,7 +9,7 @@ gets it behind Settings > Experimental Features): its tab, Go menu item and
 tray item show only while the website's `swipe_deck` is on, read at sign-in,
 at start, when the window comes to the front and when the HireLoop tab is
 left (`refreshSwipe` in `main.ts`). A server older than the setting shows it.
-It never fills or submits an application. Its own code talks to one host, the HireLoop API its user
+It never fills or submits an application itself (the extension does, under Submit for me). Its own code talks to one host, the HireLoop API its user
 typed; the view shows one site, the HireLoop website. How to use it:
 `README.md`.
 

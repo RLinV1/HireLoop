@@ -22,10 +22,13 @@ statistics. The Chrome extension still does the applying.
   is in the queue, how many heard back, your interview rate, a chart of
   applications per week and where every application stands.
 
-The app never fills or submits an application. Jobs you add to the queue are
-filled by the HireLoop extension in Chrome (Auto Apply in the web app, or the
-side panel), and you review and submit each one there. **Open Auto Apply in
-your browser** under the deck takes you there.
+The app itself never fills or submits an application. Jobs you add to the
+queue are filled by the HireLoop extension in Chrome (Auto Apply in the web
+app, or the side panel). With **Submit for Me** on (the website's Settings >
+Auto Apply, on until you turn it off), the extension submits a form once
+nothing on it is left for you; a form with a CAPTCHA, an account to make or a
+question for you waits for you there. **Open Auto Apply in your browser**
+under the deck takes you there.
 
 The HireLoop icon in the menu bar (Mac) or the notification area (Windows)
 shows how many jobs are in your queue and how many need you, and opens the
