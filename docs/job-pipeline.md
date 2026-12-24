@@ -68,7 +68,7 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
-**Simplify and Jobright.** After the boards, each round also reads the
+**Simplify and Jobright.** At start-up, and after the boards in each round, HireLoop reads the
 software postings in Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
 `SimplifyJobs/Summer2027-Internships`, the Software category, active, posted in
 the last 120 days, though the Jobs page shows only those from the last two
@@ -103,7 +103,8 @@ How each hiring system is read:
 | Hiring system | How a board is read |
 |---|---|
 | Greenhouse, Ashby, Lever, Recruitee, Pinpoint | One request. Greenhouse then reads each kept posting's page; Lever asks for a one-second delay |
-| Workable, BambooHR, Rippling, JazzHR, Jobvite | A list, then each kept posting's page or record |
+| Workable, BambooHR, Rippling, JazzHR | A list, then each kept posting's page or record |
+| Jobvite | A list, its cut categories' search pages, then each kept posting's page |
 | iCIMS | Its sitemap in one request, then each kept posting's page |
 | Workday, Oracle | Paged (20 or 200 a request), so a run reads as many boards as fit in a 12-minute budget, least recently read first. A Workday board is paged only as far as the two-week window |
 | TikTok, Jibe, SuccessFactors, Eightfold | Paged, read whole or not at all |
@@ -143,7 +144,9 @@ job by title with its own role list (`docs/search.md`).
 Use the hiring system's own field first, then the description's text, and never guess.
 A missing fact stays empty. Two exceptions are measured rules: work style falls back
 to "On site", and job type to full-time for a new-grad role. An internship's job type
-is always `internship`, with the level `student`.
+is always `internship`, with the level `student`. Both come from the title when
+the posting is first listed, before its page is read: pages wait in a queue for
+days on a new install, and the Internship filter would hide the posting until then.
 
 Visa sponsorship is `sponsors`, `no_sponsorship`, `citizens_only` or empty.
 
@@ -156,7 +159,7 @@ characters (`scraper/docs/sections.md`).
 
 ### The backend worker
 
-Four async readers read boards (no database) and queue results; one writer batches 50 boards or 60 seconds into one transaction (`import_feed`, source and schedule updates, a task log). A **cycle lease** stops two workers at once. An unchanged board fingerprint skips the import but still advances the read, so the two-read closing rule holds. Phase 2 fetches description pages (up to 500 a cycle); a description only enriches a posting, never filters one out. Closure detection runs last. State lives in `scraper_schedules`, `scraper_tasks` and `job_sources` (the CLI keeps it in `jobs.json`).
+Four async readers read boards (no database) and queue results; one writer batches 50 boards or 60 seconds into one transaction (`import_feed`, source and schedule updates, a task log). A **cycle lease** stops two workers at once. An unchanged board fingerprint (kept ids and apply links) skips the import; the board's list is still written to `job_sources` and the read still advances, so the two-read closing rule holds. Phase 2 fetches description pages (up to 500 a cycle, newest posting first); a description only enriches a posting, never filters one out. It also fills a missing posting date and an empty location from what the page states. Closure detection runs last. State lives in `scraper_schedules`, `scraper_tasks` and `job_sources` (the CLI keeps it in `jobs.json`).
 
 ### When a posting closes
 
@@ -193,7 +196,7 @@ changes.
 |---|---|
 | 1. Check | Every row is validated against `schemas/jobs.py` |
 | 2. Read places | Each location text becomes place codes (section 5.2) |
-| 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A job a user added by link whose job is in the feed under another form of its link is taken over first |
+| 3. Upsert | New postings are added, changed ones updated, unchanged ones left alone. A posting is identified by its apply link. A changed description clears its vector and keywords. A row that states no date or location keeps the stored one, and a row with no description keeps the stored description and every fact it does not state. A job a user added by link whose job is in the feed under another form of its link is taken over first |
 | 4. Places | Each posting's `job_locations` rows are brought in line |
 | 5. Role tags | Each title is matched against `job_roles`; `job_role_tags` rows are brought in line. The report lists titles that matched no role |
 | 6. Close | Postings no longer in the feed are closed, with the reason from `closings.json` (`board_gone`, `gone_from_board`, `filtered_out`, `replaced`), else `unknown`. `filtered_out` also covers a posting that aged out of the two-week window |

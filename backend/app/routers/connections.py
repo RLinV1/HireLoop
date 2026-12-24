@@ -9,7 +9,9 @@ GET  /jobs/{job_id}/connections   -> Connections
      for a signed-in applicant, alumni of their schools (from the education
      entries in their experience bank). Signed out, there are no alumni
      searches. 404 for any other job, another applicant's tracked job
-     included. Reads only.
+     included. Reads only. Signed in, `known` holds the people the applicant
+     imported from their own LinkedIn connections who work at the company
+     (routers/linkedin_connections.py), at most 10 of `known_total`.
 
 POST /connections/note   NoteRequest -> NoteReply
      A short first message to one possible connection, written by the
@@ -39,11 +41,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
+from app.auto_apply import truth
 from app.db import get_session
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.queries.connections import schools_of
+from app.queries.linkedin_connections import people_at, summary
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.connections import (
     Connections,
@@ -55,12 +59,15 @@ from app.schemas.connections import (
     WebSearchReply,
     WebSearchRequest,
 )
+from app.schemas.cover_letters import ClaimOut
+from app.schemas.linkedin_connections import KnownPersonOut
 from app.services import autofill as helper
 from app.services import connections as found
 from app.services import postings
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.identity import load_identity
+from app.services.letter_writer import own_facts
 from app.services.models import get_large_llm, get_search_llm, search_enabled
 from app.services.usage import Feature, count_use, uses_left
 
@@ -91,6 +98,12 @@ def _applicant(account: AuthenticatedAccount) -> uuid.UUID:
     if account.account_type is not AccountType.APPLICANT:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only applicant accounts can look for connections.")
     return account.id
+
+
+async def add_known(session: AsyncSession, applicant_id: uuid.UUID, answer: Connections, *names: str) -> None:
+    people, answer.known_total = await people_at(session, applicant_id, *names)
+    answer.known = [KnownPersonOut.model_validate(person) for person in people]
+    answer.can_import = not people and not (await summary(session, applicant_id))[0]
 
 
 def _answer(
@@ -124,7 +137,10 @@ async def job_connections(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That job isn't open any more.")
     schools = await schools_of(session, applicant_id) if applicant_id else []
     company, title = await postings.seen_text(session, applicant_id, job) if applicant_id else (job.company_name, job.title)
-    return _answer(company or "", title or "", job.description, schools, job.company_domain, job.id)
+    answer = _answer(company or "", title or "", job.description, schools, job.company_domain, job.id)
+    if applicant_id:
+        await add_known(session, applicant_id, answer, answer.company)
+    return answer
 
 
 async def _job_for_note(
@@ -163,9 +179,14 @@ async def draft_note(
         reading = await llm.complete_json(messages, NoteReading, identity=identity, max_tokens=1500)
     except ScoutUnavailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, AI.failure(exc)) from exc
+    note = helper.trimmed(reading.note, 140)
+    claims = truth.unsupported(
+        note, await own_facts(session, applicant_id),
+        [t for t in (company, title, body.name, body.school) if t], posting=posting, company=company, spelled=True,
+    )
     await count_use(session, applicant_id, Feature.AUTOFILL)
     await session.commit()
-    return NoteReply(note=helper.trimmed(reading.note, 140), uses_left=left - 1)
+    return NoteReply(note=note, uses_left=left - 1, claims=[ClaimOut.model_validate(c) for c in claims])
 
 
 @router.post("/connections/search", response_model=WebSearchReply)

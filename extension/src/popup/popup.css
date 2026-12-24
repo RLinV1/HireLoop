@@ -13,6 +13,9 @@ h1 { font-size: 15px; font-weight: 700; flex: 1; margin: 0; color: var(--ink); l
 .version { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 #settings { margin: 0; padding: 5px 12px; border-radius: 99px; border-color: var(--line); background: #fff; color: var(--ink); font-weight: 600; font-size: 12px; }
 #fold { flex: none; width: 30px; height: 30px; margin: 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; }
+#close-panel { flex: none; width: 30px; height: 30px; margin: 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
+#close-panel[hidden] { display: none; }
+#close-panel:hover { background: var(--tint); }
 #fold:hover { background: var(--tint); }
 #fold::before { content: ""; width: 8px; height: 8px; margin-left: -4px; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 #settings:hover { background: var(--tint); color: var(--brand-dark); }

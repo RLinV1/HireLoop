@@ -1,0 +1,131 @@
+{
+  "person": {
+    "email": "maya.okafor@example.com",
+    "full_name": "Maya Okafor",
+    "first_name": "Maya",
+    "last_name": "Okafor",
+    "phone_number": "(631) 555-0142",
+    "location": "Stony Brook, NY",
+    "linkedin_url": "https://www.linkedin.com/in/maya-okafor-demo",
+    "github_url": "https://github.com/maya-okafor-demo"
+  },
+  "resume_names": ["Maya Okafor Resume", "Maya Okafor - Tidewright"],
+  "answers": {
+    "work_authorized_us": "yes",
+    "needs_sponsorship": "no",
+    "gender": "declined",
+    "hispanic_latino": "declined",
+    "race": "declined",
+    "veteran_status": "not_veteran",
+    "disability_status": "declined",
+    "age_18_or_over": "yes",
+    "willing_to_relocate": "yes",
+    "onsite_ok": "yes",
+    "address_line1": "12 Example Road",
+    "postal_code": "11790",
+    "earliest_start": "2027-06-07",
+    "languages": ["English"],
+    "how_heard": "HireLoop"
+  },
+  "entries": [
+    {
+      "section": "education", "title": "Stony Brook University", "location": "Stony Brook, NY",
+      "degree": "Bachelor of Science", "field_of_study": "Computer Science", "gpa": "3.8",
+      "start": "2023-08", "end": "2027-05", "end_kind": "expected",
+      "coursework": ["Data Structures", "Operating Systems", "Databases", "Computer Networks"]
+    },
+    {
+      "section": "experience", "title": "Software Engineering Intern", "organization": "Harborlight Data",
+      "location": "New York, NY", "start": "2026-05", "end": "2026-08", "end_kind": "month",
+      "bullets": [
+        "Built a billing service in Python that handles 2 million invoices a month",
+        "Made slow pages faster by adding database indexes, from 900 ms to 250 ms",
+        "Wrote 140 tests for the payments code and fixed 12 bugs they found"
+      ]
+    },
+    {
+      "section": "experience", "title": "Teaching Assistant", "organization": "Stony Brook University",
+      "location": "Stony Brook, NY", "start": "2025-01", "end": "2026-05", "end_kind": "month",
+      "bullets": [
+        "Ran weekly labs on data structures for 40 students",
+        "Wrote a grading script that cut feedback time from 5 days to 1"
+      ]
+    },
+    {
+      "section": "projects", "title": "Trailmix", "tools": ["TypeScript", "React", "PostgreSQL"],
+      "start": "2025-09", "end": "2026-02", "end_kind": "month",
+      "bullets": [
+        "Made a hiking app with live trail reports, used by 600 students",
+        "Set up the app so each change ships in under 4 minutes"
+      ]
+    },
+    {
+      "section": "projects", "title": "Inkwell", "tools": ["Python", "SQL"],
+      "start": "2024-10", "end": "2025-03", "end_kind": "month",
+      "bullets": [
+        "Built a search tool for 30,000 library scans with results in 80 ms"
+      ]
+    }
+  ],
+  "skills": {
+    "Languages": ["Python", "TypeScript", "SQL", "Java"],
+    "Frameworks": ["React", "Node.js"],
+    "Tools": ["Git", "PostgreSQL", "Linux"]
+  },
+  "picked": ["FastAPI", "Docker", "Redis", "CI/CD", "REST APIs"],
+  "placements": {"FastAPI": "Frameworks", "Docker": "Tools", "Redis": "Tools", "CI/CD": "Tools", "REST APIs": "Frameworks"},
+  "rewords": [
+    {
+      "from": "Built a billing service in Python that handles 2 million invoices a month",
+      "to": "Built a billing service with Python and FastAPI REST APIs that handles 2 million invoices a month"
+    },
+    {
+      "from": "Made slow pages faster by adding database indexes, from 900 ms to 250 ms",
+      "to": "Made slow pages faster by adding PostgreSQL indexes and Redis, from 900 ms to 250 ms"
+    },
+    {
+      "from": "Set up the app so each change ships in under 4 minutes",
+      "to": "Set up CI/CD with Docker so each change to the app ships in under 4 minutes"
+    }
+  ],
+  "draft": "Tidewright helps ports plan around the weather, and I like software that people rely on every day. At Harborlight Data I built a billing service that handles 2 million invoices a month, and I cut page times from 900 ms to 250 ms. I want to bring that same care to tools a harbor crew opens at 5 in the morning.",
+  "companies": [
+    {"name": "Tidewright", "slug": "tidewright", "color": "#0b7285", "mark": "<path d='M18 60q16-18 32 0t32 0M18 42q16-18 32 0t32 0' fill='none' stroke='#fff' stroke-width='9' stroke-linecap='round'/>", "question": "Why do you want to work at Tidewright?", "about": "Tidewright makes planning software for ports. Our tools read tides, weather and ship schedules, and tell a harbor crew what to move first."},
+    {"name": "Fernhollow Labs", "slug": "fernhollow", "color": "#2b8a3e", "mark": "<path d='M50 82V30M50 62q-24-2-26-26 24 2 26 26zM50 48q24-2 26-26-24 2-26 26z' fill='none' stroke='#fff' stroke-width='8' stroke-linejoin='round' stroke-linecap='round'/>", "question": "What would you build in your first month?", "about": "Fernhollow Labs builds sensors and dashboards for greenhouses. We work with Python, React and PostgreSQL."},
+    {"name": "Orrery Cloud", "slug": "orrery", "color": "#5f3dc4", "mark": "<circle cx='50' cy='50' r='12' fill='#fff'/><ellipse cx='50' cy='50' rx='34' ry='15' fill='none' stroke='#fff' stroke-width='7' transform='rotate(-30 50 50)'/>", "question": "Tell us about a system you are proud of.", "about": "Orrery Cloud runs scheduling for data centers. We work with Go, Kubernetes and TypeScript."},
+    {"name": "Saltbox Pay", "slug": "saltbox", "color": "#e8590c", "mark": "<path d='M20 72V44L42 24 80 44V72Z' fill='none' stroke='#fff' stroke-width='9' stroke-linejoin='round'/>", "question": "What do you want to learn here?", "about": "Saltbox Pay helps small shops take payments. We work with Java, SQL and React."},
+    {"name": "Quillmark", "slug": "quillmark", "color": "#1864ab", "mark": "<path d='M26 78C34 46 52 28 78 20 76 48 58 64 36 66' fill='none' stroke='#fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/>", "question": "Share a tool you love and why.", "about": "Quillmark makes a writing tool for newsrooms. We work with TypeScript, Node.js and PostgreSQL."},
+    {"name": "Brackenfield", "slug": "brackenfield", "color": "#a61e4d", "mark": "<path d='M22 76L50 24 78 76M34 56H66' fill='none' stroke='#fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/>", "question": "What makes a good teammate?", "about": "Brackenfield maps trails and forests from drone photos. We work with Python and React."},
+    {"name": "Lanternwick", "slug": "lanternwick", "color": "#e67700", "mark": "<path d='M36 34H64L70 76H30ZM40 34q10-20 20 0' fill='none' stroke='#fff' stroke-width='8' stroke-linejoin='round'/><circle cx='50' cy='56' r='7' fill='#fff'/>", "question": "Describe a hard bug you fixed.", "about": "Lanternwick builds tools for theater crews. We work with TypeScript and React."},
+    {"name": "Copperline Robotics", "slug": "copperline", "color": "#343a40", "mark": "<rect x='26' y='34' width='48' height='38' rx='8' fill='none' stroke='#fff' stroke-width='8'/><circle cx='41' cy='53' r='5' fill='#fff'/><circle cx='59' cy='53' r='5' fill='#fff'/><path d='M50 34V20' stroke='#fff' stroke-width='8' stroke-linecap='round'/>", "question": "Which robot would you build?", "about": "Copperline Robotics makes warehouse robots that carry heavy boxes. We work with Python and Linux."}
+  ],
+  "jobs": [
+    {
+      "title": "Software Engineer, New Grad", "company": "Tidewright", "place": "New York, NY", "style": "hybrid", "hours": 2,
+      "pay": [128000, 152000], "match": 94,
+      "why": [["Python and PostgreSQL", true], ["New grad role", true], ["New York, NY", true]],
+      "description": "Tidewright makes planning software for ports. Our tools read tides, weather and ship schedules, and tell a harbor crew what to move first.\n\nWhat You Will Do\n- Build services in Python and FastAPI that crews use every morning\n- Design REST APIs for our web app, which is written in TypeScript and React\n- Keep our PostgreSQL database fast as we add new ports\n- Ship small changes every day with Docker and CI/CD\n\nRequirements\n- A degree in Computer Science, finished by summer 2027\n- You have used Python in a class, an internship or a project\n- You can write SQL and read a slow query\n- You have worked with Redis or another cache\n\nNice to Have\n- Kubernetes\n- Terraform\n\nBenefits\n- Health, dental and vision cover from day one\n- 20 days off a year, and the week between the holidays"
+    },
+    {"title": "Backend Engineer, New Grad", "company": "Fernhollow Labs", "place": "Boston, MA", "style": "hybrid", "hours": 5, "pay": [122000, 145000], "match": 91, "why": [["Python and React", true], ["New grad role", true], ["Boston, MA", true]]},
+    {"title": "Full Stack Engineer I", "company": "Quillmark", "place": "Remote, US", "style": "remote", "hours": 7, "pay": [118000, 140000], "match": 89, "why": [["TypeScript and Node.js", true], ["Remote", true], ["1 year of experience", false]]},
+    {"title": "Software Engineer, Payments", "company": "Saltbox Pay", "place": "New York, NY", "style": "onsite", "hours": 9, "pay": [130000, 155000], "match": 87, "why": [["Java and SQL", true], ["Billing work", true], ["Five days on site", false]]},
+    {"title": "Product Engineer, New Grad", "company": "Lanternwick", "place": "Chicago, IL", "style": "hybrid", "hours": 14, "pay": [112000, 134000], "match": 84, "why": [["React and TypeScript", true], ["New grad role", true], ["Chicago, IL", false]]},
+    {"title": "Software Engineer, Maps", "company": "Brackenfield", "place": "Denver, CO", "style": "hybrid", "hours": 20, "pay": [115000, 138000], "match": 82, "why": [["Python and React", true], ["Trail apps", true], ["Denver, CO", false]]},
+    {"title": "Platform Engineer, New Grad", "company": "Orrery Cloud", "place": "Seattle, WA", "style": "hybrid", "hours": 26, "pay": [135000, 160000], "match": 78, "why": [["Linux", true], ["New grad role", true], ["Kubernetes", false]]},
+    {"title": "Robotics Software Engineer", "company": "Copperline Robotics", "place": "Pittsburgh, PA", "style": "onsite", "hours": 30, "pay": [120000, 146000], "match": 74, "why": [["Python and Linux", true], ["Robotics", false], ["Pittsburgh, PA", false]]},
+    {"title": "Frontend Engineer, New Grad", "company": "Tidewright", "place": "New York, NY", "style": "hybrid", "hours": 34, "pay": [124000, 148000], "match": 86, "why": [["React and TypeScript", true], ["New grad role", true], ["New York, NY", true]]},
+    {"title": "Data Engineer I", "company": "Fernhollow Labs", "place": "Boston, MA", "style": "remote", "hours": 41, "pay": [119000, 141000], "match": 80, "why": [["Python and SQL", true], ["Remote", true], ["Airflow", false]]},
+    {"title": "Software Engineer, Editor", "company": "Quillmark", "place": "Remote, US", "style": "remote", "hours": 48, "pay": [121000, 144000], "match": 83, "why": [["TypeScript", true], ["Remote", true], ["Text editors", false]]},
+    {"title": "Software Engineer, Web", "company": "Brackenfield", "place": "Denver, CO", "style": "remote", "hours": 55, "pay": [113000, 135000], "match": 81, "why": [["React", true], ["Remote", true], ["Denver, CO", false]]}
+  ],
+  "tracker": [
+    {"job": 2, "stage": "queued", "days": 0},
+    {"job": 3, "stage": "queued", "days": 0},
+    {"job": 4, "stage": "queued", "days": 0},
+    {"job": 5, "stage": "applied", "days": 3},
+    {"job": 6, "stage": "applied", "days": 5},
+    {"job": 9, "stage": "interviewing", "days": 9},
+    {"job": 11, "stage": "interviewing", "days": 12},
+    {"job": 12, "stage": "offer", "days": 21}
+  ]
+}

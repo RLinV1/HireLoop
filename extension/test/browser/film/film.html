@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>HireLoop demo film</title>
+    <style>
+      @font-face { font-family: Film; src: url("/shots/inter.woff2") format("woff2"); font-weight: 100 900; }
+      @font-face { font-family: FilmMono; src: url("/shots/mono.woff2") format("woff2"); font-weight: 100 900; }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0e1320; }
+      body { font-family: Film, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+      .scene { position: absolute; inset: 0; overflow: hidden; perspective: 2200px; }
+      .scene > *, .world > *, .sheet > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      .world { transform-style: preserve-3d; }
+      .pic { background-repeat: no-repeat; }
+      .lift { box-shadow: 0 30px 70px rgb(14 19 32 / 0.34), 0 4px 14px rgb(14 19 32 / 0.16); }
+      .big { font-weight: 850; letter-spacing: -0.045em; line-height: 0.98; white-space: nowrap; }
+      .line { display: block; overflow: hidden; padding: 0.06em 0.08em 0.14em 0; margin-bottom: -0.1em; }
+      .line > span { display: inline-block; will-change: transform; }
+      .slab { white-space: nowrap; }
+      .slab > div { width: max-content; overflow: hidden; }
+      .slab span { display: block; padding: 0.2em 0.42em 0.26em; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
+      .ghost { font-weight: 900; letter-spacing: -0.06em; line-height: 0.8; font-size: 760px; white-space: nowrap; }
+      .mono { font-family: FilmMono, monospace; letter-spacing: -0.02em; }
+      .tag { background: #0e1320; color: #fff; font-weight: 750; font-size: 30px; padding: 6px 16px 8px; border-radius: 10px; }
+      .dot { border-radius: 50%; background: #7ef0c4; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/film.js"></script>
+  </body>
+</html>
