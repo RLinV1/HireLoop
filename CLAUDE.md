@@ -102,8 +102,8 @@ Python tooling.
   is the website itself in an in-app view, so every web page is on the
   phone. Its own screens: swipe right on a match to queue it for auto apply,
   left to skip it, and statistics on the applications. It never fills or
-  submits an application: the extension fills the queue and a real person
-  submits. `android/CLAUDE.md`.
+  submits an application itself: the extension fills the queue, and submits
+  under Submit for me or leaves it to a real person. `android/CLAUDE.md`.
 - `desktop/`: the Mac and Windows app (Electron, TypeScript): the same
   HireLoop tab, swiping and statistics as the Android app, from one
   codebase built and tested on both systems in CI. It never fills or
