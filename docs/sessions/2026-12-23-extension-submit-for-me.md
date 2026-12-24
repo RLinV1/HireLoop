@@ -24,3 +24,4 @@ Raymond asked that Auto Apply submit the jobs he swipes right on and tick the ac
 ## Hardening (Dec 24)
 
 - A button that says only "Apply" or "Apply now" counts as the final Submit only inside a form, so a posting page's Apply button, which opens the form, is never pressed by Submit for me. Tests in `test/submit-for-me.test.js`.
+- The store listing's single purpose, its Applied line and its website-content answer now say a form's Submit may be pressed by Submit for me, so what is filed with the Chrome Web Store matches what the extension does.
