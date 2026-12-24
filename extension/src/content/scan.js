@@ -239,7 +239,8 @@
   const STAR_NOTE = /(?:\bfields? (?:marked|with)\b|\brequired (?:fields? )?(?:are )?marked\b)[^.]*[*✱][^.]*|[*✱]\)?\s*(?:indicates|denotes|marks|=)[^.]*/gi;
 
   function asks(s) {
-    return /[a-z].*(\?|[*✱]|\(\s*required\s*\))$/i.test(s.replace(STAR_NOTE, "").trim());
+    const t = s.replace(STAR_NOTE, "").trim();
+    return /[a-z]/i.test(t) && /(\?|[*✱]|\(\s*required\s*\))$/i.test(t);
   }
 
   function marked(s) {

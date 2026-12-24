@@ -1654,6 +1654,10 @@ same fill.
 - **WHEN** a list opens too late for its own question and the controls have no aria-expanded
 - **THEN** no other question takes it and those left are listed under Needs you
 
+#### Scenario: One list has nothing to pick
+- **WHEN** a State list opens with no options and a later list shows its options in its own box, or says it is open
+- **THEN** the later list is still answered
+
 #### Scenario: A list left open by the control before
 - **WHEN** a field's own list is empty and the only options shown belong to another control
 - **THEN** none of them is clicked

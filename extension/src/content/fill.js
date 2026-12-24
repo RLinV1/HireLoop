@@ -291,6 +291,12 @@
         .some((n) => n && (n === option || n === list || Boolean(list && list.contains(n)))));
   }
 
+  function inOwnBox(option, el) {
+    let box = el.parentElement;
+    while (box && !box.contains(option)) box = box.parentElement;
+    return Boolean(box) && !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea, [role='combobox'], [aria-haspopup='listbox']")).some((c) => c !== el && !ownToggle(c, el));
+  }
+
   /** The options a combobox or listbox button opened, nearest list first. */
   function openOptions(el, ctx = {}) {
     const doc = el.ownerDocument;
@@ -302,9 +308,10 @@
         if (found.length) return found;
       }
     }
-    if (el.getAttribute("aria-expanded") === "false" && Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el))) return [];
-    if (ctx.lists && ctx.lists.slow) return [];
-    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el) && !claimedByOther(o, el));
+    const otherOpen = Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el));
+    if (el.getAttribute("aria-expanded") === "false" && otherOpen) return [];
+    const unsure = ctx.lists && ctx.lists.slow && (otherOpen || el.getAttribute("aria-expanded") !== "true");
+    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el) && !claimedByOther(o, el) && (!unsure || inOwnBox(o, el)));
     if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
     // Lever's location suggestions are plain divs beside the box.
     const near = el.closest(".application-question, .application-field, li, form") || doc;

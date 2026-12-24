@@ -310,3 +310,31 @@ for (const [name, control, opensOn] of [
     }
   });
 }
+
+for (const [name, beside] of [["beside the field", true], ["at the end of the page, on fields that say they are open", false]]) {
+  test(`a list with no options does not leave the later lists blank (options ${name})`, async () => {
+    const lists = [["z", "State", null], ...SIX.slice(0, 2), SIX[5]];
+    const doc = page(`<form>${lists.map(([id, label]) => `<div><label id="l${id}">${label}</label><button type="button" id="${id}" aria-haspopup="listbox"${beside ? "" : ' aria-expanded="false"'} aria-labelledby="l${id}"></button><div id="own${id}"></div></div>`).join("")}</form><div id="portal"></div>`);
+    const got = {};
+    for (const [id, , choices] of lists) {
+      const box = doc.getElementById(id);
+      const popup = doc.getElementById(beside ? `own${id}` : "portal");
+      const shut = () => { popup.innerHTML = ""; if (!beside) box.setAttribute("aria-expanded", "false"); };
+      box.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
+      box.addEventListener("click", () => {
+        if (!beside) box.setAttribute("aria-expanded", "true");
+        popup.innerHTML = choices ? `<ul role="listbox">${choices.map((c) => `<li role="option">${c}</li>`).join("")}</ul>` : "<p>No options</p>";
+        for (const o of popup.querySelectorAll("li")) o.addEventListener("click", () => { got[id] = o.textContent; box.textContent = o.textContent; shut(); });
+      });
+    }
+    const results = await fillAll(scan(doc), FACTS, quick);
+    assert.deepEqual(got, { a: "Yes", b: "No", f: "No" });
+    assert.deepEqual(results.map((r) => r.status), ["needs", "filled", "filled", "filled"]);
+  });
+}
+
+test("a very long block of text beside a field is read quickly", () => {
+  const start = performance.now();
+  scan(page(`<div><p>${"word ".repeat(8000)}</p><div><input id="a"></div></div>`));
+  assert.ok(performance.now() - start < 800);
+});
