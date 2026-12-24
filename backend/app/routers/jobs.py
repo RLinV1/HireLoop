@@ -108,7 +108,7 @@ from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
 from app.queries.jobs.recommendations import score_jobs
 from app.queries.jobs.search import every_season, read_search, terms_in
-from app.queries.preferences import fetch_hidden_sites
+from app.queries.preferences import fetch_hidden_sites, fetch_preferences
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import (
     MAX_CUSTOM_ROLES,
@@ -128,6 +128,7 @@ from app.schemas.jobs import (
     SearchFact,
     SeasonKey,
 )
+from app.schemas.preferences import JobPreferences
 from app.schemas.requirements import JobRequirement
 from app.services import postings, requirements
 from app.services.bank import load_bank
@@ -401,6 +402,31 @@ async def recommended_jobs(
         raise HTTPException(404, str(exc)) from exc
 
 
+async def _preferred(db: AsyncSession, applicant_id: uuid.UUID) -> JobFilters:
+    """The applicant's saved Job Preferences as the Jobs page's filters."""
+    saved = await fetch_preferences(db, applicant_id) or JobPreferences()
+    return await read_filters(
+        location=saved.location,
+        work_style=saved.work_style,
+        role=saved.role,
+        custom_role=saved.custom_role,
+        experience=saved.experience,
+        job_type=saved.job_type,
+        job_site=[],
+        posted_within=None,
+        min_pay=saved.min_pay,
+        max_pay=saved.max_pay,
+        pay_per=saved.pay_per,
+        start_term=saved.start_term,
+        visa=saved.visa,
+        auto_apply=False,
+        company=None,
+        q=None,
+        applicant_id=applicant_id,
+        db=db,
+    )
+
+
 @router.get("/recommended/{applicant_id}/home", response_model=HomeMatches)
 async def recommended_home(
     applicant_id: uuid.UUID,
@@ -415,12 +441,13 @@ async def recommended_home(
     best `limit`, the best `limit` auto apply can fill, and when each job
     posted within `posted_within` days scoring at least `min_match` went
     up. Served from the kept result while nothing it was made from has
-    changed. 404 while the bank is empty."""
+    changed. Only jobs the applicant's Job Preferences keep, as the Jobs
+    page opens. 404 while the bank is empty."""
     assert_applicant_owns(account, applicant_id)
-    hidden_sites = await fetch_hidden_sites(db, account.id)
+    filters = await _preferred(db, account.id)
     key = (
         account.id, await kept.made_from(db, account.id), posted_within, min_match, limit,
-        tuple(hidden_sites),
+        kept.filters_key(filters),
     )
     if (hit := home.KEPT.get(key)) is not None:
         return hit
@@ -429,7 +456,7 @@ async def recommended_home(
         raise HTTPException(404, "Your experience bank is empty")
     matches = await home.home_matches(
         db, account, bank, posted_within=posted_within, min_match=min_match, limit=limit,
-        hidden_sites=hidden_sites,
+        filters=filters,
     )
     home.KEPT.put(key, matches)
     return matches
