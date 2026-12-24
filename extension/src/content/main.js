@@ -395,10 +395,13 @@
     // the general fill leaves every element they dealt with alone.
     const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
+    // Tick terms boxes (Settings > Auto Apply), never on a page with a
+    // job-site account form: agreeing there opens an account, the applicant's to do.
+    const tickTerms = Boolean(data.auto_apply && data.auto_apply.tick_terms) && !account;
     const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickTerms: Boolean(data.auto_apply && data.auto_apply.tick_terms) })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickTerms })),
     ];
     if (ctl !== ns.control) return;
     if (workday && isTop && !ctl.stopped) followWorkday();
