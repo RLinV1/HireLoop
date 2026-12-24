@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from workit_scraper import providers
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Job, Refused, fetch
+from workit_scraper.shortlist import Tag, stage
 
 from app.scripts.import_jobs import Report, _sync_locations, parse_posted_at
 from app.services.location_resolver import LocationResolver
@@ -26,21 +27,15 @@ logger = logging.getLogger(__name__)
 _WORK_STYLE = {"Remote": "remote", "Hybrid": "hybrid", "On site": "onsite"}
 
 
-def _experience_level(facts) -> str | None:
-    if facts is None:
-        return None
-    jt = facts.job_type
-    if jt is None:
-        return None
-    if jt == "internship":
-        return "student"
-    return "new_grad"
+def _job_type(title: str, facts) -> str:
+    found = stage(title)
+    if found and found.tag is Tag.INTERN:
+        return "internship"
+    return (facts.job_type if facts else None) or "full_time"
 
 
-def _job_type(facts) -> str | None:
-    if facts is None:
-        return None
-    return facts.job_type
+def _experience_level(title: str, facts) -> str:
+    return "student" if _job_type(title, facts) == "internship" else "new_grad"
 
 
 def _work_style(job, facts) -> str | None:
@@ -296,8 +291,8 @@ async def commit_description_batch(
             pay = facts.pay if facts else None
             urls.append(row.apply_url)
             descs.append(described.page.description)
-            jts.append(_job_type(facts))
-            els.append(_experience_level(facts))
+            jts.append(_job_type(described.title, facts))
+            els.append(_experience_level(described.title, facts))
             wss.append(_work_style(described, facts))
             smins.append(pay.low if pay else None)
             smaxs.append(pay.high if pay else None)
