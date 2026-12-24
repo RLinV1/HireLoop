@@ -3,12 +3,14 @@
 import { useRef, useState, type ChangeEvent } from "react";
 
 import { PendingResumeCard, ResumeRow, type RowPick } from "@/components/resume-row";
+import { ResumeUploadDialog } from "@/components/resume-upload-dialog";
 import { RESUME_ACCEPT, resumeFileError } from "@/components/resume-upload";
 import { MAX_UPLOADS } from "@/lib/resume-limits";
 import { openDownload } from "@/lib/save-file";
 import {
   deleteResume,
   getResumeFileUrl,
+  previewPrimaryResume,
   renameResume,
   uploadResume,
   type ResumeItem,
@@ -43,6 +45,10 @@ const MAX_RESUMES = MAX_UPLOADS;
  * KAN-362; the bank ends the same either way (ADR 0005: a delete takes the
  * upload's entries with it, a replace swapped them).
  *
+ * The upload fills only the profile's empty fields. When the new file is the
+ * primary resume and says something else than the profile, Review Personal
+ * Info opens by itself, so an older resume's details never stay unseen.
+ *
  * Every change calls `reload`, which reads both lists again: one star
  * spans every resume, and the API makes a student's only resume the
  * primary, so a local guess at the stars would drift from the API's.
@@ -59,6 +65,7 @@ export function useResumeUpload({
 }) {
   // The name of the file in flight, or null.
   const [uploading, setUploading] = useState<string | null>(null);
+  const [review, setReview] = useState<ResumeItem | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -77,10 +84,14 @@ export function useResumeUpload({
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const { error, duplicateOf, duplicateName } = await uploadResume(fd);
+      const { resume, error, duplicateOf, duplicateName } = await uploadResume(fd);
       if (duplicateOf) return onDuplicate(duplicateOf, duplicateName ?? "Uploaded resume");
       if (error) return setUploadError(error);
       await reload();
+      if (resume?.is_default) {
+        const { changes } = await previewPrimaryResume(resume.id);
+        if (changes?.length) setReview(resume);
+      }
     } catch {
       setUploadError("Could not upload the resume. Refresh the page and try again.");
     } finally {
@@ -98,7 +109,19 @@ export function useResumeUpload({
 
   const pick = () => inputRef.current?.click();
   const input = (
-    <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={handleSelect} hidden />
+    <>
+      <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={handleSelect} hidden />
+      <ResumeUploadDialog name={uploading} />
+      {review && (
+        <PrimaryResumeDialog
+          id={review.id}
+          name={review.original_filename ?? "this resume"}
+          primary
+          onClose={() => setReview(null)}
+          onSaved={reload}
+        />
+      )}
+    </>
   );
 
   const notes = uploadError && (

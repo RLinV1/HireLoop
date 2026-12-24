@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
+import { ResumeUploadDialog } from "@/components/resume-upload-dialog";
 import { Composer, Message, Typing, ScoutMark as Mark } from "@/components/scout/chat";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -247,7 +248,7 @@ export function Intake({
   const [importing, setImporting] = useState(autoImport);
   // The upload's own import; unset, the card runs Import Again on the default one.
   const [uploaded, setUploaded] = useState<ImportResponse | undefined>();
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [imported, setImported] = useState(false);
@@ -534,12 +535,12 @@ export function Intake({
     const file = event.target.files?.[0];
     event.target.value = ""; // The same file can be picked again after a failure.
     if (!file) return;
-    setUploading(true);
+    setUploading(file.name);
     setUploadError(null);
     const fd = new FormData();
     fd.append("file", file);
     const { resume, error } = await uploadResume(fd);
-    setUploading(false);
+    setUploading(null);
     if (!resume) return setUploadError(error ?? "Could not upload the resume. Try again.");
     if (resume.bank) {
       setUploaded({ ...resume.bank, resume_id: resume.id, filename: resume.original_filename });
@@ -618,7 +619,7 @@ export function Intake({
       <Button
         size="sm"
         onClick={() => fileInput.current?.click()}
-        disabled={uploading || answering || saving}
+        disabled={uploading !== null || answering || saving}
       >
         <FileArrowUpIcon aria-hidden /> {uploading ? "Reading Resume…" : "Upload Resume"}
       </Button>
@@ -631,7 +632,10 @@ export function Intake({
   );
 
   const fileField = (
-    <input ref={fileInput} type="file" accept=".pdf,.docx" onChange={upload} hidden />
+    <>
+      <input ref={fileInput} type="file" accept=".pdf,.docx" onChange={upload} hidden />
+      <ResumeUploadDialog name={uploading} />
+    </>
   );
 
   /** The resume question's answers. Every answer Scout offers is a
@@ -644,16 +648,16 @@ export function Intake({
         <Chip
           variant="suggestion"
           onClick={() => fileInput.current?.click()}
-          disabled={uploading || answering || saving}
+          disabled={uploading !== null || answering || saving}
         >
           <FileArrowUpIcon aria-hidden />
           {uploading ? "Reading Resume…" : "Upload Resume"}
         </Chip>
-        <Chip variant="suggestion" disabled={uploading} onClick={() => setImporting(true)}>
+        <Chip variant="suggestion" disabled={uploading !== null} onClick={() => setImporting(true)}>
           <FileTextIcon aria-hidden /> Use One I Uploaded
         </Chip>
         {stage && (
-          <Chip variant="suggestion" disabled={uploading} onClick={startWithoutResume}>
+          <Chip variant="suggestion" disabled={uploading !== null} onClick={startWithoutResume}>
             <ChatTextIcon aria-hidden /> Start Without One
           </Chip>
         )}
