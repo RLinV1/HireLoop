@@ -75,7 +75,12 @@
       if (i && block === buffer[i - 1][1]) blocks[blocks.length - 1] += ` ${t}`;
       else blocks.push(t);
     });
-    while (blocks.length > 1 && blocks.join(" ").length > 400 && !(blocks[0].includes("?") || REQUIRED_MARK.test(blocks[0]))) blocks.shift();
+    if (blocks.join(" ").length > 400) {
+      let from = blocks.findLastIndex(marked);
+      if (from < 0) from = blocks.findLastIndex((b) => b.includes("?"));
+      if (from > 0) blocks.splice(0, from);
+      while (from < 0 && blocks.length > 1 && blocks.join(" ").length > 400) blocks.shift();
+    }
     const label = cleanLabel(blocks.join(" "));
     return label.length <= 1500 ? label : `${label.slice(0, 600)} … ${label.slice(-600)}`;
   }
@@ -216,7 +221,7 @@
     const another = Array.from(doc.querySelectorAll("input[type=file]")).some((f) => {
       if (f === el) return false;
       const said = words(`${labelFor(f)} ${f.id} ${f.name}`);
-      return /\b(resume|résumé|cv|curriculum vitae)\b/.test(said) && !/\bcover\b/.test(said);
+      return /\b(resume|résumé|cv|curriculum vitae)\b/.test(said) && !/\bcover\b/.test(said) && !/\bauto ?fill\b/.test(words(labelFor(f)));
     });
     if (!another) return false;
     let n = el.parentElement;
@@ -231,6 +236,11 @@
   }
 
   const REQUIRED_MARK = /[*✱]|\(\s*required\s*\)/i;
+  const STAR_NOTE = /(?:\bfields? (?:marked|with)\b|\brequired (?:fields? )?(?:are )?marked\b)[^.]*[*✱][^.]*|[*✱]\)?\s*(?:indicates|denotes|marks|=)[^.]*/gi;
+
+  function marked(s) {
+    return REQUIRED_MARK.test(String(s || "").replace(STAR_NOTE, ""));
+  }
 
   // A star the page hides from screen readers (Workday's <abbr aria-hidden>
   // "*" in a label) still marks the field required for people.
@@ -268,7 +278,7 @@
   }
 
   function isRequired(el, label) {
-    if (el.required || el.getAttribute("aria-required") === "true" || REQUIRED_MARK.test(String(label || ""))) return true;
+    if (el.required || el.getAttribute("aria-required") === "true" || marked(label)) return true;
     if (starredLabel(el) || markedRequired(el)) return true;
     // One box of a group the form marks required as a whole ("From*" over
     // its month and year boxes).
@@ -424,11 +434,16 @@
   }
 
   function jobAlert(el) {
+    const own = labelFor(el);
+    if (!/\balerts?\b/i.test(own) && (el.tagName === "SELECT" || isRequired(el, own))) return false;
     const form = el.closest("form");
     if (form && (form.querySelector(APPLICATION_CONTROLS) || Array.from(form.querySelectorAll("input:not([type=hidden])")).some(namesApplicant))) return false;
     for (let n = el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 5; n = n.parentElement, i++) {
       if (n.querySelector(APPLICATION_CONTROLS) || n.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]), select").length > 3) return false;
-      const said = (n.textContent || "").replace(/\s+/g, " ").trim();
+      if (Array.from(n.querySelectorAll("input:not([type=hidden])")).some(namesApplicant)) return false;
+      const box = n.cloneNode(true);
+      box.querySelectorAll("select, option, [role='listbox']").forEach((x) => x.remove());
+      const said = (box.textContent || "").replace(/\s+/g, " ").trim();
       if (said.length > 300) return false;
       if (JOB_ALERT.test(said)) return true;
     }
@@ -519,7 +534,7 @@
           if (!visible(el)) continue;
           answerGroups.add(el);
           const d = base(el, "buttons", precedingText(el, 4));
-          d.required = d.required || REQUIRED_MARK.test(d.label);
+          d.required = d.required || marked(d.label);
           d.options = kids.map((k) => ({ label: textOf(k), value: textOf(k), el: k }));
           d.filled = kids.some((k) => k.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(k.className));
           out.push(d);
@@ -552,7 +567,7 @@
       d.id = "";
       if (new Set(g.els.map((e) => e.name)).size > 1) Object.assign(d, { name: "", automation: "" });
       d.els = g.els;
-      d.required = d.required || g.els.some((e) => e.required) || REQUIRED_MARK.test(label);
+      d.required = d.required || g.els.some((e) => e.required) || marked(label);
       d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
       d.filled = g.els.some((e) => e.checked);
       result.push(d);

@@ -424,7 +424,8 @@
     if (key === "school") {
       const mine = schoolCore(want);
       const same = mine ? labels.findIndex((w) => schoolCore(w) === mine) : -1;
-      return same >= 0 ? same : other;
+      if (same >= 0) return same;
+      return mine && labels.some((w) => ` ${schoolCore(w)} `.includes(` ${mine} `)) ? -1 : other;
     }
     const near = closestByWords(labels, want);
     return near >= 0 ? near : other;

@@ -1,7 +1,9 @@
 // Fills one live job page with the extension and stops: it never presses
-// Submit or Create Account, and it blocks every request that would send
-// data to the job site (anything but GET/HEAD, or a GraphQL query that only
-// reads, such as Ashby's job and form, to a host other than the local stack). Prints what was filled and saves a screenshot.
+// Submit or Create Account. To any host but the local stack it lets out only
+// GET/HEAD/OPTIONS and a GraphQL query with no mutation or subscription (such
+// as Ashby's job and form), and it closes WebSockets; a GET, such as a search
+// box's, does carry what was typed. Prints what was filled and saves a
+// screenshot.
 //
 //   docker compose -f selfhost/docker-compose.yml up -d --wait
 //   CHROME_PATH=/path/to/chromium node test/browser/live.mjs <job page URL>
@@ -16,6 +18,7 @@
 // a PUT to a storage host. Anything naming submit or apply stays blocked).
 import { testCopy, launch, fillAndReview } from "./harness.mjs";
 import { Api, seedApplicant, PERSON } from "./stack.mjs";
+import { readsOnly } from "./reads-only.mjs";
 import { screencast } from "./screencast.mjs";
 
 const target = process.argv[2];
@@ -34,16 +37,6 @@ console.log(`# applicant ${seeded.id} (${PERSON.email})`);
 const { work, copy } = testCopy(["http://localhost/*", `https://${jobHost}/*`], { openPanel: true });
 const args = process.env.PROXY ? [`--proxy-server=${process.env.PROXY}`, "--proxy-bypass-list=localhost;127.0.0.1"] : [];
 const { context, worker, extensionId } = await launch(copy, work, { args, video: Boolean(process.env.RECORD) });
-
-function isGraphqlRead(req) {
-  if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
-  try {
-    const body = JSON.parse(req.postData() || "");
-    return [body].flat().every((op) => typeof op.query === "string" && /^\s*query\b/.test(op.query));
-  } catch {
-    return false;
-  }
-}
 
 const ALLOW_UPLOAD = process.env.ALLOW_UPLOAD === "1";
 const SENDS = /submit|apply|application(?!s?file)|candidate/i;
@@ -64,10 +57,11 @@ function isUpload(req) {
 
 const blocked = [];
 const uploads = [];
+await context.routeWebSocket(/.*/, (ws) => { blocked.push(`WEBSOCKET ${ws.url().slice(0, 160)}`); ws.close(); });
 await context.route("**/*", (route) => {
   const req = route.request();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(req.url()) || req.url().startsWith("chrome-extension://");
-  if (!local && !["GET", "HEAD", "OPTIONS"].includes(req.method()) && !isGraphqlRead(req)) {
+  if (!local && !readsOnly(req)) {
     blocked.push(`${req.method()} ${req.url().slice(0, 120)}`);
     if (isUpload(req)) {
       uploads.push(`${req.method()} ${req.url().slice(0, 120)}`);

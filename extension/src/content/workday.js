@@ -162,11 +162,9 @@
     if (index < 0) {
       // The list on screen before Enter is stale until the search answers:
       // wait for a new one (Adobe keeps its categories up while you type).
-      const stale = new Set(found);
-      const shownNow = (list) => list.map(promptOptionText).join("|");
-      const was = shownNow(found);
+      const changed = fill.changedSince(found, promptOptionText);
       if (searchEnter(input)) {
-        const fresh = await until(ctx, () => { const f = promptOptions(input); return f.some((o) => !stale.has(o)) || (f.length && shownNow(f) !== was) ? f : null; }, 4000);
+        const fresh = await until(ctx, () => { const f = promptOptions(input); return changed(f) ? f : null; }, 4000);
         found = real(fresh || promptOptions(input));
         index = choose(found);
       }

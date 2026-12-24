@@ -349,7 +349,7 @@
       return { key: null, via: "none" };
     }
 
-    if (PLACE_WISH.test(h.primary) && !/\brelocat/.test(h.primary) && !isQuestion(d, h)) return { key: null, via: "preference" };
+    if (PLACE_WISH.test(h.primary) && !/\brelocat/.test(h.primary)) return isQuestion(d, h) ? { key: "question", via: "shape" } : { key: null, via: "preference" };
 
     // One box of a date split in parts ("Month", "Year"): which date it is
     // lives in a heading this field doesn't carry, and an id such as
