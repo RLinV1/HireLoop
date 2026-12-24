@@ -87,7 +87,10 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   swiping right and left, Undo, the keys, Date Posted, a card's company logo or letter, Statistics, the
   HireLoop tab keeping to the website, a website that doesn't open, a held
   key or double click swiping one card, the tray looking again after a
-  swipe right and Undo, both pages' crash recovery, a maximized window
+  swipe right and Undo, the tray saying the server can't be reached and
+  clearing it (the tray's labels are recorded by wrapping
+  `Tray.prototype.setContextMenu`), focus looks held back until a swipe,
+  both pages' crash recovery, a maximized window
   coming back maximized (skipped where the display has no window manager,
   as under xvfb), a server
   that redirects, Sign out, a refused session and a relaunch. Links leaving
@@ -176,7 +179,14 @@ tracker-stage.ts`); a card names its posting's site with the web app's
   forward and after a swipe right or its Undo (`queue`/`dequeue` in
   `main.ts`). One look runs at a time; a look asked for during another runs
   once after it (`core/one-at-a-time.ts`), so a swipe or sign-in during a
-  slow look is never left out. A notification goes out only
+  slow look is never left out. The window coming forward looks (and reads
+  the Swipe switch) only when its last such look or the sign-in was 30 s
+  ago or more, a swipe or Undo came since, or the last look couldn't reach the server
+  (`core/freshness.ts`). A failed look keeps the counts and adds "Couldn't
+  reach your server · last checked <time>" ("Couldn't check your queue" for
+  an error answer) to the menu and tooltip until a look works
+  (`statusLines` in `core/alerts.ts`); the `applications` hook returns null
+  only when signed out and throws otherwise. A notification goes out only
   when the number of jobs that need the applicant goes up (never for the
   first look after sign-in), and only while Notify Me is on (`settings.json`
   `notify`). The last notification is kept (one nobody holds can lose its

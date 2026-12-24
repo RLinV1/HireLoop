@@ -23,6 +23,7 @@ interface StandIn {
     lastMatchesQuery: string;
     logoAuth: string[];
     autoApply: { submit_for_me: boolean; tick_terms: boolean; swipe_deck: boolean };
+    applicationsDown: boolean;
   };
   close(): Promise<void>;
 }
@@ -154,6 +155,92 @@ test("the tray looks at the queue again after a swipe right and its Undo", async
   await page.click("#undo");
   await expect.poll(() => server.state.stages.has(job(1))).toBe(false);
   await expect.poll(looks).toBeGreaterThan(afterQueue);
+  await app.close();
+});
+
+/** Records the tray's menu labels and tooltip each time it's drawn (the Tray API can't read them back). */
+async function watchTray(app: ElectronApplication) {
+  await app.evaluate(({ Tray }) => {
+    const seen = { menu: [] as string[], tip: "" };
+    (globalThis as unknown as { tray: typeof seen }).tray = seen;
+    const setMenu = Tray.prototype.setContextMenu;
+    Tray.prototype.setContextMenu = function (menu) {
+      seen.menu = menu ? menu.items.map((i) => i.label) : [];
+      return setMenu.call(this, menu);
+    };
+    const setTip = Tray.prototype.setToolTip;
+    Tray.prototype.setToolTip = function (tip) {
+      seen.tip = tip;
+      return setTip.call(this, tip);
+    };
+  });
+  return {
+    menu: () => app.evaluate(() => (globalThis as unknown as { tray: { menu: string[] } }).tray.menu),
+    tip: () => app.evaluate(() => (globalThis as unknown as { tray: { tip: string } }).tray.tip),
+  };
+}
+
+const focusWindow = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]!.emit("focus");
+  });
+
+test("the tray says when the server can't be reached, and clears it when a look works", async () => {
+  const { app, page } = await launch();
+  const tray = await watchTray(app);
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await expect.poll(tray.menu).toContain("0 jobs in your queue · 1 need you");
+
+  // The server stops answering: a swipe right's look fails, and the old counts say so.
+  server.state.applicationsDown = true;
+  await page.click("#queue");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
+  await expect
+    .poll(async () => (await tray.menu()).find((l) => l.startsWith("Couldn't reach your server · last checked ")))
+    .toBeTruthy();
+  expect(await tray.menu()).toContain("0 jobs in your queue · 1 need you");
+  expect(await tray.tip()).toContain("Couldn't reach your server");
+
+  // Back: the window coming forward looks again at once (a failed look isn't held back), and the line goes.
+  server.state.applicationsDown = false;
+  await focusWindow(app);
+  await expect.poll(tray.menu).toContain("1 job in your queue · 1 need you");
+  expect((await tray.menu()).some((l) => l.startsWith("Couldn't"))).toBe(false);
+  expect(await tray.tip()).toBe("HireLoop: 1 job in your queue · 1 need you");
+  await app.close();
+});
+
+test("the window coming forward looks at most once per 30 seconds, unless a swipe came since", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  const count = (line: string) => server.state.log.filter((l) => l === line).length;
+  const looks = () => count(`GET /applicants/${APPLICANT}/applications`);
+  const switches = () => count(`GET /applicants/${APPLICANT}/auto-apply/settings`);
+  await expect.poll(looks).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  const before = { looks: looks(), switches: switches() };
+
+  // Just signed in: switching back to the window again and again calls nothing.
+  for (let i = 0; i < 3; i++) await focusWindow(app);
+  await page.waitForTimeout(500);
+  expect({ looks: looks(), switches: switches() }).toEqual(before);
+
+  // A swipe left (which doesn't look itself): the next focus looks at both, once.
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("skipped");
+  await page.waitForTimeout(300);
+  const afterSwipe = { looks: looks(), switches: switches() };
+  await focusWindow(app);
+  await expect.poll(looks).toBe(afterSwipe.looks + 1);
+  await expect.poll(switches).toBe(afterSwipe.switches + 1);
+  await focusWindow(app);
+  await page.waitForTimeout(500);
+  expect({ looks: looks(), switches: switches() }).toEqual({
+    looks: afterSwipe.looks + 1,
+    switches: afterSwipe.switches + 1,
+  });
   await app.close();
 });
 

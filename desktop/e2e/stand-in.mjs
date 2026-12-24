@@ -93,6 +93,8 @@ export function startStandIn() {
     /** The Authorization header each logo request came with ("" for none). */
     logoAuth: [],
     lastMatchesQuery: "",
+    /** True: the applications list drops the connection, as a server that can't be reached. */
+    applicationsDown: false,
     history: [
       { job: job(20, "Junipera", 4), stage: "applied", added_at: iso(5), applied_at: iso(2) },
       { job: job(21, "Kestrel Labs", 4), stage: "interviewing", added_at: iso(10), applied_at: iso(9) },
@@ -224,6 +226,7 @@ export function startStandIn() {
       return send(200, { job_id: id, stage: state.stages.get(id) });
     }
     if (req.method === "GET" && rest === "/applications") {
+      if (state.applicationsDown) return req.socket.destroy();
       const mine = [...state.stages].map(([id, stage]) => ({
         job: state.jobs.find((j) => j.id === id),
         stage,

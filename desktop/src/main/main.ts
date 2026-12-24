@@ -22,6 +22,7 @@ import { AUTOSTART_FILE, autostartEntry, autostartOn } from "../core/autostart.t
 import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
 import { validDatePosted } from "../core/date-posted.ts";
 import { cleanFilters } from "../core/deck-filters.ts";
+import { Freshness } from "../core/freshness.ts";
 import { LogoCache } from "../core/logos.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
 import { guessWebAddress, isWebAddress, parseWebAddress } from "../core/web-address.ts";
@@ -50,6 +51,8 @@ let api: HireLoopApi | null = null;
 /** The deck's logos for this session (src/core/logos.ts), from the signed-in server only. */
 const logos = new LogoCache((domain) => (api ? api.logo(domain) : Promise.resolve(null)));
 let statusIcon: StatusIcon;
+/** The looks the window coming to the front asks for: at most one per 30 s unless a swipe or a failed look came since. */
+const focusLooks = new Freshness();
 let shownOnce = false;
 
 if (!smoke && !app.requestSingleInstanceLock()) {
@@ -119,13 +122,10 @@ async function start() {
   // Windows shows notifications only for an app with this id (the installer's shortcut carries it).
   if (process.platform === "win32") app.setAppUserModelId("io.github.rlinv1.hireloop");
   statusIcon = new StatusIcon({
+    // Signed out is null; an unreachable server or an error throws, so the tray says so.
     applications: async () => {
       if (!api || !store.get()) return null;
-      try {
-        return await api.applications(await applicantId());
-      } catch {
-        return null;
-      }
+      return api.applications(await applicantId());
     },
     open: openApp,
     // With no website known yet, the HireLoop tab is where to find it.
@@ -149,6 +149,8 @@ async function start() {
     statusIcon.start();
     if (!api?.signedIn) statusIcon.stop();
   }
+  // Starting signed in looks at both (the tray now, the Swipe switch when the window asks for its state).
+  if (api?.signedIn) focusLooks.looked(Date.now());
 }
 
 // Open at Login (the tray menu): only for the installed app. A copy run from a
@@ -278,8 +280,12 @@ function createWindow() {
     shownOnce = true;
   });
   win.on("focus", () => {
-    if (api?.signedIn && !smoke) void statusIcon.check();
-    if (api?.signedIn) void refreshSwipe();
+    if (!api?.signedIn) return;
+    // A look that couldn't reach the server tries again at the next chance; otherwise one look per 30 s is enough.
+    if (statusIcon.unreachable) focusLooks.markStale();
+    if (!focusLooks.due(Date.now())) return;
+    if (!smoke) void statusIcon.check();
+    void refreshSwipe();
   });
   win.on("close", () => {
     // The size it has when not maximized, and whether it was: a maximized
@@ -515,6 +521,7 @@ function registerIpc() {
       swipeOn = (await next.swipeDeck(me.id).catch(() => null)) ?? true;
       buildMenu();
       statusIcon.start();
+      focusLooks.looked(Date.now());
       return appState();
     }),
   );
@@ -524,6 +531,7 @@ function registerIpc() {
     store.set(null);
     api = null;
     statusIcon.stop();
+    focusLooks.reset();
     logos.clear();
     await website.clear();
     return appState();
@@ -542,6 +550,8 @@ function registerIpc() {
         const job = text(a.jobId, 200);
         if (!job) throw new ApiError(0, "That job isn't valid.");
         const value = await fn(await applicantId(), job);
+        // Any swipe or Undo: the next time the window comes forward looks again.
+        focusLooks.markStale();
         if (queueChanged && !smoke) void statusIcon.check();
         return value ?? null;
       });

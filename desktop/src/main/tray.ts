@@ -4,17 +4,20 @@
 // comes forward. The icon's menu shows how many jobs are queued and how
 // many need the applicant, the Mac's Dock icon shows the second as a
 // badge, and a notification says so when that number goes up (it can be
-// turned off in the menu). It reads only the user's own server.
+// turned off in the menu). When a look fails, the menu says the server
+// couldn't be reached and when the counts are from, until a look works.
+// It reads only the user's own server.
 
 import path from "node:path";
 import { app, Menu, Notification, Tray, nativeImage } from "electron";
-import { alertFor, countsOf, summary, type Counts } from "../core/alerts.ts";
+import { alertFor, countsOf, statusLines, type CheckFailure, type Counts } from "../core/alerts.ts";
+import { NetworkError } from "../core/api.ts";
 import { oneAtATime } from "../core/one-at-a-time.ts";
 
 const EVERY_MS = 10 * 60 * 1000;
 
 export interface TrayHooks {
-  /** The applications list, or null when signed out or the server can't be reached. */
+  /** The applications list, or null when signed out. Throws when the server can't be reached or fails. */
   applications(): Promise<Parameters<typeof countsOf>[0] | null>;
   open(tab?: "website" | "swipe" | "stats"): void;
   openAutoApply(): void;
@@ -30,6 +33,10 @@ export interface TrayHooks {
 export class StatusIcon {
   private tray: Tray | null = null;
   private counts: Counts | null = null;
+  /** Why the last look failed, or null when it worked (or none ran yet). */
+  private failure: CheckFailure | null = null;
+  /** When a look last worked, since sign-in. */
+  private lastGood: number | null = null;
   private timer: NodeJS.Timeout | null = null;
   /**
    * The last notification, kept so its click still opens Auto Apply (one
@@ -68,6 +75,8 @@ export class StatusIcon {
     this.timer = null;
     this.generation++;
     this.counts = null;
+    this.failure = null;
+    this.lastGood = null;
     this.shown?.close();
     this.shown = null;
     if (process.platform === "darwin") app.setBadgeCount(0);
@@ -81,11 +90,22 @@ export class StatusIcon {
    */
   readonly check = oneAtATime(async () => {
     const generation = this.generation;
-    const list = await this.hooks.applications();
+    let list: Parameters<typeof countsOf>[0] | null;
+    try {
+      list = await this.hooks.applications();
+    } catch (e) {
+      // Signed out meanwhile (a refused session stops the tray): nothing to show.
+      if (generation !== this.generation) return;
+      this.failure = e instanceof NetworkError ? "unreachable" : "error";
+      this.draw();
+      return;
+    }
     if (!list || generation !== this.generation) return;
     const now = countsOf(list);
     const alert = alertFor(this.counts, now);
     this.counts = now;
+    this.failure = null;
+    this.lastGood = Date.now();
     if (process.platform === "darwin") app.setBadgeCount(now.needsYou);
     this.draw();
     if (alert && this.hooks.notify() && Notification.isSupported()) {
@@ -104,16 +124,26 @@ export class StatusIcon {
     return this.counts;
   }
 
+  /**
+   * Whether the last look couldn't reach the server, so the next chance to
+   * look shouldn't wait (nothing reached the server). An error answer waits
+   * as usual, so a failing server isn't called on every focus.
+   */
+  get unreachable(): boolean {
+    return this.failure === "unreachable";
+  }
+
   private draw() {
     if (!this.tray) return;
     const signedIn = this.timer !== null;
+    const lines = statusLines(this.counts, this.failure, this.lastGood, clock);
     const items: Electron.MenuItemConstructorOptions[] = [
       { label: "Open HireLoop", click: () => this.hooks.open() },
       { type: "separator" },
     ];
     if (signedIn) {
       items.push(
-        { label: summary(this.counts), enabled: false },
+        ...lines.map((label) => ({ label, enabled: false })),
         ...(this.hooks.swipe() ? [{ label: "Swipe on Matches", click: () => this.hooks.open("swipe") }] : []),
         { label: "Statistics", click: () => this.hooks.open("stats") },
         { label: "Open Auto Apply in Browser", click: () => this.hooks.openAutoApply() },
@@ -146,8 +176,16 @@ export class StatusIcon {
     }
     items.push({ label: "Quit HireLoop", role: "quit" });
     this.tray.setContextMenu(Menu.buildFromTemplate(items));
-    this.tray.setToolTip(signedIn ? `HireLoop: ${summary(this.counts)}` : "HireLoop");
+    this.tray.setToolTip(signedIn ? `HireLoop: ${lines.join(" · ")}` : "HireLoop");
   }
+}
+
+/** A look's time for the menu: the time of day, with the date when it wasn't today. */
+function clock(ms: number): string {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (at.toDateString() === new Date().toDateString()) return time;
+  return `${at.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
 
 function icon() {

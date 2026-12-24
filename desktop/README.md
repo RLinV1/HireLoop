@@ -35,8 +35,10 @@ shows how many jobs are in your queue and how many need you, and opens the
 app on any screen. When a job needs you (Auto Apply stopped at a question
 only you can answer), HireLoop sends a notification, and on a Mac the Dock
 icon shows the count. Turn notifications off with **Notify Me When Jobs Need
-Me** in the icon's menu. The app looks every ten minutes, and whenever you
-bring its window forward. On a Mac, closing the window leaves HireLoop in
+Me** in the icon's menu. The app looks every ten minutes, and when you
+bring its window forward (at most every 30 seconds, unless you swiped
+since). If it can't reach your server, the menu says so and shows when it
+last checked, until a look works again. On a Mac, closing the window leaves HireLoop in
 the menu bar; quit it from the icon's menu or with Cmd+Q. **Open at Login**
 in the icon's menu starts HireLoop when you sign in to your computer, so
 the notifications keep coming; on Windows it then waits in the notification
