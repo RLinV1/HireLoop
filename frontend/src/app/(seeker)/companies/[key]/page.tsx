@@ -120,7 +120,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
           </p>
         )}
         <FeedTransition>
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <JobFilters locations={getJobLocations()} facets={getJobFacets()} filters={filters} />
           </div>
           <PendingFeed>
