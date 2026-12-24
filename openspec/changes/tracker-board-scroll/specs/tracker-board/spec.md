@@ -15,8 +15,8 @@ SHALL offer Undo.
 - **WHEN** the applicant drags an applied card to In Progress
 - **THEN** it moves there at once, with no question, and Undo is offered
 
-#### Scenario: The stage menu on a phone
-- **WHEN** the applicant picks In Progress from an applied card's stage menu
+#### Scenario: The stage menu
+- **WHEN** the applicant, on a touch screen, picks In Progress from an applied card's stage menu
 - **THEN** the card moves to In Progress and keeps its sent resume
 
 #### Scenario: A computer with a mouse
