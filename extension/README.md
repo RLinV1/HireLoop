@@ -316,7 +316,8 @@ same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
 can send an application at once. **I'm interested** is yours to press. No
 link with `data-method` or to a document or archive is followed. Nothing is
 followed while another control that starts with "Apply" leads elsewhere
-("Apply with/via/using …" and "Apply filters" aside), and nothing is on a host that can't
+("Apply filters" and "Apply with/via/using" a named service such as LinkedIn
+or Indeed aside), and nothing is on a host that can't
 tell one company from another (Jobvite `/careers/`, Dayforce
 `CandidatePortal`, SuccessFactors, `myworkdaysite.com`, Paylocity).
 Otherwise the tab waits and says why, on its badge, in the side panel and on the Auto Apply

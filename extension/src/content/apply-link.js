@@ -8,7 +8,7 @@
   const PLAIN = /^(apply( now| online| today)?( (for|to) (this|the) (job|position|role|opening|opportunity)( online)?)?|apply for (job|position|this))$/i;
   const MAY_SEND = /^(i['’]m interested|start (your |my )?application)$/i;
   const SENDS_AT_ONCE = /^(easy|quick|1[- ]?click|one[- ]click) apply$/i;
-  const APPLYING = /^apply\b(?! (with|via|using|filters?)\b)/i;
+  const APPLYING = /^apply\b(?! filters?\b| (with|via|using) (linkedin|indeed|seek|google|facebook|xing|glassdoor|ziprecruiter|handshake)\b)/i;
   const BOX_EDGE = "section, dialog, main, [role='main'], [role='dialog']";
   const SITE_PARTS = "nav, [role='navigation'], [role='banner'], [role='contentinfo']";
   const JOB_PARTS = "main, article, section, [role='main']";

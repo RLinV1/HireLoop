@@ -241,7 +241,6 @@ test("nothing is followed while another Apply control on the page leads elsewher
   for (const body of [
     `<a href="/in">Apply with LinkedIn</a>`,
     `<button>Apply via Indeed</button>`,
-    `<a href="/x">Apply using your profile</a>`,
     `<button>Apply filters</button>`,
     `<nav><a href="/students">Apply to our program</a></nav>`,
     `<a href="/jobs/1/apply">Apply here</a>`,
@@ -259,5 +258,15 @@ test("a box in another section doesn't hide the Apply button", () => {
   for (const wrap of ["section", "main", "dialog open"]) {
     const end = wrap.split(" ")[0];
     assert.equal(look(`<div id="root"><${wrap}><div><button>Apply now</button></div></${end}><div><label>Newsletter<input type="email"></label></div></div>`).press, true, wrap);
+  }
+});
+
+test("only Apply with a named service is another way in", () => {
+  const link = `<a href="/jobs/2">Apply</a>`;
+  for (const label of ["Apply with resume", "Apply using your profile", "Apply via email"]) {
+    assert.equal(look(`<main><button>${label}</button></main>${link}`).link, null, label);
+  }
+  for (const label of ["Apply with LinkedIn", "Apply via Indeed", "Apply using ZipRecruiter", "Apply with SEEK", "Apply filters"]) {
+    assert.equal(look(`<button>${label}</button><a href="/jobs/1/apply">Apply</a>`).link, "https://acme.bamboohr.com/jobs/1/apply", label);
   }
 });

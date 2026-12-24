@@ -25,7 +25,7 @@ The address SHALL be followed only on the page's own host name and company (and 
 
 ### Requirement: Nothing is followed past a control that may send
 
-Nothing SHALL be followed when an Apply control may send: a button of a form with text boxes or beside typed boxes with no form, or a one-click or easy apply, or any other control starting with "Apply" that leads elsewhere ("Apply with/via/using" and "Apply filters" aside). "I'm interested" and links with `data-method` or to a document or archive SHALL not be followed. A form the extension filled SHALL never be left.
+Nothing SHALL be followed when an Apply control may send: a button of a form with text boxes or beside typed boxes with no form, or a one-click or easy apply, or any other control starting with "Apply" that leads elsewhere ("Apply filters" and "Apply with/via/using" a named service aside). "I'm interested" and links with `data-method` or to a document or archive SHALL not be followed. A form the extension filled SHALL never be left.
 
 #### Scenario: A one-page form
 

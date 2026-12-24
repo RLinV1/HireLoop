@@ -345,10 +345,6 @@
       const index = options[near ? "closest" : "choose"](key, value, found.map((o) => ({ label: optionText(o) })), facts);
       if (index < 0) return null;
       const label = optionText(found[index]);
-      if (!typed && scan.filledNow(d)) {
-        close();
-        return { status: "kept" };
-      }
       if (!pointerClick(found[index])) return null;
       await (ctx.wait || wait)(100);
       return near ? { status: "review", value: label, reason: nearReason(key, value) } : { status: "filled", value: label };
@@ -481,7 +477,7 @@
     if (d.kind === "buttons" || LIST_KINDS.has(d.kind)) return scan.filledNow(d);
     if (d.kind === "select") {
       const was = ctx.was && ctx.was.get(d.el);
-      return Boolean(was && d.el.value && d.el.contains(was) && d.el.selectedOptions[0] !== was);
+      return Boolean(d.el.value && (was && d.el.contains(was) ? d.el.selectedOptions[0] !== was : d.el.selectedIndex > 0));
     }
     if (d.kind === "checkbox") return d.el.checked;
     return (d.kind === "radio" || d.kind === "checkboxes") && d.options.some((o) => o.el.checked);

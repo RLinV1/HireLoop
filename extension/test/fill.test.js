@@ -768,3 +768,48 @@ test("states the page refills during a fill are not the person's choice", async 
   );
   assert.equal(doc.getElementById("s").value, "New York");
 });
+
+function drawn(body, wire) {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(body, { url: "https://example.test/apply", pretendToBeVisual: true }).window.document;
+  wire(doc);
+  return fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() }).then(() => doc);
+}
+
+test("a preview the list puts on its button as it opens is not the person's pick", async () => {
+  const doc = await drawn(
+    `<label id="gl">Gender</label><button id="g" type="button" aria-haspopup="listbox" aria-controls="u" aria-labelledby="gl">Select One</button><ul id="u" role="listbox"></ul>`,
+    (d) => {
+      const button = d.getElementById("g");
+      button.onclick = () => {
+        d.getElementById("u").innerHTML = "<li role='option'>Female</li><li role='option'>Male</li><li role='option'>Decline to answer</li>";
+        button.textContent = "Female";
+        for (const o of d.querySelectorAll("li")) o.onclick = () => { button.textContent = o.textContent; };
+      };
+    },
+  );
+  assert.equal(doc.getElementById("g").textContent, "Decline to answer");
+});
+
+test("options a list draws inside its own box are not the person's pick", async () => {
+  const doc = await drawn(`<label id="sl">State*</label><div id="s" role="combobox" tabindex="0" aria-labelledby="sl" aria-required="true">Select</div>`, (d) => {
+    const box = d.getElementById("s");
+    box.onclick = (e) => {
+      if (e.target !== box || box.firstElementChild) return;
+      box.innerHTML = "<ul role='listbox'><li role='option'>Texas</li><li role='option'>New York</li></ul>";
+      for (const o of box.querySelectorAll("li")) o.onclick = () => { box.textContent = o.textContent; };
+    };
+  });
+  assert.equal(doc.getElementById("s").textContent, "New York");
+});
+
+test("a state picked after the page refilled the list is kept", async () => {
+  const { doc } = await whileFilling(
+    `<label>Resume<input type="file" id="r"></label><label>State<select id="s"><option value="">Select</option><option>Ontario</option></select></label>`,
+    (d) => {
+      d.getElementById("s").innerHTML = '<option value="">Select</option><option>New York</option><option>Texas</option>';
+      d.getElementById("s").value = "Texas";
+    },
+  );
+  assert.equal(doc.getElementById("s").value, "Texas");
+});
