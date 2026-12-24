@@ -269,7 +269,8 @@ Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`, Workday
 `/apply/applyManually` (a locale or query in the address stays; an address
 already inside the application is left alone), TikTok
 `/resume/<id>/apply` (it asks you to sign in to TikTok; the extension
-never does); any other
+never does), Paylocity `/Recruiting/Jobs/Apply/<id>`, Jobvite
+`/<company>/job/<id>/apply`; any other
 address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
@@ -285,8 +286,8 @@ Next** gets that resume, for its file and its AI answers:
   also needs you when the extension can't read your saved data, and a page
   that only holds an embedded form reports after 45 seconds so the form
   speaks first.
-- **Failed** (`×`): the job has no web address, or its page didn't load.
-  Your server marks it failed and emails you.
+- **Failed** (`×`): the job has no web address, or the extension may not
+  enter its page. Your server marks it failed and emails you.
 - **Closed** (`×`): the hiring system itself says the posting is closed
   (Lever, Ashby, Greenhouse, Workable, Oracle, iCIMS, and a Workday job's
   own address whose page says it doesn't exist). A posting iCIMS sends to its
@@ -296,6 +297,50 @@ Next** gets that resume, for its file and its AI answers:
   didn't take is sent again with the next report; a submit it didn't take
   leaves the tab as it was and the badge asks you to mark it on the Auto
   Apply page.
+
+**A posting page with no form.** When the page a queue tab lands on has no
+application form (no name, resume or password box) and every Apply control
+on it is a plain Apply link (`Apply`, `Apply now`, `Apply for this job`) to
+one address, the tab opens that address, once
+(`src/content/apply-link.js`). It must be on the page's own site (and not
+another posting) or a hiring system. To another host name it goes only from
+a company's own site to a known hiring system; on the same host it keeps,
+where the path names the company, the same company. The address is read before anything is filled and opened as the
+page wrote it. Nothing is clicked. The site's nav, header and footer don't
+count (a header or footer inside the job's own `main`, `article` or
+`section` does), and a form the fill worked on is never left. A button that
+belongs to a form with text boxes, or sits beside typed boxes with no form,
+may be the Submit (with no form, boxes past the button's own `section`,
+`dialog` or `main` don't count): nothing is followed and you are not told to press it. The
+same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
+can send an application at once. **I'm interested** is yours to press. No
+link with `data-method` or to a document or archive is followed. Nothing is
+followed while another control that starts with "Apply" leads elsewhere
+("Apply filters" and "Apply with/via/using" a named service such as LinkedIn
+or Indeed aside), and nothing is on a host that can't
+tell one company from another (Jobvite `/careers/`, Dayforce
+`CandidatePortal`, SuccessFactors, `myworkdaysite.com`, Paylocity).
+Otherwise the tab waits and says why, on its badge, in the side panel and on the Auto Apply
+page:
+
+- **Press Apply on this page.** A form that then appears in this tab is
+  filled, after a page load or a redraw (watched for five minutes).
+- **This site wants to check you are a person.** The extension never touches
+  the check; once you finish it the form is filled, or the Apply link
+  followed.
+- **Press Fill in the side panel** when a waiting tab moves to a page the
+  queue may not fill. It also covers a form the tab can't see, such as one
+  opened in a new tab. The reason goes away once your Fill finds fields.
+- **This site isn't answering** for a page that never loads. The job stays
+  queued, is not marked failed, and its tab holds none of the five slots.
+  Once you close it, Start doesn't offer it again until the browser
+  restarts, unless you pick it. If you take that tab somewhere else, it is
+  not filled there unless it is the posting's site or a hiring system.
+
+A box you typed in, or a list, radio button, checkbox or Yes/No button you
+chose while a fill was running, is left as you set it.
+
+Filling a tab yourself (**Fill**) never moves it to another page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the

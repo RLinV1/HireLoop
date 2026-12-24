@@ -332,7 +332,7 @@ export function YourApplication({
       </Section>
 
       <ConnectionsSection
-        jobId={app.id}
+        target={{ jobId: app.id }}
         connections={connections}
         canDraft
         heading="h2"

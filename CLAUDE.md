@@ -48,6 +48,12 @@ Only WorkIt's MIT code is in this repo. WorkIt's browser extension
 from upstream or from its git history, and never give them to a tool.
 HireLoop's `extension/` and its auto-apply code are original work.
 
+WorkIt replaced its MIT license with a proprietary one on 2026-12-22 (upstream
+commit `8f81502`). It bars copying the code and giving it to an AI tool. So
+the whole upstream repo is now off limits, not only the parts above: **never
+fetch, open, read or copy any of its code or docs**. The copy here was taken
+on 2026-12-10, under MIT, and stays under MIT.
+
 HireLoop's copy of WorkIt is frozen at its 2026-12-10 snapshot and evolves on
 its own. Never pull in, merge or sync updates from upstream WorkIt
 (`workitjobs/workit`). Changing the WorkIt-derived code already here is fine;

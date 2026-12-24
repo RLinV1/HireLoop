@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.schemas.linkedin_connections import KnownPersonOut
+
 Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 Kind = Literal["recruiter", "hiring_team", "peers", "alumni", "company"]
 
@@ -17,6 +19,9 @@ class PostingContactOut(BaseModel):
     role: str
     name: str | None = None
     email: str | None = None
+    # On a company's list: the posting that names them.
+    job_id: uuid.UUID | None = None
+    job_title: str | None = None
 
 
 class SearchLinkOut(BaseModel):
@@ -42,6 +47,9 @@ class Connections(BaseModel):
     # Whether a live web search model is set, so the page offers
     # "Search the web" (POST /connections/search).
     web_search: bool = False
+    known: list[KnownPersonOut] = []
+    known_total: int = 0
+    can_import: bool = False
 
 
 class NoteRequest(BaseModel):
