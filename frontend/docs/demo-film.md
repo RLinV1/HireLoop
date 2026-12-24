@@ -2,10 +2,17 @@
 
 An 80 second animated film of HireLoop: find a job, tailor a resume, fill the
 application, press Submit yourself, track it. It is 1920x1080 at 60 frames a
-second, with music and on-screen text and no voice. It is separate from the
-recorded tour on the `/demo` page (`demo-video.md`), and no page of the app
-uses it. The code is in `extension/test/browser/film/`. The rendered film is
-not in the repo, because it is too big for git (keep files under about 15 MB).
+second, with music and on-screen text and no voice. The code is in
+`extension/test/browser/film/`.
+
+The "See HireLoop work" page at `/demo` plays it
+(`frontend/src/app/(landing)/demo-video.tsx`, linked at the bottom of the
+footer), muted and looping. Raymond chose it over the recorded tour
+(`demo-video.md`) on 2026-12-23. The page uses the web copy in
+`frontend/public/demo/`: the same picture size at 30 frames a second, under 15
+MB, because it ships in the repo and in the web image. The app serves both
+files itself; nothing loads from another host. The full film (about 63 MB) is
+not in the repo.
 
 ## What is real and what is made up
 
@@ -70,9 +77,13 @@ and about 3 GB of free memory. It needs no Docker, no database and no key.
    Capture takes about 3 minutes and render about 12. The render saves every
    two seconds of film as a part, so `--resume` carries on after a stop. Run
    one render at a time: it uses about 3 GB of memory. You can stop both
-   servers after the capture. Output: `hireloop-film.mp4` and
-   `hireloop-film-poster.jpg`. `film:finish` fails if the film has the wrong
-   size, frame rate or number of frames.
+   servers after the capture. Output: `hireloop-film.mp4`, the web copy
+   `hireloop-film-web.mp4` and `hireloop-film-poster.jpg`. `film:finish` fails
+   if the film has the wrong size, frame rate or number of frames, or if the
+   web copy is over 15 MB.
+
+4. Copy `hireloop-film-web.mp4` to `frontend/public/demo/hireloop-film.mp4`,
+   and the poster next to it.
 
 To change one part: `film:render -- --stills=16.5,45.2` saves single frames,
 and `--scenes=apply` renders one scene again (without `--resume`, which skips
