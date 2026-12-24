@@ -15,11 +15,11 @@ Object.assign(globalThis, {
 });
 
 test("answers and Not Sure Yet pages are kept in the tab, and sign-out drops them", () => {
-  changeDraft({ roles: ["software_engineer"] });
-  changeDraft({ workStyles: [] }, "Where");
-  changeDraft({ jobTypes: ["full_time"] });
+  changeDraft("maya", { roles: ["software_engineer"] });
+  changeDraft("maya", { workStyles: [] }, "Where");
+  changeDraft("maya", { jobTypes: ["full_time"] });
 
-  const reloaded = draftOf(JSON.parse(stored.get("workit:onboarding")!));
+  const reloaded = draftOf("maya", JSON.parse(stored.get("workit:onboarding")!));
   assert.deepEqual(reloaded.answers, {
     ...NO_FILTERS,
     roles: ["software_engineer"],
@@ -27,7 +27,12 @@ test("answers and Not Sure Yet pages are kept in the tab, and sign-out drops the
   });
   assert.deepEqual([...reloaded.unsure], ["Where"]);
 
+  assert.deepEqual(draftOf("someone-else", onboardingDraft.read()).answers, NO_FILTERS);
+
   clearJobSession();
   assert.equal(stored.size, 0);
-  assert.deepEqual(draftOf(onboardingDraft.read()), { answers: NO_FILTERS, unsure: new Set() });
+  assert.deepEqual(draftOf("maya", onboardingDraft.read()), {
+    answers: NO_FILTERS,
+    unsure: new Set(),
+  });
 });

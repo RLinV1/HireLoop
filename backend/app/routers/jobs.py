@@ -405,17 +405,23 @@ async def recommended_jobs(
 async def _preferred(db: AsyncSession, applicant_id: uuid.UUID) -> JobFilters:
     """The applicant's saved Job Preferences as the Jobs page's filters."""
     saved = await fetch_preferences(db, applicant_id) or JobPreferences()
+    levels = [level for level in saved.experience if level != "student"]
+    job_types = saved.job_type
+    # "student" from before KAN-284 meant the internships, read as the Jobs
+    # page reads it (filter-query.ts, withLegacyStudent).
+    if levels != saved.experience and "internship" not in job_types and (job_types or not levels):
+        job_types = [*job_types, "internship"]
     return await read_filters(
         location=saved.location,
         work_style=saved.work_style,
         role=saved.role,
         custom_role=saved.custom_role,
-        experience=saved.experience,
-        job_type=saved.job_type,
+        experience=levels,
+        job_type=job_types,
         job_site=[],
         posted_within=None,
-        min_pay=saved.min_pay,
-        max_pay=saved.max_pay,
+        min_pay=float(saved.min_pay) if saved.min_pay is not None else None,
+        max_pay=float(saved.max_pay) if saved.max_pay is not None else None,
         pay_per=saved.pay_per,
         start_term=saved.start_term,
         visa=saved.visa,

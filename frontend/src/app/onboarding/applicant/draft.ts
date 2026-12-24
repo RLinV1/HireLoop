@@ -4,22 +4,24 @@ import type { Page } from "./steps.ts";
 
 export type Draft = { answers: FeedFilters; unsure: ReadonlySet<Page> };
 
-type Kept = { answers: Partial<FeedFilters>; unsure: Page[] };
+type Kept = { account: string; answers: Partial<FeedFilters>; unsure: Page[] };
 
-/** What the student picked so far, for this tab, so a reload keeps it. The
- *  work permission answers are left out: they never go in browser storage. */
+/** What the student picked so far, for this tab, so a reload keeps it,
+ *  and only for the account that picked it. The work permission answers are left out: they never go in browser storage. */
 export const onboardingDraft = sessionStore<Kept>("workit:onboarding");
 
-export function draftOf(kept: Kept | null): Draft {
+export function draftOf(account: string, kept: Kept | null): Draft {
+  const own = kept?.account === account ? kept : null;
   return {
-    answers: { ...NO_FILTERS, ...kept?.answers },
-    unsure: new Set(kept?.unsure),
+    answers: { ...NO_FILTERS, ...own?.answers },
+    unsure: new Set(own?.unsure),
   };
 }
 
-export function changeDraft(change: Partial<FeedFilters>, leftOpen?: Page) {
-  const { answers, unsure } = draftOf(onboardingDraft.read());
+export function changeDraft(account: string, change: Partial<FeedFilters>, leftOpen?: Page) {
+  const { answers, unsure } = draftOf(account, onboardingDraft.read());
   onboardingDraft.write({
+    account,
     answers: { ...answers, ...change },
     unsure: [...(leftOpen ? new Set(unsure).add(leftOpen) : unsure)],
   });

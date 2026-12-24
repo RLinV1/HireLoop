@@ -303,6 +303,7 @@ const GUTTER = "mx-auto w-full max-w-2xl px-6 sm:px-10 lg:mx-0 lg:max-w-none lg:
 const QUESTION_ID = "onboarding-question";
 
 export function OnboardingForm({
+  accountId,
   roles,
   places,
   seasons,
@@ -312,6 +313,8 @@ export function OnboardingForm({
   claudeLink,
   startStep = 0,
 }: {
+  /** Whose answers the tab keeps (./draft). */
+  accountId: string;
   roles: PickOption[];
   places: PickOption[];
   /** The Start Date options, GET /jobs/facets' seasons. */
@@ -362,7 +365,7 @@ export function OnboardingForm({
   const kept = useSyncExternalStore(onboardingDraft.subscribe, onboardingDraft.read, () => null);
   /** `unsure`: the pages the student left open with Not Sure Yet (./steps): a
    *  required page counts as answered, and the preview says "Any role". */
-  const { answers, unsure } = useMemo(() => draftOf(kept), [kept]);
+  const { answers, unsure } = useMemo(() => draftOf(accountId, kept), [accountId, kept]);
   const [profile, setProfile] = useState<AutofillAnswers>(NO_ANSWERS);
   /** What the bank holds as far as this page knows: the saved answers, then
    *  whatever its last save sent, so Find Jobs sends only what differs. */
@@ -409,7 +412,7 @@ export function OnboardingForm({
   const done = practiceDone(practice);
   const practiceTab = nextPracticeTab(practice);
 
-  const set = (change: Partial<FeedFilters>) => changeDraft(change);
+  const set = (change: Partial<FeedFilters>) => changeDraft(accountId, change);
   const piece = { answers, set, labelledBy: QUESTION_ID };
 
   // What each page needs before its forward button turns on.
@@ -491,7 +494,7 @@ export function OnboardingForm({
   }
 
   /** Contact's and Links' fields from what a resume's header saved on the
-   *  profile, as saved, unless the student typed there: an upload's header
+   *  profile, as saved, unless the student typed something else there: an upload's header
    *  (KAN-436), or what the student added in the editor's Header (its tour's
    *  first step, 2026-11-18), so neither is typed twice. */
   function fillContact(header: Partial<Record<keyof Contact, string | null>>) {
@@ -501,10 +504,16 @@ export function OnboardingForm({
       ),
     ) as Partial<Contact>;
     if (Object.keys(fromHeader).length) setContactFilled(true);
-    contactSaved.current = { ...contactSaved.current, ...fromHeader };
+    const before = contactSaved.current;
+    contactSaved.current = { ...before, ...fromHeader };
     setContact((c) => ({
       ...c,
-      ...Object.fromEntries(Object.entries(fromHeader).filter(([key]) => !c[key as keyof Contact])),
+      ...Object.fromEntries(
+        Object.entries(fromHeader).filter(([name]) => {
+          const key = name as keyof Contact;
+          return !c[key] || c[key] === before[key];
+        }),
+      ),
     }));
   }
 
@@ -707,10 +716,12 @@ export function OnboardingForm({
         if (bankError) return fail(bankError);
         bankSaved.current = { ...bankSaved.current, ...answered };
       }
-      // The same for the profile: an empty field keeps the saved value.
+      // The fields start with the profile's own values, so one emptied here
+      // is erased there.
       const contactChanged = Object.fromEntries(
         Object.entries(typed).filter(
-          ([key, value]) => value != null && value !== contactSaved.current[key as keyof Contact],
+          ([key, value]) =>
+            (value ?? null) !== (contactSaved.current[key as keyof Contact] ?? null),
         ),
       ) as Partial<Contact>;
       if (Object.keys(contactChanged).length) {
@@ -737,7 +748,7 @@ export function OnboardingForm({
    *  drops the file read; the extension track's leave for the Jobs page. */
   function skipPage() {
     if (isUnsurePage(page)) {
-      changeDraft(unsureClears(page) ?? {}, page);
+      changeDraft(accountId, unsureClears(page) ?? {}, page);
     }
     if (page === "Authorization") setProfile((p) => ({ ...p, work_authorized_us: null }));
     if (page === "Sponsorship") setProfile((p) => ({ ...p, needs_sponsorship: null }));
