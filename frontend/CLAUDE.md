@@ -427,6 +427,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **The shared UI folder** `src/shared-ui/` has its own rules in its
   `CLAUDE.md`. Nothing there imports Next.
 
+- **Filter choices, names and limits live in `shared/app-contract.json`**, not
+  here. Edit that file and run `node shared/sync.mjs`; `filterOptions` and
+  `contractFilter` (`src/lib/contract-options.ts`) read the copy. The apps get
+  the same list, so typing a choice here would leave them behind.
+
 ## Where to read before you change a screen
 
 - Screen behaviour (Jobs page and filters, job posting page, Home,
