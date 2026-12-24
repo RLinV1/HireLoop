@@ -1,0 +1,150 @@
+// Auto Apply's two settings on the form (Settings > Auto Apply on the web app,
+// GET /autofill/me's `auto_apply`):
+//
+// Tick terms boxes: a box that only accepts the site's terms, its privacy
+// policy or the processing of the applicant's data is ticked for them. A box
+// that states a fact about the applicant (that the answers are true, that
+// they can work here, their age, a background check, an EEO answer, a
+// signature) is never ticked: only their own saved answer can say that. Nor
+// is a marketing, SMS or "future roles" opt-in.
+//
+// Submit for me: once Auto Apply's queue has filled a job's form with
+// nothing left for the applicant, the form's one final Submit is pressed
+// for them. Never on a page with a bot check, a password box (an account
+// form), a Workday form (several steps), or more or fewer than one final
+// Submit. pressSubmit is the only click in src/ outside fill.js's safeClick
+// (test/never-submit.test.js).
+(function (root, factory) {
+  const req = typeof require === "function";
+  const deps = { text: req ? require("./text.js") : root.__jfh.text };
+  const api = factory(deps);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { submit: api });
+})(globalThis, function (deps) {
+  "use strict";
+
+  const { text } = deps;
+
+  const MAX_LABEL = 300;
+
+  // What a box accepts that is the site's to set: its terms, its privacy
+  // policy, the processing or keeping of the applicant's data.
+  const TERMS = new RegExp([
+    "\\bterms\\b",
+    "\\bconditions of use\\b",
+    "\\bprivacy (policy|notice|statement|terms)\\b",
+    "\\b(candidate|applicant|recruitment|recruiting) privacy\\b",
+    "\\bdata (processing|protection|privacy|retention)\\b",
+    "\\b(processing|storage|retention|collection|use) of (my |your )?(personal )?(data|information)\\b",
+    "\\b(process|store|retain|collect|use) (my |your )?(personal )?(data|information)\\b",
+    "\\bpersonal (data|information)\\b",
+    "\\bgdpr\\b",
+    "\\bcookie policy\\b",
+  ].join("|"), "i");
+
+  // A fact about the applicant, an answer only they can give.
+  const FACT = new RegExp([
+    "\\bcertif", "\\battest", "\\baccurate\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
+    "\\bfalsif", "\\bmisrepresent", "\\bomission",
+    "\\bauthori[sz]ed to work\\b", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
+    "\\b(18|eighteen|21)\\b", "\\bage\\b", "\\bover the age\\b",
+    "\\bbackground (check|screen|investigation)", "\\bcriminal\\b", "\\bdrug\\b", "\\bcredit (check|report)", "\\breference check",
+    "\\bveteran", "\\bdisabilit", "\\bself[- ]?identif", "\\bgender\\b", "\\brace\\b", "\\bethnic", "\\bhispanic\\b", "\\beeo\\b",
+    "\\bsignature\\b", "\\bsign(ing|ed)?\\b", "\\be-?sign", "\\bdeclar", "\\bswear\\b", "\\boath\\b", "\\bunder penalty\\b",
+    "\\bnon[- ]?compete\\b", "\\bnon[- ]?disclosure\\b", "\\barbitration\\b", "\\bwaive",
+    "\\brelocat", "\\btravel\\b", "\\bshift", "\\bonsite\\b", "\\bin[- ]office\\b",
+  ].join("|"), "i");
+
+  // Something the applicant would sign up for, never part of applying.
+  const OPT_IN = new RegExp([
+    "\\bmarketing\\b", "\\bnewsletter", "\\bsms\\b", "\\btext (message|messages|me)\\b", "\\btexts\\b", "\\bwhatsapp\\b",
+    "\\bfuture (opportunit|job|role|position|opening|vacanc)", "\\bother (opportunit|jobs|roles|positions|openings)",
+    "\\btalent (community|network|pool|pipeline)", "\\bjob alerts?\\b", "\\bpromotion", "\\boffers\\b",
+    "\\bkeep me (informed|updated|posted)\\b", "\\bcontact me\\b", "\\bcontacted\\b", "\\bcalls?\\b", "\\bphone\\b",
+    "\\bauto-?dial", "\\bprerecorded\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
+    "\\bevents?\\b", "\\bsurvey", "\\bshare (my )?(data|information|profile) with (third|other|partner)",
+    "\\bthird[- ]part", "\\bpartners?\\b", "\\baffiliates?\\b",
+  ].join("|"), "i");
+
+  /** The box's words as a person reads them, cut to what the server keeps. */
+  function labelOf(d) {
+    return text.display(String((d && (d.label || d.aria)) || "")).replace(/\s+/g, " ").trim().slice(0, MAX_LABEL);
+  }
+
+  /** Whether a consent box only accepts the site's terms, privacy policy or data processing. */
+  function termsBox(label) {
+    const words = String(label || "").replace(/\s+/g, " ");
+    return TERMS.test(words) && !FACT.test(words) && !OPT_IN.test(words);
+  }
+
+  // A final Submit says it sends the application, and nothing else.
+  const FINAL = /^(submit|submit (my |your |the |this )?application|send (my |your |the )?application|apply|apply now|submit and apply|complete (my |your )?application|finish and submit)$/i;
+
+  // Signs of a bot check; the applicant does those.
+  const BOT_FRAME = /recaptcha|hcaptcha|turnstile|challenges\.cloudflare\.com|arkoselabs|funcaptcha|geetest|captcha/i;
+  const BOT_SELECTOR = [
+    ".g-recaptcha", ".h-captcha", ".cf-turnstile", "[data-sitekey]", "[name='g-recaptcha-response']",
+    "[name='h-captcha-response']", "[name='cf-turnstile-response']", "[id*='captcha' i]", "[class*='captcha' i]",
+  ].join(",");
+
+  function shown(el) {
+    if (typeof el.checkVisibility === "function") return el.checkVisibility();
+    const W = el.ownerDocument.defaultView;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (n.hidden) return false;
+      const s = W.getComputedStyle(n);
+      if (s.display === "none" || s.visibility === "hidden") return false;
+    }
+    return true;
+  }
+
+  function wordsOf(el) {
+    const raw = el.tagName === "INPUT" ? el.value || el.getAttribute("aria-label") || "" : el.textContent || el.getAttribute("aria-label") || "";
+    return String(raw).replace(/\s+/g, " ").trim();
+  }
+
+  function disabled(el) {
+    return el.disabled || el.getAttribute("aria-disabled") === "true";
+  }
+
+  /** Why the page's Submit stays the applicant's, or null when it can be pressed for them. */
+  function blocked(doc) {
+    if (doc.querySelector(BOT_SELECTOR)) return "bot_check";
+    if ([...doc.querySelectorAll("iframe")].some((f) => BOT_FRAME.test(f.getAttribute("src") || "") || BOT_FRAME.test(f.getAttribute("title") || ""))) return "bot_check";
+    if ([...doc.querySelectorAll("input[type='password']")].some(shown)) return "account";
+    const host = (doc.defaultView && doc.defaultView.location && doc.defaultView.location.hostname) || "";
+    if (/\.(myworkdayjobs|myworkdaysite)\.com$/i.test(host) || doc.querySelector("[data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']")) return "steps";
+    return null;
+  }
+
+  // "Apply" alone is also a posting page's button that only opens the form,
+  // so it counts as the final Submit only inside a form.
+  const OPENS_FORM = /^apply( now)?$/i;
+
+  /** The page's one final Submit control, or null when there is none or more than one. */
+  function finalSubmit(doc) {
+    const found = [...doc.querySelectorAll("button, input[type='submit'], [role='button']")]
+      .filter((el) => FINAL.test(wordsOf(el)) && !disabled(el) && shown(el))
+      .filter((el) => !OPENS_FORM.test(wordsOf(el)) || Boolean(el.closest("form")));
+    return found.length === 1 ? found[0] : null;
+  }
+
+  /** Whether Submit for me may press this page's Submit: one final Submit and nothing that is the applicant's. */
+  function canSubmit(doc) {
+    return !blocked(doc) && Boolean(finalSubmit(doc));
+  }
+
+  /**
+   * Presses the page's final Submit, checked again at the press. Answers
+   * whether it pressed. `before` runs first (the submit watcher's attempt).
+   */
+  function pressSubmit(doc, before) {
+    if (!canSubmit(doc)) return false;
+    const el = finalSubmit(doc);
+    if (typeof before === "function") before();
+    el.click();
+    return true;
+  }
+
+  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, MAX_LABEL };
+});

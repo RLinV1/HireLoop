@@ -2,8 +2,12 @@
 // extension (through src/web/bridge.js) to open the applicant's queued jobs.
 // Each opens in a background tab, is filled the same way as a fill the
 // applicant asks for, and is marked Ready (every field it needs is filled) or
-// Needs you, here and on the server (PUT .../fill). The applicant reviews each
-// tab and presses Submit; the helper never does. When the page then says the
+// Needs you, here and on the server (PUT .../fill), with the terms boxes the
+// fill ticked. With Submit for me on (Settings > Auto Apply), a Ready tab
+// whose one form has one final Submit and nothing that is the applicant's
+// (no bot check, account form or later steps) gets that Submit pressed for
+// them (src/content/submit.js); otherwise the applicant reviews the tab and
+// presses Submit. A press the page never confirms shows Needs you. When the page then says the
 // application went in, the server hears it (POST .../finish submitted), which
 // also sends their Gmail notice. A tab the helper can't fill finishes as
 // failed. A tab the applicant closes keeps its place in the queue. A page
@@ -108,7 +112,20 @@
    */
   function combine(reports) {
     const sum = (k) => reports.reduce((n, c) => n + ((c && c[k]) || 0), 0);
-    return { total: sum("total"), needs: sum("needs"), questions: sum("questions"), account: reports.some((c) => c && c.account) };
+    const ticked = [...new Set(reports.flatMap((c) => (c && Array.isArray(c.ticked) ? c.ticked : [])))].slice(0, 20);
+    return { total: sum("total"), needs: sum("needs"), questions: sum("questions"), account: reports.some((c) => c && c.account), ticked };
+  }
+
+  /**
+   * The frame whose Submit may be pressed for the applicant: the one frame
+   * with a form, when it says it has one final Submit and nothing of
+   * theirs. A careers page and an embedded form both filled is never pressed.
+   */
+  function submitFrame(frames) {
+    const withForm = Object.entries(frames || {}).filter(([, c]) => c && c.total > 0);
+    if (withForm.length !== 1) return null;
+    const [frameId, counts] = withForm[0];
+    return counts.submit === true ? Number(frameId) : null;
   }
 
   /**
@@ -173,7 +190,8 @@
    *   api(path, options), applicantId(), signedIn(), inject(tabId),
    *   permitted(url), chooseResume(tabId, choice),
    *   tabs: {create, update, remove, get}, windows: {update},
-   *   store: {get(key), set(obj)}, badge(tabId, text, title)
+   *   store: {get(key), set(obj)}, badge(tabId, text, title),
+   *   press(tabId, frameId): Submit for me's press in that frame, answers whether it pressed
    * }
    */
   function create(deps) {
@@ -448,10 +466,17 @@
       }
     }
 
-    async function report(tabId, jobId, state, reason) {
+    /** Tells the server how the fill left the form, with the terms boxes it ticked (Tick terms boxes). */
+    async function report(tabId, jobId, state, reason, ticked = []) {
+      const body = { state, ...(ticked.length ? { ticked } : {}) };
       const synced = await deps.applicantId()
-        .then((applicant) => deps.api(`${base(applicant)}/${jobId}/fill`, { method: "PUT", body: { state } }))
+        .then((applicant) => deps.api(`${base(applicant)}/${jobId}/fill`, { method: "PUT", body }))
         .then(() => true, () => false);
+      const now = await tabs();
+      if (now[tabId] && ticked.length) {
+        if (synced) now[tabId].ticked = ticked;
+        await saveTabs(now);
+      }
       await setState(tabId, state, synced, reason);
       return state;
     }
@@ -556,8 +581,51 @@
           if (entry.state !== "filling" && !entry.reason) return entry.state;
           state = "needs_you";
         }
-        if (state === entry.state && entry.synced && reason === entry.reason) return state;
-        return report(tabId, entry.jobId, state, reason);
+        // A Submit pressed for the applicant whose page then shows its form
+        // again (a full-page submit that came back with an error): theirs now.
+        if (entry.pressed && entry.state === "ready" && counts && counts.total > 0) {
+          all[tabId] = { ...entry, frames, pressed: "returned" };
+          await saveTabs(all);
+          const back = await deps.applicantId()
+            .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state: "needs_you" } }))
+            .then(() => true, () => false);
+          await setState(tabId, "needs_you", back);
+          deps.badge(tabId, "!", "HireLoop pressed Submit, but the form came back. Check it and submit it yourself.");
+          return "needs_you";
+        }
+        const ticked = combine(Object.values(frames)).ticked;
+        const fresh = ticked.filter((t) => !(entry.ticked || []).includes(t));
+        if (state === entry.state && entry.synced && reason === entry.reason && !fresh.length) return state;
+        await report(tabId, entry.jobId, state, reason, ticked);
+        if (state === "ready" && !entry.pressed && deps.press) await pressFor(tabId, frames);
+        return state;
+      });
+    }
+
+    /** Submit for me: presses the Ready tab's one final Submit, once. */
+    async function pressFor(tabId, frames) {
+      const frameId = submitFrame(frames);
+      if (frameId == null) return false;
+      const all = await tabs();
+      if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed) return false;
+      all[tabId].pressed = true;
+      await saveTabs(all);
+      const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => false);
+      if (pressed) deps.badge(tabId, "↑", "HireLoop Auto Apply: submitting for you");
+      return Boolean(pressed);
+    }
+
+    /** A Submit pressed for the applicant that the page never confirmed: the job needs them. */
+    function stuck(tabId) {
+      return serial(async () => {
+        const entry = (await tabs())[tabId];
+        if (!entry || !entry.pressed || entry.state !== "ready") return null;
+        const synced = await deps.applicantId()
+          .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state: "needs_you" } }))
+          .then(() => true, () => false);
+        await setState(tabId, "needs_you", synced);
+        deps.badge(tabId, "!", "HireLoop pressed Submit, but the page didn't say it went in. Check the form and submit it yourself.");
+        return "needs_you";
       });
     }
 
@@ -608,8 +676,8 @@
       return entry && entry.state === "applied" ? entry.jobId : null;
     }
 
-    return { open, status, show, close, loaded, filled, submitted, closeApplied, removed, isQueueTab, appliedJob, openJob };
+    return { open, status, show, close, loaded, filled, stuck, submitted, closeApplied, removed, isQueueTab, appliedJob, openJob };
   }
 
-  return { create, fillState, formUrl, resumeOf, MAX_TABS, REASONS };
+  return { create, fillState, formUrl, resumeOf, submitFrame, MAX_TABS, REASONS };
 });
