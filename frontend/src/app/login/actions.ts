@@ -2,11 +2,9 @@
 
 import { redirect } from "next/navigation";
 
-import { readAnswer, signInAccount } from "@/lib/api-answer";
-import { apiFetch, homePath, type AuthenticatedAccount } from "@/lib/auth";
+import { homePath } from "@/lib/auth";
+import { passwordSignIn } from "@/lib/password-sign-in";
 import { signInNext } from "@/lib/sign-in-next";
-import { signOutHere } from "@/lib/sign-out-here";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY;
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -40,10 +38,6 @@ async function verifyTurnstile(token: string | null): Promise<string | null> {
 // into a form field is the one field worth losing on a failed attempt.
 export type LoginState = { error: string | null; email: string };
 
-// Same message for a wrong password, an unknown email and the wrong account
-// type — telling them apart lets anyone enumerate registered addresses.
-const INVALID_CREDENTIALS = "Invalid email or password.";
-
 // login with supabase Auth
 export async function signIn(_prevState: LoginState, formData: FormData): Promise<LoginState> {
   const email = formData.get("email");
@@ -56,34 +50,12 @@ export async function signIn(_prevState: LoginState, formData: FormData): Promis
   );
   if (captchaError) return { error: captchaError, email: emailValue };
 
-  const supabase = await createSupabaseServerClient();
-
-  // attempt to login and get the cookie
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: emailValue.trim().toLowerCase(), // all email is saved with lowercase in db
-    password: typeof password === "string" ? password : "",
-  });
-
-  if (error) {
-    const message = error.code === "invalid_credentials" ? INVALID_CREDENTIALS : error.message;
-    return { error: message, email: emailValue };
-  }
-
-  // get user information. Supabase has set the session cookie by now, so
-  // every way this can fail signs it out again: the wrong account type, a
-  // refusal, and an API that gave no answer (down, past the 10 s read
-  // limit, or a body that isn't JSON), which used to throw out of the
-  // action and leave the student half signed in (lib/api-answer.ts).
-  const answer = await readAnswer<AuthenticatedAccount>(() =>
-    apiFetch("/auth/me", { method: "GET" }, data.session.access_token),
+  const result = await passwordSignIn(
+    emailValue,
+    typeof password === "string" ? password : "",
+    formData.get("accountType"),
   );
-  const result = signInAccount(answer, formData.get("accountType"), INVALID_CREDENTIALS);
-
-  if ("error" in result) {
-    if (answer.kind === "unreachable") console.error("[login] /auth/me unreachable", answer.detail);
-    await signOutHere(supabase, "login");
-    return { error: result.error, email: emailValue };
-  }
+  if ("error" in result) return { error: result.error, email: emailValue };
 
   redirect(signInNext(formData.get("next")) ?? homePath(result.account));
 }

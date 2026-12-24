@@ -3,7 +3,14 @@
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, use, useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 
-import { JobTypeIcon, ChevronDownIcon, PinIcon, RoleIcon, workStyleIcon } from "@/components/icons";
+import {
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  JobTypeIcon,
+  PinIcon,
+  RoleIcon,
+  workStyleIcon,
+} from "@/components/icons";
 import { facetClasses, FacetLabel, FieldFacet, type FacetOption } from "@/components/field-facet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/shadcn/popover";
 import { SortMenu } from "@/components/sort-menu";
@@ -11,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { CheckRowBox, checkRowClasses } from "@/components/ui/check-row";
 import { AllFiltersButton, ClearFiltersButton } from "@/components/filter-actions";
 import { cn } from "@/lib/cn";
+import { SOURCE_OPTIONS } from "@/lib/job-source";
 import { SearchFacet } from "@/shared-ui/search-facet";
 
 import {
@@ -32,6 +40,8 @@ import {
 import { AllFiltersPanel } from "./all-filters";
 import { useFeedTransition } from "./feed-transition";
 import type { JobFacets, JobLocationOption } from "./listings";
+
+const isSource = (site: string) => SOURCE_OPTIONS.some((o) => o.value === site);
 
 /**
  * The filter row on /jobs and on /search, built from the filter parts every
@@ -456,6 +466,18 @@ export function JobFilters({
         className={className}
       />
     ),
+    source: (className: string) => (
+      <FieldFacet
+        Icon={ExternalLinkIcon}
+        label="Source"
+        options={optionsOf(SOURCE_OPTIONS)}
+        values={shown.sites.filter(isSource)}
+        onChange={(sources) =>
+          set({ sites: [...sources, ...shown.sites.filter((s) => !isSource(s))] })
+        }
+        className={className}
+      />
+    ),
     location: (className: string) => (
       <Location
         locations={locations}
@@ -471,7 +493,7 @@ export function JobFilters({
       {/* THE FACETS STEP OUT ONE AT A TIME, least used first, from the right,
           and All Filters stays at every width, a 36px icon named by its
           tooltip (KAN-519; components/filter-actions.tsx, shared with the
-          Tracker since 2026-11-10). Each facet is at least 144px and as wide
+          Tracker since 2026-11-10). Each facet is as wide
           as its label needs, Clear (a text button with a cross) about 70,
           with 8px gaps, so the row fits them on one line from these widths of
           row (the page's @container, so an open sidebar or Scout counts): on
@@ -499,20 +521,14 @@ export function JobFilters({
           room for. */}
       {/* Sort is always in the row, first, so on the Jobs page each facet steps
           out one place sooner: Sort takes Location's place on a phone. */}
-      {shownSort && (
-        <SortMenu
-          value={shownSort}
-          options={SORT_OPTIONS}
-          onChange={applySort}
-          className="min-w-36"
-        />
-      )}
+      {shownSort && <SortMenu value={shownSort} options={SORT_OPTIONS} onChange={applySort} />}
       {sort ? (
         <>
-          {facet.location("hidden min-w-36 @min-[26.75rem]:flex")}
-          {facet.role("hidden min-w-36 @min-[36.25rem]:flex")}
-          {facet.workplace("hidden min-w-36 @min-[46.25rem]:flex")}
-          {facet.jobType("hidden min-w-36 @min-[55.75rem]:flex")}
+          {facet.location("hidden @min-[26.75rem]:flex")}
+          {facet.role("hidden @min-[36.25rem]:flex")}
+          {facet.workplace("hidden @min-[46.25rem]:flex")}
+          {facet.jobType("hidden @min-[55.75rem]:flex")}
+          {facet.source("hidden @min-[56.5rem]:flex")}
         </>
       ) : (
         <>
@@ -520,6 +536,7 @@ export function JobFilters({
           {facet.role("hidden min-w-36 @min-[26.75rem]:flex")}
           {facet.workplace("hidden min-w-36 @min-[36.25rem]:flex")}
           {facet.jobType("hidden min-w-36 @min-[46.25rem]:flex")}
+          {facet.source("hidden min-w-36 @min-[55.75rem]:flex")}
         </>
       )}
 

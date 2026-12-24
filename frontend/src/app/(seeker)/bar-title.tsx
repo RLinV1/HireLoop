@@ -10,6 +10,7 @@ import { BAR_TITLE } from "./bar";
  *  before its parent. A new seeker section joins this list. */
 const TITLES = [
   ["/jobs", "Jobs"],
+  ["/companies", "Companies"],
   ["/auto-apply/answers", "Written Answers"],
   ["/auto-apply", "Auto Apply"],
   ["/applications", "Tracker"],

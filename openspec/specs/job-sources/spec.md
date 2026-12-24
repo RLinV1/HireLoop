@@ -130,12 +130,17 @@ seeded.
 ### Requirement: Seeded postings no board read finds again close
 
 Each round SHALL close, with reason `unknown`, a published board posting that
-no complete board read has listed and that has not changed for two days, but
-only once some board has had two complete reads.
+no complete board read has listed and that has not changed for two days (a
+`myworkdayjobs.com` posting: two weeks), but only once some board has had two
+complete reads.
 
 #### Scenario: A posting closed before the stack started
 - **WHEN** a seeded posting is listed by no board read for two days after some board's second complete read
 - **THEN** it closes with reason `unknown`
+
+#### Scenario: A Workday posting not reached yet
+- **WHEN** a seeded Workday posting is three days old and no run has reached its board
+- **THEN** it stays open
 
 #### Scenario: A stack that cannot reach the internet
 - **WHEN** no board has been read twice
@@ -238,12 +243,272 @@ The web app SHALL make a job's apply address, and a named fact's source, a click
 - **THEN** its Apply Now, the job page's posting links and Tailor's Open Application button lead nowhere, and nothing runs when they are pressed
 
 ### Requirement: A job card names the posting's site
-A job card SHALL show the name of the site its application link opens: the hiring system or job site when HireLoop knows the host, else "Company Site". A posting with no usable link SHALL show no site.
+A job card, the job's page, Home's Top Matches, Auto Apply's lists and the Tracker SHALL name the posting's site: the hiring system a company job board read found it on, else the one its application link's host belongs to (the host itself or a subdomain), else Greenhouse for a `?gh_jid=` link, else "Company Site". A posting found through Simplify or Jobright SHALL name that list first, and any other posting "Company Job Board" first. A posting with no usable link SHALL show no site.
 
 #### Scenario: A hiring system
 - **WHEN** a posting's link is on `boards.greenhouse.io`
-- **THEN** its card shows "Greenhouse"
+- **THEN** its card shows "Company Job Board · Greenhouse"
+
+#### Scenario: A hiring system on the company's own domain
+- **WHEN** a SuccessFactors company job board lists a posting whose link is on `careers.capgemini.com`
+- **THEN** its card shows "Company Job Board · SuccessFactors"
+
+#### Scenario: Found through a list
+- **WHEN** a posting from Simplify has a link on `recruiting.paylocity.com`
+- **THEN** its card shows "Simplify · Paylocity"
 
 #### Scenario: A company's own careers page
-- **WHEN** a posting's link is on a host HireLoop does not know
-- **THEN** its card shows "Company Site"
+- **WHEN** no company job board lists a posting and HireLoop does not know its link's host
+- **THEN** its card shows "Company Job Board · Company Site"
+
+### Requirement: A Workday board is read through the two-week window
+
+The scraper SHALL page a Workday company job board only as far as the two-week window,
+and a posting older than the window SHALL NOT be closed as gone from its board.
+
+#### Scenario: A long board
+
+- **WHEN** two pages in a row hold only postings older than 15 days
+- **THEN** the read ends there and counts as complete
+
+#### Scenario: A posting ages out
+
+- **WHEN** a Workday posting with no date, or older than the window at the board's last read, is no longer returned
+- **THEN** it is left off the Jobs page as any aged-out posting is
+
+### Requirement: Workday refusals are waited out briefly
+
+The scraper SHALL ask a refused Workday request at most five more times, and SHALL
+stop asking Workday for the run after 25 refusals with no answer between them. A board
+it does not read for either reason SHALL record no failure.
+
+#### Scenario: A random refusal
+
+- **WHEN** Workday answers 429 once and then answers
+- **THEN** the board is read
+
+#### Scenario: A site that blocks us
+
+- **WHEN** 25 requests in a row are refused
+- **THEN** the boards not yet read are left for a later run and record no failure
+
+### Requirement: A board posting keeps its own page's date and places
+
+The stack SHALL store the posting date a board posting's own page states when
+it has none, and SHALL fill the posting's location from the places the page states when it has
+none. An import that states no date or no location SHALL keep the stored one.
+
+#### Scenario: The list gives no date
+
+- **WHEN** a posting's list states no date and its page does
+- **THEN** the posting is dated by the page, and leaves the Jobs page two weeks after that date
+
+#### Scenario: A later read of the board
+
+- **WHEN** the board is imported again and states no date or location for the posting
+- **THEN** the stored date, location and location filters are unchanged
+
+#### Scenario: The list names no place
+
+- **WHEN** a posting has no stored location and its page names places
+- **THEN** the posting shows them and location filters find it
+
+### Requirement: An import never clears what a page gave
+
+An import of a posting with no description SHALL keep the stored description and
+every page fact the import does not state. An import with a description SHALL
+replace them, clearing a fact it no longer states.
+
+#### Scenario: A board's list changes
+
+- **WHEN** a board whose list has no descriptions is imported again after its page was read
+- **THEN** the posting's description, facts and embedding are unchanged
+
+#### Scenario: Wiped postings are repaired
+
+- **WHEN** an existing install upgrades
+- **THEN** its published board postings from the last two weeks with no description have their pages read again
+
+#### Scenario: An older wiped posting
+
+- **WHEN** an existing install upgrades and a wiped posting is older than two weeks
+- **THEN** its page is not read
+
+### Requirement: A board list states only real places and past dates
+
+A list location that names only a work style SHALL set the work style and no location. A posting date after now SHALL be treated as no date.
+
+#### Scenario: A list says In-Office
+
+- **WHEN** a list's location is "In-Office" and the page names an office
+- **THEN** the posting is on site at that office
+
+#### Scenario: A page states a future date
+
+- **WHEN** a posting's page is dated after now
+- **THEN** no date is stored from it
+
+### Requirement: The newest postings' pages are read first
+
+The stack SHALL read posting pages newest posting first.
+
+#### Scenario: More pages wait than one cycle reads
+
+- **WHEN** more postings await their page than a cycle reads
+- **THEN** the newest are read in that cycle
+
+### Requirement: A Jobvite title holds no page markup
+
+The scraper SHALL store a Jobvite posting's title and location as text, without
+the HTML around them.
+
+#### Scenario: A list-style board
+
+- **WHEN** a Jobvite board's job link holds separate title and location blocks
+- **THEN** the title is the title block's text and the location is the location block's
+
+### Requirement: A Jobvite board is read whole
+
+The scraper SHALL read every posting of a Jobvite board, including those behind a
+category's search link, whatever its text, and SHALL treat a read that comes up short as
+incomplete.
+
+#### Scenario: A category is cut off
+
+- **WHEN** a board page links a category's search pages
+- **THEN** every page of that category's postings is read
+
+#### Scenario: The pages come up short
+
+- **WHEN** the pages hold fewer postings than the count they state
+- **THEN** the board's read is incomplete and no posting is closed by it
+
+### Requirement: JazzHR and Jobvite places are read where they are stated
+
+The scraper SHALL read a JazzHR posting's location from its board, and a Jobvite
+posting's from its board when the board names one place. A Jobvite board gives
+no place for a posting listed as "N Locations"; its places are those its own
+page states, read for kept postings only: the first place of its JobPosting
+data, else the places its details line separates. A Jobvite page without
+JobPosting data SHALL give its description from its HTML.
+
+#### Scenario: A Jobvite page without structured data
+
+- **WHEN** a kept Jobvite posting's page has no JobPosting data
+- **THEN** its description and the places on its details line are read from the page
+
+### Requirement: A removed board posting closes on unchanged boards too
+
+A board posting that two complete reads in a row did not list SHALL close, whether or
+not the board's other postings changed between those reads.
+
+#### Scenario: Removed, then nothing else changes
+
+- **WHEN** a board drops a posting and its next reads list the same remaining postings
+- **THEN** the posting closes with reason `gone_from_board`
+
+#### Scenario: Removed posting the title or date rules did not keep
+
+- **WHEN** a board drops a posting it listed but did not keep, and its kept postings stay the same
+- **THEN** the posting closes with reason `gone_from_board`
+
+#### Scenario: Moved to a board read once
+
+- **WHEN** a posting leaves one board and another board lists it on that board's first read
+- **THEN** it stays open
+
+#### Scenario: Missed by one read
+
+- **WHEN** one read of a board does not list a posting and the next one does
+- **THEN** it stays open
+
+#### Scenario: New link under the same id
+
+- **WHEN** a board lists a kept posting under the same id with a new apply link
+- **THEN** the read counts as changed and the posting is imported under the new link
+
+#### Scenario: Still listed
+
+- **WHEN** a board lists the same postings read after read
+- **THEN** none of them closes
+
+### Requirement: A posting has a job type before its page is read
+A board posting whose title names an internship SHALL be stored with the job type internship and the level student, whatever hours its page states. Any other board posting whose type is not stated SHALL be stored as full-time and new grad. An import with no description SHALL NOT replace a stored type with that fallback.
+
+#### Scenario: An internship whose page is not read yet
+- **WHEN** a board lists "Software Engineer Intern" with no description
+- **THEN** the Jobs page shows it under the Internship filter at once
+
+#### Scenario: An internship that states full-time hours
+- **WHEN** the page of "Software Engineer Intern" says the job is full-time
+- **THEN** its job type is internship
+
+#### Scenario: A part-time job is listed again
+- **WHEN** a page said a posting is part-time and its board, which states no type, is imported again
+- **THEN** the posting stays part-time
+
+#### Scenario: Postings stored before
+- **WHEN** an existing install upgrades
+- **THEN** its open board postings get the type this rule gives them
+
+### Requirement: Only a mass closure is refused
+A round SHALL refuse to close removed board postings only when they are more than half of the open scraped postings and there are more than 20 of those. Any smaller share SHALL close.
+
+#### Scenario: A few postings are gone
+- **WHEN** two complete reads in a row did not list 3 of 30 open postings
+- **THEN** those 3 close and the other 27 stay open
+
+#### Scenario: Most postings are gone
+- **WHEN** two complete reads in a row did not list 25 of 30 open postings
+- **THEN** none of them closes
+
+### Requirement: Jobs can be filtered by job site
+The Jobs page and a company's page SHALL offer a multi-select Source filter (Company Job Boards, Simplify and Jobright), in the filter row where it fits, and a multi-select Job Site filter of the hiring systems and Company Site with Select All, both kept in the address. Picks in both SHALL narrow each other. An unknown value SHALL be refused.
+
+#### Scenario: Picking a list
+- **WHEN** the user picks Simplify
+- **THEN** the jobs found through Simplify are listed, whatever system they are on
+
+#### Scenario: An unknown value
+- **WHEN** `GET /jobs?job_site=monster` is asked
+- **THEN** the API answers 422
+
+#### Scenario: A source and a site
+- **WHEN** the user picks Company Job Boards and Ashby
+- **THEN** only Ashby jobs a company job board listed are shown
+
+### Requirement: A user can turn job sites off
+Settings > Job Preferences SHALL list the job sources (Company Job Boards, Simplify and Jobright), all ticked until the user unticks one. A job whose source is unticked SHALL be left out of the Jobs page, its counts, Best Match, Home's matches, job alerts and auto apply's matches. Saved and applied jobs and a job's own page SHALL be unaffected. A Source or Job Site pick on the Jobs page SHALL win over the setting for that view.
+
+#### Scenario: Either one is off
+- **WHEN** Simplify is unticked and a job found through Simplify is on Paylocity
+- **THEN** the Jobs page leaves it out
+
+#### Scenario: A new hiring system
+- **WHEN** a hiring system was hidden before the setting listed sources, or HireLoop learns a new one
+- **THEN** its jobs are shown
+
+### Requirement: A choice that hides every job is refused
+Unticking every source SHALL be refused.
+
+#### Scenario: Nothing ticked
+- **WHEN** the user unticks every source
+- **THEN** Save is off and says "Keep at least one job source on."
+
+#### Scenario: Only Simplify ticked
+- **WHEN** the user unticks every source but Simplify
+- **THEN** the choice saves and only jobs found through Simplify are listed
+
+### Requirement: A list says when sites are hidden
+While sources are hidden, the empty Jobs page and a company's page SHALL say so and link to Job Preferences.
+
+#### Scenario: An empty list with sites hidden
+- **WHEN** a user with a hidden source sees no jobs
+- **THEN** the page says "Jobs from sources you turned off are hidden." with a link to Job Preferences
+
+### Requirement: The public lists are read before the first round
+Unless `JOBS_LISTS=0`, the `jobs` service SHALL read Simplify's and Jobright's lists when it starts, before its first board cycle, and again after each round's boards.
+
+#### Scenario: A new install
+- **WHEN** the stack starts with an empty database
+- **THEN** jobs from the lists show before the first board cycle ends

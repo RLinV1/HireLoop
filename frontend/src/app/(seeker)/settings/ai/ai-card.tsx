@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { RadioRow } from "@/components/ui/radio-row";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
@@ -196,6 +197,13 @@ export function AICard({ initial }: { initial: AISettings }) {
 
   const installedNames = local.installed.map((m) => m.name);
   const isActive = (name: string) => sameModel(local.active_model, name);
+  const missingModel =
+    local.reachable &&
+    local.in_use &&
+    local.installed.length > 0 &&
+    !local.installed.some((m) => isActive(m.name))
+      ? local.active_model
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -291,7 +299,8 @@ export function AICard({ initial }: { initial: AISettings }) {
                       {local.active_model ? (
                         <>
                           {" "}
-                          In use: <b className="text-ink">{local.active_model}</b>
+                          {missingModel ? "Picked" : "In use"}:{" "}
+                          <b className="text-ink">{local.active_model}</b>
                           {local.chosen_model ? "" : " (the stack's default)"}.
                         </>
                       ) : null}
@@ -300,6 +309,16 @@ export function AICard({ initial }: { initial: AISettings }) {
                     <>Ollama is not running at {local.ollama_url}.</>
                   )}
                 </p>
+                {missingModel && (
+                  <p
+                    role="status"
+                    className="bg-warning-tint text-ink rounded-control text-body mt-2 px-4 py-3"
+                  >
+                    <span className="font-semibold">{missingModel} isn&apos;t downloaded yet</span>,
+                    so AI features can&apos;t run. Press Use on an installed model below, or
+                    download it.
+                  </p>
+                )}
                 {picker.kind === "no-ollama" && (
                   <div
                     role="status"
@@ -788,7 +807,7 @@ function ModelRow({
             {model.good_for.map((u) => USES[u] ?? u).join(", ")}.
           </p>
         </div>
-        {active ? (
+        {active && installed ? (
           <Badge tone="positive">In Use</Badge>
         ) : installed ? (
           <Button variant="secondary" size="sm" disabled={disabled || !canUse} onClick={onUse}>
@@ -824,11 +843,10 @@ function PullLine({ pull }: { pull: PullStatus }) {
   const percent = pull.total ? Math.floor((pull.completed / pull.total) * 100) : 0;
   return (
     <div className="flex items-center gap-2" role="status">
-      <progress
-        className="accent-brand h-2 flex-1"
-        max={100}
+      <ProgressBar
+        className="flex-1"
         value={pull.total ? percent : undefined}
-        aria-label={`Downloading ${pull.model}`}
+        label={`Downloading ${pull.model}`}
       />
       <span className="text-note text-ink-meta w-40 shrink-0 text-right">
         {pull.total ? `${formatBytes(pull.completed)} of ${formatBytes(pull.total)}` : pull.status}

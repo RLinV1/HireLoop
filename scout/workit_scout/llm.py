@@ -177,6 +177,12 @@ def _effort(endpoint: Endpoint) -> dict[str, str]:
     return {}
 
 
+def _sampling(endpoint: Endpoint) -> dict[str, float]:
+    if endpoint.temperature is None:
+        return {}
+    return {"temperature": endpoint.temperature, "presence_penalty": 1.5}
+
+
 def _log_failure(endpoint: Endpoint, exc: Exception) -> None:
     # Never the error's text: the SDK puts the provider's whole error body in
     # it, and Groq's holds the model's output (`failed_generation`); a
@@ -492,6 +498,7 @@ class LLM:
                 "json_schema": {"name": name, "schema": schema},
             },
             **_effort(endpoint),
+            **_sampling(endpoint),
             **limit,
         )
         if not response.choices:
@@ -513,6 +520,7 @@ class LLM:
             messages=list(messages),
             stream=True,
             **_effort(endpoint),
+            **_sampling(endpoint),
         )
         # The context manager closes the connection when the caller stops
         # reading early, which is also what stops the provider generating.

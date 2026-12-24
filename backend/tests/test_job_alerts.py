@@ -28,6 +28,11 @@ def fake_recommended(scored, calls):
     return fetch_recommended
 
 
+@pytest.fixture(autouse=True)
+def no_hidden_sites(monkeypatch):
+    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=[]))
+
+
 class FakeDB:
     def __init__(self, descriptions=()):
         self.added = []
@@ -58,6 +63,16 @@ def test_build_digest_leaves_out_every_job_with_an_application(monkeypatch):
     # to HireLoop's own job page, not apply_url.
     assert not kwargs["filters"].auto_apply_only
     assert kwargs["min_match"] == MIN_MATCH
+
+
+def test_build_digest_leaves_out_the_hidden_job_sites(monkeypatch):
+    calls = []
+    monkeypatch.setattr(job_alerts, "fetch_recommended", fake_recommended([], calls))
+    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=["lever"]))
+
+    asyncio.run(job_alerts.build_digest(None, ACCOUNT))
+
+    assert calls[0]["filters"].hidden_sites == ["lever"]
 
 
 def test_build_digest_drops_repeats_then_takes_batch_size(monkeypatch):
