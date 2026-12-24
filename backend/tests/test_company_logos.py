@@ -205,3 +205,25 @@ async def test_a_small_icon_kept_before_sizes_were_measured_is_read_again(databa
 
     answer = await _get("/company-logos/acme.com")
     assert answer.status_code == 200 and answer.content == PNG
+
+
+async def test_an_icon_too_small_to_show_is_read_again_after_a_week(database, monkeypatch):
+    await _seed(database, "acme.com")
+    out = io.BytesIO()
+    Image.new("RGB", (32, 32), "navy").save(out, "PNG")
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_logos (domain, content, content_type, fetched_at)"
+                " VALUES ('acme.com', :icon, 'image/png', :at)"
+            ),
+            {"icon": out.getvalue(), "at": datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=8)},
+        )
+        await session.commit()
+    monkeypatch.setattr(
+        company_logos, "SIZED_FROM", datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+    )
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
+
+    answer = await _get("/company-logos/acme.com")
+    assert answer.status_code == 200 and answer.content == PNG

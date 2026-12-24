@@ -244,6 +244,19 @@ def test_a_broken_ico_is_no_icon(broken):
     assert company_logos.drawable(broken, "image/x-icon") is None
 
 
+def _two_frames(big: bytes, good: bytes) -> bytes:
+    head = struct.pack("<HHH", 0, 1, 2)
+    first = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(big), 38)
+    second = struct.pack("<BBBBHHII", 64, 64, 0, 0, 1, 32, len(good), 38 + len(big))
+    return head + first + second + big + good
+
+
+@pytest.mark.parametrize("junk", [b"\x07" * 90, b"\x89PNG\r\n\x1a\n" + b"\x00" * 24])
+def test_a_broken_frame_gives_way_to_the_next_largest(junk):
+    icon = company_logos.drawable(_two_frames(junk, _png(64)), "image/x-icon")
+    assert icon == (_png(64), "image/png", 64)
+
+
 def test_an_ico_is_never_opened_by_pillow(monkeypatch):
     out = io.BytesIO()
     Image.new("RGBA", (64, 64), "navy").save(out, "ICO", sizes=[(64, 64)], bitmap_format="bmp")

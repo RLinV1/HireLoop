@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import dto
 from app.models.job_roles import Job_Role
 from app.models.jobs import Job_Post
-from app.queries.jobs.filters import LISTED
+from app.queries.jobs.filters import LISTED, on_jobs_page
 from app.services.company_resolver import CompanyResolver
 from app.services.role_resolver import RoleResolver, raw_words
 from app.services.search_facts import FoundFact, query_facts
@@ -146,9 +146,13 @@ async def role_resolver(db: AsyncSession) -> RoleResolver:
 
 
 async def every_season(db: AsyncSession, seasons: Sequence[str]) -> bool:
-    '''whether these are all the seasons the Start Date filter offers'''
+    '''
+    whether these are all the seasons the Start Date filter offers. A lone
+    season is a real pick, not "everything", so it stays strict
+    '''
     terms = (await db.execute(
-        select(distinct(Job_Post.start_term)).where(LISTED, Job_Post.start_term.is_not(None))
+        select(distinct(Job_Post.start_term))
+        .where(on_jobs_page(), Job_Post.start_term.is_not(None))
     )).scalars()
     today = datetime.datetime.now(datetime.UTC).date()
     offered = {

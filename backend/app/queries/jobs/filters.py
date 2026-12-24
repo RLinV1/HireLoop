@@ -20,7 +20,7 @@ options assume. A posting's top meets the minimum and its bottom the maximum,
 and only US dollars compare: 88% of stated pay is USD, and the rest can't be
 weighed against a dollar threshold without exchange rates. A job that states
 no pay, or no value for a filtered column, is left out by that filter, as one
-with no location is by ?location=.
+with no location is by ?location=, unless every option is picked (matching()).
 
 The Jobs page reaches back RECENT_DAYS (two weeks, Raymond 2026-12-15:
 "only the last 2 weeks jobs"): every query that lists, counts or scores

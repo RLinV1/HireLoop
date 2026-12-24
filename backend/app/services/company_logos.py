@@ -161,25 +161,31 @@ def sniff(data: bytes) -> str | None:
 
 def largest_frame(content: bytes) -> tuple[bytes, int] | None:
     """An ICO holds one icon at several sizes and a browser may draw the
-    smallest, so only its largest is kept, as a PNG or a one-size ICO, with
-    its shorter side. None for a broken file. Read from the directory alone:
-    Pillow decodes a whole ICO just to open it."""
+    smallest, so only its largest sound one is kept, as a PNG or a one-size
+    ICO, with its shorter side. None when no frame is sound. Read from the
+    headers alone: Pillow decodes a whole ICO just to open it."""
     try:
         frames = [
             struct.unpack_from("<BBBBHHII", content, 6 + 16 * i)
             for i in range(struct.unpack_from("<H", content, 4)[0])
         ]
-        best = max(frames, key=lambda f: ((f[0] or 256) * (f[1] or 256), f[5]))
-    except (struct.error, ValueError):
+    except struct.error:
         return None
-    data = content[best[7] : best[7] + best[6]]
-    if not data or len(data) != best[6]:
-        return None
-    if sniff(data) == "image/png":
-        side = pixels(data)
-        return (data, side) if side else None
-    one = struct.pack("<H", 1) + struct.pack("<BBBBHHII", *best[:7], 22)
-    return content[:4] + one + data, min(best[0] or 256, best[1] or 256)
+    for frame in sorted(
+        frames, key=lambda f: ((f[0] or 256) * (f[1] or 256), f[5]), reverse=True
+    ):
+        data = content[frame[7] : frame[7] + frame[6]]
+        if len(data) != frame[6]:
+            continue
+        if sniff(data) == "image/png":
+            if side := pixels(data):
+                return data, side
+            continue
+        width, height = frame[0] or 256, frame[1] or 256
+        if len(data) > 40 and struct.unpack_from("<Iii", data) == (40, width, 2 * height):
+            one = struct.pack("<H", 1) + struct.pack("<BBBBHHII", *frame[:7], 22)
+            return content[:4] + one + data, min(width, height)
+    return None
 
 
 def pixels(content: bytes) -> int | None:
@@ -432,7 +438,8 @@ async def _kept_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | 
     ).scalar_one_or_none()
     now = datetime.datetime.now(tz=datetime.UTC)
     if row is not None:
-        days = HIT_DAYS if row.content else MISS_DAYS
+        shown = row.content and row.content_type and drawable(row.content, row.content_type)
+        days = HIT_DAYS if shown else MISS_DAYS
         stale_miss = not row.content and row.fetched_at < WWW_ICON_FROM
         if not stale_miss and not _small(row) and row.fetched_at > now - datetime.timedelta(days=days):
             return (row.content, row.content_type) if row.content and row.content_type else None

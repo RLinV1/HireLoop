@@ -178,7 +178,8 @@ picked** it narrows nothing, so postings that don't state it are listed too
 (the user's call, 2026-12-24): more than half state no workplace, and picking
 On-Site, Hybrid and Remote used to hide them all. Workplace, Job Type,
 Experience Level and Job Site in `matching()` (`queries/jobs/filters.py`),
-Start Date in `every_season` (`search.py`), against the seasons on offer.
+Start Date in `every_season` (`search.py`), against the seasons on offer
+(when only one is, picking it stays strict).
 Visa and Auto Apply are one switch each, so they stay strict. The card says
 "Workplace not listed".
 

@@ -732,6 +732,7 @@ def test_every_site_picked_still_wins_over_the_hidden_sources():
 async def test_every_season_on_offer(seasons, every):
     class Session:
         async def execute(self, statement):
+            assert "created_at" in str(statement)
             return self
 
         def scalars(self):
