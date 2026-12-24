@@ -487,7 +487,38 @@
    * The words a text-like field gets for fact `key`, or null to leave it.
    * Option-keyed facts become words only for yes/no.
    */
+  /**
+   * `value` cut to what the box takes: a middle initial gets one letter, and a
+   * box with a maxlength gets a shorter form of the same fact (a phone's
+   * digits, a link without https://, a ZIP without its +4), or null when no
+   * form fits. The page's maxlength stops only typing, not a script, so a
+   * longer value would go in whole and could be refused or cut by the site.
+   */
+  function fitBox(key, value, d) {
+    const el = d && d.el;
+    const max = el && Number.isInteger(el.maxLength) && el.maxLength > 0 ? el.maxLength : 0;
+    if (key === "middle_name" && (/\binitial\b/.test(words(`${d.label || ""} ${d.aria || ""} ${d.placeholder || ""}`)) || (max && max <= 2))) {
+      const letter = (value.match(/[A-Za-z\u00C0-\u024F]/) || [])[0];
+      return letter ? letter.toUpperCase() : null;
+    }
+    if (!max || value.length <= max) return value;
+    const shorter = [];
+    if (key === "phone") {
+      const digits = value.replace(/\D/g, "");
+      shorter.push(digits);
+      if (digits.length === 11 && digits.startsWith("1")) shorter.push(digits.slice(1));
+    }
+    if (/_url$/.test(key)) shorter.push(value.replace(/^https?:\/\//i, ""), value.replace(/^https?:\/\/(www\.)?/i, ""));
+    if (key === "postal_code" && /^\d{5}-\d{4}$/.test(value)) shorter.push(value.slice(0, 5));
+    return shorter.find((v) => v && v.length <= max) || null;
+  }
+
   function textFor(key, facts, d) {
+    const said = textForFact(key, facts, d);
+    return said == null ? null : fitBox(key, String(said), d);
+  }
+
+  function textForFact(key, facts, d) {
     if (key === "expected_pay") {
       // The applicant saved an hourly figure; a field asking a yearly salary
       // gets nothing rather than a conversion.

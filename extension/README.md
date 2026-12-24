@@ -14,6 +14,10 @@ You stay in charge of every application.
   degree, major, location or graduation date gets its closest option, marked
   for you to check. Work authorization, sponsorship and self-identification
   answers are never guessed.
+- A box gets your fact only in a form it can hold: a Middle Initial box gets
+  one letter, and a box with a character limit gets a shorter form of the
+  same fact (your phone's digits, a link without `https://`, a ZIP without
+  its +4) or, when none fits, nothing, listed for you.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into

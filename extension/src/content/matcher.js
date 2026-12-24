@@ -121,8 +121,9 @@
     { key: "linkedin_url", any: /\blinked ?in\b/, kinds: TEXTUAL },
     { key: "github_url", any: /\bgit ?hub\b/, kinds: TEXTUAL },
     { key: "x_url", any: /\btwitter\b|\bx (profile|handle|url|account)\b/, kinds: TEXTUAL },
-    { key: "portfolio_url", any: /\b(portfolio|personal (web ?site|site|url|page)|web ?site|blog|home ?page)\b/, not: /\b(company|employer)\b/, kinds: TEXTUAL },
+    // "Other website" beside "Portfolio" (Lever) is the other link, not the portfolio again.
     { key: "other_url", any: /\bother (web ?site|url|link|profile)\b/, kinds: TEXTUAL },
+    { key: "portfolio_url", any: /\b(portfolio|personal (web ?site|site|url|page)|web ?site|blog|home ?page)\b/, not: /\b(company|employer)\b/, kinds: TEXTUAL },
 
     { key: "full_address", any: /\baddress\b.*\bcity\b.*\b(zip|postal)\b/, kinds: ["text", "textarea"] },
     { key: "full_address", any: /^(current |permanent |home |mailing |full |physical |residential )address$/, kinds: ["textarea"] },
@@ -133,6 +134,13 @@
     // "Are you currently located in the US?" (Greenhouse, Discord 2026-12-13): a yes or no, not a place.
     { key: "located_in_us", any: /\b(located|living|based|resid(e|ing)|live)\b.*\bin the (us|u s|usa|u s a|united states)\b|^are you (currently|presently) in the (us|u s|usa|united states)\b/, not: /\brelocat|\bwilling\b|\bsponsor|\bvisa\b|\bauthori[sz]|\bemployment based\b|\beligib/, kinds: CHOICE },
     { key: "location", any: /^where (do|are) you (currently |presently )?(live|living|located|based|resid(e|ing))\b/ },
+    // "What city and state do you currently reside in?" (Greenhouse custom question): a long question the strict rule below skips.
+    {
+      key: "location",
+      any: /^(in )?(what|which) (city|town|city (and|&|or) state|city state|location) (do|are) you (currently |presently )?(live|living|located|based|resid(e|ing))\b|^what is your current (city|location|city (and|&) state)\b/,
+      not: /\b(relocat|prefer|commut|willing|plan|office|country)/,
+      kinds: TEXTUAL,
+    },
     { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational|\bcity\b|\bprefer|\balternative\b/ },
     { key: "state", any: /\b(what|which) (u ?s |united states )?state\b.*\b(residence|reside|live|living|located|based)\b/, kinds: TEXTUAL },
     { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city|hometown)\b|\b(please|you|to) state\b/ },
