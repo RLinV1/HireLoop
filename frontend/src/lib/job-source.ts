@@ -5,6 +5,8 @@ export const SOURCE_OPTIONS: { value: string; label: string }[] = [
 ];
 
 export const SITE_OPTIONS: { value: string; label: string }[] = [
+  { value: "simplify", label: "Simplify" },
+  { value: "jobright", label: "Jobright" },
   { value: "ashby", label: "Ashby" },
   { value: "bamboohr", label: "BambooHR" },
   { value: "dayforce", label: "Dayforce" },

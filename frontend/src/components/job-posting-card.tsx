@@ -59,24 +59,11 @@ import type { LogoSrc } from "@/lib/job-logo";
  * choices live in components/icons.tsx (workStyleIcon, LevelIcon), not here,
  * so the job page can draw the same glyph for the same fact as this card.
  *
- * THE FACTS ARE TWO FIXED ROWS of three, so a fact sits in the same column
- * on every card and a stack of cards scans as a table:
- *
- *   Location · Job type · Salary            where, what kind of job, its pay
- *   Work style · Level · Start or Years     the rest
- *
- * A fact the posting doesn't give keeps its slot, empty (SLOTS below), so the
- * salary of the card above still sits over this one's and every card is the
- * same height. Salary is in the first row because it is what a seeker scans
- * for next after where (asked for 2026-10-09), though 40% of scraped roles
- * leave its slot empty; level moved down beside the start date it goes with.
- * Job type sits before work style, as Jobright orders them (asked for the
- * same day). On a body under
- * 448px (two columns, a phone) the empty slots close up instead: columns that
- * narrow don't line up across cards anyway, and holes would only waste room.
- * For a while the facts were a wrapping row, because a scraped role stated
- * only three and the grid's columns sat ~300px apart with nothing between
- * them; the fixed slots are what made the grid hold up with gaps in it.
+ * THE FACTS ARE A GRID, three to a row (two on a phone), in this order:
+ * location, job type, salary, workplace, level, then start or years. One the
+ * posting doesn't state says so in grey ("Workplace not listed"): it was an
+ * empty slot until 2026-12-24, when the user asked for no white gaps and for
+ * the card to say what we don't know, since filters keep those jobs.
  *
  * THE TITLE IS ONE LINE, trailing off with an ellipsis, and two on a phone's
  * card, where no card stands beside it (2026-11-10). Scraped titles run to
@@ -130,15 +117,14 @@ function isNotListed(value: unknown): value is NotListed {
   return typeof value === "object" && value !== null && "notListed" in value;
 }
 
-/** What a screen reader hears for a fact that is not listed: "Salary not
- *  listed". */
-const FACT_NAME = {
+/** A fact that is not listed, by name: "Salary not listed". */
+export const FACT_NAME = {
   location: "Location",
   jobType: "Job type",
   salary: "Salary",
-  workStyle: "Work style",
+  workStyle: "Workplace",
   experienceLevel: "Level",
-  minYearsExperience: "Years",
+  minYearsExperience: "Experience",
   startTerm: "Start date",
 } as const;
 
@@ -192,8 +178,7 @@ type FactValue = string | null | NotListed;
 /** The six facts a card prints, as JobFactGrid takes them. */
 export type JobFactData = Pick<JobPostingCardData, FactName | "places">;
 
-/** The six slots in reading order, three to a row from 448px of body. See
- *  "THE FACTS ARE TWO FIXED ROWS" above. */
+/** The six slots in reading order, see "THE FACTS ARE A GRID" above. */
 function slotsOf(job: JobFactData): Slot[] {
   const workStyle = isNotListed(job.workStyle) ? null : job.workStyle;
   return [
@@ -208,13 +193,8 @@ function slotsOf(job: JobFactData): Slot[] {
   ];
 }
 
-/** One slot of the grid. A stated fact is its glyph and value, with the whole
- *  value on hover in case the column cuts it short. An empty one is the same
- *  row drawn invisibly, so it keeps a row's height even when the whole row is
- *  empty, and a NOT_LISTED one names itself to a screen reader. Under 448px
- *  of body the empty slot steps out of the grid (`contents`, its stand-in
- *  hidden; the sr-only text is absolutely placed, so it takes no cell) and
- *  the facts after it close up. */
+/** One stated fact: its glyph and value, with the whole value on hover in case
+ *  it is cut short. A NOT_LISTED one says so in grey; a null one takes no room. */
 function FactSlot({
   name,
   Icon,
@@ -246,19 +226,22 @@ function FactSlot({
     );
   }
   return (
-    <span className="@max-md:contents">
-      <Fact Icon={Icon} size={size} className="invisible @max-md:hidden">
-        {" "}
+    isNotListed(value) && (
+      <Fact
+        Icon={Icon}
+        title={`${FACT_NAME[name]} not listed`}
+        size={size}
+        className="text-ink-meta"
+      >
+        {FACT_NAME[name]} not listed
       </Fact>
-      {isNotListed(value) && <span className="sr-only">{FACT_NAME[name]} not listed</span>}
-    </span>
+    )
   );
 }
 
-/** The card's six facts as their grid: two columns, three once the nearest
- *  `@container` is 448px wide. Shared with the job posting page's rail of
- *  jobs ((seeker)/jobs/jobs-rail.tsx), so a rail card and a feed card print
- *  a role's facts the same way. */
+/** The card's facts in a wrapping line. Shared with the job posting page's
+ *  rail of jobs ((seeker)/jobs/jobs-rail.tsx), so a rail card and a feed card
+ *  print a role's facts the same way. */
 export function JobFactGrid({
   job,
   size = "sm",

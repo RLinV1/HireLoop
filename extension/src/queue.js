@@ -584,7 +584,6 @@
         const tab = await deps.tabs.get(tabId).catch(() => null);
         if (!tab || !tab.url || tab.pendingUrl || (await appliedJob(tabId)) !== jobId) return false;
         if (plain(tab.url) !== plain(from) && !deps.confirmed(tab.url)) return false;
-        if (tab.windowId != null && (await deps.tabs.query({ windowId: tab.windowId })).length < 2) return false;
         return deps.tabs.remove(tabId).then(() => true, () => false);
       });
     }

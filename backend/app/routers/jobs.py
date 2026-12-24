@@ -167,6 +167,7 @@ async def read_filters(
     # All Filters' "Auto Apply Supported": only job postings auto apply can
     # fill (every hiring system the Fill engine fills, app/auto_apply/hosts.py).
     auto_apply: bool = False,
+    stated_only: bool = False,
     # One company's openings, by its directory key (GET /companies).
     company: str | None = Query(None, max_length=200, pattern=r"^[a-z0-9]+$"),
     # /search's words, read by the role resolver (JobFilters.query_roles).
@@ -216,6 +217,7 @@ async def read_filters(
         start_terms=(await terms_in(db, start_term)) if start_term else None,
         visa=visa,
         auto_apply_only=auto_apply,
+        stated_only=stated_only,
         query_companies=search.companies,
         query_roles=search.roles,
         query_role_words=search.role_words,

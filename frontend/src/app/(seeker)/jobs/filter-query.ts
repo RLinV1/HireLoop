@@ -1,4 +1,4 @@
-import { SITE_OPTIONS, SOURCE_OPTIONS } from "../../../lib/job-source.ts";
+import { SITE_OPTIONS } from "../../../lib/job-source.ts";
 import type { JobType, WorkStyle } from "./data";
 
 /**
@@ -54,6 +54,7 @@ export type FeedFilters = {
    *  system auto apply fills (Greenhouse for now; the API decides, from
    *  `backend/app/auto_apply/hosts.py`). False shows every job posting. */
   autoApply: boolean;
+  statedOnly: boolean;
 };
 
 export const NO_FILTERS: FeedFilters = {
@@ -71,6 +72,7 @@ export const NO_FILTERS: FeedFilters = {
   startTerms: [],
   visa: null,
   autoApply: false,
+  statedOnly: false,
 };
 
 /* Each facet's options, in the words ./format prints on the cards, so a
@@ -170,8 +172,8 @@ export const DATE_POSTED_OPTIONS: { value: number; label: string }[] = [
   { value: 14, label: "Past 2 Weeks" },
 ];
 
-/** "Sponsors Visas" keeps postings that say they sponsor, a few percent of
- *  the feed (KAN-168). "Hide Jobs That Rule Me Out", which kept the many that
+/** "Sponsors Visas" leaves out postings that say they don't sponsor, and with
+ *  `statedOnly` keeps only the few that say they do (KAN-168). "Hide Jobs That Rule Me Out", which kept the many that
  *  say nothing too, went in KAN-275: two visa filters read as one. */
 export const VISA_OPTIONS: { value: Visa; label: string }[] = [
   { value: "sponsors", label: "Sponsors Visas" },
@@ -210,6 +212,7 @@ export const FILTER_KEYS = [
   "start_term",
   "visa",
   "auto_apply",
+  "stated_only",
 ] as const;
 
 /** The API's ceiling on ?location= (routers/jobs.py) and its code shape. */
@@ -330,7 +333,7 @@ export function readFilters(params: Params): FeedFilters {
     customRoles: tidyCustomRoles(all(params.custom_role)),
     levels: pick(params.experience, EXPERIENCE_OPTIONS),
     jobTypes: withLegacyStudent(params, pick(params.job_type, JOB_TYPE_OPTIONS)),
-    sites: pick(params.job_site, [...SOURCE_OPTIONS, ...SITE_OPTIONS]),
+    sites: pick(params.job_site, SITE_OPTIONS),
     postedWithin: DATE_POSTED_OPTIONS.some((o) => o.value === posted) ? posted : null,
     minPay,
     maxPay,
@@ -342,6 +345,7 @@ export function readFilters(params: Params): FeedFilters {
     visa: pick(params.visa, VISA_OPTIONS)[0] ?? null,
     // Only "true" turns it on: the one value the filter writes.
     autoApply: first(params.auto_apply) === "true",
+    statedOnly: first(params.stated_only) === "true",
   };
 }
 
@@ -366,6 +370,7 @@ export function filterEntries(filters: FeedFilters): [string, string][] {
     ...filters.startTerms.map((t): [string, string] => ["start_term", t]),
     ...(filters.visa != null ? [["visa", filters.visa] as [string, string]] : []),
     ...(filters.autoApply ? [["auto_apply", "true"] as [string, string]] : []),
+    ...(filters.statedOnly ? [["stated_only", "true"] as [string, string]] : []),
   ];
 }
 
@@ -516,6 +521,7 @@ export function facetsOn(filters: FeedFilters): number {
     f.startTerms.length,
     f.visa != null,
     f.autoApply,
+    f.statedOnly,
   ].filter(Boolean).length;
 }
 

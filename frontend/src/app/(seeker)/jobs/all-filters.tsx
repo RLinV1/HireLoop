@@ -25,7 +25,8 @@ import {
 } from "@/components/all-filters-dialog";
 import { OptionChip as Chip, SalaryPicker, SearchPicker } from "@/components/filter-controls";
 import { Button } from "@/components/ui/button";
-import { SITE_OPTIONS, SOURCE_OPTIONS } from "@/lib/job-source";
+import { Switch } from "@/components/shadcn/switch";
+import { SITE_OPTIONS } from "@/lib/job-source";
 
 import { countJobs } from "./actions";
 import {
@@ -234,20 +235,6 @@ function PanelBody({
         </FilterSection>
       </div>
 
-      <FilterSection Icon={ExternalLinkIcon} label="Source">
-        {SOURCE_OPTIONS.map((o) => (
-          <Chip
-            key={o.value}
-            pressed={draft.sites.includes(o.value)}
-            onClick={() =>
-              set({ sites: toggle(draft.sites, o.value, [...SOURCE_OPTIONS, ...SITE_OPTIONS]) })
-            }
-          >
-            {o.label}
-          </Chip>
-        ))}
-      </FilterSection>
-
       <FilterSection
         Icon={ExternalLinkIcon}
         label="Job Site"
@@ -255,12 +242,7 @@ function PanelBody({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              const sources = draft.sites.filter((s) => !SITE_OPTIONS.some((o) => o.value === s));
-              set({
-                sites: allSites ? sources : [...sources, ...SITE_OPTIONS.map((o) => o.value)],
-              });
-            }}
+            onClick={() => set({ sites: allSites ? [] : SITE_OPTIONS.map((o) => o.value) })}
           >
             {allSites ? "Clear All" : "Select All"}
           </Button>
@@ -270,9 +252,7 @@ function PanelBody({
           <Chip
             key={o.value}
             pressed={draft.sites.includes(o.value)}
-            onClick={() =>
-              set({ sites: toggle(draft.sites, o.value, [...SOURCE_OPTIONS, ...SITE_OPTIONS]) })
-            }
+            onClick={() => set({ sites: toggle(draft.sites, o.value, SITE_OPTIONS) })}
           >
             {o.label}
           </Chip>
@@ -332,6 +312,20 @@ function PanelBody({
           Auto Apply Supported
         </Chip>
       </FilterSection>
+
+      <label className="border-border-subtle flex items-center justify-between gap-6 border-t pt-4">
+        <span>
+          <span className="text-label text-ink block font-medium">Strict Filters</span>
+          <span className="text-note text-ink-meta block">
+            Hide jobs that don&apos;t state a detail you filter by, such as workplace or salary.
+          </span>
+        </span>
+        <Switch
+          checked={draft.statedOnly}
+          onCheckedChange={(on) => set({ statedOnly: on })}
+          aria-label="Strict Filters"
+        />
+      </label>
     </AllFiltersBody>
   );
 }

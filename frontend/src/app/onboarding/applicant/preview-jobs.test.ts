@@ -20,6 +20,7 @@ const NONE: FeedFilters = {
   startTerms: [],
   visa: null,
   autoApply: false,
+  statedOnly: false,
 };
 
 const title = (v: string) => v.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());

@@ -3,9 +3,11 @@ app/routers/company_logos.py): only for a domain a posting names, read from
 the company's own site once, cached, and never from a private address."""
 
 import datetime
+import io
 
 import httpx
 import pytest
+from PIL import Image
 from sqlalchemy import text
 
 from app.main import app
@@ -176,6 +178,25 @@ async def test_a_miss_stored_before_the_www_fix_is_read_again(database, monkeypa
                 " VALUES ('acme.com', NULL, NULL, :at)"
             ),
             {"at": company_logos.WWW_ICON_FROM - datetime.timedelta(hours=1)},
+        )
+        await session.commit()
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
+
+    answer = await _get("/company-logos/acme.com")
+    assert answer.status_code == 200 and answer.content == PNG
+
+
+async def test_a_small_icon_kept_before_sizes_were_measured_is_read_again(database, monkeypatch):
+    await _seed(database, "acme.com")
+    out = io.BytesIO()
+    Image.new("RGB", (32, 32), "navy").save(out, "PNG")
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_logos (domain, content, content_type, fetched_at)"
+                " VALUES ('acme.com', :icon, 'image/png', :at)"
+            ),
+            {"icon": out.getvalue(), "at": company_logos.SIZED_FROM - datetime.timedelta(hours=1)},
         )
         await session.commit()
     monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
