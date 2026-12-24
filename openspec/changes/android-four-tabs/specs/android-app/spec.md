@@ -18,6 +18,20 @@ The Auto Apply tab SHALL show Submit for me and Tick terms boxes as the server k
 - **WHEN** the applicant turns off Submit for me on the Auto Apply tab
 - **THEN** the server keeps it off, and Tick terms boxes and the website's Swipe choice stay as they were
 
+### Requirement: Turning the phone and Back keep the user in place on the four tabs
+
+Turning the phone SHALL keep a website tab's page as it was, without reloading it. Back on any tab but Swipe SHALL go to Swipe instead of closing the app, once a website tab has no page to go back to.
+
+#### Scenario: Rotation on the Documents tab
+
+- **WHEN** the applicant turns the phone while a website page is open
+- **THEN** the same page stays open in the same in-app view
+
+#### Scenario: Back on Auto Apply
+
+- **WHEN** the applicant presses Back on the Auto Apply tab
+- **THEN** Swipe is shown and the app stays open
+
 ## MODIFIED Requirements
 
 ### Requirement: The HireLoop tab shows the whole website
@@ -43,20 +57,6 @@ Sign out, on the Profile tab, SHALL clear the website tabs' cookies, web storage
 - **WHEN** the applicant signed in to the website in the Documents tab, signs out of the app and signs in again
 - **THEN** the Documents tab shows the website's sign-in page
 
-### Requirement: Turning the phone and Back keep the user in place
-
-Turning the phone SHALL keep a website tab's page as it was, without reloading it. Back on any tab but Swipe SHALL go to Swipe instead of closing the app, once a website tab has no page to go back to.
-
-#### Scenario: Rotation on the Documents tab
-
-- **WHEN** the applicant turns the phone while a website page is open
-- **THEN** the same page stays open in the same in-app view
-
-#### Scenario: Back on Auto Apply
-
-- **WHEN** the applicant presses Back on the Auto Apply tab
-- **THEN** Swipe is shown and the app stays open
-
 ### Requirement: The app follows the phone's dark mode
 
 The app SHALL draw with the website's dark palette when the phone is in dark mode and its light palette otherwise, and the website tabs SHALL tell the website the phone prefers a dark color scheme when it does.
@@ -65,3 +65,10 @@ The app SHALL draw with the website's dark palette when the phone is in dark mod
 
 - **WHEN** the phone is in dark mode and the user opens the app
 - **THEN** the app's screens are dark, and the website in the Documents tab sees `prefers-color-scheme: dark`
+
+## REMOVED Requirements
+
+### Requirement: Turning the phone and Back keep the user in place
+
+**Reason**: The HireLoop and Statistics tabs it names are gone.
+**Migration**: "Turning the phone and Back keep the user in place on the four tabs" says the same for the website tabs and Swipe.
