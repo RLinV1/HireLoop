@@ -12,8 +12,13 @@ You stay in charge of every application.
   exceptions: with no saved answer, "How did you hear about us?" gets
   LinkedIn (change it on your profile), and a list that lacks your school,
   degree, major, location or graduation date gets its closest option, marked
-  for you to check. Work authorization, sponsorship and self-identification
-  answers are never guessed.
+  for you to check. Two facts are worked out from saved ones and marked for
+  you to check: with no middle name saved, a full name of three or more
+  words gives the words between your first and last names to a Middle Name
+  or Middle Initial box; and a separate country code box gets the code your
+  phone number is written with (`+44 ...`), else your saved country's.
+  Work authorization, sponsorship and self-identification answers are never
+  guessed.
 - A box gets your fact only in a form it can hold: a Middle Initial box gets
   one letter, and a box with a character limit gets a shorter form of the
   same fact (your phone's digits, a link without `https://`, a ZIP without

@@ -219,6 +219,31 @@
     return only(labels, (w) => w === want || (US_NAMES.test(want) && US_NAMES.test(w)));
   }
 
+  /**
+   * A phone country code ("+1") in a list of codes or countries: the option
+   * that shows the code ("United States (+1)", "+44"), the saved country's
+   * when several share it ("Canada (+1)"), else the option naming the
+   * code's country.
+   */
+  function chooseDialCode(options, real, value, facts) {
+    const code = String(value).replace(/\D/g, "");
+    if (!code) return -1;
+    const shows = new RegExp(`\\+\\s*${code}(?!\\d)|^\\(?${code}\\)?$|\\(${code}\\)`);
+    const hits = [];
+    options.forEach((o, i) => {
+      if (real[i] !== "\u0000" && shows.test(String(o.label || "").trim())) hits.push(i);
+    });
+    if (hits.length === 1) return hits[0];
+    const names = real.map((w) => w.replace(/\b\d+\b/g, " ").replace(/\s+/g, " ").trim());
+    const named = Object.entries(profile.DIAL).filter(([, c]) => c === code).map(([name]) => name);
+    const mine = facts.country && named.includes(words(facts.country)) ? facts.country : named[0];
+    const country = mine || facts.country;
+    if (!country) return -1;
+    const pool = hits.length ? hits : names.map((_, i) => i);
+    const at = chooseCountry(pool.map((i) => names[i]), country);
+    return at >= 0 ? pool[at] : -1;
+  }
+
   function degreeInitials(w) {
     const named = /\b(bachelor|master|associate)s? (?:of|in) (?:applied )?(science|arts|engineering)\b/.exec(w);
     if (named) return named[1][0] + named[2][0];
@@ -340,6 +365,7 @@
     }
     if (CHOICES[key]) return byPattern(real, CHOICES[key][value] || { any: /$^/ });
 
+    if (key === "phone_country") return chooseDialCode(options, real, value, facts);
     if (key === "state") return chooseState(real, value);
     if (key === "country") {
       const country = chooseCountry(real, value);
