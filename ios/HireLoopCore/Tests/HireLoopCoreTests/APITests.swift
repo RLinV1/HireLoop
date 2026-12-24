@@ -19,13 +19,22 @@ final class FakeTransport: HTTPTransport, @unchecked Sendable {
         on(method, path) { _ in (status, body) }
     }
 
+    private var bytes: [String: (Int, Data)] = [:]
+
+    /// An answer with raw bytes (an image), not text.
+    func on(_ method: String, _ path: String, status: Int = 200, data: Data) {
+        lock.withLock { bytes["\(method) \(path)"] = (status, data) }
+    }
+
     var sent: [String] { lock.withLock { requests.map { "\($0.httpMethod ?? "") \($0.url!.path)" } } }
 
     func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
-        let handler: Handler? = lock.withLock {
+        let key = "\(request.httpMethod ?? "") \(request.url!.path)"
+        let (handler, raw): (Handler?, (Int, Data)?) = lock.withLock {
             requests.append(request)
-            return handlers["\(request.httpMethod ?? "") \(request.url!.path)"]
+            return (handlers[key], bytes[key])
         }
+        if let raw { return raw }
         guard let handler else { return (404, Data(#"{"detail":"Not found"}"#.utf8)) }
         let (status, body) = try handler(request)
         return (status, Data(body.utf8))

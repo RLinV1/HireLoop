@@ -45,6 +45,8 @@ final class AppModel {
     @ObservationIgnored private let settings = Settings()
     @ObservationIgnored private let sessions = KeychainSessionStore()
     @ObservationIgnored private var api: HireLoopAPI?
+    /// The deck's company logos for this session, from the signed-in server only (HireLoopCore/Logo.swift).
+    @ObservationIgnored private(set) var logos: LogoCache?
     /// The store of the client in use; retired with it, so an old client's late request can't touch the next session.
     @ObservationIgnored private var clientStore: ClientSessionStore?
     /// The Date Posted choice where the deck's source, off the main actor, reads it at each refill.
@@ -112,9 +114,11 @@ final class AppModel {
         clientStore?.retire()
         let store = ClientSessionStore(sessions)
         clientStore = store
-        return try HireLoopAPI(baseAddress: address, sessions: store, onSignedOut: { [weak self] in
+        let client = try HireLoopAPI(baseAddress: address, sessions: store, onSignedOut: { [weak self] in
             Task { @MainActor in self?.sessionEnded() }
         })
+        logos = LogoCache { domain in await client.logo(domain: domain) }
+        return client
     }
 
     /// The server refused the refresh token (signed out elsewhere, or
@@ -281,6 +285,7 @@ final class AppModel {
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
         WebHolder.removeSavedFiles()
         api = nil
+        logos = nil
         deck = nil
         deckState = DeckState()
         stats = nil

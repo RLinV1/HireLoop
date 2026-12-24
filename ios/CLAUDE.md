@@ -29,7 +29,10 @@ other too.
 ## Commands
 
 No Swift toolchain on Linux sandboxes (swift.org downloads are blocked), so
-these run on a Mac or in CI only.
+these run on a Mac or in CI. The core's tests also run in Docker's
+`swift:6.0-noble` image where Docker Hub is reachable (start `dockerd`
+first): `docker run --rm -v "$PWD":/pkg -w /pkg swift:6.0-noble swift test`
+from `ios/HireLoopCore` (delete `.build` afterwards).
 
 ```bash
 cd ios/HireLoopCore && swift test             # core unit tests
@@ -49,14 +52,16 @@ GitHub's macOS runners have no Docker, so the Compose stack can't run beside
 the simulator. `e2e/fake_server.py` stands in for the API with the same
 routes and answers as `backend/app/routers/autofill.py`, `auth.py` and
 `auto_apply.py`: one throwaway applicant, five postings 1 to 12 days old,
-three applications (applied, interviewing, rejected). Keep it in step when
+three applications (applied, interviewing, rejected), and one company logo
+(Northwind's; Contoso's answers 404). Keep it in step when
 those routes change. The tests reset it (`POST /__reset`) and read what a
 swipe did (`GET /__state`). Without `HIRELOOP_API` every test is skipped.
 
 The app's `-uitest-reset` launch argument (Debug builds only) clears the
 settings, which also drops the Keychain session (first launch). Elements the
 tests find have an `accessibilityIdentifier` (`swipe-card`, `card-title`,
-`queue-button`, `chip:<label>`, `tile:<label>`, `stage:<label>`); keep them
+`queue-button`, `chip:<label>`, `tile:<label>`, `stage:<label>`,
+`company-logo`); keep them
 when the screens change.
 
 ## Rules
@@ -110,13 +115,22 @@ when the screens change.
   `Brand.panel`, never `.white`, or dark mode shows white boxes. The HireLoop
   tab's website follows the phone too (its System pick reads
   `prefers-color-scheme`, which WebKit takes from the app).
+- **Company logos** come only from the user's own server
+  (`GET /company-logos/{domain}`, `HireLoopAPI.logo`), as on Android and
+  desktop: no token, the domain checked against the server's `DOMAIN`
+  pattern before it goes in the path (`Logo.isDomain`), and only a PNG,
+  JPEG, GIF, WebP or ICO by its first bytes, up to 512 KB (`Logo.isRaster`).
+  `LogoCache` keeps them per client (made in `makeClient`, dropped at
+  sign-out), and `CompanyTile` decodes at most 144 px a side with ImageIO,
+  refusing more than 4096 x 4096 pixels. The logo sits on white on purpose
+  (logos are drawn for a light page), the one exception to `Brand.panel`.
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the
   release version (as Android's is).
 
 ## Open
 
 - No App Store listing, no signing; CI builds are unsigned.
-- Company logos aren't drawn (a letter stands in), as on Android.
+- An SVG logo isn't drawn (ImageIO reads bitmaps); the letter shows.
 - The HireLoop tab can't sign in with Google (Google refuses web views).
 - The UI tests run against a stand-in, not the real stack; the core's API
   contract is only checked against the stand-in and the Android app's

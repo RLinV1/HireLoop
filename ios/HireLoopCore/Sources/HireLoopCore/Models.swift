@@ -107,6 +107,8 @@ public struct JobCard: Decodable, Equatable, Identifiable, Sendable {
     public var jobType: String?
     public var postedAt: String?
     public var logoUrl: String?
+    /// The employer's website ("acme.com"), whose icon the server keeps (GET /company-logos/{domain}).
+    public var companyDomain: String?
     public var startTerm: String?
     public var salary: Double?
     public var salaryMin: Double?
@@ -129,7 +131,7 @@ public struct JobCard: Decodable, Equatable, Identifiable, Sendable {
         case id, title, company, location, salary, match, highlights
         case applyUrl = "apply_url", locationLabel = "location_label", workStyle = "work_style"
         case experienceLevel = "experience_level", jobType = "job_type", postedAt = "posted_at"
-        case logoUrl = "logo_url", startTerm = "start_term", salaryMin = "salary_min", salaryMax = "salary_max"
+        case logoUrl = "logo_url", companyDomain = "company_domain", startTerm = "start_term", salaryMin = "salary_min", salaryMax = "salary_max"
         case salaryCurrency = "salary_currency", salaryPeriod = "salary_period"
     }
 
@@ -146,6 +148,7 @@ public struct JobCard: Decodable, Equatable, Identifiable, Sendable {
         jobType = try c.decodeIfPresent(String.self, forKey: .jobType)
         postedAt = try c.decodeIfPresent(String.self, forKey: .postedAt)
         logoUrl = try c.decodeIfPresent(String.self, forKey: .logoUrl)
+        companyDomain = try c.decodeIfPresent(String.self, forKey: .companyDomain)
         startTerm = try c.decodeIfPresent(String.self, forKey: .startTerm)
         salary = try c.decodeIfPresent(Double.self, forKey: .salary)
         salaryMin = try c.decodeIfPresent(Double.self, forKey: .salaryMin)

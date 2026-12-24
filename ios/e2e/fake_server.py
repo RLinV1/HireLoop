@@ -15,6 +15,7 @@ The tests reset it with POST /__reset and read it with GET /__state.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import secrets
 import threading
@@ -25,6 +26,11 @@ from urllib.parse import parse_qs, urlparse
 EMAIL = "ios-tests@example.com"
 PASSWORD = "not-a-real-password-123"
 APPLICANT_ID = "8f6f6c8e-2b51-4d7e-9a0c-1d2e3f4a5b6c"
+
+# A 16 px indigo PNG: the one company logo the stand-in keeps (northwind.example).
+LOGO_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPwd3tKEmIY1TCqYfhqAABe7noQUGj3EgAAAABJRU5ErkJggg=="
+)
 
 LOCK = threading.Lock()
 STATE: dict = {}
@@ -62,8 +68,8 @@ def reset() -> None:
     """Fresh data. Call with LOCK held."""
     STATE.clear()
     STATE["jobs"] = [
-        job(1, "Backend Engineer", "Northwind", 1, 92),
-        job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"),
+        {**job(1, "Backend Engineer", "Northwind", 1, 92), "company_domain": "northwind.example"},
+        {**job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"), "company_domain": "contoso.example"},
         job(3, "Data Engineer", "Fabrikam", 5, 81, sponsors=True),
         job(4, "Platform Engineer", "Tailspin", 9, 77),
         job(5, "Site Reliability Engineer", "Litware", 12, 70),
@@ -82,6 +88,8 @@ def reset() -> None:
     STATE["tokens"] = {}
     STATE["refresh"] = {}
     STATE["log"] = []
+    # Each logo request: the domain and the Authorization header it came with ("" for none).
+    STATE["logos"] = []
 
 
 def recent_matches(posted_within: int | None, size: int, query: dict) -> list[dict]:
@@ -157,7 +165,18 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(204)
             if method == "GET" and url.path == "/__state":
                 apps = {k: v["stage"] for k, v in STATE["applications"].items()}
-                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"])})
+                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"]), "logos": STATE["logos"]})
+            if method == "GET" and len(parts) == 2 and parts[0] == "company-logos":
+                # Public, as the real route is (backend/app/routers/company_logos.py).
+                STATE["logos"].append({"domain": parts[1], "auth": self.headers.get("Authorization") or ""})
+                if parts[1] != "northwind.example":
+                    return self.reply(404, {"detail": "No logo"})
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(LOGO_PNG)))
+                self.end_headers()
+                self.wfile.write(LOGO_PNG)
+                return None
             if method == "GET" and url.path == "/autofill/config":
                 return self.reply(200, {"service": "workit-autofill", "version": 1, "web_url": self.web_url})
             if method == "POST" and url.path == "/autofill/session":

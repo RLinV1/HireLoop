@@ -116,6 +116,35 @@ final class HireLoopUITests: XCTestCase {
         XCTAssertNil(try stages()["00000000-0000-4000-8000-000000000001"])
     }
 
+    /// Each logo request the stand-in saw: (domain, Authorization header).
+    func logoRequests() throws -> [(String, String)] {
+        let list = (try server("GET", "/__state")["logos"] as? [[String: String]]) ?? []
+        return list.map { ($0["domain"] ?? "", $0["auth"] ?? "") }
+    }
+
+    func testCardsAskTheServerForEachCompanysLogoOnceWithNoToken() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        // Northwind's logo, drawn from the stand-in's PNG.
+        XCTAssertTrue(app.images["company-logo"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.images["company-logo"].firstMatch.label, "Northwind logo")
+        var deadline = Date().addingTimeInterval(10)
+        while try !logoRequests().contains(where: { $0.0 == "northwind.example" }) && Date() < deadline { usleep(200_000) }
+        app.buttons["queue-button"].tap()
+        XCTAssertEqual(topTitle(), "iOS Engineer")
+        app.buttons["undo-button"].tap()
+        expectation(for: NSPredicate(format: "label == %@", "Backend Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        deadline = Date().addingTimeInterval(3)
+        while try !logoRequests().contains(where: { $0.0 == "contoso.example" }) && Date() < deadline { usleep(200_000) }
+        let asked = try logoRequests()
+        // Northwind's logo once (Undo draws it from the session's cache), Contoso's miss once.
+        XCTAssertEqual(asked.filter { $0.0 == "northwind.example" }.count, 1)
+        XCTAssertEqual(asked.filter { $0.0 == "contoso.example" }.count, 1)
+        // The route is public: no token goes with a logo.
+        XCTAssertTrue(asked.allSatisfy { $0.1.isEmpty })
+    }
+
     func testDragLeftSkips() throws {
         signIn()
         XCTAssertEqual(topTitle(), "Backend Engineer")
