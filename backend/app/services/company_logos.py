@@ -80,9 +80,10 @@ logger = logging.getLogger(__name__)
 HIT_DAYS = 30
 MISS_DAYS = 7
 WWW_ICON_FROM = datetime.datetime(2026, 12, 17, 21, tzinfo=datetime.UTC)
-SIZED_FROM = datetime.datetime(2026, 12, 24, 23, 30, tzinfo=datetime.UTC)
+SIZED_FROM = datetime.datetime(2026, 12, 24, 21, 58, tzinfo=datetime.UTC)
 MIN_PX = 40
 SHARP_PX = 128
+MAX_PX = 4096
 # A site we could not reach is asked again after this long, not after a week.
 RETRY_S = 15 * 60
 MAX_BYTES = 512 * 1024
@@ -158,9 +159,11 @@ def sniff(data: bytes) -> str | None:
     return None
 
 
-def largest_frame(content: bytes) -> bytes:
+def largest_frame(content: bytes) -> tuple[bytes, int] | None:
     """An ICO holds one icon at several sizes and a browser may draw the
-    smallest, so only its largest is kept, as a PNG or a one-size ICO."""
+    smallest, so only its largest is kept, as a PNG or a one-size ICO, with
+    its shorter side. None for a broken file. Read from the directory alone:
+    Pillow decodes a whole ICO just to open it."""
     try:
         frames = [
             struct.unpack_from("<BBBBHHII", content, 6 + 16 * i)
@@ -168,34 +171,41 @@ def largest_frame(content: bytes) -> bytes:
         ]
         best = max(frames, key=lambda f: ((f[0] or 256) * (f[1] or 256), f[5]))
     except (struct.error, ValueError):
-        return content
+        return None
     data = content[best[7] : best[7] + best[6]]
     if not data or len(data) != best[6]:
-        return content
-    if sniff(data) == "image/png":
-        return data
-    return content[:4] + struct.pack("<H", 1) + struct.pack("<BBBBHHII", *best[:7], 22) + data
-
-
-def pixels(content: bytes, kind: str) -> int | None:
-    """The icon's shorter side; None when it has none (an SVG) or can't be read."""
-    if kind == "image/svg+xml":
         return None
+    if sniff(data) == "image/png":
+        side = pixels(data)
+        return (data, side) if side else None
+    one = struct.pack("<H", 1) + struct.pack("<BBBBHHII", *best[:7], 22)
+    return content[:4] + one + data, min(best[0] or 256, best[1] or 256)
+
+
+def pixels(content: bytes) -> int | None:
+    """The shorter side of a PNG, JPEG, GIF or WebP, read from its header."""
     try:
-        with Image.open(io.BytesIO(content)) as image:
-            return min(image.size) or None
+        with Image.open(io.BytesIO(content), formats=("PNG", "JPEG", "GIF", "WEBP")) as image:
+            return min(image.size) if max(image.size) <= MAX_PX else None
     except Exception:
         return None
 
 
-def drawable(content: bytes, kind: str) -> tuple[bytes, str] | None:
-    """The icon as a page should draw it, or None when it is too small to be
-    anything but a blur on a job card."""
+def drawable(content: bytes, kind: str) -> tuple[bytes, str, int] | None:
+    """The icon as a page should draw it and its shorter side (an SVG counts
+    as sharp), or None when it can't be read or is too small to be anything
+    but a blur on a job card."""
+    if kind == "image/svg+xml":
+        return content, kind, SHARP_PX
     if kind == "image/x-icon":
-        content = largest_frame(content)
+        frame = largest_frame(content)
+        if frame is None:
+            return None
+        content, side = frame
         kind = sniff(content) or kind
-    side = pixels(content, kind)
-    return None if side is not None and side < MIN_PX else (content, kind)
+    else:
+        side = pixels(content) or 0
+    return (content, kind, side) if side >= MIN_PX else None
 
 
 def icon_links(page: str, base: str) -> list[str]:
@@ -383,18 +393,16 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
         links = links[:5]
         if home:
             links.append(urljoin(base, "/apple-touch-icon.png"))
-        best: tuple[int, bytes, str] | None = None
+        best: tuple[bytes, str, int] | None = None
         for link in dict.fromkeys(links):
             got = reader.get(link, MAX_BYTES)
-            if not got or not (kind := sniff(got[0])) or not (icon := drawable(got[0], kind)):
-                continue
-            side = pixels(*icon)
-            if side is None or side >= SHARP_PX:
-                return icon
-            if best is None or side > best[0]:
-                best = (side, *icon)
+            icon = drawable(got[0], kind) if got and (kind := sniff(got[0])) else None
+            if icon and (best is None or icon[2] > best[2]):
+                best = icon
+            if best and best[2] >= SHARP_PX:
+                break
         if best:
-            return best[1], best[2]
+            return best[0], best[1]
     if trouble:
         raise Unreachable(trouble)
     return None
@@ -403,15 +411,15 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
 async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | None:
     """The domain's icon as a page should draw it (`drawable`), or None."""
     found = await _kept_logo(session, domain)
-    return drawable(*found) if found else None
+    icon = drawable(*found) if found else None
+    return icon[:2] if icon else None
 
 
 def _small(row: Company_Logo) -> bool:
     if not row.content or not row.content_type or row.fetched_at >= SIZED_FROM:
         return False
     icon = drawable(row.content, row.content_type)
-    side = pixels(*icon) if icon else 0
-    return side is not None and side < SHARP_PX
+    return icon is None or icon[2] < SHARP_PX
 
 
 async def _kept_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | None:

@@ -63,7 +63,7 @@ import type { LogoSrc } from "@/lib/job-logo";
  * location, job type, salary, workplace, level, then start or years. One the
  * posting doesn't state says so in grey ("Workplace not listed"): it was an
  * empty slot until 2026-12-24, when the user asked for no white gaps and for
- * the card to say what we don't know, since filters keep those jobs.
+ * the card to say what we don't know.
  *
  * THE TITLE IS ONE LINE, trailing off with an ellipsis, and two on a phone's
  * card, where no card stands beside it (2026-11-10). Scraped titles run to

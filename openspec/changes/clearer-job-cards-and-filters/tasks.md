@@ -1,6 +1,6 @@
 ## 1. Build
 
-- [x] 1.1 Keep unstated postings in every filter, with a strict switch
+- [x] 1.1 List every job when every option of a filter is picked
 - [x] 1.2 Name what is not listed on the card and the job's page
 - [x] 1.3 One Job Site filter
 - [x] 1.4 Largest frame and largest real icon for company logos

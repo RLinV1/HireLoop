@@ -31,10 +31,12 @@ from app.queries.jobs.filters import (
     window_start,
 )
 from app.queries.jobs.listings import listing_page, to_listing
+from app.queries.jobs.search import every_season
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.jobs import FacetCount, JobFacets, JobListing, JobRoleOption
 from app.services.company_resolver import CompanyResolver
+from app.services.job_sites import SITE_KEYS
 from app.services.role_resolver import RoleResolver, raw_words
 from app.services.search_facts import FoundFact, query_facts, without_words
 from app.services.start_terms import season_is_over, season_of
@@ -272,6 +274,7 @@ def test_a_search_s_year_is_a_start_term(no_database, monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     assert TestClient(app).get("/jobs", params={"q": "intern 2027"}).status_code == 200
     (filters,) = seen
     assert list(filters.query_start_terms) == ["Summer 2027", "January 2027", "2027"]
@@ -293,6 +296,7 @@ def test_a_search_s_remote_and_season_reach_the_title_too(no_database, monkeypat
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     assert TestClient(app).get("/jobs", params={"q": "Fall 2027 remote hybrid"}).status_code == 200
     (filters,) = seen
     assert list(filters.query_start_phrases) == ["fall 2027"]
@@ -689,7 +693,6 @@ def test_each_filter_narrows_its_own_column():
                 work_styles=[dto.work_style.onsite],
                 levels=["new_grad"],
                 job_types=[dto.job_type.part_time, dto.job_type.contract],
-                stated_only=True,
             )
         )
     ]
@@ -700,42 +703,49 @@ def test_each_filter_narrows_its_own_column():
     ]
 
 
-@pytest.mark.parametrize(("filters", "unstated"), [
-    ({"places": ["US-CA"]}, "NOT (EXISTS"),
-    ({"work_styles": [dto.work_style.onsite]}, "job_postings.work_style IS NULL"),
-    ({"levels": ["experienced"]}, "job_postings.experience_level IS NULL"),
-    ({"job_types": ["contract"]}, "job_postings.job_type IS NULL"),
-    ({"min_yearly_pay": 50000.0}, "IS NULL"),
-    ({"max_yearly_pay": 50000.0}, "IS NULL"),
-    ({"start_terms": ["Summer 2027"]}, "job_postings.start_term IS NULL"),
-    ({"visa": "sponsors"}, "job_postings.sponsorship IS NULL"),
+async def not_every_season(db, seasons):
+    return False
+
+
+@pytest.mark.parametrize("field, every", [
+    ("work_styles", list(dto.work_style)),
+    ("levels", ["new_grad", "experienced"]),
+    ("job_types", list(dto.job_type)),
+    ("sites", [key for key in SITE_KEYS if key != "boards"]),
 ])
-def test_a_posting_that_does_not_say_stays_unless_asked_otherwise(filters, unstated):
-    (kept,) = (" ".join(_sql(c).split()) for c in matching(JobFilters(**filters)))
-    (strict,) = (" ".join(_sql(c).split()) for c in matching(JobFilters(**filters, stated_only=True)))
-    assert " OR " in kept
-    assert kept.count(unstated) == strict.count(unstated) + 1
+def test_every_option_picked_narrows_nothing_and_one_less_is_strict(field, every):
+    assert matching(JobFilters(**{field: every})) == []
+    assert len(matching(JobFilters(**{field: every[1:]}))) == 1
 
 
-def test_the_route_reads_stated_only(no_database, monkeypatch):
-    seen = []
+def test_every_site_picked_still_wins_over_the_hidden_sources():
+    every = [key for key in SITE_KEYS if key != "boards"]
+    assert matching(JobFilters(sites=every, hidden_sites=["simplify"])) == []
 
-    async def count(db, filters):
-        seen.append(filters.stated_only)
-        return 1
 
-    monkeypatch.setattr("app.routers.jobs.fetch_count", count)
-    for query in ("", "?stated_only=true"):
-        assert TestClient(app).get(f"/jobs/count{query}").status_code == 200
-    assert seen == [False, True]
+@pytest.mark.anyio
+@pytest.mark.parametrize("seasons, every", [
+    (["summer-2097", "fall-2097"], True),
+    (["summer-2097"], False),
+    (["summer-2097", "fall-2097", "spring-2098"], True),
+])
+async def test_every_season_on_offer(seasons, every):
+    class Session:
+        async def execute(self, statement):
+            return self
+
+        def scalars(self):
+            return iter(["Summer 2097", "Fall 2097", "Summer 2020", "whenever"])
+
+    assert await every_season(Session(), seasons) is every
 
 
 def test_entry_level_takes_in_the_internships():
     # Every internship counts as entry level (KAN-284), so Internship with
     # Entry Level / New Grad shows the internships rather than no job.
-    (clause,) = matching(JobFilters(levels=["new_grad"], stated_only=True))
+    (clause,) = matching(JobFilters(levels=["new_grad"]))
     assert _sql(clause) == "job_postings.experience_level IN ('new_grad', 'student')"
-    (clause,) = matching(JobFilters(levels=["experienced"], stated_only=True))
+    (clause,) = matching(JobFilters(levels=["experienced"]))
     assert _sql(clause) == "job_postings.experience_level IN ('experienced')"
 
 
@@ -747,7 +757,7 @@ def test_a_search_s_new_grad_stays_new_grad():
 
 def test_internship_is_a_job_type_of_its_own():
     # An internship is the job type internship (KAN-233), a plain match.
-    (clause,) = matching(JobFilters(job_types=["full_time", "internship"], stated_only=True))
+    (clause,) = matching(JobFilters(job_types=["full_time", "internship"]))
     assert _sql(clause) == "job_postings.job_type IN ('full_time', 'internship')"
 
 
@@ -856,7 +866,7 @@ def test_count_reads_roles(no_database, monkeypatch):
 
 
 def test_visa_sponsors_keeps_only_stated_sponsors():
-    (clause,) = matching(JobFilters(visa="sponsors", stated_only=True))
+    (clause,) = matching(JobFilters(visa="sponsors"))
     assert _sql(clause) == "job_postings.sponsorship = 'sponsors'"
 
 
@@ -874,6 +884,7 @@ def test_route_reads_seasons_and_visa(no_database, monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     params = [("start_term", "summer-2027"), ("start_term", "2027"), ("visa", "sponsors")]
     assert TestClient(app).get("/jobs", params=params).status_code == 200
     (filters,) = seen
@@ -881,7 +892,6 @@ def test_route_reads_seasons_and_visa(no_database, monkeypatch):
     assert filters.visa == "sponsors"
     assert _sql(matching(filters)[0]) == (
         "job_postings.start_term IN ('Summer 2027', 'June 2027', '2027')"
-        " OR job_postings.start_term IS NULL"
     )
 
 
@@ -897,11 +907,12 @@ def test_a_season_no_posting_names_matches_nothing(no_database, monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     assert TestClient(app).get("/jobs?start_term=fall-2030").status_code == 200
     # An empty list, not None, which would mean "any start date".
     assert seen == [[]]
     # And it renders as an always-false clause, not a value Postgres refuses.
-    sql = _sql(matching(JobFilters(start_terms=[], stated_only=True))[0])
+    sql = _sql(matching(JobFilters(start_terms=[]))[0])
     assert "\x00" not in sql and "start_term IN" in sql
 
 

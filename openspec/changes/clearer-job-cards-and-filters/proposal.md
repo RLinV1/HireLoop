@@ -1,13 +1,13 @@
 ## Why
 
-Filters hid every job whose posting doesn't state the detail: with On-Site,
-Hybrid and Remote all picked, more than half the jobs were gone. Cards left
+With On-Site, Hybrid and Remote all picked, every job that states no workplace
+was hidden, more than half of them. Cards left
 white gaps for missing details, some logos were a blur, and a submitted tab
 stayed open when it was alone in its window.
 
 ## What Changes
 
-- Filters keep jobs that don't state the detail; Strict Filters in All Filters hides them, off by default.
+- A filter with every option picked lists every job, also those that don't state it.
 - A job card and a job's page say which details are not listed.
 - Simplify and Jobright move into the Job Site filter; the Source filter goes.
 - Company icons are kept at their largest size, and ones too small to read give way to initials.

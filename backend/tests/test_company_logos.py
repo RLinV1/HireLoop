@@ -15,7 +15,9 @@ from app.services import company_logos
 
 pytestmark = pytest.mark.anyio
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+_OUT = io.BytesIO()
+Image.new("RGB", (180, 180), "navy").save(_OUT, "PNG")
+PNG = _OUT.getvalue()
 
 
 def test_sniff_knows_images_by_their_bytes_not_their_name():

@@ -28,16 +28,16 @@ Settings > Job Preferences SHALL list the job sources (Company Job Boards, Simpl
 
 ## ADDED Requirements
 
-### Requirement: A filter keeps jobs that don't state the detail
-A Location, Workplace, Job Type, Experience Level, Salary, Start Date or Visa pick SHALL leave out only jobs whose posting states something else. All Filters SHALL offer Strict Filters, off by default, which also leaves out jobs that don't state a detail being filtered by.
+### Requirement: Every option picked narrows nothing
+A filter SHALL list only jobs whose posting states one of its picks. With every option of Workplace, Job Type, Experience Level, Start Date or Job Site picked, that filter SHALL list every job, also those whose posting doesn't state it. Sponsors Visas SHALL list only jobs whose posting says it sponsors.
 
-#### Scenario: No stated workplace
-- **WHEN** the user picks Remote and a posting states no workplace
+#### Scenario: Every workplace picked
+- **WHEN** the user picks On-Site, Hybrid and Remote and a posting states no workplace
 - **THEN** the job is listed
 
-#### Scenario: Strict Filters on
-- **WHEN** the user picks Remote and turns Strict Filters on
-- **THEN** only jobs stated as remote are listed
+#### Scenario: One workplace picked
+- **WHEN** the user picks Remote and a posting states no workplace
+- **THEN** the job is not listed
 
 ### Requirement: A job card says what is not listed
 A job card and a job's page SHALL name each detail the posting doesn't state ("Workplace not listed") in place of an empty space.

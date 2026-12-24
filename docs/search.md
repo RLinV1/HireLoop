@@ -173,16 +173,14 @@ which ignores weights.
 
 ## Postings that don't say
 
-A filter leaves out only what a posting states otherwise (the user's call,
-2026-12-24): one with no workplace, level, job type, salary, start date, place
-or visa words stays under any pick of that filter. More than half the postings
-state no workplace, so picking all three used to hide them. The card says
-"Workplace not listed" instead. **Strict Filters** in All Filters
-(`?stated_only=true`, off by default, not saved with preferences) keeps only
-postings that state each detail filtered by. The words of a search
-(`query_*`) are matched as before. One place builds both: `matching()` in
-`queries/jobs/filters.py`. A new filter over a nullable column goes through
-its `keep`.
+A filter lists only postings that state one of the picks. With **every option
+picked** it narrows nothing, so postings that don't state it are listed too
+(the user's call, 2026-12-24): more than half state no workplace, and picking
+On-Site, Hybrid and Remote used to hide them all. Workplace, Job Type,
+Experience Level and Job Site in `matching()` (`queries/jobs/filters.py`),
+Start Date in `every_season` (`search.py`), against the seasons on offer.
+Visa and Auto Apply are one switch each, so they stay strict. The card says
+"Workplace not listed".
 
 ## Job Site
 

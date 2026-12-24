@@ -115,14 +115,6 @@ test("a Date Posted past the two-week window reads as none", () => {
   assert.equal(readFilters({ posted_within: "30" }).postedWithin, null);
 });
 
-test("jobs that don't state a detail stay unless the switch is on", () => {
-  assert.equal(readFilters({}).statedOnly, false);
-  const strict = readFilters({ stated_only: "true", work_style: "remote" });
-  assert.equal(filtersQuery(strict), "?work_style=remote&stated_only=true");
-  assert.equal(facetsOn(strict), 2);
-  assert.equal("stated_only" in preferencesBody(strict), false);
-});
-
 test("Date Posted goes into the query as days", () => {
   assert.equal(filtersQuery({ ...NO_FILTERS, postedWithin: 3 }), "?posted_within=3");
 });

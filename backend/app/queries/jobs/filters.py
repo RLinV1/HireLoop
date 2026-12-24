@@ -73,7 +73,13 @@ from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule
 from app.scraper.constants import RECENT_DAYS
-from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, SOURCE_KEYS
+from app.services.job_sites import (
+    FOLDED,
+    HOST_PATTERN,
+    HOST_SITE,
+    SITE_KEYS,
+    SOURCE_KEYS,
+)
 from app.services.location_resolver import Place
 from app.services.postings import LISTED, OPEN  # noqa: F401 (re-export)
 from app.services.role_resolver import title_pattern
@@ -245,7 +251,6 @@ class JobFilters:
     # option, "not_ruled_out" (hide only postings that say no, keep the many
     # that say nothing), went in KAN-275: two visa filters read as one.
     visa: Literal["sponsors"] | None = None
-    stated_only: bool = False
     # ?q= (read_search): the roles it names, each of which a job must be
     # tagged with; the facts it names, each narrowing on its own beside the
     # filters above (a search's "remote" and a ticked Hybrid make nothing);
@@ -394,21 +399,23 @@ def filter_levels(levels: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(wanted))
 
 
+EVERY_WORKPLACE = frozenset(dto.work_style)
+EVERY_LEVEL = frozenset({"new_grad", "experienced"})
+EVERY_JOB_TYPE = frozenset(dto.job_type)
+EVERY_SITE = frozenset(SITE_KEYS) - {"boards"}
+
+
 def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     '''
     the WHERE clauses for these filters, beyond published and scraped. A
-    filter leaves out only what a posting states otherwise: one that doesn't
-    say stays, unless `stated_only` (the user's call, 2026-12-24)
+    filter with every option picked narrows nothing, so a posting that
+    doesn't state it is kept too (the user's call, 2026-12-24)
     '''
     clauses: list[ColumnElement[bool]] = []
-
-    def keep(stated: ColumnElement[bool], unstated: ColumnElement[bool]) -> None:
-        clauses.append(stated if filters.stated_only else or_(stated, unstated))
-
     if filters.places:
-        keep(offered_in(filters.places), ~exists().where(Job_Location.job_id == Job_Post.id))
-    if filters.work_styles:
-        keep(Job_Post.work_style.in_(filters.work_styles), Job_Post.work_style.is_(None))
+        clauses.append(offered_in(filters.places))
+    if filters.work_styles and not EVERY_WORKPLACE <= set(filters.work_styles):
+        clauses.append(Job_Post.work_style.in_(filters.work_styles))
     # One Role filter, any of: a picked role's tag, or a custom role's words
     # in the title (2026-11-16). A custom role has no tag, since no job_roles
     # row names it, so the title is all there is to match.
@@ -416,36 +423,31 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     either += [title_says([words]) for words in filters.custom_roles if words]
     if either:
         clauses.append(or_(*either))
-    if filters.levels:
-        keep(
-            Job_Post.experience_level.in_(filter_levels(filters.levels)),
-            Job_Post.experience_level.is_(None),
-        )
-    if filters.job_types:
-        keep(job_type_matches(filters.job_types), Job_Post.job_type.is_(None))
+    if filters.levels and not EVERY_LEVEL <= set(filters.levels):
+        clauses.append(Job_Post.experience_level.in_(filter_levels(filters.levels)))
+    if filters.job_types and not EVERY_JOB_TYPE <= set(filters.job_types):
+        clauses.append(job_type_matches(filters.job_types))
     if filters.posted_since is not None:
         # Dated as the window and the Date Posted counts date it (facets.py),
         # so a job its board gives no date to is kept by when it was first
         # imported, and each choice lists what its count says.
         clauses.append(dated_since(filters.posted_since))
-    pay: list[ColumnElement[bool]] = []
     if filters.min_yearly_pay is not None or filters.max_yearly_pay is not None:
-        pay.append(Job_Post.salary_currency == "USD")
+        clauses.append(Job_Post.salary_currency == "USD")
     # Ranges overlap: the posting can pay at least the minimum (its top reaches
     # it) and starts at or under the maximum (its bottom is within it).
     if filters.min_yearly_pay is not None:
-        pay.append(yearly_pay("top") >= filters.min_yearly_pay)
+        clauses.append(yearly_pay("top") >= filters.min_yearly_pay)
     if filters.max_yearly_pay is not None:
-        pay.append(yearly_pay("bottom") <= filters.max_yearly_pay)
-    if pay:
-        keep(and_(*pay), yearly_pay().is_(None))
+        clauses.append(yearly_pay("bottom") <= filters.max_yearly_pay)
     if filters.start_terms is not None:
         # An empty list renders as an always-false IN.
-        keep(Job_Post.start_term.in_(filters.start_terms), Job_Post.start_term.is_(None))
+        clauses.append(Job_Post.start_term.in_(filters.start_terms))
     if filters.companies is not None:
         clauses.append(Job_Post.company_name.in_(list(filters.companies)))
     if filters.sites:
-        clauses.append(on_sites(filters.sites))
+        if not EVERY_SITE <= set(filters.sites):
+            clauses.append(on_sites(filters.sites))
     elif filters.hidden_sites and filters.job_ids is None:
         clauses.append(not_(on_sites(filters.hidden_sites)))
     if filters.query_companies:
@@ -472,9 +474,7 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
         ))
     clauses.extend(word_matches(word) for word in filters.query_words)
     if filters.visa == "sponsors":
-        keep(
-            Job_Post.sponsorship == dto.visa_sponsorship.sponsors, Job_Post.sponsorship.is_(None)
-        )
+        clauses.append(Job_Post.sponsorship == dto.visa_sponsorship.sponsors)
     if filters.tracked_by is not None:
         clauses.append(~exists().where(
             Job_Application.job_id == Job_Post.id,

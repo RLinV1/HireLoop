@@ -25,7 +25,6 @@ import {
 } from "@/components/all-filters-dialog";
 import { OptionChip as Chip, SalaryPicker, SearchPicker } from "@/components/filter-controls";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/shadcn/switch";
 import { SITE_OPTIONS } from "@/lib/job-source";
 
 import { countJobs } from "./actions";
@@ -312,20 +311,6 @@ function PanelBody({
           Auto Apply Supported
         </Chip>
       </FilterSection>
-
-      <label className="border-border-subtle flex items-center justify-between gap-6 border-t pt-4">
-        <span>
-          <span className="text-label text-ink block font-medium">Strict Filters</span>
-          <span className="text-note text-ink-meta block">
-            Hide jobs that don&apos;t state a detail you filter by, such as workplace or salary.
-          </span>
-        </span>
-        <Switch
-          checked={draft.statedOnly}
-          onCheckedChange={(on) => set({ statedOnly: on })}
-          aria-label="Strict Filters"
-        />
-      </label>
     </AllFiltersBody>
   );
 }

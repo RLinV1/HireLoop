@@ -29,6 +29,7 @@ A search orders nothing: results are newest first, as the feed is. Ranking
 is the recommendations' job, not search's.
 """
 
+import datetime
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -43,7 +44,7 @@ from app.queries.jobs.filters import LISTED
 from app.services.company_resolver import CompanyResolver
 from app.services.role_resolver import RoleResolver, raw_words
 from app.services.search_facts import FoundFact, query_facts
-from app.services.start_terms import season_of
+from app.services.start_terms import season_is_over, season_of
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,18 @@ async def role_resolver(db: AsyncSession) -> RoleResolver:
         roles = {row.slug: row.name for row in await db.execute(select(Job_Role.slug, Job_Role.name))}
         _resolver = RoleResolver(roles)
     return _resolver
+
+
+async def every_season(db: AsyncSession, seasons: Sequence[str]) -> bool:
+    '''whether these are all the seasons the Start Date filter offers'''
+    terms = (await db.execute(
+        select(distinct(Job_Post.start_term)).where(LISTED, Job_Post.start_term.is_not(None))
+    )).scalars()
+    today = datetime.datetime.now(datetime.UTC).date()
+    offered = {
+        key for key in map(season_of, terms) if key is not None and not season_is_over(key, today)
+    }
+    return len(offered) > 1 and offered <= set(seasons)
 
 
 async def terms_in(db: AsyncSession, seasons: Sequence[str]) -> list[str]:
