@@ -26,6 +26,19 @@ class JobFormatTest {
     }
 
     @Test
+    fun aCardNamesThePostingsSiteAsTheWebAppDoes() {
+        assertEquals("Greenhouse", JobFormat.site("https://boards.greenhouse.io/acme/jobs/1"))
+        assertEquals("Workday", JobFormat.site("https://acme.wd5.myworkdayjobs.com/x"))
+        assertEquals("Company Site", JobFormat.site("https://careers.acme.com/1"))
+        assertEquals("Company Site", JobFormat.site("https://notgreenhouse.io/1"))
+        assertNull(JobFormat.site("javascript:alert(1)"))
+        assertNull(JobFormat.site(""))
+        assertEquals("Posted 3 days ago · Ashby", JobFormat.facts(
+            base.copy(applyUrl = "https://jobs.ashbyhq.com/acme/1", postedAt = "2026-12-12"), today,
+        ).last())
+    }
+
+    @Test
     fun pay() {
         assertEquals("$120k to $150k a year", JobFormat.pay(base.copy(salaryMin = 120000.0, salaryMax = 150000.0, salaryPeriod = "year")))
         assertEquals("$92.5k", JobFormat.pay(base.copy(salary = 92500.0)))

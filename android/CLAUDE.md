@@ -70,6 +70,12 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   matching `DELETE`s (`backend/app/routers/auto_apply.py`). Statistics are
   worked out from `GET /applicants/{id}/applications` (every stage); there is
   no stats route. A new count belongs in `core/Stats.kt` with a test.
+- **The web app's wording and grouping win.** Statistics counts a saved job
+  as In progress, as the Tracker does
+  (`frontend/.../applications/tracker-stage.ts`); a card names its posting's
+  site with the web app's list (`frontend/src/lib/job-source.ts`,
+  `JobFormat.site`). Keep both in step when the website's change, and in
+  the desktop and iOS apps too.
 - **Sign-in is the extension's**: `POST /autofill/session`,
   `/session/refresh`, `/session/logout`, after `GET /autofill/config` says
   the address is HireLoop. The applicant id is `GET /auth/me`'s `id`.

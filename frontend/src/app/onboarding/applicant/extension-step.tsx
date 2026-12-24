@@ -68,8 +68,9 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
         ) : (
           <>
             <p>
-              The extension fills each application form in its own tab. You review every tab and
-              press the form&apos;s Submit yourself; it never submits for you.
+              The extension fills each application form in its own tab, and presses its Submit once
+              nothing is left for you. A form with a CAPTCHA, an account to make or a question for
+              you waits for you. Turn off Submit for Me in Settings to press every Submit yourself.
             </p>
             {INSTALL_URL ? (
               <ButtonLink
