@@ -1,5 +1,6 @@
 "use server";
 
+import { companyQuery } from "@/lib/companies";
 import { apiGet } from "@/lib/api";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 
@@ -54,7 +55,8 @@ export async function loadMoreJobs(query: string, offset: number): Promise<FeedP
     return { jobs: null, more: false, error: "That page of jobs doesn't exist." };
   }
   const params = queryParams(query);
-  return getFeedPage(feedQuery(readFilters(params), readQuery(params)), offset);
+  const asked = feedQuery(readFilters(params), readQuery(params));
+  return getFeedPage(companyQuery(asked, params.company?.[0]), offset);
 }
 
 /**
