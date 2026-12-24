@@ -91,8 +91,9 @@ export default async function ConnectClaudePage({
         at every answer.
       </p>
       <p className="text-note text-ink-meta mt-2">
-        {assistant} writes with your own {assistant} plan. HireLoop never submits an application:
-        you review each one and submit it yourself.
+        {assistant} writes with your own {assistant} plan. {assistant} never submits an application.
+        The extension submits a queued form only while Submit for Me is on in Settings, and only
+        once nothing on it is left for you.
       </p>
       <ConsentForm requestId={requestId} />
     </AuthCard>

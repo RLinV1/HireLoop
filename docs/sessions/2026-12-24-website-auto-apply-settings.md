@@ -13,3 +13,12 @@ Raymond asked for the Auto Apply choices "on the actual app", on by default, and
 ## Checked
 
 Typecheck, ESLint, Prettier, 390 unit tests. Not drawn in a browser here (no stack running); the desktop app's stack test opens the website in CI.
+
+## Who submits, on every page (Dec 24)
+
+With Submit for Me on by default, the pages that said HireLoop never submits were no longer true. Changed to say the extension submits a queued form once nothing is left for the student, that a form with a CAPTCHA, an account to make or a question for them waits, and that Submit for Me can be turned off:
+
+- Landing: the FAQ "Does HireLoop apply without me?", the Auto Apply feature page's line, description, subtitle and Submit point, the loop and Auto Apply animations' captions.
+- Onboarding: the extension step and the practice step.
+- The Claude connector's consent page and its docs page: Claude never submits; the extension does only under Submit for Me.
+- Left alone: the side panel's own Fill (it never submits), and `/download`, which is the separate Mac Auto Apply app with its own approve-first rule.
