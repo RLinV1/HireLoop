@@ -1,21 +1,26 @@
 // The menu bar (Mac) or notification area (Windows) icon, and the
-// background check behind it. While signed in, the app looks at the
-// applications list when it starts, every ten minutes and when its window
+// background check behind it. While signed in to the website, the app looks
+// at the queue's counts when it starts, every ten minutes and when its window
 // comes forward. The icon's menu shows how many jobs are queued and how
 // many need the applicant, the Mac's Dock icon shows the second as a
 // badge, and a notification says so when that number goes up (it can be
-// turned off in the menu). It reads only the user's own server.
+// turned off in the menu). When a look fails, the menu says the server
+// couldn't be reached and when the counts are from, until a look works.
+// It reads only the user's own server.
 
 import path from "node:path";
 import { app, Menu, Notification, Tray, nativeImage } from "electron";
-import { alertFor, countsOf, summary, type Counts } from "../core/alerts.ts";
+import { alertFor, statusLines, type CheckFailure, type Counts } from "../core/alerts.ts";
+import { oneAtATime } from "../core/one-at-a-time.ts";
 
 const EVERY_MS = 10 * 60 * 1000;
 
+export class Unreachable extends Error {}
+
 export interface TrayHooks {
-  /** The applications list, or null when signed out or the server can't be reached. */
-  applications(): Promise<Parameters<typeof countsOf>[0] | null>;
-  open(tab?: "website" | "swipe" | "stats"): void;
+  /** The queue's counts, or null when signed out. Throws when the server can't be reached or fails. */
+  counts(): Promise<Counts | null>;
+  open(): void;
   openAutoApply(): void;
   notify(): boolean;
   setNotify(on: boolean): void;
@@ -26,9 +31,19 @@ export interface TrayHooks {
 
 export class StatusIcon {
   private tray: Tray | null = null;
+  private signedIn = false;
   private counts: Counts | null = null;
+  /** Why the last look failed, or null when it worked (or none ran yet). */
+  private failure: CheckFailure | null = null;
+  /** When a look last worked, since sign-in. */
+  private lastGood: number | null = null;
   private timer: NodeJS.Timeout | null = null;
-  private checking = false;
+  /**
+   * The last notification, kept so its click still opens Auto Apply (one
+   * nobody holds can be collected and lose its click) and so a newer one
+   * replaces it instead of piling up beside it.
+   */
+  private shown: Notification | null = null;
   /** Raised by stop(): a check that started before it keeps nothing it read. */
   private generation = 0;
   private readonly hooks: TrayHooks;
@@ -49,55 +64,86 @@ export class StatusIcon {
     void this.check();
   }
 
-  /** Signed out: no more checks, no counts, no badge. */
+  /** No website: no more checks, no counts, no badge, and the last notification goes. */
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.generation++;
+    this.forget();
+  }
+
+  private forget() {
+    this.signedIn = false;
     this.counts = null;
+    this.failure = null;
+    this.lastGood = null;
+    this.shown?.close();
+    this.shown = null;
     if (process.platform === "darwin") app.setBadgeCount(0);
     this.draw();
   }
 
-  /** Looks now, as when the window comes forward or after a swipe. */
-  async check() {
-    if (this.checking) return;
-    this.checking = true;
+  /**
+   * Looks now, as when the window comes forward or after a sign-in. A call
+   * while a look runs makes one more look after it, so a
+   * sign-in during a slow look is never left showing the old counts.
+   */
+  readonly check = oneAtATime(async () => {
     const generation = this.generation;
+    let now: Counts | null;
     try {
-      const list = await this.hooks.applications();
-      if (!list || generation !== this.generation) return;
-      const now = countsOf(list);
-      const alert = alertFor(this.counts, now);
-      this.counts = now;
-      if (process.platform === "darwin") app.setBadgeCount(now.needsYou);
+      now = await this.hooks.counts();
+    } catch (e) {
+      if (generation !== this.generation) return;
+      this.failure = e instanceof Unreachable ? "unreachable" : "error";
       this.draw();
-      if (alert && this.hooks.notify() && Notification.isSupported()) {
-        const n = new Notification({ title: alert.title, body: alert.body, silent: false });
-        n.on("click", () => this.hooks.openAutoApply());
-        n.show();
-      }
-    } finally {
-      this.checking = false;
+      return;
     }
+    if (generation !== this.generation) return;
+    if (!now) return this.forget();
+    this.signedIn = true;
+    const alert = alertFor(this.counts, now);
+    this.counts = now;
+    this.failure = null;
+    this.lastGood = Date.now();
+    if (process.platform === "darwin") app.setBadgeCount(now.needsYou);
+    this.draw();
+    if (alert && this.hooks.notify() && Notification.isSupported()) {
+      this.shown?.close();
+      const n = new Notification({ title: alert.title, body: alert.body, silent: false });
+      n.on("click", () => this.hooks.openAutoApply());
+      n.on("close", () => {
+        if (this.shown === n) this.shown = null;
+      });
+      this.shown = n;
+      n.show();
+    }
+  });
+
+  get isSignedIn(): boolean {
+    return this.signedIn;
   }
 
-  get current(): Counts | null {
-    return this.counts;
+  /**
+   * Whether the last look couldn't reach the server, so the next chance to
+   * look shouldn't wait (nothing reached the server). An error answer waits
+   * as usual, so a failing server isn't called on every focus.
+   */
+  get unreachable(): boolean {
+    return this.failure === "unreachable";
   }
 
   private draw() {
     if (!this.tray) return;
-    const signedIn = this.timer !== null;
+    const signedIn = this.signedIn || this.failure !== null;
+    const lines = statusLines(this.counts, this.failure, this.lastGood, clock);
     const items: Electron.MenuItemConstructorOptions[] = [
       { label: "Open HireLoop", click: () => this.hooks.open() },
       { type: "separator" },
     ];
     if (signedIn) {
       items.push(
-        { label: summary(this.counts), enabled: false },
-        { label: "Swipe on Matches", click: () => this.hooks.open("swipe") },
-        { label: "Statistics", click: () => this.hooks.open("stats") },
+        ...lines.map((label) => ({ label, enabled: false })),
         { label: "Open Auto Apply in Browser", click: () => this.hooks.openAutoApply() },
         { type: "separator" },
         {
@@ -128,8 +174,16 @@ export class StatusIcon {
     }
     items.push({ label: "Quit HireLoop", role: "quit" });
     this.tray.setContextMenu(Menu.buildFromTemplate(items));
-    this.tray.setToolTip(signedIn ? `HireLoop: ${summary(this.counts)}` : "HireLoop");
+    this.tray.setToolTip(signedIn ? `HireLoop: ${lines.join(" · ")}` : "HireLoop");
   }
+}
+
+/** A look's time for the menu: the time of day, with the date when it wasn't today. */
+function clock(ms: number): string {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (at.toDateString() === new Date().toDateString()) return time;
+  return `${at.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
 
 function icon() {

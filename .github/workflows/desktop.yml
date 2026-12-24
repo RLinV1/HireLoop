@@ -1,13 +1,15 @@
 name: Desktop app
 
-# HireLoop for Mac and Windows (desktop/): on each OS's own runner, the type
-# check, Prettier, the unit tests, the end-to-end tests (the built app driven
-# by Playwright against the stand-in server in desktop/e2e/stand-in.mjs),
-# then the unsigned packages, a start of the packaged app, and the packages
-# kept as the run's artifacts (desktop/README.md, "Install it"). Linux runs
-# the same checks and packages the app unpacked only, to keep it building
-# there; it isn't shipped. Nothing here reaches a real HireLoop server or
-# uses a secret.
+# HireLoop for Mac, Windows and Linux (desktop/): on each OS's own runner,
+# the type check, Prettier, the unit tests, the end-to-end tests (the built
+# app driven by Playwright against the stand-in server in
+# desktop/e2e/stand-in.mjs), then the unsigned packages, a start of the
+# packaged app, and the packages kept as the run's artifacts
+# (desktop/README.md, "Install it"). On Linux the .deb is also installed and
+# started with GNOME Keyring running, as Ubuntu 24.04 ships (user namespaces
+# restricted, so the package's own AppArmor profile is what lets Chromium's
+# sandbox start), and the AppImage is started too. Nothing here reaches a
+# real HireLoop server or uses a secret.
 
 on:
   pull_request:
@@ -51,8 +53,10 @@ jobs:
               desktop/release/*.zip
           - name: Linux
             os: ubuntu-latest
-            package: --linux dir
-            artifacts: ""
+            package: --linux
+            artifacts: |
+              desktop/release/*.AppImage
+              desktop/release/*.deb
     defaults:
       run:
         working-directory: desktop
@@ -95,10 +99,30 @@ jobs:
       - name: Start the packaged app (virtual display)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run smoke
+      - name: Install the .deb as a user would, with Ubuntu's own restrictions back on
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          sudo apt-get update -q
+          sudo apt-get install -y -q gnome-keyring
+          sudo apt-get install -y -q ./release/HireLoop-*-linux-amd64.deb
+          test -x /opt/HireLoop/hireloop && test -f /usr/share/applications/hireloop.desktop
+      - name: Start the installed app; it keeps the session in the keyring
+        if: runner.os == 'Linux'
+        env:
+          HIRELOOP_SMOKE_EXPECT_KEPT: "1"
+        # A session bus with an unlocked login keyring, as a desktop session has.
+        run: >-
+          dbus-run-session -- bash -c 'eval "$(printf hireloop-ci | gnome-keyring-daemon --unlock --components=secrets)";
+          xvfb-run -a npm run smoke -- /opt/HireLoop/hireloop --password-store=gnome-libsecret'
+      - name: Start the AppImage
+        if: runner.os == 'Linux'
+        # No FUSE on the runner: the AppImage runs from a temporary copy of itself.
+        run: xvfb-run -a npm run smoke -- release/HireLoop-*-linux-x86_64.AppImage --appimage-extract-and-run
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.artifacts != ''
         with:
-          name: hireloop-desktop-${{ runner.os == 'macOS' && 'mac' || 'windows' }}
+          name: hireloop-desktop-${{ runner.os == 'macOS' && 'mac' || runner.os == 'Windows' && 'windows' || 'linux' }}
           path: ${{ matrix.artifacts }}
           retention-days: 14
           if-no-files-found: error

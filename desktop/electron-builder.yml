@@ -50,6 +50,35 @@ nsis:
   allowToChangeInstallationDirectory: true
   artifactName: HireLoop-${version}-windows-${arch}-setup.${ext}
 linux:
-  # Not shipped: CI builds the unpacked app only, to check packaging on Linux too.
-  target: dir
+  # x64 only: CI's Linux runner is x64 and packages are tested where they're built.
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
   category: Office
+  executableName: hireloop
+  # The window's WM_CLASS names the .desktop entry, so docks group it with its launcher.
+  syncDesktopName: true
+  synopsis: Your HireLoop in its own window, with notifications
+  description: >-
+    HireLoop for Linux: the HireLoop website in its own window, with a tray
+    icon and notifications, talking only to the HireLoop server you choose.
+  maintainer: HireLoop contributors
+  artifactName: HireLoop-${version}-linux-${arch}.${ext}
+appImage:
+  artifactName: HireLoop-${version}-linux-${arch}.${ext}
+deb:
+  artifactName: HireLoop-${version}-linux-${arch}.${ext}
+  # The keyring the session is kept in (libsecret) and the notification
+  # library, beside Electron's own list.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0

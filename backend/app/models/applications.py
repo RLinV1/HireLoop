@@ -20,7 +20,7 @@ from sqlalchemy import (
     func,
     literal_column,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -74,6 +74,13 @@ class Job_Application(Base):
     # or queued any other way
     company_name: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
+    # The consent boxes the extension ticked on this application's form
+    # (Settings > Auto Apply, "Tick terms and privacy boxes"), by their
+    # labels, so the applicant sees what was accepted for them. At most 30
+    # (c8e2f4a7b915)
+    ticked_consents: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default=literal_column("'{}'::text[]")
+    )
 
     __table_args__ = (
         # the primary key serves "this applicant's jobs" (the feed's filter);
@@ -83,6 +90,10 @@ class Job_Application(Base):
         CheckConstraint(
             "stage <> 'applied' OR applied_at IS NOT NULL",
             name="job_applications_applied_dated",
+        ),
+        CheckConstraint(
+            "cardinality(ticked_consents) <= 30",
+            name="job_applications_ticked_consents_cap",
         ),
         # Composite, so the database refuses a link to another applicant's
         # sent resume. Deleting the sent resume clears the link alone (SET

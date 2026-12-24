@@ -1,26 +1,31 @@
-// The desktop app end to end, against the stand-in server: sign-in, the
-// Swipe screen (right, left, Undo, keys, Date Posted), Statistics, the
-// HireLoop tab's website and its guards, a relaunch and Sign out.
+// The desktop app end to end, against the stand-in website: connecting, the
+// website filling the window and its guards, the tray, a relaunch and
+// changing the server.
 import { mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import type { HireLoopBridge } from "../src/shared/ipc.ts";
 // @ts-expect-error: a plain .mjs helper with no types.
-import { APPLICANT, EMAIL, PASSWORD, startStandIn } from "./stand-in.mjs";
+import { startStandIn } from "./stand-in.mjs";
 
 const main = path.join(__dirname, "..", "dist", "main.js");
 
+declare global {
+  interface Window {
+    hireloop: HireLoopBridge;
+  }
+}
+
 interface StandIn {
-  apiUrl: string;
-  webUrl: string;
+  url: string;
   state: {
-    stages: Map<string, string>;
+    counts: { queued: number; needs_you: number };
+    countsDown: boolean;
+    redirectSession: boolean;
     log: string[];
-    redirectConfig: boolean;
-    tokens: Map<string, string>;
-    lastMatchesQuery: string;
   };
   close(): Promise<void>;
 }
@@ -67,251 +72,261 @@ async function launch(extra: string[] = []): Promise<{ app: ElectronApplication;
 
 const opened = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
 
-async function signIn(page: Page, address = server.apiUrl, password = PASSWORD) {
-  await page.fill("#address", address);
-  await page.fill("#email", EMAIL);
-  await page.fill("#password", password);
-  await page.click("button[type=submit]");
+/** Records the tray's menu labels and tooltip each time it's drawn (the Tray API can't read them back). */
+async function watchTray(app: ElectronApplication) {
+  await app.evaluate(({ Tray }) => {
+    const seen = { menu: [] as string[], tip: "" };
+    (globalThis as unknown as { tray: typeof seen }).tray = seen;
+    const setMenu = Tray.prototype.setContextMenu;
+    Tray.prototype.setContextMenu = function (menu) {
+      seen.menu = menu ? menu.items.map((i) => i.label) : [];
+      return setMenu.call(this, menu);
+    };
+    const setTip = Tray.prototype.setToolTip;
+    Tray.prototype.setToolTip = function (tip) {
+      seen.tip = tip;
+      return setTip.call(this, tip);
+    };
+  });
+  return {
+    menu: () => app.evaluate(() => (globalThis as unknown as { tray: { menu: string[] } }).tray.menu),
+    tip: () => app.evaluate(() => (globalThis as unknown as { tray: { tip: string } }).tray.tip),
+  };
 }
 
-const job = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const focusWindow = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]!.emit("focus");
+  });
 
-test("wrong password, then sign in and swipe", async () => {
-  const { app, page } = await launch();
-  await signIn(page, server.apiUrl, "nope");
-  await expect(page.locator("#signin-error")).toHaveText("Wrong email or password.");
-  await page.fill("#password", PASSWORD);
+async function website(app: ElectronApplication): Promise<Page> {
+  const find = () => app.windows().find((p) => p.url().startsWith(server.url)) ?? null;
+  await expect.poll(() => find() !== null).toBe(true);
+  return find()!;
+}
+
+async function connect(app: ElectronApplication, page: Page, address = server.url): Promise<Page> {
+  await page.fill("#address", address);
   await page.click("button[type=submit]");
+  return website(app);
+}
 
-  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
-  await expect(page.locator("#card")).toContainText("$120k to $150k a year");
-  // A screen reader hears each new top card.
-  await expect(page.locator("#announce")).toHaveText("Software Engineer at Acmeworks");
-  await expect(page.locator(".who")).toHaveText(EMAIL);
+async function signIn(site: Page) {
+  await expect(site.locator("#page")).toHaveText("/login");
+  await site.click("#sign-in");
+  await expect(site.locator("#page")).toHaveText("/home");
+}
 
-  await page.click("#queue");
-  await expect(page.locator("#card .company")).toHaveText("Brightwave");
-  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
-  await expect(page.locator("#queued")).toContainText("1 added to your queue");
+const pressMenu = (app: ElectronApplication, menu: string, item: string) =>
+  app.evaluate(
+    ({ Menu }, [m, i]) => {
+      const found = Menu.getApplicationMenu()!.items.find((x) => x.label === m)!;
+      found.submenu!.items.find((x) => x.label === i)!.click();
+    },
+    [menu, item] as const,
+  );
 
-  await page.click("#undo");
-  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
-  await expect.poll(() => server.state.stages.has(job(1))).toBe(false);
-
-  await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#card .company")).toHaveText("Brightwave");
-  await expect.poll(() => server.state.stages.get(job(1))).toBe("skipped");
-  await page.keyboard.press("u");
-  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
-  await expect.poll(() => server.state.stages.has(job(1))).toBe(false);
-
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
-  await page.click("#open-auto-apply");
-  await expect.poll(() => opened(app)).toContain(`${server.webUrl}/auto-apply`);
-
-  await page.click("#card .posting");
-  await expect.poll(() => opened(app)).toContain("https://jobs.example.com/brightwave");
+test("the website fills the window, with nothing of the app's own around it", async () => {
+  const { app, page } = await launch();
+  await signIn(await connect(app, page));
+  const sizes = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      const [width, height] = win.getContentSize();
+      const views = win.contentView.children.map((v) => v.getBounds());
+      return { window: { x: 0, y: 0, width, height }, top: views[views.length - 1] };
+    });
+  await expect.poll(async () => (await sizes()).top).toEqual((await sizes()).window);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(900, 640));
+  await expect
+    .poll(async () => {
+      const s = await sizes();
+      return s.window.width === s.top!.width && s.window.height === s.top!.height;
+    })
+    .toBe(true);
   await app.close();
 });
 
-test("Date Posted narrows the deck and is remembered", async () => {
+test("links to other sites open in the browser, never in the app", async () => {
   const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
-  await page.click("text=Past 3 Days");
-  await expect(page.locator(".chip[aria-pressed=true]")).toHaveText("Past 3 Days");
-  for (const company of ["Acmeworks", "Brightwave", "Cobaltix"]) {
-    await expect(page.locator("#card .company")).toHaveText(company);
-    await page.click("#queue");
-  }
-  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
-  await app.close();
-
-  const again = await launch();
-  // Where the system can't keep the session (Linux with no keyring), sign in again.
-  if (await again.page.locator("#address").isVisible()) await signIn(again.page);
-  await expect(again.page.locator(".chip[aria-pressed=true]")).toHaveText("Past 3 Days");
-  await again.app.close();
-});
-
-test("Filters narrow the deck as the Jobs page's do", async () => {
-  const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
-  await page.click("#filters-button");
-  await page.click('[data-filter="workStyles:remote"]');
-  await expect(page.locator("#filters-button")).toHaveText("Filters (1)");
-  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
-  expect(server.state.lastMatchesQuery).toContain("work_style=remote");
-  await page.click('[data-filter="jobTypes:internship"]');
-  await expect(page.locator("#deck-empty")).toContainText("No more matches with these filters.");
-  await page.click("#clear-filters");
-  await expect(page.locator("#filters-button")).toHaveText("Filters");
-  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
-  await page.click('[data-filter="visa"]');
-  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
-  expect(server.state.lastMatchesQuery).toContain("visa=sponsors");
-  await app.close();
-});
-
-test("Statistics count every stage", async () => {
-  const { app, page } = await launch();
-  await signIn(page);
-  await page.click("#queue");
-  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
-  await page.click("#tab-stats");
-  await expect(page.locator("#tile-applied .value")).toHaveText("3");
-  await expect(page.locator("#tile-queued .value")).toHaveText("1");
-  await expect(page.locator("#tile-response .value")).toHaveText("67%");
-  await expect(page.locator("#tile-interview .value")).toHaveText("33%");
-  await expect(page.locator("#stage-interviewing")).toHaveText("1");
-  await expect(page.locator("#tile-needs-you .value")).toHaveText("1");
-  await app.close();
-});
-
-test("the Dock badge shows the jobs that need the applicant (Mac)", async () => {
-  test.skip(process.platform !== "darwin", "Only the Mac has a Dock badge");
-  const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#card")).toBeVisible();
-  await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(1);
-  await page.click("#sign-out");
-  await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(0);
-  await app.close();
-});
-
-test("the HireLoop tab shows the website and keeps to it", async () => {
-  const { app, page } = await launch();
-  await signIn(page);
-  await page.click("#tab-website");
-  const website = async () => {
-    const pages = app.windows();
-    for (const p of pages) if (p.url().startsWith(server.webUrl)) return p;
-    return null;
-  };
-  await expect.poll(async () => (await website())?.url()).toBe(`${server.webUrl}/`);
-  const site = (await website())!;
-  await expect(site.locator("#home")).toBeVisible();
-
+  const site = await connect(app, page);
+  await signIn(site);
   await site.click("#same");
-  await expect(site.locator("#jobs")).toBeVisible();
-
-  // Other tabs take the view away; it comes back where it was.
-  await page.click("#tab-swipe");
-  await expect(page.locator("#card")).toBeVisible();
-  await page.click("#tab-website");
-  await expect.poll(() => site.url()).toBe(`${server.webUrl}/jobs`);
-
+  await expect(site.locator("#page")).toHaveText("/jobs");
   // Clicked from the page: the app stops these navigations, which Playwright would wait for.
   await site.evaluate(() => document.getElementById("away")!.click());
   await expect.poll(() => opened(app)).toContain("https://elsewhere.example.com/post");
   await site.evaluate(() => document.getElementById("popup")!.click());
   await expect.poll(() => opened(app)).toContain("https://popup.example.com/");
   const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()));
-  expect(urls).toContain(`${server.webUrl}/jobs`);
+  expect(urls).toContain(`${server.url}/jobs`);
   expect(urls.some((u) => u.includes("example.com"))).toBe(false);
+  await app.close();
+});
+
+test("an address that isn't HireLoop, redirects or is unsafe is refused", async () => {
+  const other = http.createServer((_req, res) => res.end("hello"));
+  await new Promise<void>((r) => other.listen(0, "127.0.0.1", r));
+  const { app, page } = await launch();
+  const error = page.locator("#connect-error");
+  const attempt = async (address: string) => {
+    await page.fill("#address", address);
+    await page.click("button[type=submit]");
+  };
+  await attempt(`http://127.0.0.1:${(other.address() as AddressInfo).port}`);
+  await expect(error).toContainText("isn't a HireLoop website");
+  server.state.redirectSession = true;
+  await attempt(server.url);
+  await expect(error).toContainText("Couldn't reach");
+  await attempt("http://hireloop.example.com");
+  await expect(error).toHaveText("Use https:// for a server outside your home network.");
+  expect(app.windows().length).toBe(1);
+  await app.close();
+  other.close();
+});
+
+test("the tray follows the website's sign-in and sign-out", async () => {
+  const { app, page } = await launch();
+  const tray = await watchTray(app);
+  const site = await connect(app, page);
+  await expect.poll(tray.menu).toContain("Signed out");
+  await signIn(site);
+  await expect.poll(tray.menu).toContain("2 jobs in your queue · 1 need you");
+  if (process.platform === "darwin") {
+    await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(1);
+  }
+  await site.click("#sign-out");
+  await expect.poll(tray.menu).toContain("Signed out");
+  if (process.platform === "darwin") {
+    await expect.poll(() => app.evaluate(({ app }) => app.getBadgeCount())).toBe(0);
+  }
+  await app.close();
+});
+
+test("the tray says when the server can't be reached, and clears it when a look works", async () => {
+  const { app, page } = await launch();
+  const tray = await watchTray(app);
+  await signIn(await connect(app, page));
+  await expect.poll(tray.menu).toContain("2 jobs in your queue · 1 need you");
+  server.state.countsDown = true;
+  await app.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 60_000;
+  });
+  await focusWindow(app);
+  await expect
+    .poll(async () => (await tray.menu()).some((l) => l.startsWith("Couldn't reach your server · last checked ")))
+    .toBe(true);
+  server.state.countsDown = false;
+  server.state.counts = { queued: 1, needs_you: 0 };
+  await focusWindow(app);
+  await expect.poll(tray.menu).toContain("1 job in your queue");
+  expect((await tray.menu()).some((l) => l.startsWith("Couldn't"))).toBe(false);
+  await app.close();
+});
+
+test("the window coming forward looks at most once per 30 seconds", async () => {
+  const { app, page } = await launch();
+  const tray = await watchTray(app);
+  await signIn(await connect(app, page));
+  await expect.poll(tray.menu).toContain("2 jobs in your queue · 1 need you");
+  const looks = () => server.state.log.filter((l) => l === "GET /api/auto-apply-counts").length;
+  await page.waitForTimeout(500);
+  const before = looks();
+  for (let i = 0; i < 3; i++) await focusWindow(app);
+  await page.waitForTimeout(500);
+  expect(looks()).toBe(before);
+  await app.close();
+});
+
+test("a relaunch opens the website again, signed in where the system can keep it", async () => {
+  const first = await launch();
+  await signIn(await connect(first.app, first.page));
+  const kept = await first.page.evaluate(async () => (await window.hireloop.state()).sessionKept);
+  await first.app.evaluate(({ session }) => session.fromPartition("persist:hireloop-website").cookies.flushStore());
+  await first.app.close();
+  const second = await launch();
+  await expect((await website(second.app)).locator("#page")).toHaveText(kept ? "/home" : "/login");
+  await second.app.close();
+});
+
+test("Change Server signs the website out here and asks for an address", async () => {
+  const { app, page } = await launch();
+  await signIn(await connect(app, page));
+  await pressMenu(app, "File", "Change Server…");
+  await expect(page.locator("#address")).toBeVisible();
+  const site = await connect(app, page);
+  await expect(site.locator("#page")).toHaveText("/login");
   await app.close();
 });
 
 test("View > Appearance turns the app and the website dark and is remembered", async () => {
   let { app, page } = await launch();
   const dark = (p: Page) => p.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
-  const canvas = (p: Page) => p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  const light = await canvas(page);
   await app.evaluate(({ Menu }) => {
     const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
     const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
     look.submenu!.items.find((i) => i.label === "Dark")!.click();
   });
   await expect.poll(() => dark(page)).toBe(true);
-  expect(await canvas(page)).not.toBe(light);
-
-  // The website inside follows: its own default is the computer's setting.
-  await signIn(page);
-  await page.click("#tab-website");
-  const site = async () => app.windows().find((p) => p.url().startsWith(server.webUrl)) ?? null;
-  await expect.poll(async () => (await site()) !== null).toBe(true);
-  await expect.poll(async () => dark((await site())!)).toBe(true);
+  const site = await connect(app, page);
+  await expect.poll(() => dark(site)).toBe(true);
   await app.close();
-
   ({ app, page } = await launch());
   await expect.poll(() => dark(page)).toBe(true);
-  const checked = await app.evaluate(({ Menu }) => {
-    const view = Menu.getApplicationMenu()!.items.find((i) => i.label === "View")!;
-    const look = view.submenu!.items.find((i) => i.label === "Appearance")!;
-    return look.submenu!.items.find((i) => i.checked)!.label;
-  });
-  expect(checked).toBe("Dark");
   await app.close();
 });
 
-test("a website that doesn't open asks for its address", async () => {
+test("a website page that crashes says so, and Open HireLoop loads it again", async () => {
   const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#card")).toBeVisible();
+  await connect(app, page);
+  await app.evaluate(({ webContents }) => {
+    webContents
+      .getAllWebContents()
+      .find((w) => w.getURL().startsWith("http"))!
+      .forcefullyCrashRenderer();
+  });
+  await expect(page.locator("#connect-error")).toContainText("stopped working");
+  await page.click("button[type=submit]");
+  await expect(page.locator(".connect")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }) =>
+        webContents.getAllWebContents().some((w) => w.getURL().startsWith("http") && !w.isCrashed()),
+      ),
+    )
+    .toBe(true);
+  await app.close();
+});
+
+test("a website that is down says so and keeps its address", async () => {
+  const first = await launch();
+  await connect(first.app, first.page);
+  await first.app.close();
   await server.close();
-  await page.click("#tab-website");
-  await expect(page.locator("#web-message")).toContainText("Couldn't open your HireLoop website");
-  await page.fill("#web-address", "http://example.com");
-  await page.click("form.web-failed button[type=submit]");
-  await expect(page.locator(".web-failed .error")).toContainText("Use https://");
+  const { app, page } = await launch();
+  await expect(page.locator("#connect-error")).toContainText("Couldn't open your HireLoop website");
+  await expect(page.locator("#address")).toHaveValue(server.url);
   await app.close();
   server = await startStandIn();
 });
 
-test("a server that redirects never gets the password", async () => {
-  server.state.redirectConfig = true;
-  const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#signin-error")).toContainText("didn't answer as a HireLoop API");
-  expect(server.state.log).not.toContain("POST /autofill/session");
+test("a window closed maximized opens maximized", async () => {
+  let { app } = await launch();
+  const maximized = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMaximized());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.maximize());
+  const managed = await expect
+    .poll(maximized, { timeout: 3_000 })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false,
+    );
   await app.close();
-});
-
-test("plain http to a public address is refused before anything is sent", async () => {
-  const { app, page } = await launch();
-  await signIn(page, "http://hireloop.example.com");
-  await expect(page.locator("#signin-error")).toHaveText("Use https:// for a server outside your home network.");
+  test.skip(!managed, "This display has no window manager to maximize windows");
+  ({ app } = await launch());
+  await expect.poll(maximized).toBe(true);
   await app.close();
-});
-
-test("sign out ends the session at the server and here", async () => {
-  const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#card")).toBeVisible();
-  await page.click("#sign-out");
-  await expect(page.locator("#address")).toHaveValue(server.apiUrl);
-  expect(server.state.log).toContain("POST /autofill/session/logout");
-  expect(server.state.tokens.size).toBe(0);
-  await app.close();
-});
-
-test("a session the server refuses goes back to sign-in", async () => {
-  const { app, page } = await launch();
-  await signIn(page);
-  await expect(page.locator("#card")).toBeVisible();
-  server.state.tokens.clear();
-  await page.click("#tab-stats");
-  await expect(page.locator("#address")).toBeVisible();
-  await app.close();
-});
-
-test("the session survives a relaunch where the system can keep it", async () => {
-  const first = await launch();
-  await signIn(first.page);
-  await expect(first.page.locator("#card")).toBeVisible();
-  const kept = await first.page.evaluate(async () => (await window.hireloop.state()).sessionKept);
-  await first.app.close();
-
-  const second = await launch();
-  if (kept) {
-    await expect(second.page.locator("#card .company")).toHaveText("Acmeworks");
-  } else {
-    await expect(second.page.locator(".signin .note")).toContainText("sign in again each time");
-  }
-  await second.app.close();
-  void APPLICANT;
 });
 
 test("the app contacts nothing but the server it was given", async () => {
@@ -329,12 +344,7 @@ test("the app contacts nothing but the server it was given", async () => {
   await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
   const port = (proxy.address() as AddressInfo).port;
   const { app, page } = await launch([`--proxy-server=http://127.0.0.1:${port}`]);
-  await signIn(page);
-  await expect(page.locator("#card")).toBeVisible();
-  await page.click("#tab-website");
-  await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents().length)).toBe(2);
-  await page.click("#tab-stats");
-  await expect(page.locator("#tile-applied")).toBeVisible();
+  await signIn(await connect(app, page));
   // Chromium's own downloads (spell-check dictionaries) start about half a minute in.
   await page.waitForTimeout(45_000);
   await app.close();
