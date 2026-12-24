@@ -99,7 +99,7 @@ The app SHALL accept an `https://` address anywhere and an `http://` address onl
 
 ### Requirement: Filters narrow the deck
 
-The Swipe tab SHALL offer every filter the server's shared list of the Jobs page's filters has and the app can draw, in that order. A filter that takes its choices from the server SHALL list what the user's server lists, and a chosen value SHALL stay on screen to turn off even when the server no longer lists it. Salary SHALL offer a minimum and a maximum. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches. The app SHALL use the last list it read, else the one it came with, when the server can't send it.
+The Swipe tab SHALL offer the Jobs page's filters. A filter that takes its choices from the server SHALL list what the user's server lists, and a chosen value SHALL stay on screen to turn off even when the server no longer lists it. Salary SHALL offer a minimum and a maximum. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches.
 
 #### Scenario: Remote only
 
@@ -116,6 +116,15 @@ The Swipe tab SHALL offer every filter the server's shared list of the Jobs page
 - **WHEN** the applicant picks only Full-Time, which is paid by the year
 - **THEN** Salary offers the yearly presets only, and an hourly minimum that was on is dropped
 
+#### Scenario: A typed role
+
+- **WHEN** the applicant types "C++ Developer" under Other Roles
+- **THEN** the deck is dealt again with only matches for that role
+
+### Requirement: The iOS deck's filters come from the server's shared list
+
+The app SHALL draw the filters the server's shared list has, in its order, and skip a kind it can't draw. The app SHALL use the last list it read, else the one it came with, when the server can't send it.
+
 #### Scenario: A choice the website gained
 
 - **WHEN** the server's list has a choice the app was built without
@@ -125,11 +134,6 @@ The Swipe tab SHALL offer every filter the server's shared list of the Jobs page
 
 - **WHEN** the server is older than the shared list
 - **THEN** Filters offers the list the app came with
-
-#### Scenario: A typed role
-
-- **WHEN** the applicant types "C++ Developer" under Other Roles
-- **THEN** the deck is dealt again with only matches for that role
 
 ### Requirement: The app follows the phone's light or dark setting
 
