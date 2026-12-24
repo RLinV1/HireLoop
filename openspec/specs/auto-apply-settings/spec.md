@@ -1,0 +1,44 @@
+# auto-apply-settings Specification
+
+## Purpose
+
+TBD - created by archiving change website-auto-apply-settings. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: Settings shows the Auto Apply choices
+
+The website SHALL show Submit for Me and Tick Terms Boxes in Settings > Auto Apply, each on until the user turns it off, and SHALL save a change at once. A setting the server cannot read SHALL show an error, never a guessed state.
+
+#### Scenario: A new user opens Auto Apply settings
+
+- **WHEN** a user who never changed them opens Settings > Auto Apply
+- **THEN** both switches are on
+
+#### Scenario: Turning one off keeps the other
+
+- **WHEN** the user turns off Tick Terms Boxes, then Submit for Me
+- **THEN** both are saved off and the swipe choice is unchanged
+
+### Requirement: Swipe is an experimental tab of Auto Apply
+
+The website SHALL show a Swipe tab in Auto Apply only while Settings > Experimental Features > Swipe is on, off by default. The tab SHALL show one match at a time; a right swipe, Queue or the right arrow key SHALL queue it, a left swipe, Skip or the left arrow key SHALL skip it, and Undo SHALL take back the last one.
+
+#### Scenario: Swipe is off
+
+- **WHEN** a user with Swipe off opens Auto Apply
+- **THEN** there is no Swipe tab, and its address says how to turn it on
+
+#### Scenario: The server refuses a swipe
+
+- **WHEN** the server refuses to queue a card swiped right
+- **THEN** the card comes back on top with the reason
+
+### Requirement: An application lists the boxes ticked for it
+
+An application's page SHALL list the consent boxes the extension ticked on its form, in the form's own words.
+
+#### Scenario: A privacy box was ticked
+
+- **WHEN** the extension ticked "I agree to the privacy policy" on a queued job's form
+- **THEN** that job's application page lists it under Boxes Ticked for You
