@@ -92,6 +92,7 @@ export type JobListing = {
    *  null for a posting read from the employer's own job board. Jobright's
    *  link is jobright.ai's page for the job, not the employer's form. */
   source?: "simplify" | "jobright" | null;
+  site?: string | null;
   /** HireLoop's score against the seeker's resume, 0-100, and why: only on
    *  the Best Match order (`getRecommendedPage`), whose API adds them. The
    *  card's match rail draws its placeholder without them. */
@@ -241,11 +242,16 @@ export async function getHomeMatches(
  *  have saved none or the API can't say: a fresh visit's starting filters
  *  (./(list)/page.tsx). */
 export async function getSavedFilters(): Promise<FeedFilters | null> {
+  const saved = await getSavedPreferences();
+  return saved && filtersFromPreferences(saved);
+}
+
+export async function getSavedPreferences(): Promise<SavedPreferences | null> {
   try {
     const { id, token } = await getApplicantSession();
     const res = await apiGet(`/applicants/${id}/preferences`, token);
     if (!res.ok) return null;
-    return filtersFromPreferences((await res.json()) as SavedPreferences);
+    return (await res.json()) as SavedPreferences;
   } catch {
     return null;
   }

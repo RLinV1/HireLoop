@@ -33,6 +33,7 @@ export type SavedJob = {
   company: string;
   /** Where the job is, as the Jobs page's card prints it; null if unknown. */
   place: string | null;
+  site: string | null;
   logoUrl: LogoSrc;
   match: number | null;
   /** Its hiring system is one auto apply can fill (the API's
@@ -206,7 +207,7 @@ export function AddJobsDialog({
                           {job.role}
                         </Link>
                         <p className="text-note text-ink-meta truncate">
-                          {job.place ? `${job.company} · ${job.place}` : job.company}
+                          {[job.company, job.place, job.site].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       {/* Outside the dimmed block: it is the explanation, and

@@ -56,6 +56,7 @@ from app.routers.jobs import router as jobs_router
 from app.routers.linkedin_connections import router as linkedin_connections_router
 from app.routers.notifications import router as notifications_router
 from app.routers.pasted_answers import router as pasted_answers_router
+from app.routers.places import router as places_router
 from app.routers.preferences import router as preferences_router
 from app.routers.profiles import router as profile_router
 from app.routers.resume_reading import router as resume_reading_router
@@ -184,6 +185,7 @@ app.include_router(uninstall_answers_router)
 app.include_router(apply_app_router)
 app.include_router(apply_reports_router)
 app.include_router(education_router)
+app.include_router(places_router)
 app.include_router(connections_router)
 app.include_router(auto_apply_settings_router)
 app.include_router(linkedin_connections_router)

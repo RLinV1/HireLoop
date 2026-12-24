@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.schemas.cover_letters import ClaimOut
 from app.schemas.linkedin_connections import KnownPersonOut
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
@@ -72,6 +73,7 @@ class NoteRequest(BaseModel):
 class NoteReply(BaseModel):
     note: str
     uses_left: int
+    claims: list[ClaimOut] = []
 
 
 class WebSearchRequest(BaseModel):

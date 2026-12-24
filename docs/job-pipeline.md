@@ -68,7 +68,7 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
-**Simplify and Jobright.** After the boards, each round also reads the
+**Simplify and Jobright.** At start-up, and after the boards in each round, HireLoop reads the
 software postings in Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
 `SimplifyJobs/Summer2027-Internships`, the Software category, active, posted in
 the last 120 days, though the Jobs page shows only those from the last two

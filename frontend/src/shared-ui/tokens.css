@@ -675,6 +675,7 @@
    * it passes (read, delayed by the line's height), and the corners that
    * frame the page breathe (focus). Generating one, each line is written in brand and
    * settles to its grey (ink), once. Reduced motion ends each at once. */
+  --animate-loading-bar: loading-bar 1.4s ease-in-out infinite;
   --animate-read: read 3.2s linear infinite;
   --animate-focus: focus 3.2s ease-in-out infinite;
   /* The upload's scan takes turns between two looks, one beat each (so a
@@ -842,6 +843,15 @@
   @keyframes twinkle {
     to {
       opacity: 0.1;
+    }
+  }
+
+  @keyframes loading-bar {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
     }
   }
 

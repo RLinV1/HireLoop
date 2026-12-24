@@ -18,6 +18,7 @@ import { AppQueue } from "../app-queue";
 import { ExtensionNotice } from "../extension-notice";
 import { UpNext } from "../up-next";
 import { jobLogo } from "@/lib/job-logo";
+import { siteLabel } from "@/lib/job-source";
 
 export const metadata: Metadata = {
   title: "Auto Apply",
@@ -153,6 +154,7 @@ export default async function AutoApplyPage() {
     role: job.title,
     company: job.company,
     place: formatPlaces(job.location_label ?? job.location),
+    site: siteLabel(job),
     logoUrl: jobLogo(job),
     match: match ?? null,
     autoApply: job.auto_apply,
