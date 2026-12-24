@@ -8,8 +8,8 @@ refused it. Password boxes also had no way to see what was typed.
 ## What Changes
 
 - A stack that sends no confirmation email signs the person in after sign-up.
-- When the password typed does not open the account, the page says the email
-  may already have one and links to sign-in.
+- When that sign-in fails, the page links to sign-in and says which password to
+  use, including when the email already had an account.
 - Every password box has a show/hide eye.
 
 ## Impact

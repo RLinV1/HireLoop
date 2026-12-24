@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The page after sign-up says what happens next
-After sign-up on a stack that sends a confirmation email, HireLoop SHALL tell the user to open it, in the same words whether or not the email already has an account. On a stack that sends none, HireLoop SHALL sign the user in with the password they typed. When that password does not open the account, it SHALL say the email may already have an account and link to sign-in.
+After sign-up on a stack that sends a confirmation email, HireLoop SHALL tell the user to open it, in the same words whether or not the email already has an account. On a stack that sends none, HireLoop SHALL sign the user in with the password they typed. When that sign-in fails, it SHALL link to sign-in and say which password to use, including when the email already had an account.
 
 #### Scenario: A confirmation email is needed
 - **WHEN** the user signs up on a stack that confirms accounts by email
@@ -13,7 +13,7 @@ After sign-up on a stack that sends a confirmation email, HireLoop SHALL tell th
 
 #### Scenario: The email already has an account
 - **WHEN** the user signs up on that stack with an email that has an account and a different password
-- **THEN** the page says "Sign In to Continue", says the email may already have an account and links to sign-in
+- **THEN** the page says "Sign In to Continue", says to use the existing account's password and links to sign-in
 
 ## ADDED Requirements
 

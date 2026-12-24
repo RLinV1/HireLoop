@@ -22,7 +22,7 @@ export default async function CheckEmailPage({ searchParams }: PageProps<"/signu
     return (
       <AuthCard
         title="Sign In to Continue"
-        subtitle="This email may already have a HireLoop account. Sign in with the password you first chose for it."
+        subtitle="Use the password you just chose. If this email already had a HireLoop account, use that account's password."
         footer={<TextLink href="/login">Sign In</TextLink>}
       />
     );
