@@ -298,6 +298,13 @@ def test_a_note_names_what_no_source_holds(note_http):
         {"kind": "name", "text": "Kafka", "sentence": "Hi [name], I built Kafka pipelines for Acme."}]
 
 
+def test_a_note_checks_spelled_numbers(note_http):
+    http, _ = note_http
+    fake_models.use(FakeLLM(note="Hi [name], I served five thousand users."))
+    res = http.post("/connections/note", json={"kind": "peers", "company": "Acme"})
+    assert [c["text"] for c in res.json()["claims"]] == ["five thousand"]
+
+
 def test_note_past_the_limit_is_429(note_http, monkeypatch):
     http, _ = note_http
     monkeypatch.setattr(route, "uses_left", AsyncMock(return_value=0))

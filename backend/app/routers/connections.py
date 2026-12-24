@@ -182,7 +182,7 @@ async def draft_note(
     note = helper.trimmed(reading.note, 140)
     claims = truth.unsupported(
         note, await own_facts(session, applicant_id),
-        [t for t in (company, title, body.name, body.school) if t], posting=posting,
+        [t for t in (company, title, body.name, body.school) if t], posting=posting, company=company, spelled=True,
     )
     await count_use(session, applicant_id, Feature.AUTOFILL)
     await session.commit()

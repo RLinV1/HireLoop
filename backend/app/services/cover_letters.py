@@ -301,15 +301,33 @@ def framed(body: str, identity: Identity, today: datetime.date, company: str | N
     return "\n\n".join([header, date, recipient, "Dear Hiring Manager,", body.strip(), f"Sincerely,\n{name}"])
 
 
+_SALUTATION = re.compile(r"^[ \t]*Dear\b[^\n]*,[ \t]*$", re.MULTILINE)
+
+
 def body_of(text: str) -> str:
-    return letter_body(text.split("Dear Hiring Manager,", 1)[-1])
+    return letter_body(_SALUTATION.split(text.replace("\r\n", "\n"), maxsplit=1)[-1])
+
+
+def _checker(own: list[str], company: str | None, title: str | None, posting: str):
+    named = [t for t in (company, title, "Hiring Manager") if t]
+    return truth.checker(own, named, posting=posting or None, company=company, spelled=True)
 
 
 def claims(
     body: str, own: list[str], *, company: str | None, title: str | None, posting: str = "",
 ) -> list[truth.Claim]:
-    named = [t for t in (company, title, "Hiring Manager") if t]
-    return truth.unsupported(body, own, named, posting=posting or None)
+    return _checker(own, company, title, posting)(body)
+
+
+def claims_for(own: dict, work: list[tuple]) -> dict:
+    checkers: dict = {}
+    found = {}
+    for letter_id, applicant_id, text, company, title, posting in work:
+        key = (applicant_id, company, title, posting)
+        if key not in checkers:
+            checkers[key] = _checker(own[applicant_id], company, title, posting)
+        found[letter_id] = checkers[key](body_of(text))
+    return found
 
 
 def claims_note(found: list[truth.Claim]) -> str:

@@ -9,6 +9,7 @@ only when it answers); `claude` leaves a `claude_requests` row and a
 (`save_claude_letter`). Services flush and never commit; the router commits.
 """
 
+import asyncio
 import datetime
 import logging
 import uuid
@@ -91,16 +92,14 @@ async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
         (r.applicant_id, r.job_id): await postings.seen_text(db, r.applicant_id, jobs[r.job_id])
         for r in rows if r.job_id in jobs
     }
-    own = {a: await own_facts(db, a) for a in {r.applicant_id for r in rows if _checked(r)}}
-
-    def claims(r: Cover_Letter) -> list[ClaimOut]:
-        if not _checked(r):
-            return []
-        job = jobs.get(r.job_id)
-        found = letters.claims(
-            letters.body_of(r.text), own[r.applicant_id], company=r.company, title=r.title,
-            posting=(job.description if job else None) or "")
-        return [ClaimOut.model_validate(c) for c in found]
+    checked = [r for r in rows if _checked(r)]
+    own = {a: await own_facts(db, a) for a in {r.applicant_id for r in checked}}
+    work = [
+        (r.id, r.applicant_id, r.text, r.company, r.title,
+         (jobs[r.job_id].description if r.job_id in jobs else None) or "")
+        for r in checked
+    ]
+    found = await asyncio.to_thread(letters.claims_for, own, work) if work else {}
 
     return [
         Letter(
@@ -109,7 +108,7 @@ async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
             has_file=bool(r.storage_path), is_default=r.is_default, edited=r.edited,
             created_at=r.created_at, updated_at=r.updated_at,
             job=_job_view(jobs.get(r.job_id), seen.get((r.applicant_id, r.job_id), (None, None))),
-            claims=claims(r),
+            claims=[ClaimOut.model_validate(c) for c in found.get(r.id, [])],
         )
         for r in rows
     ]

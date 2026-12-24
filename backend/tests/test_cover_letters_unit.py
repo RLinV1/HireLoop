@@ -6,6 +6,7 @@ database and no model, so these run anywhere.
 
 import datetime
 import io
+from uuid import uuid4
 
 import pytest
 from docx import Document
@@ -158,6 +159,9 @@ def test_only_the_body_of_a_framed_letter_is_checked():
     framed = letters.framed("I built it.", Identity(name="Sam Seeker", phone="555-0100"), datetime.date(2026, 12, 12))
     assert letters.body_of(framed) == "I built it."
     assert letters.body_of("Just my own words.") == "Just my own words."
+    for greeting in ("Dear Ms. Smith,", "Dear Initech team,"):
+        assert letters.body_of(framed.replace("Dear Hiring Manager,", greeting)) == "I built it."
+    assert letters.body_of(framed.replace("\n", "\r\n")) == "I built it."
 
 
 def test_a_letters_claims_need_the_posting_only_outside_the_applicants_own_work():
@@ -209,3 +213,17 @@ async def test_a_letter_with_no_claims_is_not_asked_again():
     llm = Scripted()
     assert await letter_writer._truer(llm, [], LetterReading(letter="x"), "x", Identity(), None, lambda _: []) == "x"
     assert llm.prompts == []
+
+
+def test_many_letters_are_checked_on_plain_data_and_each_posting_is_read_once(monkeypatch):
+    built = []
+    real = letters.truth.checker
+    monkeypatch.setattr(letters.truth, "checker", lambda *a, **k: built.append(1) or real(*a, **k))
+    who, one, two = uuid4(), uuid4(), uuid4()
+    work = [(one, who, "I built Kafka pipelines.", "Initech", "Intern", "We run Kafka."),
+            (two, who, "I served five thousand users.", "Initech", "Intern", "We run Kafka.")]
+
+    found = letters.claims_for({who: ["## Intern, Acme\n50 weekly users"]}, work)
+
+    assert [c.text for c in found[one]] == ["Kafka"] and [c.text for c in found[two]] == ["five thousand"]
+    assert len(built) == 1

@@ -8,7 +8,8 @@ it, and it did not read numbers written as words.
 
 ## What Changes
 
-- The truth check reads numbers written as words and compares them by value.
+- For letters and notes, the truth check reads numbers written as words or
+  with K, M, B and compares them by value.
 - A local letter with unsupported claims is asked for once more, naming them.
 - A local letter and a drafted contact note show the claims still in them.
 - The letter and note prompts forbid promises about availability, office days,
