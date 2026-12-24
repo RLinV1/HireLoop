@@ -191,8 +191,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 client.deckSource(account.id, postedWithin = { _postedWithin.value }, filters = { _filters.value }),
             )
             _screen.value = Screen.SignedIn(account)
-            viewModelScope.launch { readContract(client) }
             if (_webAddress.value == null) findWebAddress(client)
+            viewModelScope.launch { readContract(client) }
             deck?.load()
             refreshStats()
         } catch (e: ApiException) {

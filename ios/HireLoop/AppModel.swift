@@ -184,8 +184,8 @@ final class AppModel {
             self.deck = deck
             deckState = deck.state
             screen = .signedIn(account)
-            Task { await readContract(client) }
             if webAddress == nil { await findWebAddress(client) }
+            Task { await readContract(client) }
             await deck.load()
             refreshStats()
         } catch let e as ApiError where e.status == 401 {
