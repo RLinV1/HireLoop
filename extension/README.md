@@ -112,8 +112,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
-   that edge; press the icon to open it again. The toolbar icon opens and folds
-   it too. The icon shows on a page once you clicked the toolbar icon there, and
+   that edge; press the icon to open it again. The × on the icon, or beside the
+   arrow, closes HireLoop on that tab until you press the toolbar icon. The
+   toolbar icon opens and folds it too. The icon shows on a page once you clicked the toolbar icon there, and
    on hiring systems' pages by itself when **Work on every job site** is on. On
    Chrome's own pages, where no extension may draw, the toolbar icon opens
    HireLoop in a tab.
@@ -344,7 +345,9 @@ Filling a tab yourself (**Fill**) never moves it to another page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). A queue tab is never set to
+extension doesn't add its own for a queue job). The tab closes by itself four
+seconds later, unless your server didn't record the submit, you went to another
+site in it, or it is the window's last tab. A queue tab is never set to
 In Progress, but its answers are saved as you type and at your own submit, as above, unless
 auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
