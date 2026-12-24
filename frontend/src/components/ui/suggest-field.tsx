@@ -177,6 +177,7 @@ export function SuggestField({
     style: browse ? { paddingRight: "2.5rem" } : undefined,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
       onValueChange(event.target.value);
+      if (keepTyped) setActive(-1);
       search(event.target.value);
     },
     onFocus: () => {

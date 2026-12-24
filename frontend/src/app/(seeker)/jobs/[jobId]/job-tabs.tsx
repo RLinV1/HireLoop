@@ -50,16 +50,18 @@ export function JobTabs({
     return query.size ? `${path}?${query}` : path;
   };
   return (
-    <TabLinks
-      shallow
-      ruled
-      label="Job Tabs"
-      value={open}
-      options={TABS.filter((tab) => shown.includes(tab.value)).map((tab) => ({
-        ...tab,
-        href: href(tab.value),
-      }))}
-    />
+    <div className="-mx-1 -mt-1 [scrollbar-width:none] overflow-x-auto overflow-y-hidden px-1 pt-1">
+      <TabLinks
+        shallow
+        ruled
+        label="Job Tabs"
+        value={open}
+        options={TABS.filter((tab) => shown.includes(tab.value)).map((tab) => ({
+          ...tab,
+          href: href(tab.value),
+        }))}
+      />
+    </div>
   );
 }
 
