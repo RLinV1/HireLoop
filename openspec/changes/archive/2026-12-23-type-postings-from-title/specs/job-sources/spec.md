@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A posting has a job type before its page is read
-A board posting whose title names an internship SHALL be stored with the job type internship and the level student, whatever hours its page states. Any other board posting whose type is not stated SHALL be stored as full-time and new grad. That fallback SHALL NOT replace a type already stored.
+A board posting whose title names an internship SHALL be stored with the job type internship and the level student, whatever hours its page states. Any other board posting whose type is not stated SHALL be stored as full-time and new grad. An import with no description SHALL NOT replace a stored type with that fallback.
 
 #### Scenario: An internship whose page is not read yet
 - **WHEN** a board lists "Software Engineer Intern" with no description

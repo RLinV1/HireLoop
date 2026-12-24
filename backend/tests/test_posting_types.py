@@ -73,3 +73,5 @@ async def test_a_type_read_from_the_page_outlives_a_guess(database, title, store
             text("SELECT job_type, experience_level FROM job_postings")
         )).one()
         assert tuple(after) == expected
+        again = await import_feed(conn, [listed], close_missing=False)
+        assert (again.updated, again.unchanged) == (0, 1)
