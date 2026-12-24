@@ -112,8 +112,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
-   that edge; press the icon to open it again. The toolbar icon opens and folds
-   it too. The icon shows on a page once you clicked the toolbar icon there, and
+   that edge; press the icon to open it again. The × on the icon, or beside the
+   arrow, closes HireLoop on that tab until you press the toolbar icon. The
+   toolbar icon opens and folds it too. The icon shows on a page once you clicked the toolbar icon there, and
    on hiring systems' pages by itself when **Work on every job site** is on. On
    Chrome's own pages, where no extension may draw, the toolbar icon opens
    HireLoop in a tab.
@@ -344,7 +345,9 @@ Filling a tab yourself (**Fill**) never moves it to another page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). A queue tab is never set to
+extension doesn't add its own for a queue job). The tab closes by itself four
+seconds later, unless your server didn't record the submit, you went to another
+site in it, or it is the window's last tab. A queue tab is never set to
 In Progress, but its answers are saved as you type and at your own submit, as above, unless
 auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
@@ -668,8 +671,10 @@ CHROME_PATH=/path/to/chromium npm run test:queue     # Auto Apply end to end
 CHROME_PATH=/path/to/chromium npm run test:e2e
 CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
 npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
+CHROME_PATH=/path/to/chromium npm run test:live-forms -- <out-dir> https://<posting> ...   # real postings, no stack
 CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
 CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (video + screenshots)
+npm run film:capture, film:render, film:finish        # the animated film: frontend/docs/demo-film.md
 ```
 
 - `test/*.test.js` are unit tests that run in jsdom against the HTML in
@@ -731,6 +736,18 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
+- `test:live-forms <output folder> <posting URL>...`
+  (`test/browser/live-forms.mjs`) fills real postings with a made-up
+  applicant and needs no Docker or running stack. It opens each posting on
+  its form page, fills it, and writes `<n>.json`, `<n>.jpg` and
+  `blocked.txt`. Only GET, HEAD, OPTIONS and a read-only GraphQL `query` (one
+  holding no `mutation` or `subscription`) go out. A page's other fetch or
+  XHR is answered with an empty reply, anything else is stopped, WebSockets
+  are closed and the page's service workers are off, so nothing is submitted
+  or uploaded. GET requests do go out, so whatever a fill types into a search
+  box reaches that site; the applicant is made up. The empty reply matters:
+  Paylocity reloads the whole page on any failed fetch, which threw the fill
+  away.
 - `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
   postings through Auto Apply in test Chrome against a running local stack,
   with a fresh test applicant. `jobs.json` is a list of
@@ -748,8 +765,8 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   for a stack that wants the signup confirmed: the script opens the
   confirmation link it finds there).
 
-- `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
-  video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
+- `demo` (`test/browser/demo.mjs`) records the narrated demo
+  tour at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
   beside the page while the extension works, against a running stack (with
   Local AI turned on and a pulled
   model): a resume uploaded and tailored, Auto Apply filling the real

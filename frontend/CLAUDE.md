@@ -227,7 +227,7 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   The browser-side call can only write `user_metadata`, which the user can
   edit, so it cannot hold the account type. After signup the user confirms
   the email link at `/auth/confirm` (or, on a stack with `AUTH_AUTOCONFIRM`,
-  signs in at once).
+  the signup action signs them in).
 - **Never export a token-returning helper from a `"use server"` file.** Every
   export there is a browser-callable endpoint. Token helpers (`session.ts`)
   and Server-Component-only reads (`job-queries.ts`) live in `server-only`
@@ -448,8 +448,9 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   `docs/editor-walkthrough.md`, then `../docs/live_page.md`,
   `../docs/cut_to_one_page.md` and `../docs/tailor_resume.md`.
 - Sign-in, signup, OAuth, password reset: `docs/auth.md`.
-- The home page's demo video (`public/demo/`), how to record it again and
-  what it may show: `docs/demo-video.md`.
+- The film on the `/demo` page (`public/demo/`), how to render it again and
+  what it may show: `docs/demo-film.md`. The recorded tour it replaced:
+  `docs/demo-video.md`.
 - shadcn components and their local forks: `docs/shadcn.md`.
 - Search: `../docs/search.md`. Sent resumes: `../docs/sent_resume.md`. Cover
   letters: `../docs/cover_letters.md`. Email tracker: `../docs/email_tracker.md`.

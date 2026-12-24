@@ -201,3 +201,10 @@ import in Possible Connections. Others SHALL NOT see it.
 #### Scenario: Imported, but nobody there
 - **WHEN** an applicant with an import knows no one at the company
 - **THEN** no import link is shown
+
+### Requirement: The import date is the viewer's own day
+Settings SHALL show the day a LinkedIn file was imported in the viewer's own time zone.
+
+#### Scenario: An evening import in New York
+- **WHEN** a person in New York imports a file at 8:45 pm on December 23
+- **THEN** Settings says it was imported on Dec 23

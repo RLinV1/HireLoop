@@ -12,7 +12,7 @@ extension ticked on that application's form, so the applicant can see what
 was accepted for them. At most 30.
 
 Revision ID: c8e2f4a7b915
-Revises: a2f02dd79159
+Revises: d3e8b7c1f460
 Create Date: 2026-12-23 00:00:00.000000
 
 """
@@ -25,7 +25,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'c8e2f4a7b915'
-down_revision: str | Sequence[str] | None = 'a2f02dd79159'
+down_revision: str | Sequence[str] | None = 'd3e8b7c1f460'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

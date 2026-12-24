@@ -153,6 +153,20 @@ async def test_surge_guard_refuses_mass_close(database):
             assert await _status(conn, url) == "published"
 
 
+async def test_surge_guard_allows_a_normal_close(database):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn)
+        urls = [f"https://boards.example.com/acme/{i}" for i in range(30)]
+        for i, url in enumerate(urls):
+            await _seed_posting(conn, url)
+            await _seed_source(conn, board, url, stale=i < 3)
+
+        closed = await detect_and_close(conn)
+
+        assert closed == 3
+        assert [await _status(conn, url) for url in urls[:4]] == ["closed"] * 3 + ["published"]
+
+
 async def test_surge_guard_allows_small_total(database):
     """When total is at or below the floor (20), any share is allowed."""
     async with get_engine().begin() as conn:

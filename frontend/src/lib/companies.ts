@@ -51,6 +51,18 @@ export function companiesHref({ q, sort, page }: CompaniesQuery): string {
   return params.size ? `/companies?${params}` : "/companies";
 }
 
+export function pageNumbers(page: number, pages: number): (number | null)[] {
+  const start = Math.max(1, Math.min(page - 2, pages - 4));
+  const shown = [...new Set([1, ...Array.from({ length: 5 }, (_, i) => start + i), pages])].filter(
+    (n) => n <= pages,
+  );
+  return shown.flatMap((n, i) => {
+    const gap = n - (shown[i - 1] ?? 0);
+    if (gap === 2) return [n - 1, n];
+    return gap > 2 ? [null, n] : [n];
+  });
+}
+
 export function companyKey(value: string | null | undefined): string | null {
   return value && /^[a-z0-9]{1,200}$/.test(value) ? value : null;
 }

@@ -15,12 +15,16 @@
       border-radius: 12px 0 0 12px; background: #4b3df5; box-shadow: -2px 3px 12px -3px rgb(14 19 32 / .45); }
     button:hover { background: #3a2de0; }
     button:focus-visible { outline: 2px solid #fff; outline-offset: -5px; box-shadow: 0 0 0 2px #4b3df5; }
+    button.close { top: 78px; right: 32px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #3f4757;
+      font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 0 0 1px #c9cdd6, 0 2px 6px -2px rgb(14 19 32 / .45); }
+    button.close:hover { background: #eef0f4; color: #0e1320; }
     svg { width: 30px; height: 30px; display: block; }
     @media print { iframe, button { display: none; } }
   `;
 
   let host = null;
   let icon;
+  let cross;
   let shadow;
   let frame = null;
 
@@ -56,7 +60,16 @@
       shape("circle", { cx: "63", cy: "27.5", r: "7.5", fill: "#7ef0c4" }),
     );
     icon.append(logo);
-    shadow.append(style, icon);
+    cross = document.createElement("button");
+    cross.type = "button";
+    cross.className = "close";
+    cross.textContent = "×";
+    cross.title = "Close on this tab. The HireLoop toolbar icon opens it again.";
+    cross.setAttribute("aria-label", "Close HireLoop on this tab");
+    cross.addEventListener("click", (event) => {
+      if (event.isTrusted) close();
+    });
+    shadow.append(style, icon, cross);
     document.documentElement.append(host);
   }
 
@@ -69,9 +82,14 @@
       shadow.append(frame);
     }
     if (frame) frame.hidden = !open;
-    icon.hidden = open;
+    icon.hidden = cross.hidden = open;
     if (focus) (open ? frame : icon).focus({ preventScroll: true, focusVisible });
     chrome.runtime.sendMessage({ type: "pagePanelState", open }).catch(() => {});
+  }
+
+  function close() {
+    remove();
+    chrome.runtime.sendMessage({ type: "pagePanelState", closed: true }).catch(() => {});
   }
 
   function show(open) {
@@ -87,6 +105,7 @@
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id !== chrome.runtime.id) return false;
     if (message?.type === "pagePanel" && host && message.open === false) set(false, { focusVisible: Boolean(message.keyboard) });
+    if (message?.type === "pagePanel" && host && message.close) close();
     if (message?.type === "pagePanelGone") remove();
     return false;
   });
