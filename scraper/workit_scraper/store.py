@@ -25,6 +25,7 @@ from workit_scraper.scheduling import (
     quiet_slot,
     rest_for,
 )
+from workit_scraper.shortlist import recent
 
 NEW_WINDOW = timedelta(hours=24)
 
@@ -147,13 +148,17 @@ class Store:
 
     def missed_once(self) -> set[str]:
         """The boards holding a posting their last complete read lacked and the one
-        before it had: their next complete read decides whether it closes."""
+        before it had: their next complete read decides whether it closes. A posting older than
+        the Jobs page's window is left out, since a windowed read
+        (`providers.workday`) no longer lists it."""
+        scraped = _at(self.scraped_at)
         return {
             job.board_key
             for job in self.jobs
             if (reads := self.boards.get(job.board_key))
             and reads.prior_read_at is not None
             and job.last_seen_at == reads.prior_read_at
+            and recent(job, scraped)
         }
 
     def is_new(self, job: Job) -> bool:
@@ -380,7 +385,7 @@ def carry(job: Job, before: dict[str, Job]) -> Job:
 
     A Workday or Oracle listing's date is the reverse (`Provider.page_date`): it
     has one, but only roughly -- Workday's counted back from "Posted 3 Days Ago",
-    a day out either way and gone at "30+ Days Ago", Oracle's a bare day -- while
+    a day out either way and no nearer than 30 at "30+ Days Ago", Oracle's a bare day -- while
     its page gave the exact one. So a bare listing keeps the stored date; one
     whose page was just read brings that page's date. Without it every Oracle
     role went back to midnight on its second run.

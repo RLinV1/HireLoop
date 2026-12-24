@@ -72,7 +72,8 @@ export function rememberedJobs(): string {
 function rememberedFeed(): string {
   try {
     const feed = sessionStorage.getItem(FEED_KEY);
-    if (feed && /^\/(jobs|search|auto-apply|resumes|home)(\?|$)/.test(feed)) return feed;
+    if (feed && /^\/(jobs|search|auto-apply|resumes|home|companies\/[a-z0-9]+)(\?|$)/.test(feed))
+      return feed;
   } catch {
     /* storage off: plain /jobs */
   }

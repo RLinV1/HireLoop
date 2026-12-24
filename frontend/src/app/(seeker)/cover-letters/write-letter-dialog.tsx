@@ -142,7 +142,7 @@ export function WriteLetterDialog({
             value={mode}
             onValueChange={(value) => setMode(value as "job" | "paste")}
             options={[
-              { value: "job", label: "A Saved Job" },
+              { value: "job", label: "One of My Jobs" },
               { value: "paste", label: "Paste a Posting" },
             ]}
           />
@@ -155,7 +155,7 @@ export function WriteLetterDialog({
               </p>
             ) : jobs.length === 0 ? (
               <p className="text-note text-ink-meta">
-                No saved jobs yet. Save one on the{" "}
+                No jobs yet. Save one or add it to Auto Apply on the{" "}
                 <Link href="/jobs" className="underline">
                   Jobs page
                 </Link>

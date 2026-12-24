@@ -51,12 +51,21 @@ class TestJazzHR:
         # The location was searched for in a fixed window after the link, which ran
         # into the next posting's <ul>.
         html = fixture_text("jazzhr-list.html").replace(
-            "<ul>\n        <li>New York, NY</li>\n      </ul>", "", 1
+            "<li><i class='fa fa-map-marker'></i>New York, NY</li>", "", 1
         )
         assert "New York, NY" not in html
         monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
         jobs = providers.jazzhr("examplecorp", "Example Corp")
         assert [job.location for job in jobs] == [None, "Remote", "San Francisco, CA"]
+
+    def test_a_table_board_names_its_locations(self, monkeypatch) -> None:
+        html = fixture_text("jazzhr-list-table.html")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
+        jobs = providers.jazzhr("examplecorp", "Example Corp")
+        assert [(j.title, j.location) for j in jobs] == [
+            ("Data Analyst", "New York, NY"),
+            ("Firmware Intern", "San Jose or Remote, CA"),
+        ]
 
     def test_empty_board_returns_no_jobs(self, monkeypatch) -> None:
         monkeypatch.setattr(

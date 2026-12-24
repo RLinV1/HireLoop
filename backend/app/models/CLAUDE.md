@@ -253,7 +253,9 @@ not say company or scraped: that is `company_id IS NULL`.
 - **A trigram GIN index on `company_name`** serves `ILIKE` and fuzzy search; a
   query under 3 characters scans anyway.
 - **`posted_at`** is when the job board says the job went up; `created_at` is
-  when the row was stored. The Jobs page's two-week window reads `posted_at`,
+  when the row was stored. A board list that gives no date gets the one the
+  posting's page states (`scraper/descriptions.py`), and an import never
+  clears a stored one. The Jobs page's two-week window reads `posted_at`,
   or `created_at` for a job the board gives no date (`in_window()` in
   `../queries/jobs/filters.py`).
 
@@ -323,6 +325,10 @@ tagged with. Design: `../../../docs/search.md`.
   Places are `applicant_locations` rows built like `job_locations`;
   `Place.from_code` turns a filter code into one for the Jobs page and the
   preferences route alike.
+- **`hidden_job_sites` is what the user turned off**, never what is on
+  (`../../../docs/search.md`, Job Site). It names job sources. No CHECK on its
+  values: a new source must not need a migration; the API's `JobSourceKey`
+  refuses others.
 - **Date Posted is never saved**: a fixed "past 24 hours" would empty the feed
   within days.
 - **Saving preferences finishes onboarding** (`PUT .../preferences` sets
@@ -424,6 +430,13 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
   columns hold the same kind of data for the extension's fills; `version` goes
   up on every write, in the same statement. Only the owner reads them.
 
+## Imported connections (`linkedin_connections.py`)
+
+`linkedin_connections` holds other people's details from the applicant's own
+LinkedIn export. No email column, ever. Every query filters on the applicant;
+an upload replaces the whole import. Rules: `../../../docs/connections.md`,
+"People you know".
+
 ## Extension and connector tables
 
 - **`written_answers`** is a row per question, keyed by the application
@@ -469,7 +482,9 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
 - **One row per (schedule, `apply_url`).** `external_id` is the posting's id on
   its hiring system, written by `update_sources`.
 - **`description_version`** is the `PAGE_VERSION` at the last successful
-  description fetch. NULL means "needs fetch"; only a success stamps it.
+  description fetch. NULL means "needs fetch"; only a success stamps it, also
+  when the page has no description, so that page is not read again. Migration
+  `b6e1f0a39c52` reset it once for wiped postings inside the two-week window.
 - **`description_attempts`** counts failed fetches (NOT NULL, default 0); the
   worker stops at `MAX_DESCRIPTION_ATTEMPTS`. A success resets it.
 - **`description_fetched_at`** is when the description was last fetched.

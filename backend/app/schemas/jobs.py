@@ -117,6 +117,7 @@ class JobListing(BaseModel):
     # board. Jobright's link is jobright.ai's page for the job, not the
     # employer's form, so the page says where the link goes.
     source: Literal["simplify", "jobright"] | None = None
+    site: str | None = None
     # Match score (0-100) and highlights, filled when a signed-in applicant
     # with a non-empty bank views the feed; None/[] for everyone else.
     match: int | None = None
@@ -156,6 +157,9 @@ class JobCompany(BaseModel):
     brief's facts, empty until a student's Claude has researched the company."""
 
     company: str
+    # The company's page in the directory (GET /companies/{key}); None when
+    # it has no listed posting.
+    key: str | None = None
     website: str | None = None
     facts: list[CompanyFact] = []
 

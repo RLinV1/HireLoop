@@ -26,6 +26,14 @@ class LetterJob(BaseModel):
     logo_url: str | None
 
 
+class ClaimOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal["number", "name", "date", "outcome"]
+    text: str
+    sentence: str
+
+
 class Letter(BaseModel):
     id: uuid.UUID
     name: str
@@ -44,6 +52,7 @@ class Letter(BaseModel):
     created_at: datetime.datetime
     updated_at: datetime.datetime
     job: LetterJob | None
+    claims: list[ClaimOut] = []
 
 
 class LetterIn(BaseModel):

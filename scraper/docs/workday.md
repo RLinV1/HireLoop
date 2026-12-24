@@ -22,32 +22,53 @@ others carry on.
   "international") and missed many early-career titles. No board is read by search.
 - A record's `startDate` is the day the posting went up, not when the job starts.
   The list's `postedOn` is only relative ("Posted 3 Days Ago").
-  "Posted 30+ Days Ago" gives no date (`_workday_posted`), so such a posting is
-  dated by when it was first seen; one the list dates before the last two weeks
-  is not kept.
+  "Posted 30+ Days Ago" is dated 30 days back (`_workday_posted`); one the list
+  dates before the last two weeks is not kept.
 - Unknown tenant, or the right one on the wrong `wd{N}`: a 422, read as "no such
   board". A careers site that does not exist: a 404.
 
-## Whole or not at all
+## The window read
 
-Each board is read whole or not at all (`providers.workday`). Every page is read,
-and the read counts only if the distinct postings add up to the count Workday gave;
-otherwise it raises `Incomplete`, which is evidence of nothing. A capped board is
-split by its own facets (`_split_capped`, up to `MAX_FACET_DEPTH` 3): the real size
-is the sum two or more facets agree on, each level picks the dimension whose
-largest value is smallest, and a slice still at the cap recurses. A board that
-cannot be split raises `TooLarge`, and so does any board past `WORKDAY_MAX` (5,000
-postings, 250 requests): big retail and hospital chains.
+The Jobs page shows two weeks (`shortlist.RECENT_DAYS`) and the list names newest
+postings first (8 of 9 boards, 2026-12-22), so `providers.workday` stops paging after
+two pages in a row whose every row is older than `RECENT_DAYS + 1` days. One such
+page can be pinned older rows (GlobalFoundries' first page is mostly old, and today's
+postings follow). "Posted 30+ Days Ago" is older, and is dated 30 days back
+(`_workday_posted`); a row with no readable date is not old, so it never stops a
+read. A read stopped that way is whole for the window: its rows are returned. A list
+that names oldest postings first would be cut short; none has been seen.
+
+A posting older than the window is no longer listed by its board's read, so
+`feed.closings` calls a Workday posting that is old or undated `filtered_out` whether
+or not it is listed, and `missed_once` asks no second read for an old one. The API's
+closure step (`backend/app/scraper/closures.py`) closes no Workday posting that has
+no date or was older than the window at the board's last read. So a posting removed
+after it left the window stays open in a student's tracker.
+
+A read that reaches the end of the list counts only if the distinct postings add up
+to the count Workday gave; otherwise it raises `Incomplete`, which is evidence of
+nothing. A board that is capped, or past `WORKDAY_MAX` (5,000 postings), is read
+through the window like any other. When the window is not reached first, the capped
+one is split by its own facets (`_split_capped`, up to `MAX_FACET_DEPTH` 3): the
+real size is the sum two or more facets agree on, each level picks the dimension
+whose largest value is smallest, and a slice still at the cap recurses. A board
+that cannot be split raises `TooLarge`, and so does one past `WORKDAY_MAX`.
 
 ## Several runs to go round
 
 A run reads as many boards as fit in `Provider.budget_s` (12 minutes), least
-recently read first (`Store.to_read`), and leaves the rest (`Outcome.DEFERRED`). A
-deferred board is simply not read: its postings stay listed, its `last_read_at`
-does not move, and it is first in line next run. A board started in time is always
-finished. Reading every board would take tens of thousands of requests, so each
-board is read about every fourth run. The accepted cost: a new posting on a Workday
-board can appear about half a day late, and a closed one stays listed as long.
+recently read first (`Store.to_read`), and leaves the rest (`Outcome.DEFERRED`). The
+API's worker keeps the same budget and leaves the rest for its next cycle, so other
+systems' descriptions and closures do not wait for all of Workday. A deferred board
+is simply not read: its postings stay listed and its `last_read_at` does not move.
+A board started in time is finished.
+
+**Measured, 2026-12-22**, one lane run on 60 never-read boards from a home network,
+cut off at 300 requests: 21 read, 3 gone, 2 refused by robots.txt, 1 403, 6 deferred
+after refusals, 27 cut off by the cap; 168 of the 300 requests were refused (56%);
+157 s. **Estimate from that:** a 12-minute run reaches roughly 100 to 160 boards, so
+going round ~1,650 boards takes 10 or more runs. At one run every 6 hours that is
+days, and a posting appears or closes that late.
 
 ## Politeness
 
@@ -58,7 +79,21 @@ read what the employer asked crawlers to leave alone, so `providers.robots_urls`
 checks the careers site as well as the API, and those boards are skipped. Workday's
 paths are case-blind, and so is our reading of its robots.txt (`polite.FOLD_CASE`).
 Robots files are read as the lane reaches each host. All of Workday is one pace
-(`polite.SHARED_PACE`), ten requests a second at most. A 429 is retried once.
+(`polite.SHARED_PACE`), one request every half second (`Provider.delay_s`),
+retries included.
+
+**429s are random here, not a matter of speed.** On 2026-12-22, 20 boards asked
+3 s apart from a home network gave 13 answers and 7 refusals with no
+`Retry-After`, and the same 7 boards asked again answered differently each time.
+The 2026-12-21 GitHub run read none of 1,650 boards: the hold on all of
+myworkdayjobs.com doubled to a minute, 63 boards failed and 1,583 were never
+reached. So a refused request waits 1, 2, 4, 4, then 4 s (`Provider.refusal_waits`)
+and is asked up to five more times, without holding the other boards; a
+`Retry-After` does hold the host, up to a minute, requests already waiting included.
+A board still refused then is deferred: no failure is recorded and it never rests
+for it. After 25 refusals with no answer between them
+(`Provider.refusal_limit`) the site is taken to be blocking us: the lane ends, its
+other boards are deferred, and the next run asks again. Never go round a refusal.
 
 ## The card's facts
 

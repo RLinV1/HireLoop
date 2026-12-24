@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { testCopy, launch } from "./harness.mjs";
 import { Api, seedApplicant, PERSON, ANSWERS } from "./stack.mjs";
+import { readsOnly } from "./reads-only.mjs";
 
 const [jobsFile, out] = process.argv.slice(2);
 if (!jobsFile || !out) {
@@ -32,16 +33,8 @@ const { id: applicant } = await seedApplicant(api);
 const { work, copy } = testCopy(["http://localhost/*", "https://*/*"], { openPanel: true });
 const { context, worker, extensionId } = await launch(copy, work);
 
-function readsOnly(req) {
-  if (["GET", "HEAD", "OPTIONS"].includes(req.method())) return true;
-  if (req.method() !== "POST" || !/graphql/i.test(req.url())) return false;
-  try {
-    return [JSON.parse(req.postData() || "")].flat().every((op) => typeof op.query === "string" && /^\s*(query\b|\{)/.test(op.query));
-  } catch {
-    return false;
-  }
-}
 const blocked = [];
+await context.routeWebSocket(/.*/, (ws) => { blocked.push(`WEBSOCKET ${ws.url().slice(0, 160)}`); ws.close(); });
 await context.route("**/*", (route) => {
   const req = route.request();
   if (/^(http:\/\/(localhost|127\.0\.0\.1)[:/]|chrome-extension:)/.test(req.url()) || readsOnly(req)) return route.continue();

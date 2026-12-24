@@ -37,6 +37,10 @@ class TooLarge(Exception):
     Reported and skipped; a partial read would be evidence of nothing."""
 
 
+class Refused(Exception):
+    pass
+
+
 class Incomplete(Exception):
     """A paged read that did not add up: the board changed under us, or the pages
     overlapped. Treated as a failed read, so it is evidence of nothing."""
@@ -209,6 +213,9 @@ class Provider:
     case_blind: bool = False
     #: How long its lane may keep starting boards, in seconds (`__main__._lane`).
     budget_s: int | None = None
+    delay_s: float | None = None
+    refusal_waits: tuple[float, ...] = ()
+    refusal_limit: int | None = None
     #: Its board page, for the logo (logos.py); None when no logo is read.
     logo_page: str | None = None
     #: The logo on that page. Each accepts only its own image host, and

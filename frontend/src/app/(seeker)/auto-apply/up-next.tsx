@@ -16,6 +16,7 @@ import {
   openNextApplication,
   showRunTab,
   useBrowserTabs,
+  useTabReasons,
   useClosedTabs,
 } from "@/lib/autofill-extension";
 
@@ -94,6 +95,7 @@ export function UpNext({ items, saved }: { items: ActivityItem[]; saved: SavedJo
   const toast = useToast();
   const tabs = useBrowserTabs();
   const closedTabs = useClosedTabs();
+  const reasons = useTabReasons();
   const [adding, setAdding] = useState(false);
   const [resumeFor, setResumeFor] = useState<ActivityItem | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -108,7 +110,8 @@ export function UpNext({ items, saved }: { items: ActivityItem[]; saved: SavedJo
   const rows: QueueRow[] = items.map((item) => {
     const tab = tabs.get(item.id) ?? null;
     const tabClosed = !tab && closedTabs.has(item.id);
-    return { ...item, tab, tabClosed, group: groupOf(item, tab, tabClosed) };
+    const reason = reasons.get(item.id);
+    return { ...item, tab, tabClosed, reason, group: groupOf(item, tab, tabClosed) };
   });
   // What the filter row lets through. A pick counts only while its row
   // shows, so Remove and Auto Apply never act on a hidden job.

@@ -11,9 +11,10 @@ import statistics
 import zipfile
 from io import BytesIO
 
+from app.services.header_links import HeaderLink, with_header_links
 from app.services.pdf_columns import by_columns
 from app.services.pdf_spaces import gapped_words, join_split_words, restore_spaces
-from app.utils.resume_parser import count_sections
+from app.utils.resume_parser import count_sections, section_of
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,7 @@ def extract_pdf_text(data: bytes) -> str | None:
     from pypdf import PdfReader, PdfWriter
     try:
         pages = PdfReader(BytesIO(data)).pages
+        links = _pdf_links(pages[0]) if len(pages) else []
         if any(_hidden_text(p) for p in pages):
             # pypdf changes a page's content only on a writer's copy
             pages = PdfWriter(clone_from=BytesIO(data)).pages
@@ -69,7 +71,28 @@ def extract_pdf_text(data: bytes) -> str | None:
     # Real fragmented text sits at 1 word a line (persona set, 2026-12-10).
     median, gained = _median_words_per_line(plain), count_sections(plain) - count_sections(layout)
     use_plain = gained > 0 and (median >= MIN_MEDIAN_WORDS_PER_LINE or (median >= 2 and gained >= 2))
-    return repair_codes(plain if use_plain else layout) or None
+    return with_header_links(repair_codes(plain if use_plain else layout), links) or None
+
+
+# Contact links stand at the top of the page; a project's or an employer's lower down
+_HEADER_SHARE = 0.3
+
+
+def _pdf_links(page) -> list[HeaderLink]:
+    """The web links in the top of `page`. A broken link never costs
+    the resume its text."""
+    links = []
+    try:
+        lowest = float(page.mediabox.top) - _HEADER_SHARE * float(page.mediabox.height)
+        for ref in page.get("/Annots") or []:
+            link = ref.get_object()
+            action = link.get("/A")
+            uri = action and action.get_object().get("/URI")
+            if uri and "/Rect" in link and (line := float(link["/Rect"][1])) >= lowest:
+                links.append(HeaderLink(str(uri), line))
+    except Exception:
+        logger.warning("PDF links could not be read", exc_info=True)
+    return links
 
 
 # --- Characters a Word PDF stores under the wrong code (2026-12-01) ----------
@@ -220,10 +243,35 @@ def extract_docx_text(data: bytes) -> str | None:
         doc = Document(BytesIO(data))
         lines = list(_docx_lines(doc))
         lines = [ln for ln in _docx_header_lines(doc) if ln.strip() and ln not in lines] + lines
+        links = _docx_links(doc)
     except Exception:
         logger.warning("DOCX text extraction failed", exc_info=True)
         return None
-    return _tidy_lines("\n".join(lines)) or None
+    return with_header_links(_tidy_lines("\n".join(lines)), links) or None
+
+
+def _docx_links(doc) -> list[HeaderLink]:
+    """The web links in the page header and above the body's first heading."""
+    from itertools import chain
+
+    links = []
+    paragraphs = chain(_docx_paragraphs(doc.sections[0].header) if doc.sections else (), _docx_paragraphs(doc))
+    for at, paragraph in enumerate(paragraphs):
+        if section_of(paragraph.text.strip()):
+            break
+        links += [HeaderLink(link.address, 10 * at) for link in paragraph.hyperlinks if link.address]
+    return links
+
+
+def _docx_paragraphs(container):
+    from docx.table import Table
+    for block in container.iter_inner_content():
+        if not isinstance(block, Table):
+            yield block
+            continue
+        for row in block.rows:
+            for cell in {id(c._tc): c for c in row.cells}.values():
+                yield from _docx_paragraphs(cell)
 
 
 def _docx_header_lines(doc) -> list[str]:

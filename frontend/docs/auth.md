@@ -41,11 +41,14 @@ The API writes the type to `app_metadata`.
   twice; the form and the action both refuse two that differ), or
   Google or LinkedIn. Location, links and work authorization are asked in
   onboarding.
-- Signup does not sign in. It redirects to `/signup/check-email`. The user
-  signs in after clicking the link, which lands on `/auth/confirm`. A stack
-  with `AUTH_AUTOCONFIRM` on the API skips the email: signup answers
-  `confirmation_sent: false` and the page says to sign in (`?sent=0`)
-  instead of "Check Your Inbox".
+- Signup redirects to `/signup/check-email`, and the user signs in after
+  clicking the link, which lands on `/auth/confirm`. A stack with
+  `AUTH_AUTOCONFIRM` on the API sends no email: signup answers
+  `confirmation_sent: false` and the action signs the user in with the
+  password they just typed (`lib/password-sign-in.ts`, shared with /login).
+  When that fails, because the email already had an account with another
+  password, the page asks them to sign in (`?sent=0`). This tells a visitor
+  no more than trying the same password on /login does.
 - **A key the API's schema does not declare is dropped silently.** A new
   field in the request body does nothing until `backend/app/schemas/` names
   it.

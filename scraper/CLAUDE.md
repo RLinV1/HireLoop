@@ -69,9 +69,11 @@ Each module's docstring says which stage it owns. Every network read goes
 through `web.get` (Workday's and TikTok's use `web.post`) behind
 `polite.Robots`. Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR and
 Pinpoint return a whole board in one request. Workday, Oracle, TikTok, Jibe,
-SmartRecruiters, SuccessFactors and Eightfold page (`Provider.paged`). JazzHR,
-Jobvite and iCIMS list in one HTML page or sitemap and need each kept posting's
-page. Quirks per system: `docs/providers.md`, `docs/workday.md`.
+SmartRecruiters, SuccessFactors, Eightfold and Jobvite page (`Provider.paged`).
+JazzHR and iCIMS list in one HTML page or sitemap. JazzHR, Jobvite and iCIMS need
+each kept posting's page. A Jobvite board page shows at most 20 postings of a
+category, so its search links ("Show More", matched by address) are read too: reading the first page alone
+passed as whole and lost most of some boards. Quirks per system: `docs/providers.md`, `docs/workday.md`.
 
 ## Standard library only
 
@@ -85,7 +87,9 @@ ruff run as one-off tools (`uvx pytest`, `uvx ruff`), so nothing in
 Read the hiring system's `robots.txt` before writing anything. **Every read
 honours robots.txt; no provider may skip the check** (the `skip_robots` flag
 was removed). SmartRecruiters' API disallows all bots, so its boards are
-skipped with reason "robots.txt".
+skipped with reason "robots.txt". The check reads rules first-match and without
+wildcards (`docs/coverage.md`, "How robots.txt is matched"): try a new system's
+list address with `polite.Robots` before writing its reader.
 
 **Everything the scraper knows about a hiring system is one `Provider` in
 `providers.PROVIDERS`**, keyed by its `ats`. When this lived in eight tables
@@ -100,6 +104,10 @@ dropped 26 companies). Each hiring system is one module in
   `providers.fetch._get_json` once for every reader.
 - **`PROVIDERS` is made empty in `registry` and filled by `__init__`**, or the
   imports loop. Tests swap an entry with the `swap_provider` fixture.
+
+A new system also needs its key in `backend/app/services/job_sites.py` and
+its name in `frontend/src/lib/job-source.ts`: the Jobs page's Job Site
+(`../docs/search.md`). `backend/tests/test_job_sites.py` fails without the key.
 
 Steps:
 
@@ -120,6 +128,8 @@ Steps:
    - each company is its own subdomain: `subdomains` (one shared pace), and
      `case_blind` if its paths are;
    - boards cannot all be read in one run: `budget_s`;
+   - its subdomains need a slower pace, or refuse requests at random: `delay_s`,
+     `refusal_waits`, `refusal_limit` (Workday);
    - the list names a job only by its URL: `page_title` (iCIMS);
    - the list dates a job only roughly: `page_date` (Workday, Oracle);
    - the token's case matters: `keeps_case` (Oracle);
@@ -274,8 +284,12 @@ cases the same way, including ones that must be rejected.
   `posted_at`, else its `first_seen_at`, and one with neither counts as just
   found. Anything older stays in `jobs.json` but leaves `feed.json`, gets no
   page read, and is closed as `filtered_out`. The window counts back from the
-  run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" gives no
-  date, so such a posting is dated by when it was first seen.
+  run's `scraped_at`, not the clock. Workday's "Posted 30+ Days Ago" is dated
+  30 days back, so it is outside the window.
+- **A Workday read covers the two-week window, not the whole board**
+  (`providers.workday`, `docs/workday.md`). A posting that left the window, or has
+  no date, is filtered out or left open, never "gone" (`feed.closings`,
+  `Store.missed_once`, the API's `closures.py`).
 - **A posting closes only after two complete reads of its board in a row
   without it** (`Store.is_listed`, `BoardReads.last_read_at`,
   `prior_read_at`). A timeout, a partial read, or a board seen twice in one run
@@ -325,6 +339,11 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - **A 429 holds the whole host** (`fetch._hold`): every request waits for
   `Retry-After`, else `HOLD_FIRST` (1 s), doubling to `HOLD_LONGEST` (a
   minute). The request that got it is retried once. A 5xx holds no one.
+- **Workday's 429s are random**, so only the refused request waits (1, 2, 4, 4,
+  4 s; the host only for a `Retry-After`). A board still refused is deferred, and
+  25 refusals in a row end its lane for the run (`fetch.given_up`). A deferred
+  board records no failure, so none rests for it. A new run must call `fetch.reset_refusals`. A hold that doubled
+  to a minute read no Workday board at all on 2026-12-21 (`docs/workday.md`).
 - `web.get` and `web.post` refuse a cross-origin redirect.
 - **Speed comes from lanes and quiet boards, never from less pacing.** One lane
   per provider, so a slow Lever never blocks Greenhouse. More workers in a lane
@@ -346,7 +365,8 @@ Every request goes through `web.get`, behind `polite.Robots`.
 - **A lane can have a time budget** (`Provider.budget_s`; Workday, Oracle,
   Jibe and Eightfold, 12 minutes). A budget does not cut a board short, so a lane whose boards
   can be huge also needs a size cap (`WORKDAY_MAX`, `JIBE_MAX`, Oracle's),
-  raising `TooLarge` after the first page.
+  raising `TooLarge` after the first page (Workday: only once a read reaches the
+  size cap without leaving the two-week window).
 - **Three deadlines make a run end and save** (`PAGES_UNTIL_S` 20 min,
   `BOARDS_UNTIL_S` 30 min, `READS_UNTIL_S` 40 min). After them no page, board or
   further page is asked for; the rest is left for the next run. A cancelled run
@@ -507,4 +527,4 @@ Every live run writes `metrics.json` (totals, and per provider: boards by outcom
 
 Common Crawl's CDX index is a discovery source (`harvest_commoncrawl.py`), run by hand; it makes its own paced requests outside `Robots`.
 
-Deliberate limits: the whole store is loaded each run; only matching postings are stored; Workday boards are read about every fourth run and the largest not at all.
+Deliberate limits: the whole store is loaded each run; only matching postings are stored; Workday takes several runs to go round its boards.

@@ -17,7 +17,9 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading, SectionHeadingSkeleton } from "@/components/ui/section-heading";
+import { SuggestField } from "@/components/ui/suggest-field";
 import { TextInput } from "@/components/ui/text-field";
+import { suggestPlaces } from "@/lib/place-actions";
 import { cn } from "@/lib/cn";
 
 import { Avatar } from "@/components/avatar";
@@ -527,31 +529,46 @@ function ContactSection({
                   : undefined;
               return (
                 <div key={field} className="min-w-0">
-                  <label htmlFor={`edit-${field}`} className={FIELD_LABEL}>
+                  <label
+                    id={`edit-${field}-label`}
+                    htmlFor={`edit-${field}`}
+                    className={FIELD_LABEL}
+                  >
                     {editLabel}
                   </label>
                   {/* The bare box: the card's field heading is its label. */}
                   <div className="mt-1.5">
-                    <TextInput
-                      ref={i === 0 ? firstField : undefined}
-                      id={`edit-${field}`}
-                      type={type ?? "text"}
-                      inputMode={field.endsWith("_url") ? "url" : undefined}
-                      autoComplete={
-                        field === "phone_number"
-                          ? "tel"
-                          : field === "contact_email"
-                            ? "email"
-                            : field === "location"
-                              ? "address-level2"
+                    {field === "location" ? (
+                      <SuggestField
+                        id="edit-location"
+                        label={editLabel}
+                        value={draft.location}
+                        onValueChange={(place) => set("location", place)}
+                        placeholder={placeholder}
+                        suggest={suggestPlaces}
+                        keepTyped
+                        labelledBy="edit-location-label"
+                      />
+                    ) : (
+                      <TextInput
+                        ref={i === 0 ? firstField : undefined}
+                        id={`edit-${field}`}
+                        type={type ?? "text"}
+                        inputMode={field.endsWith("_url") ? "url" : undefined}
+                        autoComplete={
+                          field === "phone_number"
+                            ? "tel"
+                            : field === "contact_email"
+                              ? "email"
                               : "url"
-                      }
-                      value={draft[field]}
-                      onChange={(e) => set(field, e.target.value)}
-                      placeholder={placeholder}
-                      aria-invalid={invalid || undefined}
-                      aria-describedby={note}
-                    />
+                        }
+                        value={draft[field]}
+                        onChange={(e) => set(field, e.target.value)}
+                        placeholder={placeholder}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={note}
+                      />
+                    )}
                     {invalid ? (
                       <p id={note} className="text-note text-danger mt-1">
                         {placeholder
