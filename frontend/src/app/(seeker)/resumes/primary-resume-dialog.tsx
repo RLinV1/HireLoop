@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/shadcn/dialog";
+import { Checkbox } from "@/components/shadcn/checkbox";
 import { Button } from "@/components/ui/button";
 import {
   previewPrimaryResume,
@@ -28,6 +29,8 @@ const LABELS: Record<string, string> = {
   other_url: "Other link",
   resume_header_extra: "Additional information",
 };
+
+const shown = (value: string) => value.replace(/^https?:\/\/(www\.)?/, "");
 
 export function PrimaryResumeDialog({
   id,
@@ -80,7 +83,7 @@ export function PrimaryResumeDialog({
         if (!open && !saving) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{primary ? "Review Personal Info" : "Make Resume Primary"}</DialogTitle>
           <DialogDescription className="break-words">
@@ -90,32 +93,37 @@ export function PrimaryResumeDialog({
         {changes === null && !error && <p role="status">Checking personal info…</p>}
         {changes?.length === 0 && <p>No personal info changes.</p>}
         {changes && changes.length > 0 && (
-          <dl className="divide-border-subtle max-h-[45dvh] divide-y overflow-y-auto">
+          <ul className="divide-border-subtle max-h-[60dvh] divide-y overflow-y-auto">
             {changes.map((change) => (
-              <div key={change.field} className="space-y-1 py-2">
-                <dt className="text-body font-medium">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={!skipped.has(change.field)}
-                      disabled={saving}
-                      onChange={(event) => {
-                        const next = new Set(skipped);
-                        if (event.target.checked) next.delete(change.field);
-                        else next.add(change.field);
-                        setSkipped(next);
-                      }}
-                    />
-                    {LABELS[change.field] ?? change.field}
-                  </label>
-                </dt>
-                <dd className="text-note text-ink-muted break-words">
-                  Current · {change.current ?? "Empty"}
-                </dd>
-                <dd className="text-body break-words">From resume · {change.value}</dd>
-              </div>
+              <li key={change.field}>
+                <label className="flex cursor-pointer items-center gap-3 py-2.5">
+                  <Checkbox
+                    checked={!skipped.has(change.field)}
+                    disabled={saving}
+                    onCheckedChange={(on) => {
+                      const next = new Set(skipped);
+                      if (on === true) next.delete(change.field);
+                      else next.add(change.field);
+                      setSkipped(next);
+                    }}
+                  />
+                  <span className="grid min-w-0 flex-1 gap-x-4 sm:grid-cols-[9rem_1fr] sm:items-baseline">
+                    <span className="text-body text-ink font-medium">
+                      {LABELS[change.field] ?? change.field}
+                    </span>
+                    <span className="text-body text-ink min-w-0 break-words">
+                      {shown(change.value)}
+                      {change.current && (
+                        <span className="text-note text-ink-meta block">
+                          Replaces {shown(change.current)}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </label>
+              </li>
             ))}
-          </dl>
+          </ul>
         )}
         {error && (
           <p role="alert" className="text-note text-danger">

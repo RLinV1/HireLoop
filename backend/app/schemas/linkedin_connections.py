@@ -1,0 +1,19 @@
+"""The applicant's own imported LinkedIn connections (docs/connections.md)."""
+
+import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+class KnownPersonOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    profile_url: str | None = None
+    position: str = ""
+    connected_on: datetime.date | None = None
+
+
+class MyConnections(BaseModel):
+    count: int
+    imported_at: datetime.datetime | None = None

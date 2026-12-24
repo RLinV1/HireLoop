@@ -11,6 +11,7 @@ import { SectionHeader } from "./section-header";
 import { LIST, SHOWN, TOP_MATCHES_LINK } from "./top-matches-frame";
 import { TopMatchesList, type TopMatchRow } from "./top-matches-list";
 import { jobLogo } from "@/lib/job-logo";
+import { siteLabel } from "@/lib/job-source";
 import { Card } from "@/components/ui/card";
 
 /**
@@ -126,12 +127,12 @@ export async function TopMatches({
 
 /** A row's facts, as the compact card reads them (../jobs/compact-job-card.tsx):
  *  where ("3 locations" for several), how, what kind, then the pay, each
- *  only where the posting states it. */
+ *  only where the posting states it, and the job's site. */
 function rowFacts(job: JobListing): string[] {
   const facts = listingFacts(job);
   const places = placesOf(job.location_label ?? job.location);
   const where = places.length > 1 ? `${places.length} locations` : (places[0] ?? null);
-  return [where, facts.workStyle, facts.jobType, facts.salary].filter(
+  return [where, facts.workStyle, facts.jobType, facts.salary, siteLabel(job)].filter(
     (fact): fact is string => typeof fact === "string" && fact !== "",
   );
 }

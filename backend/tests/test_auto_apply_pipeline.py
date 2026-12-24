@@ -34,6 +34,11 @@ def no_job_system_off(monkeypatch):
     monkeypatch.setattr(pipeline, "fetch_disabled_job_systems", none)
 
 
+@pytest.fixture(autouse=True)
+def no_hidden_sites(monkeypatch):
+    monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=[]))
+
+
 class FakeDB:
     def __init__(self):
         self.commit = AsyncMock()
@@ -66,6 +71,16 @@ def test_get_matches_leaves_out_every_job_with_an_application(monkeypatch):
     assert kwargs["filters"].auto_apply_only  # the hiring systems the extension fills (hosts.py)
     assert kwargs["filters"].visa == "sponsors"  # the caller's filters still apply
     assert kwargs["min_match"] == pipeline.MIN_MATCH
+
+
+def test_get_matches_leaves_out_the_hidden_job_sites(monkeypatch):
+    calls = []
+    monkeypatch.setattr(pipeline, "fetch_recommended", fake_recommended([], calls))
+    monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=["lever"]))
+
+    asyncio.run(pipeline.get_matches(None, ACCOUNT))
+
+    assert calls[0]["filters"].hidden_sites == ["lever"]
 
 
 def test_get_matches_drops_repeats_then_takes_size(monkeypatch):

@@ -122,6 +122,15 @@ async def test_sweep_waits_for_the_keep_window_and_for_a_board_read(database, tm
     assert (await _status())["https://a.test/1"] == ("published", None)
 
 
+@pytest.mark.parametrize(("days", "closed"), [(3, 0), (13, 0), (15, 1)])
+async def test_sweep_gives_a_workday_posting_the_whole_window(database, tmp_path, days, closed) -> None:
+    url = "https://acme.wd5.myworkdayjobs.com/ext/job/x/Intern_R1"
+    await seed(get_engine(), url="", bundled=_feed(tmp_path, url))
+    await _board_read_twice()
+    await _age_all(days)
+    assert await sweep(get_engine()) == closed
+
+
 def test_check_feed_refuses_a_broken_or_shrunken_feed(tmp_path) -> None:
     old = _feed(tmp_path, *(f"https://a.test/{i}" for i in range(10)), name="old.json")
     six = _feed(tmp_path, *(f"https://a.test/{i}" for i in range(6)))

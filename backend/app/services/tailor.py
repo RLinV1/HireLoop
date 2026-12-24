@@ -21,8 +21,9 @@ skills numbered by group and the missing keywords the student picked to add
 (`prompt`): no links, and the model seam removes identity data. The model
 names bullets by handle (b1), never by id. `propose` turns its rewordings
 into changes, dropping any that breaks the truth rule
-(`services/truth_rule.py`: the resume's skills and the picked ones count)
-or the overlap check, and adds each entry's bullets by rank.
+(`services/truth_rule.py`: the resume's skills and the picked ones count),
+loses a number its bullet shows (`lost_numbers`) or fails the overlap
+check, and adds each entry's bullets by rank.
 `place_skills` turns its placements into the skills' order, and `place_on`
 saves each picked skill as the tailored resume's own, never the bank's.
 `edits` records what the run changed and what it replaced, for the editor
@@ -92,10 +93,10 @@ MAX_NEW_GROUPS = 2
 # One frozen string, so providers can cache it as a prefix.
 PROMPT = """\
 You tailor a student's resume to one job posting. You may rephrase \
-facts the student gave or understand the job requirements and rewrite the experience based on the job description: \
-never add a number or result that the \
-bullet or the student's skills do not already hold. \
-You can add skill or tool that's needed from job and relevant to the student's experience from the bullet point. \
+facts the student gave, using the posting's words: never add a number, \
+result, skill or tool that the bullet, the student's skills or the skills \
+under "Place these skills" do not already hold. Keep every number the bullet holds, such as 40% or 1,200 \
+users: a rewording that loses one is thrown away. \
 Answer with JSON only: \
 {"rewords": [{"bullet": "b1", "text": ...}], "placements": [{"skill": ..., "group": ..., "after": 2}]}.
 
@@ -461,6 +462,21 @@ def keeps_its_bullet(text: str, original: str) -> bool:
     return shared * 3 >= len(old)
 
 
+_SPELLED = {w: str(n) for n, w in enumerate(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], 1)}
+_RESULT = re.compile(r"(?<![\w.])(?<![A-Za-z]-)\d+(?:[.,]\d+)*")
+
+
+def _results(text: str) -> list[str]:
+    return [n.replace(",", "") for n in _RESULT.findall(text)]
+
+
+def lost_numbers(text: str, before: str) -> list[str]:
+    """The numbers `before` holds and a rewording leaves out, each once. A
+    small one may be spelled out, and one inside a name ("S3", "GPT-4") is no result."""
+    kept = {*_results(text), *(_SPELLED[w] for w in re.findall(r"[a-z]+", text.lower()) if w in _SPELLED)}
+    return [n for n in dict.fromkeys(_results(before)) if n not in kept]
+
+
 def check_wording(
     bank: Bank, bullet_id: uuid.UUID, text: str, skills: Iterable[str], keywords: Sequence[Keyword]
 ) -> list[str]:
@@ -494,7 +510,7 @@ def propose(
     keywords: Sequence[Keyword],
     skills: Sequence[str] = (),
 ) -> tuple[list[TailorChange], int]:
-    """(changes, how many wordings the truth rule dropped), for the bullets
+    """(changes, how many wordings were dropped: ones that add a fact or lose a number), for the bullets
     `view` shows. `bank` gives each bullet's own wording; the truth rule
     reads `skills` beside it (`known`)."""
     ids = handles(view)
@@ -511,7 +527,11 @@ def propose(
         text = _clean(item.text)
         if not text or same_words(text, showing[bullet_id]):
             continue
-        if check_wording(bank, bullet_id, text, skills, keywords) or not keeps_its_bullet(text, originals[bullet_id]):
+        if (
+            check_wording(bank, bullet_id, text, skills, keywords)
+            or lost_numbers(text, showing[bullet_id])
+            or not keeps_its_bullet(text, originals[bullet_id])
+        ):
             dropped += 1
             continue
         reworded.add(bullet_id)

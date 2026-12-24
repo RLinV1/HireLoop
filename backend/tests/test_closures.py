@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import get_engine
-from app.scraper.closures import detect_and_close, update_sources
+from app.scraper.closures import bulk_update_sources, detect_and_close, update_sources
 
 pytestmark = pytest.mark.anyio
 
@@ -19,15 +19,17 @@ URL_B = "https://boards.example.com/acme/2"
 URL_C = "https://boards.example.com/acme/3"
 
 
-async def _seed_schedule(conn, *, schedule_id=None, enabled=True, prior_read_at="now()"):
+async def _seed_schedule(
+    conn, *, schedule_id=None, enabled=True, prior_read_at="now()", ats="greenhouse"
+):
     """Insert a scraper_schedules row.  Returns the id."""
     sid = schedule_id or uuid.uuid4()
     await conn.execute(text("""
         INSERT INTO scraper_schedules (id, ats, token, company, enabled, prior_read_at, last_read_at)
-        VALUES (:id, 'greenhouse', :token, 'Acme', :enabled,
+        VALUES (:id, :ats, :token, 'Acme', :enabled,
                 CASE WHEN CAST(:prior AS text) IS NOT NULL THEN now() - interval '1 hour' END,
                 now())
-    """), {"id": sid, "token": str(sid), "enabled": enabled, "prior": prior_read_at})
+    """), {"id": sid, "ats": ats, "token": str(sid), "enabled": enabled, "prior": prior_read_at})
     return sid
 
 
@@ -74,6 +76,47 @@ async def test_closes_job_stale_on_all_boards(database):
         assert await _status(conn, URL_A) == "closed"
 
 
+@pytest.mark.parametrize(
+    ("ats", "days_old", "read_days_ago", "status"),
+    [
+        ("workday", 20, 0, "published"),
+        ("workday", None, 0, "published"),
+        ("workday", 3, 0, "closed"),
+        ("workday", 20, 10, "closed"),
+        ("greenhouse", 20, 0, "closed"),
+        ("greenhouse", None, 0, "closed"),
+    ],
+)
+async def test_a_windowed_read_closes_no_aged_out_job(
+    database, ats, days_old, read_days_ago, status
+):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn, ats=ats)
+        await _seed_posting(conn, URL_A)
+        if days_old is not None:
+            await conn.execute(
+                text("UPDATE job_postings SET posted_at = now() - make_interval(days => :days)"),
+                {"days": days_old},
+            )
+        await _seed_source(conn, board, URL_A, stale=True)
+        await conn.execute(
+            text(
+                "UPDATE scraper_schedules SET"
+                " last_read_at = last_read_at - make_interval(days => :days),"
+                " prior_read_at = prior_read_at - make_interval(days => :days)"
+            ),
+            {"days": read_days_ago},
+        )
+        await conn.execute(
+            text("UPDATE job_sources SET last_seen_at = last_seen_at - make_interval(days => :days)"),
+            {"days": read_days_ago},
+        )
+
+        await detect_and_close(conn)
+
+        assert await _status(conn, URL_A) == status
+
+
 async def test_job_supported_by_one_board_stays_open(database):
     """A job stale on one board but fresh on another stays published."""
     async with get_engine().begin() as conn:
@@ -108,6 +151,20 @@ async def test_surge_guard_refuses_mass_close(database):
         # All jobs stay published.
         for url in urls[:25]:
             assert await _status(conn, url) == "published"
+
+
+async def test_surge_guard_allows_a_normal_close(database):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn)
+        urls = [f"https://boards.example.com/acme/{i}" for i in range(30)]
+        for i, url in enumerate(urls):
+            await _seed_posting(conn, url)
+            await _seed_source(conn, board, url, stale=i < 3)
+
+        closed = await detect_and_close(conn)
+
+        assert closed == 3
+        assert [await _status(conn, url) for url in urls[:4]] == ["closed"] * 3 + ["published"]
 
 
 async def test_surge_guard_allows_small_total(database):
@@ -233,3 +290,47 @@ async def test_update_sources_empty_list_is_noop(database):
             "SELECT count(*) FROM job_sources WHERE schedule_id = :sid"
         ), {"sid": board})).scalar()
         assert count == 0
+
+
+async def test_a_read_without_inline_descriptions_keeps_the_stored_version(database):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn)
+        await update_sources(conn, board, [(URL_A, "1")], inline_versions={URL_A: 3})
+        await update_sources(conn, board, [(URL_A, "1")])
+
+        row = (await conn.execute(
+            text("SELECT description_version, description_fetched_at FROM job_sources")
+        )).one()
+        assert row.description_version == 3
+        assert row.description_fetched_at is not None
+
+
+async def test_a_link_listed_twice_is_written_once(database):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn)
+        await update_sources(conn, board, [(URL_A, "1"), (URL_A, "2")])
+
+        assert await conn.scalar(text("SELECT count(*) FROM job_sources")) == 1
+
+
+async def test_a_board_is_upserted_with_one_array_per_column():
+    calls = []
+
+    class Recorder:
+        async def execute(self, statement, params=None):
+            calls.append((str(statement), params))
+
+    board = uuid.uuid4()
+    await bulk_update_sources(
+        Recorder(), [(board, [(URL_A, "1"), (URL_A, "2")], {URL_A: 3})]
+    )
+    await bulk_update_sources(Recorder(), [(board, [], None)])
+
+    [(statement, params)] = calls
+    assert "unnest(" in statement
+    assert params == {
+        "schedule_ids": [board],
+        "apply_urls": [URL_A],
+        "external_ids": ["2"],
+        "versions": [3],
+    }
