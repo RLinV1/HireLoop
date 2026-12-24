@@ -19,11 +19,13 @@ from app.models.locations import Country, State
 from app.queries.jobs.filters import (
     AUTO_APPLY_SUPPORTED,
     POSTED_WITHIN_DAYS,
+    SITE,
     dated_since,
     on_jobs_page,
     unplaced_remote,
 )
 from app.schemas.jobs import FacetCount, JobFacets, JobLocationOption, JobRoleOption
+from app.services.job_sites import LIST_SITES
 from app.services.start_terms import season_is_over, season_of, season_order
 
 # The catch-all country for places outside the seed (models/CLAUDE.md), named
@@ -140,11 +142,17 @@ async def fetch_facets(db: AsyncSession) -> JobFacets:
             func.count().filter(AUTO_APPLY_SUPPORTED),
         ).where(on_jobs_page(now))
     )).one()
+    listed = select(SITE.label("site"), Job_Post.source).where(on_jobs_page(now)).subquery()
+    by_site = await db.execute(
+        select(listed.c.site, listed.c.source, func.count())
+        .group_by(listed.c.site, listed.c.source)
+    )
     return JobFacets(
         work_style=await by(Job_Post.work_style),
         role=await fetch_role_options(db, with_jobs_only=True),
         experience=_entry_level_counts(await by(Job_Post.experience_level)),
         job_type=await by(Job_Post.job_type),
+        job_site=site_counts(by_site),
         posted_within=[
             FacetCount(value=str(d), jobs=n)
             for d, n in zip(POSTED_WITHIN_DAYS, posted, strict=True)
@@ -153,6 +161,14 @@ async def fetch_facets(db: AsyncSession) -> JobFacets:
         start_term=_season_counts(await by(Job_Post.start_term), now.date()),
         auto_apply=[FacetCount(value="true", jobs=supported)],
     )
+
+
+def site_counts(rows: Iterable[tuple[str, str | None, int]]) -> list[FacetCount]:
+    totals: dict[str, int] = {}
+    for site, source, jobs in rows:
+        for key in {site, source} if source in LIST_SITES else {site}:
+            totals[key] = totals.get(key, 0) + jobs
+    return [FacetCount(value=key, jobs=totals[key]) for key in sorted(totals)]
 
 
 def _entry_level_counts(levels: list[FacetCount]) -> list[FacetCount]:

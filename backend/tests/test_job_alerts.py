@@ -28,6 +28,11 @@ def fake_recommended(scored, calls):
     return fetch_recommended
 
 
+@pytest.fixture(autouse=True)
+def no_hidden_sites(monkeypatch):
+    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=[]))
+
+
 class FakeDB:
     def __init__(self, descriptions=()):
         self.added = []

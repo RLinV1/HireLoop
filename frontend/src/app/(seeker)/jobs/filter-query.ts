@@ -1,3 +1,4 @@
+import { SITE_OPTIONS } from "../../../lib/job-source.ts";
 import type { JobType, WorkStyle } from "./data";
 
 /**
@@ -7,7 +8,7 @@ import type { JobType, WorkStyle } from "./data";
  *
  * The URL's names are `GET /jobs`' own (backend/app/routers/jobs.py), so a
  * page passes its query to the API as it stands: ?location= (repeated ISO
- * codes), ?work_style=, ?role=, ?experience=, ?job_type= (repeated, any of),
+ * codes), ?work_style=, ?role=, ?experience=, ?job_type= and ?job_site= (repeated, any of),
  * ?posted_within= (days), ?min_pay= and ?max_pay= with ?pay_per= (hour or
  * year, a range either end of which may be open), ?start_term= (seasons,
  * "summer-2027", repeated), ?visa= (sponsors) and
@@ -37,6 +38,7 @@ export type FeedFilters = {
   customRoles: string[];
   levels: Level[];
   jobTypes: JobTypeKey[];
+  sites: string[];
   /** 1, 3, 7 or 14 from the row; null for any time. */
   postedWithin: number | null;
   /** A pay range in US dollars per `payPer`; null leaves that end open. A
@@ -61,6 +63,7 @@ export const NO_FILTERS: FeedFilters = {
   customRoles: [],
   levels: [],
   jobTypes: [],
+  sites: [],
   postedWithin: null,
   minPay: null,
   maxPay: null,
@@ -199,6 +202,7 @@ export const FILTER_KEYS = [
   "custom_role",
   "experience",
   "job_type",
+  "job_site",
   "posted_within",
   "min_pay",
   "max_pay",
@@ -326,6 +330,7 @@ export function readFilters(params: Params): FeedFilters {
     customRoles: tidyCustomRoles(all(params.custom_role)),
     levels: pick(params.experience, EXPERIENCE_OPTIONS),
     jobTypes: withLegacyStudent(params, pick(params.job_type, JOB_TYPE_OPTIONS)),
+    sites: pick(params.job_site, SITE_OPTIONS),
     postedWithin: DATE_POSTED_OPTIONS.some((o) => o.value === posted) ? posted : null,
     minPay,
     maxPay,
@@ -349,6 +354,7 @@ export function filterEntries(filters: FeedFilters): [string, string][] {
     ...filters.customRoles.map((r): [string, string] => ["custom_role", r]),
     ...filters.levels.map((l): [string, string] => ["experience", l]),
     ...filters.jobTypes.map((t): [string, string] => ["job_type", t]),
+    ...filters.sites.map((s): [string, string] => ["job_site", s]),
     ...(filters.postedWithin != null
       ? [["posted_within", String(filters.postedWithin)] as [string, string]]
       : []),
@@ -384,6 +390,7 @@ export type SavedPreferences = {
   pay_per: PayPer;
   start_term: string[];
   visa: Visa | null;
+  hidden_job_sites?: string[];
 };
 
 /** To the cent, as the API stores pay (numeric(12,2)), so a typed
@@ -496,6 +503,7 @@ export function facetsOn(filters: FeedFilters): number {
     f.roles.length + f.customRoles.length,
     f.levels.length,
     f.jobTypes.length,
+    f.sites.length,
     f.postedWithin != null,
     f.minPay != null || f.maxPay != null,
     f.startTerms.length,

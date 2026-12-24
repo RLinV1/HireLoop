@@ -34,6 +34,11 @@ def no_job_system_off(monkeypatch):
     monkeypatch.setattr(pipeline, "fetch_disabled_job_systems", none)
 
 
+@pytest.fixture(autouse=True)
+def no_hidden_sites(monkeypatch):
+    monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=[]))
+
+
 class FakeDB:
     def __init__(self):
         self.commit = AsyncMock()

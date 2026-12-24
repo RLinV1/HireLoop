@@ -171,6 +171,38 @@ which ignores weights.
   a title `ILIKE` fallback or another parser.
 - A title trigram index if the title-match cost grows with the feed.
 
+## Job Site
+
+A job's **site** is where its application link goes, worked out in SQL at query
+time (`SITE`, `queries/jobs/filters.py`), never stored:
+
+1. the hiring system of a company job board that lists it (`job_sources` joined
+   to `scraper_schedules.ats`; `jibe` reads as iCIMS), else
+2. the link's host, exactly or as a subdomain, never a substring
+   (`app/services/job_sites.py`, built on `auto_apply/hosts.py`), else
+3. `company` (Company Site).
+
+`job_postings.source` adds where it was found (`simplify`, `jobright`).
+`GET /jobs` sends both; the frontend names them (`lib/job-source.ts`,
+"Paylocity · via Simplify").
+
+- **`?job_site=`** (repeatable, any of) is the Job Site filter. A list's key
+  keeps the jobs found through it. Unknown keys are 422.
+- **Settings > Job Preferences > Job Sites** stores what the user turned *off*
+  (`applicant_preferences.hidden_job_sites`), so a new hiring system is on for
+  everybody. A job is left out when its site or its list is off. The server
+  applies it for a signed-in applicant to `GET /jobs`, `/jobs/count`,
+  Best Match, Home, job alerts and auto apply's matches. Never to jobs named by
+  id (the Tracker's and the queue's scores) or a job's own page.
+- **A `?job_site=` pick wins** over the setting for that view.
+- `PUT .../preferences` without `hidden_job_sites` keeps what is saved
+  (onboarding sends none). Every key at once is refused.
+- **Cost:** the site is read per row only when a filter or a hidden site asks
+  for it, one indexed `job_sources(apply_url)` probe and at most one regular
+  expression; a feed page also reads it for its own rows, and the facets count
+  it (kept until the postings change). Store it in a column if that shows up
+  in timings.
+
 ## The company directory
 
 `GET /companies` groups the Jobs page's postings by the folded company name

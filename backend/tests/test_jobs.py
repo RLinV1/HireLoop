@@ -63,6 +63,7 @@ ROW = SimpleNamespace(
     salary_period=dto.salary_period.hour,
     # FORM_URL: jobs.example is no hiring system auto apply fills (KAN-376).
     form_url=None,
+    site="company",
 )
 
 
@@ -120,6 +121,7 @@ def test_row_becomes_the_feed_shape():
         "start_term": "Summer 2027",
         "sponsorship": dto.visa_sponsorship.sponsors,
         "source": None,
+        "site": "company",
         # Not scored: no signed-in applicant viewed this listing.
         "match": None,
         "highlights": [],

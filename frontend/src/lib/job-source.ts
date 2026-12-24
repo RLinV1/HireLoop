@@ -1,30 +1,38 @@
-const SITES: Record<string, string> = {
-  "greenhouse.io": "Greenhouse",
-  "lever.co": "Lever",
-  "ashbyhq.com": "Ashby",
-  "myworkdayjobs.com": "Workday",
-  "myworkdaysite.com": "Workday",
-  "workable.com": "Workable",
-  "smartrecruiters.com": "SmartRecruiters",
-  "rippling.com": "Rippling",
-  "oraclecloud.com": "Oracle",
-  "icims.com": "iCIMS",
-  "bamboohr.com": "BambooHR",
-  "eightfold.ai": "Eightfold",
-  "successfactors.com": "SuccessFactors",
-  "successfactors.eu": "SuccessFactors",
-  "jobs2web.com": "SuccessFactors",
-  "jobvite.com": "Jobvite",
-  "applytojob.com": "JazzHR",
-  "recruitee.com": "Recruitee",
-  "pinpointhq.com": "Pinpoint",
-  "lifeattiktok.com": "TikTok",
-  "jobright.ai": "Jobright",
-};
+export const SITE_OPTIONS: { value: string; label: string }[] = [
+  { value: "ashby", label: "Ashby" },
+  { value: "bamboohr", label: "BambooHR" },
+  { value: "dayforce", label: "Dayforce" },
+  { value: "eightfold", label: "Eightfold" },
+  { value: "greenhouse", label: "Greenhouse" },
+  { value: "icims", label: "iCIMS" },
+  { value: "jazzhr", label: "JazzHR" },
+  { value: "jobvite", label: "Jobvite" },
+  { value: "lever", label: "Lever" },
+  { value: "oracle", label: "Oracle" },
+  { value: "paylocity", label: "Paylocity" },
+  { value: "pinpoint", label: "Pinpoint" },
+  { value: "recruitee", label: "Recruitee" },
+  { value: "rippling", label: "Rippling" },
+  { value: "smartrecruiters", label: "SmartRecruiters" },
+  { value: "successfactors", label: "SuccessFactors" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "ukg", label: "UKG" },
+  { value: "workable", label: "Workable" },
+  { value: "workday", label: "Workday" },
+  { value: "simplify", label: "Simplify" },
+  { value: "jobright", label: "Jobright" },
+  { value: "company", label: "Company Site" },
+];
 
-export function jobSource(applyUrl: string): string | null {
-  if (!URL.canParse(applyUrl)) return null;
-  const host = new URL(applyUrl).hostname.toLowerCase();
-  const site = Object.keys(SITES).find((s) => host === s || host.endsWith(`.${s}`));
-  return site ? SITES[site] : "Company Site";
+const LABELS = new Map(SITE_OPTIONS.map((o) => [o.value, o.label]));
+
+export function siteLabel(job: {
+  apply_url: string;
+  site?: string | null;
+  source?: string | null;
+}): string | null {
+  const name = LABELS.get(job.site ?? "");
+  if (!name || !URL.canParse(job.apply_url)) return null;
+  const list = job.source && job.source !== job.site ? LABELS.get(job.source) : undefined;
+  return list ? `${name} · via ${list}` : name;
 }
