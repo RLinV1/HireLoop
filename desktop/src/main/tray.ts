@@ -9,6 +9,7 @@
 import path from "node:path";
 import { app, Menu, Notification, Tray, nativeImage } from "electron";
 import { alertFor, countsOf, summary, type Counts } from "../core/alerts.ts";
+import { oneAtATime } from "../core/one-at-a-time.ts";
 
 const EVERY_MS = 10 * 60 * 1000;
 
@@ -30,7 +31,12 @@ export class StatusIcon {
   private tray: Tray | null = null;
   private counts: Counts | null = null;
   private timer: NodeJS.Timeout | null = null;
-  private checking = false;
+  /**
+   * The last notification, kept so its click still opens Auto Apply (one
+   * nobody holds can be collected and lose its click) and so a newer one
+   * replaces it instead of piling up beside it.
+   */
+  private shown: Notification | null = null;
   /** Raised by stop(): a check that started before it keeps nothing it read. */
   private generation = 0;
   private readonly hooks: TrayHooks;
@@ -51,43 +57,48 @@ export class StatusIcon {
     void this.check();
   }
 
-  /** Signed out: no more checks, no counts, no badge. */
   /** Draws the menu again, as when the Swipe tab was turned on or off. */
   redraw() {
     this.draw();
   }
 
+  /** Signed out: no more checks, no counts, no badge, and the last notification goes. */
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.generation++;
     this.counts = null;
+    this.shown?.close();
+    this.shown = null;
     if (process.platform === "darwin") app.setBadgeCount(0);
     this.draw();
   }
 
-  /** Looks now, as when the window comes forward or after a swipe. */
-  async check() {
-    if (this.checking) return;
-    this.checking = true;
+  /**
+   * Looks now, as when the window comes forward or after a swipe. A call
+   * while a look runs makes one more look after it, so a swipe or a
+   * sign-in during a slow look is never left showing the old counts.
+   */
+  readonly check = oneAtATime(async () => {
     const generation = this.generation;
-    try {
-      const list = await this.hooks.applications();
-      if (!list || generation !== this.generation) return;
-      const now = countsOf(list);
-      const alert = alertFor(this.counts, now);
-      this.counts = now;
-      if (process.platform === "darwin") app.setBadgeCount(now.needsYou);
-      this.draw();
-      if (alert && this.hooks.notify() && Notification.isSupported()) {
-        const n = new Notification({ title: alert.title, body: alert.body, silent: false });
-        n.on("click", () => this.hooks.openAutoApply());
-        n.show();
-      }
-    } finally {
-      this.checking = false;
+    const list = await this.hooks.applications();
+    if (!list || generation !== this.generation) return;
+    const now = countsOf(list);
+    const alert = alertFor(this.counts, now);
+    this.counts = now;
+    if (process.platform === "darwin") app.setBadgeCount(now.needsYou);
+    this.draw();
+    if (alert && this.hooks.notify() && Notification.isSupported()) {
+      this.shown?.close();
+      const n = new Notification({ title: alert.title, body: alert.body, silent: false });
+      n.on("click", () => this.hooks.openAutoApply());
+      n.on("close", () => {
+        if (this.shown === n) this.shown = null;
+      });
+      this.shown = n;
+      n.show();
     }
-  }
+  });
 
   get current(): Counts | null {
     return this.counts;

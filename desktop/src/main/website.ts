@@ -142,6 +142,17 @@ export class Website {
       });
       void url;
     });
+    // The website's page crashed or was killed (out of memory, say): the
+    // tab says so and Try again loads it fresh, instead of a blank view.
+    wc.on("render-process-gone", (_e, details) => {
+      if (this.view !== view || details.reason === "clean-exit") return;
+      this.destroyView();
+      this.set({
+        phase: "failed",
+        address,
+        message: `Your HireLoop website stopped working (${details.reason}). Press Open to load it again.`,
+      });
+    });
     wc.on("did-finish-load", () => {
       if (this.view !== view) return;
       if (this.status.phase !== "shown") this.set({ phase: "shown", address });

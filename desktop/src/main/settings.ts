@@ -1,6 +1,6 @@
 // What the app remembers that isn't secret: the API address last signed in
-// to, a website address the user typed, the Date Posted choice and the
-// window's size, and the Appearance pick. A JSON file in the app's data folder; anything in it that
+// to, a website address the user typed, the Date Posted choice, the
+// window's size and whether it was maximized, and the Appearance pick. A JSON file in the app's data folder; anything in it that
 // doesn't check out is dropped, never trusted.
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -24,7 +24,10 @@ export interface Settings {
   datePosted: number | null;
   /** The Swipe deck's filters (core/deck-filters.ts), cleaned on every read. */
   filters: DeckFilters;
+  /** The window's size when not maximized, and where it was. */
   bounds: Bounds | null;
+  /** Whether the window was maximized when it closed. */
+  maximized: boolean;
   /** Notifications when jobs need the applicant; on unless turned off. */
   notify: boolean;
   /** View > Appearance: System, Light or Dark. */
@@ -37,6 +40,7 @@ const EMPTY: Settings = {
   datePosted: null,
   filters: cleanFilters(null),
   bounds: null,
+  maximized: false,
   notify: true,
   appearance: "system",
 };
@@ -89,6 +93,7 @@ function clean(raw: unknown): Settings {
     datePosted: validDatePosted(v.datePosted),
     filters: cleanFilters(v.filters),
     bounds: bounds && bounds.width >= 400 && bounds.height >= 300 ? bounds : null,
+    maximized: v.maximized === true,
     notify: v.notify !== false,
     appearance: parseAppearance(v.appearance),
   };

@@ -80,11 +80,16 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 
 - Unit tests (`test/`): the API client against a stand-in fetch (sign-in
   checks the address first, no redirects, refresh once, sign out offline),
-  the swipe deck, addresses, statistics, the card's wording.
+  the swipe deck, addresses, statistics, the card's wording, the settings
+  file, the tray's one-look-at-a-time runner.
 - End to end (`e2e/app.spec.ts`): the built app against
   `e2e/stand-in.mjs`, a local stand-in for the routes the app uses. Sign-in,
   swiping right and left, Undo, the keys, Date Posted, a card's company logo or letter, Statistics, the
-  HireLoop tab keeping to the website, a website that doesn't open, a server
+  HireLoop tab keeping to the website, a website that doesn't open, a held
+  key or double click swiping one card, the tray looking again after a
+  swipe right and Undo, both pages' crash recovery, a maximized window
+  coming back maximized (skipped where the display has no window manager,
+  as under xvfb), a server
   that redirects, Sign out, a refused session and a relaunch. Links leaving
   the app are recorded by replacing `shell.openExternal` in the test, never
   opened.
@@ -168,10 +173,27 @@ tracker-stage.ts`); a card names its posting's site with the web app's
   from its `app.asar`, whose integrity is checked, and encrypted cookies.
 - **The background check reads only the user's server**: the applications
   list, while signed in, at start, every ten minutes, when the window comes
-  forward and after a swipe right or its Undo. A notification goes out only
+  forward and after a swipe right or its Undo (`queue`/`dequeue` in
+  `main.ts`). One look runs at a time; a look asked for during another runs
+  once after it (`core/one-at-a-time.ts`), so a swipe or sign-in during a
+  slow look is never left out. A notification goes out only
   when the number of jobs that need the applicant goes up (never for the
   first look after sign-in), and only while Notify Me is on (`settings.json`
-  `notify`). Signing out stops the checks and clears the Dock badge.
+  `notify`). The last notification is kept (one nobody holds can lose its
+  click) and a newer one replaces it. Signing out stops the checks, clears
+  the Dock badge and removes the last notification.
+- **One card per press.** A held key's repeats never swipe, and a press or
+  click while a card is still flying off (160 ms) is ignored (`go` in
+  `renderer/app.ts`): a right swipe queues a job for auto apply, so no card
+  is swiped before the applicant sees it.
+- **Window state**: its normal bounds (`getNormalBounds`) and whether it was
+  maximized are saved on close; a maximized window opens maximized (on a
+  hidden start, when the tray first opens it). A window placed off every
+  screen opens at the default place.
+- **Crashes**: a crashed website page (`render-process-gone` in
+  `website.ts`) shows the tab's address form saying so, and Open loads it
+  again; the window's own page loads again by itself, still signed in, at
+  most once a minute so a crash at start can't loop.
 - **Open at Login** (the tray menu) is the system's own login item, read
   back from it each time, so there is no setting of ours to fall out of
   step. Only the installed app offers it (`app.isPackaged`): from a dev or

@@ -119,6 +119,44 @@ test("wrong password, then sign in and swipe", async () => {
   await app.close();
 });
 
+test("a held key or a double click swipes one card, never the ones behind it", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  // A held arrow: the first press swipes, its repeats don't.
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  await expect(page.locator("#card .company")).toHaveText("Brightwave");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
+  // A double click: the second click lands while the first card flies off.
+  await page.dblclick("#skip");
+  await expect.poll(() => server.state.stages.get(job(2))).toBe("skipped");
+  await page.waitForTimeout(500);
+  // Two swipes reached the server, and the third card is still on top.
+  expect([...server.state.stages.keys()].sort()).toEqual([job(1), job(2)]);
+  await expect(page.locator("#card .company")).toHaveText("Cobaltix");
+  await app.close();
+});
+
+test("the tray looks at the queue again after a swipe right and its Undo", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  const looks = () => server.state.log.filter((l) => l === `GET /applicants/${APPLICANT}/applications`).length;
+  await expect.poll(looks).toBeGreaterThan(0);
+  const before = looks();
+  await page.click("#queue");
+  await expect.poll(() => server.state.stages.get(job(1))).toBe("queued");
+  await expect.poll(looks).toBeGreaterThan(before);
+  const afterQueue = looks();
+  await page.click("#undo");
+  await expect.poll(() => server.state.stages.has(job(1))).toBe(false);
+  await expect.poll(looks).toBeGreaterThan(afterQueue);
+  await app.close();
+});
+
 test("Swipe is an experimental tab, shown only once the website's setting turns it on", async () => {
   server.state.autoApply.swipe_deck = false;
   const { app, page } = await launch();
@@ -365,6 +403,70 @@ test("View > Appearance turns the app and the website dark and is remembered", a
     return look.submenu!.items.find((i) => i.checked)!.label;
   });
   expect(checked).toBe("Dark");
+  await app.close();
+});
+
+test("a website page that crashes says so, and Open loads it again", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await page.click("#tab-website");
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }) => webContents.getAllWebContents().some((w) => w.getURL().startsWith("http"))),
+    )
+    .toBe(true);
+  await app.evaluate(({ webContents }) => {
+    webContents
+      .getAllWebContents()
+      .find((w) => w.getURL().startsWith("http"))!
+      .forcefullyCrashRenderer();
+  });
+  await expect(page.locator("#web-message")).toContainText("stopped working");
+  await page.click("form.web-failed button[type=submit]");
+  await expect(page.locator("#web-message")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }) =>
+        webContents.getAllWebContents().some((w) => w.getURL().startsWith("http") && !w.isCrashed()),
+      ),
+    )
+    .toBe(true);
+  await app.close();
+});
+
+test("the window's page loads again, still signed in, after it crashes", async () => {
+  const { app, page } = await launch();
+  await signIn(page);
+  await expect(page.locator("#card .company")).toHaveText("Acmeworks");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer());
+  // The reloaded page signs in by itself (the main process kept the session) and deals the deck again.
+  const front = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]!
+        .webContents.executeJavaScript(
+          "document.querySelector('#card .company')?.textContent + ':' + document.querySelector('.who')?.textContent",
+        )
+        .catch(() => null),
+    );
+  await expect.poll(front, { timeout: 15_000 }).toBe(`Acmeworks:${EMAIL}`);
+  await app.close();
+});
+
+test("a window closed maximized opens maximized", async () => {
+  let { app } = await launch();
+  const maximized = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMaximized());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.maximize());
+  const managed = await expect
+    .poll(maximized, { timeout: 3_000 })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false,
+    );
+  await app.close();
+  test.skip(!managed, "This display has no window manager to maximize windows");
+  ({ app } = await launch());
+  await expect.poll(maximized).toBe(true);
   await app.close();
 });
 

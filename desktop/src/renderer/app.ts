@@ -726,12 +726,27 @@ function companyTile(card: JobCard): HTMLElement {
   return tile;
 }
 
+/**
+ * True while a card is flying off: a second press then waits for the next
+ * card, so a double click or a quick second key never swipes a card the
+ * applicant hasn't seen (a right swipe queues it for auto apply).
+ */
+let flying = false;
+
 function go(direction: Swipe) {
+  if (flying) return;
+  flying = true;
   const front = document.getElementById("card");
   if (front) {
     front.style.transform = `translateX(${direction === "right" ? 600 : -600}px) rotate(${direction === "right" ? 18 : -18}deg)`;
   }
-  setTimeout(() => void deck?.swipe(direction), front ? 160 : 0);
+  setTimeout(
+    () => {
+      flying = false;
+      void deck?.swipe(direction);
+    },
+    front ? 160 : 0,
+  );
 }
 
 function makeDraggable(card: HTMLElement) {
@@ -771,9 +786,11 @@ function makeDraggable(card: HTMLElement) {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (tab !== "swipe" || !deck || e.metaKey || e.ctrlKey || e.altKey) return;
+  // A held key repeats: only the first press swipes, so holding an arrow never empties the deck.
+  if (tab !== "swipe" || !deck || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as HTMLElement;
-  if (t.closest("input, textarea, [contenteditable]")) return;
+  // Keys typed into a field, or that move a list box, are the field's.
+  if (t.closest("input, textarea, select, [contenteditable]")) return;
   if (e.key === "ArrowRight" && deck.state.cards[0]) {
     e.preventDefault();
     go("right");

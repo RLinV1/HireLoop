@@ -200,6 +200,7 @@ function openApp(tab?: Tab) {
   if (!win) createWindow();
   const w = win!;
   if (w.isMinimized()) w.restore();
+  maximizeIfPending();
   w.show();
   w.focus();
   if (!tab) return;
@@ -267,8 +268,13 @@ function createWindow() {
   website.setAddress(webAddress());
   // Started at login on Windows: the window waits until the tray icon opens it.
   const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce;
+  // Maximized when it was closed: maximized again (before showing, since that shows it on Windows).
+  pendingMaximize = !!bounds && settings.get().maximized;
   win.once("ready-to-show", () => {
-    if (!startHidden) win?.show();
+    if (!startHidden) {
+      maximizeIfPending();
+      win?.show();
+    }
     shownOnce = true;
   });
   win.on("focus", () => {
@@ -276,8 +282,13 @@ function createWindow() {
     if (api?.signedIn) void refreshSwipe();
   });
   win.on("close", () => {
-    if (win && !win.isMinimized() && !win.isFullScreen()) settings.update({ bounds: win.getBounds() });
+    // The size it has when not maximized, and whether it was: a maximized
+    // window comes back maximized, and its Restore goes back to that size.
+    if (win && !win.isMinimized() && !win.isFullScreen()) {
+      settings.update({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
+    }
   });
+  win.webContents.on("render-process-gone", (_e, details) => recoverWindow(details.reason));
   win.on("closed", () => {
     // On a Mac the app keeps running with no window: a later forced sign-out
     // must still be able to clear the website's session.
@@ -305,6 +316,34 @@ function createWindow() {
       app.exit(0);
     });
   }
+}
+
+let pendingMaximize = false;
+function maximizeIfPending() {
+  if (pendingMaximize) win?.maximize();
+  pendingMaximize = false;
+}
+
+/** When the window's page last crashed and was loaded again. */
+let lastRecovery = 0;
+
+/**
+ * The window's page crashed or was killed: it loads again, signed in as
+ * before (the session is the main process's). A page that crashes again
+ * within a minute is left as it is, so a crash at start can't loop.
+ */
+function recoverWindow(reason: string) {
+  if (!win || reason === "clean-exit") return;
+  const now = Date.now();
+  if (now - lastRecovery < 60_000) {
+    console.error(`HireLoop's window stopped again (${reason}); not reloading`);
+    return;
+  }
+  lastRecovery = now;
+  console.error(`HireLoop's window stopped (${reason}); loading it again`);
+  // The website view sits over the page until the reloaded page asks for it.
+  website.hide();
+  void win.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
 /** Serves the window's own files from the app's renderer folder, and nothing outside it. */
@@ -495,20 +534,24 @@ function registerIpc() {
       api!.matches(await applicantId(), 20, validDatePosted(a.postedWithin), cleanFilters(a.filters)),
     ),
   );
-  const jobCall = (fn: (id: string, job: string) => Promise<unknown>) => (a: { jobId: unknown }) =>
-    attempt(async () => {
-      const job = text(a.jobId, 200);
-      if (!job) throw new ApiError(0, "That job isn't valid.");
-      const value = await fn(await applicantId(), job);
-      return value ?? null;
-    });
+  // A swipe right and its Undo change the queue the tray counts, so it looks again.
+  const jobCall =
+    (fn: (id: string, job: string) => Promise<unknown>, queueChanged = false) =>
+    (a: { jobId: unknown }) =>
+      attempt(async () => {
+        const job = text(a.jobId, 200);
+        if (!job) throw new ApiError(0, "That job isn't valid.");
+        const value = await fn(await applicantId(), job);
+        if (queueChanged && !smoke) void statusIcon.check();
+        return value ?? null;
+      });
   handle(
     Channels.queue,
-    jobCall((id, job) => api!.queue(id, job)),
+    jobCall((id, job) => api!.queue(id, job), true),
   );
   handle(
     Channels.dequeue,
-    jobCall((id, job) => api!.dequeue(id, job)),
+    jobCall((id, job) => api!.dequeue(id, job), true),
   );
   handle(
     Channels.pass,
