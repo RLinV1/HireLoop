@@ -85,22 +85,8 @@ export const ROW_NAME = "min-w-1/2 flex-1";
 export const RESUME_TH = `px-4 ${TEXT.columnHeader}`;
 export const RESUME_TD = `px-4 ${TEXT.tableCell}`;
 
-/** The Name column: two fifths of the table from `@4xl`, where Target Job
- *  shows, and the room the other columns leave below that. Name took all
- *  the room the fixed columns left (710px of a 1270px table, 2026-11-11),
- *  so a short name stood far from its job and the job's title was cut at
- *  256px; the user found the two too far apart. */
-export const RESUME_NAME_COL = "@4xl:w-2/5";
-
-/** The Target Job column, from `@4xl` of the table (896px: a laptop's
- *  window; narrower, the name kept under 200px): the room Name and the
- *  fixed columns leave. Below that it keeps its
- *  place with no width and no padding, rather than leaving the table: a
- *  rename's row spans every column, which a missing column would break.
- *  The job then reads under the name ("<role> at <company>"). */
-export const RESUME_TARGET_COL = "w-0 overflow-hidden p-0 @4xl:w-auto @4xl:px-4";
-
-/** The Type column, from `@2xl` of the table, folded as Target Job is. */
+/** The Type column, from `@2xl` of the table: below that it keeps its place with
+ *  no width and no padding, since a rename's row spans every column. */
 export const RESUME_TYPE_COL = "w-0 overflow-hidden p-0 @2xl:w-32 @2xl:px-4";
 
 /** The Date Modified column: the day ("Nov 10"), nothing over it. */
@@ -171,13 +157,11 @@ function CardActionIcons({
  * after the Tracker's (`applications/list.tsx`, the user's call of
  * 2026-11-10), in one white card with grey headings and rules between the
  * rows (`resumes/resume-list.tsx`): **Name** (the name, with a Primary
- * badge on the primary), **Target Job** (a tailored resume's posting, as
- * the Tracker's Role cell draws a job: the company's logo, then the role
- * over the company; a faint dash for a resume made for no job), **Type**
+ * badge on the primary; a tailored resume's posting under it, as the user
+ * had the Target Job column removed on 2026-12-24), **Type**
  * (its grey glyph and word, `TypeLabel`), **Date Modified**, then the
  * actions (`CardActionIcons`). After Jobright's resume table, the name stands
- * alone, with no tile beside it: the Type column says what each resume is,
- * and the job has a column of its own, where the logos line up. The
+ * alone, with no tile beside it: the Type column says what each resume is. The
  * headings name each column once: as cards, every resume said "Modified"
  * or "Created" over its own date, which the user found repetitive.
  *
@@ -197,7 +181,7 @@ function CardActionIcons({
  * (`rename`, `RenamingRow`, the shared `RenameField`).
  *
  * **In the grid** (`layout="grid"`, KAN-766) the card is the resume's first
- * page over its name, a tailored resume's job as Target Job draws it, then
+ * page over its name, a tailored resume's job, then
  * its type as the Type column draws it and its Date Modified
  * (`ResumeGridCard`).
  */
@@ -222,10 +206,10 @@ export function ResumeCard({
   /** The row's select box and its actions for the bar (the list only). */
   pick?: RowPick;
   /** A tailored resume's posting title, a link to it while it is open:
-   *  the Target Job column's first line, and a grid card's job line. */
+   *  a grid card's job line. */
   role?: ReactNode;
-  /** The posting in one line ("<role> at <company>"), under the name where
-   *  the table is too narrow for the Target Job column. */
+  /** The posting in one line ("<role> at <company>"), under the name in
+   *  the table. */
   about?: ReactNode;
   /** A table row's messages under the name; a grid card's row prints its
    *  own under the card. */
@@ -240,7 +224,7 @@ export function ResumeCard({
   thumbnail?: ReactNode;
   /** The type: Uploaded, Generated or Tailored. */
   type?: ResumeType;
-  /** A tailored resume's company: its logo and name in Target Job, and
+  /** A tailored resume's company: its logo and name
    *  under the role on a grid card. */
   company?: GridCompany;
 }) {
@@ -282,25 +266,9 @@ export function ResumeCard({
           {actions.primary && <PrimaryBadge />}
         </div>
         <div className={cn(pick && "pl-6")}>
-          {about && <p className="text-note text-ink-meta truncate @4xl:hidden">{about}</p>}
+          {about && <p className="text-note text-ink-meta truncate">{about}</p>}
           {notes && <div className="whitespace-normal">{notes}</div>}
         </div>
-      </TableCell>
-      <TableCell className={cn(RESUME_TD, RESUME_TARGET_COL)}>
-        {/* A resume made for no job says how one gets a target job: a dash
-            read as a value that could not be changed. */}
-        {!role && (
-          <span className="hidden @4xl:inline">
-            <Link
-              href="/jobs"
-              title="Tailor this resume to a job on the Jobs page"
-              className="text-ink-meta hover:text-brand focus-visible:ring-brand-ring rounded-xs focus-visible:ring-2 focus-visible:outline-none"
-            >
-              Tailor to a Job
-            </Link>
-          </span>
-        )}
-        {role && <TargetJob role={role} company={company} className="hidden @4xl:flex" />}
       </TableCell>
       <TableCell className={cn(RESUME_TD, RESUME_TYPE_COL)}>
         {type && (
@@ -349,9 +317,9 @@ function RowPickBox({
   );
 }
 
-/** A tailored resume's job in the Target Job column: the company's 32px
+/** A tailored resume's job: the company's 32px
  *  logo, then the posting's title over the company, as the Tracker's Job
- *  cell draws a job. Documents' table and Generate Resume's list of
+ *  cell draws a job. Generate Resume's list of
  *  resumes to start from (app/(seeker)/resumes/new-resume-dialog.tsx). */
 export function TargetJob({
   role,
@@ -686,7 +654,7 @@ function RenamingRow({ name, rename }: { name: string; rename: Rename }) {
   return (
     <TableRow className="bg-hover hover:bg-hover">
       {/* 7px: the 42px field, the row's 56px. */}
-      <TableCell colSpan={5} className="px-4 py-[7px]">
+      <TableCell colSpan={4} className="px-4 py-[7px]">
         <RenameField name={name} rename={rename} />
       </TableCell>
     </TableRow>
@@ -769,7 +737,6 @@ export function PendingResumeCard({
         <div className="text-label text-ink truncate font-semibold">{name}</div>
         <div className="text-note text-ink-meta">{note}</div>
       </TableCell>
-      <TableCell className={cn(RESUME_TD, RESUME_TARGET_COL)} />
       <TableCell className={cn(RESUME_TD, RESUME_TYPE_COL)} />
       <TableCell className={RESUME_TD} />
       <TableCell />

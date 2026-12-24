@@ -136,6 +136,9 @@ export type Application = {
   closesAt?: string | null;
   /** Interviews, deadlines, offers and follow-ups, past and still to come. */
   events: ApplicationEvent[];
+  /** The consent boxes HireLoop's extension ticked on its form, in its own
+   *  words (Settings > Auto Apply, Tick Terms Boxes). Empty for most. */
+  tickedConsents?: string[];
   /** A filled button, for the one card whose action cannot wait. */
   cta?: string;
   /** The student has a resume tailored to its job posting (KAN-217): the

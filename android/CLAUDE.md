@@ -1,9 +1,10 @@
 # android/
 
-The Android app. Its HireLoop tab shows the whole website in an in-app
-view; its own screens swipe on matches (right: queue for auto apply; left:
-skip) and show statistics on the applications. It never fills or submits an
-application. Its own code talks to one host, the HireLoop API its user
+The Android app. Four bottom tabs: Swipe, the main screen (right: queue
+for auto apply; left: skip), Auto Apply (the Submit for me and Tick terms
+boxes settings, and the statistics), Documents and Profile (the website's
+own pages in an in-app view, with Sign out over Profile). It never fills or
+submits an application itself; the extension does. Its own code talks to one host, the HireLoop API its user
 typed; the in-app view shows one site, the HireLoop website. How to use it:
 `README.md`.
 
@@ -13,7 +14,8 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
   (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
   for the website), the swipe deck's state (`SwipeDeck`), the Date Posted
   choices (`DatePosted`), the statistics (`Stats`) and the card's wording
-  (`JobFormat`). Everything with logic lives here, so it is unit tested on
+  (`JobFormat`), and the Auto Apply tab's switches (`AutoApplyPanel`).
+  Everything with logic lives here, so it is unit tested on
   any machine.
 - `app/`: the Android app (Jetpack Compose). Screens, the view model and the
   encrypted session store. Keep logic out of it: it is only built in CI.
@@ -38,8 +40,9 @@ real HireLoop stack: sign-in (wrong password, a session that survives a
 relaunch, Sign out), a saved session when the server can't be reached at
 launch (Try again, Sign out) and one the server ends mid-session, swiping
 right and left and Undo, the buttons, Date Posted, the Filters (kept across
-a relaunch), the Statistics tab, the HireLoop tab signing in to the
-website, a rotation keeping its page, and Back on another tab. `.github/workflows/android-emulator.yml` runs them:
+a relaunch), Swipe as the main screen with its four tabs, the Auto Apply
+tab's statistics, the Documents tab signing in to the website, a rotation
+keeping its page, and Back on another tab. `.github/workflows/android-emulator.yml` runs them:
 
 1. starts the Compose stack with no `jobs` service, so the only postings are
    the seeded ones, and `AUTH_AUTOCONFIRM=true`;
@@ -70,6 +73,12 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   matching `DELETE`s (`backend/app/routers/auto_apply.py`). Statistics are
   worked out from `GET /applicants/{id}/applications` (every stage); there is
   no stats route. A new count belongs in `core/Stats.kt` with a test.
+- **The web app's wording and grouping win.** Statistics counts a saved job
+  as In progress, as the Tracker does
+  (`frontend/.../applications/tracker-stage.ts`); a card names its posting's
+  site with the web app's list (`frontend/src/lib/job-source.ts`,
+  `JobFormat.site`). Keep both in step when the website's change, and in
+  the desktop and iOS apps too.
 - **Sign-in is the extension's**: `POST /autofill/session`,
   `/session/refresh`, `/session/logout`, after `GET /autofill/config` says
   the address is HireLoop. The applicant id is `GET /auth/me`'s `id`.
@@ -111,18 +120,56 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   was already queued or applied. Server writes go one at a time, in the
   order of the swipes (`SwipeDeck`'s `writes` mutex): a fast second swipe
   waits for the first, and Undo waits for them all, so it takes back the
-  last one. A newer statistics read cancels the one in flight.
+  last one. What Undo takes back (`lastChange`) is kept under that mutex,
+  so a swipe that changes nothing (it failed, or the job was already
+  queued) leaves Undo on the change before. A new deck (`restart`, a new
+  Date Posted or filter) waits for the writes too, so a job just swiped is
+  never dealt again. A newer statistics read cancels the one in flight.
+  A refill that read the server while a swipe was on its way never marks
+  the deck done (a page of jobs just swiped looks like "no more"); the
+  swipe's landing refills again, and the empty deck shows the spinner
+  while `DeckState.writing` is above 0. A refill asked for while another
+  filled the deck reads nothing. A failed load keeps its reason
+  (`DeckState.loadError`) on the empty deck after the snackbar goes, until
+  a load works.
+- **Back in front** (the activity's start after a stop, `HireLoopApp`'s
+  `LifecycleEventEffect`): an empty deck with nothing coming
+  (`DeckState.needsReload`) loads again, and the Auto Apply tab, when it
+  is showing, reads its numbers and switches again
+  (`AppViewModel.cameBack`), as iOS does. Cards on the deck stay.
+- **A card leaves once.** `SwipeableCard`'s `leaving` lets the first of a
+  drag, a button press or a TalkBack action fly it out and ignores the
+  rest, drags included. A button press names the card it was made on. A
+  card put back on top bumps `DeckState.returns`, which keys the top card,
+  so it is drawn afresh in the middle, never where it flew out to.
+- **TalkBack**: the top card has two custom actions (Add to the auto-apply
+  queue, Skip this job), the same words as the buttons; the card under it
+  and the company's letter are hidden; a "Why it matches" line reads
+  "Meets: ..." or "Doesn't meet: ...".
+- **Auto Apply's switches** (`core/AutoApplyPanel.kt`): one save at a
+  time (a second tap while one is on its way does nothing), each a read of
+  the server's settings and a save of the whole object with the one
+  change; a read that overlapped a save is dropped, so it can't flip a
+  switch back; sign-out drops whatever is on its way.
 - **A rotation keeps the activity.** `MainActivity` handles size and
   orientation changes itself (`android:configChanges` in the manifest), so
-  the HireLoop tab's WebView and a form half filled in it survive; Compose
+  the website tabs' WebViews and a form half filled in one survive; Compose
   redraws for the new size. Don't drop a value from that list: Android
   would recreate the activity, and the page would reload from `/home`.
-- **Back:** on Swipe or Statistics it goes to the HireLoop tab; there it
-  steps back through the website's pages; then it closes the app.
+- **Back:** on Documents or Profile it steps back through the website's
+  pages; on any tab but Swipe it then goes to Swipe, the main screen; there
+  it closes the app.
+- **Four tabs, kept simple** (Raymond, 2026-12-23: "the bottom tabs should
+  be how we go to different views", "simplicity is the best"): Swipe,
+  Auto Apply, Documents, Profile, the same as on iOS. A new screen joins
+  one of them before it gets a fifth tab. Auto Apply's two switches save
+  through `AppViewModel.setAutoApply`, which reads the server's settings
+  first because its PUT takes the whole object.
 - **Times are the phone's.** A posting's time with an offset counts on the
   phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
-- **Every web app screen is the website's, not a copy.** The HireLoop tab
-  (`app/.../ui/WebScreen.kt`) loads the website in a WebView, so a page
+- **Every web app screen is the website's, not a copy.** The Documents and
+  Profile tabs (`app/.../ui/WebScreen.kt`, each with a WebView of its own,
+  opened on `/resumes` and `/profile`) load the website, so a page
   added to `frontend/` reaches the phone with no change here. Native screens
   are only for what a phone does better (swiping). The view:
   - stays on the website's origin (`WebAddress.sameSite`); any other link
@@ -175,7 +222,7 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `ui/Theme.kt`'s `LightBrand` and `DarkBrand`, read through `Brand`. The
   app follows the phone's dark mode, as the website's System choice follows
   the computer; `res/values-night/themes.xml` gives the window a dark theme,
-  which the HireLoop tab's web view passes to the website as
+  which the website tabs' web views pass to the website as
   `prefers-color-scheme: dark`. Draw cards and tiles with `Brand.Panel`,
   never a fixed white.
 
@@ -188,7 +235,7 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - The deck's Salary has the Jobs page's presets only, a minimum; the Jobs
   page's typed minimum and maximum aren't offered (a saved typed minimum
   still shows, to turn off).
-- The HireLoop tab can't sign in with Google (Google refuses web views).
+- The website tabs can't sign in with Google (Google refuses web views).
   Handing the app's session to the website would need the API to accept the
   app's sessions at `/apply-app/web-view-code`, a change to D28's rule.
 - Files the website saves are written by MediaStore on Android 10 and up,

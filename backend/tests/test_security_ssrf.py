@@ -11,14 +11,18 @@ services/page_fetch.py, the other read of a URL from outside, has its own
 tests (tests/test_page_fetch.py).
 """
 
+import io
 import socket
 
 import httpx
 import pytest
+from PIL import Image
 
 from app.services import company_logos
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+_OUT = io.BytesIO()
+Image.new("RGB", (180, 180), "navy").save(_OUT, "PNG")
+PNG = _OUT.getvalue()
 PUBLIC = "93.184.216.34"
 
 # What each name resolves to in these tests.

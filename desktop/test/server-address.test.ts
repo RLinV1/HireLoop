@@ -20,6 +20,12 @@ test("plain http only for this computer and private networks", () => {
   assert.throws(() => parseServerAddress("http://192.168.1.20.nip.io"), InvalidAddress);
 });
 
+test("an address with no scheme is http at home and https elsewhere", () => {
+  assert.equal(parseServerAddress("localhost:3000"), "http://localhost:3000");
+  assert.equal(parseServerAddress("192.168.1.20:3000"), "http://192.168.1.20:3000");
+  assert.equal(parseServerAddress("hireloop.example.com:3000"), "https://hireloop.example.com:3000");
+});
+
 test("no user name, query or fragment, even empty ones", () => {
   for (const bad of [
     "https://me@example.com",

@@ -3,9 +3,11 @@ app/routers/company_logos.py): only for a domain a posting names, read from
 the company's own site once, cached, and never from a private address."""
 
 import datetime
+import io
 
 import httpx
 import pytest
+from PIL import Image
 from sqlalchemy import text
 
 from app.main import app
@@ -13,7 +15,9 @@ from app.services import company_logos
 
 pytestmark = pytest.mark.anyio
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
+_OUT = io.BytesIO()
+Image.new("RGB", (180, 180), "navy").save(_OUT, "PNG")
+PNG = _OUT.getvalue()
 
 
 def test_sniff_knows_images_by_their_bytes_not_their_name():
@@ -178,6 +182,47 @@ async def test_a_miss_stored_before_the_www_fix_is_read_again(database, monkeypa
             {"at": company_logos.WWW_ICON_FROM - datetime.timedelta(hours=1)},
         )
         await session.commit()
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
+
+    answer = await _get("/company-logos/acme.com")
+    assert answer.status_code == 200 and answer.content == PNG
+
+
+async def test_a_small_icon_kept_before_sizes_were_measured_is_read_again(database, monkeypatch):
+    await _seed(database, "acme.com")
+    out = io.BytesIO()
+    Image.new("RGB", (32, 32), "navy").save(out, "PNG")
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_logos (domain, content, content_type, fetched_at)"
+                " VALUES ('acme.com', :icon, 'image/png', :at)"
+            ),
+            {"icon": out.getvalue(), "at": company_logos.SIZED_FROM - datetime.timedelta(hours=1)},
+        )
+        await session.commit()
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
+
+    answer = await _get("/company-logos/acme.com")
+    assert answer.status_code == 200 and answer.content == PNG
+
+
+async def test_an_icon_too_small_to_show_is_read_again_after_a_week(database, monkeypatch):
+    await _seed(database, "acme.com")
+    out = io.BytesIO()
+    Image.new("RGB", (32, 32), "navy").save(out, "PNG")
+    async with database() as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_logos (domain, content, content_type, fetched_at)"
+                " VALUES ('acme.com', :icon, 'image/png', :at)"
+            ),
+            {"icon": out.getvalue(), "at": datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=8)},
+        )
+        await session.commit()
+    monkeypatch.setattr(
+        company_logos, "SIZED_FROM", datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+    )
     monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: (PNG, "image/png"))
 
     answer = await _get("/company-logos/acme.com")

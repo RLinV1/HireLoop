@@ -84,10 +84,10 @@ def test_picking_a_list_keeps_the_jobs_found_through_it():
     assert "coalesce(job_postings.source, 'boards') IN ('simplify')" in sql(JobFilters(sites=["simplify"]))
 
 
-def test_a_source_and_a_hiring_system_narrow_each_other():
-    clause = sql(JobFilters(sites=["ashby", "boards"]))
+def test_a_list_and_a_hiring_system_add_up():
+    clause = sql(JobFilters(sites=["ashby", "simplify"]))
     assert "job_sources" in clause
-    assert "AND coalesce(job_postings.source, 'boards') IN ('boards')" in clause
+    assert "OR coalesce(job_postings.source, 'boards') IN ('simplify')" in clause
 
 
 def test_a_saved_hiring_system_no_longer_hides_anything():
@@ -257,6 +257,6 @@ async def test_postgres_names_and_filters_each_jobs_site(database):
             ["successfactors", "paylocity", "company", "icims"],
             strict=True,
         ))
-        assert set(await sites(sites=["boards", "icims"])) == {jobs[3][0]}
+        assert set(await sites(sites=["simplify", "icims"])) == {jobs[1][0], jobs[3][0]}
         assert set(await sites(sites=["simplify"])) == {jobs[1][0]}
         assert set(await sites(hidden_sites=["boards"])) == {jobs[1][0]}

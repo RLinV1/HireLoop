@@ -139,6 +139,7 @@ from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
 from app.services import (
     ai_keys,
+    auto_apply_settings,
     letter_writer,
     local_models,
     picked_resume,
@@ -335,6 +336,7 @@ async def get_me(
         web_url=get_settings().web_url,
         from_resume=taken,
         bank_from_resume=from_resume,
+        auto_apply=await auto_apply_settings.read(session, applicant_id),
     )
 
 

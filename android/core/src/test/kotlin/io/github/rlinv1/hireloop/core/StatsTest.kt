@@ -33,8 +33,8 @@ class StatsTest {
         assertEquals(2, stats.queued)
         assertEquals(1, stats.needsYou)
         assertEquals(1, stats.skipped)
-        assertEquals(1, stats.saved)
-        assertEquals(1, stats.inProgress)
+        // A saved job counts as In progress, as in the web app's Tracker.
+        assertEquals(2, stats.inProgress)
         assertEquals(4, stats.applied)
         assertEquals(1, stats.interviewing)
         assertEquals(1, stats.rejected)

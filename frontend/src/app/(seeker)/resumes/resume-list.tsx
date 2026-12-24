@@ -5,8 +5,6 @@ import type { ReactNode } from "react";
 import {
   RESUME_ACTIONS_COL,
   RESUME_DATE_COL,
-  RESUME_NAME_COL,
-  RESUME_TARGET_COL,
   RESUME_TH,
   RESUME_TYPE_COL,
 } from "@/components/resume-row";
@@ -27,7 +25,7 @@ import { RESUME_GRID } from "./view";
  * ./built-resumes.tsx puts the shared heading rows among them.
  *
  * **The list is a table after the Tracker's** (`applications/list.tsx`,
- * 2026-11-10): one white card, 12px grey headings (Name, Target Job, Type,
+ * 2026-11-10): one white card, 12px grey headings (Name, Type,
  * Date Modified, and the actions' column with no heading), rules between
  * the rows and no box around each, the name alone in its cell and the job
  * a tailored resume was made for in a column of its own, after Jobright's
@@ -84,7 +82,7 @@ export function ResumeList({
       >
         <TableHeader className={STICKY_HEAD}>
           <TableRow className="hover:bg-transparent">
-            <TableHead className={cn(RESUME_TH, STICKY_TH, RESUME_NAME_COL)}>
+            <TableHead className={cn(RESUME_TH, STICKY_TH)}>
               {selectAll ? (
                 <span className="flex items-center gap-2">
                   <PickBox>
@@ -101,9 +99,6 @@ export function ResumeList({
               ) : (
                 "Name"
               )}
-            </TableHead>
-            <TableHead className={cn(RESUME_TH, STICKY_TH, RESUME_TARGET_COL)}>
-              <span className="hidden @4xl:inline">Target Job</span>
             </TableHead>
             <TableHead className={cn(RESUME_TH, STICKY_TH, RESUME_TYPE_COL)}>
               <span className="hidden @2xl:inline">Type</span>
