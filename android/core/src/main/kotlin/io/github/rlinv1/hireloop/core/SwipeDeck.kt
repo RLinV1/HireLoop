@@ -45,12 +45,18 @@ data class DeckState(
     val undo: Pair<JobCard, Swipe>? = null,
     /** Right swipes the server queued this session. */
     val queuedCount: Int = 0,
+    /**
+     * Counts the cards put back on top (a failed swipe, an Undo). The screen
+     * keys the top card on it, so a card that comes back is drawn afresh in
+     * the middle, never where it flew out to.
+     */
+    val returns: Int = 0,
 )
 
 /**
  * The swipe screen's state: a deck of the applicant's best matches. A right
  * swipe queues the job for auto apply (the extension fills it later, and
- * the applicant submits); a left swipe skips it. The card leaves the deck at
+ * submits the forms it fills completely, with Submit for me on); a left swipe skips it. The card leaves the deck at
  * once; when the server refuses or can't be reached, it comes back on top
  * with the reason. The last swipe can be undone.
  */
@@ -68,6 +74,13 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
      * serves waiters first come, first served.)
      */
     private val writes = Mutex()
+    /**
+     * The last change the server took that Undo can take back, kept under
+     * [writes] so it follows the writes' order. A swipe that changes
+     * nothing (it failed, or the job was already queued or skipped) leaves
+     * it as it was, so Undo still offers the change before.
+     */
+    private var lastChange: Pair<JobCard, Swipe>? = null
 
     suspend fun load() = refill(force = true)
 
@@ -76,9 +89,14 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
      * and not swiped go, and may come back if they still match.
      */
     suspend fun restart() {
-        lock.withLock {
-            seen.clear()
-            _state.update { it.copy(cards = emptyList(), exhausted = false) }
+        // The swipes still on their way to the server land first: a job swiped a moment ago is
+        // still a match there until its write does, and a card that a failed write puts back
+        // would sit beside the same card dealt again.
+        writes.withLock {
+            lock.withLock {
+                seen.clear()
+                _state.update { it.copy(cards = emptyList(), exhausted = false) }
+            }
         }
         refill(force = true)
     }
@@ -99,9 +117,10 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
             }.stage
             val changed = (direction == Swipe.RIGHT && stage == Stages.QUEUED) ||
                 (direction == Swipe.LEFT && stage == Stages.SKIPPED)
+            if (changed) lastChange = card to direction
             _state.update {
                 it.copy(
-                    undo = if (changed) card to direction else null,
+                    undo = lastChange,
                     queuedCount = it.queuedCount + if (direction == Swipe.RIGHT && changed) 1 else 0,
                     message = if (changed) null else alreadyMessage(card, stage),
                 )
@@ -109,7 +128,7 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
         } catch (e: ApiException) {
             if (e.status == 404) {
                 // The job closed, or auto apply can't fill it: nothing to retry.
-                _state.update { it.copy(message = e.message) }
+                _state.update { it.copy(message = e.message, undo = lastChange) }
             } else {
                 putBack(card, e.message)
             }
@@ -120,21 +139,24 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
 
     /** Takes back the last swipe: the job leaves the queue (or stops being skipped) and returns on top. */
     suspend fun undo() = writes.withLock {
-        val (card, direction) = _state.value.undo ?: return@withLock
+        val (card, direction) = lastChange ?: return@withLock
         try {
             when (direction) {
                 Swipe.RIGHT -> source.dequeue(card.id)
                 Swipe.LEFT -> source.unpass(card.id)
             }
+            lastChange = null
             _state.update {
                 it.copy(
                     cards = listOf(card) + it.cards,
+                    returns = it.returns + 1,
                     undo = null,
                     queuedCount = it.queuedCount - if (direction == Swipe.RIGHT) 1 else 0,
                 )
             }
         } catch (e: ApiException) {
             // A 409: the extension already started this job, so it stays.
+            lastChange = null
             _state.update { it.copy(undo = null, message = e.message) }
         } catch (e: IOException) {
             // The server wasn't reached, so nothing changed: Undo stays, to try again.
@@ -149,7 +171,7 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
     }
 
     private fun putBack(card: JobCard, why: String?) =
-        _state.update { it.copy(cards = listOf(card) + it.cards, message = why) }
+        _state.update { it.copy(cards = listOf(card) + it.cards, returns = it.returns + 1, message = why, undo = lastChange) }
 
     private fun alreadyMessage(card: JobCard, stage: String) = when (stage) {
         Stages.QUEUED, Stages.NEEDS_YOU -> "${card.title} at ${card.company} is already in your queue."

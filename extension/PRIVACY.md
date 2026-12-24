@@ -33,7 +33,13 @@ never see yours.
   the package.
 - It does not sell or transfer your data, and does not use it for anything
   other than filling forms you choose to fill.
-- It never presses Submit for you.
+- It presses Submit for you only on a queued Auto Apply job, with **Submit
+  for me** on (Settings > Auto Apply on your HireLoop, on by default), when
+  the form was filled with nothing left for you and has no CAPTCHA or
+  account form. Turn it off there to press every Submit yourself.
+- With **Tick terms boxes** on (the same place), it ticks a form's terms,
+  privacy-policy and data-processing boxes, and your server keeps the list
+  of boxes it ticked on that application.
 - It never collects passwords, one-time or verification codes, government or
   tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
   fields, the contents of files you attach (only the file name), or the

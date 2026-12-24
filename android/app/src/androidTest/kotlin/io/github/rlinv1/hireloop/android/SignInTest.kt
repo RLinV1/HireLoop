@@ -3,9 +3,7 @@ package io.github.rlinv1.hireloop.android
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.HireLoopApi
@@ -52,9 +50,9 @@ class SignInTest {
         // A new launch reads the encrypted session: straight to the tabs.
         E2e.launch().use {
             compose.waitFor("the tabs without signing in again") { compose.exists(tab("Swipe")) }
-            compose.onNode(tab("Statistics")).performClick()
+            compose.onNode(tab("Profile")).performClick()
             compose.waitFor("the signed-in email") { compose.exists(hasText("Signed in as ${E2e.email}")) }
-            compose.onNodeWithText("Sign out").performScrollTo().performClick()
+            compose.onNode(hasText("Sign out") and hasClickAction()).performClick()
             compose.waitFor("the sign-in screen") { compose.exists(hasText("Sign in") and hasClickAction()) }
         }
         // Signed out stays signed out.

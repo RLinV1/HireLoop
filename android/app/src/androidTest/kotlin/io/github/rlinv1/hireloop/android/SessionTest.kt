@@ -98,7 +98,7 @@ class SessionTest {
             runBlocking { HireLoopApi(E2e.apiUrl, MemorySessionStore(session)).signOut() }
             store.save(session.copy(expiresAt = 1))
 
-            compose.onNode(tab("Statistics")).performClick()
+            compose.onNode(tab("Auto Apply")).performClick()
             compose.waitFor("the sign-in screen with the reason") {
                 compose.exists(hasText("Your session ended. Sign in again."))
             }

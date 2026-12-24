@@ -12,7 +12,7 @@ each one yourself.
 | Scout | ruff, Scout's tests | `cd backend && uv run ruff check ../scout && uv run pytest ../scout/tests` |
 | Scraper | ruff, tests, and that `python3 -m workit_scraper` starts with nothing installed | `cd scraper && uvx ruff check . && uvx pytest && python3 -m workit_scraper --help` |
 | Extension | the syntax check, unit tests, the store zip, and the browser tests in a real headless Chrome against a stand-in API | `cd extension && npm run lint && npm test && npm run package && CHROME_PATH=... npm run test:browser` |
-| Frontend | ESLint, Prettier, TypeScript, unit tests | `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test` |
+| Frontend | App parity (copies match `shared/`), ESLint, Prettier, TypeScript, unit tests | `node shared/sync.mjs --check`, then `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test` |
 | Android | the app's `core` unit tests and a debug APK, kept as the run's artifact (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
 | Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
 | Terraform | `fmt` and `validate` for `infra/` | `terraform fmt -check -recursive infra`, then in each of `infra/aws`, `infra/aws/bootstrap`, `infra/gcp` and `infra/gcp/bootstrap`: `terraform init -backend=false && terraform validate` |
@@ -25,7 +25,7 @@ each one yourself.
 | OpenSpec (`openspec.yml`) | every pull request and push to `main` | `openspec validate --all --strict` |
 | Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release scripts' tests (`docs/releases.md`) |
 | Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
-| Desktop app (`desktop.yml`) | when `desktop/**` changes | on macOS, Windows and Linux runners: the type check, unit tests, the built app's end-to-end tests against a stand-in API, the unsigned packages, a start of the packaged app; the Mac and Windows packages kept as artifacts (`desktop/CLAUDE.md`) |
+| Desktop app (`desktop.yml`) | when `desktop/**` changes | on macOS, Windows and Linux runners: the type check, unit tests, the built app's end-to-end tests against a stand-in API, the unsigned packages, a start of the packaged app; the Mac, Windows and Linux (AppImage, .deb) packages kept as artifacts, and on Linux the installed .deb started with a keyring (`desktop/CLAUDE.md`) |
 | Desktop app against the Compose stack (`desktop-stack.yml`) | when `desktop/**`, the seed, the auth, session or auto apply backend files, or the Compose file change | the desktop app's end-to-end tests against the Compose stack with seeded postings and a throwaway account (`desktop/CLAUDE.md`, Tests) |
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
 | iOS app (`ios.yml`) | when `ios/**` changes | HireLoopCore's unit tests, the app's UI tests on an iPhone simulator against a stand-in API, and an unsigned `.ipa` kept as the run's artifact, on a macOS runner (`ios/CLAUDE.md`) |

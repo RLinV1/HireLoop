@@ -1,0 +1,64 @@
+import { Card } from "@/components/ui/card";
+import { LoadFailed } from "@/components/ui/load-failed";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
+
+import { SettingSwitch } from "./setting-switch";
+
+const ROWS = [
+  {
+    name: "submit_for_me",
+    title: "Submit for Me",
+    line: "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make or more than one step wait for you.",
+  },
+  {
+    name: "tick_terms",
+    title: "Tick Terms Boxes",
+    line: "Tick a form's terms, privacy policy and data processing boxes. Boxes about you, such as that your answers are true or that you can work here, are never ticked for you.",
+  },
+] as const;
+
+/**
+ * Settings > Auto Apply (2026-12-23): how the Chrome extension finishes a
+ * queued job. Both switches are on until the student turns them off,
+ * Raymond's call ("no it should be default on"). Each application lists the
+ * boxes ticked for it (../../applications/[jobId]/your-application.tsx). A
+ * failed read says so, never a guessed state.
+ */
+export async function AutoApplySection() {
+  const settings = await getAutoApplySettings();
+  return (
+    <Card as="section" aria-labelledby="auto-apply-settings" className="flex flex-col gap-4">
+      <SectionHeading as="h3" id="auto-apply-settings">
+        Auto Apply
+      </SectionHeading>
+      <p className="text-body text-ink-meta">How HireLoop finishes the jobs in your queue.</p>
+      {settings == null ? (
+        <LoadFailed title="Your Auto Apply Settings Aren't Loading Right Now" compact>
+          We couldn&apos;t reach your settings. Try again in a few minutes.
+        </LoadFailed>
+      ) : (
+        <ul className="divide-border-subtle flex flex-col divide-y">
+          {ROWS.map(({ name, title, line }) => (
+            <li key={name} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <p id={`${name}-label`} className="text-label text-ink font-semibold">
+                  {title}
+                </p>
+                <p id={`${name}-line`} className="text-note text-ink-meta">
+                  {line}
+                </p>
+              </div>
+              <SettingSwitch
+                initial={settings[name]}
+                name={name}
+                labelledBy={`${name}-label`}
+                describedBy={`${name}-line`}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

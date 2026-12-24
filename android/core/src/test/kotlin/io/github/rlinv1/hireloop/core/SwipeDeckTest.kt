@@ -230,6 +230,73 @@ class SwipeDeckTest {
         // b and c were shown, not swiped: a new deck deals them again; a stays skipped.
         assertEquals(listOf("b", "c", "d"), deck.state.value.cards.map { it.id })
     }
+
+    @Test
+    fun restartWaitsForASwipeStillOnItsWay() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>()
+        source.hold = slow
+
+        val swipe = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        val restart = launch { deck.restart() }
+        runCurrent()
+        // a is still a match at the server until its write lands: no new deck yet.
+        assertEquals(listOf("matches", "queue a"), source.calls)
+
+        slow.complete(Unit)
+        swipe.join(); restart.join()
+        assertEquals(listOf("b", "c", "d"), deck.state.value.cards.map { it.id })
+        assertEquals("a", deck.state.value.undo?.first?.id)
+    }
+
+    @Test
+    fun aSwipeThatFailsKeepsUndoForTheSwipeBefore() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        source.fail = IOException("down")
+        deck.swipe(Swipe.LEFT)
+        // b came back on top, drawn afresh, and Undo still offers the right swipe on a.
+        assertEquals(listOf("b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals(1, deck.state.value.returns)
+        assertEquals("a" to Swipe.RIGHT, deck.state.value.undo?.let { it.first.id to it.second })
+
+        source.fail = null
+        deck.undo()
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals(2, deck.state.value.returns)
+        assertNull(source.stages["a"])
+        assertEquals(0, deck.state.value.queuedCount)
+    }
+
+    @Test
+    fun aSwipeThatChangesNothingKeepsUndoForTheSwipeBefore() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.LEFT)
+        source.queueAnswer = Stages.APPLIED
+        deck.swipe(Swipe.RIGHT)
+        assertEquals("You already applied to Role b at Co b.", deck.state.value.message)
+        assertEquals("a" to Swipe.LEFT, deck.state.value.undo?.let { it.first.id to it.second })
+    }
+
+    @Test
+    fun aSwipeUndoneIsNotOfferedAgainWhenTheNextSwipeFails() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        deck.undo()
+        source.fail = IOException("down")
+        deck.swipe(Swipe.RIGHT)
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+        assertNull(deck.state.value.undo)
+    }
 }
 
 class DatePostedTest {

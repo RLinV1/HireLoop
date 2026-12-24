@@ -7,6 +7,9 @@ import android.webkit.WebView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
+import io.github.rlinv1.hireloop.core.AutoApplyPanel
+import io.github.rlinv1.hireloop.core.AutoApplySettings
+import io.github.rlinv1.hireloop.core.AutoApplyState
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.FilterChoices
@@ -19,6 +22,7 @@ import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
 import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
+import io.github.rlinv1.hireloop.core.autoApplySource
 import io.github.rlinv1.hireloop.core.deckSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,6 +76,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _stats = MutableStateFlow(StatsState())
     val stats: StateFlow<StatsState> = _stats.asStateFlow()
+
+    private val autoApplyPanel = AutoApplyPanel()
+    /** The Auto Apply tab's two switches (the website's Settings > Auto Apply). */
+    val autoApply: StateFlow<AutoApplyState> = autoApplyPanel.state
 
     var deck: SwipeDeck? = null
         private set
@@ -308,6 +316,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Reads Auto Apply's settings, as the Auto Apply tab opens. */
+    fun refreshAutoApply() {
+        val client = api ?: return
+        val account = (screen.value as? Screen.SignedIn)?.account ?: return
+        viewModelScope.launch { autoApplyPanel.refresh(client.autoApplySource(account.id)) }
+    }
+
+    /**
+     * Saves one switch (`AutoApplyPanel.set`): it flips at once and goes back
+     * if the save fails; a second tap while one is on its way does nothing.
+     */
+    fun setAutoApply(change: (AutoApplySettings) -> AutoApplySettings) {
+        val client = api ?: return
+        val account = (screen.value as? Screen.SignedIn)?.account ?: return
+        viewModelScope.launch { autoApplyPanel.set(client.autoApplySource(account.id), change) }
+    }
+
     fun signOut() {
         val client = api
         _signingOut.value = true
@@ -349,6 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         api = null
         deck = null
         _stats.value = StatsState()
+        autoApplyPanel.clear()
         _screen.value = Screen.SignIn
     }
 }

@@ -41,6 +41,12 @@ const api = new Api(API);
 PERSON.email = `jordan.rivera.${Date.now()}@example.com`;
 const seeded = await seedApplicant(api);
 console.log(`# applicant ${seeded.id} (${PERSON.email}), resume ${seeded.pdf.length} bytes`);
+// Settings > Auto Apply, both on for a new account: off for the fill checks,
+// which leave every consent box to the applicant, and on again from "Tick
+// terms boxes" below.
+const autoApply = (settings) =>
+  api.call(`/applicants/${seeded.id}/auto-apply/settings`, { method: "PUT", body: { submit_for_me: false, tick_terms: false, swipe_deck: false, ...settings } });
+await autoApply({});
 
 const stub = process.env.STUB_LLM_HOST ? await startStubLlm({ host: process.env.STUB_LLM_HOST, port: 18901 }) : null;
 const pages = await servePages({ port: PAGE_PORT, hosts: ["127.0.0.1", "127.0.0.2"], crossOrigin: CROSS });
@@ -613,7 +619,21 @@ await check("track: a fill puts the job at in_progress; the applicant's confirme
   assert.ok(applied.data.sent_resume_id, "the application names the resume HireLoop attached");
 });
 
+await check("Tick terms boxes: the privacy and data-processing boxes are ticked and shown for review, a certify box never", async () => {
+  await autoApply({ tick_terms: true });
+  const react = await open("react-app.html");
+  await react.waitForSelector("#first_name");
+  await fill(react);
+  assert.equal(JSON.parse(await react.textContent("#state")).gdpr, true, "React saw the tick");
+  const gh = await open("greenhouse-like.html");
+  await fill(gh);
+  assert.equal(await checked(gh, "#consent"), true);
+  assert.equal(await mark(gh, "#consent"), "review");
+  noSubmits();
+});
+
 // ---------- job site accounts ----------
+// Tick terms boxes stays on from here: a job site's account form keeps its terms box the applicant's.
 
 let siteAccount = null;
 
