@@ -519,6 +519,24 @@ test("a loaded page gets the panel back where it was open, and a hiring site it 
   assert.deepEqual(placed(side), []);
 });
 
+test("a tab whose icon was closed stays clear until the toolbar icon is pressed", async () => {
+  const tabs = [{ id: 2, url: "https://boards.greenhouse.io/acme/jobs/1" }];
+  const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 2: false } };
+  const w = onPage({ tabs, session, timers: false });
+  await send(w, { type: "pagePanelState", closed: true }, page(tabs[0].url, 2));
+  w.listeners.updated(2, { status: "complete" });
+  await settle();
+  assert.deepEqual(placed(w), []);
+  const framed = { ...POPUP, tab: { id: 2, url: tabs[0].url }, frameId: 4 };
+  const refused = await send(w, { type: "status" }, framed);
+  assert.equal(refused.ok, false, "a closed tab's page can't frame the panel itself");
+  assert.match(refused.error, /Not allowed/);
+  w.listeners.clicked({ id: 2, windowId: 1 });
+  await settle();
+  assert.deepEqual(placed(w), [2]);
+  assert.equal((await send(w, { type: "status" }, framed)).ok, true);
+});
+
 test("the setting moves the panel at once, both ways", async () => {
   const w = worker({ tabs: [{ id: 5, url: "https://careers.acme.example/" }] });
   await w.chrome.storage.local.set({ panelPlace: "page" });

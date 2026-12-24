@@ -290,6 +290,30 @@ test("the applicant's submit finishes the application as submitted, once", async
   assert.equal(await w.q.submitted(555), false);
 });
 
+test("a submitted tab closes by itself, and only then", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open({});
+  const [first, second] = [...w.tabs.keys()];
+  assert.equal(await w.q.closeApplied(first, 0), false);
+  assert.ok(w.tabs.has(first));
+  await w.q.submitted(first);
+  assert.equal(await w.q.closeApplied(first, 0), true);
+  assert.equal(w.tabs.has(first), false);
+  assert.ok(w.tabs.has(second));
+});
+
+test("a submitted tab stays when the applicant went on to another site in it", async () => {
+  const w = world({ queued: 2 });
+  await w.q.open({});
+  const [first] = w.tabs.keys();
+  await w.q.submitted(first);
+  const closing = w.q.closeApplied(first, 20);
+  await new Promise((r) => setTimeout(r, 5));
+  w.tabs.get(first).url = "https://elsewhere.test/";
+  assert.equal(await closing, false);
+  assert.ok(w.tabs.has(first));
+});
+
 test("a submit the server didn't take leaves the tab as it was and says so", async () => {
   const w = world({ queued: 1 });
   await w.q.open({});

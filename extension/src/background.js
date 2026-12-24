@@ -406,6 +406,10 @@ async function pagePanels() {
   return (await session.get("pagePanels")).pagePanels || {};
 }
 
+async function holdsPagePanel(tabId) {
+  return typeof (await pagePanels())[tabId] === "boolean";
+}
+
 function setPagePanel(tabId, open, onlyKnown = false) {
   return locked("pagePanels", async () => {
     const all = await pagePanels();
@@ -417,7 +421,7 @@ function setPagePanel(tabId, open, onlyKnown = false) {
 }
 
 async function showPagePanel(tabId, how) {
-  if (!(tabId in (await pagePanels()))) await setPagePanel(tabId, false);
+  if (!(await holdsPagePanel(tabId))) await setPagePanel(tabId, false);
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ["src/content/page-panel.js"] });
     await chrome.scripting.executeScript({
@@ -434,6 +438,7 @@ async function showPagePanel(tabId, how) {
 async function restorePagePanel(tabId) {
   if (!(await panelOnPage())) return;
   const open = (await pagePanels())[tabId];
+  if (open === "closed") return;
   if (open === undefined && !isHiringUrl((await chrome.tabs.get(tabId)).url)) return;
   await showPagePanel(tabId, Boolean(open));
 }
@@ -763,6 +768,7 @@ async function confirmSubmit(tabId, fallback) {
     const done = await queue.submitted(tabId);
     const jobId = await queue.appliedJob(tabId);
     if (jobId && kept && kept.length && (await autoTrackOn())) await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter });
+    if (jobId) queue.closeApplied(tabId).catch(() => {});
     return done;
   }
   const pending = (await pendingSubmits())[tabId];
@@ -1067,7 +1073,7 @@ function frameAllowed(sender) {
 async function handle(message, sender) {
   // The side panel is an extension page; a content script's sender is the web page it runs in.
   const fromPage = !ownPage(sender);
-  if (!fromPage && sender.tab && sender.frameId && !(sender.tab.id in (await pagePanels()))) {
+  if (!fromPage && sender.tab && sender.frameId && !(await holdsPagePanel(sender.tab.id))) {
     throw new ApiError("Not allowed from this page.", 0);
   }
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
@@ -1141,7 +1147,7 @@ async function handle(message, sender) {
       return autoApplyStatus();
     case "pagePanelState":
       if (!sender.tab || sender.frameId) throw new ApiError("Not allowed from here.", 0);
-      await setPagePanel(sender.tab.id, Boolean(message.open), true);
+      await setPagePanel(sender.tab.id, message.closed ? "closed" : Boolean(message.open), true);
       return true;
     case "fillFrames":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
