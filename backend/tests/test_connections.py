@@ -273,6 +273,7 @@ def note_http(http, monkeypatch):
     monkeypatch.setattr(route, "bank_response", lambda _bank: None)
     monkeypatch.setattr(route.helper, "facts_text", lambda *_: "Built Python APIs")
     monkeypatch.setattr(route, "load_identity", AsyncMock(return_value=None))
+    monkeypatch.setattr(route, "own_facts", AsyncMock(return_value=["Built Python APIs"]))
     yield http, session
     fake_models.clear()
 
@@ -283,10 +284,25 @@ def test_note_is_drafted_and_counted(note_http):
     fake_models.use(llm)
     res = http.post("/connections/note", json={"kind": "recruiter", "job_posting_id": str(JOB.id)})
     assert res.status_code == 200, res.text
-    assert res.json() == {"note": llm.note, "uses_left": 2}
+    assert res.json() == {"note": llm.note, "uses_left": 2, "claims": []}
     route.count_use.assert_awaited_once()
     session.commit.assert_awaited_once()
     assert "COMPANY: Acme" in llm.messages[1]["content"]
+
+
+def test_a_note_names_what_no_source_holds(note_http):
+    http, _ = note_http
+    fake_models.use(FakeLLM(note="Hi [name], I built Kafka pipelines for Acme."))
+    res = http.post("/connections/note", json={"kind": "peers", "company": "Acme", "posting": "We use Kafka."})
+    assert res.json()["claims"] == [
+        {"kind": "name", "text": "Kafka", "sentence": "Hi [name], I built Kafka pipelines for Acme."}]
+
+
+def test_a_note_checks_spelled_numbers(note_http):
+    http, _ = note_http
+    fake_models.use(FakeLLM(note="Hi [name], I served five thousand users."))
+    res = http.post("/connections/note", json={"kind": "peers", "company": "Acme"})
+    assert [c["text"] for c in res.json()["claims"]] == ["five thousand"]
 
 
 def test_note_past_the_limit_is_429(note_http, monkeypatch):

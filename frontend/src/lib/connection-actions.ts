@@ -1,6 +1,7 @@
 "use server";
 
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
+import type { Claim } from "@/lib/claims";
 import type { ConnectionKind, ConnectionsTarget, FoundPerson } from "@/lib/connections";
 import { getApplicantSession } from "@/lib/session";
 
@@ -18,7 +19,7 @@ export async function draftConnectionNote(input: {
   target: ConnectionsTarget;
   name?: string | null;
   school?: string | null;
-}): Promise<{ note: string; error: null } | { note: null; error: string }> {
+}): Promise<{ note: string; claims: Claim[]; error: null } | { note: null; error: string }> {
   try {
     const { token } = await getApplicantSession();
     const res = await apiFetch(
@@ -35,8 +36,8 @@ export async function draftConnectionNote(input: {
       token,
     );
     if (!res.ok) return { note: null, error: await extractErrorMessage(res) };
-    const body = (await res.json()) as { note: string };
-    return { note: body.note, error: null };
+    const body = (await res.json()) as { note: string; claims?: Claim[] };
+    return { note: body.note, claims: body.claims ?? [], error: null };
   } catch {
     return { note: null, error: "Sign in as a job seeker to draft a note." };
   }
