@@ -33,7 +33,11 @@ struct SwipeView: View {
                     if state.loading {
                         ProgressView()
                     } else {
-                        EmptyDeck(exhausted: state.exhausted, filtered: model.postedWithin != nil || model.filters.count > 0) { model.reloadDeck() }
+                        EmptyDeck(
+                            exhausted: state.exhausted,
+                            filtered: model.postedWithin != nil || model.filters.count > 0,
+                            loadError: state.loadError
+                        ) { model.reloadDeck() }
                     }
                 } else {
                     if state.cards.count > 1 {
@@ -57,6 +61,8 @@ struct SwipeView: View {
                 let enabled = !state.cards.isEmpty && fling == nil
                 Button { fling = .left } label: {
                     Image(systemName: "xmark").font(.title.bold()).frame(width: 64, height: 64)
+                        // The circle is a fixed size, so the symbol stops growing before it overflows it.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .foregroundStyle(Brand.skip)
                 .background(Brand.panel, in: Circle())
@@ -71,6 +77,7 @@ struct SwipeView: View {
 
                 Button { fling = .right } label: {
                     Image(systemName: "checkmark").font(.title.bold()).frame(width: 64, height: 64)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .foregroundStyle(.white)
                 .background(Brand.mint, in: Circle())
@@ -94,6 +101,10 @@ struct SwipeView: View {
             }
         }
         .animation(.default, value: state.message)
+        // VoiceOver says the sentence the toast shows (a card put back, a job already queued).
+        .onChange(of: state.message) { _, message in
+            if let message { AccessibilityNotification.Announcement(message).post() }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: swiped)
         .sensoryFeedback(.warning, trigger: state.message) { _, new in new == Unreachable.message }
         .sheet(isPresented: $showFilters) {
@@ -390,28 +401,34 @@ struct JobCardView: View {
                         .background(Brand.tint, in: Capsule())
                 }
             }
-            Text(card.title)
-                .font(.title2.bold())
-                .foregroundStyle(Brand.ink)
-                .lineLimit(3)
-                .padding(.top, 16)
-                .accessibilityIdentifier(isTop ? "card-title" : "next-card-title")
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(JobFormat.facts(card), id: \.self) { fact in
-                    Text(fact).foregroundStyle(Brand.muted)
-                }
-            }
-            .padding(.top, 8)
+            // The title and facts scroll with the highlights: with large text they
+            // would otherwise push past the card's bottom and be cut off.
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(card.title)
+                        .font(.title2.bold())
+                        .foregroundStyle(Brand.ink)
+                        .accessibilityIdentifier(isTop ? "card-title" : "next-card-title")
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(JobFormat.facts(card), id: \.self) { fact in
+                            Text(fact).foregroundStyle(Brand.muted)
+                        }
+                    }
+                    .padding(.top, 8)
                     if !card.highlights.isEmpty {
-                        Text("Why it matches").font(.subheadline.weight(.semibold))
-                        ForEach(Array(card.highlights.enumerated()), id: \.offset) { _, h in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(h.met ? "✓" : "✗").bold().foregroundStyle(h.met ? Brand.mint : Brand.muted)
-                                Text(h.text).foregroundStyle(h.met ? Brand.ink : Brand.muted)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Why it matches").font(.subheadline.weight(.semibold))
+                            ForEach(Array(card.highlights.enumerated()), id: \.offset) { _, h in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(h.met ? "✓" : "✗").bold().foregroundStyle(h.met ? Brand.mint : Brand.muted)
+                                    Text(h.text).foregroundStyle(h.met ? Brand.ink : Brand.muted)
+                                }
+                                // VoiceOver would read the symbols as "check mark" and "multiplication x".
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(JobFormat.highlightLabel(h))
                             }
                         }
+                        .padding(.top, 16)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -434,17 +451,22 @@ struct JobCardView: View {
 struct EmptyDeck: View {
     let exhausted: Bool
     let filtered: Bool
+    /// Why the last load failed; it stays here after the toast has gone.
+    var loadError: String?
     let reload: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(filtered && exhausted ? "No more matches with these filters."
+            Text(loadError != nil ? "Couldn't load your matches."
+                 : filtered && exhausted ? "No more matches with these filters."
                  : exhausted ? "You've seen every match for now." : "No matches loaded.")
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            Text("New postings come in as your server scrapes company job boards.")
+                .accessibilityIdentifier("empty-deck")
+            Text(loadError ?? "New postings come in as your server scrapes company job boards.")
                 .foregroundStyle(Brand.muted)
                 .multilineTextAlignment(.center)
+                .accessibilityIdentifier("empty-deck-reason")
             Button(action: reload) { Label("Check again", systemImage: "arrow.clockwise") }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("check-again-button")

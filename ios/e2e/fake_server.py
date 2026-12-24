@@ -9,7 +9,8 @@ only and never reaches the internet.
 
     python3 ios/e2e/fake_server.py            # API :8765, website :8766
 
-The tests reset it with POST /__reset and read it with GET /__state.
+The tests reset it with POST /__reset, read it with GET /__state and add a
+new posting with POST /__post_job.
 """
 
 from __future__ import annotations
@@ -199,6 +200,10 @@ class Api(BaseHTTPRequestHandler):
             STATE.setdefault("log", []).append(f"{method} {url.path}")
             if method == "POST" and url.path == "/__reset":
                 reset()
+                return self.reply(204)
+            if method == "POST" and url.path == "/__post_job":
+                # A new posting, as a scrape adds one while the app sits in the background.
+                STATE["jobs"].append(job(6, "Mobile Platform Engineer", "Relecloud", 0, 95))
                 return self.reply(204)
             if method == "GET" and url.path == "/__state":
                 apps = {k: v["stage"] for k, v in STATE["applications"].items()}

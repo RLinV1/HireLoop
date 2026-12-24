@@ -65,6 +65,9 @@ final class AppModel {
     /// The Date Posted choice where the deck's source, off the main actor, reads it at each refill.
     @ObservationIgnored private let postedWithinBox = LockedBox<Int?>(nil)
     @ObservationIgnored private let filtersBox = LockedBox(DeckFilters())
+    /// Only the newest read of the statistics and of Auto Apply's switches is shown; sign-out drops the rest.
+    @ObservationIgnored private let statsReads = Latest()
+    @ObservationIgnored private let autoApplyReads = Latest()
 
     var savedAddress: String { settings.serverAddress ?? "" }
 
@@ -283,18 +286,32 @@ final class AppModel {
 
     func clearDeckMessage() { deck?.clearMessage() }
 
+    /// The app is in front again (it may have sat in the background for
+    /// hours): an empty deck looks for new matches, and the Auto Apply tab
+    /// reads its numbers again. Cards still on the deck stay as they are.
+    func cameBack() {
+        guard case .signedIn = screen else { return }
+        if deckState.needsReload { reloadDeck() }
+        if tab == .autoApply {
+            refreshStats()
+            refreshAutoApply()
+        }
+    }
+
     func refreshStats() {
         guard let client = api, case let .signedIn(account) = screen else { return }
         statsLoading = true
         statsError = nil
+        let request = statsReads.begin()
         Task {
             do {
-                stats = Stats.from(try await client.applications(applicantId: account.id))
-                statsLoading = false
+                let read = Stats.from(try await client.applications(applicantId: account.id))
+                if statsReads.isNewest(request) { stats = read }
             } catch {
-                statsLoading = false
+                guard statsReads.isNewest(request) else { return }
                 statsError = error.userMessage
             }
+            if statsReads.isNewest(request) { statsLoading = false }
         }
     }
 
@@ -303,14 +320,16 @@ final class AppModel {
 
     func refreshAutoApply() {
         guard let client = api, case let .signedIn(account) = screen else { return }
+        let request = autoApplyReads.begin()
         Task {
             do {
                 let read = try await client.autoApplySettings(applicantId: account.id)
-                if !autoApplySaving {
+                if autoApplyReads.isNewest(request) && !autoApplySaving {
                     autoApply = read
                     autoApplyError = nil
                 }
             } catch {
+                guard autoApplyReads.isNewest(request) else { return }
                 autoApplyError = error.olderServer ? Self.olderServer : error.userMessage
             }
         }
@@ -326,16 +345,20 @@ final class AppModel {
         autoApply = flipped
         autoApplySaving = true
         autoApplyError = nil
+        // A read already in flight would show the switch from before this change.
+        autoApplyReads.reset()
         Task {
+            defer { if api === client { autoApplySaving = false } }
             do {
                 var current = try await client.autoApplySettings(applicantId: account.id)
                 change(&current)
-                autoApply = try await client.saveAutoApplySettings(applicantId: account.id, current)
+                let saved = try await client.saveAutoApplySettings(applicantId: account.id, current)
+                if api === client { autoApply = saved }
             } catch {
+                guard api === client else { return }
                 autoApply = shown
                 autoApplyError = error.olderServer ? Self.olderServer : error.userMessage
             }
-            autoApplySaving = false
         }
     }
 
@@ -354,6 +377,8 @@ final class AppModel {
     private func leave() {
         clientStore?.retire()
         clientStore = nil
+        statsReads.reset()
+        autoApplyReads.reset()
         sessions.save(nil)
         websites.forEach { $0.reset() }
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
@@ -366,8 +391,10 @@ final class AppModel {
         deckState = DeckState()
         stats = nil
         statsError = nil
+        statsLoading = false
         autoApply = nil
         autoApplyError = nil
+        autoApplySaving = false
         savedFile = nil
         tab = .swipe
         screen = .signIn

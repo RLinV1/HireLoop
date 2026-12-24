@@ -327,4 +327,53 @@ final class HireLoopUITests: XCTestCase {
         }
         XCTAssertTrue(jobs.waitForExistence(timeout: 15))
     }
+
+    func testComingBackFromTheBackgroundLooksForNewMatches() throws {
+        signIn()
+        for title in ["Backend Engineer", "iOS Engineer", "Data Engineer", "Platform Engineer", "Site Reliability Engineer"] {
+            expectation(for: NSPredicate(format: "label == %@", title), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+            waitForExpectations(timeout: 10)
+            let skip = app.buttons["skip-button"]
+            expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: skip)
+            waitForExpectations(timeout: 10)
+            skip.tap()
+        }
+        let empty = app.staticTexts["empty-deck"]
+        XCTAssertTrue(empty.waitForExistence(timeout: 15))
+        XCTAssertEqual(empty.label, "You've seen every match for now.")
+        // A scrape adds a posting while the app sits in the background.
+        try server("POST", "/__post_job")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1)
+        app.activate()
+        XCTAssertEqual(topTitle(), "Mobile Platform Engineer")
+    }
+
+    func testVoiceOverReadsWhyItMatchesInWords() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        let card = app.otherElements["swipe-card"].firstMatch
+        for label in ["Matches: Python", "Missing: 5 years of Go"] {
+            let row = card.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), label)
+        }
+    }
+
+    func testLargestTextKeepsTheCardAndButtonsUsable() throws {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        XCTAssertTrue(app.staticTexts.matching(identifier: "card-title").firstMatch.isHittable, "the title is inside the card, not pushed out")
+        let queue = app.buttons["queue-button"]
+        XCTAssertTrue(queue.isHittable)
+        queue.tap()
+        expectation(for: NSPredicate(format: "label == %@", "iOS Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Largest text"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 }

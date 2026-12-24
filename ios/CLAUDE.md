@@ -15,7 +15,8 @@ HireLoop website. How to use it: `README.md`.
   `swift test` runs it on a Mac with no simulator. The API client
   (`HireLoopAPI`, an actor), the address checks (`ServerAddress`,
   `WebAddress`), the swipe deck (`SwipeDeck`), `DatePosted`, `Stats`,
-  `JobFormat` and `Days` (calendar days as integers). Everything with logic
+  `JobFormat`, `Days` (calendar days as integers) and `Latest` (only the
+  newest read's answer is shown). Everything with logic
   lives here, with a test.
 - `HireLoop/`: the app. `AppModel` (the screens' state), the Keychain store,
   `WebHolder` (the website view's rules) and the SwiftUI screens. Keep logic
@@ -56,8 +57,8 @@ routes and answers as `backend/app/routers/autofill.py`, `auth.py` and
 `auto_apply.py`: one throwaway applicant, five postings 1 to 12 days old,
 three applications (applied, interviewing, rejected), and one company logo
 (Northwind's; Contoso's answers 404). Keep it in step when
-those routes change. The tests reset it (`POST /__reset`) and read what a
-swipe did (`GET /__state`). Without `HIRELOOP_API` every test is skipped.
+those routes change. The tests reset it (`POST /__reset`), read what a
+swipe did (`GET /__state`) and add a sixth posting (`POST /__post_job`). Without `HIRELOOP_API` every test is skipped.
 
 The app's `-uitest-reset` launch argument (Debug builds only) clears the
 settings, which also drops the Keychain session (first launch). Elements the
@@ -90,7 +91,19 @@ when the screens change.
   one at a time in swipe order (`SerialLock`), and Undo waits for them. A
   network failure puts the card back with the reason; a 404 drops it with
   the server's sentence. Undo only takes back a swipe that changed the
-  stage; offline, Undo stays.
+  stage; offline, Undo stays. A swipe that fails leaves the one before it
+  undoable (the server never changed), and Undo is off while a swipe is
+  being written. A failed load keeps its reason (`DeckState.loadError`)
+  for the empty deck after the toast goes.
+- **Back in front** (`willEnterForeground`), an empty deck loads again and
+  the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
+- **Only the newest answer shows**: statistics and Auto Apply reads go
+  through `Latest`, and sign-out drops every read in flight. A request that
+  ends after the client changed writes nothing (`api === client`).
+- **VoiceOver and large text**: match lines read "Matches: …" or
+  "Missing: …" (`JobFormat.highlightLabel`), the toast's sentence is
+  announced, the card's title and facts scroll with its highlights, and
+  the round buttons' symbols stop at `.xxxLarge`.
 - **Every web app screen is the website's.** `WebHolder` keeps one
   `WKWebView` per signed-in session:
   - top-level navigation stays on the website's origin

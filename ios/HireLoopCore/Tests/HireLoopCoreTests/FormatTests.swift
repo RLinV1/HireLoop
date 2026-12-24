@@ -135,3 +135,10 @@ final class JobSiteTests: XCTestCase {
         XCTAssertEqual(JobFormat.facts(card, today: 0).last, "Ashby")
     }
 }
+
+final class HighlightLabelTests: XCTestCase {
+    func testVoiceOverSaysMatchesOrMissingInPlaceOfTheSymbol() {
+        XCTAssertEqual(JobFormat.highlightLabel(Highlight(text: "Python", met: true)), "Matches: Python")
+        XCTAssertEqual(JobFormat.highlightLabel(Highlight(text: "5 years of Go", met: false)), "Missing: 5 years of Go")
+    }
+}
