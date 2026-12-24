@@ -144,7 +144,9 @@ job by title with its own role list (`docs/search.md`).
 Use the hiring system's own field first, then the description's text, and never guess.
 A missing fact stays empty. Two exceptions are measured rules: work style falls back
 to "On site", and job type to full-time for a new-grad role. An internship's job type
-is always `internship`, with the level `student`.
+is always `internship`, with the level `student`. Both come from the title when
+the posting is first listed, before its page is read: pages wait in a queue for
+days on a new install, and the Internship filter would hide the posting until then.
 
 Visa sponsorship is `sponsors`, `no_sponsorship`, `citizens_only` or empty.
 

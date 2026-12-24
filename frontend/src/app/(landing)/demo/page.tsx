@@ -9,7 +9,7 @@ import { CONTAINER, TYPE } from "../layout-parts";
 export const metadata: Metadata = {
   title: "See HireLoop work",
   description:
-    "A narrated demo of HireLoop on a real install, and which job sites the Chrome extension fills today.",
+    "A short film of HireLoop from finding a job to tracking it, and which job sites the Chrome extension fills today.",
   alternates: { canonical: "/demo" },
 };
 
@@ -96,7 +96,7 @@ const REVIEWS: { quote: string; who: string; example: boolean }[] = [
 ];
 
 /**
- * /demo, "See HireLoop work": the narrated demo video, then which job sites
+ * /demo, "See HireLoop work": the animated demo film, then which job sites
  * the extension fills today. Linked on its own at the very bottom of the
  * footer. The user moved the video here from under the home page's hero and
  * asked for the site list (2026-12-12).

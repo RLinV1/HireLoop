@@ -13,6 +13,7 @@ import {
   type ResumeType,
 } from "@/components/resume-list";
 import { PrimaryBadge, RESUME_ROW, TypeBadge } from "@/components/resume-row";
+import { ResumeUploadDialog } from "@/components/resume-upload-dialog";
 import { RESUME_ACCEPT, resumeFileError } from "@/components/resume-upload";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Button } from "@/components/ui/button";
@@ -422,12 +423,12 @@ function ThisJob() {
 function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
   const [waiting, setWaiting] = useState<File | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const busy = uploading || waiting != null;
+  const busy = uploading !== null || waiting != null;
   const onBusyChange = upload?.onBusyChange;
   useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
 
@@ -451,31 +452,33 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
   }
 
   async function send(file: File, replace: string | null) {
-    setUploading(true);
+    setUploading(file.name);
     const fd = new FormData();
     fd.append("file", file);
-    const { resume, error, duplicateOf } = replace
-      ? await replaceResume(replace, fd)
-      : await uploadResume(fd);
-    if (!resume && !duplicateOf) {
-      setUploading(false);
-      return setError(error ?? "Could not upload the resume.");
+    try {
+      const { resume, error, duplicateOf } = replace
+        ? await replaceResume(replace, fd)
+        : await uploadResume(fd);
+      if (!resume && !duplicateOf) return setError(error ?? "Could not upload the resume.");
+      await onUploaded((resume?.id ?? duplicateOf) as string);
+      onSent();
+      setWaiting(null);
+      setNote(
+        duplicateOf
+          ? `${error} It is picked under Uploaded.`
+          : // What its header filled on the profile (KAN-436)
+            [
+              `Uploaded ${file.name}. It is picked under Uploaded.`,
+              headerSummary(resume?.bank?.header),
+            ]
+              .filter(Boolean)
+              .join(" "),
+      );
+    } catch {
+      setError("Could not upload the resume. Refresh the page and try again.");
+    } finally {
+      setUploading(null);
     }
-    await onUploaded((resume?.id ?? duplicateOf) as string);
-    onSent();
-    setUploading(false);
-    setWaiting(null);
-    setNote(
-      duplicateOf
-        ? `${error} It is picked under Uploaded.`
-        : // What its header filled on the profile (KAN-436)
-          [
-            `Uploaded ${file.name}. It is picked under Uploaded.`,
-            headerSummary(resume?.bank?.header),
-          ]
-            .filter(Boolean)
-            .join(" "),
-    );
   }
 
   const button = (
@@ -490,6 +493,7 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
         <UploadIcon className="size-4" /> {uploading ? "Reading Resume…" : "Upload Resume"}
       </Button>
       <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={pickFile} hidden />
+      <ResumeUploadDialog name={uploading} />
     </>
   );
 
@@ -518,14 +522,14 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
               variant="secondary"
               size="sm"
               onClick={() => setWaiting(null)}
-              disabled={uploading}
+              disabled={uploading !== null}
             >
               Cancel
             </Button>
             <Button
               size="sm"
               onClick={() => void send(waiting, replacing)}
-              disabled={uploading || replacing == null}
+              disabled={uploading !== null || replacing == null}
             >
               {uploading ? "Reading Resume…" : "Replace It"}
             </Button>

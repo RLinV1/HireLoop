@@ -643,6 +643,20 @@
       });
     }
 
+    async function closeApplied(tabId, from, wait = 4000) {
+      const jobId = await appliedJob(tabId);
+      if (!jobId || !from) return false;
+      const plain = (url) => String(url || "").split("#")[0];
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      return serial(async () => {
+        const tab = await deps.tabs.get(tabId).catch(() => null);
+        if (!tab || !tab.url || tab.pendingUrl || (await appliedJob(tabId)) !== jobId) return false;
+        if (plain(tab.url) !== plain(from) && !deps.confirmed(tab.url)) return false;
+        if (tab.windowId != null && (await deps.tabs.query({ windowId: tab.windowId })).length < 2) return false;
+        return deps.tabs.remove(tabId).then(() => true, () => false);
+      });
+    }
+
     /** Chrome closed the tab: a queue tab not yet submitted shows as Tab Closed. */
     function removed(tabId) {
       return serial(() => forget(tabId, true));
@@ -662,7 +676,7 @@
       return entry && entry.state === "applied" ? entry.jobId : null;
     }
 
-    return { open, status, show, close, loaded, filled, stuck, submitted, removed, isQueueTab, appliedJob, openJob };
+    return { open, status, show, close, loaded, filled, stuck, submitted, closeApplied, removed, isQueueTab, appliedJob, openJob };
   }
 
   return { create, fillState, formUrl, resumeOf, submitFrame, MAX_TABS, REASONS };
