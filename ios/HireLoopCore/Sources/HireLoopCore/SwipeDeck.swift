@@ -49,12 +49,20 @@ public struct DeckState: Equatable, Sendable {
     public var exhausted = false
     /// A sentence for the user, cleared by `SwipeDeck.clearMessage()`.
     public var message: String?
-    /// The last swipe the server took, if it can be taken back.
+    /// Why the last load of matches failed, until one works: the empty deck
+    /// says it, after the message's toast has gone.
+    public var loadError: String?
+    /// The last swipe the server took, if it can be taken back. Nil while a
+    /// swipe is still being written, so Undo never takes back an older one.
     public var undo: UndoableSwipe?
     /// Right swipes the server queued this session.
     public var queuedCount = 0
 
     public init() {}
+
+    /// Nothing to swipe and nothing coming: what the app checks when it
+    /// comes back to the front, to look for new matches.
+    public var needsReload: Bool { cards.isEmpty && !loading }
 }
 
 public struct UndoableSwipe: Equatable, Sendable {
@@ -103,6 +111,11 @@ public final class SwipeDeck {
     /// second swipe waits for the first, and Undo waits for every swipe
     /// before it, so it always takes back the last one.
     private let writes = SerialLock()
+    /// The last swipe the server took, read and written only inside `writes`.
+    /// A swipe that failed changed nothing, so this one stays undoable.
+    private var lastWritten: UndoableSwipe?
+    /// Swipes made and not yet written.
+    private var pending = 0
 
     public init(source: DeckSource, refillBelow: Int = 3) {
         self.source = source
@@ -125,9 +138,17 @@ public final class SwipeDeck {
     public func swipe(_ direction: Swipe) async {
         // The card leaves at once, before any wait, so the next swipe takes the next card.
         guard let card = state.cards.first else { return }
-        state.cards.removeFirst()
-        state.undo = nil
-        await writes.run { await send(card, direction) }
+        // One change, so no screen ever sees the next card with the old Undo.
+        var next = state
+        next.cards.removeFirst()
+        next.undo = nil
+        state = next
+        pending += 1
+        await writes.run {
+            await send(card, direction)
+            pending -= 1
+            state.undo = pending == 0 ? lastWritten : nil
+        }
         if state.cards.count < refillBelow { await refill(force: false) }
     }
 
@@ -141,7 +162,7 @@ public final class SwipeDeck {
             }
             let stage = written.stage
             let changed = (direction == .right && stage == Stages.queued) || (direction == .left && stage == Stages.skipped)
-            state.undo = changed ? UndoableSwipe(card: card, direction: direction) : nil
+            lastWritten = changed ? UndoableSwipe(card: card, direction: direction) : nil
             if direction == .right && changed { state.queuedCount += 1 }
             state.message = changed ? nil : SwipeDeck.alreadyMessage(card, stage)
         } catch let e as ApiError {
@@ -159,7 +180,7 @@ public final class SwipeDeck {
     /// Takes back the last swipe: the job leaves the queue (or stops being skipped) and returns on top.
     public func undo() async {
         await writes.run {
-            guard let last = state.undo else { return }
+            guard let last = lastWritten else { return }
             do {
                 if last.direction == .right {
                     try await source.dequeue(last.card.id)
@@ -167,10 +188,12 @@ public final class SwipeDeck {
                     try await source.unpass(last.card.id)
                 }
                 state.cards.insert(last.card, at: 0)
+                lastWritten = nil
                 state.undo = nil
                 if last.direction == .right { state.queuedCount -= 1 }
             } catch let e as ApiError {
                 // A 409: the extension already started this job, so it stays.
+                lastWritten = nil
                 state.undo = nil
                 state.message = e.message
             } catch {
@@ -196,6 +219,14 @@ public final class SwipeDeck {
         }
     }
 
+    static let noExperience = "Add your experience in HireLoop first. Your matches are scored against it."
+
+    private func failed(_ why: String) {
+        state.loading = false
+        state.message = why
+        state.loadError = why
+    }
+
     private func refill(force: Bool) async {
         await refills.run {
             if !force && state.exhausted { return }
@@ -206,14 +237,11 @@ public final class SwipeDeck {
                 state.cards += fresh
                 state.loading = false
                 state.exhausted = fresh.isEmpty
+                state.loadError = nil
             } catch let e as ApiError {
-                state.loading = false
-                state.message = e.status == 404
-                    ? "Add your experience in HireLoop first. Your matches are scored against it."
-                    : e.message
+                failed(e.status == 404 ? SwipeDeck.noExperience : e.message)
             } catch {
-                state.loading = false
-                state.message = Unreachable.message
+                failed(Unreachable.message)
             }
         }
     }

@@ -2,14 +2,41 @@ import Charts
 import HireLoopCore
 import SwiftUI
 
-struct StatsView: View {
+/// The Auto Apply tab: the two choices of the website's Settings > Auto
+/// Apply (both on until the user turns them off), then the statistics,
+/// which used to be a tab of their own. One scrolling column.
+struct AutoApplyView: View {
     @Bindable var model: AppModel
-    let account: Account
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let settings = model.autoApply {
+                            Choice(
+                                title: "Submit for me",
+                                line: "Submit a queued job's form once every field it needs is filled. Forms with a CAPTCHA or an account to make wait for you.",
+                                on: settings.submitForMe,
+                                id: "submit-for-me"
+                            ) { on in model.setAutoApply { $0.submitForMe = on } }
+                            .disabled(model.autoApplySaving)
+                            Choice(
+                                title: "Tick terms boxes",
+                                line: "Tick a form's terms, privacy policy and data processing boxes. Boxes about you are never ticked for you.",
+                                on: settings.tickTerms,
+                                id: "tick-terms"
+                            ) { on in model.setAutoApply { $0.tickTerms = on } }
+                            .disabled(model.autoApplySaving)
+                        } else if model.autoApplyError == nil {
+                            Text("Loading your settings…").foregroundStyle(Brand.muted)
+                        }
+                        if let error = model.autoApplyError {
+                            Text(error).foregroundStyle(Brand.skip).accessibilityIdentifier("auto-apply-error")
+                        }
+                    }
+                    .panel()
+                    Text("Statistics").font(.headline).padding(.top, 4)
                     if let error = model.statsError {
                         Text(error).foregroundStyle(Brand.skip).accessibilityIdentifier("stats-error")
                     }
@@ -18,27 +45,42 @@ struct StatsView: View {
                     } else if model.statsLoading {
                         ProgressView().frame(maxWidth: .infinity).padding(48)
                     }
-                    Text("Signed in as \(account.email)")
-                        .font(.footnote)
-                        .foregroundStyle(Brand.muted)
-                        .padding(.top, 12)
-                    Button(role: .destructive) { model.signOut() } label: {
-                        Text(model.signingOut ? "Signing out…" : "Sign out").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(model.signingOut)
-                    .accessibilityIdentifier("sign-out-button")
                 }
                 .padding()
             }
             .background(Brand.well)
-            .refreshable { model.refreshStats() }
-            .navigationTitle("Statistics")
+            .refreshable {
+                model.refreshStats()
+                model.refreshAutoApply()
+            }
+            .navigationTitle("Auto Apply")
             .toolbar {
-                Button("Refresh") { model.refreshStats() }
-                    .disabled(model.statsLoading)
+                Button("Refresh") {
+                    model.refreshStats()
+                    model.refreshAutoApply()
+                }
+                .disabled(model.statsLoading)
             }
         }
+    }
+}
+
+/// One switch with its line under the title.
+private struct Choice: View {
+    let title: String
+    let line: String
+    let on: Bool
+    let id: String
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { on }, set: { onChange($0) })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold))
+                Text(line).font(.footnote).foregroundStyle(Brand.muted)
+            }
+        }
+        .accessibilityIdentifier("switch-\(id)")
     }
 }
 
@@ -77,7 +119,6 @@ struct StatsBody: View {
             StageRow(label: "Interviewing", count: stats.interviewing, color: Brand.indigo)
             StageRow(label: "Offers", count: stats.offers, color: Brand.mint)
             StageRow(label: "Rejected", count: stats.rejected, color: Brand.muted)
-            StageRow(label: "Saved", count: stats.saved, color: Brand.muted)
             StageRow(label: "Skipped", count: stats.skipped, color: Brand.muted)
         }
         .panel()

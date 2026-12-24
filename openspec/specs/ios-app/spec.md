@@ -34,7 +34,7 @@ A left swipe (or the cross button) SHALL save the job as skipped, so the matches
 
 ### Requirement: Undo takes back the last swipe
 
-The app SHALL offer Undo for the last swipe that changed the job's stage, and SHALL send swipes to the server in the order they were made, so Undo always takes back the last one.
+The app SHALL offer Undo for the last swipe that changed the job's stage, and SHALL send swipes to the server in the order they were made, so Undo always takes back the last one. A swipe that can't reach the server changes nothing, so the swipe before it SHALL stay undoable; Undo SHALL be off while a swipe is still being written.
 
 #### Scenario: Undo a right swipe
 
@@ -45,6 +45,11 @@ The app SHALL offer Undo for the last swipe that changed the job's stage, and SH
 
 - **WHEN** Undo can't reach the server
 - **THEN** Undo stays available to try again
+
+#### Scenario: A later swipe fails
+
+- **WHEN** the applicant queues one job, then swipes the next while the server can't be reached
+- **THEN** the second card comes back on top and Undo still takes the first job out of the queue
 
 ### Requirement: Date Posted narrows the deck
 
@@ -57,20 +62,25 @@ The deck SHALL offer the Jobs page's Date Posted choices (Past 24 Hours, Past 3 
 
 ### Requirement: Statistics come from the applications list
 
-The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage, counting days on the phone's own calendar.
+The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage, counting days on the phone's own calendar. A saved job SHALL count as In progress, as the web app's Tracker shows it, and there SHALL be no Saved row.
 
 #### Scenario: Rates with no applications
 
 - **WHEN** the applicant has applied to nothing
 - **THEN** the rates show no value instead of 0%
 
+#### Scenario: A saved job
+
+- **WHEN** the applicant has one job saved and one started
+- **THEN** Statistics shows two In progress and no Saved row
+
 ### Requirement: The HireLoop tab shows the website and stays on it
 
-The HireLoop tab SHALL show the HireLoop website named by the API's `web_url` (or the address the user types), SHALL open any link to another site in Safari, SHALL open no new windows, SHALL refuse invalid certificates, and Sign out SHALL clear the website's cookies and storage.
+The Documents and Profile tabs SHALL show the HireLoop website named by the API's `web_url` (or the address the user types), opened on its Resumes and Profile pages, SHALL open any link to another site in Safari, SHALL open no new windows, SHALL refuse invalid certificates, and Sign out, on the Profile tab, SHALL clear the website's cookies and storage.
 
 #### Scenario: A link to another site
 
-- **WHEN** a page in the HireLoop tab links to another site
+- **WHEN** a page in the Documents tab links to another site
 - **THEN** the link opens in Safari and the tab stays on its page
 
 ### Requirement: The app talks only to the server its user typed
@@ -89,18 +99,134 @@ The app SHALL accept an `https://` address anywhere and an `http://` address onl
 
 ### Requirement: Filters narrow the deck
 
-The Swipe tab SHALL offer the Jobs page's Workplace, Job Type, Experience and Sponsors Visas choices. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches.
+The Swipe tab SHALL offer the Jobs page's Location, Role, Workplace, Job Type, Experience, Salary, Start Date and Sponsors Visas choices. Location, Role and Start Date SHALL list what the user's server lists, and a chosen value SHALL stay on screen to turn off even when the server no longer lists it. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches.
 
 #### Scenario: Remote only
 
 - **WHEN** the applicant picks Remote under Workplace
 - **THEN** only remote matches are dealt, and the Filters chip shows one choice on
 
+#### Scenario: A place from the server's list
+
+- **WHEN** the applicant picks a place the server lists under Location
+- **THEN** only matches in that place are dealt
+
+#### Scenario: Salary follows the job types
+
+- **WHEN** the applicant picks only Full-Time, which is paid by the year
+- **THEN** Salary offers the yearly presets only, and an hourly minimum that was on is dropped
+
 ### Requirement: The app follows the phone's light or dark setting
 
-The iOS app SHALL draw in the web app's light palette when the phone is light and in its dark palette when the phone is dark, and the HireLoop tab's website SHALL see the same setting.
+The iOS app SHALL draw in the web app's light palette when the phone is light and in its dark palette when the phone is dark, and the website tabs SHALL see the same setting.
 
 #### Scenario: Phone set to dark
 
 - **WHEN** the phone is set to dark and the applicant opens the Swipe tab
 - **THEN** the cards, chips and panels are drawn in the dark palette
+
+### Requirement: The iOS deck's cards show the company's logo from the user's server
+
+A card in the iOS app SHALL show the company's logo when the user's HireLoop server keeps a bitmap icon for the company's website, and the company's first letter otherwise. The app SHALL fetch logos only from the user's own server, without the session's token, and SHALL ask for each company's logo at most once per session.
+
+#### Scenario: A company the server has an icon for
+
+- **WHEN** the top card's company has a website whose icon the server keeps
+- **THEN** the card shows that icon, named "<company> logo" for VoiceOver, in place of the company's letter
+
+#### Scenario: A company with no icon
+
+- **WHEN** the company has no website, the server has no icon for it, or the icon is an SVG
+- **THEN** the card shows the company's first letter
+
+#### Scenario: A logo request carries no token
+
+- **WHEN** the app asks the server for a company's logo
+- **THEN** the request has no Authorization header
+
+### Requirement: An iOS card names the posting's site
+
+A card in the iOS app SHALL name the site its application link opens, as the web app's job card does: the hiring system or job site when the host is one HireLoop knows, else "Company Site", and nothing for a link that isn't a web address.
+
+#### Scenario: A Greenhouse posting
+
+- **WHEN** a match's link is on `boards.greenhouse.io`
+- **THEN** its card says "Greenhouse" beside when it was posted
+
+### Requirement: Swipe is the iOS app's main screen of four tabs
+
+The signed-in iOS app SHALL open on Swipe and SHALL have four tabs, in this order: Swipe, Auto Apply, Documents and Profile, the same as the Android app.
+
+#### Scenario: Signing in on iOS
+
+- **WHEN** the applicant signs in
+- **THEN** the swipe deck shows, and the tab bar reads Swipe, Auto Apply, Documents, Profile
+
+### Requirement: The iOS Auto Apply tab holds its settings and the statistics
+
+The Auto Apply tab SHALL show Submit for me and Tick terms boxes as the server keeps them, save a change at once over the server's current settings, and show the statistics under them.
+
+#### Scenario: Turning Submit for me off on iOS
+
+- **WHEN** the applicant turns off Submit for me on the Auto Apply tab
+- **THEN** the server keeps it off, and Tick terms boxes and the website's Swipe choice stay as they were
+
+#### Scenario: A server older than the settings
+
+- **WHEN** the signed-in server has no Auto Apply settings to read
+- **THEN** the tab says the server needs updating to change them, and the statistics still show
+
+### Requirement: The iOS empty deck says why the matches didn't load
+
+When loading the matches fails, the empty deck SHALL say so with the reason (the server couldn't be reached, or the applicant has no experience to score against) until a load works, after the toast has gone.
+
+#### Scenario: No experience yet
+
+- **WHEN** the server has no profile for the applicant
+- **THEN** the empty deck says "Couldn't load your matches." with the sentence to add experience in HireLoop first
+
+### Requirement: The iOS app looks for new matches when it comes back to the front
+
+When the app comes back from the background with an empty deck and no load running, it SHALL load the matches again; on the Auto Apply tab it SHALL read the statistics and the switches again. Cards still on the deck SHALL stay.
+
+#### Scenario: A posting came in while the app was away
+
+- **WHEN** the applicant has seen every match, a new posting comes in, and the app comes back to the front
+- **THEN** the new posting is on top of the deck
+
+### Requirement: The iOS app shows only the newest answer for the account
+
+The statistics and the Auto Apply switches SHALL show only the answer to the newest read. An answer that arrives after a newer read, after a save, or after sign-out SHALL be dropped, so one account's numbers never show for the next.
+
+#### Scenario: Signed out while statistics load
+
+- **WHEN** the applicant signs out before the statistics read ends
+- **THEN** the late answer is dropped and the next sign-in starts with no statistics shown
+
+### Requirement: The iOS deck reads well with VoiceOver and large text
+
+VoiceOver SHALL read each "Why it matches" line as "Matches: <text>" or "Missing: <text>" and SHALL say the toast's sentence. At the largest text sizes the card's title and facts SHALL stay inside the card (they scroll with the highlights) and the swipe buttons SHALL stay usable.
+
+#### Scenario: Largest text size
+
+- **WHEN** the phone uses the largest accessibility text size
+- **THEN** the top card's title is on screen inside the card and the queue button works
+
+### Requirement: An iOS Auto Apply switch saves one at a time
+
+The iOS Auto Apply tab SHALL save one switch at a time, as the Android app does, and a read of the settings that started before or during a save, or that a newer read overtook, SHALL NOT change the switches. A save or read still on its way at sign-out SHALL change nothing shown.
+
+#### Scenario: A double tap on iOS
+
+- **WHEN** the applicant taps a switch twice before the first save ends, even before the switches redraw as disabled
+- **THEN** one save is sent and the switch shows what the server kept
+
+#### Scenario: A slow read and a quick tap on iOS
+
+- **WHEN** the tab opens on a slow server and the applicant turns Submit for me off before the read comes back
+- **THEN** Submit for me stays off
+
+#### Scenario: Signed out while a switch saves on iOS
+
+- **WHEN** the applicant signs out before a switch's save ends
+- **THEN** the late answer is dropped and the next sign-in's tab starts with nothing shown

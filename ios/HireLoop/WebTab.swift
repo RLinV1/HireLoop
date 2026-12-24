@@ -2,16 +2,18 @@ import HireLoopCore
 import SwiftUI
 import WebKit
 
-/// The HireLoop tab: the whole website, every page the web app has, in its
-/// phone layout. Its own sign-in is the website's (email and password; Google
+/// A website tab (Documents, Profile): the website itself in its phone
+/// layout, opened on the holder's page, with every other page of the web app
+/// a link away. Its own sign-in is the website's (email and password; Google
 /// refuses in-app views).
 struct WebTab: View {
     @Bindable var model: AppModel
+    let holder: WebHolder
     @State private var problem: String?
 
     var body: some View {
         if let site = model.webAddress {
-            WebsiteView(holder: model.web, site: site) { problem = $0 }
+            WebsiteView(holder: holder, site: site) { problem = $0 }
                 .ignoresSafeArea(edges: .bottom)
                 .overlay(alignment: .top) {
                     if let problem {
@@ -20,7 +22,7 @@ struct WebTab: View {
                             HStack {
                                 Button("Try again") {
                                     self.problem = nil
-                                    model.web.reload()
+                                    holder.reload()
                                 }
                                 .buttonStyle(.borderedProminent)
                                 Button("Change address") {

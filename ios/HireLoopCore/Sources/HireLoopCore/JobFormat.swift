@@ -2,24 +2,35 @@ import Foundation
 
 /// How a job card says its facts, one short line each.
 public enum JobFormat {
-    static let workStyle = ["remote": "Remote", "hybrid": "Hybrid", "on_site": "On site", "onsite": "On site"]
-    static let jobType = [
-        "internship": "Internship", "full_time": "Full time", "part_time": "Part time",
-        "contract": "Contract", "temporary": "Temporary",
-    ]
     static let period = ["year": "year", "month": "month", "week": "week", "hour": "hour", "day": "day"]
 
-    /// Place and work style, the job type and start, the pay, when it was posted. Empty facts are left out.
-    public static func facts(_ card: JobCard, today: Int? = nil, zone: TimeZone = .current) -> [String] {
+    /// Where the posting came from and the site its link opens, as the web
+    /// app's job card says it (frontend lib/job-source.ts siteLabel). Nil
+    /// when the server names no site the list has.
+    public static func site(_ card: JobCard, _ contract: AppContract = .bundled) -> String? {
+        guard webURL(card.applyUrl) != nil else { return nil }
+        func name(_ value: String?) -> String? {
+            value.flatMap { contract.label("job_site", $0) ?? contract.label("job_source", $0) }
+        }
+        guard let site = name(card.site) else { return nil }
+        let source = card.source == nil ? "Company Job Board" : name(card.source)
+        guard let source, source != site else { return site }
+        return "\(source) · \(site)"
+    }
+
+    /// Place and work style, the job type and start, the pay, when it was posted and where. Empty facts are left out.
+    public static func facts(
+        _ card: JobCard, today: Int? = nil, zone: TimeZone = .current, contract: AppContract = .bundled
+    ) -> [String] {
         let today = today ?? Days.of(Date(), in: zone)
-        let where_ = [card.place, card.workStyle.map { workStyle[$0] ?? $0 }].compactMap { $0 }.filter { !$0.isEmpty }
-        let kind = [card.jobType.map { jobType[$0] ?? $0 }, card.startTerm].compactMap { $0 }.filter { !$0.isEmpty }
+        let where_ = [card.place, card.workStyle.map { contract.label("work_style", $0) ?? $0 }].compactMap { $0 }.filter { !$0.isEmpty }
+        let kind = [card.jobType.map { contract.label("job_type", $0) ?? $0 }, card.startTerm].compactMap { $0 }.filter { !$0.isEmpty }
         return [
             where_.isEmpty ? nil : where_.joined(separator: " · "),
             kind.isEmpty ? nil : kind.joined(separator: " · "),
             pay(card),
-            posted(card.postedAt, today: today, zone: zone),
-        ].compactMap { $0 }
+            [posted(card.postedAt, today: today, zone: zone), site(card, contract)].compactMap { $0 }.joined(separator: " · "),
+        ].compactMap { $0 }.filter { !$0.isEmpty }
     }
 
     /// "$120k to $150k a year", "$45 an hour". Nil when the posting names no pay.
@@ -62,6 +73,12 @@ public enum JobFormat {
               let scheme = c.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = c.host, !host.isEmpty, c.user == nil, c.password == nil else { return nil }
         return c.url
+    }
+
+    /// What VoiceOver reads for one "Why it matches" line, where the card
+    /// draws a check or a cross: "Matches: Python", "Missing: 5 years of Go".
+    public static func highlightLabel(_ h: Highlight) -> String {
+        "\(h.met ? "Matches" : "Missing"): \(h.text)"
     }
 
     /// The letter that stands in for the company's logo.

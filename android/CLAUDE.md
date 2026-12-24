@@ -12,8 +12,8 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
 
 - `core/`: plain Kotlin on the JVM, no Android. The API client
   (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
-  for the website), the swipe deck's state (`SwipeDeck`), the Date Posted
-  choices (`DatePosted`), the statistics (`Stats`) and the card's wording
+  for the website), the swipe deck's state (`SwipeDeck`), the
+  website's filter list (`AppContract`), the statistics (`Stats`) and the card's wording
   (`JobFormat`), and the Auto Apply tab's switches (`AutoApplyPanel`).
   Everything with logic lives here, so it is unit tested on
   any machine.
@@ -75,10 +75,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   no stats route. A new count belongs in `core/Stats.kt` with a test.
 - **The web app's wording and grouping win.** Statistics counts a saved job
   as In progress, as the Tracker does
-  (`frontend/.../applications/tracker-stage.ts`); a card names its posting's
-  site with the web app's list (`frontend/src/lib/job-source.ts`,
-  `JobFormat.site`). Keep both in step when the website's change, and in
-  the desktop and iOS apps too.
+  (`frontend/.../applications/tracker-stage.ts`). `shared/parity-cases.json` holds the
+  examples, which `ParityTest`, the iPhone app and the website all run.
 - **Sign-in is the extension's**: `POST /autofill/session`,
   `/session/refresh`, `/session/logout`, after `GET /autofill/config` says
   the address is HireLoop. The applicant id is `GET /auth/me`'s `id`.
@@ -189,27 +187,17 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   server's `WEB_URL`. A loopback `web_url` (the self-host default) becomes
   the API's host with the website's port (`WebAddress.guess`); the user can
   type another.
-- **Date Posted is the Jobs page's** (`frontend/.../jobs/filter-query.ts`
-  `DATE_POSTED_OPTIONS`; `backend/app/queries/jobs/filters.py`
-  `POSTED_WITHIN_DAYS`). The server keeps every list to the last two weeks
-  (`RECENT_DAYS`); the chips pass `?posted_within=` to `matches`. Keep
-  `core/DatePosted.kt` in step when the Jobs page's choices change.
-- **The deck's Filters are the Jobs page's too**: Location and Role (choices
-  from `GET /jobs/locations` and `GET /jobs/facets`' `role`, read once per
-  sign-in when the dialog first opens, checked against the API's `PlaceCode`
-  and `RoleSlug` patterns and capped at its 60 each), Workplace, Job Type,
-  Experience and Visa (`frontend/.../jobs/filter-query.ts`
-  `WORKPLACE_OPTIONS`, `JOB_TYPE_OPTIONS`, `EXPERIENCE_OPTIONS`,
-  `VISA_OPTIONS`), Salary (the `PAY_OPTIONS` presets as `min_pay` and
-  `pay_per`, Hourly or Yearly only as `payUnits` allows for the picked job
-  types; a pay in a unit they no longer use is dropped) and Start Date
-  (`/jobs/facets`' `start_term`, checked against `SeasonKey`, at most 12),
-  sent with `GET /jobs`' own names (`routers/jobs.py`
-  `read_filters`, which `matches` reads). Not Auto Apply Supported:
+- **Date Posted, the Filters dialog and the names on a card come from the
+  website's own list** (`docs/app-parity.md`): the server's
+  `GET /app-contract`, kept in the phone's settings, else the copy in
+  `core/src/main/resources/` (written by `node shared/sync.mjs`, never by
+  hand). `AppContract` reads it and `DeckFilters` holds the picks by query
+  name, so a new choice or filter needs no app change. Only a new kind of
+  filter does: until then the app skips it. A list the server names
+  (`options_from`) also needs its values' pattern in
+  `JobFilter.serverTakes`, or the API answers 422. Not Auto Apply Supported:
   `matches` deals only postings auto apply can fill, so it would change
-  nothing. `core/DeckFilters.kt` keeps the
-  lists; a saved value that is no longer offered is dropped on read. Keep it
-  in step with the Jobs page.
+  nothing.
 - **Logos come from the user's own server only**: `HireLoopApi.logo` asks
   `GET /company-logos/{domain}` with no token, takes only an `image/*`
   answer up to the server's own 512 KB cap, and checks the domain against

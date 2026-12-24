@@ -43,7 +43,7 @@ final class JobFormatTests: XCTestCase {
     func testFacts() {
         let today = Days.from(year: 2026, month: 12, day: 22)
         XCTAssertEqual(JobFormat.facts(card(), today: today, zone: utc), [
-            "New York, NY · Hybrid", "Full time · Summer 2027", "$120k to $150k a year", "Posted 3 days ago",
+            "New York, NY · Hybrid", "Full-Time · Summer 2027", "$120k to $150k a year", "Posted 3 days ago",
         ])
     }
 
@@ -101,9 +101,9 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(s.applied, 4)
         XCTAssertEqual(s.queued, 2)
         XCTAssertEqual(s.needsYou, 1)
-        XCTAssertEqual(s.inProgress, 1)
+        // A saved job counts as In progress, as in the web app's Tracker.
+        XCTAssertEqual(s.inProgress, 2)
         XCTAssertEqual(s.skipped, 1)
-        XCTAssertEqual(s.saved, 1)
         XCTAssertEqual(s.appliedLast7Days, 3)
         XCTAssertEqual(s.responseRate, 0.75)
         XCTAssertEqual(s.interviewRate, 0.5)
@@ -119,5 +119,12 @@ final class StatsTests: XCTestCase {
         XCTAssertNil(s.responseRate)
         XCTAssertEqual(Stats.percent(s.responseRate), "–")
         XCTAssertEqual(Stats.percent(0.333), "33%")
+    }
+}
+
+final class HighlightLabelTests: XCTestCase {
+    func testVoiceOverSaysMatchesOrMissingInPlaceOfTheSymbol() {
+        XCTAssertEqual(JobFormat.highlightLabel(Highlight(text: "Python", met: true)), "Matches: Python")
+        XCTAssertEqual(JobFormat.highlightLabel(Highlight(text: "5 years of Go", met: false)), "Missing: 5 years of Go")
     }
 }
