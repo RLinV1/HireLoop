@@ -9,6 +9,7 @@ import asyncio
 import pytest
 
 from app.scripts import job_refresh
+from app.services import local_models
 
 pytestmark = pytest.mark.anyio
 
@@ -76,6 +77,7 @@ def test_the_keyword_model_is_the_local_ollama_alone(monkeypatch) -> None:
     assert only.base_url == "http://ollama:11434/v1"
     assert only.model == "qwen3.5:4b"
     assert only.api_key is None
+    assert only.temperature == local_models.OLLAMA_TEMPERATURE
     # The chain is that endpoint alone.
     assert [e for e, _ in job_refresh.local_llm()._endpoints] == [only]
 

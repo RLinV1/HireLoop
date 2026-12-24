@@ -107,7 +107,7 @@ tool calls. With no model reachable, Scout answers "offline".
 ### The endpoint chain
 
 For more than one model, set `SCOUT_ENDPOINTS`: a JSON list tried in order,
-each item `{"base_url", "model", "api_key"?, "reasoning_effort"?}`. Unset, the
+each item `{"base_url", "model", "api_key"?, "reasoning_effort"?, "temperature"?}`. Unset, the
 chain is the one endpoint the four variables above name.
 
 A feature asks for a **size**, never a model by name: `large` for writing and
@@ -133,6 +133,13 @@ every endpoint, so a hosted model named by the four variables alone got a
 value it rejects. The API gives the stack's own Ollama `none` when no effort
 is set (`backend/app/services/local_models.py`, `OLLAMA_EFFORT`). **Never send
 `tool_choice`**: Ollama does not support it, and a test checks the request body.
+
+`temperature` is per endpoint too, sent only when set, with a presence penalty
+of 0. The API gives the stack's own Ollama 0.2 (`OLLAMA_TEMPERATURE`). The
+Qwen 3.5 models ship with temperature 1 and a presence penalty of 1.5
+(`ollama show --parameters`), which push a small model away from the facts and
+words it was given. A hosted model keeps its provider's defaults, since some
+reject the parameter.
 
 ## Replies
 

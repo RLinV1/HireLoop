@@ -61,6 +61,7 @@ from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
+from app.services.local_models import OLLAMA_TEMPERATURE
 
 logger = logging.getLogger("job_refresh")
 
@@ -88,7 +89,7 @@ def local_endpoint(chosen: str | None = None) -> Endpoint:
     JOBS_OLLAMA_MODEL wins over `chosen`, the model saved in Settings."""
     url = os.environ.get("JOBS_OLLAMA_URL", "").strip() or DEFAULT_OLLAMA_URL
     model = os.environ.get("JOBS_OLLAMA_MODEL", "").strip() or chosen or DEFAULT_OLLAMA_MODEL
-    return Endpoint(url, model, None, "none")
+    return Endpoint(url, model, None, "none", OLLAMA_TEMPERATURE)
 
 
 def local_llm(chosen: str | None = None) -> LLM:
