@@ -12,6 +12,7 @@ from app.models.linkedin_connections import Linkedin_Connection as Row
 from app.services.linkedin_import import same_company
 
 SHOWN = 10
+SPELLINGS_READ = 200
 
 
 async def replace(session: AsyncSession, applicant_id: uuid.UUID, rows: list[dict]) -> None:
@@ -40,10 +41,16 @@ async def people_at(session: AsyncSession, applicant_id: uuid.UUID, *names: str)
     keys = {key for name in names if (key := company_key(name))}
     if not keys:
         return [], 0
+    mine = (Row.applicant_id == applicant_id, Row.company_key.in_(keys))
+    written = await session.execute(select(Row.company).where(*mine).distinct().limit(SPELLINGS_READ))
+    spellings = [company for company in written.scalars() if any(same_company(name, company) for name in names)]
+    if not spellings:
+        return [], 0
     found = await session.execute(
-        select(Row)
-        .where(Row.applicant_id == applicant_id, Row.company_key.in_(keys))
+        select(Row, func.count().over())
+        .where(*mine, Row.company.in_(spellings))
         .order_by(Row.connected_on.desc().nulls_last(), Row.name, Row.position_in_file)
+        .limit(SHOWN)
     )
-    people = [row for row in found.scalars().all() if any(same_company(name, row.company) for name in names)]
-    return people[:SHOWN], len(people)
+    rows = found.all()
+    return [row[0] for row in rows], rows[0][1] if rows else 0

@@ -2,11 +2,11 @@ import asyncio
 import datetime
 import uuid
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 from sqlalchemy import text
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_session
@@ -120,9 +120,8 @@ def test_the_refusal_says_not_to_resave_the_file():
 
 
 class FakeSession:
-    def __init__(self, rows: list | None = None) -> None:
+    def __init__(self) -> None:
         self.events: list[str] = []
-        self.rows = rows or []
 
     async def commit(self):
         self.events.append("commit")
@@ -132,12 +131,6 @@ class FakeSession:
 
     async def execute(self, *_):
         return self
-
-    def scalars(self):
-        return self
-
-    def all(self):
-        return self.rows
 
 
 @pytest.mark.parametrize(("wanted", "written", "same"), [
@@ -155,10 +148,34 @@ def test_a_name_with_other_letters_must_be_the_same_name(wanted, written, same):
     assert imports.same_company(wanted, written) is same
 
 
-async def test_people_at_leaves_out_another_company_with_the_same_fold():
-    rows = [SimpleNamespace(company="ABC 銀行"), SimpleNamespace(company="ABC 商事")]
-    people, total = await store.people_at(FakeSession(rows), uuid.uuid4(), "ABC 商事")
-    assert (people, total) == ([rows[1]], 1)
+class SpellingsThenPeople:
+    def __init__(self, spellings, people):
+        self.answers = [SimpleNamespace(scalars=lambda: spellings), SimpleNamespace(all=lambda: people)]
+        self.asked = []
+
+    async def execute(self, statement):
+        self.asked.append(statement.compile(dialect=postgresql.dialect()))
+        return self.answers[len(self.asked) - 1]
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [(["ABC 商事"], ["ABC 商事"]), (["ABC 商事", "ABC, Inc."], ["ABC 商事", "ABC"])],
+)
+async def test_people_at_reads_only_the_matching_spellings_and_a_few_people(names, expected):
+    person = SimpleNamespace(name="Ada Quill")
+    session = SpellingsThenPeople(["ABC 商事", "ABC", "ABC 銀行"], [(person, 30_000)])
+    assert await people_at(session, uuid.uuid4(), *names) == ([person], 30_000)
+    spellings, people = session.asked
+    assert store.SPELLINGS_READ in spellings.params.values()
+    assert expected in people.params.values()
+    assert store.SHOWN in people.params.values()
+
+
+async def test_people_at_asks_for_no_one_when_no_spelling_matches():
+    session = SpellingsThenPeople(["ABC 銀行"], [])
+    assert await people_at(session, uuid.uuid4(), "ABC 商事") == ([], 0)
+    assert len(session.asked) == 1
 
 
 @pytest.fixture
@@ -281,13 +298,9 @@ async def test_people_at_a_company_match_the_fold_and_not_a_near_name(student): 
     for near in ("Lockheed", "Acm", "Acme Labs"):
         assert (await _known(client, me, near))["known"] == []
 
-
-async def test_people_under_any_listed_spelling_are_found():
-    rows = [SimpleNamespace(company=company) for company in ("ABC 商事", "ABC", "ABC 銀行")]
-    found = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
-    session = SimpleNamespace(execute=AsyncMock(return_value=found))
-    people, total = await people_at(session, uuid.uuid4(), "ABC 商事", "ABC, Inc.")
-    assert ([person.company for person in people], total) == (["ABC 商事", "ABC"], 2)
+    await _upload(client, export("Mei,Sato,,,ABC 商事,Dev,", "Ken,Ito,,,ABC 銀行,Dev,"))
+    trading = await _known(client, me, "ABC 商事")
+    assert [p["name"] for p in trading["known"]] == ["Mei Sato"] and trading["known_total"] == 1
 
 
 def _returns(value):
