@@ -21,6 +21,7 @@ from app.connector.server import ROUTES as CONNECTOR_ROUTES
 from app.connector.server import connector
 from app.db import get_sessionmaker
 from app.routers.ai_settings import router as ai_settings_router
+from app.routers.app_contract import router as app_contract_router
 from app.routers.applications import router as applications_router
 from app.routers.apply_app import router as apply_app_router
 from app.routers.apply_reports import router as apply_reports_router
@@ -139,6 +140,7 @@ async def extension_version(request: Request, call_next):
 
 app.include_router(auth_router)
 app.include_router(jobs_router)
+app.include_router(app_contract_router)
 app.include_router(companies_router)
 app.include_router(company_logos_router)
 app.include_router(applications_router)

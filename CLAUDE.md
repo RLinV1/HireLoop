@@ -106,6 +106,8 @@ Python tooling.
 - `ios/`: the iOS app (SwiftUI), the Android app's twin: the HireLoop tab
   is the website in an in-app view, plus swiping on matches and statistics.
   Its logic is the `HireLoopCore` Swift package. `ios/CLAUDE.md`.
+- `shared/`: the lists the website and the apps share, and the script that
+  copies them into each part (`node shared/sync.mjs`). `docs/app-parity.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that
@@ -116,6 +118,22 @@ Python tooling.
   set `HIRELOOP_HOSTED=true` (the live site); a fork that deploys its own
   instance changes both.
 - `docs/`: design notes that span the repo (below).
+
+## Keep the apps in sync with the website
+
+The website is the main app. Android, iPhone, Windows and Mac follow it, by
+the standard in `docs/app-parity.md`.
+
+- **After every change to `frontend/`, or to an API route the apps call, run
+  the `port-sync` agent (`.claude/agents/port-sync.md`) before you open the
+  pull request.** It checks each app and updates the ones that fall behind.
+  Put its result, one line per app, in the pull request. Raymond asked for
+  this (2026-12-24) because website fixes were not reaching the apps.
+- **Swipe is the default screen on Android and iPhone only.** On the website
+  and the Windows and Mac apps it is experimental: off until the user turns it
+  on in Settings > Experimental Features.
+- **The Windows and Mac app looks identical to the website.** It adds only the
+  window, menu, tray icon, notifications and connecting to a server.
 
 ## The database
 
@@ -215,6 +233,8 @@ of its files. When you learn something the hard way, write it into the nearest
   `CLAUDE.md`.
 - `docs/architecture.md`: how the parts fit together. Start here if you are
   new.
+- `docs/app-parity.md`: the standard that keeps the phone and desktop apps
+  in sync with the website.
 - `docs/job-pipeline.md`, `docs/search.md`: how postings are scraped, stored,
   searched and filtered.
 - `docs/resume.md`, `job_posting.md`, `avatar.md`, `auth.md`: schema and auth

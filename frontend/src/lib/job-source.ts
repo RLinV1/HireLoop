@@ -1,32 +1,8 @@
-export const SOURCE_OPTIONS: { value: string; label: string }[] = [
-  { value: "boards", label: "Company Job Boards" },
-  { value: "simplify", label: "Simplify" },
-  { value: "jobright", label: "Jobright" },
-];
+import { filterOptions } from "./contract-options.ts";
 
-export const SITE_OPTIONS: { value: string; label: string }[] = [
-  { value: "ashby", label: "Ashby" },
-  { value: "bamboohr", label: "BambooHR" },
-  { value: "dayforce", label: "Dayforce" },
-  { value: "eightfold", label: "Eightfold" },
-  { value: "greenhouse", label: "Greenhouse" },
-  { value: "icims", label: "iCIMS" },
-  { value: "jazzhr", label: "JazzHR" },
-  { value: "jobvite", label: "Jobvite" },
-  { value: "lever", label: "Lever" },
-  { value: "oracle", label: "Oracle" },
-  { value: "paylocity", label: "Paylocity" },
-  { value: "pinpoint", label: "Pinpoint" },
-  { value: "recruitee", label: "Recruitee" },
-  { value: "rippling", label: "Rippling" },
-  { value: "smartrecruiters", label: "SmartRecruiters" },
-  { value: "successfactors", label: "SuccessFactors" },
-  { value: "tiktok", label: "TikTok" },
-  { value: "ukg", label: "UKG" },
-  { value: "workable", label: "Workable" },
-  { value: "workday", label: "Workday" },
-  { value: "company", label: "Company Site" },
-];
+export const SOURCE_OPTIONS = filterOptions<string>("job_source");
+
+export const SITE_OPTIONS = filterOptions<string>("job_site");
 
 const LABELS = new Map([...SITE_OPTIONS, ...SOURCE_OPTIONS].map((o) => [o.value, o.label]));
 
