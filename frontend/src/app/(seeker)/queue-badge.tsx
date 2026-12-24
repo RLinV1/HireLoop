@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
 import { readQueueCount } from "./auto-apply/actions";
 import { readStageChanges, subscribeStageChanges } from "./jobs/shown-list";
@@ -22,7 +22,8 @@ const noChanges = () => null;
  * whenever those change after it was drawn. The extension finishes a job in
  * another tab, which writes no stage change here, so the badge also reads the
  * count when the page changes and when the applicant comes back to this tab.
- * Nothing shows at zero, or when the count can't be read.
+ * A read that fails keeps the last count: a rejected one in a transition would
+ * take the whole app down. Nothing shows at zero.
  */
 export function QueueBadge({ initial }: { initial: number | null }) {
   const [count, setCount] = useState(initial);
@@ -31,24 +32,23 @@ export function QueueBadge({ initial }: { initial: number | null }) {
   const pathname = usePathname();
   const seen = useRef({ changes, pathname });
 
+  const refresh = useCallback(() => {
+    startTransition(async () => {
+      const next = await readQueueCount().catch(() => null);
+      if (next !== null) setCount(next);
+    });
+  }, []);
+
   useEffect(() => {
     if (changes === seen.current.changes && pathname === seen.current.pathname) return;
     seen.current = { changes, pathname };
-    startTransition(async () => {
-      setCount(await readQueueCount());
-    });
-  }, [changes, pathname]);
+    refresh();
+  }, [changes, pathname, refresh]);
 
   useEffect(() => {
-    const onReturn = () => {
-      if (document.visibilityState !== "visible") return;
-      startTransition(async () => {
-        setCount(await readQueueCount());
-      });
-    };
-    document.addEventListener("visibilitychange", onReturn);
-    return () => document.removeEventListener("visibilitychange", onReturn);
-  }, []);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
 
   if (!count) return null;
   return <RailCount count={count}>{count === 1 ? "job" : "jobs"} in the queue</RailCount>;

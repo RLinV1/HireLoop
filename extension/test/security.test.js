@@ -527,6 +527,7 @@ test("a tab whose icon was closed stays clear until the toolbar icon is pressed"
   w.listeners.updated(2, { status: "complete" });
   await settle();
   assert.deepEqual(placed(w), []);
+  assert.equal(w.tabMessages.at(-1).message.type, "pagePanelGone", "a page kept for Back loses its icon too");
   const framed = { ...POPUP, tab: { id: 2, url: tabs[0].url }, frameId: 4 };
   const refused = await send(w, { type: "status" }, framed);
   assert.equal(refused.ok, false, "a closed tab's page can't frame the panel itself");

@@ -290,28 +290,56 @@ test("the applicant's submit finishes the application as submitted, once", async
   assert.equal(await w.q.submitted(555), false);
 });
 
-test("a submitted tab closes by itself, and only then", async () => {
+const FORM = "https://jobs.example.test/acme/1/apply";
+async function submittedTab() {
   const w = world({ queued: 2 });
+  w.deps.confirmed = (url) => url.endsWith("/confirmation");
+  w.deps.tabs.query = async ({ windowId }) => [...w.tabs.values()].filter((t) => t.windowId === windowId);
   await w.q.open({});
   const [first, second] = [...w.tabs.keys()];
-  assert.equal(await w.q.closeApplied(first, 0), false);
-  assert.ok(w.tabs.has(first));
-  await w.q.submitted(first);
-  assert.equal(await w.q.closeApplied(first, 0), true);
-  assert.equal(w.tabs.has(first), false);
-  assert.ok(w.tabs.has(second));
+  Object.assign(w.tabs.get(first), { url: FORM, windowId: 7 });
+  Object.assign(w.tabs.get(second), { url: FORM, windowId: 7 });
+  return { ...w, first, second, tab: w.tabs.get(first) };
+}
+
+test("a submitted tab closes by itself, and only then", async () => {
+  const w = await submittedTab();
+  assert.equal(await w.q.closeApplied(w.first, FORM, 0), false);
+  await w.q.submitted(w.first);
+  assert.equal(await w.q.closeApplied(w.first, FORM, 0), true);
+  assert.equal(w.tabs.has(w.first), false);
+  assert.ok(w.tabs.has(w.second));
+  await w.q.removed(w.first);
+  assert.deepEqual((await w.q.status()).closed || [], []);
 });
 
-test("a submitted tab stays when the applicant went on to another site in it", async () => {
-  const w = world({ queued: 2 });
-  await w.q.open({});
-  const [first] = w.tabs.keys();
-  await w.q.submitted(first);
-  const closing = w.q.closeApplied(first, 20);
-  await new Promise((r) => setTimeout(r, 5));
-  w.tabs.get(first).url = "https://elsewhere.test/";
-  assert.equal(await closing, false);
-  assert.ok(w.tabs.has(first));
+test("a submitted tab closes on the site's own confirmation page", async () => {
+  const w = await submittedTab();
+  await w.q.submitted(w.first);
+  w.tab.url = "https://jobs.example.test/acme/1/confirmation";
+  assert.equal(await w.q.closeApplied(w.first, FORM, 0), true);
+});
+
+for (const [name, change] of [
+  ["went on to another job on the same site", (w) => { w.tab.url = "https://jobs.example.test/acme/2"; }],
+  ["went to another site", (w) => { w.tab.url = "https://elsewhere.test/"; }],
+  ["went to a page the extension can't read", (w) => { w.tab.url = undefined; }],
+  ["pressed a link that is still loading", (w) => { w.tab.pendingUrl = "https://jobs.example.test/acme/2"; }],
+  ["has no other tab in the window", (w) => { w.tab.windowId = 9; }],
+]) {
+  test(`a submitted tab stays when the applicant ${name}`, async () => {
+    const w = await submittedTab();
+    await w.q.submitted(w.first);
+    change(w);
+    assert.equal(await w.q.closeApplied(w.first, FORM, 0), false);
+    assert.ok(w.tabs.has(w.first));
+  });
+}
+
+test("a submitted tab whose address wasn't known stays", async () => {
+  const w = await submittedTab();
+  await w.q.submitted(w.first);
+  assert.equal(await w.q.closeApplied(w.first, undefined, 0), false);
 });
 
 test("a submit the server didn't take leaves the tab as it was and says so", async () => {
