@@ -698,6 +698,14 @@ export function OnboardingForm({
     if (bad.size) return fail("Check the links: each must be a web address.");
     setBusy("saving");
     setError(null);
+    // The fields start with the profile's own values, so one emptied here
+    // is erased there. Compared before anything is awaited: a resume's details
+    // arriving meanwhile must not make an untouched field look emptied.
+    const contactChanged = Object.fromEntries(
+      Object.entries(typed).filter(
+        ([key, value]) => (value ?? null) !== (contactSaved.current[key as keyof Contact] ?? null),
+      ),
+    ) as Partial<Contact>;
     // Each action catches its own API failures, but the call to the action
     // can itself fail (the connection drops, the Next server is down), which
     // would leave the button on "Saving…" with no message.
@@ -716,14 +724,6 @@ export function OnboardingForm({
         if (bankError) return fail(bankError);
         bankSaved.current = { ...bankSaved.current, ...answered };
       }
-      // The fields start with the profile's own values, so one emptied here
-      // is erased there.
-      const contactChanged = Object.fromEntries(
-        Object.entries(typed).filter(
-          ([key, value]) =>
-            (value ?? null) !== (contactSaved.current[key as keyof Contact] ?? null),
-        ),
-      ) as Partial<Contact>;
       if (Object.keys(contactChanged).length) {
         const { error: profileError } = await updateProfile(contactChanged);
         if (profileError) return fail(profileError);

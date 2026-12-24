@@ -18,3 +18,4 @@ letters printed the sign-in email, not the contact email her resume gave.
 - Home's matches are the ones the saved Job Preferences keep, by the Jobs page's own filters. The Excellent Matches tile and View All open the Jobs page under them.
 - Emptying a location or link box in onboarding clears it on the profile.
 - Cover letters print the contact email, else the sign-in one.
+- "Authorized to work for any employer without restriction" is answered No for someone who needs sponsorship, not Yes.

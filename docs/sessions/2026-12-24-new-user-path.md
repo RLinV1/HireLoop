@@ -15,3 +15,18 @@ Home, Jobs, search, Tracker, Experiences and Profile.
   now open the same list.
 - Cover letters printed the sign-in email though the resume had filled a
   contact email (`services/identity.py`).
+- The extension read "authorized to work for any employer without restriction"
+  as plain work authorization, so someone who needs sponsorship got a Yes. It
+  now takes both answers (`ANY_EMPLOYER` in `matcher.js`).
+
+## Checked, no change needed
+
+- The local model wrote a letter in 40 s (27 s of it loading) and tailored a
+  resume in 13 s. The letter's fact check caught a made-up "Senior".
+- On a real Ashby form, with every send blocked, the extension filled 6 of 8
+  answers and attached the resume tailored for that job.
+
+## Left
+
+- The daily digest still ignores Job Preferences apart from hidden sites.
+- `form-safety.test.js` takes over 100 s on this Windows machine; CI runs it.
