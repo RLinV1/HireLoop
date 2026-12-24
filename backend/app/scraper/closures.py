@@ -10,16 +10,12 @@ from __future__ import annotations
 import logging
 import uuid
 
-from sqlalchemy import case, func, text
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.models.scraper import Job_Source
 from app.scraper.constants import MASS_CLOSE_FLOOR, MASS_CLOSE_SHARE, RECENT_DAYS
 
 logger = logging.getLogger(__name__)
-
-_sources = Job_Source.__table__
 
 # One statement: identify stale jobs, count them against the surge guard, and
 # close in a single snapshot.  The guard CTE gates the UPDATE: when it returns
@@ -47,8 +43,7 @@ supported AS (
     FROM job_sources js
     JOIN scraper_schedules ss ON js.schedule_id = ss.id
     WHERE ss.enabled = TRUE
-      AND ss.prior_read_at IS NOT NULL
-      AND js.last_seen_at >= ss.prior_read_at
+      AND (ss.prior_read_at IS NULL OR js.last_seen_at >= ss.prior_read_at)
 ),
 to_close AS (
     SELECT DISTINCT s.apply_url FROM stale s
@@ -94,6 +89,28 @@ SELECT
 """)
 
 
+_UPSERT_SOURCES_SQL = text("""\
+INSERT INTO job_sources (
+    schedule_id, apply_url, external_id, description_version, description_fetched_at
+)
+SELECT v.schedule_id, v.apply_url, v.external_id, v.version,
+       CASE WHEN v.version IS NOT NULL THEN now() END
+FROM unnest(
+    CAST(:schedule_ids AS uuid[]), CAST(:apply_urls AS text[]),
+    CAST(:external_ids AS text[]), CAST(:versions AS smallint[])
+) AS v(schedule_id, apply_url, external_id, version)
+ON CONFLICT (schedule_id, apply_url) DO UPDATE SET
+    description_version = CASE
+        WHEN EXCLUDED.description_version > COALESCE(job_sources.description_version, -1)
+        THEN EXCLUDED.description_version ELSE job_sources.description_version END,
+    description_fetched_at = CASE
+        WHEN EXCLUDED.description_version > COALESCE(job_sources.description_version, -1)
+        THEN EXCLUDED.description_fetched_at ELSE job_sources.description_fetched_at END,
+    last_seen_at = GREATEST(job_sources.last_seen_at, EXCLUDED.last_seen_at),
+    external_id = COALESCE(EXCLUDED.external_id, job_sources.external_id)
+""")
+
+
 async def update_sources(
     conn: AsyncConnection,
     schedule_id: uuid.UUID,
@@ -125,66 +142,22 @@ async def bulk_update_sources(
     one per board.  Each board's postings are ``(apply_url, external_id)``
     pairs.  Flattens all boards into one INSERT ... ON CONFLICT.
     """
-    rows: list[dict] = []
-    for schedule_id, postings, inline_versions in boards:
-        iv = inline_versions or {}
-        for url, eid in postings:
-            rows.append({
-                "schedule_id": schedule_id,
-                "apply_url": url,
-                "external_id": eid,
-                "description_version": iv.get(url),
-                "description_fetched_at": func.now() if url in iv else None,
-            })
+    rows = [
+        (schedule_id, url, eid, (inline_versions or {}).get(url))
+        for schedule_id, postings, inline_versions in boards
+        for url, eid in dict(postings).items()
+    ]
     if not rows:
         return
-    # 7 bind parameters per row; asyncpg caps at 32,767.
-    _SOURCES_BATCH = 4000
-    for start in range(0, len(rows), _SOURCES_BATCH):
-        chunk = rows[start : start + _SOURCES_BATCH]
-        stmt = insert(_sources).values(chunk)
-        newer = stmt.excluded.description_version > func.coalesce(
-            _sources.c.description_version, -1
-        )
-        stmt = stmt.on_conflict_do_update(
-            index_elements=[_sources.c.schedule_id, _sources.c.apply_url],
-            set_={
-                "description_version": case(
-                    (newer, stmt.excluded.description_version),
-                    else_=_sources.c.description_version,
-                ),
-                "description_fetched_at": case(
-                    (newer, stmt.excluded.description_fetched_at),
-                    else_=_sources.c.description_fetched_at,
-                ),
-                "last_seen_at": func.greatest(
-                    _sources.c.last_seen_at, stmt.excluded.last_seen_at
-                ),
-                "external_id": func.coalesce(
-                    stmt.excluded.external_id, _sources.c.external_id
-                ),
-            },
-        )
-        await conn.execute(stmt)
-
-
-async def touch_unchanged_sources(
-    conn: AsyncConnection, schedule_ids: list[uuid.UUID]
-) -> None:
-    """Bump last_seen_at for all sources on unchanged boards.
-
-    Unchanged boards skip update_sources, but their jobs are still listed.
-    Without this touch, last_seen_at freezes while advance_reads advances
-    prior_read_at, and after two unchanged reads the closure detection
-    falsely closes every job on those boards."""
-    if not schedule_ids:
-        return
+    schedule_ids, apply_urls, external_ids, versions = map(list, zip(*rows))
     await conn.execute(
-        text(
-            "UPDATE job_sources SET last_seen_at = GREATEST(last_seen_at, now())"
-            " WHERE schedule_id = ANY(:sids)"
-        ),
-        {"sids": schedule_ids},
+        _UPSERT_SOURCES_SQL,
+        {
+            "schedule_ids": schedule_ids,
+            "apply_urls": apply_urls,
+            "external_ids": external_ids,
+            "versions": versions,
+        },
     )
 
 
