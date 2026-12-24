@@ -90,7 +90,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
             {data.total.toLocaleString("en-US")} {data.total === 1 ? "company" : "companies"} with
             open jobs
           </p>
-          <ul className="mt-3 grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
+          <ul className="mt-3 grid grid-cols-1 gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
             {data.companies.map((company) => (
               <li key={company.key}>
                 <Link

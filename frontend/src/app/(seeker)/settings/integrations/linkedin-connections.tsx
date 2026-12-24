@@ -10,9 +10,10 @@ import { Card } from "@/components/ui/card";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { formatDate } from "@/lib/format-date";
 import { connectionsFilesError, type MyConnections } from "@/lib/known-people";
 import { getMyConnections, removeMyConnections, uploadMyConnections } from "@/lib/linkedin-actions";
+
+import { LocalDate } from "../../local-time";
 
 export function LinkedInConnections() {
   const [mine, setMine] = useState<MyConnections | null>(null);
@@ -144,9 +145,14 @@ export function LinkedInConnections() {
       {mine && !failed && (
         <>
           <p className="text-body text-ink">
-            {mine.count > 0 && mine.imported_at
-              ? `${mine.count.toLocaleString("en-US")} connections, imported ${formatDate(mine.imported_at)}. A new file replaces this import.`
-              : "No connections imported yet."}
+            {mine.count > 0 && mine.imported_at ? (
+              <>
+                {mine.count.toLocaleString("en-US")} connections, imported{" "}
+                <LocalDate at={mine.imported_at} />. A new file replaces this import.
+              </>
+            ) : (
+              "No connections imported yet."
+            )}
           </p>
           <div ref={area}>
             <ResumeUpload
