@@ -31,6 +31,7 @@ export type Connections = {
   web_search?: boolean;
   known?: KnownPerson[];
   known_total?: number;
+  can_import?: boolean;
 };
 
 /** Someone a live web search found (`POST /connections/search`), with the
@@ -44,7 +45,9 @@ export type FoundPerson = {
 };
 
 export function hasConnections(connections: Connections | null): boolean {
-  return connections != null && connections.contacts.length + connections.searches.length > 0;
+  if (connections == null) return false;
+  const { contacts, searches, known = [] } = connections;
+  return contacts.length + searches.length + known.length > 0;
 }
 
 /** Whom a note or a web search is about: a job posting, or a company alone. */

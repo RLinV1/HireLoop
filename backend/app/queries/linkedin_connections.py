@@ -34,16 +34,16 @@ async def summary(session: AsyncSession, applicant_id: uuid.UUID) -> tuple[int, 
     return count, imported_at
 
 
-async def people_at(session: AsyncSession, applicant_id: uuid.UUID, company: str) -> tuple[list[Row], int]:
-    """At most `SHOWN` people at this company (`same_company`), newest
-    connection first, and how many there are."""
-    key = company_key(company)
-    if not key:
+async def people_at(session: AsyncSession, applicant_id: uuid.UUID, *names: str) -> tuple[list[Row], int]:
+    """At most `SHOWN` people at the company written as any of `names`
+    (`same_company`), newest connection first, and how many there are."""
+    keys = {key for name in names if (key := company_key(name))}
+    if not keys:
         return [], 0
     found = await session.execute(
         select(Row)
-        .where(Row.applicant_id == applicant_id, Row.company_key == key)
+        .where(Row.applicant_id == applicant_id, Row.company_key.in_(keys))
         .order_by(Row.connected_on.desc().nulls_last(), Row.name, Row.position_in_file)
     )
-    people = [row for row in found.scalars().all() if same_company(company, row.company)]
+    people = [row for row in found.scalars().all() if any(same_company(name, row.company) for name in names)]
     return people[:SHOWN], len(people)

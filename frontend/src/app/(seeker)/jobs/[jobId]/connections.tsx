@@ -14,6 +14,7 @@ import {
   searchHref,
   sourceHref,
   type ConnectionKind,
+  hasConnections,
   type Connections,
   type ConnectionsTarget,
   type FoundPerson,
@@ -44,7 +45,7 @@ export function ConnectionsSection({
   /** A signed-in seeker: only they have an experience bank to write from. */
   canDraft: boolean;
 }) {
-  if (!connections || (connections.contacts.length === 0 && connections.searches.length === 0)) {
+  if (!connections || !hasConnections(connections)) {
     return null;
   }
   return (
@@ -66,6 +67,17 @@ export function ConnectionsSection({
         total={connections.known_total}
         heading={heading === "h2" ? "h3" : "h4"}
       />
+      {connections.can_import && (
+        <p className="text-body mt-2">
+          <IntentLink
+            href="/settings/integrations"
+            className="text-brand hover:text-brand-hover underline underline-offset-2"
+          >
+            Import your LinkedIn connections
+          </IntentLink>{" "}
+          <span className="text-ink-meta">to see who you know here.</span>
+        </p>
+      )}
       {connections.contacts.length > 0 && (
         <ul className="mt-3 flex flex-col gap-3" aria-label="Named in the posting">
           {connections.contacts.map((contact) => {

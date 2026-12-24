@@ -46,7 +46,7 @@ from app.deps import get_current_account, get_signed_in_applicant_id
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.queries.connections import schools_of
-from app.queries.linkedin_connections import people_at
+from app.queries.linkedin_connections import people_at, summary
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.connections import (
     Connections,
@@ -97,6 +97,12 @@ def _applicant(account: AuthenticatedAccount) -> uuid.UUID:
     return account.id
 
 
+async def add_known(session: AsyncSession, applicant_id: uuid.UUID, answer: Connections, *names: str) -> None:
+    people, answer.known_total = await people_at(session, applicant_id, *names)
+    answer.known = [KnownPersonOut.model_validate(person) for person in people]
+    answer.can_import = not people and not (await summary(session, applicant_id))[0]
+
+
 def _answer(
     company: str,
     title: str,
@@ -130,8 +136,7 @@ async def job_connections(
     company, title = await postings.seen_text(session, applicant_id, job) if applicant_id else (job.company_name, job.title)
     answer = _answer(company or "", title or "", job.description, schools, job.company_domain, job.id)
     if applicant_id:
-        people, answer.known_total = await people_at(session, applicant_id, answer.company)
-        answer.known = [KnownPersonOut.model_validate(person) for person in people]
+        await add_known(session, applicant_id, answer, answer.company)
     return answer
 
 

@@ -45,7 +45,7 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 ## Companies (`/companies`, `/companies/[key]`)
 
 - `/companies` lists every company with a job on the Jobs page: logo, name and open job count. A search box matches part of a name; sort by Most Openings (default), Name or Newest; 48 a page. Company names with no Latin letters or digits are not listed.
-- `/companies/[key]` shows the logo, name, website and open job count, then **Possible Connections** (recruiter, alumni and team-page searches and contacts named in its newest postings), then its openings with the Jobs page's cards, filter row and Load More. No Sort and no split view. Saved and applied jobs are not listed.
+- `/companies/[key]` shows the logo, name, website and open job count, then **Possible Connections** (the people you imported who work there, recruiter, alumni and team-page searches and contacts named in its newest postings; with no import, a link to import them), then its openings with the Jobs page's cards, filter row and Load More. No Sort and no split view. Saved and applied jobs are not listed.
 - The company name on a job page and an application page links here.
 
 ## Job posting page (`/jobs/[jobId]`)

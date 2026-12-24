@@ -49,6 +49,7 @@ class Connections(BaseModel):
     web_search: bool = False
     known: list[KnownPersonOut] = []
     known_total: int = 0
+    can_import: bool = False
 
 
 class NoteRequest(BaseModel):

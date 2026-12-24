@@ -13,6 +13,7 @@ from app.main import app
 from app.queries import companies as queries
 from app.queries.jobs.filters import JobFilters, matching
 from app.routers import companies as route
+from app.routers import connections as jobs_route
 from app.services import connections as found
 
 OLD = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
@@ -119,6 +120,8 @@ def test_connections_are_recruiters_alumni_team_pages_and_posting_contacts(clien
     monkeypatch.setattr(route, "schools_of", AsyncMock(return_value=["Stony Brook University"]))
     monkeypatch.setattr(route, "listed_directory", AsyncMock(return_value=queries.directory(
         [_row("Acme", domain="acme.com")])))
+    monkeypatch.setattr(jobs_route, "people_at", AsyncMock(return_value=([], 0)))
+    monkeypatch.setattr(jobs_route, "summary", AsyncMock(return_value=(0, None)))
 
     signed_out = client.get("/companies/acme/connections").json()
     assert [link["kind"] for link in signed_out["searches"]] == ["recruiter", "company"]
@@ -132,6 +135,29 @@ def test_connections_are_recruiters_alumni_team_pages_and_posting_contacts(clien
         ("Jane Doe", "Backend Engineer"), ("Sam Lee", "Designer")]
     assert mine["contacts"][0]["job_id"] == str(job)
     assert mine["title"] == ""
+
+
+@pytest.mark.parametrize(("imported", "people", "can_import"), [(0, 0, True), (4, 0, False), (4, 1, False)])
+def test_a_company_names_the_people_the_signed_in_applicant_knows(client, monkeypatch, imported, people, can_import):
+    known = [SimpleNamespace(name="Ada Quill", profile_url=None, position="Dev", connected_on=None)] * people
+    monkeypatch.setattr(route, "listed_directory", AsyncMock(return_value=queries.directory(
+        [_row("Acme", 2), _row("ACME, Inc.")])))
+    monkeypatch.setattr(route, "postings_of", AsyncMock(return_value=[]))
+    monkeypatch.setattr(route, "schools_of", AsyncMock(return_value=[]))
+    people_at = AsyncMock(return_value=(known, people))
+    monkeypatch.setattr(jobs_route, "people_at", people_at)
+    monkeypatch.setattr(jobs_route, "summary", AsyncMock(return_value=(imported, None)))
+
+    signed_out = client.get("/companies/acme/connections").json()
+    assert (signed_out["known"], signed_out["known_total"], signed_out["can_import"]) == ([], 0, False)
+    people_at.assert_not_awaited()
+
+    viewer = uuid.uuid4()
+    app.dependency_overrides[get_signed_in_applicant_id] = lambda: viewer
+    mine = client.get("/companies/acme/connections").json()
+    assert [person["name"] for person in mine["known"]] == ["Ada Quill"] * people
+    assert (mine["known_total"], mine["can_import"]) == (people, can_import)
+    assert people_at.await_args.args[1:] == (viewer, "ACME, Inc.", "Acme")
 
 
 def test_company_contacts_are_capped():

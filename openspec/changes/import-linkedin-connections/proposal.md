@@ -11,7 +11,9 @@ applicant already knows at a company without reading LinkedIn.
 - Wherever Possible Connections shows, "People You Know at {company}" is listed
   first (at most 10, with a count of the rest).
 - New routes `GET`, `PUT`, `DELETE /connections/mine`; `GET /jobs/{id}/connections`
-  gains `known` and `known_total`.
+  and `GET /companies/{key}/connections` gain `known`, `known_total` and
+  `can_import`.
+- With no import, Possible Connections links to the Settings card.
 - New table `linkedin_connections` (migration `a2f02dd79159`), deleted with the
   account.
 

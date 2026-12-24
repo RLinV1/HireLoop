@@ -121,8 +121,12 @@ over 5 MB before anything is sent.
   in `note_prompt` or `search_prompt`, and there is no drafted note for them.
   `linkedin_connections` cascades with the account. Kept until the applicant
   replaces or removes them.
-- `GET /jobs/{id}/connections` adds them as `known` for a signed-in applicant;
-  the page lists them first.
+- `GET /jobs/{id}/connections` and `GET /companies/{key}/connections` add them
+  as `known` for a signed-in applicant (`routers/connections.add_known`); a
+  company matches under any spelling the directory groups under it. The page
+  lists them first.
+- `can_import` is true for a signed-in applicant with no import. Possible
+  Connections then links to Settings > Integrations.
 
 ## Open
 

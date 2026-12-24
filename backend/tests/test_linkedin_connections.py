@@ -2,6 +2,7 @@ import asyncio
 import datetime
 import uuid
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -12,6 +13,7 @@ from app.db import get_session
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.main import app
 from app.queries import linkedin_connections as store
+from app.queries.linkedin_connections import people_at
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.services import linkedin_import as imports
 from tests.test_saved_jobs import _seed_posting, student  # noqa: F401
@@ -278,6 +280,14 @@ async def test_people_at_a_company_match_the_fold_and_not_a_near_name(student): 
 
     for near in ("Lockheed", "Acm", "Acme Labs"):
         assert (await _known(client, me, near))["known"] == []
+
+
+async def test_people_under_any_listed_spelling_are_found():
+    rows = [SimpleNamespace(company=company) for company in ("ABC 商事", "ABC", "ABC 銀行")]
+    found = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
+    session = SimpleNamespace(execute=AsyncMock(return_value=found))
+    people, total = await people_at(session, uuid.uuid4(), "ABC 商事", "ABC, Inc.")
+    assert ([person.company for person in people], total) == (["ABC 商事", "ABC"], 2)
 
 
 def _returns(value):
