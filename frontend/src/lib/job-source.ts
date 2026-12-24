@@ -36,9 +36,9 @@ export function toggleSite(hidden: string[], site: string): string[] {
 
 export function hiddenSitesError(hidden: string[]): string | null {
   const shown = SITE_OPTIONS.filter((o) => !hidden.includes(o.value));
-  if (shown.length === 0) return "Keep at least one job site ticked.";
+  if (shown.length === 0) return "Keep at least one job site on.";
   if (shown.length === 1 && shown[0].value === "simplify") {
-    return "Keep at least one site besides Simplify ticked.";
+    return "Keep at least one site besides Simplify on.";
   }
   return null;
 }

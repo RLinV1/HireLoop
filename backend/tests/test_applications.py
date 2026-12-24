@@ -7,6 +7,7 @@ tested up to it and the filter by the SQL it writes.
 
 import asyncio
 import uuid
+from unittest.mock import AsyncMock
 
 import jwt
 import pytest
@@ -77,6 +78,7 @@ def test_feed_with_a_bad_token_is_still_public(no_database, monkeypatch):  # noq
 
 def test_feed_with_an_applicant_token_hides_their_jobs(no_database, monkeypatch):  # noqa: F811
     app.dependency_overrides[get_signed_in_applicant_id] = lambda: APPLICANT
+    monkeypatch.setattr("app.routers.jobs.fetch_hidden_sites", AsyncMock(return_value=["lever"]))
     seen = _seen_filters(monkeypatch)
     assert TestClient(app).get("/jobs").status_code == 200
     assert seen[0].tracked_by == APPLICANT

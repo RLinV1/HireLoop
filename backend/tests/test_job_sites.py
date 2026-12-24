@@ -98,8 +98,8 @@ def test_preferences_keep_hidden_sites_once_and_leave_them_out_when_unsent():
 
 @pytest.mark.parametrize(("bad", "said"), [
     (["monster"], "Input should be"),
-    (list(SITE_KEYS), "Keep at least one job site ticked."),
-    ([k for k in SITE_KEYS if k != "simplify"], "Keep at least one site besides Simplify ticked."),
+    (list(SITE_KEYS), "Keep at least one job site on."),
+    ([k for k in SITE_KEYS if k != "simplify"], "Keep at least one site besides Simplify on."),
     (["lever"] * (len(SITE_KEYS) + 1), "at most"),
 ])
 def test_preferences_refuse_hidden_sites_that_are_unknown_too_many_or_leave_no_job(bad, said):

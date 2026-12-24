@@ -48,11 +48,11 @@ Unticking every site, or every site but Simplify, SHALL be refused.
 
 #### Scenario: Nothing ticked
 - **WHEN** the user unticks every site
-- **THEN** Save is off and says "Keep at least one job site ticked."
+- **THEN** Save is off and says "Keep at least one job site on."
 
 #### Scenario: Only Simplify ticked
 - **WHEN** the user unticks every site but Simplify
-- **THEN** Save is off and says "Keep at least one site besides Simplify ticked."
+- **THEN** Save is off and says "Keep at least one site besides Simplify on."
 
 ### Requirement: A list says when sites are hidden
 While sites are hidden, the empty Jobs page and a company's page SHALL say so and link to Job Preferences.

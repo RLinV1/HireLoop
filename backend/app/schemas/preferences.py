@@ -76,9 +76,9 @@ class JobPreferences(BaseModel):
             self.hidden_job_sites = list(dict.fromkeys(self.hidden_job_sites))
             shown = set(SITE_KEYS) - set(self.hidden_job_sites)
             if not shown:
-                raise ValueError("Keep at least one job site ticked.")
+                raise ValueError("Keep at least one job site on.")
             if shown == {"simplify"}:
-                raise ValueError("Keep at least one site besides Simplify ticked.")
+                raise ValueError("Keep at least one site besides Simplify on.")
         if self.min_pay is not None and self.max_pay is not None and self.min_pay > self.max_pay:
             self.min_pay, self.max_pay = self.max_pay, self.min_pay
         return self

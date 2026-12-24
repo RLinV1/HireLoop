@@ -46,10 +46,10 @@ test("turning a site off and on again leaves the list as it was, in the options'
 test("refuses a choice that would hide every job", () => {
   const all = SITE_OPTIONS.map((o) => o.value);
   assert.equal(hiddenSitesError([]), null);
-  assert.equal(hiddenSitesError(all), "Keep at least one job site ticked.");
+  assert.equal(hiddenSitesError(all), "Keep at least one job site on.");
   assert.equal(
     hiddenSitesError(all.filter((s) => s !== "simplify")),
-    "Keep at least one site besides Simplify ticked.",
+    "Keep at least one site besides Simplify on.",
   );
   assert.equal(hiddenSitesError(all.filter((s) => s !== "simplify" && s !== "jobright")), null);
 });
