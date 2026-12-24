@@ -16,7 +16,7 @@ test("the uploaded logo first, then the website's icon from the stack", () => {
   assert.deepEqual(jobLogo({ logo_url: UPLOAD, company_domain: "goldmansachs.com" }), [
     null,
     UPLOAD,
-    "/company-logos/goldmansachs.com",
+    "/company-logos/goldmansachs.com?v=2",
   ]);
 });
 
@@ -26,7 +26,7 @@ test("a Google favicon link is never loaded: the stack's icon stands in", () => 
   assert.deepEqual(jobLogo({ logo_url: google, company_domain: "wsp.com" }), [
     null,
     null,
-    "/company-logos/wsp.com",
+    "/company-logos/wsp.com?v=2",
   ]);
 });
 
@@ -35,7 +35,7 @@ test("Brandfetch comes first only when the self-hoster set its client ID", () =>
   assert.deepEqual(jobLogo({ logo_url: UPLOAD, company_domain: "goldmansachs.com" }), [
     "https://cdn.brandfetch.io/goldmansachs.com/fallback/404/icon?c=client-id",
     UPLOAD,
-    "/company-logos/goldmansachs.com",
+    "/company-logos/goldmansachs.com?v=2",
   ]);
 });
 

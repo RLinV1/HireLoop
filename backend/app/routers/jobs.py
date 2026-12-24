@@ -107,7 +107,7 @@ from app.queries.jobs.filters import RECENT_DAYS, YEARLY, JobFilters
 from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
 from app.queries.jobs.recommendations import score_jobs
-from app.queries.jobs.search import read_search, terms_in
+from app.queries.jobs.search import every_season, read_search, terms_in
 from app.queries.preferences import fetch_hidden_sites
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import (
@@ -213,7 +213,11 @@ async def read_filters(
         ),
         # The seasons as the raw terms postings use, so the query stays a
         # plain IN. A season no posting names matches nothing, as it should.
-        start_terms=(await terms_in(db, start_term)) if start_term else None,
+        start_terms=(
+            await terms_in(db, start_term)
+            if start_term and not await every_season(db, start_term)
+            else None
+        ),
         visa=visa,
         auto_apply_only=auto_apply,
         query_companies=search.companies,

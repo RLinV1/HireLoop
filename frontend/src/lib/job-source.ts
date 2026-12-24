@@ -1,6 +1,10 @@
 import { filterOptions } from "./contract-options.ts";
 
-export const SOURCE_OPTIONS = filterOptions<string>("job_source");
+export const SOURCE_OPTIONS: { value: string; label: string }[] = [
+  { value: "boards", label: "Company Job Boards" },
+  { value: "simplify", label: "Simplify" },
+  { value: "jobright", label: "Jobright" },
+];
 
 export const SITE_OPTIONS = filterOptions<string>("job_site");
 
