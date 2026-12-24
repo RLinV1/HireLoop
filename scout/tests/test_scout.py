@@ -5,6 +5,7 @@ installs this package: `uv run pytest ../scout/tests`.
 """
 
 import asyncio
+import dataclasses
 import json
 
 import httpx
@@ -813,3 +814,22 @@ def test_a_student_job_reads_as_an_internship():
     # type, so the level says it.
     row = {"title": "SWE Intern", "company": "Acme", "experience_level": "student"}
     assert job_facts(row).experience_level == "Student (internship)"
+
+
+def test_sampling_is_sent_only_to_an_endpoint_that_sets_it():
+    assert llm_module._sampling(Endpoint("http://a/v1", "m")) == {}
+    assert llm_module._sampling(Endpoint("http://a/v1", "m", temperature=0.2)) == {
+        "temperature": 0.2,
+        "presence_penalty": 1.5,
+    }
+    sent = []
+    model = mocked(sent)
+    ask_json(model)
+    reply(collect(model, "hello"))
+    assert all("temperature" not in body and "presence_penalty" not in body for body in sent)
+    [(endpoint, client)] = model._endpoints
+    model._endpoints = [(dataclasses.replace(endpoint, temperature=0.2), client)]
+    sent.clear()
+    ask_json(model)
+    reply(collect(model, "hello"))
+    assert [(b["temperature"], b["presence_penalty"]) for b in sent] == [(0.2, 1.5), (0.2, 1.5)]
