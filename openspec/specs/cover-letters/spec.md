@@ -1,7 +1,7 @@
 # cover-letters Specification
 
 ## Purpose
-TBD - created by archiving change check-letter-facts. Update Purpose after archive.
+Write cover letters with AI, and show the student any claim in a letter that their own facts do not hold before they send it.
 
 ## Requirements
 
