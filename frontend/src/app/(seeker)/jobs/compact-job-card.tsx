@@ -1,6 +1,7 @@
 import IntentLink from "@/components/intent-link";
 
 import { CompanyLogo } from "@/components/company-logo";
+import { siteLabel } from "@/lib/job-source";
 import { jobLogo } from "@/lib/job-logo";
 import { cn } from "@/lib/cn";
 
@@ -71,6 +72,7 @@ export function CompactJobCard({
   current?: boolean;
 }) {
   const facts = listingFacts(job);
+  const site = siteLabel(job);
   // Several places read as a count ("3 locations"), the whole list in the
   // tooltip: "Novi, MI +1 more" and longer lists pushed the work style and
   // the job type off the line's end (2026-11-09).
@@ -140,6 +142,11 @@ export function CompactJobCard({
           {pay && (
             <span title={pay} className="text-ink min-w-0 truncate font-medium">
               {pay}
+            </span>
+          )}
+          {site && (
+            <span title={site} className="text-note text-ink-meta min-w-0 truncate">
+              {site}
             </span>
           )}
           {/* The age in the row's right corner, where it is easy to find; it

@@ -39,6 +39,7 @@ import { Card } from "@/components/ui/card";
 import type { BatchTabState } from "@/lib/autofill-extension";
 import { cn } from "@/lib/cn";
 import { MATCH_TIERS, matchTier } from "@/lib/match";
+import { tabReason } from "@/lib/tab-reason";
 
 import { ResumeViewButton } from "../jobs/[jobId]/tailor/resume-preview";
 import { LocalDate } from "../local-time";
@@ -60,6 +61,7 @@ export type QueueRow = ActivityItem & {
   tab: BatchTabState | null;
   tabClosed: boolean;
   group: QueueGroup;
+  reason?: string;
 };
 
 /** A job's group: started once a tab is open on it, once its tab was closed
@@ -439,8 +441,11 @@ function Row({
               </p>
             )}
             <p className="text-note text-ink-meta flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="truncate" title={row.company}>
-                {row.company}
+              <span
+                className="truncate"
+                title={[row.company, row.site].filter(Boolean).join(" · ")}
+              >
+                {[row.company, row.site].filter(Boolean).join(" · ")}
               </span>
               {/* Match and Date Added, here while their columns are closed (COLUMNS); under the
                   company where the line has no room. */}
@@ -534,7 +539,9 @@ function Row({
  *   Posting Closed          red; nothing to open (Remove is in the ⋯ menu)
  *   N Questions to Write    amber, while any wait; Filling outranks it
  *   the tab's state         Filling (with a spinning ring), Ready to
- *                           Submit, Needs You, Fill Failed, Submitted
+ *                           Submit, Needs You, Fill Failed, Submitted; a tab
+ *                           the extension says why it waits says that
+ *                           instead (lib/tab-reason.ts), above the questions
  *   Tab Closed, Not         a job whose batch tab the student closed before
  *   Submitted               HireLoop saw its submit (KAN-512): amber, one item
  *   Needs You               any other started job whose tab was closed
@@ -579,13 +586,14 @@ function Status({
   if (row.group === "queued") {
     return byStatus ? null : <PlainStatus Icon={ClockIcon} label="Queued" ink="text-ink-meta" />;
   }
-  if (row.questions && row.tab !== "filling" && row.tab !== "applied") {
+  const waiting = row.tab === "needs_you" ? tabReason(row.reason) : null;
+  if (row.questions && !waiting && row.tab !== "filling" && row.tab !== "applied") {
     label = `${row.questions} ${row.questions === 1 ? "Question" : "Questions"} to Write`;
     ink = "text-warning";
     glyph = <PencilLineIcon aria-hidden className="size-3.5 shrink-0" />;
   } else if (row.tab) {
     const status = TAB_STATUS[row.tab];
-    label = status.label;
+    label = waiting?.label ?? status.label;
     ink = status.ink;
     glyph =
       row.tab === "filling" ? (
@@ -618,11 +626,13 @@ function Status({
       // What "Needs Your Input" asks for: the extension says only that the
       // fill stopped, not at which field, so the label cannot name it.
       title={
-        label === "Needs Your Input"
-          ? "Auto Apply stopped at a field it can't fill. Open the application to finish it."
-          : row.tab
-            ? "Go to its tab"
-            : "Open it again"
+        waiting
+          ? waiting.title
+          : label === "Needs Your Input"
+            ? "Auto Apply stopped at a field it can't fill. Open the application to finish it."
+            : row.tab
+              ? "Go to its tab"
+              : "Open it again"
       }
       className={cn(
         "text-note focus-visible:ring-brand-ring inline-flex items-center gap-1.5 rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none",

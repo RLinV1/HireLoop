@@ -40,9 +40,10 @@ const saveStage = (id: string, stage: PickableStage) =>
  * as in the list and the cards, and cannot be dragged.
  *
  * A CARD OPENS ITS APPLICATION: the role is a link to its own page
- * (./[jobId]), stretched over the whole card. The stage menu sits above it
- * (relative, z-10), the one every other view carries, so a keyboard or a
- * finger moves a card without dragging.
+ * (./[jobId]), stretched over the whole card. On a touch screen the stage
+ * menu sits above it (relative, z-10), because a finger can't drag; with a
+ * mouse the card is dragged and has no menu (the user's call, 2026-12-23),
+ * and a keyboard changes the stage on the application's page.
  *
  * DRAG AND DROP IS NATIVE (no library), and a mouse's alone: touch has the
  * menu. Every column takes a drop from any other (./board-moves.ts), In
@@ -85,7 +86,7 @@ function ApplicationCard({
       onDragStart={onDragStart ?? undefined}
       onDragEnd={onDragEnd}
       className={cn(
-        "hover:border-ink-meta hover:shadow-lift ease-glide animate-rise relative flex flex-col gap-2.5 transition-[transform,box-shadow,border-color,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
+        "hover:border-ink-meta hover:shadow-lift ease-glide animate-rise relative flex flex-col gap-1.5 p-2.5 transition-[transform,box-shadow,border-color,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
         onDragStart && "cursor-grab",
         dragging && "opacity-40",
       )}
@@ -93,8 +94,8 @@ function ApplicationCard({
     >
       <div className="flex items-start gap-2.5">
         <ApplicationTile application={item} size="sm" muted={closed} />
-        <div className="min-h-15 min-w-0 flex-1">
-          <h3 className="text-subtitle text-ink line-clamp-2 leading-5">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-label text-ink line-clamp-2 leading-4.5">
             <Link
               href={href}
               draggable={false}
@@ -103,18 +104,18 @@ function ApplicationCard({
               {item.role}
             </Link>
           </h3>
-          <p className="text-note text-ink-meta mt-1 truncate">{item.company}</p>
+          <p className="text-note text-ink-meta truncate">{item.company}</p>
         </div>
       </div>
 
-      <div className="border-border-subtle flex items-center justify-between gap-2 border-t pt-2.5">
+      <div className="flex min-h-6 items-center justify-between gap-2">
         <p className="text-note text-ink-meta min-w-0 truncate">
           {since.verb} <LocalDate at={since.at} />
         </p>
         {item.match != null && <MatchBadge score={item.match} />}
       </div>
 
-      <div className="relative z-10">
+      <div className={cn("relative z-10", !closed && "hidden pointer-coarse:block")}>
         {closed ? (
           <ClosedSavedControl app={item} />
         ) : (

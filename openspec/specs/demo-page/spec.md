@@ -2,20 +2,21 @@
 
 ## Purpose
 
-The "See HireLoop work" page at `/demo`: the narrated demo video and an
-honest list of which job sites the extension fills. Recording steps:
-`frontend/docs/demo-video.md`.
+The "See HireLoop work" page at `/demo`: the animated demo film and an
+honest list of which job sites the extension fills. Rendering steps:
+`frontend/docs/demo-film.md`.
 
 ## Requirements
 
 ### Requirement: The demo video has its own page
-The site SHALL show the narrated demo video at `/demo`, not on the home
+The site SHALL show the animated demo film at `/demo`, not on the home
 page, with a list of which hiring systems the extension fills and whether
-each was checked on a live posting or only on practice pages.
+each was checked on a live posting or only on practice pages. The film SHALL
+start muted and be a file the app serves itself.
 
 #### Scenario: Opening the demo page from the footer
 - **WHEN** a visitor presses "See HireLoop work" at the bottom of the footer
-- **THEN** `/demo` opens with the video and the "Which job sites it works on" list
+- **THEN** `/demo` opens with the film and the "Which job sites it works on" list
 
 #### Scenario: The home page
 - **WHEN** a visitor opens `/`
@@ -39,24 +40,25 @@ Every review on the demo page that is not from a real person SHALL carry an
 - **THEN** each review card shows "Example review" and a generic "Sample user" attribution
 
 ### Requirement: The demo video is sharp and shows the side panel
-The demo video SHALL be at least 1920 pixels wide and show the extension's
-side panel beside the page while the extension fills a form.
+The demo film SHALL be at least 1920 pixels wide and show the extension's
+side panel beside the filled form.
 
 #### Scenario: The extension part of the video
-- **WHEN** the video reaches the extension filling an application
-- **THEN** the side panel's review shows to the right of the page
+- **WHEN** the film reaches the review after the extension fills an application
+- **THEN** the side panel's review shows to the right of the form
 
-### Requirement: The demo video follows one application from start to end
-The demo video SHALL show a resume uploaded and tailored to a real posting,
-Auto Apply opening real applications that the extension fills, a written
-question drafted by HireLoop AI, and the Tracker showing the jobs In
-Progress. It SHALL say on screen that the applicant is made up, and no data
-SHALL be sent to a job site while recording.
+### Requirement: The demo film follows one application
+The demo film SHALL show a job found on the Jobs page, a resume tailored to
+it, Auto Apply opening applications that the extension fills, a written
+question drafted by HireLoop AI, a person pressing Submit, and the Tracker
+following the application. The product screens SHALL come from the real web
+app and extension. The film and the text beside it SHALL say that the people
+and companies are made up, and no real job site SHALL be used.
 
-#### Scenario: The Auto Apply part of the video
-- **WHEN** the video reaches Auto Apply
-- **THEN** it shows real postings being filled in tabs and one filled form left for the user to submit
+#### Scenario: The Auto Apply part of the film
+- **WHEN** the film reaches Auto Apply
+- **THEN** the extension fills the form and the pointer labelled "You" presses Submit
 
-#### Scenario: The end of the story
-- **WHEN** the video reaches the Tracker
-- **THEN** the filled jobs show In Progress, not Applied
+#### Scenario: A visitor wants to know if the data is real
+- **WHEN** a visitor opens `/demo`
+- **THEN** the text above the film says the people and companies are made up

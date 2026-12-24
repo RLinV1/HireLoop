@@ -86,7 +86,7 @@
   }
 
   function desc(el, kind, label, extra = {}) {
-    return { el, kind, label, aria: "", name: "", id: el.id || "", placeholder: "", autocomplete: "", automation: "", required: /[*✱]/.test(label) || el.getAttribute("aria-required") === "true", options: [], filled: false, ...extra };
+    return { el, kind, label, aria: "", name: "", id: el.id || "", placeholder: "", autocomplete: "", automation: "", required: /[*✱]|\(\s*required\s*\)/i.test(label) || el.getAttribute("aria-required") === "true", options: [], filled: false, ...extra };
   }
 
   const month = (v) => (v ? String(v).slice(5, 7) : "");
@@ -162,11 +162,9 @@
     if (index < 0) {
       // The list on screen before Enter is stale until the search answers:
       // wait for a new one (Adobe keeps its categories up while you type).
-      const stale = new Set(found);
-      const shownNow = (list) => list.map(promptOptionText).join("|");
-      const was = shownNow(found);
+      const changed = fill.changedSince(found, promptOptionText);
       if (searchEnter(input)) {
-        const fresh = await until(ctx, () => { const f = promptOptions(input); return f.some((o) => !stale.has(o)) || (f.length && shownNow(f) !== was) ? f : null; }, 4000);
+        const fresh = await until(ctx, () => { const f = promptOptions(input); return changed(f) ? f : null; }, 4000);
         found = real(fresh || promptOptions(input));
         index = choose(found);
       }
@@ -608,7 +606,7 @@
       const d = desc(boxes[0], "checkboxes", cleanLabel((legend && legend.textContent) || "") || (key === "disability_status" ? "Disability" : "Veteran status"), {
         els: boxes, options: boxes.map((b, i) => ({ label: labels[i], value: labels[i], el: b })),
       });
-      d.required = d.required || /[*✱]/.test(d.label);
+      d.required = d.required || /[*✱]|\(\s*required\s*\)/i.test(d.label);
       d.filled = boxes.some((b) => b.checked);
       const r = await fill.fillOne(d, { key }, facts, ctx);
       results.push({ d, key, ...r });

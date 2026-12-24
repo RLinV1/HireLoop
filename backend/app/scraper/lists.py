@@ -2,8 +2,8 @@
 
 The board worker (`run_cycle`) reads only companies in `scraper/boards.csv`
 on a hiring system HireLoop can read. These lists also name postings on
-company sites and on boards not yet in the catalog. Each round, after the
-board cycle, `refresh_lists` reads them (`workit_scraper.lists`) and keeps
+company sites and on boards not yet in the catalog. When the service starts, and each round
+after the board cycle, `refresh_lists` reads them (`workit_scraper.lists`) and keeps
 their postings as jobs of their own, with `job_postings.source` naming the
 list.
 

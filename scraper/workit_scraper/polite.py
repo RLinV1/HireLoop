@@ -42,6 +42,9 @@ SHARED_PACE = tuple(p.subdomains for p in PROVIDERS.values() if p.subdomains)
 FOLD_CASE = tuple(p.subdomains for p in PROVIDERS.values() if p.subdomains and p.case_blind)
 
 
+_DELAYS = {p.subdomains: p.delay_s for p in PROVIDERS.values() if p.subdomains and p.delay_s}
+
+
 def _pace_key(origin: str) -> str:
     host = urlsplit(origin).hostname or ""
     return next((domain for domain in SHARED_PACE if host.endswith(f".{domain}")), origin)
@@ -204,5 +207,6 @@ class Robots:
         # Capped as a backstop: `allows` already refuses an origin that asks for
         # more, but a caller that paces without asking must not sleep for a day.
         delay = min(float(stated), MAX_CRAWL_DELAY_S) if stated else DEFAULT_DELAY_S
-        with self._locks.setdefault(_pace_key(origin), threading.Lock()):
-            time.sleep(delay)
+        key = _pace_key(origin)
+        with self._locks.setdefault(key, threading.Lock()):
+            time.sleep(max(delay, _DELAYS.get(key, 0.0)))

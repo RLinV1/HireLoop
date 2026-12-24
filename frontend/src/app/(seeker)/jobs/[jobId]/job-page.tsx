@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
+import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { cn } from "@/lib/cn";
+import { hasConnections } from "@/lib/connections";
 
 import { SEEKER_GUTTER } from "../../gutter";
 import { ListingsError } from "../listing-card";
@@ -8,6 +10,7 @@ import { JobActionBar } from "./action-bar";
 import { hasCompanyContent } from "./company-content";
 import { CompanyTab } from "./company-tab";
 import { companyFromPosting } from "./description";
+import { ConnectionsSection } from "./connections";
 import { JobTabPanes, JobTabs } from "./job-tabs";
 import {
   JOB_COLUMN,
@@ -60,8 +63,15 @@ export async function JobPage({
   const hasCompany = hasCompanyContent({
     company: view.company,
     about: about != null,
-    connections: view.connections,
   });
+
+  const withConnections = hasConnections(view.connections);
+  const shown = [
+    "overview" as const,
+    ...(view.applied ? ["ats" as const] : []),
+    ...(withConnections ? ["connections" as const] : []),
+    ...(hasCompany ? ["company" as const] : []),
+  ];
 
   // The actions, header and body are ./job-view's, which the application's
   // own page (/applications/[jobId]) draws too.
@@ -82,23 +92,27 @@ export async function JobPage({
               actions={<JobCardActions view={view} job={job} notInterested />}
               titleAs={listed ? "h2" : "h1"}
               match={view.match}
+              companyKey={view.company?.key}
             />
           }
-          tabs={hasCompany ? <JobTabs /> : undefined}
+          tabs={shown.length > 1 ? <JobTabs shown={shown} /> : undefined}
         >
           <JobTabPanes
             overview={<JobViewBody view={view} job={job} />}
-            company={
-              hasCompany && (
-                <CompanyTab
-                  name={job.company}
-                  company={view.company}
-                  jobId={job.id}
+            ats={view.applied && <AtsScorePanel jobPostingId={job.id} />}
+            connections={
+              withConnections && (
+                <ConnectionsSection
+                  target={{ jobId: job.id }}
                   connections={view.connections}
                   canDraft={view.applied != null}
-                  about={about}
+                  heading="h2"
+                  className=""
                 />
               )
+            }
+            company={
+              hasCompany && <CompanyTab name={job.company} company={view.company} about={about} />
             }
           />
         </JobPanel>

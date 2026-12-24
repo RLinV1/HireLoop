@@ -294,7 +294,7 @@ let pageTab = null;
 if (framed) {
   chrome.tabs.getCurrent().then((tab) => {
     pageTab = tab.id;
-    $("fold").hidden = false;
+    $("fold").hidden = $("close-panel").hidden = false;
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && (changes.email || changes.apiUrl)) refresh();
@@ -302,6 +302,9 @@ if (framed) {
 }
 $("fold").addEventListener("click", (event) => {
   chrome.tabs.sendMessage(pageTab, { type: "pagePanel", open: false, keyboard: event.detail === 0 }, { frameId: 0 }).catch(() => {});
+});
+$("close-panel").addEventListener("click", () => {
+  chrome.tabs.sendMessage(pageTab, { type: "pagePanel", close: true }, { frameId: 0 }).catch(() => {});
 });
 
 chrome.storage.local.get("panelPlace").then(({ panelPlace }) => {

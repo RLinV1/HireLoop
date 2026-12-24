@@ -11,6 +11,7 @@ import { getClaudeConnected } from "@/lib/connector-actions";
 import { INBOX_LIVE } from "../../inbox/live";
 import { SettingRow } from "../setting-row";
 import { ClaudeButton } from "./claude-button";
+import { LinkedInConnections } from "./linkedin-connections";
 
 /** The apps a student can connect, each with what it does for them in one
  *  line. Each line is a claim of docs/email_tracker.md, so change it with
@@ -64,49 +65,52 @@ export async function IntegrationsSection() {
   const claude = await getClaudeConnected();
 
   return (
-    <Card as="section" aria-labelledby="integrations" className="flex flex-col gap-4">
-      <div>
-        <SectionHeading as="h3" id="integrations">
-          Integrations
-        </SectionHeading>
-        <p className="text-note text-ink-meta mt-1">Connect the apps that work with HireLoop.</p>
-      </div>
-      <ul className="divide-border-subtle flex flex-col divide-y">
-        <SettingRow
-          Icon={SparkleIcon}
-          label="Claude"
-          value={
-            claude.added == null ? (
-              (claude.error ?? "Couldn't check.")
-            ) : claude.added ? (
-              <Badge tone="positive">Connected</Badge>
-            ) : (
-              "Your Claude writes your written answers once you add HireLoop to it"
-            )
-          }
-        >
-          {claude.added != null && (
-            <ClaudeButton connected={claude.added} claudeLink={claudeConnectorLink()} />
-          )}
-        </SettingRow>
-        {APPS.map(({ key, name, Icon, line }) => (
+    <>
+      <Card as="section" aria-labelledby="integrations" className="flex flex-col gap-4">
+        <div>
+          <SectionHeading as="h3" id="integrations">
+            Integrations
+          </SectionHeading>
+          <p className="text-note text-ink-meta mt-1">Connect the apps that work with HireLoop.</p>
+        </div>
+        <ul className="divide-border-subtle flex flex-col divide-y">
           <SettingRow
-            key={key}
-            Icon={Icon}
-            label={
-              <>
-                {name}
-                <Badge tone="inert">Coming Soon</Badge>
-              </>
+            Icon={SparkleIcon}
+            label="Claude"
+            value={
+              claude.added == null ? (
+                (claude.error ?? "Couldn't check.")
+              ) : claude.added ? (
+                <Badge tone="positive">Connected</Badge>
+              ) : (
+                "Your Claude writes your written answers once you add HireLoop to it"
+              )
             }
-            value={line}
           >
-            <Button variant="secondary" size="sm" disabled>
-              Connect
-            </Button>
+            {claude.added != null && (
+              <ClaudeButton connected={claude.added} claudeLink={claudeConnectorLink()} />
+            )}
           </SettingRow>
-        ))}
-      </ul>
-    </Card>
+          {APPS.map(({ key, name, Icon, line }) => (
+            <SettingRow
+              key={key}
+              Icon={Icon}
+              label={
+                <>
+                  {name}
+                  <Badge tone="inert">Coming Soon</Badge>
+                </>
+              }
+              value={line}
+            >
+              <Button variant="secondary" size="sm" disabled>
+                Connect
+              </Button>
+            </SettingRow>
+          ))}
+        </ul>
+      </Card>
+      <LinkedInConnections />
+    </>
   );
 }

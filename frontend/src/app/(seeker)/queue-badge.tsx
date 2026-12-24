@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 
 import { readQueueCount } from "./auto-apply/actions";
 import { readStageChanges, subscribeStageChanges } from "./jobs/shown-list";
@@ -18,22 +26,36 @@ const noChanges = () => null;
  * The layout reads the count on the server (`initial`). A card's Auto Apply,
  * Save or Undo never reloads the page; each writes the tab's stage changes
  * (./jobs/shown-list, rememberStage), so the badge reads the count again
- * whenever those change after it was drawn. Nothing shows at zero, or when
- * the count can't be read.
+ * whenever those change after it was drawn. The extension finishes a job in
+ * another tab, which writes no stage change here, so the badge also reads the
+ * count when the page changes and when the applicant comes back to this tab.
+ * A read that fails keeps the last count: a rejected one in a transition would
+ * take the whole app down. Nothing shows at zero.
  */
 export function QueueBadge({ initial }: { initial: number | null }) {
   const [count, setCount] = useState(initial);
   const [, startTransition] = useTransition();
   const changes = useSyncExternalStore(subscribeStageChanges, readStageChanges, noChanges);
-  const first = useRef(changes);
+  const pathname = usePathname();
+  const seen = useRef({ changes, pathname });
+
+  const refresh = useCallback(() => {
+    startTransition(async () => {
+      const next = await readQueueCount().catch(() => null);
+      if (next !== null) setCount(next);
+    });
+  }, []);
 
   useEffect(() => {
-    // The changes already there when the page drew are in `initial`.
-    if (changes === first.current) return;
-    startTransition(async () => {
-      setCount(await readQueueCount());
-    });
-  }, [changes]);
+    if (changes === seen.current.changes && pathname === seen.current.pathname) return;
+    seen.current = { changes, pathname };
+    refresh();
+  }, [changes, pathname, refresh]);
+
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
 
   if (!count) return null;
   return <RailCount count={count}>{count === 1 ? "job" : "jobs"} in the queue</RailCount>;
