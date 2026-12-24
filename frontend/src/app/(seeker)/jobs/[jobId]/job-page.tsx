@@ -60,7 +60,6 @@ export async function JobPage({
   const hasCompany = hasCompanyContent({
     company: view.company,
     about: about != null,
-    connections: view.connections,
   });
 
   // The actions, header and body are ./job-view's, which the application's
@@ -82,6 +81,7 @@ export async function JobPage({
               actions={<JobCardActions view={view} job={job} notInterested />}
               titleAs={listed ? "h2" : "h1"}
               match={view.match}
+              companyKey={view.company?.key}
             />
           }
           tabs={hasCompany ? <JobTabs /> : undefined}
@@ -89,16 +89,7 @@ export async function JobPage({
           <JobTabPanes
             overview={<JobViewBody view={view} job={job} />}
             company={
-              hasCompany && (
-                <CompanyTab
-                  name={job.company}
-                  company={view.company}
-                  jobId={job.id}
-                  connections={view.connections}
-                  canDraft={view.applied != null}
-                  about={about}
-                />
-              )
+              hasCompany && <CompanyTab name={job.company} company={view.company} about={about} />
             }
           />
         </JobPanel>

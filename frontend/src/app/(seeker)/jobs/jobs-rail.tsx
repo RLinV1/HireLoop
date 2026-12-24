@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/shadcn/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
+import { companyList } from "@/lib/companies";
 
 import { SearchFacts } from "../search/search-facts";
 import { ResultCount, ResultCountSkeleton, SearchTopRow } from "../search/search-top-row";
@@ -113,6 +114,7 @@ export function JobsRailFrame({ view, children }: { view: JobsView; children: Re
   const filters = readFilters(shown);
   // A search's words, or none.
   const words = readQuery(shown);
+  const company = onList ? null : companyList(list?.query ?? "");
   // The queries the list on screen may have: on a list's page the rail waits
   // for one of them. Best Match with an empty bank draws the plain feed.
   const wanted = !onList
@@ -164,13 +166,15 @@ export function JobsRailFrame({ view, children }: { view: JobsView; children: Re
               locations={options.locations}
               facets={options.facets}
               filters={filters}
-              sort={words ? undefined : sort}
+              sort={words || company ? undefined : sort}
               list={
                 onList
                   ? undefined
-                  : words
-                    ? { path: "/search", query: list?.query ?? "" }
-                    : { path: "/jobs", query: sortHref(sort, filters).slice("/jobs".length) }
+                  : company
+                    ? company
+                    : words
+                      ? { path: "/search", query: list?.query ?? "" }
+                      : { path: "/jobs", query: sortHref(sort, filters).slice("/jobs".length) }
               }
             />
           </FeedHeader>

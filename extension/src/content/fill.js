@@ -12,6 +12,7 @@
     options: req ? require("./options.js") : root.__jfh.options,
     profile: req ? require("./profile.js") : root.__jfh.profile,
     submit: req ? require("./submit.js") : root.__jfh.submit,
+    scan: req ? require("./scan.js") : root.__jfh.scan,
   };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -19,7 +20,7 @@
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text, matcher, options, profile, submit } = deps;
+  const { text, matcher, options, profile, submit, scan } = deps;
 
   const STYLE_ID = "jfh-style";
   const TEXT_KINDS = new Set(["text", "email", "tel", "url", "number", "date", "month", "textarea", "editable"]);
@@ -468,11 +469,27 @@
    * Puts a found letter ({letter, match}) into one cover letter field.
    * Answers a result for the panel, or null when the field is left alone.
    */
+  function typedIn(d) {
+    const now = String(d.el.value ?? d.el.textContent).trim();
+    return /^\+\d{0,3}$/.test(now) ? "" : now;
+  }
+
+  function pickedSince(d, ctx) {
+    if (d.kind === "buttons" || LIST_KINDS.has(d.kind)) return scan.filledNow(d);
+    if (d.kind === "select") {
+      const was = ctx.was && ctx.was.get(d.el);
+      return Boolean(d.el.value && (was && d.el.contains(was) ? d.el.selectedOptions[0] !== was : d.el.selectedIndex > 0));
+    }
+    if (d.kind === "checkbox") return d.el.checked;
+    return (d.kind === "radio" || d.kind === "checkboxes") && d.options.some((o) => o.el.checked);
+  }
+
   async function applyLetter(d, key, found, ctx) {
     const { letter, match } = found;
     const label = describeLetter(letter, match);
     if (key === "cover_letter") {
       if (!letter.text) return { status: "needs", reason: "Your saved letter has no text; type it yourself" };
+      if (typedIn(d)) return { status: "kept" };
       setText(d.el, letter.text);
       return { status: "review", value: label, reason: "Read the letter through before you submit", letter: { id: letter.id, match } };
     }
@@ -544,6 +561,7 @@
     const value = options.factFor(key, facts);
     if (value == null && key === "preferred_name" && d.required && TEXT_KINDS.has(d.kind) && facts.first_name) {
       const name = /\bfull\b/i.test(d.label) ? [facts.first_name, facts.last_name].filter(Boolean).join(" ") : facts.first_name;
+      if (typedIn(d)) return { status: "kept" };
       setText(d.el, name);
       return { status: "review", value: name, reason: "Your own name: change it if you go by another" };
     }
@@ -555,6 +573,8 @@
       return { status: "needs", soft: true, reason: "Not in your saved data" };
     }
 
+    if (pickedSince(d, ctx)) return { status: "kept" };
+
     if (d.kind === "checkboxes") {
       const picks = options.chooseMany(key, value, d.options, facts);
       if (!picks.length) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -565,6 +585,7 @@
     }
 
     if (PICK_KINDS.has(d.kind)) {
+      if (d.kind === "select") d.options = Array.from(d.el.options).map((o) => ({ label: text.cleanLabel(o.textContent || ""), value: o.value, el: o }));
       const exact = options.choose(key, value, d.options, facts);
       const index = exact >= 0 ? exact : options.closest(key, value, d.options, facts);
       if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -589,6 +610,7 @@
     if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, { ...ctx, facts });
 
     if (TEXT_KINDS.has(d.kind)) {
+      if (typedIn(d)) return { status: "kept" };
       const words = options.textFor(key, facts, d);
       if (words == null && key === "expected_pay") {
         return { status: "needs", reason: "You saved an hourly rate; this asks for a salary. Type it yourself" };
@@ -627,6 +649,7 @@
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
+    ctx = { ...ctx, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
     for (const [i, d] of fields.entries()) {
       const m = matches[i];
       if (m.key === "never") {
@@ -701,12 +724,13 @@
   function countLeft(results, account) {
     const done = results.filter((r) => ["filled", "kept", "review"].includes(r.status));
     const onlyContact = done.some((r) => r.key === "email") && done.every((r) => CONTACT_STEP.has(r.key));
+    const onlyUpload = results.every((r) => r.status === "never" || (r.d && r.d.kind === "file"));
     const touched = results.some((r) => !["never", "unmatched"].includes(r.status) && !(done.includes(r) && SITE_PICKERS.has(r.key)));
     return {
       total: (touched ? results.filter((r) => r.status !== "never").length : 0) + (account ? account.results.length : 0),
       needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
       questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
-      account: Boolean(account) || onlyContact,
+      account: Boolean(account) || onlyContact || (onlyUpload && done.length > 0),
       // The boxes Tick terms boxes ticked, kept on the application.
       ticked: [...new Set(results.filter((r) => r.ticked).map((r) => r.ticked))].slice(0, 20),
     };

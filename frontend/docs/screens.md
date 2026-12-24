@@ -42,11 +42,17 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 - Load More continues whichever order drew the list. The list the user last saw is kept in sessionStorage (`jobs/shown-list.ts`) so the Split rail and Back find it. A list older than 60 minutes is fetched again.
 - Not Interested is not drawn until something stores the choice (`NOT_INTERESTED_LIVE`).
 
+## Companies (`/companies`, `/companies/[key]`)
+
+- `/companies` lists every company with a job on the Jobs page: logo, name and open job count. A search box matches part of a name; sort by Most Openings (default), Name or Newest; 48 a page. Company names with no Latin letters or digits are not listed.
+- `/companies/[key]` shows the logo, name, website and open job count, then **Possible Connections** (the people you imported who work there, recruiter, alumni and team-page searches and contacts named in its newest postings; with no import, a link to import them), then its openings with the Jobs page's cards, filter row and Load More. No Sort and no split view. Saved and applied jobs are not listed.
+- The company name on a job page and an application page links here.
+
 ## Job posting page (`/jobs/[jobId]`)
 
 - The id is the job's UUID. `GET /jobs/{id}` answers 404 for a closed, a company's own, or a missing job. That is the page's not-found.
 - A click anywhere on a card opens it through a hidden layer. The title is the real link that keyboards and screen readers reach. The card does not lift on hover: a card under the sticky header lifted into it and was cut off.
-- Tabs are **Overview** and **Company**. Benefits, How to Apply and About the Company come last, folded. Section headings are 20px at weight 600.
+- **Possible Connections** show in the Overview, before and after applying. Tabs are **Overview** and **Company**. Benefits, How to Apply and About the Company come last, folded. Section headings are 20px at weight 600.
 - The page shows the match once (the rail's tile), the facts, the description, Tailor My Resume (reads "Tailored Resume" once one exists), Auto Apply, Ask Scout (hidden by its flag) and **Apply Now**.
 - **Every Apply Now opens one dialog** that explains the next step and then opens the posting's own apply page. Below md, Apply Now comes first.
 - **ATS Score** sits under Key Requirements: pick a resume (the primary one by default), press **Check ATS Score**, then **Get AI Suggestions** for the model's advice (`components/ats-score/ats-score-panel.tsx`, `../../docs/ats_score.md`). The number never comes from the model.
@@ -79,7 +85,7 @@ Sign-in lands here. It is a bento of tiles under the top bar.
 ### Application page (`/applications/[jobId]`)
 
 - Its job half is the job page itself. Tabs sit beside Back, for every stage. Back names the page that opened it.
-- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **What You Sent** holds Key Information (short facts such as name, email and salary), Files (the resume and cover letter the form took) and the rest of the answers, marking the ones HireLoop AI wrote. **Possible Connections** show here once the user has applied. Apply By saves on a pick and says so in a toast with Undo.
+- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **What You Sent** holds Key Information (short facts such as name, email and salary), Files (the resume and cover letter the form took) and the rest of the answers, marking the ones HireLoop AI wrote. **Possible Connections** show here before and after applying. The company name links to its company page when it has one. Apply By saves on a pick and says so in a toast with Undo.
 - Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and show on the application's timeline (and the Calendar, once it comes back).
 - Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume.
 
@@ -229,7 +235,7 @@ A short numbered guide to load and pin HireLoop's Chrome extension (`extension/`
 - **Every section is drawn when the modal opens and stays mounted** (`settings/sections.tsx`), so switching is instant and an unsaved edit survives a visit to another section. The nav moves the address with `history.replaceState`, so one Back leaves the modal.
 - Unsaved edits are guarded. **Save and Discard** sit in a bar pinned to the foot of what scrolls.
 - The dialog's title, Settings, is the h2 and each card's title is an h3.
-- **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection. **AI Models** (`settings/ai/`, actions in `lib/ai-actions.ts`, design `../../docs/ai-models.md`): who writes answers and cover letters (Local Model or My Claude), short suggestions on which to use, the **Turn On Local AI** switch (off by default; off, only the switch shows), why nothing can be picked when Ollama is down or has no model (with a one-click download of the suggested one), Ollama's state, installed models with Use, the recommended list by hardware tier with Download and live progress, any other Ollama model by name, and Claude's MCP token with the Claude Code and Claude Desktop setups. The extension popup links here. **Security**: password and account.
+- **Personal Details**: photo, name, headline, contact. **Job Preferences**: roles, type, workplace, locations, pay. **Notifications**: what the user wants to hear about, and the Gmail card (`notifications/gmail-card.tsx`, actions in `lib/gmail-actions.ts`), where the user connects their own Gmail with an app password or Google OAuth to get application emails (`../../docs/gmail-notifications.md`). **Integrations**: the Claude connection, and Your LinkedIn Connections (`settings/integrations/linkedin-connections.tsx`, `../../docs/connections.md`). **AI Models** (`settings/ai/`, actions in `lib/ai-actions.ts`, design `../../docs/ai-models.md`): who writes answers and cover letters (Local Model or My Claude), short suggestions on which to use, the **Turn On Local AI** switch (off by default; off, only the switch shows), why nothing can be picked when Ollama is down or has no model (with a one-click download of the suggested one), Ollama's state, installed models with Use, the recommended list by hardware tier with Download and live progress, any other Ollama model by name, and Claude's MCP token with the Claude Code and Claude Desktop setups. The extension popup links here. **Security**: password and account.
 
 ## Password Manager (`/passwords`)
 

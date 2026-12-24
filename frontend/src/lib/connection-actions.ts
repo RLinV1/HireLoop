@@ -1,8 +1,12 @@
 "use server";
 
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
-import type { ConnectionKind, FoundPerson } from "@/lib/connections";
+import type { ConnectionKind, ConnectionsTarget, FoundPerson } from "@/lib/connections";
 import { getApplicantSession } from "@/lib/session";
+
+function targetBody(target: ConnectionsTarget) {
+  return "jobId" in target ? { job_posting_id: target.jobId } : { company: target.company };
+}
 
 /**
  * A short first note to one possible connection (`POST /connections/note`,
@@ -11,7 +15,7 @@ import { getApplicantSession } from "@/lib/session";
  */
 export async function draftConnectionNote(input: {
   kind: ConnectionKind;
-  jobId: string;
+  target: ConnectionsTarget;
   name?: string | null;
   school?: string | null;
 }): Promise<{ note: string; error: null } | { note: null; error: string }> {
@@ -23,7 +27,7 @@ export async function draftConnectionNote(input: {
         method: "POST",
         body: JSON.stringify({
           kind: input.kind,
-          job_posting_id: input.jobId,
+          ...targetBody(input.target),
           name: input.name ?? null,
           school: input.school ?? null,
         }),
@@ -44,13 +48,13 @@ export async function draftConnectionNote(input: {
  * API says one is set. Nothing is stored and no one is contacted.
  */
 export async function searchConnectionPeople(
-  jobId: string,
+  target: ConnectionsTarget,
 ): Promise<{ people: FoundPerson[]; error: null } | { people: null; error: string }> {
   try {
     const { token } = await getApplicantSession();
     const res = await apiFetch(
       "/connections/search",
-      { method: "POST", body: JSON.stringify({ job_posting_id: jobId }) },
+      { method: "POST", body: JSON.stringify(targetBody(target)) },
       token,
     );
     if (!res.ok) return { people: null, error: await extractErrorMessage(res) };

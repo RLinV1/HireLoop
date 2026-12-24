@@ -23,6 +23,7 @@ const CONTENT_FILES = [
   "src/content/review.js",
   "src/content/question-button.js",
   "src/content/answers.js",
+  "src/content/apply-link.js",
   "src/content/main.js",
 ];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
@@ -190,7 +191,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed",
+    "queueTabs", "queueClosed", "queueDown",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email"]);
@@ -980,14 +981,20 @@ async function fromWebApp(message, sender) {
   }
 }
 
-/** What a content script reports about one fill: four small numbers, nothing from the page. */
+/** What a content script reports about one fill: four small numbers, and for a page with no application form its Apply link's address. */
 function countsOf(message) {
   const c = (message && message.counts) || {};
   const n = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(10000, Math.floor(Number(v)))) : 0);
   const ticked = Array.isArray(c.ticked)
     ? [...new Set(c.ticked.filter((t) => typeof t === "string").map((t) => t.replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean))].slice(0, 20)
     : [];
-  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true, submit: c.submit === true, ticked };
+  const p = message && message.page;
+  const page = p && {
+    link: typeof p.link === "string" && p.link.length <= 2000 ? p.link : null,
+    press: p.press === true,
+    botCheck: p.botCheck === true,
+  };
+  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true, submit: c.submit === true, ticked, ...(page ? { page } : {}) };
 }
 
 chrome.runtime.onStartup.addListener(() => {

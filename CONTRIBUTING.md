@@ -65,9 +65,9 @@ To run the whole app, use the Docker Compose stack in the
 - The extension never presses Create Account, Next or Sign In, and never
   touches a CAPTCHA. It presses Submit only through Submit for me's checked
   press in `src/content/submit.js` (`extension/README.md`).
-- Only WorkIt's MIT-licensed code is in this repo. Don't copy in code from
-  WorkIt's extension, desktop app or fill engine (root `CLAUDE.md`,
-  Clean-room rule).
+- Copy nothing more from WorkIt: no code, docs or fixes, from any part of its
+  repo. It stopped being MIT on 2026-12-22. The WorkIt code already here was
+  taken before that, under MIT (root `CLAUDE.md`, Clean-room rule).
 
 ## License
 

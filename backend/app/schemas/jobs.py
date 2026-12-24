@@ -156,6 +156,9 @@ class JobCompany(BaseModel):
     brief's facts, empty until a student's Claude has researched the company."""
 
     company: str
+    # The company's page in the directory (GET /companies/{key}); None when
+    # it has no listed posting.
+    key: str | None = None
     website: str | None = None
     facts: list[CompanyFact] = []
 

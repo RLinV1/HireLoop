@@ -23,7 +23,17 @@ export function resumeFileError(file: File): string | null {
   return null;
 }
 
+type DropZone = {
+  accept: string;
+  prompt: string;
+  over: string;
+  busy: string;
+  formats: string;
+  refuse: (files: File[]) => string | null;
+};
+
 type ResumeUploadProps = {
+  zone?: DropZone;
   file: File | null;
   onFileChange: (file: File) => void;
   onRemove: () => void;
@@ -55,7 +65,13 @@ export function formatBytes(bytes: number) {
  * it. The file input sits outside the well, so its own click cannot bubble
  * back into it.
  */
-export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: ResumeUploadProps) {
+export function ResumeUpload({
+  zone,
+  file,
+  onFileChange,
+  onRemove,
+  busy = false,
+}: ResumeUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const [fileError, setFileError] = useState<string | null>(null);
@@ -63,24 +79,23 @@ export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: Res
 
   // An error stays until the next valid file replaces it: one that clears
   // itself after a few seconds is gone before a slow reader reaches it.
-  function handleFile(next: File) {
-    if (busy) return;
-    const error = resumeFileError(next);
+  function handleFiles(files: FileList | null) {
+    if (busy || !files?.length) return;
+    const error = zone ? zone.refuse(Array.from(files)) : resumeFileError(files[0]);
     setFileError(error);
-    if (!error) onFileChange(next);
+    if (!error) onFileChange(files[0]);
   }
 
   function handleSelect(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.target.files?.[0];
-    if (next) handleFile(next);
+    handleFiles(event.target.files);
     event.target.value = "";
   }
 
   function handleDrop(event: DragEvent<HTMLButtonElement>) {
     event.preventDefault();
+    if (zone) event.stopPropagation();
     setDragging(false);
-    const next = event.dataTransfer.files?.[0];
-    if (next) handleFile(next);
+    handleFiles(event.dataTransfer.files);
   }
 
   return (
@@ -101,7 +116,7 @@ export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: Res
         }}
         onDrop={handleDrop}
         className={cn(
-          "border-border-control bg-panel rounded-card hover:border-ink-meta hover:bg-well/50 focus-visible:ring-brand-ring flex w-full flex-col items-center border border-dashed px-6 py-12 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+          "border-border-control bg-panel rounded-card hover:border-ink-meta hover:bg-well/50 focus-visible:ring-brand-ring flex w-full flex-col items-center border border-dashed px-6 py-12 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
           dragging && "border-brand bg-brand-tint hover:border-brand hover:bg-brand-tint",
           busy && "cursor-progress opacity-60",
         )}
@@ -115,10 +130,14 @@ export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: Res
         </span>
         <span className="text-body text-ink mt-4">
           {busy ? (
-            "Reading your resume…"
+            (zone?.busy ?? "Reading your resume…")
+          ) : zone && dragging ? (
+            zone.over
           ) : (
             <>
-              <span className="pointer-coarse:hidden">Drag and drop your resume here or </span>
+              <span className="pointer-coarse:hidden">
+                {zone?.prompt ?? "Drag and drop your resume here or "}
+              </span>
               <span className="text-brand-ink font-semibold underline underline-offset-2 pointer-coarse:no-underline">
                 <span className="pointer-coarse:hidden">choose a file</span>
                 <span className="hidden pointer-coarse:inline">Choose a file</span>
@@ -126,11 +145,18 @@ export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: Res
             </>
           )}
         </span>
+        {zone && busy && <ProgressBar />}
       </button>
-      <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={handleSelect} hidden />
+      <input
+        ref={inputRef}
+        type="file"
+        accept={zone?.accept ?? RESUME_ACCEPT}
+        onChange={handleSelect}
+        hidden
+      />
 
       <p id={hintId} className="text-note text-ink-meta mt-2 flex justify-between gap-4">
-        <span>Supported formats: PDF, DOCX</span>
+        <span>{zone?.formats ?? "Supported formats: PDF, DOCX"}</span>
         <span>Maximum size: 5 MB</span>
       </p>
 
@@ -164,13 +190,17 @@ export function ResumeUpload({ file, onFileChange, onRemove, busy = false }: Res
           </div>
           {/* While HireLoop reads it: a bar with no figure, since the API
               sends no progress. */}
-          {busy && (
-            <div className="bg-ink/8 mt-3 h-1.5 overflow-hidden rounded-full">
-              <div className="bg-brand h-full w-full animate-pulse rounded-full" />
-            </div>
-          )}
+          {busy && <ProgressBar />}
         </div>
       )}
     </div>
+  );
+}
+
+function ProgressBar() {
+  return (
+    <span aria-hidden className="bg-ink/8 mt-3 block h-1.5 w-full overflow-hidden rounded-full">
+      <span className="bg-brand block h-full w-full animate-pulse rounded-full motion-reduce:animate-none" />
+    </span>
   );
 }
