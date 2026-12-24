@@ -251,6 +251,7 @@ async def test_the_local_model_writes_a_letter_from_the_bank_and_the_posting(stu
 
 async def test_a_full_length_letter_is_not_asked_for_again(student, use_model):
     client, me = student
+    await _fill_bank(client, me)
     body = "\n\n".join(" ".join(["At Acme I built and ran a billing service for our customers."] * 7) for _ in range(4))
     fake = use_model(json.dumps({"letter": body, "missing": []}))
     res = await client.post(f"{me}/letters/generate", json={"posting": "Build things", "company": "Hooli", "writer": "local"})
@@ -275,6 +276,7 @@ async def test_claims_are_asked_out_once_reported_on_read_and_cleared_by_an_edit
 
 async def test_a_word_limit_shapes_the_prompt_and_a_letter_over_it_is_asked_again(student, use_model):
     client, me = student
+    await _fill_bank(client, me)
     body = "\n\n".join(" ".join(["At Acme I built and ran a billing service for our customers."] * 7) for _ in range(4))
     fake = use_model(json.dumps({"letter": body, "missing": []}))  # about 280 words
     res = await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "local", "max_words": 150})
