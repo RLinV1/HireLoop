@@ -1,25 +1,20 @@
 // What the app's background check says, from two looks at the
-// applications list: the counts its tray menu shows, and whether to tell
+// website's queue counts: the counts its tray menu shows, and whether to tell
 // the applicant that jobs need them. A notification goes out only when the
 // number that need them goes up, so a job that keeps needing them isn't
 // announced again on every check. When a look fails, the menu says so
 // (and when the counts it still shows are from) until a look works again.
-
-import { Stages, type Application } from "./models.ts";
 
 export interface Counts {
   queued: number;
   needsYou: number;
 }
 
-export function countsOf(applications: Application[]): Counts {
-  let queued = 0;
-  let needsYou = 0;
-  for (const a of applications) {
-    if (a.stage === Stages.QUEUED) queued++;
-    else if (a.stage === Stages.NEEDS_YOU) needsYou++;
-  }
-  return { queued, needsYou };
+export function parseCounts(value: unknown): Counts | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { queued, needs_you: needsYou } = value as Record<string, unknown>;
+  const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  return count(queued) && count(needsYou) ? { queued, needsYou } : null;
 }
 
 /** The notification for this check, or null. `before` is null on the first check after sign-in: nothing is announced then. */

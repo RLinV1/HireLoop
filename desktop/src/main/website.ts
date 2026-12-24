@@ -1,10 +1,9 @@
-// The HireLoop tab: the HireLoop website itself, in a view under the
-// window's top bar, so every page the web app has is in the app with no
-// copy here. The view:
+// The HireLoop website, filling the app's window, so the app looks as the
+// website does with no copy here. The view:
 // - stays on the website's origin (scheme, host and port); any other link,
 //   new window or redirect opens in the default browser instead;
-// - has its own cookie jar (the website's own sign-in), apart from the app's
-//   API session and from the user's browser; Sign out clears it;
+// - has its own cookie jar (the website's own sign-in), apart from the
+//   user's browser; changing the server clears it;
 // - runs sandboxed with no preload, no Node and no permissions but writing
 //   to the clipboard (the website's Copy buttons);
 // - refuses any certificate error (Electron's default; nothing here
@@ -14,29 +13,32 @@
 
 import { BrowserWindow, Menu, WebContentsView, session, shell, type Session as ElectronSession } from "electron";
 import { isWebAddress, sameSite } from "../core/web-address.ts";
-import { TOP_BAR_HEIGHT, type WebStatus } from "../shared/ipc.ts";
-
-export const WEBSITE_PARTITION = "persist:hireloop-website";
+import type { WebStatus } from "../shared/ipc.ts";
+import { canKeep } from "./keeps-secrets.ts";
 
 export class Website {
   private view: WebContentsView | null = null;
-  private address: string | null = null;
-  private shown = false;
-  private status: WebStatus = { phase: "hidden", address: null };
+  private status: WebStatus = { phase: "none", address: null };
   private readonly win: BrowserWindow;
   private readonly report: (s: WebStatus) => void;
+  private readonly moved: (url: string) => void;
 
-  constructor(win: BrowserWindow, report: (s: WebStatus) => void) {
+  constructor(win: BrowserWindow, report: (s: WebStatus) => void, moved: (url: string) => void) {
     this.win = win;
     this.report = report;
+    this.moved = moved;
     win.on("resize", () => this.layout());
   }
 
-  static session(): ElectronSession {
-    return session.fromPartition(WEBSITE_PARTITION);
+  static partition(): string {
+    return canKeep() ? "persist:hireloop-website" : "hireloop-website";
   }
 
-  /** Sets up the website's session once: permissions and the context menu. */
+  static session(): ElectronSession {
+    return session.fromPartition(Website.partition());
+  }
+
+  /** Sets up the website's session once: permissions. */
   static configure() {
     const ses = Website.session();
     ses.setPermissionRequestHandler((_wc, permission, callback) =>
@@ -45,66 +47,48 @@ export class Website {
     ses.setPermissionCheckHandler((_wc, permission) => permission === "clipboard-sanitized-write");
   }
 
-  get current(): WebStatus {
-    return this.status;
-  }
-
-  /** Points the tab at a website; the next show() loads it. */
-  setAddress(address: string | null) {
-    if (address === this.address) return;
-    this.address = address;
-    this.destroyView();
-    this.status = { phase: this.shown ? "loading" : "hidden", address };
-    if (this.shown) this.show();
-  }
-
-  show(): WebStatus {
-    this.shown = true;
-    if (!this.address) {
-      this.set({
-        phase: "failed",
-        address: null,
-        message: "Your HireLoop server didn't name its website. Enter its address.",
-      });
-      return this.status;
-    }
-    if (this.status.phase === "failed") return this.status;
-    if (!this.view) this.createView(this.address);
-    else if (this.status.phase === "shown") this.attach();
-    return this.status;
-  }
-
-  hide(): WebStatus {
-    this.shown = false;
-    this.detach();
-    if (this.status.phase === "shown") this.status = { ...this.status, phase: "hidden" };
-    return this.status;
-  }
-
-  /** Tries the address again, as after Try again. */
-  retry() {
-    this.destroyView();
-    this.status = { phase: "loading", address: this.address };
-    if (this.shown) this.show();
-  }
-
-  reload() {
-    this.view?.webContents.reload();
-  }
-
-  /** Signs the website out: its cookies, storage and cache go, and the view with them. */
-  async clear() {
-    this.destroyView();
-    this.status = { phase: "hidden", address: this.address };
+  static async clear() {
     const ses = Website.session();
     await ses.clearStorageData();
     await ses.clearCache();
   }
 
+  get current(): WebStatus {
+    return this.status;
+  }
+
+  open(address: string) {
+    this.destroyView();
+    this.createView(address);
+  }
+
+  close() {
+    this.destroyView();
+    this.set({ phase: "none", address: null });
+  }
+
+  reload() {
+    if (this.view) this.view.webContents.reload();
+    else if (this.status.address) this.open(this.status.address);
+  }
+
+  back() {
+    this.view?.webContents.navigationHistory.goBack();
+  }
+
+  forward() {
+    this.view?.webContents.navigationHistory.goForward();
+  }
+
+  zoom(step: -1 | 0 | 1) {
+    const wc = this.view?.webContents;
+    if (wc) wc.setZoomLevel(step === 0 ? 0 : wc.getZoomLevel() + step * 0.5);
+  }
+
   private createView(address: string) {
     const view = new WebContentsView({
       webPreferences: {
-        partition: WEBSITE_PARTITION,
+        partition: Website.partition(),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -143,20 +127,24 @@ export class Website {
       void url;
     });
     // The website's page crashed or was killed (out of memory, say): the
-    // tab says so and Try again loads it fresh, instead of a blank view.
+    // window says so and Open HireLoop loads it fresh, instead of a blank view.
     wc.on("render-process-gone", (_e, details) => {
       if (this.view !== view || details.reason === "clean-exit") return;
       this.destroyView();
       this.set({
         phase: "failed",
         address,
-        message: `Your HireLoop website stopped working (${details.reason}). Press Open to load it again.`,
+        message: `Your HireLoop website stopped working (${details.reason}). Press Open HireLoop to load it again.`,
       });
     });
     wc.on("did-finish-load", () => {
       if (this.view !== view) return;
+      this.attach();
       if (this.status.phase !== "shown") this.set({ phase: "shown", address });
-      if (this.shown) this.attach();
+    });
+    wc.on("did-navigate", (_e, url) => this.moved(url));
+    wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
+      if (isMainFrame) this.moved(url);
     });
     wc.on("context-menu", (_e, params) => {
       const items: Electron.MenuItemConstructorOptions[] = [];
@@ -177,18 +165,19 @@ export class Website {
       Menu.buildFromTemplate(items).popup({ window: this.win });
     });
     this.set({ phase: "loading", address });
-    void wc.loadURL(address).catch(() => {
+    void wc.loadURL(`${address}/go-home`).catch(() => {
       // did-fail-load reports it.
     });
   }
 
   private attach() {
-    if (!this.view || !this.shown) return;
+    if (!this.view || this.win.isDestroyed()) return;
     if (!this.win.contentView.children.includes(this.view)) this.win.contentView.addChildView(this.view);
     this.layout();
+    this.view.webContents.focus();
   }
 
-  /** The window closed: its page goes too, so clear() later never touches the destroyed window. */
+  /** The window closed: its page goes too, so nothing later touches the destroyed window. */
   dispose() {
     this.destroyView();
   }
@@ -209,7 +198,7 @@ export class Website {
   private layout() {
     if (!this.view) return;
     const [width, height] = this.win.getContentSize();
-    this.view.setBounds({ x: 0, y: TOP_BAR_HEIGHT, width, height: Math.max(0, height - TOP_BAR_HEIGHT) });
+    this.view.setBounds({ x: 0, y: 0, width, height });
   }
 
   private set(s: WebStatus) {

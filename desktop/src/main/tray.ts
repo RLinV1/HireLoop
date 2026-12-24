@@ -1,6 +1,6 @@
 // The menu bar (Mac) or notification area (Windows) icon, and the
-// background check behind it. While signed in, the app looks at the
-// applications list when it starts, every ten minutes and when its window
+// background check behind it. While signed in to the website, the app looks
+// at the queue's counts when it starts, every ten minutes and when its window
 // comes forward. The icon's menu shows how many jobs are queued and how
 // many need the applicant, the Mac's Dock icon shows the second as a
 // badge, and a notification says so when that number goes up (it can be
@@ -10,20 +10,19 @@
 
 import path from "node:path";
 import { app, Menu, Notification, Tray, nativeImage } from "electron";
-import { alertFor, countsOf, statusLines, type CheckFailure, type Counts } from "../core/alerts.ts";
-import { NetworkError } from "../core/api.ts";
+import { alertFor, statusLines, type CheckFailure, type Counts } from "../core/alerts.ts";
 import { oneAtATime } from "../core/one-at-a-time.ts";
 
 const EVERY_MS = 10 * 60 * 1000;
 
+export class Unreachable extends Error {}
+
 export interface TrayHooks {
-  /** The applications list, or null when signed out. Throws when the server can't be reached or fails. */
-  applications(): Promise<Parameters<typeof countsOf>[0] | null>;
-  open(tab?: "website" | "swipe" | "stats"): void;
+  /** The queue's counts, or null when signed out. Throws when the server can't be reached or fails. */
+  counts(): Promise<Counts | null>;
+  open(): void;
   openAutoApply(): void;
   notify(): boolean;
-  /** Whether the experimental Swipe tab is on. */
-  swipe(): boolean;
   setNotify(on: boolean): void;
   /** Null where the system has no login items the app can set (Linux). */
   openAtLogin(): boolean | null;
@@ -32,6 +31,7 @@ export interface TrayHooks {
 
 export class StatusIcon {
   private tray: Tray | null = null;
+  private signedIn = false;
   private counts: Counts | null = null;
   /** Why the last look failed, or null when it worked (or none ran yet). */
   private failure: CheckFailure | null = null;
@@ -64,16 +64,16 @@ export class StatusIcon {
     void this.check();
   }
 
-  /** Draws the menu again, as when the Swipe tab was turned on or off. */
-  redraw() {
-    this.draw();
-  }
-
-  /** Signed out: no more checks, no counts, no badge, and the last notification goes. */
+  /** No website: no more checks, no counts, no badge, and the last notification goes. */
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.generation++;
+    this.forget();
+  }
+
+  private forget() {
+    this.signedIn = false;
     this.counts = null;
     this.failure = null;
     this.lastGood = null;
@@ -84,24 +84,24 @@ export class StatusIcon {
   }
 
   /**
-   * Looks now, as when the window comes forward or after a swipe. A call
-   * while a look runs makes one more look after it, so a swipe or a
+   * Looks now, as when the window comes forward or after a sign-in. A call
+   * while a look runs makes one more look after it, so a
    * sign-in during a slow look is never left showing the old counts.
    */
   readonly check = oneAtATime(async () => {
     const generation = this.generation;
-    let list: Parameters<typeof countsOf>[0] | null;
+    let now: Counts | null;
     try {
-      list = await this.hooks.applications();
+      now = await this.hooks.counts();
     } catch (e) {
-      // Signed out meanwhile (a refused session stops the tray): nothing to show.
       if (generation !== this.generation) return;
-      this.failure = e instanceof NetworkError ? "unreachable" : "error";
+      this.failure = e instanceof Unreachable ? "unreachable" : "error";
       this.draw();
       return;
     }
-    if (!list || generation !== this.generation) return;
-    const now = countsOf(list);
+    if (generation !== this.generation) return;
+    if (!now) return this.forget();
+    this.signedIn = true;
     const alert = alertFor(this.counts, now);
     this.counts = now;
     this.failure = null;
@@ -120,8 +120,8 @@ export class StatusIcon {
     }
   });
 
-  get current(): Counts | null {
-    return this.counts;
+  get isSignedIn(): boolean {
+    return this.signedIn;
   }
 
   /**
@@ -135,7 +135,7 @@ export class StatusIcon {
 
   private draw() {
     if (!this.tray) return;
-    const signedIn = this.timer !== null;
+    const signedIn = this.signedIn || this.failure !== null;
     const lines = statusLines(this.counts, this.failure, this.lastGood, clock);
     const items: Electron.MenuItemConstructorOptions[] = [
       { label: "Open HireLoop", click: () => this.hooks.open() },
@@ -144,8 +144,6 @@ export class StatusIcon {
     if (signedIn) {
       items.push(
         ...lines.map((label) => ({ label, enabled: false })),
-        ...(this.hooks.swipe() ? [{ label: "Swipe on Matches", click: () => this.hooks.open("swipe") }] : []),
-        { label: "Statistics", click: () => this.hooks.open("stats") },
         { label: "Open Auto Apply in Browser", click: () => this.hooks.openAutoApply() },
         { type: "separator" },
         {

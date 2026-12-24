@@ -1,6 +1,5 @@
 // HireLoop for Mac and Windows: the main process. It owns the window, the
-// API session (tokens never reach a web page), the HireLoop tab's website
-// view and the menu. desktop/CLAUDE.md has the rules.
+// website view that fills it, the tray icon and the menu. desktop/CLAUDE.md has the rules.
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -19,19 +18,15 @@ import {
 } from "electron";
 import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "../core/appearance.ts";
 import { AUTOSTART_FILE, autostartEntry, autostartOn } from "../core/autostart.ts";
-import { ApiError, HireLoopApi, NetworkError, type Fetch } from "../core/api.ts";
-import { validDatePosted } from "../core/date-posted.ts";
-import { cleanFilters } from "../core/deck-filters.ts";
+import { parseCounts, type Counts } from "../core/alerts.ts";
 import { Freshness } from "../core/freshness.ts";
-import { LogoCache } from "../core/logos.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
-import { guessWebAddress, isWebAddress, parseWebAddress } from "../core/web-address.ts";
 import { reachable } from "../core/window-bounds.ts";
-import { Channels, type AppState, type Result, type Tab, type WebStatus } from "../shared/ipc.ts";
+import { Channels, type AppState, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
-import { EncryptedSessionFile } from "./session-store.ts";
+import { canKeep, checkKeeping } from "./keeps-secrets.ts";
 import { SettingsFile, writeAtomic } from "./settings.ts";
-import { StatusIcon } from "./tray.ts";
+import { StatusIcon, Unreachable } from "./tray.ts";
 import { Website } from "./website.ts";
 
 // Tests and the packaged-build check run with their own data folder.
@@ -45,13 +40,9 @@ protocol.registerSchemesAsPrivileged([
 
 let win: BrowserWindow | null = null;
 let settings: SettingsFile;
-let store: EncryptedSessionFile;
-let website: Website;
-let api: HireLoopApi | null = null;
-/** The deck's logos for this session (src/core/logos.ts), from the signed-in server only. */
-const logos = new LogoCache((domain) => (api ? api.logo(domain) : Promise.resolve(null)));
+let website: Website | null = null;
 let statusIcon: StatusIcon;
-/** The looks the window coming to the front asks for: at most one per 30 s unless a swipe or a failed look came since. */
+/** The looks the window coming to the front asks for: at most one per 30 s unless a failed look came since. */
 const focusLooks = new Freshness();
 let shownOnce = false;
 
@@ -75,15 +66,6 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin" || smoke) app.quit();
 });
 
-let quitting = false;
-app.on("before-quit", (e) => {
-  // The last session write finishes first, so a sign-in just before quit is kept.
-  if (quitting || !store) return;
-  e.preventDefault();
-  quitting = true;
-  void store.flush().finally(() => app.quit());
-});
-
 app.on("activate", () => {
   if (app.isReady() && BrowserWindow.getAllWindows().length === 0) createWindow();
 });
@@ -94,10 +76,8 @@ async function start() {
   // (prefers-color-scheme), the app's screens and the website alike.
   nativeTheme.themeSource = settings.get().appearance;
   nativeTheme.on("updated", () => win?.setBackgroundColor(backgroundFor(nativeTheme.shouldUseDarkColors)));
-  store = await EncryptedSessionFile.open(app.getPath("userData"));
-  // The app's own network calls carry no cookies and keep no cache on disk.
-  const apiSession = session.fromPartition("hireloop-api", { cache: false });
-  apiSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
+  await checkKeeping();
+  rmSync(path.join(app.getPath("userData"), "session.bin"), { force: true });
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   Website.configure();
@@ -105,7 +85,7 @@ async function start() {
   // about half a minute after start, even when turned off, until its languages are empty.
   // The Mac's checker is the system's own.
   if (process.platform !== "darwin") {
-    for (const ses of [session.defaultSession, apiSession, Website.session()]) {
+    for (const ses of [session.defaultSession, Website.session()]) {
       ses.setSpellCheckerLanguages([]);
       ses.setSpellCheckerEnabled(false);
     }
@@ -113,26 +93,16 @@ async function start() {
 
   protocol.handle(APP_SCHEME, serveAppFile);
 
-  apiFetch = apiSession.fetch.bind(apiSession) as unknown as Fetch;
-  const saved = store.get();
-  if (saved) api = makeApi(saved.apiAddress, apiFetch);
-
   registerIpc();
   buildMenu();
   // Windows shows notifications only for an app with this id (the installer's shortcut carries it).
   if (process.platform === "win32") app.setAppUserModelId("io.github.rlinv1.hireloop");
   statusIcon = new StatusIcon({
-    // Signed out is null; an unreachable server or an error throws, so the tray says so.
-    applications: async () => {
-      if (!api || !store.get()) return null;
-      return api.applications(await applicantId());
-    },
+    counts: readCounts,
     open: openApp,
-    // With no website known yet, the HireLoop tab is where to find it.
-    openAutoApply: () => void openAutoApply().catch(() => openApp("website")),
+    openAutoApply: () => void openAutoApply(),
     notify: () => settings.get().notify,
     setNotify: (on) => settings.update({ notify: on }),
-    swipe: () => swipeOn,
     openAtLogin: () => {
       if (!loginItems()) return null;
       if (process.platform === "linux") return linuxOpenAtLogin();
@@ -145,12 +115,8 @@ async function start() {
     },
   });
   createWindow();
-  if (!smoke) {
-    statusIcon.start();
-    if (!api?.signedIn) statusIcon.stop();
-  }
-  // Starting signed in looks at both (the tray now, the Swipe switch when the window asks for its state).
-  if (api?.signedIn) focusLooks.looked(Date.now());
+  const address = settings.get().webAddress;
+  if (address && !smoke) statusIcon.start();
 }
 
 // Open at Login (the tray menu): only for the installed app. A copy run from a
@@ -197,39 +163,64 @@ function loginOptions(): { args?: string[] } {
 }
 const HIDDEN_ARG = "--hidden";
 
-/** Brings the window forward (making it again on a Mac where it was closed), on a tab if given. */
-function openApp(tab?: Tab) {
+/** Brings the window forward (making it again on a Mac where it was closed). */
+function openApp() {
   if (!win) createWindow();
   const w = win!;
   if (w.isMinimized()) w.restore();
   maximizeIfPending();
   w.show();
   w.focus();
-  if (!tab) return;
-  if (w.webContents.isLoading()) w.webContents.once("did-finish-load", () => goTo(tab));
-  else goTo(tab);
 }
 
-/** Opens the web app's Auto Apply page in the default browser, where the extension fills the queue. */
+/** Opens the website's Auto Apply page in the default browser, where the extension fills the queue. */
 async function openAutoApply() {
-  const web = webAddress();
-  if (!web) throw new ApiError(0, "Open the HireLoop tab first, so the app knows your website's address.");
-  await shell.openExternal(`${web}/auto-apply`);
+  const web = settings.get().webAddress;
+  if (web) await shell.openExternal(`${web}/auto-apply`);
+  else openApp();
 }
 
-let apiFetch: Fetch;
+const TIMEOUT_MS = 15_000;
 
-function makeApi(address: string, fetch: Fetch): HireLoopApi {
-  return new HireLoopApi(address, {
-    fetch,
-    sessions: store.tokens(parseServerAddress(address)),
-    onSignedOut: () => {
-      logos.clear();
-      void website.clear();
-      statusIcon?.stop();
-      win?.webContents.send(Channels.signedOut);
-    },
-  });
+async function ask(address: string, route: string): Promise<Response> {
+  try {
+    return await Website.session().fetch(`${address}${route}`, {
+      credentials: "include",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new Unreachable(`Couldn't reach ${address}. Check the address and that HireLoop is running.`);
+  }
+}
+
+async function readCounts(): Promise<Counts | null> {
+  const address = settings.get().webAddress;
+  if (!address) return null;
+  const res = await ask(address, "/api/auto-apply-counts");
+  if (res.status === 401) return null;
+  const counts = res.ok ? parseCounts(await res.json()) : null;
+  if (!counts) throw new Error(`The website answered ${res.status}`);
+  return counts;
+}
+
+async function isHireLoop(address: string): Promise<boolean> {
+  const res = await ask(address, "/api/session");
+  const body: unknown = res.ok ? await res.json().catch(() => null) : null;
+  return typeof (body as { signed_in?: unknown } | null)?.signed_in === "boolean";
+}
+
+function look() {
+  if (smoke) return;
+  focusLooks.looked(Date.now());
+  void statusIcon.check();
+}
+
+/** The website moved to another page: a sign-in or sign-out there shows on the tray at once. */
+function onMoved(url: string) {
+  const { pathname } = new URL(url);
+  if (!statusIcon.isSignedIn || pathname === "/login" || pathname === "/") look();
 }
 
 function createWindow() {
@@ -254,7 +245,6 @@ function createWindow() {
     show: false,
     backgroundColor: backgroundFor(nativeTheme.shouldUseDarkColors),
     autoHideMenuBar: process.platform !== "darwin",
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       sandbox: true,
@@ -266,8 +256,7 @@ function createWindow() {
     },
   });
   lockToAppPages(win.webContents);
-  website = new Website(win, (s: WebStatus) => win?.webContents.send(Channels.webStatus, s));
-  website.setAddress(webAddress());
+  website = new Website(win, (s: WebStatus) => win?.webContents.send(Channels.status, s), onMoved);
   // Started at login on Windows: the window waits until the tray icon opens it.
   const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce;
   // Maximized when it was closed: maximized again (before showing, since that shows it on Windows).
@@ -280,12 +269,11 @@ function createWindow() {
     shownOnce = true;
   });
   win.on("focus", () => {
-    if (!api?.signedIn) return;
+    if (smoke || !settings.get().webAddress) return;
     // A look that couldn't reach the server tries again at the next chance; otherwise one look per 30 s is enough.
     if (statusIcon.unreachable) focusLooks.markStale();
     if (!focusLooks.due(Date.now())) return;
-    if (!smoke) void statusIcon.check();
-    void refreshSwipe();
+    void statusIcon.check();
   });
   win.on("close", () => {
     // The size it has when not maximized, and whether it was: a maximized
@@ -296,9 +284,8 @@ function createWindow() {
   });
   win.webContents.on("render-process-gone", (_e, details) => recoverWindow(details.reason));
   win.on("closed", () => {
-    // On a Mac the app keeps running with no window: a later forced sign-out
-    // must still be able to clear the website's session.
-    website.dispose();
+    website?.dispose();
+    website = null;
     win = null;
   });
   win.webContents.on("context-menu", (_e, params) => {
@@ -317,7 +304,7 @@ function createWindow() {
     ipcMain.once(Channels.ready, () => {
       clearTimeout(timer);
       console.log(
-        `HireLoop desktop ready (${app.getVersion()}, ${process.platform} ${process.arch}, session ${store.kept ? "kept" : "in memory"})`,
+        `HireLoop desktop ready (${app.getVersion()}, ${process.platform} ${process.arch}, session ${canKeep() ? "kept" : "in memory"})`,
       );
       app.exit(0);
     });
@@ -334,8 +321,8 @@ function maximizeIfPending() {
 let lastRecovery = 0;
 
 /**
- * The window's page crashed or was killed: it loads again, signed in as
- * before (the session is the main process's). A page that crashes again
+ * The window's page crashed or was killed: it loads again, and the website
+ * with it, signed in as before. A page that crashes again
  * within a minute is left as it is, so a crash at start can't loop.
  */
 function recoverWindow(reason: string) {
@@ -347,8 +334,6 @@ function recoverWindow(reason: string) {
   }
   lastRecovery = now;
   console.error(`HireLoop's window stopped (${reason}); loading it again`);
-  // The website view sits over the page until the reloaded page asks for it.
-  website.hide();
   void win.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
@@ -385,55 +370,6 @@ const TYPES: Record<string, string> = {
   ".png": "image/png",
 };
 
-function webAddress(): string | null {
-  const s = settings.get();
-  if (s.webAddress) return s.webAddress;
-  return guessedWeb;
-}
-let guessedWeb: string | null = null;
-
-function appState(): AppState {
-  const saved = store.get();
-  const s = settings.get();
-  return {
-    signedIn: !!saved && !!api && api.signedIn,
-    email: saved?.email ?? null,
-    apiAddress: saved?.apiAddress ?? s.apiAddress,
-    webAddress: webAddress(),
-    datePosted: s.datePosted,
-    filters: s.filters,
-    sessionKept: store.kept,
-    platform: process.platform,
-    version: app.getVersion(),
-    swipe: swipeOn,
-  };
-}
-
-/** The experimental Swipe tab's switch as last read; shown until the server says otherwise. */
-let swipeOn = true;
-
-/**
- * Reads the website's Settings > Experimental Features > Swipe and, when it
- * changed, redraws the Go menu and the tray and tells the window. Read after
- * sign-in, at start, when the window comes back to the front and when the
- * HireLoop tab's website is left, where the applicant turns it on or off.
- */
-async function refreshSwipe() {
-  if (!api || !store.get()) return;
-  let on: boolean | null;
-  try {
-    on = await api.swipeDeck(await applicantId());
-  } catch {
-    return; // Offline or signed out: keep what was shown.
-  }
-  const next = on ?? true;
-  if (next === swipeOn) return;
-  swipeOn = next;
-  buildMenu();
-  statusIcon.redraw();
-  win?.webContents.send(Channels.swipe, swipeOn);
-}
-
 // --- IPC ---
 
 /** Only the app's own page may call; every argument is checked for shape. */
@@ -446,194 +382,46 @@ function handle<A, T>(channel: string, fn: (args: A) => Promise<T> | T) {
   });
 }
 
-async function attempt<T>(fn: () => Promise<T>): Promise<Result<T>> {
-  try {
-    return { ok: true, value: await fn() };
-  } catch (e) {
-    if (e instanceof NetworkError) return { ok: false, status: 0, message: e.message, network: true };
-    if (e instanceof ApiError) return { ok: false, status: e.status, message: e.message };
-    if (e instanceof InvalidAddress) return { ok: false, status: 0, message: e.message };
-    console.error(e);
-    return { ok: false, status: 0, message: "Something went wrong. Try again." };
-  }
-}
-
-const text = (v: unknown, max = 2048) => (typeof v === "string" && v.length <= max ? v : null);
-
-async function applicantId(): Promise<string> {
-  const saved = store.get();
-  if (!api || !saved) throw new ApiError(401, "Signed out. Sign in again.");
-  if (saved.applicantId) return saved.applicantId;
-  const me = await api.me();
-  const now = store.get();
-  if (now) store.set({ ...now, applicantId: me.id, email: me.email ?? now.email });
-  return me.id;
-}
-
-async function refreshWebsiteGuess() {
-  if (!api) return;
-  try {
-    const config = await api.config();
-    guessedWeb = guessWebAddress(config.web_url, api.base);
-    website.setAddress(webAddress());
-  } catch {
-    // Offline: the tab says so when it is opened.
-  }
-}
-
 function registerIpc() {
-  handle(Channels.state, () => {
-    if (api && !guessedWeb) void refreshWebsiteGuess();
-    if (api) void refreshSwipe();
-    return appState();
+  handle(Channels.state, (): AppState => {
+    const address = settings.get().webAddress;
+    if (address && website?.current.phase === "none") website.open(address);
+    return { address, status: website!.current, sessionKept: canKeep() };
   });
 
-  handle<{ address: unknown; email: unknown; password: unknown }, Result<AppState>>(Channels.signIn, (a) =>
-    attempt(async () => {
-      const address = text(a.address);
-      const email = text(a.email, 320);
-      const password = text(a.password, 1024);
-      if (!address || !email || !password) throw new ApiError(0, "Enter the address, your email and your password.");
-      const parsed = parseServerAddress(address);
-      // A new sign-in replaces any old session, and the website's with it.
-      // The tray stops first so it never compares the new account's counts
-      // with the old one's and notifies for the wrong account.
-      statusIcon.stop();
-      if (api) await api.signOut();
-      store.set(null);
-      logos.clear();
-      await website.clear();
-      const next = makeApi(parsed, apiFetch);
-      const config = await next.config().catch(() => null);
-      await next.signIn(email, password);
-      api = next;
-      const me = await next.me();
-      if (me.account_type === "company") {
-        await next.signOut();
-        api = null;
-        throw new ApiError(403, "Only applicant accounts can use the HireLoop app.");
+  handle<{ address: unknown }, string | null>(Channels.connect, async (a) => {
+    try {
+      if (typeof a.address !== "string" || a.address.length > 2048) throw new InvalidAddress("Enter your address.");
+      const address = parseServerAddress(a.address);
+      if (!(await isHireLoop(address))) {
+        return `${address} isn't a HireLoop website. Enter the address you open in your browser.`;
       }
-      const saved = store.get();
-      if (saved) store.set({ ...saved, applicantId: me.id, email: me.email ?? email });
-      settings.update({ apiAddress: parsed });
-      guessedWeb = guessWebAddress(config?.web_url, parsed);
-      website.setAddress(webAddress());
-      swipeOn = (await next.swipeDeck(me.id).catch(() => null)) ?? true;
-      buildMenu();
+      const before = settings.get().webAddress;
+      if (before && before !== address) await Website.clear();
+      settings.update({ webAddress: address });
+      statusIcon.stop();
       statusIcon.start();
-      focusLooks.looked(Date.now());
-      return appState();
-    }),
-  );
-
-  handle(Channels.signOut, async () => {
-    await api?.signOut();
-    store.set(null);
-    api = null;
-    statusIcon.stop();
-    focusLooks.reset();
-    logos.clear();
-    await website.clear();
-    return appState();
-  });
-
-  handle<{ postedWithin: unknown; filters: unknown }, unknown>(Channels.matches, (a) =>
-    attempt(async () =>
-      api!.matches(await applicantId(), 20, validDatePosted(a.postedWithin), cleanFilters(a.filters)),
-    ),
-  );
-  // A swipe right and its Undo change the queue the tray counts, so it looks again.
-  const jobCall =
-    (fn: (id: string, job: string) => Promise<unknown>, queueChanged = false) =>
-    (a: { jobId: unknown }) =>
-      attempt(async () => {
-        const job = text(a.jobId, 200);
-        if (!job) throw new ApiError(0, "That job isn't valid.");
-        const value = await fn(await applicantId(), job);
-        // Any swipe or Undo: the next time the window comes forward looks again.
-        focusLooks.markStale();
-        if (queueChanged && !smoke) void statusIcon.check();
-        return value ?? null;
-      });
-  handle(
-    Channels.queue,
-    jobCall((id, job) => api!.queue(id, job), true),
-  );
-  handle(
-    Channels.dequeue,
-    jobCall((id, job) => api!.dequeue(id, job), true),
-  );
-  handle(
-    Channels.pass,
-    jobCall((id, job) => api!.pass(id, job)),
-  );
-  handle(
-    Channels.unpass,
-    jobCall((id, job) => api!.unpass(id, job)),
-  );
-  handle(Channels.applications, () => attempt(async () => api!.applications(await applicantId())));
-  handle<{ domain: unknown }, string | null>(Channels.logo, async (a) => {
-    const domain = text(a.domain, 253);
-    if (!domain || !api) return null;
-    return logos.get(domain);
-  });
-
-  handle<{ days: unknown }, void>(Channels.setDatePosted, (a) => {
-    settings.update({ datePosted: validDatePosted(a.days) });
-  });
-
-  handle(Channels.filterOptions, () =>
-    attempt(async () => {
-      if (!api) throw new ApiError(401, "Signed out. Sign in again.");
-      return api.filterOptions();
-    }),
-  );
-
-  handle<{ filters: unknown }, unknown>(Channels.setFilters, (a) => {
-    settings.update({ filters: cleanFilters(a.filters) });
-    return settings.get().filters;
-  });
-
-  handle<{ show: unknown }, WebStatus>(Channels.showWebsite, (a) => {
-    if (a.show !== true) {
-      // Leaving the website, where Settings > Experimental Features turns Swipe on or off.
-      void refreshSwipe();
-      return website.hide();
-    }
-    if (website.current.phase === "failed") website.retry();
-    return website.show();
-  });
-
-  handle<{ address: unknown }, Result<WebStatus>>(Channels.setWebAddress, (a) =>
-    attempt(async () => {
-      const typed = text(a.address);
-      if (!typed) throw new InvalidAddress("Enter your HireLoop website's address, such as http://192.168.1.20:3000.");
-      const parsed = parseWebAddress(typed);
-      settings.update({ webAddress: parsed });
-      website.setAddress(parsed);
-      website.retry();
-      return website.show();
-    }),
-  );
-
-  handle<{ url: unknown }, void>(Channels.openPosting, (a) => {
-    const url = text(a.url);
-    if (url && isWebAddress(url)) void shell.openExternal(url);
-  });
-
-  handle(Channels.openAutoApply, () =>
-    attempt(async () => {
-      await openAutoApply();
+      website?.open(address);
       return null;
-    }),
-  );
+    } catch (e) {
+      if (e instanceof InvalidAddress || e instanceof Unreachable) return e.message;
+      console.error(e);
+      return "Something went wrong. Try again.";
+    }
+  });
+}
+
+/** File > Change Server: signs the website out here and asks for an address. */
+async function changeServer() {
+  statusIcon.stop();
+  focusLooks.reset();
+  website?.close();
+  await Website.clear();
+  settings.update({ webAddress: null });
+  openApp();
 }
 
 // --- menu ---
-
-function goTo(tab: Tab) {
-  win?.webContents.send(Channels.goTo, tab);
-}
 
 /** View > Appearance: sets the theme every page in the app reports, and keeps it. */
 function setAppearance(appearance: Appearance) {
@@ -647,24 +435,30 @@ function buildMenu() {
   const appearance = settings.get().appearance;
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(mac ? [{ role: "appMenu" as const }] : []),
-    { role: "fileMenu" },
+    {
+      label: "File",
+      submenu: [
+        { label: "Change Server…", click: () => void changeServer() },
+        { type: "separator" },
+        mac ? { role: "close" } : { role: "quit" },
+      ],
+    },
     { role: "editMenu" },
     {
       label: "Go",
       submenu: [
-        { label: "HireLoop", accelerator: "CmdOrCtrl+1", click: () => goTo("website") },
-        ...(swipeOn ? [{ label: "Swipe", accelerator: "CmdOrCtrl+2", click: () => goTo("swipe") }] : []),
-        { label: "Statistics", accelerator: "CmdOrCtrl+3", click: () => goTo("stats") },
+        { label: "Back", accelerator: mac ? "Cmd+[" : "Alt+Left", click: () => website?.back() },
+        { label: "Forward", accelerator: mac ? "Cmd+]" : "Alt+Right", click: () => website?.forward() },
         { type: "separator" },
-        { label: "Reload Website", accelerator: "CmdOrCtrl+R", click: () => website.reload() },
+        { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => website?.reload() },
       ],
     },
     {
       label: "View",
       submenu: [
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
+        { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => website?.zoom(0) },
+        { label: "Zoom In", accelerator: "CmdOrCtrl+=", click: () => website?.zoom(1) },
+        { label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: () => website?.zoom(-1) },
         { type: "separator" },
         {
           label: "Appearance",

@@ -60,10 +60,10 @@ linux:
   executableName: hireloop
   # The window's WM_CLASS names the .desktop entry, so docks group it with its launcher.
   syncDesktopName: true
-  synopsis: Swipe on job matches and see your HireLoop statistics
+  synopsis: Your HireLoop in its own window, with notifications
   description: >-
-    HireLoop for Linux: the HireLoop website, swiping on auto-apply matches,
-    and statistics, talking only to the HireLoop server you sign in to.
+    HireLoop for Linux: the HireLoop website in its own window, with a tray
+    icon and notifications, talking only to the HireLoop server you choose.
   maintainer: HireLoop contributors
   artifactName: HireLoop-${version}-linux-${arch}.${ext}
 appImage:

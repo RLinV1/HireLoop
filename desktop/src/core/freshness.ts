@@ -1,8 +1,8 @@
 // Whether a look at the server is due, for the looks the window coming to
-// the front asks for (the tray's counts and the Swipe tab's switch).
+// the front asks for (the tray's counts).
 // Switching windows often would otherwise call the server on every switch:
 // a look within the last 30 seconds is enough, unless something changed
-// since (a swipe, or a look that failed).
+// since (a look that failed).
 
 export const FRESH_MS = 30_000;
 

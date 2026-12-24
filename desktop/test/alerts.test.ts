@@ -1,20 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alertFor, countsOf, failureLine, statusLines, summary } from "../src/core/alerts.ts";
-import type { Application } from "../src/core/models.ts";
+import { alertFor, failureLine, parseCounts, statusLines, summary } from "../src/core/alerts.ts";
 
-const app = (stage: string): Application => ({
-  job: { id: stage + Math.random(), title: "Engineer", company: "Acme" },
-  stage,
-  added_at: "2026-12-01T00:00:00Z",
-});
-
-test("counts the queue and what needs the applicant", () => {
-  assert.deepEqual(countsOf([app("queued"), app("queued"), app("needs_you"), app("applied")]), {
-    queued: 2,
-    needsYou: 1,
-  });
-  assert.deepEqual(countsOf([]), { queued: 0, needsYou: 0 });
+test("reads the website's counts, and refuses anything else", () => {
+  assert.deepEqual(parseCounts({ queued: 2, needs_you: 1 }), { queued: 2, needsYou: 1 });
+  for (const bad of [null, "2", {}, { queued: 2 }, { queued: -1, needs_you: 0 }, { queued: "2", needs_you: 1 }]) {
+    assert.equal(parseCounts(bad), null, JSON.stringify(bad));
+  }
 });
 
 test("tells only when more jobs need the applicant than before", () => {

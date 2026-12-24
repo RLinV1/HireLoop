@@ -1,54 +1,29 @@
 # HireLoop for Mac, Windows and Linux
 
-HireLoop as a desktop app: the whole web app, plus swiping on matches and
-statistics. The Chrome extension still does the applying.
+The HireLoop website in its own window. It looks and works exactly as it does
+in your browser, and a change to the website shows up here with no update to
+install.
 
-- **HireLoop**: the HireLoop website itself, every page the web app has
-  (Home, Jobs, Applications, Auto Apply, Resumes, Profile, Settings and the
-  rest). Links that leave HireLoop, such as an employer's application form,
-  open in your default browser. Files the website makes, like a resume PDF,
-  are saved where you choose.
-- **Swipe** (experimental, off until you turn on **Swipe** in the website's
-  Settings > Experimental Features; the phone apps have it always): your best
-  matches, one card at a time, best first. Press the
-  check, the Right arrow key, or drag the card right to add the job to your
-  auto-apply queue. Press the cross, the Left arrow key, or drag left to skip
-  it, so it never comes back. **Undo** (or the U key) takes back the last
-  swipe. The **Date Posted** chips (Past 24 Hours, Past 3 Days, Past Week,
-  Past 2 Weeks) and **Filters** (Location, Role, Workplace, Job Type,
-  Experience, Salary, Start Date, Sponsors Visas) narrow the deck the way the Jobs page's filters do, and the app
-  remembers them.
-- **Statistics**: how many jobs you applied to (and in the last 7 days), what
-  is in the queue, how many heard back, your interview rate, a chart of
-  applications per week and where every application stands.
+The app adds:
 
-The app itself never fills or submits an application. Jobs you add to the
-queue are filled by the HireLoop extension in Chrome (Auto Apply in the web
-app, or the side panel). With **Submit for Me** on (the website's Settings >
-Auto Apply, on until you turn it off), the extension submits a form once
-nothing on it is left for you; a form with a CAPTCHA, an account to make or a
-question for you waits for you there. **Open Auto Apply in your browser**
-under the deck takes you there.
+- An icon in the menu bar (Mac) or notification area (Windows, Linux) that
+  shows how many jobs are in your Auto Apply queue and how many need you.
+- A notification when a job needs you. Turn it off with **Notify Me When Jobs
+  Need Me** in the icon's menu. On a Mac, the Dock icon shows the count.
+- **Open at Login** in the icon's menu, so the notifications keep coming.
+- **View > Appearance**: System, Light or Dark.
+- **File > Change Server**: signs you out here and asks for another address.
 
-The HireLoop icon in the menu bar (Mac) or the notification area (Windows)
-shows how many jobs are in your queue and how many need you, and opens the
-app on any screen. When a job needs you (Auto Apply stopped at a question
-only you can answer), HireLoop sends a notification, and on a Mac the Dock
-icon shows the count. Turn notifications off with **Notify Me When Jobs Need
-Me** in the icon's menu. The app looks every ten minutes, and when you
-bring its window forward (at most every 30 seconds, unless you swiped
-since). If it can't reach your server, the menu says so and shows when it
-last checked, until a look works again. On a Mac, closing the window leaves HireLoop in
-the menu bar; quit it from the icon's menu or with Cmd+Q. **Open at Login**
-in the icon's menu starts HireLoop when you sign in to your computer, so
-the notifications keep coming; on Windows it then waits in the notification
-area until you open it.
+Links that leave HireLoop, such as an employer's application form, open in
+your default browser. Files the website makes, like a resume PDF, are saved
+where you choose. Swiping on matches is experimental: turn it on in the
+website's Settings > Experimental Features.
 
-**View > Appearance** picks System, Light or Dark for the whole app,
-the HireLoop website inside it included. System follows your computer.
+The app never fills or submits an application. The HireLoop extension in
+Chrome does that; **Open Auto Apply** in the icon's menu takes you there.
 
-The keyboard: Cmd+1, Cmd+2 and Cmd+3 (Ctrl on Windows) switch between
-HireLoop, Swipe (when it's on) and Statistics, and Cmd+R reloads the website.
+On a Mac, closing the window leaves HireLoop in the menu bar; quit it from
+the icon's menu or with Cmd+Q.
 
 ## Install it
 
@@ -86,22 +61,18 @@ macOS 12 or newer; Windows 10 or newer; Linux on x64.
 
 ## Sign in
 
-1. Enter your HireLoop **API** address, the same one the extension uses:
-   `http://localhost:8000` when the stack runs on this computer, something
-   like `http://192.168.1.20:8000` for a server on your home network, or your
+1. Enter the address where you open HireLoop in your browser:
+   `http://localhost:3000` when it runs on this computer, something like
+   `http://192.168.1.20:3000` for a server on your home network, or your
    `https://` address. Plain `http://` works only for this computer and
-   private addresses; anything else needs `https://`.
-2. Sign in with your HireLoop email and password (an applicant account). If
-   you signed up with Google, set a password in the web app first.
+   private addresses.
+2. Sign in on HireLoop's own page with your email and password. Signing in
+   with Google opens your browser instead, so set a password in the web app
+   first.
 
-The **HireLoop** tab opens the website your server names (its `WEB_URL`).
-When that is `http://localhost:3000` but the API is on another machine, the
-app uses the API's host with the website's port instead. If the page doesn't
-open, the tab asks for the website's address. The website has its own
-sign-in: sign in there once with your email and password. Signing in with
-Google opens your browser instead, so use a password in the app.
+If you used an older version of the app, you may need to enter the address
+and sign in once more. That version asked for the API's address (port 8000);
+this one asks for the website's (port 3000).
 
-Your session's tokens are kept encrypted by the system (the Keychain on a
-Mac, your Windows account's data protection) and never reach a web page.
-**Sign out** ends the session on the server too, and signs the HireLoop tab
-out of the website.
+Your sign-in is encrypted by your system. On a Linux desktop with no keyring
+it lasts until you quit the app.

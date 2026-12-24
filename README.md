@@ -52,7 +52,7 @@ What the app can still contact on the network:
 | `scraper/` | Scraper for company job boards (Python package used by the API) |
 | `extension/` | Chrome extension (MV3) that fills applications for review |
 | `android/` | Android app: the whole web app in its HireLoop tab, plus swiping on matches to fill the auto-apply queue, and statistics |
-| `desktop/` | Mac, Windows and Linux app: the same, from one Electron codebase ([desktop/README.md](desktop/README.md)) |
+| `desktop/` | Mac, Windows and Linux app: the website in its own window, with a tray icon and notifications ([desktop/README.md](desktop/README.md)) |
 | `ios/` | iOS app: the same three tabs as the Android app (the website, swiping on matches, statistics) |
 | `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
 | `infra/` | Terraform and deploy files for AWS and Google Cloud |
