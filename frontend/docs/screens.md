@@ -158,6 +158,7 @@ Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, u
 - **A type is a kind, not a status, so it takes no colour.** It is a grey glyph and a word (`TypeLabel`).
 - Rows are picked, and a bar acts on them. Every change to either list reloads both. The whole card opens the resume editor. Rename is one form in every list. A tailored resume shows its job as the Target Job.
 - **Generate Resume** opens the **New Resume** dialog with two ways: **Start From Your Experiences** (a duplicate check, a steps dialog, then the editor) and **Upload a Resume**. Uploads cap at five, and the option is off with the reason at five. Uploads refuse duplicates.
+- While a resume is read, `ResumeUploadDialog` covers the page with a loading bar and can't be dismissed (Resumes, Experiences, a job's resume picker). An upload fills only empty profile fields, so when the new file is the primary resume and differs from the profile, Review Personal Info opens by itself.
 - An upload fills the experience bank. A built resume is a row drawn as an upload's is.
 
 ### Uploaded resume page (`/resumes/uploaded/[id]`)
