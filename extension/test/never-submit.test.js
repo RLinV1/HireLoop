@@ -1,9 +1,12 @@
 "use strict";
 
-// A real person always presses Submit, Create Account, Next and the like.
-// The helper never does: every click goes through safeClick, which refuses
-// a control that sends or moves a form on, and cancels any submission its
-// click starts anyway. Nothing in src/ submits a form any other way.
+// A real person presses Create Account, Next and the like, and Submit
+// unless Auto Apply's Submit for me presses it for a queued job. Every other
+// click goes through safeClick, which refuses a control that sends or moves
+// a form on, and cancels any submission its click starts anyway. Submit for
+// me's one press is pressSubmit in src/content/submit.js, which checks the
+// page first (one final Submit, no bot check, account form or steps).
+// Nothing in src/ submits a form any other way.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -21,9 +24,10 @@ function files(dir) {
 }
 const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
 
-test("src/ never submits a form, and makes its one .click() inside safeClick", () => {
+test("src/ never submits a form, and clicks only in safeClick and Submit for me's checked press", () => {
   let clicks = 0;
   let saves = 0;
+  let presses = 0;
   for (const file of sources) {
     let code = fs.readFileSync(file, "utf8");
     const rel = path.relative(root, file);
@@ -38,9 +42,18 @@ test("src/ never submits a form, and makes its one .click() inside safeClick", (
     assert.doesNotMatch(code, /\.submit\s*\(|requestSubmit|new\s+\w*Event\(\s*["']submit|KeyboardEvent[^\n]*Enter/, rel);
     const found = (code.match(/\.click\s*\(/g) || []).length;
     if (rel === path.join("src", "popup", "sidebar.js")) saves += found;
+    else if (rel === path.join("src", "content", "submit.js")) presses += found;
     else clicks += found;
   }
   assert.equal(clicks, 1);
+  assert.equal(presses, 1, "Submit for me presses once, in pressSubmit");
+  const own = fs.readFileSync(path.join(root, "src/content/submit.js"), "utf8");
+  const press = own.slice(own.indexOf("function pressSubmit"), own.indexOf("return { termsBox"));
+  assert.match(press, /if \(!canSubmit\(doc\)\) return false;\s*const el = finalSubmit\(doc\);[\s\S]*el\.click\(\)/);
+  const main = fs.readFileSync(path.join(root, "src/content/main.js"), "utf8");
+  assert.match(main, /submitFor = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !workday && !account && !ctl\.stopped;/);
+  assert.match(main, /pressSubmit\(/);
+  assert.equal((main.match(/pressSubmit\(/g) || []).length, 1, "pressed only from the queue's ask");
   assert.equal(saves, 1, "the side panel's resume download link is the one other click, and it never touches a page");
   const fill = fs.readFileSync(path.join(root, "src/content/fill.js"), "utf8");
   const body = fill.slice(fill.indexOf("function safeClick"), fill.indexOf("function pointerClick"));

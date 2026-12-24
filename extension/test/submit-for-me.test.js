@@ -1,0 +1,218 @@
+"use strict";
+
+// Auto Apply's Submit for me and Tick terms boxes (src/content/submit.js,
+// src/queue.js): which boxes are ticked for the applicant, which forms may
+// have their Submit pressed, and the queue pressing it once, only for a
+// Ready tab with one form, and showing Needs you when the page never says
+// the application went in.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
+const submit = require("../src/content/submit.js");
+const { fillAll, countLeft } = require("../src/content/fill.js");
+const { scan } = require("../src/content/scan.js");
+const { buildFacts } = require("../src/content/profile.js");
+const { create, submitFrame } = require("../src/queue.js");
+const { load, sampleData } = require("./helpers.js");
+
+const APPLICANT = "00000000-0000-4000-8000-000000000001";
+const JOB = "00000000-0000-4000-8000-000000000101";
+
+function page(html, url = "https://jobs.example.test/apply") {
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url, pretendToBeVisual: true });
+  if (!dom.window.CSS || !dom.window.CSS.escape) dom.window.CSS = { escape: (s) => String(s).replace(/["\\]/g, "\\$&") };
+  globalThis.CSS = dom.window.CSS;
+  return dom.window.document;
+}
+
+test("only boxes that accept the site's terms, privacy policy or data processing are tickable", () => {
+  for (const label of [
+    "I agree to the privacy policy",
+    "I consent to the Terms and Conditions",
+    "I have read and accept the Terms of Use and Privacy Notice",
+    "I consent to the processing of my personal data for this application",
+    "I acknowledge the Candidate Privacy Notice",
+    "I agree to the GDPR data processing statement",
+  ]) assert.equal(submit.termsBox(label), true, label);
+  for (const label of [
+    "I certify that the information above is true and complete",
+    "I am authorized to work in the United States and agree to the terms",
+    "I am 18 years of age or older",
+    "I consent to a background check",
+    "I agree to receive SMS messages about my application",
+    "Keep me informed about future opportunities (privacy policy)",
+    "Join our talent community",
+    "I wish to self-identify as a veteran",
+    "By typing my name I sign this application and accept the terms",
+    "I understand",
+    "I agree to share my data with third parties",
+  ]) assert.equal(submit.termsBox(label), false, label);
+});
+
+test("Tick terms boxes ticks the privacy box, reports it, and leaves the certify box alone", async () => {
+  const doc = page(`<form>
+    <label>First name <input id="fn" name="first_name"></label>
+    <label><input type="checkbox" id="terms" required> I agree to the privacy policy</label>
+    <label><input type="checkbox" id="cert" required> I certify that my answers are true</label>
+    <label><input type="checkbox" id="sms"> I agree to receive SMS updates</label>
+  </form>`);
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { tickTerms: true, wait: () => Promise.resolve() });
+  assert.equal(doc.getElementById("terms").checked, true);
+  assert.equal(doc.getElementById("cert").checked, false);
+  assert.equal(doc.getElementById("sms").checked, false);
+  const counts = countLeft(results, null);
+  assert.deepEqual(counts.ticked, ["I agree to the privacy policy"]);
+  assert.equal(counts.needs, 1, "the required certify box is still the applicant's");
+  const row = results.find((r) => r.d.el.id === "terms");
+  assert.equal(row.status, "review", "a ticked box is shown in the review, to untick if they disagree");
+});
+
+test("with Tick terms boxes off, nothing is ticked", async () => {
+  const doc = page(`<form><label><input type="checkbox" id="terms" required> I agree to the privacy policy</label></form>`);
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { tickTerms: false, wait: () => Promise.resolve() });
+  assert.equal(doc.getElementById("terms").checked, false);
+  assert.deepEqual(countLeft(results, null).ticked, []);
+});
+
+test("the saved Greenhouse form's privacy box is ticked, and its reCAPTCHA keeps Submit the applicant's", async () => {
+  const dom = load("greenhouse-like.html", { url: "https://boards.greenhouse.io/acme/jobs/1" });
+  const doc = dom.window.document;
+  await fillAll(scan(doc), buildFacts(sampleData()), { tickTerms: true, wait: () => Promise.resolve() });
+  assert.equal(doc.getElementById("consent").checked, true);
+  assert.equal(submit.blocked(doc), "bot_check");
+  assert.equal(submit.canSubmit(doc), false);
+  let sent = 0;
+  doc.addEventListener("submit", (e) => { sent++; e.preventDefault(); });
+  assert.equal(submit.pressSubmit(doc), false);
+  assert.equal(sent, 0);
+});
+
+test("a Workday form's steps keep its Submit the applicant's", () => {
+  const doc = page(`<form><button type="submit">Submit</button></form>`, "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/X_R1/apply/applyManually");
+  assert.equal(submit.blocked(doc), "steps");
+  assert.equal(submit.pressSubmit(doc), false);
+  const elsewhere = page(`<form><button type="submit">Submit</button><button data-automation-id="pageFooterNextButton">Next</button></form>`);
+  assert.equal(submit.blocked(elsewhere), "steps");
+});
+
+test("one final Submit with nothing of the applicant's is pressed, and only then", () => {
+  const ok = page(`<form id="f"><input name="a"><button type="submit">Submit Application</button></form>`);
+  let sent = 0;
+  ok.getElementById("f").addEventListener("submit", (e) => { sent++; e.preventDefault(); });
+  let armed = 0;
+  assert.equal(submit.pressSubmit(ok, () => armed++), true);
+  assert.equal(sent, 1);
+  assert.equal(armed, 1, "the submit watch starts before the press");
+
+  const cases = {
+    two: `<form><button type="submit">Submit</button><button type="submit">Submit application</button></form>`,
+    next: `<form><button type="submit">Next</button></form>`,
+    account: `<form><input type="password"><button type="submit">Submit</button></form>`,
+    captcha: `<form><div class="h-captcha" data-sitekey="x"></div><button type="submit">Submit</button></form>`,
+    frame: `<form><iframe src="https://www.google.com/recaptcha/api2/anchor"></iframe><button type="submit">Submit</button></form>`,
+    disabled: `<form><button type="submit" disabled>Submit</button></form>`,
+    hidden: `<form><button type="submit" style="display:none">Submit</button></form>`,
+    linkedin: `<form><button type="button">Apply with LinkedIn</button></form>`,
+  };
+  for (const [name, html] of Object.entries(cases)) {
+    const doc = page(html);
+    let n = 0;
+    doc.addEventListener("submit", (e) => { n++; e.preventDefault(); });
+    assert.equal(submit.pressSubmit(doc), false, name);
+    assert.equal(n, 0, name);
+  }
+});
+
+test("submitFrame: only the one frame with a form, when it says Submit can be pressed", () => {
+  assert.equal(submitFrame({ 0: { total: 9, submit: true } }), 0);
+  assert.equal(submitFrame({ 0: { total: 0 }, 3: { total: 9, submit: true } }), 3);
+  assert.equal(submitFrame({ 0: { total: 4, submit: true }, 3: { total: 9, submit: true } }), null);
+  assert.equal(submitFrame({ 0: { total: 9, submit: false } }), null);
+  assert.equal(submitFrame({}), null);
+});
+
+function world() {
+  const calls = [];
+  const store = {};
+  const tabs = new Map();
+  const presses = [];
+  const badges = [];
+  let queued = true;
+  const deps = {
+    api: async (path, options = {}) => {
+      calls.push({ path, method: options.method || "GET", body: options.body });
+      if (path.includes("/applications/next")) {
+        if (!queued) return null;
+        queued = false;
+        return { job: { id: JOB, title: "Role", company: "Co", apply_url: "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply" }, stage: "queued" };
+      }
+      return { job_id: JOB, stage: "x" };
+    },
+    applicantId: async () => APPLICANT,
+    signedIn: async () => true,
+    permitted: async () => true,
+    inject: async () => {},
+    press: async (tabId, frameId) => {
+      presses.push({ tabId, frameId });
+      return true;
+    },
+    tabs: {
+      create: async ({ url }) => {
+        const tab = { id: 100 + tabs.size, url, status: "loading" };
+        tabs.set(tab.id, tab);
+        return tab;
+      },
+      get: async (id) => tabs.get(id),
+      update: async (id) => tabs.get(id),
+      remove: async (id) => tabs.delete(id),
+    },
+    windows: { update: async () => ({}) },
+    store: { get: async (k) => store[k], set: async (v) => Object.assign(store, v) },
+    badge: (tabId, text, title) => badges.push({ tabId, text, title }),
+  };
+  return { q: create(deps), calls, presses, badges, deps, tabs };
+}
+
+test("a Ready queue tab gets its Submit pressed once, with the ticked boxes sent to the server", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, account: false, submit: true, ticked: ["I agree to the privacy policy"] };
+  assert.equal(await w.q.filled(tab, counts, 0, page), "ready");
+  assert.deepEqual(w.presses, [{ tabId: tab, frameId: 0 }]);
+  const put = w.calls.find((c) => c.method === "PUT");
+  assert.deepEqual(put.body, { state: "ready", ticked: ["I agree to the privacy policy"] });
+  // The same report again never presses twice.
+  await w.q.filled(tab, counts, 0, page);
+  assert.equal(w.presses.length, 1);
+  assert.ok(w.badges.some((b) => b.text === "↑"));
+});
+
+test("a Needs you tab, or a form that can't be submitted for the applicant, is never pressed", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 1, questions: 0, submit: true }, 0, page), "needs_you");
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0, submit: false }, 0, page), "ready");
+  assert.deepEqual(w.presses, []);
+});
+
+test("a pressed Submit the page never confirms shows Needs you, here and on the server", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  await w.q.filled(tab, { total: 9, needs: 0, questions: 0, submit: true }, 0, page);
+  assert.equal(await w.q.stuck(tab), "needs_you");
+  const puts = w.calls.filter((c) => c.method === "PUT").map((c) => c.body.state);
+  assert.deepEqual(puts, ["ready", "needs_you"]);
+  assert.equal((await w.q.status()).jobs[0].state, "needs_you");
+  // A tab the queue never pressed can't be marked stuck by a page.
+  const v = world();
+  await v.q.open({});
+  const [other] = v.tabs.keys();
+  await v.q.filled(other, { total: 9, needs: 0, questions: 0, submit: false }, 0, page);
+  assert.equal(await v.q.stuck(other), null);
+});

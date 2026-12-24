@@ -7,8 +7,10 @@
 // extension's bridge. It checks that the queue opens and fills the jobs,
 // reports each fill's state, marks broken jobs failed, steps through a
 // Workday form, closes and reopens tabs, and records a submit only when the
-// applicant presses Submit themselves. The extension never presses Submit:
-// the fixture server refuses every POST and the test checks it saw none.
+// applicant presses Submit themselves, until Settings > Auto Apply's Submit
+// for me is turned on near the end: then one plain form's terms box is ticked
+// and its Submit pressed for them. The fixture server refuses every POST and
+// the test checks it saw none.
 //
 //   CHROME_PATH=/path/to/chromium node test/browser/queue.mjs
 //
@@ -43,7 +45,11 @@ const JOBS = [
   { n: 7, title: "QA Intern", company: "Stark", form_url: `${PAGES}/smartrecruiters-like.html` },
   { n: 8, title: "Ops Intern", company: "Wayne", form_url: "http://127.0.0.1:1/apply" }, // nothing answers there
   { n: 9, title: "Data Intern", company: "Globex", form_url: `${PAGES}/submit-full-page.html` },
-].map((j) => ({ ...j, id: job(j.n), apply_url: j.form_url, stage: "queued" }));
+  // Queued only once Submit for me is turned on, near the end.
+  { n: 10, title: "Platform Intern", company: "Hooli", form_url: `${PAGES}/submit-terms.html`, held: true },
+].map((j) => ({ ...j, id: job(j.n), apply_url: j.form_url, stage: j.held ? "held" : "queued" }));
+// Settings > Auto Apply as /autofill/me hands it over; off (an older server) until the Submit for me check.
+let autoApply = null;
 const byId = new Map(JOBS.map((j) => [j.id, j]));
 
 const seen = [];
@@ -81,7 +87,7 @@ const api = http.createServer((req, res) => {
       return json(res, 401, { detail: "Wrong email or password." });
     }
     if (auth !== "Bearer access-1") return json(res, 401, { detail: "Not authenticated." });
-    if (url.pathname === "/autofill/me") return json(res, 200, data);
+    if (url.pathname === "/autofill/me") return json(res, 200, autoApply ? { ...data, auto_apply: autoApply } : data);
     if (url.pathname === `/autofill/resumes/uploaded/${data.resume.id}/file`) {
       res.writeHead(200, { "Content-Type": "application/pdf" });
       return res.end(PDF);
@@ -410,6 +416,22 @@ try {
     assert.deepEqual(submittedFinishes, [job(6)], "only the job the applicant submitted");
     const wd = pageOf(byId.get(job(4)).form_url);
     assert.equal(await wd.evaluate(() => window.__workday.submitted), false);
+  });
+
+  await check("with Submit for me on, a Ready job's form gets its terms box ticked and its Submit pressed", async () => {
+    // Free every tab, then queue the one job with Submit for me and Tick terms boxes on.
+    const open = await app.evaluate(() => window.hl({ type: "run/status" }));
+    for (const t of open.jobs.filter((x) => ["filling", "ready", "needs_you"].includes(x.state))) await app.evaluate((id) => window.webApp.closeRunTab(id), t.jobId);
+    autoApply = { submit_for_me: true, tick_terms: true, swipe_deck: false };
+    byId.get(job(10)).stage = "queued";
+    const r = await app.evaluate((id) => window.webApp.openNextApplication([id]), job(10));
+    assert.equal(r.opened, true, JSON.stringify(r));
+    await until(() => finishes().some((f) => f.jobId === job(10)), 60000, "the job to finish as submitted");
+    assert.deepEqual(finishes().filter((f) => f.jobId === job(10)), [{ jobId: job(10), outcome: "submitted" }]);
+    assert.deepEqual(fills().filter((f) => f.jobId === job(10)), [{ jobId: job(10), state: "ready", ticked: ["I agree to the privacy policy"] }]);
+    const page = pageOf(byId.get(job(10)).form_url);
+    if (page) await page.waitForSelector("text=Thank you for applying");
+    assert.deepEqual(pages.posts, [], "the in-page form posted nothing to the site itself");
   });
 
   await check("signed out, Start says so and opens nothing", async () => {

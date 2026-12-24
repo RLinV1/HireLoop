@@ -14,6 +14,7 @@ const CONTENT_FILES = [
   "src/content/options.js",
   "src/content/job.js",
   "src/content/scan.js",
+  "src/content/submit.js",
   "src/content/fill.js",
   "src/content/account.js",
   "src/content/workday.js",
@@ -861,6 +862,12 @@ const queue = jfhQueue.create({
   chooseResume,
   // A hiring system's form (Workday, Greenhouse and the like) a queue tab may reach and fill.
   hiringHost: (host) => isHiringHost(host),
+  // Submit for me (Settings > Auto Apply): the frame presses its own Submit
+  // after checking the page again (src/content/submit.js).
+  press: async (tabId, frameId) => {
+    const reply = await chrome.tabs.sendMessage(tabId, { type: "autoSubmit" }, { frameId });
+    return Boolean(reply && reply.ok && reply.data === true);
+  },
   tabs: chrome.tabs,
   tabGroups: chrome.tabGroups,
   windows: chrome.windows,
@@ -977,7 +984,10 @@ async function fromWebApp(message, sender) {
 function countsOf(message) {
   const c = (message && message.counts) || {};
   const n = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(10000, Math.floor(Number(v)))) : 0);
-  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true };
+  const ticked = Array.isArray(c.ticked)
+    ? [...new Set(c.ticked.filter((t) => typeof t === "string").map((t) => t.replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean))].slice(0, 20)
+    : [];
+  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true, submit: c.submit === true, ticked };
 }
 
 chrome.runtime.onStartup.addListener(() => {
@@ -1144,6 +1154,9 @@ async function handle(message, sender) {
     case "queueFill":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
       return queue.filled(sender.tab.id, countsOf(message), Number.isInteger(sender.frameId) ? sender.frameId : 0, sender.tab.url || sender.url || "");
+    case "queueSubmitStuck":
+      if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+      return queue.stuck(sender.tab.id);
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "resume":

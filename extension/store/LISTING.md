@@ -22,7 +22,7 @@ in `assets/` (see `README.md` here). The package is built with
 **Name** (from the manifest): HireLoop: Job Application Autofill
 
 **Summary** (from the manifest, 132 characters at most):
-Fills job applications from your own self-hosted HireLoop server. You review every field and press Submit yourself.
+Fills job applications from your own self-hosted HireLoop server. You review every field, and Auto Apply can submit the forms it fills completely.
 
 **Category:** Productivity → Tools (or Workflow & Planning)
 
@@ -45,7 +45,7 @@ WHAT IT DOES
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
-• It never presses Submit, Next, Create Account or Sign In.
+• It never presses Next, Create Account or Sign In. It presses Submit only for Auto Apply's Submit for me, which you can turn off in Settings.
 • It never touches CAPTCHAs, emailed codes or consent boxes.
 • It talks to one host only: the server you configured. No analytics, no tracking, no third parties.
 

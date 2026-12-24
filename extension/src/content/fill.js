@@ -11,6 +11,7 @@
     matcher: req ? require("./matcher.js") : root.__jfh.matcher,
     options: req ? require("./options.js") : root.__jfh.options,
     profile: req ? require("./profile.js") : root.__jfh.profile,
+    submit: req ? require("./submit.js") : root.__jfh.submit,
   };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -18,7 +19,7 @@
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text, matcher, options, profile } = deps;
+  const { text, matcher, options, profile, submit } = deps;
 
   const STYLE_ID = "jfh-style";
   const TEXT_KINDS = new Set(["text", "email", "tel", "url", "number", "date", "month", "textarea", "editable"]);
@@ -512,7 +513,18 @@
       }
       return { status: "question", coverLetter: true, reason: "Written question: draft an answer and review it" };
     }
-    if (key === "consent") return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
+    if (key === "consent") {
+      // Tick terms boxes (Settings > Auto Apply): the site's terms, privacy
+      // policy or data processing only, never a fact about the applicant.
+      const label = submit.labelOf(d);
+      if (ctx.tickTerms && d.kind === "checkbox" && submit.termsBox(label)) {
+        if (d.el.checked) return { status: "kept" };
+        return check(d.el)
+          ? { status: "review", value: "Ticked", ticked: label, reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" }
+          : { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
+      }
+      return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
+    }
     if (key === "question") {
       return d.filled ? { status: "kept" } : { status: "question", reason: "Written question: draft an answer and review it" };
     }
@@ -695,6 +707,8 @@
       needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
       questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
       account: Boolean(account) || onlyContact,
+      // The boxes Tick terms boxes ticked, kept on the application.
+      ticked: [...new Set(results.filter((r) => r.ticked).map((r) => r.ticked))].slice(0, 20),
     };
   }
 
