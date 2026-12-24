@@ -83,12 +83,16 @@ def reset() -> None:
         ("applied", job(91, "Frontend Engineer", "Adatum", 10, 60), 3),
         ("interviewing", job(92, "Mobile Engineer", "Proseware", 15, 60), 9),
         ("rejected", job(93, "Systems Engineer", "Lucerne", 30, 60), 40),
+        # Not sent yet: Statistics counts both as In progress, as the web app's Tracker does.
+        ("saved", job(94, "QA Engineer", "Wingtip", 4, 60), None),
+        ("in_progress", job(95, "Build Engineer", "Woodgrove", 4, 60), None),
     ]
     STATE["stages"] = {}
     STATE["applications"] = {}
     for stage, j, days in applied:
         STATE["applications"][j["id"]] = {
-            "job": j, "stage": stage, "added_at": iso(days + 1), "applied_at": iso(days), "open": True,
+            "job": j, "stage": stage, "added_at": iso((days or 2) + 1),
+            "applied_at": iso(days) if days is not None else None, "open": True,
         }
     STATE["tokens"] = {}
     STATE["refresh"] = {}

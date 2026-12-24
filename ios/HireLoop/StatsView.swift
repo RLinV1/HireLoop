@@ -77,7 +77,6 @@ struct StatsBody: View {
             StageRow(label: "Interviewing", count: stats.interviewing, color: Brand.indigo)
             StageRow(label: "Offers", count: stats.offers, color: Brand.mint)
             StageRow(label: "Rejected", count: stats.rejected, color: Brand.muted)
-            StageRow(label: "Saved", count: stats.saved, color: Brand.muted)
             StageRow(label: "Skipped", count: stats.skipped, color: Brand.muted)
         }
         .panel()

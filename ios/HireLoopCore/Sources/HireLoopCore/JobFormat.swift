@@ -9,7 +9,27 @@ public enum JobFormat {
     ]
     static let period = ["year": "year", "month": "month", "week": "week", "hour": "hour", "day": "day"]
 
-    /// Place and work style, the job type and start, the pay, when it was posted. Empty facts are left out.
+    /// The site a posting's link opens, as the web app's job card names it
+    /// (frontend lib/job-source.ts): the hiring system or job site when the
+    /// host is one of these, else "Company Site". Kept in step with that list.
+    static let sites: [(String, String)] = [
+        ("greenhouse.io", "Greenhouse"), ("lever.co", "Lever"), ("ashbyhq.com", "Ashby"),
+        ("myworkdayjobs.com", "Workday"), ("myworkdaysite.com", "Workday"), ("workable.com", "Workable"),
+        ("smartrecruiters.com", "SmartRecruiters"), ("rippling.com", "Rippling"), ("oraclecloud.com", "Oracle"),
+        ("icims.com", "iCIMS"), ("bamboohr.com", "BambooHR"), ("eightfold.ai", "Eightfold"),
+        ("successfactors.com", "SuccessFactors"), ("successfactors.eu", "SuccessFactors"),
+        ("jobs2web.com", "SuccessFactors"), ("jobvite.com", "Jobvite"), ("applytojob.com", "JazzHR"),
+        ("recruitee.com", "Recruitee"), ("pinpointhq.com", "Pinpoint"), ("lifeattiktok.com", "TikTok"),
+        ("jobright.ai", "Jobright"),
+    ]
+
+    /// "Greenhouse", "Company Site", or nil for a link that isn't a web address.
+    public static func site(_ applyUrl: String) -> String? {
+        guard let host = webURL(applyUrl)?.host?.lowercased(), !host.isEmpty else { return nil }
+        return sites.first { host == $0.0 || host.hasSuffix("." + $0.0) }?.1 ?? "Company Site"
+    }
+
+    /// Place and work style, the job type and start, the pay, when it was posted and where. Empty facts are left out.
     public static func facts(_ card: JobCard, today: Int? = nil, zone: TimeZone = .current) -> [String] {
         let today = today ?? Days.of(Date(), in: zone)
         let where_ = [card.place, card.workStyle.map { workStyle[$0] ?? $0 }].compactMap { $0 }.filter { !$0.isEmpty }
@@ -18,8 +38,8 @@ public enum JobFormat {
             where_.isEmpty ? nil : where_.joined(separator: " · "),
             kind.isEmpty ? nil : kind.joined(separator: " · "),
             pay(card),
-            posted(card.postedAt, today: today, zone: zone),
-        ].compactMap { $0 }
+            [posted(card.postedAt, today: today, zone: zone), site(card.applyUrl)].compactMap { $0 }.joined(separator: " · "),
+        ].compactMap { $0 }.filter { !$0.isEmpty }
     }
 
     /// "$120k to $150k a year", "$45 an hour". Nil when the posting names no pay.

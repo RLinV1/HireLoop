@@ -101,9 +101,9 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(s.applied, 4)
         XCTAssertEqual(s.queued, 2)
         XCTAssertEqual(s.needsYou, 1)
-        XCTAssertEqual(s.inProgress, 1)
+        // A saved job counts as In progress, as in the web app's Tracker.
+        XCTAssertEqual(s.inProgress, 2)
         XCTAssertEqual(s.skipped, 1)
-        XCTAssertEqual(s.saved, 1)
         XCTAssertEqual(s.appliedLast7Days, 3)
         XCTAssertEqual(s.responseRate, 0.75)
         XCTAssertEqual(s.interviewRate, 0.5)
@@ -119,5 +119,19 @@ final class StatsTests: XCTestCase {
         XCTAssertNil(s.responseRate)
         XCTAssertEqual(Stats.percent(s.responseRate), "–")
         XCTAssertEqual(Stats.percent(0.333), "33%")
+    }
+}
+
+final class JobSiteTests: XCTestCase {
+    func testACardNamesThePostingsSiteAsTheWebAppDoes() {
+        XCTAssertEqual(JobFormat.site("https://boards.greenhouse.io/acme/jobs/1"), "Greenhouse")
+        XCTAssertEqual(JobFormat.site("https://acme.wd5.myworkdayjobs.com/x"), "Workday")
+        XCTAssertEqual(JobFormat.site("https://careers.acme.com/1"), "Company Site")
+        XCTAssertEqual(JobFormat.site("https://notgreenhouse.io/1"), "Company Site")
+        XCTAssertNil(JobFormat.site("javascript:alert(1)"))
+        XCTAssertNil(JobFormat.site(""))
+        var card = JobCard(id: "1", title: "T", company: "C")
+        card.applyUrl = "https://jobs.ashbyhq.com/acme/1"
+        XCTAssertEqual(JobFormat.facts(card, today: 0).last, "Ashby")
     }
 }
