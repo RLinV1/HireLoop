@@ -27,7 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Swipe tab against the test server: the best match first, a right and
+ * The Swipe tab, the main screen, against the test server: the best match first, a right and
  * a left swipe (dragged and pressed) reaching the server, Undo taking each
  * back, and Date Posted narrowing the deck.
  */
@@ -48,6 +48,18 @@ class SwipeTest {
     @After
     fun tearDown() {
         if (E2e.apiUrl.isNotBlank()) server.resetSwipes()
+    }
+
+    @Test
+    fun swipeIsTheMainScreenWithFourTabsUnderIt() {
+        E2e.launch().use {
+            compose.signIn()
+            // Straight to the deck, with no tab pressed.
+            compose.waitFor("the first card on the main screen") { compose.exists(topCardIs(server.topMatch())) }
+            for (label in listOf("Swipe", "Auto Apply", "Documents", "Profile")) {
+                assertTrue("the $label tab", compose.exists(tab(label)))
+            }
+        }
     }
 
     private fun openSwipeTab() {

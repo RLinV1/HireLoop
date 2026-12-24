@@ -50,7 +50,7 @@ data class DeckState(
 /**
  * The swipe screen's state: a deck of the applicant's best matches. A right
  * swipe queues the job for auto apply (the extension fills it later, and
- * the applicant submits); a left swipe skips it. The card leaves the deck at
+ * submits the forms it fills completely, with Submit for me on); a left swipe skips it. The card leaves the deck at
  * once; when the server refuses or can't be reached, it comes back on top
  * with the reason. The last swipe can be undone.
  */

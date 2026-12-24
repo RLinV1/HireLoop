@@ -19,7 +19,7 @@ import { useLoopsHeld, useMediaQuery } from "./hooks";
  * application travels a stadium-shaped track drawn like a sheet on the
  * drafting grid, stopping at the four products in the pipeline's order:
  * the resume is tailored to the job, the job is scored, the extension fills
- * the form (and stops for you to press Submit), and the tracker logs it.
+ * the form (and submits it, or stops for you), and the tracker logs it.
  * Then the next job starts a new lap. It replaced the city hero.
  *
  * Light on purpose: one requestAnimationFrame loop that runs only while the
@@ -206,7 +206,7 @@ export function TheLoop({ className }: { className?: string }) {
     <figure
       ref={fig}
       className={cn("relative", className)}
-      aria-label="One application goes round HireLoop's loop: your resume is tailored to the job, the job is scored, the form is filled for you to submit, and the tracker logs it."
+      aria-label="One application goes round HireLoop's loop: your resume is tailored to the job, the job is scored, the form is filled for you, and the tracker logs it."
     >
       {/* From sm up: the whole figure, scaled to its box. */}
       <div
@@ -482,7 +482,7 @@ function ApplyCard({ f }: { f: Frame }) {
           </div>
         );
       })}
-      <p className="text-ink-meta mt-1.5 text-[11px]">You review it and press Submit.</p>
+      <p className="text-ink-meta mt-1.5 text-[11px]">Submitted for you, or by you.</p>
     </>
   );
 }

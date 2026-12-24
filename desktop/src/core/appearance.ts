@@ -2,7 +2,7 @@
 // and sets the theme the whole app reports (Electron's nativeTheme), so the
 // app's own screens and the HireLoop website inside it follow the same pick.
 // The website's own Appearance choice, made in its account menu, still wins
-// inside the HireLoop tab; on its default, System, it follows this one.
+// there; on its default, System, it follows this one.
 
 export const APPEARANCES = ["system", "light", "dark"] as const;
 export type Appearance = (typeof APPEARANCES)[number];
