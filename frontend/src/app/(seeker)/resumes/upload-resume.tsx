@@ -89,8 +89,8 @@ export function useResumeUpload({
       if (error) return setUploadError(error);
       await reload();
       if (resume?.is_default) {
-        const { changes } = await previewPrimaryResume(resume.id);
-        if (changes?.length) setReview(resume);
+        const preview = await previewPrimaryResume(resume.id).catch(() => null);
+        if (preview?.changes?.length) setReview(resume);
       }
     } catch {
       setUploadError("Could not upload the resume. Refresh the page and try again.");

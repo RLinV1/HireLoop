@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
+import { resumeFileError } from "@/components/resume-upload";
 import { ResumeUploadDialog } from "@/components/resume-upload-dialog";
 import { Composer, Message, Typing, ScoutMark as Mark } from "@/components/scout/chat";
 import { Button } from "@/components/ui/button";
@@ -535,15 +536,22 @@ export function Intake({
     const file = event.target.files?.[0];
     event.target.value = ""; // The same file can be picked again after a failure.
     if (!file) return;
+    const invalid = resumeFileError(file);
+    if (invalid) return setUploadError(invalid);
     setUploading(file.name);
     setUploadError(null);
     const fd = new FormData();
     fd.append("file", file);
-    const { resume, error } = await uploadResume(fd);
-    setUploading(null);
-    if (!resume) return setUploadError(error ?? "Could not upload the resume. Try again.");
-    if (resume.bank) {
-      setUploaded({ ...resume.bank, resume_id: resume.id, filename: resume.original_filename });
+    try {
+      const { resume, error } = await uploadResume(fd);
+      if (!resume) return setUploadError(error ?? "Could not upload the resume. Try again.");
+      if (resume.bank) {
+        setUploaded({ ...resume.bank, resume_id: resume.id, filename: resume.original_filename });
+      }
+    } catch {
+      return setUploadError("Could not upload the resume. Refresh the page and try again.");
+    } finally {
+      setUploading(null);
     }
     setImporting(true);
     const reloadError = await onSaved();

@@ -455,28 +455,30 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
     setUploading(file.name);
     const fd = new FormData();
     fd.append("file", file);
-    const { resume, error, duplicateOf } = replace
-      ? await replaceResume(replace, fd)
-      : await uploadResume(fd);
-    if (!resume && !duplicateOf) {
+    try {
+      const { resume, error, duplicateOf } = replace
+        ? await replaceResume(replace, fd)
+        : await uploadResume(fd);
+      if (!resume && !duplicateOf) return setError(error ?? "Could not upload the resume.");
+      await onUploaded((resume?.id ?? duplicateOf) as string);
+      onSent();
+      setWaiting(null);
+      setNote(
+        duplicateOf
+          ? `${error} It is picked under Uploaded.`
+          : // What its header filled on the profile (KAN-436)
+            [
+              `Uploaded ${file.name}. It is picked under Uploaded.`,
+              headerSummary(resume?.bank?.header),
+            ]
+              .filter(Boolean)
+              .join(" "),
+      );
+    } catch {
+      setError("Could not upload the resume. Refresh the page and try again.");
+    } finally {
       setUploading(null);
-      return setError(error ?? "Could not upload the resume.");
     }
-    await onUploaded((resume?.id ?? duplicateOf) as string);
-    onSent();
-    setUploading(null);
-    setWaiting(null);
-    setNote(
-      duplicateOf
-        ? `${error} It is picked under Uploaded.`
-        : // What its header filled on the profile (KAN-436)
-          [
-            `Uploaded ${file.name}. It is picked under Uploaded.`,
-            headerSummary(resume?.bank?.header),
-          ]
-            .filter(Boolean)
-            .join(" "),
-    );
   }
 
   const button = (
