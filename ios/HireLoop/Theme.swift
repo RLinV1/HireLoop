@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The web app's colors (frontend/src/shared-ui/tokens.css), light and
 /// dark (frontend/src/app/theme-dark.css). Each one follows the phone's
-/// appearance, as the website in the HireLoop tab does.
+/// appearance, as the website in the Documents and Profile tabs does.
 enum Brand {
     static let indigo = Color(light: 0x4B3DF5, dark: 0x7065FF)
     static let indigoDark = Color(light: 0x3A2DE0, dark: 0xAAA3FF)

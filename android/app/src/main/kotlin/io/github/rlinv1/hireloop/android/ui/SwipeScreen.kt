@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -149,8 +150,13 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val cards = state.cards
                     when {
-                        cards.isEmpty() && state.loading -> CircularProgressIndicator()
-                        cards.isEmpty() -> EmptyDeck(state.exhausted, filtered = filters.count > 0 || postedWithin != null) { model.reloadDeck() }
+                        // Swipes still on their way refill the deck when they land.
+                        cards.isEmpty() && (state.loading || state.writing > 0) -> CircularProgressIndicator()
+                        cards.isEmpty() -> EmptyDeck(
+                            state.exhausted,
+                            filtered = filters.count > 0 || postedWithin != null,
+                            loadError = state.loadError,
+                        ) { model.reloadDeck() }
                         else -> {
                             cards.getOrNull(1)?.let { next ->
                                 key(next.id) {
@@ -549,19 +555,22 @@ private fun MatchBadge(match: Int) {
 }
 
 @Composable
-private fun EmptyDeck(exhausted: Boolean, filtered: Boolean, onReload: () -> Unit) {
+private fun EmptyDeck(exhausted: Boolean, filtered: Boolean, loadError: String?, onReload: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
         Text(
             when {
+                loadError != null -> "Couldn't load your matches."
                 exhausted && filtered -> "No more matches with these filters."
                 exhausted -> "You've seen every match for now."
                 else -> "No matches loaded."
             },
             style = MaterialTheme.typography.titleMedium,
         )
+        // Why the last load failed stays here after its snackbar has gone, until a load works.
         Text(
-            "New postings come in as your server scrapes job boards.",
+            loadError ?: "New postings come in as your server scrapes job boards.",
             color = Brand.Muted,
+            textAlign = TextAlign.Center,
         )
         Button(onClick = onReload) {
             Icon(Icons.Filled.Refresh, contentDescription = null)

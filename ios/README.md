@@ -1,13 +1,10 @@
 # HireLoop for iOS
 
-HireLoop on your iPhone or iPad: the whole web app, plus swiping on matches
-and statistics. The Chrome extension still does the applying.
+HireLoop on your iPhone or iPad: swiping on matches, Auto Apply's settings
+and statistics, and the website's documents and profile. The Chrome
+extension does the applying. Four tabs at the bottom:
 
-- **HireLoop**: the HireLoop website itself, every page the web app has, in
-  its phone layout. Links that leave HireLoop (an employer's application
-  form, for instance) open in Safari. Files the website makes, like a
-  resume PDF, open in the share sheet, where **Save to Files** keeps them.
-- **Swipe**: your best matches from the Jobs page, one card at a time, best
+- **Swipe**, the main screen: your best matches from the Jobs page, one card at a time, best
   first. Swipe right (or press the check) to add the job to your auto-apply
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
   **Undo** takes back the last swipe. The **Date Posted** chips (Past 24
@@ -15,17 +12,28 @@ and statistics. The Chrome extension still does the applying.
   Role, Workplace, Job Type, Experience, Salary, Start Date, Sponsors Visas)
   narrow the deck the way the Jobs
   page's filters do.
-- **Statistics**: how many jobs you applied to (and in the last 7 days),
-  what is in the queue, how many heard back, your interview rate, a chart of
-  applications per week and where every application stands.
+- **Auto Apply**: **Submit for me** and **Tick terms boxes**, the same
+  settings as the website's Settings > Auto Apply (both on until you turn
+  them off), then your statistics: how many jobs you applied to (and in the
+  last 7 days), what is in the queue, how many heard back, your interview
+  rate, a chart of applications per week and where every application stands.
+- **Documents**: the website's Resumes and Cover Letters pages.
+- **Profile**: the website's Profile page, with who is signed in and
+  **Sign out** above it.
 
-The app never fills or submits an application. Queued jobs are filled by the
-HireLoop extension on your computer, and you review and submit each one
-there. Only jobs auto apply can fill are dealt, only ones with no
+Documents and Profile are the website itself in its phone layout, so every
+other page of the web app is a link away. Links that leave HireLoop (an
+employer's application form, for instance) open in Safari. Files the
+website makes, like a resume PDF, open in the share sheet, where **Save to
+Files** keeps them.
+
+The app never fills an application itself. Queued jobs are filled by the
+HireLoop extension on your computer; with **Submit for me** on, it submits
+the forms it fills completely, and any other form waits for you there. Only jobs auto apply can fill are dealt, only ones with no
 application yet, and only ones posted in the last two weeks.
 
 iOS 17 or newer. The app follows your iPhone's light or dark setting, and so
-does the website in the HireLoop tab, unless you picked Light or Dark there.
+does the website in the Documents and Profile tabs, unless you picked Light or Dark there.
 
 ## Install it
 
@@ -64,6 +72,6 @@ doesn't work inside an app, so use a password.
 
 Your session's tokens are kept in the iPhone's Keychain, on this device
 only: they don't sync to iCloud or move to a new phone. **Sign out** on the
-Statistics tab ends the session on the server too, and signs the HireLoop
-tab out of the website. If your server can't be reached when the app
+Profile tab ends the session on the server too, and signs the Documents and
+Profile tabs out of the website. If your server can't be reached when the app
 starts, it says so and offers **Try again**, keeping you signed in.

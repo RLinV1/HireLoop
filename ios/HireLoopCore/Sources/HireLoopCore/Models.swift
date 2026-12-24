@@ -306,3 +306,24 @@ public struct Facets: Decodable, Equatable, Sendable {
         startTerm = try c.decodeIfPresent([FacetCount].self, forKey: .startTerm) ?? []
     }
 }
+
+/// GET/PUT /applicants/{id}/auto-apply/settings: how Auto Apply finishes a
+/// queued job (the website's Settings > Auto Apply). Both on until the
+/// applicant turns them off; `swipeDeck` is the website's experimental Swipe
+/// tab, which the app leaves as it is (its own Swipe is always on).
+public struct AutoApplySettings: Codable, Equatable, Sendable {
+    public var submitForMe: Bool
+    public var tickTerms: Bool
+    public var swipeDeck: Bool
+
+    public init(submitForMe: Bool = true, tickTerms: Bool = true, swipeDeck: Bool = false) {
+        self.submitForMe = submitForMe
+        self.tickTerms = tickTerms
+        self.swipeDeck = swipeDeck
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case submitForMe = "submit_for_me", tickTerms = "tick_terms", swipeDeck = "swipe_deck"
+    }
+}
+

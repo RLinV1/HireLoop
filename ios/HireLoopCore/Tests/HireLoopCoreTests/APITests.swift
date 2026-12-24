@@ -137,6 +137,40 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertEqual(t.requests[1].url?.absoluteString, "https://hireloop.example.com/applicants/..%2Fx%3Fy/applications")
     }
 
+    func testAnOlderServerWithoutTheSettingsIsToldApart() async throws {
+        for (status, body, older) in [(404, #"{"detail":"Not Found"}"#, true), (405, #"{"detail":"Method Not Allowed"}"#, true),
+                                      (404, #"{"detail":"Applicant not found."}"#, false), (500, #"{"detail":"boom"}"#, false)] {
+            let t = FakeTransport()
+            t.on("GET", "/applicants/me1/auto-apply/settings", status: status, body)
+            let c = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
+            do {
+                _ = try await c.autoApplySettings(applicantId: "me1")
+                XCTFail("\(status) answered")
+            } catch {
+                XCTAssertEqual(error.olderServer, older, "\(status) \(body)")
+            }
+        }
+        XCTAssertFalse(Unreachable().olderServer)
+    }
+
+    func testAutoApplySettingsAreReadAndSavedWhole() async throws {
+        let t = FakeTransport()
+        t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"#)
+        t.on("PUT", "/applicants/me1/auto-apply/settings") { req in
+            let sent = String(data: req.httpBody ?? Data(), encoding: .utf8)
+            XCTAssertEqual(sent, #"{"submit_for_me":false,"swipe_deck":false,"tick_terms":true}"#)
+            XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
+            return (200, sent ?? "")
+        }
+        let client = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
+        var settings = try await client.autoApplySettings(applicantId: "me1")
+        XCTAssertEqual(settings, AutoApplySettings())
+        settings.submitForMe = false
+        let saved = try await client.saveAutoApplySettings(applicantId: "me1", settings)
+        XCTAssertEqual(saved, AutoApplySettings(submitForMe: false))
+        XCTAssertEqual(t.sent, ["GET /applicants/me1/auto-apply/settings", "PUT /applicants/me1/auto-apply/settings"])
+    }
+
     func testExpiredTokenRefreshedOnceForConcurrentCalls() async throws {
         let t = FakeTransport()
         t.on("POST", "/autofill/session/refresh", #"{"access_token":"a2","refresh_token":"r2","expires_at":99999}"#)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The HireLoop website's address, which the app's HireLoop tab shows in an
+/// The HireLoop website's address, which the app's Documents and Profile tabs show in an
 /// in-app view, and the check that keeps that view on the website.
 ///
 /// The API names the website in /autofill/config (`web_url`, the server's

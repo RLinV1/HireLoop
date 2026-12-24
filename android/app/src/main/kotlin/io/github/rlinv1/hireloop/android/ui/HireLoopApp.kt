@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
 import io.github.rlinv1.hireloop.android.Screen
@@ -56,6 +58,17 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     // Back on another tab goes to Swipe first, as in most tabbed apps; a website tab's own Back
     // steps through its pages (WebScreen) before that.
     BackHandler(enabled = tab != Tab.SWIPE) { tab = Tab.SWIPE }
+    // Back in front after the app was out of sight (perhaps for hours): an empty deck looks for
+    // new matches and the Auto Apply tab reads its numbers again. ON_START also comes when this
+    // screen first shows; that one is skipped, since sign-in has just loaded both.
+    var wasStopped by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasStopped = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (wasStopped) {
+            wasStopped = false
+            model.cameBack(autoApplyShowing = tab == Tab.AUTO_APPLY)
+        }
+    }
     // Leaving the signed-in screen (Sign out, a session that ended) ends the views too, with their
     // history of the website's pages. A rotation keeps this screen (configChanges), so they stay then.
     DisposableEffect(documents, profile) {
