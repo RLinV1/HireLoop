@@ -281,3 +281,25 @@ def test_a_sentence_about_the_company_may_rest_on_the_posting(answer):
 def test_without_the_posting_only_the_applicants_own_clause_is_judged():
     assert _against_posting("My background fits your team, which runs Kafka.", None) == []
     assert _against_posting("I quickly built Kafka pipelines.", None) == ["Kafka"]
+
+
+@pytest.mark.parametrize(("answer", "claims"), [
+    ("I led a team of ten engineers.", ["ten"]),
+    ("I managed teams of twelve.", ["twelve"]),
+    ("I would like to work with the platform team of ten engineers.", []),
+    ("I am excited to join a team of ten engineers.", []),
+])
+def test_a_team_the_student_led_is_theirs_and_the_posting_s_team_is_not(answer, claims):
+    posting = "Join a team of ten engineers. Teams of twelve run the platform team."
+    found = unsupported(answer, "Built a parser in Python.", posting=posting, spelled=True)
+    assert [c.text for c in found] == claims
+
+
+@pytest.mark.parametrize(("answer", "claims"), [
+    ("With 3+ years of Java, I am a strong fit.", ["3", "Java"]),
+    ("With 20 years of history, Globex is a place to learn.", []),
+])
+def test_years_the_letter_opens_with_are_the_student_s_when_i_follows(answer, claims):
+    posting = "3+ years of Java. 20 years of history."
+    found = unsupported(answer, "Built a parser in Python.", posting=posting, company="Globex", spelled=True)
+    assert [c.text for c in found] == claims

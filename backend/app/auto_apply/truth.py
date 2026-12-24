@@ -99,7 +99,7 @@ def checker(
     words = _lower(held)
     spans = [span for text in texts for line in text.splitlines() for span in _spans(line)]
     facts_of = cache(lambda: _facts(texts))
-    employer = re.compile("|".join([r"\b(?:yours?|teams?)\b", *(
+    employer = re.compile("|".join([r"\byours?\b|\b(?:(?:the|this|that)|(?:to|join|joining)\s+an?)\s+(?:\w+\s+)?teams?\b", *(
         [rf"(?<!\w){re.escape(company.strip())}(?!\w)"] if company and company.strip() else [])]), re.IGNORECASE)
 
     def check(answer: str, story: str = "") -> list[Claim]:
@@ -220,6 +220,7 @@ _NOT_DOING = (r"(?!(?:excited|interested|impressed|inspired|drawn|thrilled|pleas
 _AUX = r"(?:\s+(?:\w+ly|have|had|has|been|also|then|can|will|would|could|am|was|are|were|be|long|since))*"
 OWN_WORK = re.compile(
     r"\b(?:my(?!\s+(?:interest|name|application|resume))"
+    r"|with(?=[^,.;]*\byears?\b[^,.;]*,\s+I\b)"
     rf"|(?:(?:I|we)(?:['’](?:ve|m|d|ll|re))?|having){_AUX}\s+{_NOT_DOING}{_VERB})\b", re.IGNORECASE)
 
 
