@@ -56,3 +56,10 @@ Write a Cover Letter SHALL offer the jobs the user saved, queued for auto apply,
 #### Scenario: A job in the Auto Apply queue
 - **WHEN** the user's only job is queued for auto apply or needs their input
 - **THEN** the dialog lists it
+
+### Requirement: A letter prints the contact email
+A cover letter's contact line SHALL show the profile's contact email, and the sign-in email only when the profile has none.
+
+#### Scenario: The resume holds another email
+- **WHEN** an uploaded resume filled the contact email and the user writes a cover letter
+- **THEN** the letter shows that email, not the sign-in one

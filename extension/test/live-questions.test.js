@@ -439,9 +439,17 @@ test("needing authorization later and being authorized for good are not today's 
   table([
     ["Will you in the future require authorization to legally work in the United States?", "No", yesNo],
     ["Are you permanently authorized to work for any employer in the United States?", "Yes", yesNo],
+    ["Are you legally authorized to work in the U.S. for any employer without restriction?", "Yes", yesNo],
+    ["Are you authorized to work in the United States for any US employer?", "Yes", yesNo],
+    ["Do you have the unrestricted right to work in the United States?", "Yes", yesNo],
+    ["Are you eligible to work in the US without any restrictions?", "Yes", yesNo],
     ["Are you legally authorized to work in the United States?", "Yes", yesNo],
     ["Will you in the future require authorization to legally work in the United States?", "Yes", { ...yesNo, facts: needsVisa }],
     ["Are you permanently authorized to work for any employer in the United States?", "No", { ...yesNo, facts: needsVisa }],
+    ["Are you legally authorized to work in the U.S. for any employer without restriction?", "No", { ...yesNo, facts: needsVisa }],
+    ["Are you authorized to work in the United States for any US employer?", "No", { ...yesNo, facts: needsVisa }],
+    ["Do you have the unrestricted right to work in the United States?", "No", { ...yesNo, facts: needsVisa }],
+    ["Are you eligible to work in the US without any restrictions?", "No", { ...yesNo, facts: needsVisa }],
     ["Do you have any additional notes about your visa sponsorship?", null, { kind: "text", facts: needsVisa }],
     ["Our roles require authorization to work in the United States. Are you authorized to work in the United States?", "Yes", yesNo],
   ]);

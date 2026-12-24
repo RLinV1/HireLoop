@@ -16,7 +16,8 @@ import { Card } from "@/components/ui/card";
 
 /**
  * Top Matches, under the headline numbers (KAN-342): the seeker's best-scoring
- * open jobs, best first, as flat rows in one tile. The scores are Best
+ * open jobs that fit their Job Preferences, best first, as flat rows in one
+ * tile. The scores are Best
  * Match's (`getMatches`, ./data.ts), with no score floor, unlike the Excellent Matches
  * number above: a new seeker's thin experience bank can score every job a
  * Weak Match, and their best weak ones are still where to start.
@@ -97,7 +98,11 @@ export async function TopMatches({
                 show up here.
               </>
             ) : (
-              "No open jobs to match yet. They show up here as companies post them."
+              <>
+                No open jobs fit your{" "}
+                <TextLink href="/settings/preferences">Job Preferences</TextLink> right now. Pick
+                more there, or check back as companies post new ones.
+              </>
             )}
           </p>
         )}

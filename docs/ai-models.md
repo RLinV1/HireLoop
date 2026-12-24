@@ -213,7 +213,7 @@ Tailor's or the longest resume reading's need.
 A hosted model gets 10 to 40 s to read an upload before the rules' reading
 is saved (`backend/app/utils/CLAUDE.md`). A reading whose first model is
 the stack's Ollama gets twelve times that unless `RESUME_MODEL_WAIT_SCALE`
-is set: qwen3.5:4b on a 4-core CPU took about a minute on a one-page resume.
+is set above 1: qwen3.5:4b on a 4-core CPU took about a minute on a one-page resume.
 
 ### Checking a real model
 

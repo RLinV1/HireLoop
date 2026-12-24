@@ -1,5 +1,6 @@
 import re
 import uuid
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -138,9 +139,10 @@ def test_a_companys_own_page_showing_a_greenhouse_posting_reads_as_greenhouse():
     assert not pattern.match("https://careers.acme.example/open?gh_jid=abc")
 
 
-def test_homes_kept_matches_are_keyed_by_the_hidden_sites(monkeypatch):
+def test_homes_matches_follow_the_job_preferences_and_the_hidden_sites(monkeypatch):
     me = uuid.uuid4()
-    hidden, scored = [], []
+    hidden, scored, filters = [], [], []
+    saved = JobPreferences()
 
     async def made_from(db, applicant_id):
         return ("unchanged",)
@@ -148,15 +150,21 @@ def test_homes_kept_matches_are_keyed_by_the_hidden_sites(monkeypatch):
     async def fetch_hidden(db, applicant_id):
         return list(hidden)
 
+    async def fetch_saved(db, applicant_id):
+        return saved
+
     async def load_bank(db, applicant_id):
         return SimpleNamespace(entries=[object()], skills=[])
 
     async def home_matches(db, account, bank, **kwargs):
-        scored.append(kwargs["hidden_sites"])
+        scored.append((kwargs["filters"].hidden_sites, kwargs["filters"].job_types))
+        filters.append(kwargs["filters"])
+        assert kwargs["filters"].tracked_by == me
         return HomeMatches(top=[], auto_apply=[], strong_posted=[])
 
     monkeypatch.setattr("app.routers.jobs.kept.made_from", made_from)
     monkeypatch.setattr("app.routers.jobs.fetch_hidden_sites", fetch_hidden)
+    monkeypatch.setattr("app.routers.jobs.fetch_preferences", fetch_saved)
     monkeypatch.setattr("app.routers.jobs.load_bank", load_bank)
     monkeypatch.setattr(home, "home_matches", home_matches)
     app.dependency_overrides[get_session] = lambda: None
@@ -171,10 +179,16 @@ def test_homes_kept_matches_are_keyed_by_the_hidden_sites(monkeypatch):
         assert client.get(url).status_code == client.get(url).status_code == 200
         hidden.append("lever")
         assert client.get(url).status_code == 200
+        saved.job_type = ["full_time"]
+        saved.experience = ["student", "new_grad"]
+        saved.min_pay, saved.pay_per = Decimal(45), "hour"
+        assert client.get(url).status_code == 200
     finally:
         app.dependency_overrides.clear()
         home.KEPT.clear()
-    assert scored == [[], ["lever"]]
+    assert scored == [([], []), (["lever"], []), (["lever"], ["full_time", "internship"])]
+    assert filters[-1].levels == ["new_grad"]
+    assert filters[-1].min_yearly_pay == 45 * 2080
 
 
 @pytest.fixture
