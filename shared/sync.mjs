@@ -9,6 +9,8 @@ const asModule = (text) => `const contract = ${text.trimEnd()} as const;\n\nexpo
 const COPIES = [
   ["app-contract.json", "backend/data/app-contract.json", asIs],
   ["app-contract.json", "frontend/src/lib/app-contract.ts", asModule],
+  ["app-contract.json", "android/core/src/main/resources/app-contract.json", asIs],
+  ["parity-cases.json", "android/core/src/test/resources/parity-cases.json", asIs],
 ];
 
 const check = process.argv.includes("--check");

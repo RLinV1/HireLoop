@@ -402,13 +402,3 @@ class SwipeDeckTest {
         assertTrue(deck.state.value.needsReload)
     }
 }
-
-class DatePostedTest {
-    @Test
-    fun onlyTheJobsPagesChoicesAreKept() {
-        assertEquals(listOf(1, 3, 7, 14), DatePosted.OPTIONS.map { it.first })
-        assertEquals(7, DatePosted.valid(7))
-        assertNull(DatePosted.valid(30))
-        assertNull(DatePosted.valid(null))
-    }
-}

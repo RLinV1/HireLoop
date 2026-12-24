@@ -29,7 +29,7 @@ class HireLoopApiTest {
         MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
 
     private fun api(store: SessionStore, now: Long = 1_000) =
-        HireLoopApi(server.url("/").toString(), store, now = { now })
+        HireLoopApi("http://127.0.0.1:${server.port}/", store, now = { now })
 
     private fun signedIn(expiresAt: Long = 10_000) =
         MemorySessionStore(Session("old-access", "old-refresh", expiresAt, "sam@example.com"))
@@ -209,7 +209,7 @@ class HireLoopApiTest {
 
     @Test
     fun aServerThatIsntThereSaysSoInPlainWords() = runTest {
-        val url = server.url("/").toString()
+        val url = "http://127.0.0.1:${server.port}/"
         server.shutdown()
         val e = assertFailsWith<Unreachable> { HireLoopApi(url, signedIn(), now = { 1_000 }).applications(applicant) }
         assertEquals(Unreachable.MESSAGE, e.message)
@@ -222,7 +222,7 @@ class HireLoopApiTest {
         server.enqueue(json("""{"detail":"Session expired."}""", 401))
         val store = signedIn(expiresAt = 1_000)
         var signedOut = 0
-        val api = HireLoopApi(server.url("/").toString(), store, now = { 1_000 }, onSignedOut = { signedOut++ })
+        val api = HireLoopApi("http://127.0.0.1:${server.port}/", store, now = { 1_000 }, onSignedOut = { signedOut++ })
         assertFailsWith<ApiException> { api.applications(applicant) }
         assertNull(store.load())
         assertEquals(1, signedOut)
@@ -237,7 +237,7 @@ class HireLoopApiTest {
         server.enqueue(json("""{"detail":"Sign-in service down."}""", 502))
         val store = signedIn(expiresAt = 1_000)
         var signedOut = 0
-        val api = HireLoopApi(server.url("/").toString(), store, now = { 1_000 }, onSignedOut = { signedOut++ })
+        val api = HireLoopApi("http://127.0.0.1:${server.port}/", store, now = { 1_000 }, onSignedOut = { signedOut++ })
         assertFailsWith<ApiException> { api.applications(applicant) }
         assertEquals("old-refresh", store.load()?.refreshToken)
         assertEquals(0, signedOut)
@@ -248,7 +248,7 @@ class HireLoopApiTest {
         val shared = MemorySessionStore(Session("old-access", "old-refresh", 1_000, "sam@example.com"))
         val oldStore = ClientSessionStore(shared)
         var signedOut = 0
-        val old = HireLoopApi(server.url("/").toString(), oldStore, now = { 1_000 }, onSignedOut = { signedOut++ })
+        val old = HireLoopApi("http://127.0.0.1:${server.port}/", oldStore, now = { 1_000 }, onSignedOut = { signedOut++ })
         // Signed out, then signed in again (perhaps to another server): the shared store holds new tokens.
         oldStore.retire()
         shared.save(Session("new-access", "new-refresh", 10_000, "sam@example.com"))
@@ -267,10 +267,10 @@ class HireLoopApiTest {
         server.enqueue(json("[]"))
         api(signedIn()).matches(
             applicant, size = 20, postedWithin = 7,
-            filters = DeckFilters(workStyles = setOf("remote"), jobTypes = setOf("internship"), sponsorsVisas = true),
+            filters = DeckFilters(mapOf("work_style" to setOf("remote"), "job_type" to setOf("internship"), "custom_role" to setOf("UX & Research"))),
         )
         assertEquals(
-            "/applicants/$applicant/auto-apply/matches?size=20&posted_within=7&work_style=remote&job_type=internship&visa=sponsors",
+            "/applicants/$applicant/auto-apply/matches?size=20&posted_within=7&custom_role=UX%20%26%20Research&job_type=internship&work_style=remote",
             server.takeRequest().path,
         )
     }
@@ -293,7 +293,7 @@ class HireLoopApiTest {
         server.enqueue(json("[]"))
         api(signedIn()).matches(
             applicant, size = 20, postedWithin = null,
-            filters = DeckFilters(pay = Pay(35, "hour"), startTerms = setOf("summer-2027")),
+            filters = DeckFilters(mapOf("min_pay" to setOf("35"), "pay_per" to setOf("hour"), "start_term" to setOf("summer-2027"))),
         )
         assertEquals(
             "/applicants/$applicant/auto-apply/matches?size=20&min_pay=35&pay_per=hour&start_term=summer-2027",
@@ -334,10 +334,25 @@ class HireLoopApiTest {
     @Test
     fun placesAndRolesGoInTheMatchesQuery() = runTest {
         server.enqueue(json("[]"))
-        api(signedIn()).matches(applicant, filters = DeckFilters(places = setOf("US-CA"), roles = setOf("software_engineer")))
+        api(signedIn()).matches(applicant, filters = DeckFilters(mapOf("location" to setOf("US-CA"), "role" to setOf("software_engineer"))))
         assertEquals(
             "/applicants/$applicant/auto-apply/matches?size=20&location=US-CA&role=software_engineer",
             server.takeRequest().path,
         )
+    }
+
+    @Test
+    fun theSharedListIsReadWithNoTokenAndAnOlderServerHasNone() = runTest {
+        val list = """{"version":1,"filters":[{"id":"visa","param":"visa","title":"Visa","kind":"one","options":[{"value":"sponsors","label":"Sponsors Visas"}]}]}"""
+        server.enqueue(json(list))
+        server.enqueue(json("""{"version":2,"filters":[]}"""))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"detail":"Not Found"}"""))
+        val api = api(signedIn())
+        assertEquals(list, api.contract())
+        val asked = server.takeRequest()
+        assertEquals("/app-contract", asked.path)
+        assertEquals(null, asked.getHeader("Authorization"))
+        assertEquals(null, api.contract())
+        assertEquals(null, api.contract())
     }
 }

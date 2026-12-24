@@ -11,47 +11,33 @@ import kotlin.math.roundToLong
 
 /** How a job card says its facts, one short line each. */
 object JobFormat {
-    private val WORK_STYLE = mapOf("remote" to "Remote", "hybrid" to "Hybrid", "on_site" to "On site", "onsite" to "On site")
-    private val JOB_TYPE = mapOf(
-        "internship" to "Internship", "full_time" to "Full time", "part_time" to "Part time",
-        "contract" to "Contract", "temporary" to "Temporary",
-    )
     private val PERIOD = mapOf("year" to "year", "month" to "month", "week" to "week", "hour" to "hour", "day" to "day")
 
-    /** Place and work style, the job type and start, the pay, when it was posted. Empty facts are left out. */
-    fun facts(card: JobCard, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): List<String> = listOfNotNull(
-        listOfNotNull(card.place, card.workStyle?.let { WORK_STYLE[it] ?: it }).joinToString(" · ").ifEmpty { null },
-        listOfNotNull(card.jobType?.let { JOB_TYPE[it] ?: it }, card.startTerm).joinToString(" · ").ifEmpty { null },
+    /** Place and work style, the job type and start, the pay, when it was posted and where. Empty facts are left out. */
+    fun facts(
+        card: JobCard,
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+        contract: AppContract = AppContract.BUNDLED,
+    ): List<String> = listOfNotNull(
+        listOfNotNull(card.place, card.workStyle?.let { contract.label("work_style", it) ?: it }).joinToString(" · ").ifEmpty { null },
+        listOfNotNull(card.jobType?.let { contract.label("job_type", it) ?: it }, card.startTerm).joinToString(" · ").ifEmpty { null },
         pay(card),
-        listOfNotNull(posted(card.postedAt, today, zone), site(card.applyUrl)).joinToString(" · ").ifEmpty { null },
+        listOfNotNull(posted(card.postedAt, today, zone), site(card, contract)).joinToString(" · ").ifEmpty { null },
     )
 
     /**
-     * The site a posting's link opens, as the web app's job card names it
-     * (frontend lib/job-source.ts): the hiring system or job site when the
-     * host is one of these, else "Company Site". Null for a link that isn't
-     * a web address. Kept in step with that list.
+     * Where the posting came from and the site its link opens, as the web
+     * app's job card says it (frontend lib/job-source.ts siteLabel). Null
+     * when the server names no site the list has.
      */
-    fun site(applyUrl: String): String? {
-        if (!isWebAddress(applyUrl)) return null
-        val host = try {
-            URI(applyUrl).host?.lowercase()
-        } catch (_: Exception) {
-            null
-        } ?: return null
-        return SITES.firstOrNull { host == it.first || host.endsWith("." + it.first) }?.second ?: "Company Site"
+    fun site(card: JobCard, contract: AppContract = AppContract.BUNDLED): String? {
+        if (!isWebAddress(card.applyUrl)) return null
+        fun name(value: String?) = value?.let { contract.label("job_site", it) ?: contract.label("job_source", it) }
+        val site = name(card.site) ?: return null
+        val source = if (card.source == null) "Company Job Board" else name(card.source)
+        return if (source == null || source == site) site else "$source · $site"
     }
-
-    private val SITES = listOf(
-        "greenhouse.io" to "Greenhouse", "lever.co" to "Lever", "ashbyhq.com" to "Ashby",
-        "myworkdayjobs.com" to "Workday", "myworkdaysite.com" to "Workday", "workable.com" to "Workable",
-        "smartrecruiters.com" to "SmartRecruiters", "rippling.com" to "Rippling", "oraclecloud.com" to "Oracle",
-        "icims.com" to "iCIMS", "bamboohr.com" to "BambooHR", "eightfold.ai" to "Eightfold",
-        "successfactors.com" to "SuccessFactors", "successfactors.eu" to "SuccessFactors",
-        "jobs2web.com" to "SuccessFactors", "jobvite.com" to "Jobvite", "applytojob.com" to "JazzHR",
-        "recruitee.com" to "Recruitee", "pinpointhq.com" to "Pinpoint", "lifeattiktok.com" to "TikTok",
-        "jobright.ai" to "Jobright",
-    )
 
     /** "$120k to $150k a year", "$45 an hour". Null when the posting names no pay. */
     fun pay(card: JobCard): String? {
