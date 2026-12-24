@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { SectionHeadingSkeleton } from "@/components/ui/section-heading";
 
 import { AISection } from "./ai/section";
+import { AutoApplySection } from "./auto-apply/section";
+import { ExperimentalSection } from "./experimental/section";
 import { IntegrationsSection } from "./integrations/section";
 import { NotificationsSection } from "./notifications/section";
 import { PersonalSection } from "./personal/section";
@@ -78,6 +80,16 @@ export function allSections() {
     preferences: (
       <Suspense fallback={<SectionSkeleton title="Job Preferences" fields={4} />}>
         <PreferencesSection />
+      </Suspense>
+    ),
+    "auto-apply": (
+      <Suspense fallback={<SectionSkeleton title="Auto Apply" fields={2} />}>
+        <AutoApplySection />
+      </Suspense>
+    ),
+    experimental: (
+      <Suspense fallback={<SectionSkeleton title="Experimental Features" fields={1} />}>
+        <ExperimentalSection />
       </Suspense>
     ),
   };

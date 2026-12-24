@@ -17,7 +17,7 @@ import { GroundNote, Label, Score, Vignette } from "./parts";
 
 /** The Auto Apply page's deep dives: Up Next's queue, then the tour's
  *  Greenhouse form (feature-data.ts) up close, then its foot, where the
- *  student clicks Submit. The extension fills; the student submits. */
+ *  Submit is pressed, by the student or by Submit for Me. */
 
 const byId = new Map(
   autoApplyFeature.sections.flatMap((section) => section.fields).map((field) => [field.id, field]),
@@ -189,8 +189,8 @@ export function AttachVisual() {
   );
 }
 
-/** The form's foot: every field filled, and the student's own click on
- *  the company's Submit button. */
+/** The form's foot: every field filled, and the click on the company's
+ *  Submit button (the student's, or Submit for Me's). */
 export function SubmitVisual() {
   return (
     <Vignette className="px-6">
@@ -213,7 +213,7 @@ export function SubmitVisual() {
           </span>
         </div>
       </Window>
-      <GroundNote className="mt-5">You read it over. You click Submit.</GroundNote>
+      <GroundNote className="mt-5">Click Submit yourself, or let HireLoop press it.</GroundNote>
     </Vignette>
   );
 }

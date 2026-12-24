@@ -1,9 +1,8 @@
 name: Desktop app against the Compose stack
 
 # The desktop app's end-to-end tests against a real HireLoop stack started in
-# the same job (desktop/e2e/stack.spec.ts): the deck is the API's matches,
-# swipes right and left with Undo change the applications the API keeps,
-# Date Posted, Statistics, and the HireLoop tab opening the stack's website.
+# the same job (desktop/e2e/stack.spec.ts): signing in on the website's own
+# page, the tray's counts against the API, and pictures of the main pages.
 # android/e2e/seed.py fills the stack with a few job postings and a
 # throwaway account made in the job; nothing here reaches a real server or
 # uses a secret. desktop/CLAUDE.md, "Tests".
@@ -16,7 +15,8 @@ on:
       # The routes the app uses, the seed and the stack it runs against.
       - "android/e2e/seed.py"
       - "backend/app/routers/auth.py"
-      - "backend/app/routers/autofill.py"
+      - "frontend/src/app/api/auto-apply-counts/**"
+      - "frontend/src/app/api/session/**"
       - "backend/app/routers/auto_apply.py"
       - "backend/app/auto_apply/**"
       - "selfhost/docker-compose.yml"
