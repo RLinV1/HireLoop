@@ -15,8 +15,9 @@
  * (2026-11-21, the user's own words; it was "Applications filled in. You
  * click Submit."). Two ideas: the details are filled for the student, and
  * several forms fill at the same time. "Apply" is the student applying;
- * the user chose it knowing the rule that no line says HireLoop applies or
- * submits, so the row "You click Submit, every time" must stay under it.
+ * Since Submit for Me (2026-12-24, the user's "it should auto submit for u")
+ * the extension may press Submit on a queued form, so the lines say so, and
+ * the last row says the student can still submit each one themselves.
  * No count of forms on the site (the user's call): "five" read as a limit.
  */
 import {
@@ -33,16 +34,16 @@ import type { FeatureContent } from "../types";
 import { AttachVisual, FillVisual, QueueVisual, SubmitVisual } from "../visuals/auto-apply";
 
 const content: FeatureContent = {
-  line: "Applications filled in for you. You click Submit.",
+  line: "Applications filled in for you, and submitted when nothing is left for you.",
   meta: {
     title: "Auto Apply",
     description:
-      "Queue the jobs you want and the HireLoop Chrome extension fills in each application. You check every one and click Submit.",
+      "Queue the jobs you want and the HireLoop Chrome extension fills in each application, then submits it once nothing is left for you.",
   },
   hero: {
     title: "Type your details once. Apply in parallel.",
     subtitle:
-      "Queue the jobs you want. The HireLoop Chrome extension opens each application on the company’s site and fills it in from your profile, and you check every one before you submit it.",
+      "Queue the jobs you want. The HireLoop Chrome extension opens each application on the company’s site, fills it in from your profile, and submits it once nothing is left for you.",
   },
   animation: AutoApplyAnimation,
   sections: [
@@ -90,14 +91,10 @@ const content: FeatureContent = {
     },
     {
       title: "Submit it yourself, or let HireLoop",
-      // AHEAD OF THE APP (the user's call, 2026-11-21): letting HireLoop
-      // submit is being built by a teammate while this page is written, and
-      // the extension does not submit today (autofiller_extension/CLAUDE.md:
-      // the student always clicks the real Submit). Do not ship this line
-      // before that option is live; until then the true line is "Look each
-      // form over and click Submit yourself." It was "You click Submit,
-      // every time", with "Up to five applications fill at once" in its
-      // body: no count of forms on the site now.
+      // Live since Submit for Me (2026-12-24): Settings > Auto Apply, on
+      // until the student turns it off. It was "You click Submit, every
+      // time", with "Up to five applications fill at once" in its body: no
+      // count of forms on the site now.
       icon: CursorClickIcon,
       body: "Review each form and click Submit yourself, or let HireLoop submit for you.",
       visual: SubmitVisual,

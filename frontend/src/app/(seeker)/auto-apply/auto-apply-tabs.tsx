@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { use, useEffect, useRef } from "react";
 
 import { TabLinks, type TabLink } from "@/components/ui/tabs";
 import { useAppMode } from "@/components/workit-app";
@@ -10,6 +10,7 @@ import { INFO_PARTS, INFO_ROOT, partHref } from "./info/sections";
 
 const ANSWERS = "/auto-apply/answers";
 const DESKTOP = "/auto-apply/desktop";
+const SWIPE = "/auto-apply/swipe";
 
 const under = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
@@ -39,19 +40,30 @@ const under = (pathname: string, path: string) =>
  * IN WORKIT AUTO APPLY'S WINDOW (D36) Desktop App, the page that offers the
  * app, is gone. Queue still opens /auto-apply, where the app draws its own
  * queue once the page tells it where it is (`page`, lib/workit-app.ts).
+ *
+ * SWIPE IS AN EXPERIMENTAL TAB (2026-12-23): the phone apps' deck, after
+ * Queue, only once the student ticks it on in Settings > Experimental
+ * Features. Its page says how to turn it on when opened by its address.
  */
-function tabs(inApp: boolean): TabLink[] {
+function tabs(inApp: boolean, swipe: boolean): TabLink[] {
   const queue: TabLink = { value: "queue", label: "Queue", href: "/auto-apply" };
+  const deck: TabLink[] = swipe ? [{ value: "swipe", label: "Swipe", href: SWIPE }] : [];
   const info: TabLink = {
     value: "info",
     label: "Application Info",
     href: partHref(INFO_PARTS[0].key),
   };
-  if (inApp) return [queue, info];
-  return [queue, info, { value: "desktop", label: "Desktop App", href: DESKTOP }];
+  if (inApp) return [queue, ...deck, info];
+  return [queue, ...deck, info, { value: "desktop", label: "Desktop App", href: DESKTOP }];
 }
 
-export function AutoApplyTabs() {
+/** The tabs once the student's settings are read (./layout.tsx): Swipe
+ *  joins them when the experimental deck is on. */
+export function AutoApplyTabsWith({ swipe }: { swipe: Promise<boolean> }) {
+  return <AutoApplyTabs swipe={use(swipe)} />;
+}
+
+export function AutoApplyTabs({ swipe = false }: { swipe?: boolean }) {
   const pathname = usePathname();
   const inApp = useAppMode() != null;
   const hidden = under(pathname, ANSWERS);
@@ -59,7 +71,9 @@ export function AutoApplyTabs() {
     ? "info"
     : under(pathname, DESKTOP)
       ? "desktop"
-      : "queue";
+      : under(pathname, SWIPE)
+        ? "swipe"
+        : "queue";
 
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -81,7 +95,7 @@ export function AutoApplyTabs() {
         label="Auto Apply"
         value={value}
         className="min-w-max"
-        options={tabs(inApp)}
+        options={tabs(inApp, swipe)}
       />
     </div>
   );

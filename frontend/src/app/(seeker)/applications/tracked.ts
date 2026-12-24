@@ -272,6 +272,7 @@ function toApplication(
     open,
     match,
     highlights,
+    ticked_consents,
   }: Stored<Tracked>,
   sent: SentResume | null,
   events: ApplicationEvent[],
@@ -307,5 +308,6 @@ function toApplication(
     applyBy: apply_by ?? null,
     closesAt: closes_at ?? null,
     events,
+    tickedConsents: ticked_consents ?? [],
   } satisfies Application;
 }

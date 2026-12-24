@@ -15,14 +15,17 @@ data class WeekCount(val start: LocalDate, val applied: Int)
 data class Stats(
     val queued: Int,
     val needsYou: Int,
-    /** Started at an employer's form (the extension filled it), not yet submitted. */
+    /**
+     * Started at an employer's form (the extension filled it), not yet
+     * submitted, or saved: the web app's Tracker shows a saved job as In
+     * Progress (frontend applications/tracker-stage.ts), so this does too.
+     */
     val inProgress: Int,
     val applied: Int,
     val interviewing: Int,
     val offers: Int,
     val rejected: Int,
     val skipped: Int,
-    val saved: Int,
     val appliedLast7Days: Int,
     /** Applications that heard back (an interview, an offer or a rejection), as a share of all applied. Null with none applied. */
     val responseRate: Double?,
@@ -53,13 +56,12 @@ data class Stats(
             return Stats(
                 queued = n(Stages.QUEUED),
                 needsYou = n(Stages.NEEDS_YOU),
-                inProgress = n(Stages.IN_PROGRESS),
+                inProgress = n(Stages.IN_PROGRESS) + n(Stages.SAVED),
                 applied = applied,
                 interviewing = n(Stages.INTERVIEWING),
                 offers = n(Stages.OFFER),
                 rejected = n(Stages.REJECTED),
                 skipped = n(Stages.SKIPPED),
-                saved = n(Stages.SAVED),
                 appliedLast7Days = appliedDays.count { ChronoUnit.DAYS.between(it, today) in 0..6 },
                 responseRate = if (applied > 0) heard.toDouble() / applied else null,
                 interviewRate = if (applied > 0) (n(Stages.INTERVIEWING) + n(Stages.OFFER)).toDouble() / applied else null,

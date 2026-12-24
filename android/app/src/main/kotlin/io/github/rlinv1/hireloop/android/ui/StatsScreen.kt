@@ -83,7 +83,6 @@ private fun StatsBody(stats: Stats) {
         StageRow("Interviewing", stats.interviewing, Brand.Indigo)
         StageRow("Offers", stats.offers, Brand.Mint)
         StageRow("Rejected", stats.rejected, Brand.Muted)
-        StageRow("Saved", stats.saved, Brand.Muted)
         StageRow("Skipped", stats.skipped, Brand.Muted)
     }
 }
