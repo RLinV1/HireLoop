@@ -35,6 +35,9 @@ body {
 :not(main)[class*="overflow-scroll"] {
   overscroll-behavior: none;
 }
+:not(main)[class*="overflow-x-auto"]:not([class~="overflow-y-auto"]) {
+  overscroll-behavior-y: auto;
+}
 /* A window under 760px tall (a 1366 x 768 laptop, less the browser's bars):
  * onboarding's one-question pages tighten there so none scrolls
  * (2026-11-17). For a page made to fit one window, never for content. */

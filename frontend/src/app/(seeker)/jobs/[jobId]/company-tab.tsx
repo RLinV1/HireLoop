@@ -6,11 +6,12 @@ import type { Connections } from "@/lib/connections";
 import { safeHref } from "@/lib/profile-links";
 
 import { viewerToken } from "../listings";
-import { ConnectionsSection } from "./connections";
 
 /** GET /jobs/{id}/company: the employer's website and its company brief. */
 export type JobCompany = {
   company: string;
+  /** The company's directory page key, when it has a listed job. */
+  key?: string | null;
   website: string | null;
   facts: { category: string; fact: string; url: string; published: string | null }[];
 };
@@ -36,9 +37,8 @@ export async function getCompany(jobId: string): Promise<JobCompany | null> {
 
 /** GET /jobs/{id}/connections (docs/connections.md), with the viewer's token
  *  when there is one, so a seeker's alumni searches use their schools and a
- *  job they track but the Jobs page doesn't list still answers. Callers ask
- *  only once the seeker has applied. Null when it can't be read: no Possible
- *  Connections are then drawn. */
+ *  job they track but the Jobs page doesn't list still answers. Null when it
+ *  can't be read: no Possible Connections are then drawn. */
 export async function getConnections(jobId: string): Promise<Connections | null> {
   try {
     const token = await viewerToken();
@@ -63,18 +63,9 @@ export function CompanyTab({
   name,
   company,
   about = null,
-  jobId,
-  connections = null,
-  canDraft = false,
 }: {
   name: string;
   company: JobCompany | null;
-  jobId: string;
-  /** Possible Connections (./connections.tsx), drawn under the brief; null
-   *  until the viewer has applied. */
-  connections?: Connections | null;
-  /** A signed-in seeker, who can draft a note to a connection. */
-  canDraft?: boolean;
   /** The posting's own About the Company section (`companyFromPosting`,
    *  ./description.tsx), which the Overview leaves out where this tab is. */
   about?: ReactNode | null;
@@ -142,7 +133,6 @@ export function CompanyTab({
           </section>
         );
       })}
-      <ConnectionsSection jobId={jobId} connections={connections} canDraft={canDraft} />
     </section>
   );
 }

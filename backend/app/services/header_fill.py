@@ -4,7 +4,8 @@ Plan profile changes from a resume's header.
 The resume's header (`resume_parser.read_header`, rules only) provides the contact email, phone,
 location, LinkedIn, GitHub, Portfolio and Other links, and the resume
 header's Additional line. Making an uploaded resume primary previews changes
-for the student to approve. Free text and links with no free
+for the student to approve; onboarding saves
+those whose field is still empty. Free text and links with no free
 field go to the Additional line, joined with " | ", only when that line is
 empty and the text fits; otherwise the note says there was more than fits.
 

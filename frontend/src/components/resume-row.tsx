@@ -287,14 +287,17 @@ export function ResumeCard({
         </div>
       </TableCell>
       <TableCell className={cn(RESUME_TD, RESUME_TARGET_COL)}>
-        {/* A faint dash where the resume was made for no job: a blank in
-            most rows read as a column that failed to load. */}
+        {/* A resume made for no job says how one gets a target job: a dash
+            read as a value that could not be changed. */}
         {!role && (
           <span className="hidden @4xl:inline">
-            <span aria-hidden="true" className="text-ink-faint">
-              —
-            </span>
-            <span className="sr-only">No target job</span>
+            <Link
+              href="/jobs"
+              title="Tailor this resume to a job on the Jobs page"
+              className="text-ink-meta hover:text-brand focus-visible:ring-brand-ring rounded-xs focus-visible:ring-2 focus-visible:outline-none"
+            >
+              Tailor to a Job
+            </Link>
           </span>
         )}
         {role && <TargetJob role={role} company={company} className="hidden @4xl:flex" />}

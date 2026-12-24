@@ -790,6 +790,7 @@ def _strip_dates(line: str) -> str:
     line = re.sub(r'\s*\(\s*\)', '', line)
     if "(" not in line:  # its opening bracket was a glyph with no code
         line = re.sub(r'\s*\)\s*$', '', line)
+    line = re.sub(r',(?:\s*,)+', ',', line)
     return line.strip().rstrip(",|–—-").strip()
 
 

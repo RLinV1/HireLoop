@@ -55,6 +55,7 @@ class Applicant_Preferences(BaseModel):
     # not rows with a foreign key like the picked roles, since no job_roles
     # row exists for them (2026-11-16, migration 8bf848bb95e5).
     custom_roles: Mapped[list[str]] = _list_column()
+    hidden_job_sites: Mapped[list[str]] = _list_column()
     # A pay range in US dollars per pay_per, either end open; stored as
     # entered so the form shows it back as typed.
     min_pay: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))

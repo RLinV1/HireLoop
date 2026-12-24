@@ -159,6 +159,8 @@ export type BatchTabState = "filling" | "ready" | "needs_you" | "failed" | "appl
  */
 const NO_TABS: ReadonlyMap<string, BatchTabState> = new Map();
 const NONE: ReadonlySet<string> = new Set();
+const NO_REASONS: ReadonlyMap<string, string> = new Map();
+let browserReasons: ReadonlyMap<string, string> = NO_REASONS;
 let browserTabs: ReadonlyMap<string, BatchTabState> = NO_TABS;
 let browserJobs: ReadonlySet<string> = NONE;
 let closedTabs: ReadonlySet<string> = NONE;
@@ -169,18 +171,24 @@ const LIVE_EVERY_MS = 4000;
 let live = 0;
 let liveTimer: ReturnType<typeof setInterval> | null = null;
 
-function setBrowserJobs(jobs: { jobId: string; state: BatchTabState }[], closed?: string[]) {
+type BatchJob = { jobId: string; state: BatchTabState; reason?: string };
+
+function setBrowserJobs(jobs: BatchJob[], closed?: string[]) {
   const closedSame =
     closed === undefined ||
     (closed.length === closedTabs.size && closed.every((id) => closedTabs.has(id)));
   if (
     closedSame &&
     jobs.length === browserTabs.size &&
-    jobs.every((job) => browserTabs.get(job.jobId) === job.state)
+    jobs.every(
+      (job) =>
+        browserTabs.get(job.jobId) === job.state && browserReasons.get(job.jobId) === job.reason,
+    )
   )
     return;
   browserTabs = new Map(jobs.map((job) => [job.jobId, job.state]));
   browserJobs = new Set(browserTabs.keys());
+  browserReasons = new Map(jobs.flatMap((job) => (job.reason ? [[job.jobId, job.reason]] : [])));
   if (!closedSame) closedTabs = new Set(closed);
   for (const listener of listeners) listener();
 }
@@ -190,7 +198,7 @@ async function refreshBrowserJobs() {
     | {
         ok: true;
         jobIds?: string[];
-        jobs?: { jobId: string; state: BatchTabState }[];
+        jobs?: BatchJob[];
         closed?: string[];
       }
     | { ok: false }
@@ -252,6 +260,16 @@ export function useBrowserTabs(): ReadonlyMap<string, BatchTabState> {
     subscribeLive,
     () => browserTabs,
     () => NO_TABS,
+  );
+}
+
+/** Why each batch tab waits, by job posting id, where the extension says (kept current
+ *  while it is used). An older extension says nothing. */
+export function useTabReasons(): ReadonlyMap<string, string> {
+  return useSyncExternalStore(
+    subscribeLive,
+    () => browserReasons,
+    () => NO_REASONS,
   );
 }
 

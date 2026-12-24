@@ -5,9 +5,18 @@
  * run it under Node.
  */
 
+import type { KnownPerson } from "./known-people";
+
 export type ConnectionKind = "recruiter" | "hiring_team" | "peers" | "alumni" | "company";
 
-export type PostingContact = { role: string; name: string | null; email: string | null };
+export type PostingContact = {
+  role: string;
+  name: string | null;
+  email: string | null;
+  /** On a company's list: the posting that names them. */
+  job_id?: string | null;
+  job_title?: string | null;
+};
 
 export type SearchLink = { kind: ConnectionKind; label: string; why: string; url: string };
 
@@ -20,6 +29,9 @@ export type Connections = {
   job_posting_id: string | null;
   /** A live web search model is set, so "Search the web" is offered. */
   web_search?: boolean;
+  known?: KnownPerson[];
+  known_total?: number;
+  can_import?: boolean;
 };
 
 /** Someone a live web search found (`POST /connections/search`), with the
@@ -31,6 +43,15 @@ export type FoundPerson = {
   why: string;
   source_url: string;
 };
+
+export function hasConnections(connections: Connections | null): boolean {
+  if (connections == null) return false;
+  const { contacts, searches, known = [] } = connections;
+  return contacts.length + searches.length + known.length > 0;
+}
+
+/** Whom a note or a web search is about: a job posting, or a company alone. */
+export type ConnectionsTarget = { jobId: string } | { company: string };
 
 /** The only hosts a search link may open. The API builds every link; this
  *  check keeps a changed or bad answer from drawing a link to anywhere else. */

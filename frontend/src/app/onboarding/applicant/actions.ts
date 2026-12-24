@@ -11,12 +11,18 @@ import { getApplicantSession } from "@/lib/session";
  * identity comes from the session, never an argument, and the API validates
  * the body as strictly as it validates GET /jobs' query.
  */
-export async function savePreferences(filters: FeedFilters): Promise<{ error: string | null }> {
+export async function savePreferences(
+  filters: FeedFilters,
+  hiddenSites?: string[],
+): Promise<{ error: string | null }> {
   try {
     const { id, token } = await getApplicantSession();
     const res = await apiFetch(
       `/applicants/${id}/preferences`,
-      { method: "PUT", body: JSON.stringify(preferencesBody(filters)) },
+      {
+        method: "PUT",
+        body: JSON.stringify({ ...preferencesBody(filters), hidden_job_sites: hiddenSites }),
+      },
       token,
     );
     if (res.ok) {

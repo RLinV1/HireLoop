@@ -46,3 +46,50 @@ test("a date's month, day and year boxes carry the question above them", () => {
   const doc = page(`<div><p>What is your earliest start date?</p>${"<div>".repeat(7)}${boxes}${"</div>".repeat(7)}</div>`);
   assert.deepEqual(scan(doc).map((d) => d.asks), Array(3).fill("What is your earliest start date?"));
 });
+
+test("a long question keeps its start, and text above it goes first (Lever, AnaVation)", () => {
+  const question = `EMPLOYMENT RECORD: List all employment experience, starting with the most recent. ${"Include every employer and date. ".repeat(14)}`.trim();
+  const intro = "About our company and what we do here. ".repeat(12);
+  const huge = `PLEASE READ CAREFULLY. ${"I understand the terms of this form. ".repeat(60)}I certify it.`;
+  const doc = new JSDOM(`<form>
+    <div><div>${question} ✱</div><textarea name="a"></textarea></div>
+    <div><p>${intro}</p><div>Why do you want to work <b>here</b>?</div><textarea name="b"></textarea></div>
+    <div><div>${huge}</div><textarea name="c"></textarea></div>
+  </form>`).window.document;
+  const [a, b, c] = scan(doc).map((d) => d.label);
+  assert.equal(a, `${question} ✱`);
+  assert.equal(b, "Why do you want to work here ?");
+  assert.ok(c.startsWith("PLEASE READ CAREFULLY."));
+  assert.ok(c.endsWith("I certify it."));
+  assert.ok(c.length <= 1500);
+});
+
+test("a job alert box is not part of an application (SuccessFactors, 2026-12-22)", () => {
+  const doc = page(`
+    <div class="savesearch"><span><label for="f">Select how often (in days) to receive an alert:</label><input id="f" type="number" required></span>
+      <div><a href="#">Email jobs to me</a></div></div>
+    <form><h2>Get job alerts</h2><input id="e" type="email" aria-label="Email address"><button>Subscribe</button></form>
+    <form><input id="a" type="email" aria-label="Email"><label><input id="c" type="checkbox">Sign up for job alerts</label></form>`);
+  assert.deepEqual(scan(doc).map((d) => d.id), ["a", "c"]);
+});
+
+test("a short application form and a text message question are not job alert boxes", () => {
+  const ids = (html) => scan(page(html)).map((d) => d.id);
+  assert.deepEqual(ids('<form><h2>Apply</h2><label for="n">Full name*</label><input id="n"><label for="e">Email*</label><input id="e" type="email"><label for="p">Phone</label><input id="p" type="tel"><p>Not ready? Sign up for job alerts</p></form>'), ["n", "e", "p"]);
+  assert.deepEqual(ids('<form><div><label for="a">Would you like to receive alerts about your application by text?*</label><select id="a"><option>Yes</option></select></div></form>'), ["a"]);
+  assert.deepEqual(ids('<form><div><label for="e">Email</label><input id="e" type="email"><p>Create a job alert</p></div><input id="f" type="file"></form>'), ["e", "f"]);
+});
+
+test("help text after a question never takes its place (a block with '?' or a required mark stays)", () => {
+  const help = "Please answer in your own words. ".repeat(12).trim();
+  for (const question of ["Will you now or later require visa sponsorship?*", "Describe your visa status (required)"]) {
+    const [d] = scan(page(`<form><div><div>${question}</div><p>${help}</p><textarea></textarea></div></form>`));
+    assert.equal(d.label, `${question} ${help}`);
+    assert.equal(d.required, true);
+  }
+});
+
+test("an upload that fills the form is skipped only when another upload is the resume's", () => {
+  const doc = page('<form><div><label for="r">Resume</label><input id="r" type="file"><p>We will automatically populate your details from it.</p></div><div><label for="c">Cover letter</label><input id="c" type="file"></div></form>');
+  assert.deepEqual(scan(doc).map((d) => d.siteAutofill), [false, false]);
+});

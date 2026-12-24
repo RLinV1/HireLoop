@@ -57,6 +57,14 @@ export const JobsGlyph = glyph(
   </>,
 );
 
+export const CompaniesGlyph = glyph(
+  "Companies",
+  <>
+    <path d="M4 20V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M14 10h5a1 1 0 0 1 1 1v9M3 20h18M8 8h2M8 12h2M8 16h2" />
+    <circle cx={17} cy={14} r={1.8} fill={ACCENT} stroke="none" />
+  </>,
+);
+
 export const AutoApplyGlyph = glyph(
   "AutoApply",
   <>

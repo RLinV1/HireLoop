@@ -63,6 +63,7 @@ ROW = SimpleNamespace(
     salary_period=dto.salary_period.hour,
     # FORM_URL: jobs.example is no hiring system auto apply fills (KAN-376).
     form_url=None,
+    site="company",
 )
 
 
@@ -120,6 +121,7 @@ def test_row_becomes_the_feed_shape():
         "start_term": "Summer 2027",
         "sponsorship": dto.visa_sponsorship.sponsors,
         "source": None,
+        "site": "company",
         # Not scored: no signed-in applicant viewed this listing.
         "match": None,
         "highlights": [],
@@ -1216,7 +1218,7 @@ def test_job_match_is_empty_for_an_id_that_is_no_job(no_database):
 def _page_sql(filters: JobFilters = JobFilters()) -> tuple[str, str]:
     """listing_page's SQL, split at its inner page: (the page, the rest)."""
     sql = str(listing_page(51, filters).compile(dialect=postgresql.dialect()))
-    inner = sql[sql.index("(SELECT"):sql.index(") AS page")]
+    inner = sql[sql.index("(SELECT job_postings.id AS id"):sql.index(") AS page")]
     return inner, sql.replace(inner, "")
 
 
