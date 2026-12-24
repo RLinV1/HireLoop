@@ -560,7 +560,7 @@ async def record_fill(
     emails the applicant when it now needs them (services/gmail.py)."""
     assert_applicant_owns(account, applicant_id)
     before = await fetch_stage(db, applicant_id, job_id)
-    stage = await pipeline.record_fill(db, applicant_id, job_id, body.state)
+    stage = await pipeline.record_fill(db, applicant_id, job_id, body.state, body.ticked)
     # Only on the move into needs_you: a tab that reports again sends no second email.
     if stage == application_stage.needs_you and before != application_stage.needs_you:
         tasks.add_task(gmail.notify_job, applicant_id, "needs_input", job_id)
