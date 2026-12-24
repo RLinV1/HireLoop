@@ -801,6 +801,7 @@ try {
 
     await toolbar();
     await until(shown, "the panel on the page");
+    await until(async () => (await size())[0] > 0, "the panel's own page");
     assert.deepEqual(await size(), [380, 800], "it covers the right edge, top to bottom");
     assert.equal(await sidePanels(), 0);
     await panel().waitForSelector("#ready:not([hidden])");
