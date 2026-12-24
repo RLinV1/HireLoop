@@ -11,8 +11,9 @@ From the user trying the app by hand.
   option is picked, no switch.
 - Cards and a job's page print "Workplace not listed" and the like in grey.
 - Simplify and Jobright are in Job Site; the Source filter is gone.
-- Logos: an ICO is cut down to its largest frame (EA's held 256 px, the browser
-  drew 16), the largest real icon wins, and under 40 px the initials show.
+- Logos: an ICO is cut down to its largest frame and the largest real icon wins.
+  Under 40 px the initials show. EA's icon is 16 px art blown up to every size,
+  so `_blown_up_from` counts such an icon as the size it was drawn at.
   Icons stored before `SIZED_FROM` that are small are read once more.
 - The loading popup's percentage is an estimate from elapsed time: the API
   reports no progress. It slows down and stops at 95.

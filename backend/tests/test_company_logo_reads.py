@@ -244,6 +244,34 @@ def test_a_broken_ico_is_no_icon(broken):
     assert company_logos.drawable(broken, "image/x-icon") is None
 
 
+def _shaded(side: int, drawn_at: int) -> bytes:
+    image = Image.new("RGB", (drawn_at, drawn_at))
+    image.putdata([(i % 256, i // 256, 90) for i in range(drawn_at * drawn_at)])
+    out = io.BytesIO()
+    image.resize((side, side), Image.Resampling.NEAREST).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_a_tiny_icon_blown_up_counts_as_tiny():
+    assert company_logos.drawable(_shaded(256, 16), "image/png") is None
+    assert company_logos.drawable(_shaded(128, 32), "image/png") is None
+    assert company_logos.drawable(_shaded(256, 256), "image/png")[2] == 256
+    assert company_logos.drawable(_png(256), "image/png")[2] == 256
+
+
+def test_a_blown_up_icon_gives_way_to_a_real_one(monkeypatch):
+    icons = {"/big.png": _shaded(256, 16), "/favicon.ico": _ico(96)}
+
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(200, text='<link rel="icon" href="/big.png">')
+        icon = icons.get(request.url.path)
+        return httpx.Response(200, content=icon) if icon else httpx.Response(404)
+
+    _serve(monkeypatch, handler)
+    assert company_logos.fetch_icon("acme.example") == (_png(96), "image/png")
+
+
 def _two_frames(big: bytes, good: bytes) -> bytes:
     head = struct.pack("<HHH", 0, 1, 2)
     first = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(big), 38)

@@ -220,7 +220,7 @@ function FactSlot({
   }
   if (typeof value === "string") {
     return (
-      <Fact Icon={Icon} title={value} size={size}>
+      <Fact Icon={Icon} title={value} size={size} wrap={size === "md"}>
         {value}
       </Fact>
     );
@@ -231,6 +231,7 @@ function FactSlot({
         Icon={Icon}
         title={`${FACT_NAME[name]} not listed`}
         size={size}
+        wrap={size === "md"}
         className="text-ink-meta"
       >
         {FACT_NAME[name]} not listed

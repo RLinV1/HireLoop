@@ -80,7 +80,7 @@ logger = logging.getLogger(__name__)
 HIT_DAYS = 30
 MISS_DAYS = 7
 WWW_ICON_FROM = datetime.datetime(2026, 12, 17, 21, tzinfo=datetime.UTC)
-SIZED_FROM = datetime.datetime(2026, 12, 24, 21, 58, tzinfo=datetime.UTC)
+SIZED_FROM = datetime.datetime(2026, 12, 24, 22, 21, tzinfo=datetime.UTC)
 MIN_PX = 40
 SHARP_PX = 128
 MAX_PX = 4096
@@ -189,12 +189,34 @@ def largest_frame(content: bytes) -> tuple[bytes, int] | None:
 
 
 def pixels(content: bytes) -> int | None:
-    """The shorter side of a PNG, JPEG, GIF or WebP, read from its header."""
+    """The shorter side of a PNG, JPEG, GIF or WebP, read from its header, or
+    the side it was drawn at when it is a tiny icon blown up."""
     try:
         with Image.open(io.BytesIO(content), formats=("PNG", "JPEG", "GIF", "WEBP")) as image:
-            return min(image.size) if max(image.size) <= MAX_PX else None
+            if max(image.size) > MAX_PX:
+                return None
+            return _blown_up_from(image) or min(image.size)
     except Exception:
         return None
+
+
+def _blown_up_from(image: Image.Image) -> int | None:
+    """16 or 32 when every pixel of the icon is a block of one that size, as
+    in EA's 256 px icon. A drawing in a few flat colours can fit that grid and
+    still be sharp, so only shaded ones count."""
+    side = image.width
+    if side != image.height or side > 512:
+        return None
+    drawn = None
+    for tiny in (16, 32):
+        if side <= tiny or side % tiny:
+            continue
+        drawn = drawn or image.convert("RGBA")
+        small = drawn.resize((tiny, tiny), Image.Resampling.NEAREST)
+        same = small.resize(drawn.size, Image.Resampling.NEAREST).tobytes() == drawn.tobytes()
+        if same and len(small.getcolors(tiny * tiny)) > 16:
+            return tiny
+    return None
 
 
 def drawable(content: bytes, kind: str) -> tuple[bytes, str, int] | None:
