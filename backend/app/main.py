@@ -29,6 +29,7 @@ from app.routers.assistant import router as assistant_router
 from app.routers.ats_score import router as ats_score_router
 from app.routers.auth import router as auth_router
 from app.routers.auto_apply import router as auto_apply_router
+from app.routers.auto_apply_settings import router as auto_apply_settings_router
 from app.routers.autofill import router as autofill_router
 from app.routers.autofill_answers import router as autofill_answers_router
 from app.routers.autofill_resumes import router as autofill_resumes_router
@@ -188,6 +189,7 @@ app.include_router(apply_reports_router)
 app.include_router(education_router)
 app.include_router(places_router)
 app.include_router(connections_router)
+app.include_router(auto_apply_settings_router)
 app.include_router(linkedin_connections_router)
 # The connector's MCP server and its OAuth endpoints (app/connector/server.py).
 app.router.routes.extend(CONNECTOR_ROUTES)

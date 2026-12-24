@@ -55,13 +55,13 @@ same server and nowhere else (`extension/PRIVACY.md`).
 
 ## The desktop app
 
-`desktop/` (Mac and Windows) talks only to the API address you type, and its
-HireLoop tab loads only your HireLoop website; any other link opens in your
-browser. Its menu bar or tray icon looks at your applications on that same
-server every ten minutes while you are signed in. It has no analytics, no
-update check and no crash reporting. On
-Windows its spell checker is off, because Electron's downloads dictionaries
-from Google; the Mac's checker is the system's own (`desktop/CLAUDE.md`).
+`desktop/` (Mac, Windows and Linux) shows the HireLoop website at the address
+you type and talks to nothing else; any other link opens in your browser. Its
+menu bar or tray icon asks that same website for your queue's counts every
+ten minutes while you are signed in. It has no analytics, no update check and
+no crash reporting. On Windows and Linux its spell checker is off, because
+Electron's downloads dictionaries from Google; the Mac's checker is the
+system's own (`desktop/CLAUDE.md`).
 
 ## Not neutralized
 
