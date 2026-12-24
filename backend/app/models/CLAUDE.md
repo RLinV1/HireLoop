@@ -325,6 +325,10 @@ tagged with. Design: `../../../docs/search.md`.
   Places are `applicant_locations` rows built like `job_locations`;
   `Place.from_code` turns a filter code into one for the Jobs page and the
   preferences route alike.
+- **`hidden_job_sites` is what the user turned off**, never what is on
+  (`../../../docs/search.md`, Job Site). It names job sources. No CHECK on its
+  values: a new source must not need a migration; the API's `JobSourceKey`
+  refuses others.
 - **Date Posted is never saved**: a fixed "past 24 hours" would empty the feed
   within days.
 - **Saving preferences finishes onboarding** (`PUT .../preferences` sets

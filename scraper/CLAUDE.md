@@ -105,6 +105,10 @@ dropped 26 companies). Each hiring system is one module in
 - **`PROVIDERS` is made empty in `registry` and filled by `__init__`**, or the
   imports loop. Tests swap an entry with the `swap_provider` fixture.
 
+A new system also needs its key in `backend/app/services/job_sites.py` and
+its name in `frontend/src/lib/job-source.ts`: the Jobs page's Job Site
+(`../docs/search.md`). `backend/tests/test_job_sites.py` fails without the key.
+
 Steps:
 
 1. A reader taking `(token, company)` and returning `list[Job]`. One that makes

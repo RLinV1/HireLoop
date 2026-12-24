@@ -23,6 +23,7 @@ import { FeedList } from "../../jobs/feed-list";
 import { FeedTransition, PendingFeed } from "../../jobs/feed-transition";
 import { feedQuery, isFiltered, readFilters } from "../../jobs/filter-query";
 import { JobFilters } from "../../jobs/filters";
+import { HiddenSitesNote } from "../../jobs/hidden-sites-note";
 import { ListingsError } from "../../jobs/listing-card";
 import {
   drawnAt,
@@ -97,6 +98,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
               </a>
             )}
           </p>
+          <HiddenSitesNote filters={filters} className="text-note text-ink-meta mt-1 block" />
         </div>
       </Card>
 
@@ -142,6 +144,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
                 {isFiltered(filters)
                   ? "Loosen a filter to see more of this company's jobs."
                   : "No open jobs to show here right now."}
+                <HiddenSitesNote filters={filters} className="mt-2 block" />
               </EmptyState>
             ) : (
               <FeedList

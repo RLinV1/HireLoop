@@ -1,0 +1,58 @@
+# cover-letters Specification
+
+## Purpose
+Write cover letters with AI, and show the student any claim in a letter that their own facts do not hold before they send it.
+
+## Requirements
+
+### Requirement: A local letter is checked against the applicant's facts
+
+HireLoop SHALL check the body of a letter its local model writes for numbers,
+names, dates and outcomes that the applicant's own facts do not hold, and SHALL
+ask the model at most once more, naming them.
+
+#### Scenario: An invented number
+
+- **WHEN** the resume says 50 weekly users and the body says "five thousand"
+- **THEN** the model is asked again to remove "five thousand"
+- **AND** the body with fewer claims at a usable length is kept
+
+#### Scenario: The second ask fails
+
+- **WHEN** the model does not answer the second ask
+- **THEN** the first letter is kept
+
+### Requirement: A letter shows the claims still in it
+
+A ready letter the local model wrote SHALL carry each unsupported claim with
+its sentence, and the letter's screen SHALL show them under "Check these before
+you send it".
+
+#### Scenario: The applicant edits a claim out
+
+- **WHEN** the applicant saves a text without the claim
+- **THEN** the notice no longer lists it
+
+#### Scenario: A letter with no linked posting
+
+- **WHEN** the letter has no posting to read
+- **THEN** numbers and names are listed only from sentences about the
+  applicant's own work
+
+### Requirement: The model makes no promises for the applicant
+
+The letter prompt SHALL forbid stating availability, office days, a start date
+or work authorization, and saying the applicant has graduated unless the facts
+say so.
+
+#### Scenario: Writing a letter
+
+- **WHEN** the local model is asked for a letter
+- **THEN** its instructions carry these rules
+
+### Requirement: A letter can be written for any job in progress
+Write a Cover Letter SHALL offer the jobs the user saved, queued for auto apply, started or applied to.
+
+#### Scenario: A job in the Auto Apply queue
+- **WHEN** the user's only job is queued for auto apply or needs their input
+- **THEN** the dialog lists it

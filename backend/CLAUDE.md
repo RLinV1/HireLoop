@@ -384,6 +384,11 @@ what the account may do. It never hashes a password or signs a token. Read
   untrusted page text are made inert; keep that. Prompts for the inherited
   `/apply-app` routes are in `app/apply_prompts/` (below).
 
+**Text a local model writes as the applicant is checked in code**
+(`app/auto_apply/truth.py`): a cover letter's body and a contact note carry
+their unsupported claims to the screen. A small model invented numbers and
+work; a new writer of this kind runs the same check (`docs/cover_letters.md`).
+
 ## Scraping jobs
 
 The Jobs page feeds on job postings read from company job boards. The

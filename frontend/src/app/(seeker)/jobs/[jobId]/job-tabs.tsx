@@ -7,15 +7,25 @@ import { useShallowParams } from "@/components/shallow-routing";
 import { TabLinks } from "@/components/ui/tabs";
 
 /**
- * A job's Overview and Company (KAN-519, after Simplify's job page), in ?tab= as
+ * A job's Overview, ATS Score, Connections and Company (KAN-519, after Simplify's job page), in ?tab= as
  * the application page's tabs are (../../applications/[jobId]/tab-panes.tsx,
  * which says why): they move in place, since the server drew both panes. They
  * keep the rest of the query, so on the split view's /jobs a tab keeps the
  * list's filters. They are tabs (`TabLinks`, KAN-766), not the switcher
  * they were: they move between two different panes, not two looks of one.
  */
-function useCompanyTab() {
-  return useShallowParams().get("tab") === "company";
+const TABS = [
+  { value: "overview", label: "Overview" },
+  { value: "ats", label: "ATS Score" },
+  { value: "connections", label: "Connections" },
+  { value: "company", label: "Company" },
+] as const;
+
+type JobTab = (typeof TABS)[number]["value"];
+
+function useJobTab(shown: readonly JobTab[]): JobTab {
+  const asked = useShallowParams().get("tab");
+  return shown.find((tab) => tab === asked) ?? "overview";
 }
 
 /** The tabs, on the job panel's rule under its header (`JobPanel`'s `tabs`),
@@ -24,33 +34,58 @@ function useCompanyTab() {
  *  leaves the page and the tabs stay on it, yet 10px apart they read as one
  *  row of three choices, and the tabs floated 35px above the panel they
  *  change. */
-export function JobTabs() {
-  const company = useCompanyTab();
-  const params = new URLSearchParams(useShallowParams());
+export function JobTabs({
+  shown = ["overview", "ats", "connections", "company"],
+}: {
+  /** The tabs with something to show. */
+  shown?: readonly JobTab[];
+}) {
+  const open = useJobTab(shown);
+  const params = useShallowParams();
   const path = usePathname();
-  params.delete("tab");
-  const overview = params.toString();
-  params.set("tab", "company");
+  const href = (tab: JobTab) => {
+    const query = new URLSearchParams(params);
+    if (tab === "overview") query.delete("tab");
+    else query.set("tab", tab);
+    return query.size ? `${path}?${query}` : path;
+  };
   return (
-    <TabLinks
-      shallow
-      ruled
-      label="Job Tabs"
-      value={company ? "company" : "overview"}
-      options={[
-        {
-          value: "overview",
-          label: "Overview",
-          href: overview ? `${path}?${overview}` : path,
-        },
-        { value: "company", label: "Company", href: `${path}?${params}` },
-      ]}
-    />
+    <div className="-mx-1 -mt-1 [scrollbar-width:none] overflow-x-auto overflow-y-hidden px-1 pt-1">
+      <TabLinks
+        shallow
+        ruled
+        label="Job Tabs"
+        value={open}
+        options={TABS.filter((tab) => shown.includes(tab.value)).map((tab) => ({
+          ...tab,
+          href: href(tab.value),
+        }))}
+      />
+    </div>
   );
 }
 
-/** The pane for the tab shown, of the two the server drew. A company with
- *  nothing to show draws no Company pane, so ?tab=company opens the Overview. */
-export function JobTabPanes({ overview, company }: { overview: ReactNode; company: ReactNode }) {
-  return useCompanyTab() && company ? company : overview;
+/** The pane for the tab shown, of those the server drew. A tab with nothing
+ *  to show has no pane, so its address opens the Overview. The ATS score
+ *  stays mounted while hidden, so moving between tabs keeps a score the
+ *  student asked for. */
+export function JobTabPanes({
+  overview,
+  ats,
+  connections,
+  company,
+}: {
+  overview: ReactNode;
+  ats: ReactNode;
+  connections: ReactNode;
+  company: ReactNode;
+}) {
+  const panes = { overview, ats, connections, company };
+  const open = useJobTab(TABS.map((tab) => tab.value).filter((tab) => panes[tab]));
+  return (
+    <>
+      {open !== "ats" && panes[open]}
+      {ats && <div hidden={open !== "ats"}>{ats}</div>}
+    </>
+  );
 }

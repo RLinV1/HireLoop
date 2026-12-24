@@ -63,11 +63,13 @@ JOB_SYSTEMS = {
 # it was left out until the engine's Waymo Filler). Written for both
 # Python's re and Postgres's ~* (filters.py), so the SQL and the listing's
 # flag agree: one capture-free alternation.
+GH_JID_URL_PATTERN = r"^https?://[^/?#]+[^?#]*\?(?:[^#]*&)?gh_jid=[0-9]+(?:[&#]|$)"
 AUTO_APPLY_URL_PATTERN = (
     r"^https?://(?:[a-z0-9-]+\.)*(?:"
     + "|".join(re.escape(host) for host in AUTO_APPLY_HOSTS)
     + r")(?:[/:?#]|$)"
-    + r"|^https?://[^/?#]+[^?#]*\?(?:[^#]*&)?gh_jid=[0-9]+(?:[&#]|$)"
+    + r"|"
+    + GH_JID_URL_PATTERN
 )
 _AUTO_APPLY_URL = re.compile(AUTO_APPLY_URL_PATTERN, re.IGNORECASE)
 
