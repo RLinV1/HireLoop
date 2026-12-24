@@ -412,7 +412,6 @@ function AccountDialog({
   const [label, setLabel] = useState(account?.label ?? "");
   const [login, setLogin] = useState(account?.login ?? "");
   const [password, setPassword] = useState("");
-  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -476,23 +475,13 @@ function AccountDialog({
               <TextField
                 id="password-password"
                 label={editing ? "New Password" : "Password"}
-                type={visible ? "text" : "password"}
+                type="password"
                 autoComplete="new-password"
                 placeholder={
                   editing ? "Leave blank to keep the saved one" : "Leave blank for a strong one"
                 }
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                labelAction={
-                  <button
-                    type="button"
-                    className="text-note text-brand hover:text-brand-hover font-medium"
-                    onClick={() => setVisible((v) => !v)}
-                    aria-pressed={visible}
-                  >
-                    {visible ? "Hide" : "Show"}
-                  </button>
-                }
               />
               <p className="text-note text-ink-meta">
                 {editing
