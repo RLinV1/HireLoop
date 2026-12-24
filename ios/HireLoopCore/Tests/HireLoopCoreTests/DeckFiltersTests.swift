@@ -33,6 +33,8 @@ final class DeckFiltersTests: XCTestCase {
     func testAPayRangeIsOneChoiceAndSourceAndJobSiteCountApart() {
         let filters = DeckFilters.decode("job_site=simplify&job_site=lever&min_pay=80000&max_pay=120000&pay_per=year", list)
         XCTAssertEqual(filters.count(list), 3)
+        let sites = list.deckFilters.filter { $0.param == "job_site" }.map { $0.kept(filters["job_site"]) }
+        XCTAssertEqual(sites, [["simplify"], ["lever"]])
         XCTAssertEqual(filters.pay(salary), Pay(min: 80_000, max: 120_000, per: "year"))
         XCTAssertEqual(filters.withPay(salary, nil).encode(), "job_site=lever&job_site=simplify")
         XCTAssertEqual(DeckFilters.decode(nil, list), DeckFilters())

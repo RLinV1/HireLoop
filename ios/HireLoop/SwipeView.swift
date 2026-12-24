@@ -198,7 +198,7 @@ struct FiltersSheet: View {
     @ViewBuilder
     private func choices(_ filter: JobFilter) -> some View {
         if let options = filter.optionsFrom == nil ? filter.options : filter.optionsFrom.flatMap({ model.filterLists?[$0] }) {
-            let picked = draft[filter.param]
+            let picked = filter.kept(draft[filter.param])
             let all = showAll.contains(filter.id)
             if filter.optionsFrom == JobFilter.seasons && options.isEmpty && picked.isEmpty {
                 Text("No start dates in the feed yet.").foregroundStyle(Brand.muted)

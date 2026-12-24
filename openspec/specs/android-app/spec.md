@@ -137,7 +137,7 @@ When the app opens with a saved session and the server can't be reached, the app
 
 ### Requirement: The swipe deck takes the Jobs page's filters
 
-The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, Experience, Salary, Start Date and Visa choices, deal only matches that fit them, and keep them on the phone across launches. Location, Role and Start Date SHALL list the server's own choices. Salary SHALL offer only the pay units the picked job types are paid in. Any choice within a group SHALL match, and the groups SHALL combine.
+The swipe deck SHALL offer every filter the server's shared list of the Jobs page's filters has and the app can draw, in that order, deal only matches that fit them, and keep them on the phone across launches. A filter that takes its choices from the server SHALL list the server's own. Salary SHALL offer only the pay units the picked job types are paid in, a minimum and a maximum. Any choice within a group SHALL match, and the groups SHALL combine. The app SHALL use the last list it read, else the one it came with, when the server can't send it.
 
 #### Scenario: Remote only
 
@@ -168,6 +168,21 @@ The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, 
 
 - **WHEN** the applicant opens Filters, or the phone kept Auto Apply Supported from an earlier version of the app
 - **THEN** no Auto Apply Supported choice is offered or kept, since every match the deck deals is one auto apply can fill
+
+#### Scenario: A choice the website gained
+
+- **WHEN** the server's list has a choice the app was built without
+- **THEN** Filters offers it with no new version of the app
+
+#### Scenario: A server with no list
+
+- **WHEN** the server is older than the shared list
+- **THEN** Filters offers the list the app came with
+
+#### Scenario: A typed role
+
+- **WHEN** the applicant types "C++ Developer" under Other Roles
+- **THEN** the deck is dealt again with only matches for that role
 
 ### Requirement: Sign out leaves nothing of the website behind
 
@@ -212,12 +227,17 @@ A card SHALL show the company's logo when the user's HireLoop server keeps an ic
 
 ### Requirement: An Android card names the posting's site
 
-A card in the Android app SHALL name the site its application link opens, as the web app's job card does: the hiring system or job site when the host is one HireLoop knows, else "Company Site", and nothing for a link that isn't a web address.
+A card in the Android app SHALL name where the posting came from and the site its application link opens, in the website's words, and nothing when the server names no site it knows.
 
 #### Scenario: A Greenhouse posting
 
-- **WHEN** a match's link is on `boards.greenhouse.io`
-- **THEN** its card says "Greenhouse" beside when it was posted
+- **WHEN** a match on Greenhouse came from the company's own job board
+- **THEN** its card says "Company Job Board · Greenhouse" beside when it was posted
+
+#### Scenario: A posting from a public list
+
+- **WHEN** a match on Greenhouse came from Simplify's list
+- **THEN** its card says "Simplify · Greenhouse"
 
 ### Requirement: Swipe is the main screen of four tabs
 
