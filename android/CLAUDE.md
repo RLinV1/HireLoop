@@ -14,7 +14,8 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
   (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
   for the website), the swipe deck's state (`SwipeDeck`), the Date Posted
   choices (`DatePosted`), the statistics (`Stats`) and the card's wording
-  (`JobFormat`). Everything with logic lives here, so it is unit tested on
+  (`JobFormat`), and the Auto Apply tab's switches (`AutoApplyPanel`).
+  Everything with logic lives here, so it is unit tested on
   any machine.
 - `app/`: the Android app (Jetpack Compose). Screens, the view model and the
   encrypted session store. Keep logic out of it: it is only built in CI.
@@ -119,7 +120,25 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   was already queued or applied. Server writes go one at a time, in the
   order of the swipes (`SwipeDeck`'s `writes` mutex): a fast second swipe
   waits for the first, and Undo waits for them all, so it takes back the
-  last one. A newer statistics read cancels the one in flight.
+  last one. What Undo takes back (`lastChange`) is kept under that mutex,
+  so a swipe that changes nothing (it failed, or the job was already
+  queued) leaves Undo on the change before. A new deck (`restart`, a new
+  Date Posted or filter) waits for the writes too, so a job just swiped is
+  never dealt again. A newer statistics read cancels the one in flight.
+- **A card leaves once.** `SwipeableCard`'s `leaving` lets the first of a
+  drag, a button press or a TalkBack action fly it out and ignores the
+  rest, drags included. A button press names the card it was made on. A
+  card put back on top bumps `DeckState.returns`, which keys the top card,
+  so it is drawn afresh in the middle, never where it flew out to.
+- **TalkBack**: the top card has two custom actions (Add to the auto-apply
+  queue, Skip this job), the same words as the buttons; the card under it
+  and the company's letter are hidden; a "Why it matches" line reads
+  "Meets: ..." or "Doesn't meet: ...".
+- **Auto Apply's switches** (`core/AutoApplyPanel.kt`): one save at a
+  time (a second tap while one is on its way does nothing), each a read of
+  the server's settings and a save of the whole object with the one
+  change; a read that overlapped a save is dropped, so it can't flip a
+  switch back; sign-out drops whatever is on its way.
 - **A rotation keeps the activity.** `MainActivity` handles size and
   orientation changes itself (`android:configChanges` in the manifest), so
   the website tabs' WebViews and a form half filled in one survive; Compose

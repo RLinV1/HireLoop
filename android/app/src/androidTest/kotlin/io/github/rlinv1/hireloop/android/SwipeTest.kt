@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.FilterChoices
@@ -124,6 +126,51 @@ class SwipeTest {
             compose.onNodeWithText("Undo").performClick()
             waitForStage(first, null)
             compose.waitFor("$first back on top") { compose.exists(topCardIs(first)) }
+        }
+    }
+
+    /** One of the top card's TalkBack actions (SwipeScreen's customActions), by its label. */
+    private fun cardAction(label: String): () -> Boolean =
+        compose.onNodeWithTag("swipe-card").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            .first { it.label == label }.action
+
+    private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync { block() }
+
+    @Test
+    fun talkBacksActionsQueueAndSkipTheTopCard() {
+        E2e.launch().use {
+            openSwipeTab()
+            val (first, second) = server.matchCompanies().take(2)
+            val queue = cardAction("Add to the auto-apply queue")
+            onMain { queue() }
+            waitForStage(first, Stages.QUEUED)
+            compose.waitFor("$second on top") { compose.exists(topCardIs(second)) }
+
+            val skip = cardAction("Skip this job")
+            onMain { skip() }
+            waitForStage(second, Stages.SKIPPED)
+            compose.waitFor("$second off the deck") { !compose.exists(topCardIs(second)) }
+        }
+    }
+
+    @Test
+    fun twoAsksAtOnceSwipeOnlyTheTopCard() {
+        E2e.launch().use {
+            openSwipeTab()
+            val (first, second) = server.matchCompanies().take(2)
+            val queue = cardAction("Add to the auto-apply queue")
+            val skip = cardAction("Skip this job")
+            // Both before the card has moved: it flies out once, the way it was asked first.
+            onMain {
+                queue()
+                skip()
+            }
+            waitForStage(first, Stages.QUEUED)
+            compose.waitFor("$second on top") { compose.exists(topCardIs(second)) }
+            compose.waitForIdle()
+            Thread.sleep(1_000)
+            assertEquals("The card under it was left alone", null, server.stageOf(second))
+            assertTrue(compose.exists(topCardIs(second)))
         }
     }
 
