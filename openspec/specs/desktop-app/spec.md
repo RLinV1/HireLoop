@@ -2,72 +2,53 @@
 
 ## Purpose
 
-The Mac and Windows app: the HireLoop website in its HireLoop tab, swiping
-on auto-apply matches (right queues, left skips) and statistics on the
-applicant's applications. It never fills or submits an application. Notes:
-`desktop/CLAUDE.md`.
+The Mac, Windows and Linux app: the HireLoop website filling its own window,
+plus a tray icon, notifications and Open at Login. It never fills or submits
+an application. Notes: `desktop/CLAUDE.md`.
 
 ## Requirements
 
 ### Requirement: The desktop app shows the HireLoop website
 
-The Mac and Windows app SHALL show the HireLoop website in its HireLoop tab, and SHALL keep that view on the website's origin: a link, redirect or new window to any other address SHALL open in the default browser instead.
+The desktop app SHALL show the HireLoop website filling its whole window, with no bar or screen of its own around it, and SHALL keep that view on the website's origin: a link, redirect or new window to any other address SHALL open in the default browser instead. Swiping SHALL be available only as the website offers it.
+
+#### Scenario: The window's contents
+
+- **WHEN** the website is open at any window size
+- **THEN** it covers the window's whole content area
 
 #### Scenario: A link to another site
 
 - **WHEN** the applicant clicks a link on the website that leads to another site
-- **THEN** the link opens in the default browser and the HireLoop tab stays where it was
+- **THEN** the link opens in the default browser and the window stays where it was
 
 #### Scenario: The website doesn't open
 
 - **WHEN** the website's address doesn't load
-- **THEN** the tab says so and asks for the website's address
-
-### Requirement: Swiping in the desktop app fills the auto-apply queue
-
-The desktop app SHALL deal the applicant's auto-apply matches as cards, best first. A right swipe, the check button or the Right arrow key SHALL queue the job for auto apply; a left swipe, the cross button or the Left arrow key SHALL skip it; Undo or the U key SHALL take back the last swipe that changed the job's stage. The app SHALL NOT fill or submit any application.
-
-#### Scenario: Queue and undo
-
-- **WHEN** the applicant presses the Right arrow on a match, then U
-- **THEN** the job is queued, then leaves the queue and its card is on top again
-
-#### Scenario: Server unreachable
-
-- **WHEN** the applicant swipes and the server can't be reached
-- **THEN** the card comes back on top with a sentence saying the server couldn't be reached
-
-#### Scenario: Date Posted
-
-- **WHEN** the applicant picks Past 3 Days
-- **THEN** only matches posted in the last 3 days are dealt, and the choice is kept for the next launch
-
-### Requirement: Desktop statistics come from the applications list
-
-The desktop app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued and need them, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage.
-
-#### Scenario: Rates with no applications
-
-- **WHEN** the applicant has applied to nothing
-- **THEN** the rates show "None yet" instead of 0%
+- **THEN** the app says so and asks for the website's address
 
 ### Requirement: The desktop app talks only to the server its user typed
 
-The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop API before sending a password, SHALL follow no redirect, and SHALL keep the session's tokens out of every web page, encrypted with the system's own store where it has one.
+The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop website before opening it, SHALL follow no redirect in that check, and SHALL hold no sign-in token of its own: the website's cookies are kept encrypted with the system's own store where it has one.
 
 #### Scenario: A server that redirects
 
-- **WHEN** the address answers with a redirect
-- **THEN** the app says it didn't answer as a HireLoop API and never sends the password
+- **WHEN** the address answers the check with a redirect
+- **THEN** the app refuses the address and opens nothing
 
 #### Scenario: Sign out
 
-- **WHEN** the applicant presses Sign out
-- **THEN** the session ends on the server, the saved session is deleted and the website's own sign-in is cleared
+- **WHEN** the applicant signs out on the website
+- **THEN** the website ends the session as it does in a browser, and the app holds nothing that still signs in
+
+#### Scenario: Change Server
+
+- **WHEN** the applicant picks Change Server
+- **THEN** the website's sign-in is cleared here and the app asks for an address
 
 ### Requirement: The desktop app says when jobs need the applicant
 
-While signed in, the desktop app SHALL look at the applicant's applications in the background and show, from its menu bar or tray icon, how many jobs are queued and how many need the applicant. When the number that need the applicant goes up, it SHALL send a notification, unless the applicant turned notifications off. It SHALL NOT notify for jobs that already needed the applicant at its first look after sign-in.
+While signed in, the desktop app SHALL look at the queue's counts in the background, through the website's own sign-in, and show, from its menu bar or tray icon, how many jobs are queued and how many need the applicant. When the number that need the applicant goes up, it SHALL send a notification, unless the applicant turned notifications off. It SHALL NOT notify for jobs that already needed the applicant at its first look after sign-in.
 
 #### Scenario: A job starts to need the applicant
 
@@ -81,22 +62,8 @@ While signed in, the desktop app SHALL look at the applicant's applications in t
 
 #### Scenario: Signed out
 
-- **WHEN** the applicant signs out
-- **THEN** the app stops looking and clears the count
-
-### Requirement: The desktop deck takes the Jobs page's filters
-
-The desktop app's Swipe deck SHALL offer the Jobs page's Workplace, Job Type, Experience and Sponsors Visas filters beside Date Posted, SHALL deal only matches that pass them, and SHALL remember the choice.
-
-#### Scenario: Remote only
-
-- **WHEN** the applicant turns on Workplace: Remote
-- **THEN** the deck is dealt again with only remote matches
-
-#### Scenario: Nothing passes
-
-- **WHEN** no match passes the filters
-- **THEN** the deck says there are no more matches with these filters
+- **WHEN** the applicant signs out on the website
+- **THEN** the tray says signed out and clears the count
 
 ### Requirement: The desktop app can open at login
 
@@ -107,20 +74,43 @@ The installed desktop app on a Mac or Windows SHALL offer Open at Login in its t
 - **WHEN** the applicant ticks Open at Login and later signs in to their computer
 - **THEN** HireLoop starts and its background check runs
 
-### Requirement: The Swipe screen works with a screen reader
-
-The desktop app SHALL tell a screen reader each new top card on the Swipe screen once, and SHALL offer every swipe action as a labeled button.
-
-#### Scenario: A new card
-
-- **WHEN** a swipe brings a new card to the top
-- **THEN** a screen reader hears its title and company
-
 ### Requirement: The desktop app has a light and a dark theme
 
-The desktop app SHALL offer System, Light and Dark under View > Appearance, SHALL apply the pick to its own screens and to the website it shows, and SHALL remember it.
+The desktop app SHALL offer System, Light and Dark under View > Appearance, SHALL apply the pick to its own page and to the website it shows, and SHALL remember it.
 
 #### Scenario: Dark picked
 
 - **WHEN** the applicant picks Dark
-- **THEN** the app's screens and the HireLoop website inside it draw dark, and still do after a relaunch
+- **THEN** the app and the website inside it draw dark, and still do after a relaunch
+
+### Requirement: The desktop app ships for Linux
+
+The desktop app SHALL be packaged for x64 Linux as an AppImage and a `.deb`. Where the desktop has no keyring, it SHALL keep the website's sign-in in memory only and say so.
+
+#### Scenario: No keyring
+
+- **WHEN** the system can't encrypt the sign-in
+- **THEN** the app says the applicant signs in again each time, and nothing of the sign-in is written to disk
+
+### Requirement: The desktop window comes back as it was
+
+The desktop app SHALL open its window where it was, maximized if it was closed maximized, and SHALL recover from a crashed page.
+
+#### Scenario: Closed maximized
+
+- **WHEN** the window is closed maximized and the app is opened again
+- **THEN** the window opens maximized
+
+#### Scenario: The website's page crashes
+
+- **WHEN** the website's page stops working
+- **THEN** the app says so and Open HireLoop loads it again
+
+### Requirement: The desktop tray says when its look failed
+
+The tray SHALL keep the last counts when a look fails and SHALL say the server couldn't be reached, and when it last checked, until a look works.
+
+#### Scenario: The server stops answering
+
+- **WHEN** a look can't reach the server
+- **THEN** the menu shows the old counts and "Couldn't reach your server" with the last check's time

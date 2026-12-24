@@ -36,8 +36,12 @@ final class AppModel {
     private(set) var webAddress: String?
     /// The swipe deck's Date Posted choice, as the Jobs page's.
     private(set) var postedWithin: Int?
-    /// The deck's Workplace, Job Type, Experience and Visa choices, as the Jobs page's.
+    /// The deck's filters, as the Jobs page's (HireLoopCore/DeckFilters.swift).
     private(set) var filters = DeckFilters()
+    /// What the server lists for Location, Role and Start Date: loaded when Filters first opens, dropped at sign-out.
+    private(set) var filterLists: FilterLists?
+    private(set) var filterListsLoading = false
+    private(set) var filterListsError: String?
     /// A file the website saved, for the share sheet.
     var savedFile: SavedFile?
 
@@ -209,6 +213,24 @@ final class AppModel {
     }
 
     /// New Workplace, Job Type, Experience or Visa choices deal a new deck.
+    /// Loads Location, Role and Start Date's lists once per sign-in (Try again after a failure).
+    func loadFilterLists() {
+        guard filterLists == nil, !filterListsLoading, let client = api else { return }
+        filterListsLoading = true
+        filterListsError = nil
+        Task {
+            do {
+                async let places = client.locations()
+                async let facets = client.facets()
+                let lists = try await FilterLists(locations: places, facets: facets)
+                if api === client { filterLists = lists }
+            } catch {
+                if api === client { filterListsError = error.userMessage }
+            }
+            filterListsLoading = false
+        }
+    }
+
     func setFilters(_ new: DeckFilters) {
         let clean = DeckFilters.decode(new.encode())
         guard clean != filters else { return }
@@ -286,6 +308,8 @@ final class AppModel {
         WebHolder.removeSavedFiles()
         api = nil
         logos = nil
+        filterLists = nil
+        filterListsError = nil
         deck = nil
         deckState = DeckState()
         stats = nil

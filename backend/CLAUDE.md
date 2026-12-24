@@ -211,6 +211,11 @@ Layers, from the outside in. Keep them apart.
 - **Every reading adds a row to the reading log** (`resume_readings`), with
   counts and tokens, never the text.
 
+`data/app-contract.json` is a copy of `shared/app-contract.json`, served at
+`GET /app-contract` (`docs/app-parity.md`). Never edit the copy. A new
+`?job_site=` or `?posted_within=` value goes in both `shared/` and the API;
+`tests/test_app_contract.py` fails when they differ.
+
 ## The database
 
 The app talks to Postgres through SQLAlchemy and asyncpg. In Compose that is

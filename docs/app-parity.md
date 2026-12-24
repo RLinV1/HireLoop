@@ -2,8 +2,8 @@
 
 The website is the main app. The Android, iPhone, Windows and Mac apps
 follow it. This page is the standard: where each thing lives, who may differ,
-and what a pull request must do. The
-parts marked **to build** do not exist yet.
+and what a pull request must do. The parts
+marked **to build** do not exist yet.
 
 ## What each app is
 
@@ -32,21 +32,27 @@ connecting to a server.
 
 ## Where each kind of change goes
 
-| Change on the website                  | Where it is made                          | App work                      |
-| -------------------------------------- | ----------------------------------------- | ----------------------------- |
-| A page, its layout or its words        | `frontend/`                               | None                          |
-| A filter choice, preset, limit or name | `shared/app-contract.json` (**to build**) | None                          |
-| A new filter of a known kind           | The same file, plus the API               | None                          |
-| A new kind of filter                   | The same file, plus the API               | Android and iPhone draw it    |
-| How statistics or stages are counted   | `shared/parity-cases.json` (**to build**) | Android and iPhone            |
-| A color                                | `shared/app-contract.json`                | None after the next app build |
-| How Swipe works                        | The website's deck, Android and iPhone    | All three                     |
+| Change on the website                  | Where it is made                          | App work                    |
+| -------------------------------------- | ----------------------------------------- | --------------------------- |
+| A page, its layout or its words        | `frontend/`                               | None                        |
+| A filter choice, preset, limit or name | `shared/app-contract.json`                | None                        |
+| A new filter of a known kind           | The same file, plus the API               | None                        |
+| A new kind of filter                   | The same file, plus the API               | Android and iPhone draw it  |
+| How statistics or stages are counted   | `shared/parity-cases.json` (**to build**) | Android and iPhone          |
+| A color                                | `frontend/` tokens                        | Each phone app's theme file |
+| How Swipe works                        | The website's deck, Android and iPhone    | All three                   |
 
-- **`shared/app-contract.json`**: the filters (key, title, kind, choices,
-  limits), site and source names, salary presets, stage names and colors, with
-  a `version`. The API serves it at `GET /app-contract`, and the website
-  reads the same file. The kinds are pick many, pick one, on or off, salary,
-  and typed words.
+- **`shared/app-contract.json`**: the Jobs page's filters (query name, title,
+  kind, choices, limits), with site names and salary presets,
+  and a `version`. The kinds are `many`, `one`, `pay` and `typed`.
+  `options_from` names the API route that lists the choices. The API serves
+  the file at `GET /app-contract`, open to anyone, and the website reads the
+  same lists (`frontend/src/lib/contract-options.ts`). The phone apps still
+  type theirs by hand (**to build**: reading the route).
+- **After editing a file in `shared/`, run `node shared/sync.mjs`.** It writes
+  the copies each part ships, since the API and web images are built from
+  separate folders. Never edit a copy. CI's Frontend job runs it with
+  `--check` and fails when a copy differs.
 - **`shared/parity-cases.json`**: inputs and the expected answer for stage
   counts, pay and date wording, filter queries and saved filters.
 
@@ -68,7 +74,7 @@ every website change. It does steps 1 and 2 and reports on each app.
 1. Find the change in the table above and make it in that place.
 2. When the table names app work, do it in the same pull request, or open one
    for each app and link them.
-3. Keep the **App parity** check green (**to build**). It runs on every pull
-   request. It fails when the website, the API or an app's bundled copy differs
-   from `shared/`, and a change in `shared/` runs every app's own checks.
+3. Keep the App parity step green (CI's Frontend job, a required check). A
+   copy inside an app's folder changes with `shared/`, so that app's own
+   workflow runs too.
 4. A planned difference between apps goes in the first table, with its reason.

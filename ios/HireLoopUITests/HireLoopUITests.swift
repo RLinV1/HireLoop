@@ -177,13 +177,11 @@ final class HireLoopUITests: XCTestCase {
         signIn()
         XCTAssertEqual(topTitle(), "Backend Engineer")
         app.buttons["filters-chip"].tap()
+        // Location and Role come first, so Workplace can be below the sheet's fold.
         let remote = app.switches["filter:Remote"]
-        XCTAssertTrue(remote.waitForExistence(timeout: 10))
-        // A SwiftUI Toggle shows as a row with the switch inside; the row's own tap doesn't flip it.
-        let inner = remote.switches.firstMatch
-        if inner.exists { inner.tap() } else { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
-        if (remote.value as? String) != "1" { remote.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
-        XCTAssertEqual(remote.value as? String, "1", "Remote didn't switch on")
+        _ = app.switches["filter:California, US"].waitForExistence(timeout: 10)
+        for _ in 0..<4 where !(remote.exists && remote.isHittable) { app.swipeUp() }
+        switchOn(remote)
         app.buttons["filters-apply"].tap()
         XCTAssertTrue(app.buttons["filters-chip"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"), app.buttons["filters-chip"].label)
@@ -193,6 +191,47 @@ final class HireLoopUITests: XCTestCase {
         XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"))
         app.buttons["skip-button"].tap()
         XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
+    }
+
+    /// Flips a SwiftUI Toggle on: the row's own tap doesn't, so the switch inside or its right edge.
+    func switchOn(_ toggle: XCUIElement) {
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), toggle.debugDescription)
+        let inner = toggle.switches.firstMatch
+        if inner.exists { inner.tap() } else { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        if (toggle.value as? String) != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        XCTAssertEqual(toggle.value as? String, "1", "\(toggle.identifier) didn't switch on")
+    }
+
+    func testLocationFromTheServersListNarrowsTheDeck() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["filters-chip"].tap()
+        // The server's list, a state named with its country.
+        switchOn(app.switches["filter:California, US"])
+        app.buttons["filters-apply"].tap()
+        expectation(for: NSPredicate(format: "label == %@", "iOS Engineer"), evaluatedWith: app.staticTexts.matching(identifier: "card-title").firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("1"), app.buttons["filters-chip"].label)
+        app.buttons["skip-button"].tap()
+        XCTAssertTrue(app.buttons["check-again-button"].waitForExistence(timeout: 10))
+    }
+
+    func testFullTimeOffersTheYearlyPresetsOnly() throws {
+        signIn()
+        XCTAssertEqual(topTitle(), "Backend Engineer")
+        app.buttons["filters-chip"].tap()
+        // Every stand-in posting pays $120k to $150k a year, so $150k+ keeps them all.
+        let fullTime = app.switches["filter:Full-Time"]
+        for _ in 0..<4 where !fullTime.exists { app.swipeUp() }
+        switchOn(fullTime)
+        let top = app.switches["filter:$150k+/yr"]
+        for _ in 0..<4 where !top.exists { app.swipeUp() }
+        XCTAssertFalse(app.segmentedControls["pay-unit"].exists, "Full-Time is paid by the year only")
+        XCTAssertFalse(app.switches["filter:$25+/hr"].exists)
+        switchOn(top)
+        app.buttons["filters-apply"].tap()
+        XCTAssertTrue(app.buttons["filters-chip"].label.contains("2"), app.buttons["filters-chip"].label)
+        XCTAssertEqual(topTitle(), "Backend Engineer")
     }
 
     func testStatisticsTab() throws {

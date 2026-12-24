@@ -16,7 +16,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.web.sugar.Web.onWebView
 import androidx.test.espresso.web.webdriver.DriverAtoms.clearElement
@@ -89,7 +88,7 @@ class WebTabTest {
         while (System.currentTimeMillis() < until) {
             // The view's own failure screen (AddressForm) means the page never opened.
             if (compose.exists(hasText("Try again")) || compose.exists(hasText("Open") and hasClickAction())) {
-                throw AssertionError("The HireLoop tab showed its address form instead of the website: ${tabText()}")
+                throw AssertionError("The website tab showed its address form instead of the website: ${tabText()}")
             }
             val url = currentUrl(scenario)
             if (url != null && condition(url)) return
@@ -102,8 +101,8 @@ class WebTabTest {
     fun opensTheWebsiteAndSignsInThere() {
         E2e.launch().use { scenario ->
             compose.signIn()
-            // The HireLoop tab is the first one, shown at sign-in; press it anyway.
-            compose.onNode(tab("HireLoop")).performClick()
+            // Documents is a tab of the website; Swipe is the one shown at sign-in.
+            compose.onNode(tab("Documents")).performClick()
             assertFalse(
                 "The tab asked for the website's address instead of guessing ${E2e.webUrl}",
                 compose.exists(hasText("Enter your HireLoop website's address to open it here.")),
@@ -125,7 +124,7 @@ class WebTabTest {
     fun aRotationKeepsTheSamePageAndView() {
         E2e.launch().use { scenario ->
             compose.signIn()
-            compose.onNode(tab("HireLoop")).performClick()
+            compose.onNode(tab("Documents")).performClick()
             waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
             val before = currentUrl(scenario)
             var activityBefore: MainActivity? = null
@@ -152,15 +151,15 @@ class WebTabTest {
     }
 
     @Test
-    fun backOnAnotherTabGoesToTheHireLoopTab() {
+    fun backOnAnotherTabGoesToTheSwipeTab() {
         E2e.launch().use { scenario ->
             compose.signIn()
-            compose.onNode(tab("Statistics")).performClick()
-            compose.waitFor("the Statistics tab") { compose.exists(hasText("Signed in as ${E2e.email}")) }
+            compose.onNode(tab("Auto Apply")).performClick()
+            compose.waitFor("the Auto Apply tab") { compose.exists(hasText("Statistics")) }
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            // Still in the app, on the HireLoop tab.
-            compose.waitFor("the HireLoop tab") { currentUrl(scenario) != null }
-            assertFalse(compose.exists(hasText("Signed in as ${E2e.email}")))
+            // Still in the app, on the Swipe tab, the main screen.
+            compose.waitFor("the Swipe tab") { !compose.exists(hasText("Statistics")) }
+            assertEquals(null, currentUrl(scenario))
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
         }
     }
@@ -169,7 +168,7 @@ class WebTabTest {
     fun signOutSignsTheWebsiteOutToo() {
         E2e.launch().use { scenario ->
             compose.signIn()
-            compose.onNode(tab("HireLoop")).performClick()
+            compose.onNode(tab("Documents")).performClick()
             waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
             onWebView()
                 .withElement(findElement(Locator.ID, "email")).perform(clearElement()).perform(webKeys(E2e.email))
@@ -177,13 +176,13 @@ class WebTabTest {
                 .withElement(findElement(Locator.CSS_SELECTOR, "form#sign-in button[type=submit]")).perform(webClick())
             waitForUrl(scenario, "the website past its sign-in page") { it.startsWith(E2e.webUrl) && "/login" !in it }
 
-            compose.onNode(tab("Statistics")).performClick()
-            compose.onNode(hasText("Sign out") and hasClickAction()).performScrollTo().performClick()
+            compose.onNode(tab("Profile")).performClick()
+            compose.onNode(hasText("Sign out") and hasClickAction()).performClick()
             compose.waitFor("the sign-in screen") { compose.exists(hasText("Sign in") and hasClickAction()) }
 
             // Signed in to the app again, the website asks for its own sign-in: nothing of the last session is left.
             compose.signIn()
-            compose.onNode(tab("HireLoop")).performClick()
+            compose.onNode(tab("Documents")).performClick()
             waitForUrl(scenario, "the website's sign-in page again") { it.startsWith(E2e.webUrl) && "/login" in it }
         }
     }
@@ -234,14 +233,14 @@ class WebTabTest {
         try {
             E2e.launch().use { scenario ->
                 compose.signIn()
-                compose.onNode(tab("Statistics")).performClick()
-                compose.waitFor("the Statistics tab") { compose.exists(hasText("Signed in as ${E2e.email}")) }
+                compose.onNode(tab("Auto Apply")).performClick()
+                compose.waitFor("the Auto Apply tab") { compose.exists(hasText("Statistics")) }
                 compose.waitForIdle()
                 val light = lightness(compose.onRoot().captureToImage())
-                assertTrue("The Statistics tab should be dark, but its lightness is $light", light < 0.3)
+                assertTrue("The Auto Apply tab should be dark, but its lightness is $light", light < 0.3)
 
                 // The website's System theme follows prefers-color-scheme, which the view takes from the app's theme.
-                compose.onNode(tab("HireLoop")).performClick()
+                compose.onNode(tab("Documents")).performClick()
                 waitForUrl(scenario, "the website") { it.startsWith(E2e.webUrl) }
                 assertEquals("true", script(scenario, "matchMedia('(prefers-color-scheme: dark)').matches"))
             }

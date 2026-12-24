@@ -105,10 +105,18 @@ when the screens change.
   one turned into the API's host with the website's port (`WebAddress.guess`).
 - **Date Posted and the Filters sheet are the Jobs page's**
   (`frontend/.../jobs/filter-query.ts`, `backend/app/routers/jobs.py`
-  `read_filters`, which `matches` reads too). Filters sends Workplace, Job
-  Type, Experience and Visa as `work_style`, `job_type`, `experience`,
-  `visa=sponsors`. Keep `DatePosted.swift` and `DeckFilters.swift` in step,
-  and the stand-in's filtering with them.
+  `read_filters`, which `matches` reads too), as the Android app's
+  `DeckFilters.kt`: Location (`location`), Role (`role`), Workplace, Job
+  Type, Experience, the Salary presets (`min_pay`, `pay_per`), Start Date
+  (`start_term`) and `visa=sponsors`. Location, Role and Start Date list
+  what `GET /jobs/locations` and `GET /jobs/facets` return
+  (`AppModel.loadFilterLists`, once per sign-in, when Filters opens), and
+  every code, slug and season must match the API's own pattern and cap
+  (60, 60, 12) before it is saved or sent (`DeckFilters.isPlace`, `isRole`,
+  `isSeason`). Salary offers only the units the picked job types are paid
+  in, and a job type change drops a pay that no longer fits
+  (`withJobTypes`). Keep `DatePosted.swift` and `DeckFilters.swift` in
+  step, and the stand-in's filtering with them.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
   and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
   that follows the phone's appearance. Draw cards and panels with
