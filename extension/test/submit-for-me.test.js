@@ -216,3 +216,18 @@ test("a pressed Submit the page never confirms shows Needs you, here and on the 
   await v.q.filled(other, { total: 9, needs: 0, questions: 0, submit: false }, 0, page);
   assert.equal(await v.q.stuck(other), null);
 });
+
+test("a pressed form that comes back on a new page shows Needs you, and is never pressed again", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  assert.equal(await w.q.filled(tab, counts, 0, page), "ready");
+  assert.equal(w.presses.length, 1);
+  // The form's page loaded again and was filled again.
+  assert.equal(await w.q.filled(tab, counts, 0, page), "needs_you");
+  assert.equal(w.presses.length, 1);
+  assert.deepEqual(w.calls.filter((c) => c.method === "PUT").map((c) => c.body.state), ["ready", "needs_you"]);
+});
+

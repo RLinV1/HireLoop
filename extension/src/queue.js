@@ -464,6 +464,18 @@
           if (entry.state !== "filling") return entry.state;
           state = "needs_you";
         }
+        // A Submit pressed for the applicant whose page then shows its form
+        // again (a full-page submit that came back with an error): theirs now.
+        if (entry.pressed && entry.state === "ready" && counts && counts.total > 0) {
+          all[tabId] = { ...entry, frames, pressed: "returned" };
+          await saveTabs(all);
+          const back = await deps.applicantId()
+            .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state: "needs_you" } }))
+            .then(() => true, () => false);
+          await setState(tabId, "needs_you", back);
+          deps.badge(tabId, "!", "HireLoop pressed Submit, but the form came back. Check it and submit it yourself.");
+          return "needs_you";
+        }
         const ticked = combine(Object.values(frames)).ticked;
         const fresh = ticked.filter((t) => !(entry.ticked || []).includes(t));
         if (state === entry.state && entry.synced && !fresh.length) return state;

@@ -288,7 +288,8 @@ Next** gets that resume, for its file and its AI answers:
   Submit for you (badge `↑`) when the tab's one form has exactly one final
   Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
   further steps (Workday's are left to you). If the page doesn't say the
-  application went in within 20 seconds, the tab shows Needs you. A page where nothing was filled, where only its
+  application went in within 20 seconds, or the form comes back, the tab
+  shows Needs you, and it is never pressed a second time. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
