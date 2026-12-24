@@ -17,3 +17,7 @@ Nothing builds here (Google's Maven and Maven Central are blocked); the core tes
 ## Open
 
 - The stack the emulator tests start runs `main`'s API, so until the Auto Apply settings change is merged the Auto Apply tab shows that it can't read the settings there.
+
+## Hardening (Dec 24)
+
+- The Auto Apply tab on a server without the settings route (404 "Not Found" or 405) now says the server needs updating, in place of "Not found.". `olderServer` in core tells a missing route from a real 404, with a core test.

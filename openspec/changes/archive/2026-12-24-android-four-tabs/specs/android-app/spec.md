@@ -18,6 +18,11 @@ The Auto Apply tab SHALL show Submit for me and Tick terms boxes as the server k
 - **WHEN** the applicant turns off Submit for me on the Auto Apply tab
 - **THEN** the server keeps it off, and Tick terms boxes and the website's Swipe choice stay as they were
 
+#### Scenario: A server older than the settings
+
+- **WHEN** the signed-in server has no Auto Apply settings to read
+- **THEN** the tab says the server needs updating to change them, and the statistics still show
+
 ### Requirement: Turning the phone and Back keep the user in place on the four tabs
 
 Turning the phone SHALL keep a website tab's page as it was, without reloading it. Back on any tab but Swipe SHALL go to Swipe instead of closing the app, once a website tab has no page to go back to.

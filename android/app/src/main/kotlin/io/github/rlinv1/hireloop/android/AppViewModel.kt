@@ -21,6 +21,7 @@ import io.github.rlinv1.hireloop.core.SwipeDeck
 import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.deckSource
+import io.github.rlinv1.hireloop.core.olderServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,12 @@ data class FilterOptions(
 )
 
 data class StatsState(val loading: Boolean = false, val stats: Stats? = null, val error: String? = null)
+
+/** What the Auto Apply tab says when a read or save fails: an older server has no settings to read. */
+internal fun autoApplyError(e: IOException, fallback: String): String =
+    if (e.olderServer) OLD_SERVER else e.message ?: fallback
+
+internal const val OLD_SERVER = "Your HireLoop server doesn't have these settings yet. Update it to change them here."
 
 /** Auto Apply's settings as the server keeps them; null until read. A save in flight shows as [saving]. */
 data class AutoApplyState(
@@ -329,7 +336,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val read = client.autoApplySettings(account.id)
                 _autoApply.update { if (it.saving) it else AutoApplyState(settings = read) }
             } catch (e: IOException) {
-                _autoApply.update { it.copy(error = e.message ?: "Couldn't load your Auto Apply settings.") }
+                _autoApply.update { it.copy(error = autoApplyError(e, "Couldn't load your Auto Apply settings.")) }
             }
         }
     }
@@ -350,7 +357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val saved = client.saveAutoApplySettings(account.id, change(current))
                 _autoApply.value = AutoApplyState(settings = saved)
             } catch (e: IOException) {
-                _autoApply.value = AutoApplyState(settings = shown, error = e.message ?: "Couldn't save that.")
+                _autoApply.value = AutoApplyState(settings = shown, error = autoApplyError(e, "Couldn't save that."))
             }
         }
     }

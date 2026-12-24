@@ -88,6 +88,16 @@ class HireLoopApiTest {
     }
 
     @Test
+    fun anOlderServerWithoutTheSettingsIsToldApart() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"detail":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"detail":"Applicant not found."}"""))
+        server.enqueue(MockResponse().setResponseCode(500).setBody("""{"detail":"boom"}"""))
+        val api = api(signedIn())
+        assertTrue(assertFailsWith<ApiException> { api.autoApplySettings(applicant) }.olderServer)
+        repeat(2) { assertTrue(!assertFailsWith<ApiException> { api.autoApplySettings(applicant) }.olderServer) }
+    }
+
+    @Test
     fun autoApplySettingsAreReadAndSavedWhole() = runTest {
         server.enqueue(json("""{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"""))
         server.enqueue(json("""{"submit_for_me":false,"tick_terms":true,"swipe_deck":false}"""))

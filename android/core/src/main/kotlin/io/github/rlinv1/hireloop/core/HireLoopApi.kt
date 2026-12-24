@@ -26,6 +26,13 @@ import java.util.concurrent.TimeUnit
 class ApiException(val status: Int, message: String) : IOException(message)
 
 /**
+ * True when the server has no such route: a HireLoop server older than the
+ * feature asked for. FastAPI answers a missing route with 404 "Not Found" (or
+ * 405 when only the method is missing); a 404 with its own words is a real answer.
+ */
+val IOException.olderServer: Boolean get() = this is ApiException && (status == 405 || (status == 404 && message == "Not Found"))
+
+/**
  * The server couldn't be reached at all (no network, wrong address, server
  * down, a timeout). The message is a sentence for the user; OkHttp's own
  * ("Failed to connect to /192.168.1.20:8000") is kept only as the cause.
