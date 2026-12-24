@@ -197,6 +197,8 @@ def http(monkeypatch):
     monkeypatch.setattr(route.postings, "listed", AsyncMock(return_value=JOB))
     monkeypatch.setattr(route.postings, "reachable", AsyncMock(return_value=JOB))
     monkeypatch.setattr(route, "schools_of", AsyncMock(return_value=["Stony Brook University"]))
+    monkeypatch.setattr(route, "people_at", AsyncMock(return_value=([], 0)))
+    monkeypatch.setattr(route, "summary", AsyncMock(return_value=(0, None)))
     app.dependency_overrides[get_session] = lambda: None
     try:
         with TestClient(app) as client:
@@ -209,7 +211,9 @@ def test_job_connections_signed_out_has_no_alumni(http):
     body = http.get(f"/jobs/{JOB.id}/connections").json()
     assert body["company"] == "Acme"
     assert body["schools"] == []
-    assert body["contacts"] == [{"role": "Recruiter", "name": "Jane Doe", "email": None}]
+    assert body["contacts"] == [
+        {"role": "Recruiter", "name": "Jane Doe", "email": None, "job_id": None, "job_title": None}
+    ]
     assert [s["kind"] for s in body["searches"]] == ["recruiter", "hiring_team", "peers", "company"]
     assert body["job_posting_id"] == str(JOB.id)
 

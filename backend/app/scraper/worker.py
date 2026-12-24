@@ -37,7 +37,6 @@ from app.schemas.jobs import JobListing
 from app.scraper.closures import (
     bulk_update_sources,
     detect_and_close,
-    touch_unchanged_sources,
 )
 from app.scraper.descriptions import (
     _experience_level,
@@ -359,7 +358,7 @@ async def _reader(
         # Compute fingerprint for hot boards (D1).
         has_kept = bool(jobs)
         if has_kept or schedule.has_kept:
-            fp = compute_fingerprint(job.external_id for job in jobs)
+            fp = compute_fingerprint(f"{job.external_id}\n{job.apply_url}" for job in jobs)
         else:
             fp = None
 
@@ -393,7 +392,7 @@ async def _reader(
             schedule=schedule,
             status="done",
             listings=[] if unchanged else listings,
-            all_postings=[] if unchanged else all_postings,
+            all_postings=all_postings,
             inline_urls=[] if unchanged else inline_urls,
             boards_s=boards_s,
             fingerprint=fp,
@@ -459,24 +458,17 @@ async def _write_batch(
                     role_resolver=role_resolver,
                 )
 
-        # 2. update_sources for changed boards only (D2), one INSERT for all.
+        # 2. update_sources for every board read, unchanged ones too, one INSERT.
         source_boards = [
             (
                 r.schedule.id,
                 r.all_postings,
                 {url: providers.PAGE_VERSION for url in r.inline_urls},
             )
-            for r in changed
-            if r.all_postings
+            for r in batch
+            if r.status == "done" and r.all_postings
         ]
         await bulk_update_sources(conn, source_boards)
-
-        # 2b. Touch last_seen_at for unchanged boards.
-        unchanged = [r for r in batch if r.status == "done" and r.unchanged]
-        if unchanged:
-            await touch_unchanged_sources(
-                conn, [r.schedule.id for r in unchanged]
-            )
 
         # 3. Bulk schedule updates.
         done_ids: list = []

@@ -28,7 +28,7 @@ import {
   loadJobView,
   type KnownApplication,
 } from "../../jobs/[jobId]/job-view";
-import { getConnections } from "../../jobs/[jobId]/company-tab";
+import { getCompany, getConnections } from "../../jobs/[jobId]/company-tab";
 import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
 import { getEmailsOnce, getNow, getTracker } from "../data";
@@ -147,21 +147,22 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
     if (!row) return null;
     return {
       // A stage after applied (KAN-413) is applied to the job page's
-      // buttons; saved and in progress are not, so the page offers no
-      // connections for them.
+      // buttons; saved and in progress are not.
       stage: hasApplied(row.storedStage) ? "applied" : row.storedStage,
       appliedAt: row.appliedOn,
     };
   });
-  const [{ applications, error }, view, { emails }, answers, connections] = await Promise.all([
-    tracker,
-    // About the Role alone on its tab, so no Key Requirements read.
-    loadJobView(jobId, { descriptionOnly: true, application: known }),
-    // No emails are read while the Inbox is archived (KAN-428).
-    INBOX_LIVE ? getEmailsOnce() : { emails: null },
-    getSentAnswers(jobId),
-    known.then((row) => (row?.stage === "applied" ? getConnections(jobId) : null)),
-  ]);
+  const [{ applications, error }, view, { emails }, answers, connections, company] =
+    await Promise.all([
+      tracker,
+      // About the Role alone on its tab, so no Key Requirements read.
+      loadJobView(jobId, { descriptionOnly: true, application: known }),
+      // No emails are read while the Inbox is archived (KAN-428).
+      INBOX_LIVE ? getEmailsOnce() : { emails: null },
+      getSentAnswers(jobId),
+      getConnections(jobId),
+      getCompany(jobId),
+    ]);
   const { job } = view;
 
   if (applications == null) {
@@ -217,6 +218,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
               job={job}
               actions={actionable ? <JobCardActions view={view} job={job} /> : undefined}
               match={view.match}
+              companyKey={company?.key}
             />
           }
         />

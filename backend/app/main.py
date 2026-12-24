@@ -36,6 +36,7 @@ from app.routers.avatars import router as avatar_router
 from app.routers.bank import router as bank_router
 from app.routers.built_resumes import router as built_resumes_router
 from app.routers.claude_requests import router as claude_requests_router
+from app.routers.companies import router as companies_router
 from app.routers.company_jobs import router as company_jobs_router
 from app.routers.company_logos import router as company_logos_router
 from app.routers.connections import router as connections_router
@@ -52,6 +53,7 @@ from app.routers.gmail import router as gmail_router
 from app.routers.intake import router as intake_router
 from app.routers.job_system_requests import router as job_system_requests_router
 from app.routers.jobs import router as jobs_router
+from app.routers.linkedin_connections import router as linkedin_connections_router
 from app.routers.notifications import router as notifications_router
 from app.routers.pasted_answers import router as pasted_answers_router
 from app.routers.preferences import router as preferences_router
@@ -137,6 +139,7 @@ async def extension_version(request: Request, call_next):
 
 app.include_router(auth_router)
 app.include_router(jobs_router)
+app.include_router(companies_router)
 app.include_router(company_logos_router)
 app.include_router(applications_router)
 app.include_router(auto_apply_router)
@@ -183,6 +186,7 @@ app.include_router(apply_reports_router)
 app.include_router(education_router)
 app.include_router(connections_router)
 app.include_router(auto_apply_settings_router)
+app.include_router(linkedin_connections_router)
 # The connector's MCP server and its OAuth endpoints (app/connector/server.py).
 app.router.routes.extend(CONNECTOR_ROUTES)
 

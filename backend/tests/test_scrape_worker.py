@@ -3,6 +3,7 @@
 board: the provider read is replaced."""
 
 import asyncio
+import dataclasses
 import datetime
 import time
 from types import SimpleNamespace
@@ -149,7 +150,6 @@ def test_a_board_read_goes_through_read_board_and_the_shortlist(monkeypatch):
 def test_a_board_read_keeps_only_the_last_two_weeks(monkeypatch):
     # The list's own date decides; a posting it gives no date is kept, and
     # the Jobs page dates it by its first import.
-    import dataclasses
 
     from workit_scraper.board_read import BoardRead, ReadStatus
     from workit_scraper.providers import Board
@@ -907,6 +907,157 @@ async def test_logos_off_reads_no_logo_page(database, boards_csv, monkeypatch):
 
     summary = await worker.run_cycle(get_engine())
     assert summary["boards_ok"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Closing over real cycles
+# ---------------------------------------------------------------------------
+
+
+def _listed(*kept, unkept=()):
+    return kept, unkept
+
+
+_BOTH = _listed(1, 2)
+_ONE = _listed(1)
+_NEW_LINK = (2, 9)
+
+
+def _kept_job(number):
+    if isinstance(number, int):
+        return _job("Software Engineering Intern", number)
+    number, link = number
+    moved = _job("Software Engineering Intern", link)
+    return dataclasses.replace(moved, external_id=str(number))
+
+
+@pytest.mark.parametrize(
+    ("acme", "beta", "still_open"),
+    [
+        ([_BOTH, _ONE, _ONE], None, {1}),
+        ([_BOTH, _ONE, _ONE, _ONE, _ONE], None, {1}),
+        ([_BOTH, _ONE, "failed", _ONE], None, {1}),
+        ([_ONE, _listed(), _listed()], None, set()),
+        ([_BOTH] * 5, None, {1, 2}),
+        ([_BOTH, "failed", _BOTH, _BOTH], None, {1, 2}),
+        ([_BOTH, "missing", _BOTH, _BOTH], None, {1, 2}),
+        ([_BOTH, _ONE, _BOTH, _BOTH, _BOTH], None, {1, 2}),
+        ([_BOTH, _ONE, _ONE, _BOTH, _BOTH], None, {1, 2}),
+        ([_BOTH, _listed(1, unkept=(2,)), _ONE, _ONE], None, {1}),
+        (
+            [_BOTH, _listed(1, unkept=(2,)), _listed(1, 3), _listed(1, 3, unkept=(2,)),
+             _listed(1, 3, unkept=(2,))],
+            None,
+            {1, 2, 3},
+        ),
+        ([_BOTH, _ONE, _ONE], ["failed", "failed", _listed(2)], {1, 2}),
+        (
+            [_BOTH, _ONE, _ONE, _ONE, _ONE],
+            ["failed", "failed", _listed(2), "missing", "missing"],
+            {1},
+        ),
+        ([_BOTH, _listed(1, _NEW_LINK), _listed(1, _NEW_LINK), _listed(1, _NEW_LINK)], None, {1, 9}),
+    ],
+    ids=[
+        "gone",
+        "gone-stays-closed",
+        "gone-over-a-failed-read",
+        "all-gone",
+        "present-unchanged",
+        "present-over-a-failed-read",
+        "missing-once-then-back",
+        "gone-then-back",
+        "closed-then-back",
+        "not-kept-posting-removed",
+        "missed-by-one-changed-read-then-back",
+        "moved-to-a-board-read-once",
+        "moved-to-a-board-that-then-goes",
+        "new-link-under-the-same-id",
+    ],
+)
+async def test_real_cycles_close_only_what_left_the_board(
+    database, boards_csv, monkeypatch, acme, beta, still_open
+):
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
+        pass
+
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    monkeypatch.setenv("COMPANY_LOGOS", "0")
+    left = {"acme": list(acme)}
+    if beta:
+        left["beta"] = list(beta)
+        with boards_csv.open("a", encoding="utf-8") as boards:
+            boards.write("greenhouse,beta,Beta\n")
+
+    def read(board, robots=None):
+        step = left[board.token].pop(0)
+        if step == "failed":
+            return BoardRead(ReadStatus.FAILED, reason="403"), [], 0.1
+        if step == "missing":
+            return BoardRead(ReadStatus.MISSING), [], 0.1
+        kept, unkept = step
+        jobs = [_kept_job(number) for number in kept]
+        others = [_job("Senior Account Executive", number) for number in unkept]
+        return BoardRead(ReadStatus.OK, jobs=jobs + others), jobs, 0.1
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    for _ in acme:
+        await worker.run_cycle(get_engine(), full=True)
+
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(
+            text("SELECT apply_url FROM job_postings WHERE status = 'published'")
+        )
+        open_now = {int(row.apply_url.rsplit("/", 1)[1]) for row in rows}
+    assert not any(left.values())
+    assert open_now == still_open
+
+
+async def _read_once(monkeypatch, fingerprinted, moved=""):
+    import asyncio
+    from types import SimpleNamespace
+
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    jobs = [_job("Software Engineering Intern", 1), _job("Senior Account Executive", 2)]
+    jobs = [dataclasses.replace(job, apply_url=job.apply_url + moved) for job in jobs]
+
+    def read(board, robots=None):
+        return BoardRead(ReadStatus.OK, jobs=jobs), jobs[:1], 0.1
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    schedule = SimpleNamespace(
+        ats="ashby", token="acme", company="Acme", has_kept=True,
+        fingerprint=fingerprinted, logo_read_at="read", logo_url=None, website=None,
+    )
+    queue, results = asyncio.Queue(), asyncio.Queue()
+    for item in (schedule, None):
+        queue.put_nowait(item)
+    await worker._reader(queue, results, None, {"boards_deferred": 0}, {})
+    return results.get_nowait(), jobs
+
+
+async def test_an_unchanged_read_carries_the_board_list_and_nothing_to_import(monkeypatch):
+    first, _ = await _read_once(monkeypatch, None)
+    result, jobs = await _read_once(monkeypatch, first.fingerprint)
+
+    assert result.unchanged
+    assert [url for url, _ in result.all_postings] == [job.apply_url for job in jobs]
+    assert result.listings == [] and result.inline_urls == []
+
+
+async def test_a_new_link_under_the_same_id_reads_as_changed(monkeypatch):
+    first, _ = await _read_once(monkeypatch, None)
+    result, _ = await _read_once(monkeypatch, first.fingerprint, moved="-moved")
+
+    assert not result.unchanged
 
 
 def _workday_queue(*tokens):

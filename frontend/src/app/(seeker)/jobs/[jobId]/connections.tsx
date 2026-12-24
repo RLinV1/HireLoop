@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { GrowTextarea } from "@/components/grow-textarea";
 import { ExternalLinkIcon, LinkedInIcon, MailIcon, UserIcon } from "@/components/icons";
+import IntentLink from "@/components/intent-link";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { draftConnectionNote, searchConnectionPeople } from "@/lib/connection-actions";
@@ -13,13 +14,17 @@ import {
   searchHref,
   sourceHref,
   type ConnectionKind,
+  hasConnections,
   type Connections,
+  type ConnectionsTarget,
   type FoundPerson,
 } from "@/lib/connections";
 
+import { PeopleYouKnow } from "./people-you-know";
+
 /**
- * Possible Connections (docs/connections.md), shown once the user has applied:
- * on the job's Company tab and on the application's own page. It lists the
+ * Possible Connections (docs/connections.md), on the job's page, the
+ * application's own page and the company's page. It lists the
  * people the posting names, then people searches (recruiters, the hiring
  * team, people in this role, alumni of the user's schools) that open in the
  * user's own browser. HireLoop builds each search's address and never reads
@@ -27,20 +32,20 @@ import {
  * they copy it and send it themselves.
  */
 export function ConnectionsSection({
-  jobId,
+  target: about,
   connections,
   canDraft,
   heading = "h3",
   className = "mt-8",
 }: {
-  jobId: string;
+  target: ConnectionsTarget;
   connections: Connections | null;
   heading?: "h2" | "h3";
   className?: string;
   /** A signed-in seeker: only they have an experience bank to write from. */
   canDraft: boolean;
 }) {
-  if (!connections || (connections.contacts.length === 0 && connections.searches.length === 0)) {
+  if (!connections || !hasConnections(connections)) {
     return null;
   }
   return (
@@ -53,9 +58,26 @@ export function ConnectionsSection({
         </h3>
       )}
       <p className="text-body text-ink-meta mt-1">
-        People you could reach out to about this job. Searches open in your own browser; HireLoop
-        never messages anyone.
+        People you could reach out to about {"jobId" in about ? "this job" : "working here"}.
+        Searches open in your own browser; HireLoop never messages anyone.
       </p>
+      <PeopleYouKnow
+        company={connections.company}
+        people={connections.known}
+        total={connections.known_total}
+        heading={heading === "h2" ? "h3" : "h4"}
+      />
+      {connections.can_import && (
+        <p className="text-body mt-2">
+          <IntentLink
+            href="/settings/integrations"
+            className="text-brand hover:text-brand-hover underline underline-offset-2"
+          >
+            Import your LinkedIn connections
+          </IntentLink>{" "}
+          <span className="text-ink-meta">to see who you know here.</span>
+        </p>
+      )}
       {connections.contacts.length > 0 && (
         <ul className="mt-3 flex flex-col gap-3" aria-label="Named in the posting">
           {connections.contacts.map((contact) => {
@@ -75,10 +97,22 @@ export function ConnectionsSection({
                       {contact.email}
                     </a>
                   )}
-                  <span className="text-ink-meta">· Named in the posting</span>
+                  {contact.job_id && contact.job_title ? (
+                    <span className="text-ink-meta">
+                      · Named in{" "}
+                      <IntentLink
+                        href={`/jobs/${encodeURIComponent(contact.job_id)}`}
+                        className="text-brand hover:text-brand-hover underline underline-offset-2"
+                      >
+                        {contact.job_title}
+                      </IntentLink>
+                    </span>
+                  ) : (
+                    <span className="text-ink-meta">· Named in the posting</span>
+                  )}
                 </div>
                 {canDraft && (
-                  <NoteDraft jobId={jobId} kind="recruiter" name={contact.name} school={null} />
+                  <NoteDraft target={about} kind="recruiter" name={contact.name} school={null} />
                 )}
               </li>
             );
@@ -106,21 +140,21 @@ export function ConnectionsSection({
                 </a>
                 <p className="text-ink-meta">{link.why}</p>
                 {canDraft && link.kind !== "company" && (
-                  <NoteDraft jobId={jobId} kind={target.kind} name={null} school={target.school} />
+                  <NoteDraft target={about} kind={target.kind} name={null} school={target.school} />
                 )}
               </li>
             );
           })}
         </ul>
       )}
-      {canDraft && connections.web_search && <WebSearch jobId={jobId} />}
+      {canDraft && connections.web_search && <WebSearch target={about} />}
     </section>
   );
 }
 
 /** Search the Web for People, then the people found with their sources.
  *  Only when a live web search model is set; nothing is stored. */
-function WebSearch({ jobId }: { jobId: string }) {
+function WebSearch({ target }: { target: ConnectionsTarget }) {
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<FoundPerson[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +162,7 @@ function WebSearch({ jobId }: { jobId: string }) {
   async function search() {
     setBusy(true);
     setError(null);
-    const result = await searchConnectionPeople(jobId);
+    const result = await searchConnectionPeople(target);
     setBusy(false);
     if (result.error != null) return setError(result.error);
     setPeople(result.people);
@@ -181,7 +215,7 @@ function WebSearch({ jobId }: { jobId: string }) {
                 </a>
               </div>
               {person.why && <p className="text-ink-meta">{person.why}</p>}
-              <NoteDraft jobId={jobId} kind={person.kind} name={person.name} school={null} />
+              <NoteDraft target={target} kind={person.kind} name={person.name} school={null} />
             </li>
           );
         })}
@@ -192,12 +226,12 @@ function WebSearch({ jobId }: { jobId: string }) {
 
 /** Draft a Note, then the note to edit and copy. Nothing is sent. */
 function NoteDraft({
-  jobId,
+  target,
   kind,
   name,
   school,
 }: {
-  jobId: string;
+  target: ConnectionsTarget;
   kind: ConnectionKind;
   name: string | null;
   school: string | null;
@@ -210,7 +244,7 @@ function NoteDraft({
   async function draft() {
     setBusy(true);
     setError(null);
-    const result = await draftConnectionNote({ kind, jobId, name, school });
+    const result = await draftConnectionNote({ kind, target, name, school });
     setBusy(false);
     if (result.error != null) return setError(result.error);
     setNote(result.note);
