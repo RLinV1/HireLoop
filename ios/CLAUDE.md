@@ -1,9 +1,11 @@
 # ios/
 
-The iOS app (SwiftUI, iOS 17+), the Android app's twin: its HireLoop tab
-shows the whole website in an in-app view; its own screens swipe on matches
-(right: queue for auto apply; left: skip) and show statistics on the
-applications. It never fills or submits an application. Its own code talks to
+The iOS app (SwiftUI, iOS 17+), the Android app's twin. Four tabs: Swipe,
+the main screen (right: queue for auto apply; left: skip), Auto Apply (the
+Submit for me and Tick terms boxes settings, and the statistics), Documents
+and Profile (the website's own pages in an in-app view each, with Sign out
+over Profile). Keep the four as they are on Android, and simple. It never
+fills or submits an application itself; the extension does. Its own code talks to
 one host, the HireLoop API its user typed; the in-app view shows one site, the
 HireLoop website. How to use it: `README.md`.
 
@@ -144,7 +146,7 @@ when the screens change.
 
 - No App Store listing, no signing; CI builds are unsigned.
 - An SVG logo isn't drawn (ImageIO reads bitmaps); the letter shows.
-- The HireLoop tab can't sign in with Google (Google refuses web views).
+- The website tabs can't sign in with Google (Google refuses web views).
 - The UI tests run against a stand-in, not the real stack; the core's API
   contract is only checked against the stand-in and the Android app's
   emulator tests.

@@ -35,19 +35,27 @@ struct MainTabs: View {
     let account: Account
 
     var body: some View {
+        // Swipe is the main screen (Raymond, 2026-12-23); the bottom tabs are how the user moves
+        // between views. The same four as on Android.
         TabView(selection: $model.tab) {
-            WebTab(model: model)
-                .tabItem { Label("HireLoop", systemImage: "house") }
-                .tag(Tab.web)
             SwipeView(model: model)
                 .tabItem { Label("Swipe", systemImage: "rectangle.stack") }
                 .tag(Tab.swipe)
-            StatsView(model: model, account: account)
-                .tabItem { Label("Statistics", systemImage: "chart.bar") }
-                .tag(Tab.stats)
+            AutoApplyView(model: model)
+                .tabItem { Label("Auto Apply", systemImage: "bolt") }
+                .tag(Tab.autoApply)
+            WebTab(model: model, holder: model.documents)
+                .tabItem { Label("Documents", systemImage: "doc.text") }
+                .tag(Tab.documents)
+            ProfileView(model: model, account: account)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle") }
+                .tag(Tab.profile)
         }
         .onChange(of: model.tab) { _, tab in
-            if tab == .stats { model.refreshStats() }
+            if tab == .autoApply {
+                model.refreshStats()
+                model.refreshAutoApply()
+            }
         }
         .sheet(item: $model.savedFile) { file in
             ShareSheet(items: [file.url])

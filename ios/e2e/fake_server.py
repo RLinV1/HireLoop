@@ -71,6 +71,8 @@ def job(n: int, title: str, company: str, days_ago: float, match: int, work_styl
 def reset() -> None:
     """Fresh data. Call with LOCK held."""
     STATE.clear()
+    # Settings > Auto Apply, as backend/app/schemas/auto_apply_settings.py defaults it.
+    STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False}
     STATE["jobs"] = [
         {**job(1, "Backend Engineer", "Northwind", 1, 92), "company_domain": "northwind.example"},
         {**job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"), "company_domain": "contoso.example",
@@ -200,7 +202,7 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(204)
             if method == "GET" and url.path == "/__state":
                 apps = {k: v["stage"] for k, v in STATE["applications"].items()}
-                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"]), "logos": STATE["logos"]})
+                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"]), "logos": STATE["logos"], "auto_apply": STATE["auto_apply"]})
             if method == "GET" and len(parts) == 2 and parts[0] == "company-logos":
                 # Public, as the real route is (backend/app/routers/company_logos.py).
                 STATE["logos"].append({"domain": parts[1], "auth": self.headers.get("Authorization") or ""})
@@ -241,6 +243,15 @@ class Api(BaseHTTPRequestHandler):
             rest = parts[2:]
             apps = STATE["applications"]
             jobs = {j["id"]: j for j in STATE["jobs"]}
+            if method == "GET" and rest == ["auto-apply", "settings"]:
+                return self.reply(200, STATE["auto_apply"])
+            if method == "PUT" and rest == ["auto-apply", "settings"]:
+                b = self.body()
+                keys = {"submit_for_me", "tick_terms", "swipe_deck"}
+                if set(b) - keys or not all(isinstance(b.get(k, True), bool) for k in keys):
+                    return self.reply(422, {"detail": "Invalid settings."})
+                STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, **b}
+                return self.reply(200, STATE["auto_apply"])
             if method == "GET" and rest == ["auto-apply", "matches"]:
                 within = query.get("posted_within", [None])[0]
                 size = int(query.get("size", ["20"])[0])
@@ -281,6 +292,9 @@ class Api(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         self.route("DELETE")
+
+    def do_PUT(self):
+        self.route("PUT")
 
 
 PAGE = """<!doctype html>
