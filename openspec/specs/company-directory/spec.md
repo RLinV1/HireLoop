@@ -50,3 +50,17 @@ Jobs page.
 #### Scenario: From a job page
 - **WHEN** a job's company has listed postings
 - **THEN** the company name on the job page links to its company page
+
+### Requirement: Company cards fit a phone
+The Companies page SHALL keep every card inside the page's margins at phone width and shorten a name too long to fit.
+
+#### Scenario: A long company name on a phone
+- **WHEN** a company's name is wider than a phone's screen
+- **THEN** the name is cut short and every card ends at the page's right margin
+
+### Requirement: A company's job filters sit in a row
+A company's page SHALL lay its job filters side by side, wrapping onto another line only when the page is too narrow for them.
+
+#### Scenario: Filters on a desktop
+- **WHEN** a person opens a company's page on a desktop
+- **THEN** Location, Role, Workplace and Job Type are on one line
