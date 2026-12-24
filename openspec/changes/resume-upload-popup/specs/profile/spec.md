@@ -7,7 +7,7 @@ the popup SHALL close by itself when the reading ends or fails.
 
 #### Scenario: Uploading a resume
 - **WHEN** the user picks a resume file on Resumes, Experiences or a job's resume picker
-- **THEN** the popup shows, the menu can't be pressed, and Escape does not close it
+- **THEN** the popup shows, the menu can't be pressed, and Escape does not close it, though after 90 seconds the popup offers Hide This
 
 #### Scenario: The upload fails
 - **WHEN** the server refuses the file
