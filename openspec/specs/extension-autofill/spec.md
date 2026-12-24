@@ -1463,6 +1463,11 @@ With the applicant's Tick terms boxes setting on (the default), a fill SHALL tic
 - **WHEN** the applicant turned Tick terms boxes off
 - **THEN** no consent box is ticked
 
+#### Scenario: A job site's account form
+
+- **WHEN** the page holds a Create Account or Sign In form with a terms box
+- **THEN** no box on that page is ticked, since agreeing there opens an account
+
 ### Requirement: Submit for me presses a queued job's one final Submit
 
 With the applicant's Submit for me setting on (the default), Auto Apply SHALL press the Submit of a Ready queue tab once, only when the tab has one frame with a form holding exactly one visible final Submit and no bot check, password box or further steps, checked again just before the press. A press the page does not confirm within 20 seconds SHALL show Needs you.
