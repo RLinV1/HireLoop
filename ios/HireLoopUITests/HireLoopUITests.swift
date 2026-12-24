@@ -253,14 +253,19 @@ final class HireLoopUITests: XCTestCase {
         let inner = submit.switches.firstMatch
         if inner.exists { inner.tap() } else { submit.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         var saved: [String: Bool] = [:]
+        var state: [String: Any] = [:]
         for _ in 0..<40 {
-            saved = (try server("GET", "/__state")["auto_apply"] as? [String: Bool]) ?? [:]
+            state = try server("GET", "/__state")
+            saved = (state["auto_apply"] as? [String: Bool]) ?? [:]
             if saved["submit_for_me"] == false { break }
             Thread.sleep(forTimeInterval: 0.25)
         }
         XCTAssertEqual(saved["submit_for_me"], false, "Submit for me saved off")
         XCTAssertEqual(saved["tick_terms"], true, "Tick terms boxes kept")
         XCTAssertEqual(saved["swipe_deck"], false, "the website's Swipe choice kept")
+        XCTAssertEqual(state["auto_apply_saves"] as? Int, 1, "one tap, one save")
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: submit)
+        waitForExpectations(timeout: 5)
     }
 
     func testStatisticsTab() throws {

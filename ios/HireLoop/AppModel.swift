@@ -29,10 +29,12 @@ final class AppModel {
     private(set) var statsLoading = false
     private(set) var statsError: String?
 
-    /// The Auto Apply tab's two switches (the website's Settings > Auto Apply); nil until read.
-    private(set) var autoApply: AutoApplySettings?
-    private(set) var autoApplySaving = false
-    private(set) var autoApplyError: String?
+    /// The Auto Apply tab's two switches (the website's Settings > Auto Apply), as `AutoApplyPanel` keeps them.
+    private(set) var autoApplyState = AutoApplyState()
+    /// Nil until read.
+    var autoApply: AutoApplySettings? { autoApplyState.settings }
+    var autoApplySaving: Bool { autoApplyState.saving }
+    var autoApplyError: String? { autoApplyState.error }
 
     private(set) var deck: SwipeDeck?
     private(set) var deckState = DeckState()
@@ -65,9 +67,10 @@ final class AppModel {
     /// The Date Posted choice where the deck's source, off the main actor, reads it at each refill.
     @ObservationIgnored private let postedWithinBox = LockedBox<Int?>(nil)
     @ObservationIgnored private let filtersBox = LockedBox(DeckFilters())
-    /// Only the newest read of the statistics and of Auto Apply's switches is shown; sign-out drops the rest.
+    /// Only the newest read of the statistics is shown; sign-out drops the rest.
     @ObservationIgnored private let statsReads = Latest()
-    @ObservationIgnored private let autoApplyReads = Latest()
+    /// One save at a time; reads that overlapped a save, or that a newer read overtook, are dropped.
+    @ObservationIgnored private let autoApplyPanel = AutoApplyPanel()
 
     var savedAddress: String { settings.serverAddress ?? "" }
 
@@ -84,6 +87,7 @@ final class AppModel {
         webAddress = settings.webAddress
         postedWithin = DatePosted.valid(settings.postedWithin)
         filters = DeckFilters.decode(settings.deckFilters)
+        autoApplyPanel.onChange = { [weak self] state in self?.autoApplyState = state }
         for holder in websites {
             holder.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
         }
@@ -316,50 +320,21 @@ final class AppModel {
     }
 
     /// Reads Auto Apply's settings, as the Auto Apply tab opens.
-    static let olderServer = "Your HireLoop server doesn't have these settings yet. Update it to change them here."
-
     func refreshAutoApply() {
-        guard let client = api, case let .signedIn(account) = screen else { return }
-        let request = autoApplyReads.begin()
-        Task {
-            do {
-                let read = try await client.autoApplySettings(applicantId: account.id)
-                if autoApplyReads.isNewest(request) && !autoApplySaving {
-                    autoApply = read
-                    autoApplyError = nil
-                }
-            } catch {
-                guard autoApplyReads.isNewest(request) else { return }
-                autoApplyError = error.olderServer ? Self.olderServer : error.userMessage
-            }
-        }
+        guard let source = autoApplySource() else { return }
+        Task { await autoApplyPanel.refresh(source) }
     }
 
-    /// Saves one switch. The server takes the whole object, so this reads it
-    /// first: a change made on the website since the tab opened is kept. The
-    /// switch flips at once and goes back if the save fails.
+    /// Saves one switch (HireLoopCore/AutoApplyPanel.swift): it flips at once,
+    /// goes back if the save fails, and a tap while one is saving sends nothing.
     func setAutoApply(_ change: @escaping @Sendable (inout AutoApplySettings) -> Void) {
-        guard let client = api, case let .signedIn(account) = screen, let shown = autoApply else { return }
-        var flipped = shown
-        change(&flipped)
-        autoApply = flipped
-        autoApplySaving = true
-        autoApplyError = nil
-        // A read already in flight would show the switch from before this change.
-        autoApplyReads.reset()
-        Task {
-            defer { if api === client { autoApplySaving = false } }
-            do {
-                var current = try await client.autoApplySettings(applicantId: account.id)
-                change(&current)
-                let saved = try await client.saveAutoApplySettings(applicantId: account.id, current)
-                if api === client { autoApply = saved }
-            } catch {
-                guard api === client else { return }
-                autoApply = shown
-                autoApplyError = error.olderServer ? Self.olderServer : error.userMessage
-            }
-        }
+        guard !autoApplyPanel.state.saving, let source = autoApplySource() else { return }
+        Task { await autoApplyPanel.set(source, change) }
+    }
+
+    private func autoApplySource() -> APIAutoApplySource? {
+        guard let client = api, case let .signedIn(account) = screen else { return nil }
+        return APIAutoApplySource(api: client, applicantId: account.id)
     }
 
     func signOut() {
@@ -378,7 +353,7 @@ final class AppModel {
         clientStore?.retire()
         clientStore = nil
         statsReads.reset()
-        autoApplyReads.reset()
+        autoApplyPanel.clear()
         sessions.save(nil)
         websites.forEach { $0.reset() }
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
@@ -392,9 +367,6 @@ final class AppModel {
         stats = nil
         statsError = nil
         statsLoading = false
-        autoApply = nil
-        autoApplyError = nil
-        autoApplySaving = false
         savedFile = nil
         tab = .swipe
         screen = .signIn
