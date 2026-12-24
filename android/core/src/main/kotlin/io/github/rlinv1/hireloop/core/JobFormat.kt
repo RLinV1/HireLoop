@@ -33,7 +33,7 @@ object JobFormat {
      */
     fun site(card: JobCard, contract: AppContract = AppContract.BUNDLED): String? {
         if (!isWebAddress(card.applyUrl)) return null
-        fun name(value: String?) = value?.let { contract.label("job_site", it) ?: contract.label("job_source", it) }
+        fun name(value: String?) = value?.let { contract.label("job_site", it) }
         val site = name(card.site) ?: return null
         val source = if (card.source == null) "Company Job Board" else name(card.source)
         return if (source == null || source == site) site else "$source · $site"

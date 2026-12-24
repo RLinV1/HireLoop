@@ -359,9 +359,9 @@ Filling a tab yourself (**Fill**) never moves it to another page.
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
 extension doesn't add its own for a queue job). The tab closes by itself four
-seconds later, unless your server didn't record the submit, you went to another
-site in it, or it is the window's last tab. A queue tab is never set to
-In Progress, but its answers are saved as you type and at your own submit, as above, unless
+seconds later, and its window with it when it is the only tab there, unless
+your server didn't record the submit or you went to another site in it. A
+queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above, unless
 auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from

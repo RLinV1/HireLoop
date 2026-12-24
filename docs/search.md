@@ -171,6 +171,18 @@ which ignores weights.
   a title `ILIKE` fallback or another parser.
 - A title trigram index if the title-match cost grows with the feed.
 
+## Postings that don't say
+
+A filter lists only postings that state one of the picks. With **every option
+picked** it narrows nothing, so postings that don't state it are listed too
+(the user's call, 2026-12-24): more than half state no workplace, and picking
+On-Site, Hybrid and Remote used to hide them all. Workplace, Job Type,
+Experience Level and Job Site in `matching()` (`queries/jobs/filters.py`),
+Start Date in `every_season` (`search.py`), against the seasons on offer
+(when only one is, picking it stays strict).
+Visa and Auto Apply are one switch each, so they stay strict. The card says
+"Workplace not listed".
+
 ## Job Site
 
 A job's **site** is where its application link goes, worked out in SQL at query
@@ -191,9 +203,10 @@ alphabet (`min(ats)`), not the newest read.
 `GET /jobs` sends both; the frontend names them (`lib/job-source.ts`,
 "Simplify · Paylocity", or "Company Job Board · Greenhouse" with no source).
 
-- **`?job_site=`** (repeatable) carries two filters: Source (`boards`,
-  `simplify`, `jobright`) and Job Site (the hiring systems and `company`). Any
-  of within one, both together across the two. Unknown keys are 422.
+- **`?job_site=`** (repeatable) is the one Job Site filter: Simplify and
+  Jobright beside the hiring systems and `company`, any of the picks. The
+  separate Source filter went the day it came (the user's call, 2026-12-24).
+  `boards` still works in the address but is not offered. Unknown keys are 422.
 - **Settings > Job Preferences > Job Sources** stores what the user turned *off*
   (`applicant_preferences.hidden_job_sites`), so a new source is on for
   everybody. It holds sources only (the user's call, 2026-12-24): hiring

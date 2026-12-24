@@ -13,7 +13,7 @@ class DeckFiltersTest {
         assertEquals(
             listOf(
                 "Location", "Role", "Other Roles", "Job Type", "Workplace", "Experience Level",
-                "Source", "Job Site", "Salary", "Start Date", "Visa",
+                "Job Site", "Salary", "Start Date", "Visa",
             ),
             list.deckFilters.map { it.title },
         )
@@ -36,7 +36,7 @@ class DeckFiltersTest {
     }
 
     @Test
-    fun aPayRangeIsOneChoiceAndSourceAndJobSiteCountApart() {
+    fun aPayRangeIsOneChoice() {
         val filters = DeckFilters.decode("job_site=simplify&job_site=lever&min_pay=80000&max_pay=120000&pay_per=year", list)
         assertEquals(3, filters.count(list))
         assertEquals(Pay(80_000, "year", 120_000), filters.pay(salary))

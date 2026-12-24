@@ -42,7 +42,7 @@ connecting to a server.
 | How Swipe works                        | The website's deck, Android and iPhone    | All three                   |
 
 - **`shared/app-contract.json`**: the Jobs page's filters (query name, title,
-  kind, choices, limits), with site names, source names and salary presets,
+  kind, choices, limits), with site names and salary presets,
   and a `version`. The kinds are `many`, `one`, `pay` and `typed`.
   `options_from` names the API route that lists the choices. The API serves
   the file at `GET /app-contract`, open to anyone, and the website reads the

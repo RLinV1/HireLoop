@@ -3,7 +3,7 @@
 ## Changed
 
 - Android and iPhone draw their Filters, Date Posted chips and card names from `GET /app-contract`. A new choice on the website reaches both with no app change.
-- The deck gained Source, Job Site, Other Roles and a maximum pay.
+- The deck gained Job Site, Other Roles and a maximum pay.
 - `shared/parity-cases.json` is run by Android, iPhone and the website.
 
 ## Decisions
@@ -18,4 +18,5 @@
 
 ## Left
 
+- The phones leave out a fact a posting doesn't state. Since #314 the website's cards say "Workplace not listed" in grey.
 - `port-sync` has not run on a real website change yet.

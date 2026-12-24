@@ -20,7 +20,7 @@ options assume. A posting's top meets the minimum and its bottom the maximum,
 and only US dollars compare: 88% of stated pay is USD, and the rest can't be
 weighed against a dollar threshold without exchange rates. A job that states
 no pay, or no value for a filtered column, is left out by that filter, as one
-with no location is by ?location=.
+with no location is by ?location=, unless every option is picked (matching()).
 
 The Jobs page reaches back RECENT_DAYS (two weeks, Raymond 2026-12-15:
 "only the last 2 weeks jobs"): every query that lists, counts or scores
@@ -73,7 +73,13 @@ from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule
 from app.scraper.constants import RECENT_DAYS
-from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, SOURCE_KEYS
+from app.services.job_sites import (
+    FOLDED,
+    HOST_PATTERN,
+    HOST_SITE,
+    SITE_KEYS,
+    SOURCE_KEYS,
+)
 from app.services.location_resolver import Place
 from app.services.postings import LISTED, OPEN  # noqa: F401 (re-export)
 from app.services.role_resolver import title_pattern
@@ -115,12 +121,12 @@ SITE = func.coalesce(
 
 
 def on_sites(sites: Sequence[str]) -> ColumnElement[bool]:
-    both = []
+    picked = []
     if systems := [s for s in sites if s not in SOURCE_KEYS]:
-        both.append(SITE.in_([*systems, "jobright"] if "company" in systems else systems))
+        picked.append(SITE.in_([*systems, "jobright"] if "company" in systems else systems))
     if sources := [s for s in sites if s in SOURCE_KEYS]:
-        both.append(func.coalesce(Job_Post.source, "boards").in_(sources))
-    return and_(*both)
+        picked.append(func.coalesce(Job_Post.source, "boards").in_(sources))
+    return or_(*picked)
 
 
 def not_on(job_systems: Sequence[str]) -> ColumnElement[bool]:
@@ -393,14 +399,22 @@ def filter_levels(levels: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(wanted))
 
 
+EVERY_WORKPLACE = frozenset(dto.work_style)
+EVERY_LEVEL = frozenset({"new_grad", "experienced"})
+EVERY_JOB_TYPE = frozenset(dto.job_type)
+EVERY_SITE = frozenset(SITE_KEYS) - {"boards"}
+
+
 def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     '''
-    the WHERE clauses for these filters, beyond published and scraped
+    the WHERE clauses for these filters, beyond published and scraped. A
+    filter with every option picked narrows nothing, so a posting that
+    doesn't state it is kept too (the user's call, 2026-12-24)
     '''
     clauses: list[ColumnElement[bool]] = []
     if filters.places:
         clauses.append(offered_in(filters.places))
-    if filters.work_styles:
+    if filters.work_styles and not EVERY_WORKPLACE <= set(filters.work_styles):
         clauses.append(Job_Post.work_style.in_(filters.work_styles))
     # One Role filter, any of: a picked role's tag, or a custom role's words
     # in the title (2026-11-16). A custom role has no tag, since no job_roles
@@ -409,9 +423,9 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     either += [title_says([words]) for words in filters.custom_roles if words]
     if either:
         clauses.append(or_(*either))
-    if filters.levels:
+    if filters.levels and not EVERY_LEVEL <= set(filters.levels):
         clauses.append(Job_Post.experience_level.in_(filter_levels(filters.levels)))
-    if filters.job_types:
+    if filters.job_types and not EVERY_JOB_TYPE <= set(filters.job_types):
         clauses.append(job_type_matches(filters.job_types))
     if filters.posted_since is not None:
         # Dated as the window and the Date Posted counts date it (facets.py),
@@ -432,7 +446,8 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     if filters.companies is not None:
         clauses.append(Job_Post.company_name.in_(list(filters.companies)))
     if filters.sites:
-        clauses.append(on_sites(filters.sites))
+        if not EVERY_SITE <= set(filters.sites):
+            clauses.append(on_sites(filters.sites))
     elif filters.hidden_sites and filters.job_ids is None:
         clauses.append(not_(on_sites(filters.hidden_sites)))
     if filters.query_companies:

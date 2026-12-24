@@ -13,6 +13,7 @@ import {
 } from "@/components/shadcn/dialog";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { estimatedPercent } from "@/lib/estimated-percent";
 
 const SLOW_MS = 90_000;
 
@@ -23,10 +24,16 @@ export function ResumeUploadDialog({ name }: { name: string | null }) {
 function Reading({ name }: { name: string }) {
   const [slow, setSlow] = useState(false);
   const [open, setOpen] = useState(true);
+  const [percent, setPercent] = useState(0);
 
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW_MS);
-    return () => clearTimeout(timer);
+    const start = performance.now();
+    const ticker = setInterval(() => setPercent(estimatedPercent(performance.now() - start)), 300);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(ticker);
+    };
   }, []);
 
   return (
@@ -44,7 +51,15 @@ function Reading({ name }: { name: string }) {
             This can take up to a minute. Keep this page open.
           </DialogDescription>
         </DialogHeader>
-        <ProgressBar label="Reading your resume" />
+        <div className="flex items-center gap-3">
+          <ProgressBar label="Reading your resume" value={percent} />
+          <span
+            aria-hidden
+            className="text-label text-ink w-10 shrink-0 text-right font-medium tabular-nums"
+          >
+            {percent}%
+          </span>
+        </div>
         {slow && (
           <DialogFooter className="-mx-6 -mb-6">
             <p role="status" className="text-note text-ink-meta sm:mr-auto">

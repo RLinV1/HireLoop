@@ -10,7 +10,7 @@ public enum JobFormat {
     public static func site(_ card: JobCard, _ contract: AppContract = .bundled) -> String? {
         guard webURL(card.applyUrl) != nil else { return nil }
         func name(_ value: String?) -> String? {
-            value.flatMap { contract.label("job_site", $0) ?? contract.label("job_source", $0) }
+            value.flatMap { contract.label("job_site", $0) }
         }
         guard let site = name(card.site) else { return nil }
         let source = card.source == nil ? "Company Job Board" : name(card.source)

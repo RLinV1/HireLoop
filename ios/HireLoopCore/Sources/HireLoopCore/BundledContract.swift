@@ -112,15 +112,11 @@ let bundledContract = #"""
       ]
     },
     {
-      "id": "job_source",
+      "id": "job_site",
       "param": "job_site",
-      "title": "Source",
+      "title": "Job Site",
       "kind": "many",
       "options": [
-        {
-          "value": "boards",
-          "label": "Company Job Boards"
-        },
         {
           "value": "simplify",
           "label": "Simplify"
@@ -128,15 +124,7 @@ let bundledContract = #"""
         {
           "value": "jobright",
           "label": "Jobright"
-        }
-      ]
-    },
-    {
-      "id": "job_site",
-      "param": "job_site",
-      "title": "Job Site",
-      "kind": "many",
-      "options": [
+        },
         {
           "value": "ashby",
           "label": "Ashby"
