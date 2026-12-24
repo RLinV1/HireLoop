@@ -25,6 +25,14 @@ labelled as an autofill.
 
 ## ADDED Requirements
 
+### Requirement: A placeholder is not an answer
+The extension SHALL treat "Select", "Choose one", "Please choose" and the
+like shown by a list as no answer.
+
+#### Scenario: Placeholder wording
+- **WHEN** a required list shows "Select an option"
+- **THEN** it is filled, not counted as kept
+
 ### Requirement: A label that says (required) marks a field required
 The extension SHALL treat "(required)" in a field's or group's label as it
 treats a star.
@@ -35,10 +43,15 @@ treats a star.
 
 ### Requirement: A long question keeps its start
 When the text beside a field is long, the extension SHALL keep it from the
-last block holding a required mark, or with none from the last block holding
-a question mark, and drop the blocks above. A note saying what the star means
-is not a required mark. Text over 1500 characters keeps its first and last
-600.
+last block that has words and ends with a question mark or a required mark,
+or with none from the first block holding either, and drop the blocks above.
+A note saying what the star means is not a required mark. Text over 1500
+characters keeps its first and last 600.
+
+
+#### Scenario: A footnote under a question
+- **WHEN** a footnote starting "*" or help with its own "?" stands under a question ending "?*" or "?"
+- **THEN** the question is kept and no other answer is given to it
 
 #### Scenario: Help text under a question
 - **WHEN** a required question ending "?*" is followed by a help paragraph of 400 characters
@@ -64,9 +77,11 @@ it also names another person.
 ### Requirement: A job alert box is not part of the application
 The extension SHALL NOT fill or count a field of a small box that speaks of
 job alerts or of emailing jobs when the field's own label mentions alerts, or
-it is an optional box that is not a list. It SHALL keep them when the form
-holds a file, password, checkbox, long text, name or phone field, or the box
-holds a name or phone field. Text of lists and options does not count.
+it is an optional box, not a list, in a form with no Next, Continue or Apply
+button. It SHALL keep them when the form holds a file, password, checkbox,
+long text, name or phone field, or the box holds a name or phone field. Text
+of lists and options does not count.
+
 
 #### Scenario: SuccessFactors posting page
 - **WHEN** a posting page has a "Select how often (in days) to receive an alert" box beside "Email jobs to me"
@@ -101,10 +116,11 @@ relocation question is matched as before.
 ### Requirement: A school is picked only under its own name
 The extension SHALL search a school list by the name without a trailing
 "University" when the full name finds nothing. It SHALL pick only the saved
-name, or that name with system words (SUNY, State University of New York,
-"at"), the last two marked to check. It SHALL take the list's Other entry only
-after the list answers a search, and never when a listed name contains the
-saved one.
+name, that name with its initials in brackets, or with system words (SUNY,
+State University of New York, "at"), the last marked to check. It SHALL take
+the list's Other entry only after the list answers a search, and never when a
+listed name contains the saved one.
+
 
 #### Scenario: The list words it "SUNY Stony Brook"
 - **WHEN** the saved school is "Stony Brook University" and only a search for "Stony Brook" lists "SUNY Stony Brook"
@@ -137,10 +153,16 @@ other list keeps the full wait.
 
 ### Requirement: Another control's options are never picked
 The extension SHALL NOT pick an option that another control names as its own
-through aria-controls, aria-owns or aria-activedescendant. A list naming its
-own active option, and a field's own arrow button, do not count. While a
-field says its list is closed and another list control says open, the extension
-SHALL take no option it cannot tie to the field.
+(aria-controls, aria-owns, aria-activedescendant); a list's own active option
+and a field's own arrow do not count. It SHALL take no option it cannot tie
+to the field while a field says its list is closed and another shown list
+control says open, or after a list failed to open, or opened again, in the
+same fill.
+
+
+#### Scenario: A late list on controls that never say they are open
+- **WHEN** a list opens too late for its own question and the controls have no aria-expanded
+- **THEN** no other question takes it and those left are listed under Needs you
 
 #### Scenario: A list left open by the control before
 - **WHEN** a field's own list is empty and the only options shown belong to another control

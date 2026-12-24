@@ -76,8 +76,8 @@
       else blocks.push(t);
     });
     if (blocks.join(" ").length > 400) {
-      let from = blocks.findLastIndex(marked);
-      if (from < 0) from = blocks.findLastIndex((b) => b.includes("?"));
+      let from = blocks.findLastIndex(asks);
+      if (from < 0) from = blocks.findIndex((b) => marked(b) || b.includes("?"));
       if (from > 0) blocks.splice(0, from);
       while (from < 0 && blocks.length > 1 && blocks.join(" ").length > 400) blocks.shift();
     }
@@ -237,6 +237,10 @@
 
   const REQUIRED_MARK = /[*✱]|\(\s*required\s*\)/i;
   const STAR_NOTE = /(?:\bfields? (?:marked|with)\b|\brequired (?:fields? )?(?:are )?marked\b)[^.]*[*✱][^.]*|[*✱]\)?\s*(?:indicates|denotes|marks|=)[^.]*/gi;
+
+  function asks(s) {
+    return /[a-z].*(\?|[*✱]|\(\s*required\s*\))$/i.test(s.replace(STAR_NOTE, "").trim());
+  }
 
   function marked(s) {
     return REQUIRED_MARK.test(String(s || "").replace(STAR_NOTE, ""));
@@ -406,15 +410,14 @@
   }
 
   function comboFilled(el) {
-    if (el.value && el.value.trim()) return true;
+    if (el.value && el.value.trim() && !(words(el.value) && text.isPlaceholder(el.value))) return true;
     const boxes = [el.parentElement && el.parentElement.closest("[class*='control']"), el.closest("[class*='container']"), el.parentElement];
     const own = (box) => !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea")).some((c) => c !== el && visible(c));
     return boxes.some((box) => box && own(box) && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']"));
   }
 
   function listFilled(el) {
-    const shown = words(textOf(el));
-    return Boolean(shown) && !/^(select( one)?|choose|please select)$/.test(shown);
+    return !text.isPlaceholder(textOf(el));
   }
 
   function pressed(el) {
@@ -448,10 +451,14 @@
     return input.type === "tel" || /\b(name|phone)\b/.test(words(`${labelFor(input)} ${input.name} ${input.id} ${input.getAttribute("autocomplete") || ""}`));
   }
 
+  function advances(form) {
+    return Array.from(form.querySelectorAll("button, input[type=submit], input[type=button]")).some((b) => /\b(next|continue|apply)\b/i.test(b.value || b.textContent || ""));
+  }
+
   function jobAlert(el) {
     const own = labelFor(el);
-    if (!/\balerts?\b/i.test(own) && (el.tagName === "SELECT" || isRequired(el, own))) return false;
     const form = el.closest("form");
+    if (!/\balerts?\b/i.test(own) && (el.tagName === "SELECT" || isRequired(el, own) || (form && advances(form)))) return false;
     if (form && (form.querySelector(APPLICATION_CONTROLS) || Array.from(form.querySelectorAll("input:not([type=hidden])")).some(namesApplicant))) return false;
     for (let n = el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 5; n = n.parentElement, i++) {
       if (n.querySelector(APPLICATION_CONTROLS) || n.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]), select").length > 3) return false;

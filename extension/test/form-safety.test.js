@@ -8,7 +8,7 @@ const { JSDOM } = require("jsdom");
 const { scan } = require("../src/content/scan.js");
 const { match } = require("../src/content/matcher.js");
 const { fillAll } = require("../src/content/fill.js");
-const { closest } = require("../src/content/options.js");
+const { choose, closest } = require("../src/content/options.js");
 
 function page(body) {
   const dom = new JSDOM(`<body>${body}</body>`, { pretendToBeVisual: true });
@@ -189,3 +189,124 @@ test("every live page script closes WebSockets and reads with the same rule", ()
     assert.doesNotMatch(source, /function (readsOnly|isGraphqlRead)/, name);
   }
 });
+
+const YES_NO = "<select id=\"a\"><option></option><option>Yes</option><option>No</option></select>";
+const REPEAT = (s) => s.repeat(4);
+for (const [name, question, help] of [
+  ["a long footnote", "Will you now or in the future require visa sponsorship?*", "* We can only hire people who are legally authorized to work in the United States for this role, and this answer does not change how we read your application. ".repeat(3)],
+  ["help with a question of its own", "Will you now or in the future require visa sponsorship?", `Not sure? Being legally authorized to work in the United States on your own is not sponsorship. ${REPEAT("Our team will talk through this with you later in the process and nothing is decided today. ")}`],
+  ["a star in its own block", `Will you now or in the future require visa sponsorship to work for us? ${"x y z ".repeat(60)}</div><div>*`, ""],
+]) {
+  test(`${name} never takes the question's place`, async () => {
+    const doc = page(`<form><div><div>${question}</div>${help && `<p>${help}</p>`}${YES_NO}</div></form>`);
+    const [d] = scan(doc);
+    assert.ok(d.label.startsWith("Will you now or in the future require visa sponsorship"), d.label.slice(0, 80));
+    await fillAll([d], FACTS, quick);
+    const value = doc.getElementById("a").value;
+    assert.ok(value === "No" || (name === "a long footnote" && value === ""), value);
+  });
+}
+
+test("a hidden menu or the field's own arrow saying open does not block its list", async () => {
+  for (const extra of ['<div hidden><button type="button" aria-haspopup="listbox" aria-expanded="true">English</button></div>', ""]) {
+    const arrow = extra ? "" : '<button type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="open"></button>';
+    const { doc, got } = oneList(`<div>${COMBO}${arrow}</div>`, (d, listen) => d.getElementById("a").addEventListener("click", () => {
+      d.getElementById("portal").innerHTML = '<ul role="listbox"><li role="option">Yes</li><li role="option">No</li></ul>';
+      listen(d.getElementById("portal"));
+    }));
+    doc.body.insertAdjacentHTML("afterbegin", extra);
+    await fillAll(scan(doc).filter((d) => d.el.id === "a"), FACTS, quick);
+    assert.deepEqual(got, ["Yes"]);
+  }
+});
+
+test("a list directly inside a shadow root is still filled beside another claiming control", async () => {
+  const doc = page('<div id="host"></div><div aria-controls="zz"></div>');
+  const root = doc.getElementById("host").attachShadow({ mode: "open" });
+  root.innerHTML = `<input id="a" role="combobox" aria-expanded="false" aria-label="${AUTHORIZED}">`;
+  const got = [];
+  root.getElementById("a").addEventListener("click", () => {
+    const list = doc.createElement("ul");
+    list.setAttribute("role", "listbox");
+    list.innerHTML = '<li role="option">Yes</li><li role="option">No</li>';
+    doc.body.append(list);
+    for (const o of list.children) o.addEventListener("click", () => got.push(o.textContent));
+  });
+  const [result] = await fillAll(scan(doc), FACTS, quick);
+  assert.deepEqual([got, result.status], [["Yes"], "filled"]);
+});
+
+test("an acronym in brackets does not hide the saved school, and nothing else does it match", () => {
+  const picked = (value, label) => {
+    const list = ["Aarhus", label, "Other"].map((l) => ({ label: l }));
+    return [choose("school", value, list, {}), closest("school", value, list, {})];
+  };
+  assert.deepEqual(picked("Massachusetts Institute of Technology", "Massachusetts Institute of Technology (MIT)"), [1, 1]);
+  assert.deepEqual(picked("University of California, Los Angeles", "University of California - Los Angeles (UCLA)"), [1, 1]);
+  assert.deepEqual(picked("Pennsylvania State University", "Pennsylvania State University - Main Campus"), [-1, -1]);
+  assert.equal(picked("Miami University", "Miami University (FL)")[0], -1);
+  assert.equal(picked("Columbia College", "Columbia College (SC)")[0], -1);
+});
+
+test("an unmarked email-only step with a job alert line keeps its field", () => {
+  for (const button of ['<button>Next</button>', '<button>Continue</button>', '<input type="submit" value="Apply">']) {
+    assert.deepEqual(ids(`<form><label for="e">Email</label><input id="e" type="email">${button}<p>Create a job alert</p></form>`), ["e"], button);
+  }
+  assert.deepEqual(ids('<form><label for="e">Email</label><input id="e" type="email"><button>Subscribe</button><p>Create a job alert</p></form>'), []);
+});
+
+test("a placeholder is not an answer, whatever its wording", async () => {
+  for (const shown of ["Select One", "Select an option", "Choose one", "Please choose"]) {
+    const { doc, got } = oneList(`<button type="button" id="a" aria-haspopup="listbox" aria-labelledby="l1">${shown}</button>`, (d, listen) => d.getElementById("a").addEventListener("click", () => {
+      d.getElementById("portal").innerHTML = '<ul role="listbox"><li role="option">Yes</li><li role="option">No</li></ul>';
+      listen(d.getElementById("portal"));
+    }));
+    const [result] = await fillAll(scan(doc), FACTS, quick);
+    assert.deepEqual([got, result.status], [["Yes"], "filled"], shown);
+    const [d] = scan(page(`<input role="combobox" aria-label="${AUTHORIZED}" value="${shown}">`));
+    assert.equal(d.filled, false, shown);
+  }
+});
+
+const SIX = [
+  ["a", AUTHORIZED, ["Yes", "No"], "Yes"],
+  ["b", "Will you now or in the future require sponsorship?", ["Yes", "No"], "No"],
+  ["c", "Gender", ["Male", "Female", "Decline to answer"], "Decline to answer"],
+  ["d", "Race", ["White", "Asian", "Decline to answer"], "Asian"],
+  ["e", "Veteran status", ["I am a protected veteran", "I am not a protected veteran"], "I am not a protected veteran"],
+  ["f", "Do you have a disability?", ["Yes", "No"], "No"],
+];
+
+for (const [name, control, opensOn] of [
+  ["list buttons", (id) => `<button type="button" id="${id}" aria-haspopup="listbox" aria-labelledby="l${id}"></button>`, "click"],
+  ["comboboxes", (id) => `<input id="${id}" role="combobox" aria-labelledby="l${id}">`, "click"],
+  ["comboboxes opening on mousedown", (id) => `<input id="${id}" role="combobox" aria-labelledby="l${id}">`, "mousedown"],
+]) {
+  test(`shared lists with no aria-expanded never answer the wrong way (${name})`, { timeout: 170000 }, async () => {
+    for (const delay of [600, 1500, 1800]) {
+      const doc = page(`<form>${SIX.map(([id, label]) => `<div><label id="l${id}">${label}</label>${control(id)}</div>`).join("")}</form><div id="portal"></div>`);
+      const got = {};
+      for (const [id, , choices] of SIX) {
+        const box = doc.getElementById(id);
+        box.addEventListener(opensOn, () => setTimeout(() => {
+          const portal = doc.getElementById("portal");
+          portal.innerHTML = `<ul role="listbox">${choices.map((c) => `<li role="option">${c}</li>`).join("")}</ul>`;
+          for (const o of portal.querySelectorAll("li")) o.addEventListener("click", () => {
+            got[id] = o.textContent;
+            box[box.tagName === "INPUT" ? "value" : "textContent"] = o.textContent;
+            portal.innerHTML = "";
+          });
+        }, delay));
+      }
+      const results = await fillAll(scan(doc), { ...FACTS, gender: "declined", race: "asian", hispanic_latino: "no", veteran_status: "not_veteran" }, {});
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      SIX.forEach(([id, , , answer], i) => {
+        const at = `${delay} ms ${id}: ${results[i].status} ${got[id]}`;
+        assert.ok(got[id] === undefined || got[id] === answer, at);
+        if (delay === 600) assert.equal(got[id], answer, at);
+        if (got[id] === undefined) assert.equal(results[i].status, "needs", at);
+        assert.notEqual(results[i].status, "kept", at);
+      });
+    }
+  });
+}

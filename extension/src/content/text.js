@@ -40,5 +40,11 @@
     return norm(value).replace(/[?'+&]/g, " ").replace(/\s+/g, " ").trim();
   }
 
-  return { norm, cleanLabel, display, words };
+  function isPlaceholder(label) {
+    const w = words(label);
+    if (!w) return true;
+    return /^(please )?(select|choose|pick)( one| an option| an answer| a value| your [a-z ]+)?$/.test(w);
+  }
+
+  return { norm, cleanLabel, display, words, isPlaceholder };
 });

@@ -279,7 +279,7 @@
   const CLAIMS = ["aria-controls", "aria-owns", "aria-activedescendant"];
 
   function ownToggle(c, el) {
-    return el.parentElement.contains(c) && !c.matches("input:not([type='hidden']), select, textarea, [role='combobox']")
+    return Boolean(el.parentElement) && el.parentElement.contains(c) && !c.matches("input:not([type='hidden']), select, textarea, [role='combobox']")
       && !(el.tagName === "BUTTON" && c.hasAttribute("aria-haspopup"));
   }
 
@@ -292,7 +292,7 @@
   }
 
   /** The options a combobox or listbox button opened, nearest list first. */
-  function openOptions(el) {
+  function openOptions(el, ctx = {}) {
     const doc = el.ownerDocument;
     const ids = `${el.getAttribute("aria-controls") || ""} ${el.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
     for (const id of ids) {
@@ -302,7 +302,8 @@
         if (found.length) return found;
       }
     }
-    if (el.getAttribute("aria-expanded") === "false" && Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el)) return [];
+    if (el.getAttribute("aria-expanded") === "false" && Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el))) return [];
+    if (ctx.lists && ctx.lists.slow) return [];
     const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el) && !claimedByOther(o, el));
     if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
     // Lever's location suggestions are plain divs beside the box.
@@ -335,7 +336,7 @@
     let found = [];
     for (let n = 0; n < tries && !ready(found); n++) {
       await (ctx.wait || wait)(n ? 250 : 150);
-      found = openOptions(el);
+      found = openOptions(el, ctx);
     }
     return found;
   }
@@ -398,7 +399,7 @@
       // open, so press it first, as a person would click into it.
       if (d.kind === "combobox") pointerClick(el);
       const answer = () => {
-        const changed = changedSince(openOptions(el), optionText);
+        const changed = changedSince(openOptions(el, ctx), optionText);
         return (found) => changed(found) || options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0;
       };
       for (const search of searchesFor(key, typed, facts)) {
@@ -446,14 +447,23 @@
     const drawnAtOnce = d.kind === "combobox" && el.classList.contains("select__input");
     let found = await waitForOptions(el, ctx, drawnAtOnce ? 1 : 6);
     if (!found.length && drawnAtOnce && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
-    if (!found.length && d.kind === "combobox" && pointerClick(el)) found = await waitForOptions(el, ctx);
+    const pressed = !found.length && d.kind === "combobox" && pointerClick(el);
+    if (pressed) found = await waitForOptions(el, ctx);
     if (!found.length) {
+      if (ctx.lists) ctx.lists.slow = true;
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
     }
     const done = (await pick(found)) || (await pick(found, true));
+    if (!done) close();
+    if (pressed && ctx.lists && !el.hasAttribute("aria-expanded")) {
+      await (ctx.wait || wait)(1600);
+      if (openOptions(el).length) {
+        ctx.lists.slow = true;
+        close();
+      }
+    }
     if (done) return done;
-    close();
     return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
   }
 
@@ -673,7 +683,7 @@
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
-    ctx = { ...ctx, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
+    ctx = { ...ctx, lists: ctx.lists || {}, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
     for (const [i, d] of fields.entries()) {
       const m = matches[i];
       if (m.key === "never") {

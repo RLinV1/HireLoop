@@ -12,7 +12,7 @@
 })(globalThis, function (text, profile) {
   "use strict";
 
-  const { words } = text;
+  const { words, isPlaceholder } = text;
 
   const DECLINE =
     /\b(decline|declined|prefer not|rather not|don t wish|do not wish|not wish to|choose not|not (to )?(say|answer|disclose|specify|self identify)|i don t want|do not want to answer)\b/;
@@ -121,11 +121,6 @@
   const STATUS_KEYS = new Set(["work_authorized_us", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person"]);
   const PRONOUN_WORDS = { he_him: "he/him", she_her: "she/her", they_them: "they/them" };
 
-  function isPlaceholder(label) {
-    const w = words(label);
-    if (!w) return true;
-    return /^(please )?(select|choose|pick)( one| an option| an answer| a value| your [a-z ]+)?$/.test(w);
-  }
 
   /**
    * The one index whose label passes `test`, or -1 for none or several.
@@ -306,9 +301,18 @@
    * `facts` is the applicant's other facts, for answers that depend on two
    * (race and Hispanic or Latino).
    */
+  function initials(name) {
+    return name.split(/[^A-Za-z]+/).filter((w) => w && !/^(of|the|and|at|for|in)$/i.test(w)).map((w) => w[0].toUpperCase()).join("");
+  }
+
+  function optionWords(key, label) {
+    if (key !== "school") return words(label);
+    return words(label.replace(/\s*\(([A-Z]{2,6})\)/, (all, short) => (initials(label.replace(all, "")) === short ? "" : all)));
+  }
+
   function choose(key, value, options, facts = {}) {
     if (value == null || value === "" || !options || !options.length) return -1;
-    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : optionWords(key, o.label)));
     const real = labels.map((w) => w || "\u0000");
 
     if (Array.isArray(value)) value = value[0];
@@ -399,7 +403,7 @@
 
   function closest(key, value, options, facts = {}) {
     if (!CLOSEST.has(key) || value == null || value === "" || Array.isArray(value)) return -1;
-    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : optionWords(key, o.label)));
     const want = words(value);
     const other = labels.findIndex((w) => OTHER.test(w));
     if (key === "graduation") {
