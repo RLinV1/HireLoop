@@ -309,3 +309,44 @@ test("Lever's Palantir form: pronunciation, high school year and the disability 
   assert.equal(key("sigdate"), "today");
   assert.equal(key("full"), "full_name");
 });
+
+test("Paylocity's 'Apply with resume' upload that rewrites the form is skipped; its resume field still gets the file", () => {
+  const dom = load("paylocity-like.html");
+  const [force, resume] = scan(dom.window.document).filter((d) => d.kind === "file");
+  assert.equal(match(force).key, null);
+  assert.equal(match(resume).key, "resume");
+});
+
+test("'(required)' in a label marks a field required, as a star does (Paylocity)", () => {
+  const dom = load("paylocity-like.html");
+  const byId = Object.fromEntries(scan(dom.window.document).map((d) => [d.id, d.required]));
+  assert.equal(byId["info.firstName"], true);
+  assert.equal(byId["info.middleName"], false);
+  assert.equal(byId["info.salary"], false);
+});
+
+test("a statement to certify is a consent even when it names a supervisor (Lever, AnaVation)", () => {
+  const d = (label, kind) => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("I hereby certify that, if employed, I will report to my supervisor, a representative of Human Resources or an officer if I am ever harassed", "select")).key, "consent");
+  assert.equal(match(d("Supervisor's name", "text")).via, "other-person");
+});
+
+test("a list of places the applicant would work is not their address (BGE, Greenhouse)", () => {
+  const d = (label, extra = {}) => ({ kind: "combobox", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "", ...extra });
+  for (const label of ["Location Preference*", "Any other Location?", "Preferred office location", "City preference"]) {
+    assert.deepEqual(match(d(label, { id: "location" })), { key: null, via: "preference" }, label);
+  }
+  assert.equal(match(d("Location (City)*")).key, "location");
+});
+
+test("a written question or a relocation question about places is not skipped as a location preference", () => {
+  const d = (label, kind) => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("What are your location preferences and why?*", "textarea")).key, "question");
+  assert.equal(match(d("Are you willing to relocate to your preferred location?", "select")).key, "willing_to_relocate");
+});
+
+test("'(required)' is not part of what a label asks", () => {
+  const d = (label) => ({ kind: "text", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("Address (required)")).key, match(d("Address *")).key);
+  assert.equal(match(d("Address (required)")).key, "address_line1");
+});

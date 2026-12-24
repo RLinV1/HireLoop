@@ -85,6 +85,7 @@ from app.auto_apply.written import (  # noqa: F401 (re-exported: callers name th
 from app.models.dto import application_stage
 from app.queries.jobs import kept
 from app.queries.jobs.filters import JobFilters
+from app.queries.preferences import fetch_hidden_sites
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.applications import Application
 from app.schemas.auth import AuthenticatedAccount
@@ -136,6 +137,7 @@ async def _matches(
         filters=dataclasses.replace(
             filters, no_application_by=account.id, auto_apply_only=True,
             disabled_job_systems=tuple(disabled),
+            hidden_sites=await fetch_hidden_sites(db, account.id),
         ),
         min_match=min_match,
         # Every match, not a page: pick_batch drops repeats before it takes

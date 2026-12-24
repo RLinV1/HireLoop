@@ -15,7 +15,14 @@ from sqlalchemy import Row, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import Job_Post
-from app.queries.jobs.filters import FORM_URL, LISTED, JobFilters, in_window, matching
+from app.queries.jobs.filters import (
+    FORM_URL,
+    LISTED,
+    SITE,
+    JobFilters,
+    in_window,
+    matching,
+)
 from app.schemas.jobs import JobListing
 
 LISTING_COLUMNS = (
@@ -41,6 +48,7 @@ LISTING_COLUMNS = (
     Job_Post.salary_period,
     Job_Post.source,
     FORM_URL.label("form_url"),
+    SITE.label("site"),
 )
 
 
@@ -76,6 +84,7 @@ def to_listing(row: Row, description: str | None = None) -> JobListing:
         salary_period=row.salary_period if paid else None,
         # Not every caller's query reads it (auto apply's, recommendations').
         source=getattr(row, "source", None),
+        site=getattr(row, "site", None),
     )
 
 

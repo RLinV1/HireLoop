@@ -5,12 +5,15 @@
  * `node --test` runs it (`letters.test.ts`).
  */
 
+import type { Claim } from "./claims.ts";
+
 export type LetterSource = "upload" | "ollama" | "claude" | "own";
 export type LetterStatus = "ready" | "pending" | "failed";
 export type Writer = "local" | "claude";
 export type DownloadFormat = "pdf" | "docx" | "txt" | "original";
 
 export type Letter = {
+  claims?: Claim[];
   id: string;
   name: string;
   source: LetterSource;

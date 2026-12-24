@@ -31,7 +31,7 @@ import { MatchRail } from "./match-rail";
 import { NotInterestedButton } from "./not-interested-button";
 import { SaveJobButton } from "./save-job-button";
 import { jobLogo } from "@/lib/job-logo";
-import { jobSource } from "@/lib/job-source";
+import { siteLabel } from "@/lib/job-source";
 
 /* The live feed's card, and the two states that stand in for a list of them.
  * Shared by /jobs and /search, so a role found by searching is the same card,
@@ -100,7 +100,7 @@ export function ListingCard({
   /** Takes the card off its list once the job is marked applied. */
   onApplied?: () => void;
 }) {
-  const source = jobSource(job.apply_url);
+  const source = siteLabel(job);
   return (
     <JobPostingCard
       job={{

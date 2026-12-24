@@ -71,6 +71,7 @@ test("every session-reading path stays matched", () => {
     "/dashboard",
     "/home",
     "/jobs",
+    "/companies/acme",
     "/practice-history",
     "/docs-editor",
     "/design-kit",

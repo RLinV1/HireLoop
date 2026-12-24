@@ -3,6 +3,7 @@
 import { CopySimpleIcon, FileArrowDownIcon, StarIcon } from "@phosphor-icons/react/ssr";
 import { useState } from "react";
 
+import { ClaimsNotice } from "@/components/claims-notice";
 import { GrowTextarea } from "@/components/grow-textarea";
 import {
   Dialog,
@@ -195,6 +196,8 @@ function LetterBody({
           {letter.text || "This letter has no text. Edit it to add some."}
         </div>
       )}
+
+      <ClaimsNotice claims={letter.claims ?? []} />
 
       {error && (
         <p role="alert" className="text-note text-danger">

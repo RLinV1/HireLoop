@@ -38,6 +38,12 @@ export default function PrivacyPage() {
         </li>
         <li>The jobs you save and the applications you track.</li>
         <li>
+          If you upload your LinkedIn connections file: each person&apos;s name, profile link,
+          company, position and the date you connected, not their email address. Other users of this
+          server cannot see them. HireLoop never opens LinkedIn and sends them to no one. You can
+          remove them in Settings &gt; Integrations.
+        </li>
+        <li>
           If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
           and a Claude token.
         </li>

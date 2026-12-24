@@ -15,6 +15,7 @@ are as they were, for at most HOME_CACHE_SECONDS.
 """
 
 import datetime
+from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +43,7 @@ async def home_matches(
     posted_within: int,
     min_match: int,
     limit: int,
+    hidden_sites: Sequence[str] = (),
 ) -> HomeMatches:
     """Home's three lists from one scoring pass. Checks no ownership: the
     route has."""
@@ -53,7 +55,7 @@ async def home_matches(
         # The tracked jobs (saved, applied and after) stay out, as GET
         # /jobs/recommended leaves them out for a signed-in applicant
         # (read_filters).
-        JobFilters(tracked_by=account.id),
+        JobFilters(tracked_by=account.id, hidden_sites=hidden_sites),
         {
             "top": None,
             "auto_apply": AUTO_APPLY_SUPPORTED,
