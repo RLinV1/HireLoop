@@ -40,6 +40,7 @@ class Endpoint:
     # Ollama ignores the key but the SDK insists on one.
     api_key: str | None = None
     reasoning_effort: str | None = None
+    temperature: float | None = None
 
 
 class ScoutSettings(BaseSettings):
