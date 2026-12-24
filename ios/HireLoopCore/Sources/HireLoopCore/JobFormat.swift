@@ -84,6 +84,12 @@ public enum JobFormat {
         return c.url
     }
 
+    /// What VoiceOver reads for one "Why it matches" line, where the card
+    /// draws a check or a cross: "Matches: Python", "Missing: 5 years of Go".
+    public static func highlightLabel(_ h: Highlight) -> String {
+        "\(h.met ? "Matches" : "Missing"): \(h.text)"
+    }
+
     /// The letter that stands in for the company's logo.
     public static func initial(_ company: String) -> String {
         String(company.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased()

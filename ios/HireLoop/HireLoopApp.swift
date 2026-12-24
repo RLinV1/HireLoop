@@ -57,6 +57,10 @@ struct MainTabs: View {
                 model.refreshAutoApply()
             }
         }
+        // Back from the background, perhaps hours later: an empty deck looks for new matches.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            model.cameBack()
+        }
         .sheet(item: $model.savedFile) { file in
             ShareSheet(items: [file.url])
         }
