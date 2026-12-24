@@ -23,7 +23,34 @@ object JobFormat {
         listOfNotNull(card.place, card.workStyle?.let { WORK_STYLE[it] ?: it }).joinToString(" · ").ifEmpty { null },
         listOfNotNull(card.jobType?.let { JOB_TYPE[it] ?: it }, card.startTerm).joinToString(" · ").ifEmpty { null },
         pay(card),
-        posted(card.postedAt, today, zone),
+        listOfNotNull(posted(card.postedAt, today, zone), site(card.applyUrl)).joinToString(" · ").ifEmpty { null },
+    )
+
+    /**
+     * The site a posting's link opens, as the web app's job card names it
+     * (frontend lib/job-source.ts): the hiring system or job site when the
+     * host is one of these, else "Company Site". Null for a link that isn't
+     * a web address. Kept in step with that list.
+     */
+    fun site(applyUrl: String): String? {
+        if (!isWebAddress(applyUrl)) return null
+        val host = try {
+            URI(applyUrl).host?.lowercase()
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return SITES.firstOrNull { host == it.first || host.endsWith("." + it.first) }?.second ?: "Company Site"
+    }
+
+    private val SITES = listOf(
+        "greenhouse.io" to "Greenhouse", "lever.co" to "Lever", "ashbyhq.com" to "Ashby",
+        "myworkdayjobs.com" to "Workday", "myworkdaysite.com" to "Workday", "workable.com" to "Workable",
+        "smartrecruiters.com" to "SmartRecruiters", "rippling.com" to "Rippling", "oraclecloud.com" to "Oracle",
+        "icims.com" to "iCIMS", "bamboohr.com" to "BambooHR", "eightfold.ai" to "Eightfold",
+        "successfactors.com" to "SuccessFactors", "successfactors.eu" to "SuccessFactors",
+        "jobs2web.com" to "SuccessFactors", "jobvite.com" to "Jobvite", "applytojob.com" to "JazzHR",
+        "recruitee.com" to "Recruitee", "pinpointhq.com" to "Pinpoint", "lifeattiktok.com" to "TikTok",
+        "jobright.ai" to "Jobright",
     )
 
     /** "$120k to $150k a year", "$45 an hour". Null when the posting names no pay. */

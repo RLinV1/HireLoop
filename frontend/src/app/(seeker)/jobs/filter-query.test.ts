@@ -120,7 +120,7 @@ test("Date Posted goes into the query as days", () => {
 });
 
 test("job sites round-trip through the address, and unknown ones are dropped", () => {
-  const filters = readFilters({ job_site: ["simplify", "monster", "paylocity"] });
+  const filters = readFilters({ job_site: ["simplify", "monster", "boards", "paylocity"] });
   assert.deepEqual(filters.sites, ["simplify", "paylocity"]);
   assert.equal(filtersQuery(filters), "?job_site=simplify&job_site=paylocity");
   assert.equal(facetsOn(filters), 1);

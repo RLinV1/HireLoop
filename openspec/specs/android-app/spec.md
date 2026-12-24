@@ -38,7 +38,7 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 
 ### Requirement: Undo takes back the last swipe
 
-The app SHALL offer Undo for the last swipe that changed the job's stage. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card back on top. Swipes SHALL reach the server in the order they were made, and Undo SHALL wait for every swipe before it, so it takes back the last one however fast the swipes came. When the server can't be reached, Undo SHALL stay available to try again; when the server refuses it, Undo SHALL go with the server's reason.
+The app SHALL offer Undo for the last swipe that changed a job's stage, even after later swipes that changed nothing. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card on top. Swipes SHALL reach the server in order, and Undo SHALL wait for every swipe before it. When the server can't be reached, Undo SHALL stay to try again; when it refuses, Undo SHALL go with its reason.
 
 #### Scenario: Undo a right swipe
 
@@ -55,9 +55,14 @@ The app SHALL offer Undo for the last swipe that changed the job's stage. Undo S
 - **WHEN** the applicant swipes right and then left before the first write is done, then presses Undo
 - **THEN** the first job stays queued and the second job's skip is taken back
 
+#### Scenario: A swipe that fails after one that worked
+
+- **WHEN** the applicant swipes right, then swipes left while the server can't be reached
+- **THEN** the second card comes back on top, and Undo still takes the first job out of the queue
+
 ### Requirement: Statistics come from the applications list
 
-The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued, need them and are in progress, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage.
+The app SHALL show how many jobs the applicant applied to in total and in the last 7 days, how many are queued, need them and are in progress, the share that heard back and the share that reached an interview, applications per week for 8 weeks, and the count at each stage. A saved job SHALL count as In progress, as the web app's Tracker shows it, and there SHALL be no Saved row.
 
 #### Scenario: Rates with no applications
 
@@ -68,6 +73,11 @@ The app SHALL show how many jobs the applicant applied to in total and in the la
 
 - **WHEN** the extension filled a job's form and the applicant hasn't submitted it
 - **THEN** Statistics counts it under In progress
+
+#### Scenario: A saved job
+
+- **WHEN** the applicant has one job saved and one started
+- **THEN** Statistics shows two In progress and no Saved row
 
 ### Requirement: The app talks only to the server its user typed
 
@@ -85,7 +95,7 @@ The app SHALL accept an `https://` address anywhere and an `http://` address onl
 
 ### Requirement: The HireLoop tab shows the whole website
 
-The app SHALL show the HireLoop website, every page of the web app, in an in-app view. The view SHALL only show pages of the website's own origin and SHALL open any other link in the phone's browser. The website's address SHALL come from the API's `web_url`, read as the API's host when `web_url` names the server's own machine, and the user SHALL be able to type another.
+The Documents and Profile tabs SHALL show the HireLoop website in an in-app view each, opened on its Resumes and Profile pages, from which every page of the web app is a link away. The views SHALL only show pages of the website's own origin and SHALL open any other link in the phone's browser. The website's address SHALL come from the API's `web_url`, read as the API's host when `web_url` names the server's own machine, and the user SHALL be able to type another.
 
 #### Scenario: A link to an employer's form
 
@@ -95,7 +105,7 @@ The app SHALL show the HireLoop website, every page of the web app, in an in-app
 #### Scenario: A self-hosted default website address
 
 - **WHEN** the API at `http://192.168.1.20:8000` names `http://localhost:3000` as its website
-- **THEN** the HireLoop tab opens `http://192.168.1.20:3000`
+- **THEN** the Documents tab opens `http://192.168.1.20:3000/resumes`
 
 ### Requirement: The swipe deck keeps to the Jobs page's dates
 
@@ -161,26 +171,12 @@ The swipe deck SHALL offer the Jobs page's Location, Role, Workplace, Job Type, 
 
 ### Requirement: Sign out leaves nothing of the website behind
 
-Sign out SHALL clear the HireLoop tab's cookies, web storage and cached pages, and end its in-app view.
+Sign out, on the Profile tab, SHALL clear the website tabs' cookies, web storage and cached pages, and end their in-app views.
 
 #### Scenario: Signing in again after Sign out
 
-- **WHEN** the applicant signed in to the website in the HireLoop tab, signs out of the app and signs in again
-- **THEN** the HireLoop tab shows the website's sign-in page
-
-### Requirement: Turning the phone and Back keep the user in place
-
-Turning the phone SHALL keep the HireLoop tab's page as it was, without reloading it. Back on the Swipe or Statistics tab SHALL go to the HireLoop tab instead of closing the app.
-
-#### Scenario: Rotation on the HireLoop tab
-
-- **WHEN** the applicant turns the phone while a website page is open
-- **THEN** the same page stays open in the same in-app view
-
-#### Scenario: Back on Statistics
-
-- **WHEN** the applicant presses Back on the Statistics tab
-- **THEN** the HireLoop tab is shown and the app stays open
+- **WHEN** the applicant signed in to the website in the Documents tab, signs out of the app and signs in again
+- **THEN** the Documents tab shows the website's sign-in page
 
 ### Requirement: A saved session this phone can't read starts at sign-in
 
@@ -193,12 +189,12 @@ The app SHALL leave its data out of cloud backups and phone-to-phone transfers. 
 
 ### Requirement: The app follows the phone's dark mode
 
-The app SHALL draw with the website's dark palette when the phone is in dark mode and its light palette otherwise, and the HireLoop tab SHALL tell the website the phone prefers a dark color scheme when it does.
+The app SHALL draw with the website's dark palette when the phone is in dark mode and its light palette otherwise, and the website tabs SHALL tell the website the phone prefers a dark color scheme when it does.
 
 #### Scenario: A phone in dark mode
 
 - **WHEN** the phone is in dark mode and the user opens the app
-- **THEN** the app's screens are dark, and the website in the HireLoop tab sees `prefers-color-scheme: dark`
+- **THEN** the app's screens are dark, and the website in the Documents tab sees `prefers-color-scheme: dark`
 
 ### Requirement: The deck's cards show the company's logo from the user's server
 
@@ -213,3 +209,127 @@ A card SHALL show the company's logo when the user's HireLoop server keeps an ic
 
 - **WHEN** the company has no website, or the server has no icon for it
 - **THEN** the card shows the company's first letter
+
+### Requirement: An Android card names the posting's site
+
+A card in the Android app SHALL name the site its application link opens, as the web app's job card does: the hiring system or job site when the host is one HireLoop knows, else "Company Site", and nothing for a link that isn't a web address.
+
+#### Scenario: A Greenhouse posting
+
+- **WHEN** a match's link is on `boards.greenhouse.io`
+- **THEN** its card says "Greenhouse" beside when it was posted
+
+### Requirement: Swipe is the main screen of four tabs
+
+The signed-in app SHALL open on Swipe and SHALL have four bottom tabs, in this order: Swipe, Auto Apply, Documents and Profile, the same as the iOS app.
+
+#### Scenario: Signing in
+
+- **WHEN** the applicant signs in
+- **THEN** the swipe deck shows with no tab pressed, and the four tabs are under it
+
+### Requirement: The Auto Apply tab holds its settings and the statistics
+
+The Auto Apply tab SHALL show Submit for me and Tick terms boxes as the server keeps them, save a change at once over the server's current settings, and show the statistics under them.
+
+#### Scenario: Turning Submit for me off
+
+- **WHEN** the applicant turns off Submit for me on the Auto Apply tab
+- **THEN** the server keeps it off, and Tick terms boxes and the website's Swipe choice stay as they were
+
+#### Scenario: A server older than the settings
+
+- **WHEN** the signed-in server has no Auto Apply settings to read
+- **THEN** the tab says the server needs updating to change them, and the statistics still show
+
+### Requirement: Turning the phone and Back keep the user in place on the four tabs
+
+Turning the phone SHALL keep a website tab's page as it was, without reloading it. Back on any tab but Swipe SHALL go to Swipe instead of closing the app, once a website tab has no page to go back to.
+
+#### Scenario: Rotation on the Documents tab
+
+- **WHEN** the applicant turns the phone while a website page is open
+- **THEN** the same page stays open in the same in-app view
+
+#### Scenario: Back on Auto Apply
+
+- **WHEN** the applicant presses Back on the Auto Apply tab
+- **THEN** Swipe is shown and the app stays open
+
+### Requirement: A card leaves the deck once and comes back in view
+
+The top card SHALL fly out once, the way the first drag, button press or TalkBack action asked, and a press SHALL apply only to the card it was made on. A card the app puts back on top, after a failed swipe or Undo, SHALL be drawn in the middle of the deck.
+
+#### Scenario: Two asks at once
+
+- **WHEN** the top card is asked to go right and left before it has moved
+- **THEN** only it leaves, to the right, and the card under it stays
+
+#### Scenario: A fast failure
+
+- **WHEN** a swipe fails before the next frame is drawn
+- **THEN** the card is shown in the middle of the deck, not where it flew out to
+
+### Requirement: TalkBack can queue and skip the top card
+
+The top card SHALL offer TalkBack two actions, Add to the auto-apply queue and Skip this job, which do what the right and left swipes do. TalkBack SHALL NOT read the card under it.
+
+#### Scenario: Queue with TalkBack
+
+- **WHEN** a TalkBack user picks Add to the auto-apply queue on the top card
+- **THEN** the job is queued and the next card is on top
+
+### Requirement: A new deck waits for the swipes on their way
+
+A new Date Posted or filter choice SHALL deal its deck only after the swipes already made have reached the server, so a job just swiped is not dealt again.
+
+#### Scenario: Filters changed during a slow swipe
+
+- **WHEN** the applicant swipes right and changes the filters before the server has answered
+- **THEN** the new deck leaves out the job just queued
+
+### Requirement: An Auto Apply switch shows what the server kept
+
+The Auto Apply tab SHALL save one switch at a time, and a read of the settings that started before or during a save SHALL NOT change the switches. A save still on its way at sign-out SHALL change nothing shown.
+
+#### Scenario: A slow read and a quick tap
+
+- **WHEN** the tab opens on a slow server and the applicant turns Submit for me off before the read comes back
+- **THEN** Submit for me stays off
+
+#### Scenario: A double tap
+
+- **WHEN** the applicant taps a switch twice while its save is on its way
+- **THEN** one save is sent
+
+### Requirement: The Android app looks again when it comes back to the front
+
+When the Android app comes back to the front, an empty deck with no load or swipe on its way SHALL load matches again, and the Auto Apply tab, when it is showing, SHALL read its statistics and switches again. Cards still on the deck SHALL stay as they are.
+
+#### Scenario: Back after seeing every match
+
+- **WHEN** the applicant saw every match, leaves the app, and opens it again later
+- **THEN** the deck asks the server for matches without a press of Check again
+
+#### Scenario: Back with cards on the deck
+
+- **WHEN** the applicant leaves the app with cards on the deck and opens it again
+- **THEN** the same cards are shown and no new deck is dealt
+
+### Requirement: The Android empty deck says why its load failed
+
+When a load of matches fails, the Android empty deck SHALL show the reason until a load works, after the snackbar that said it has gone.
+
+#### Scenario: No signal
+
+- **WHEN** the deck can't reach the server and the snackbar goes
+- **THEN** the empty deck says "Couldn't load your matches." with the reason, and Check again
+
+### Requirement: The Android deck refills after swipes that were on their way
+
+A refill that read the server while a swipe was still on its way SHALL NOT mark the deck as having seen every match; the deck SHALL refill again when the swipe lands. A refill asked for while another filled the deck SHALL NOT read the server.
+
+#### Scenario: Swiping faster than the server answers
+
+- **WHEN** the applicant swipes every card before the server has taken the swipes, and the server lists only those jobs until it does
+- **THEN** the deck shows a spinner, not "You've seen every match for now.", and deals the next matches once the swipes land

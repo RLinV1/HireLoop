@@ -1,4 +1,5 @@
-import { SITE_OPTIONS, SOURCE_OPTIONS } from "../../../lib/job-source.ts";
+import { contractFilter, filterOptions } from "../../../lib/contract-options.ts";
+import { SITE_OPTIONS } from "../../../lib/job-source.ts";
 import type { JobType, WorkStyle } from "./data";
 
 /**
@@ -82,11 +83,7 @@ export const NO_FILTERS: FeedFilters = {
  * which is why neither list spells it out. Industry has no data behind it
  * and is not offered. */
 
-export const WORKPLACE_OPTIONS: { value: WorkStyle; label: string }[] = [
-  { value: "onsite", label: "On-Site" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "remote", label: "Remote" },
-];
+export const WORKPLACE_OPTIONS = filterOptions<WorkStyle>("work_style");
 
 /** A role is a `job_roles` slug ("software_engineer", KAN-155), the way GET
  *  /jobs?role= takes it. The options aren't listed here: the Role filter reads
@@ -98,7 +95,7 @@ export const WORKPLACE_OPTIONS: { value: WorkStyle; label: string }[] = [
 export type Role = string;
 const ROLE = /^[a-z][a-z0-9_]{0,63}$/;
 /** As the API caps ?role=. */
-const MAX_ROLES = 60;
+const MAX_ROLES = contractFilter("role").max;
 
 /** How much experience a job asks for. Job Type says what kind of job it
  *  is, so the two never overlap (KAN-284): Student, the old first option,
@@ -107,10 +104,7 @@ const MAX_ROLES = 60;
  *  Internship with Entry Level / New Grad shows them. Experienced holds no
  *  job until the scraper keeps such roles; it splits into Junior, Mid and
  *  Senior then. */
-export const EXPERIENCE_OPTIONS: { value: Level; label: string }[] = [
-  { value: "new_grad", label: "Entry Level / New Grad" },
-  { value: "experienced", label: "Experienced" },
-];
+export const EXPERIENCE_OPTIONS = filterOptions<Level>("experience");
 
 /** How a job is set up. An internship is one of them (KAN-233), whatever
  *  hours its posting states, so a card never says "Internship" under a
@@ -132,12 +126,7 @@ export function statesNarrowCountries(filters: FeedFilters): FeedFilters {
 
 /** How each job type is usually paid: internships and part-time jobs by the
  *  hour, full-time jobs by the year, contracts either way. */
-const PAID_BY: Record<JobTypeKey, PayPer[]> = {
-  internship: ["hour"],
-  part_time: ["hour"],
-  contract: ["hour", "year"],
-  full_time: ["year"],
-};
+const PAID_BY: Record<JobTypeKey, readonly PayPer[]> = contractFilter("salary").units_by.values;
 
 /** Which pay units a salary filter offers for these job types: every unit
  *  any of them is paid in (PAID_BY), hourly first, and both when none is
@@ -152,47 +141,30 @@ export function payUnits(jobTypes: readonly JobTypeKey[]): PayPer[] {
 
 /** Internship first: the pick a student makes, now that Job Type is the one
  *  place to make it (KAN-284). */
-export const JOB_TYPE_OPTIONS: { value: JobTypeKey; label: string }[] = [
-  { value: "internship", label: "Internship" },
-  { value: "full_time", label: "Full-Time" },
-  { value: "part_time", label: "Part-Time" },
-  { value: "contract", label: "Contract" },
-];
+export const JOB_TYPE_OPTIONS = filterOptions<JobTypeKey>("job_type");
 
 /** Date Posted, in days. The Jobs page itself reaches back two weeks
  *  (backend/app/queries/jobs/filters.py RECENT_DAYS), so the longest choice
  *  is that whole window, and an older link's ?posted_within=30 reads as none.
  *  The API's facet counts (POSTED_WITHIN_DAYS) match these values. */
-export const DATE_POSTED_OPTIONS: { value: number; label: string }[] = [
-  { value: 1, label: "Past 24 Hours" },
-  { value: 3, label: "Past 3 Days" },
-  { value: 7, label: "Past Week" },
-  { value: 14, label: "Past 2 Weeks" },
-];
+export const DATE_POSTED_OPTIONS = filterOptions<string>("date_posted").map((o) => ({
+  value: Number(o.value),
+  label: o.label,
+}));
 
 /** "Sponsors Visas" keeps postings that say they sponsor, a few percent of
  *  the feed (KAN-168). "Hide Jobs That Rule Me Out", which kept the many that
  *  say nothing too, went in KAN-275: two visa filters read as one. */
-export const VISA_OPTIONS: { value: Visa; label: string }[] = [
-  { value: "sponsors", label: "Sponsors Visas" },
-];
+export const VISA_OPTIONS = filterOptions<Visa>("visa");
 
 /** Picked from the feed's own pay (2026-10-09): an internship tops out around
  *  $48 an hour at the median, a new-grad role around $145k a year. */
-export const PAY_OPTIONS: Record<PayPer, { value: number; label: string }[]> = {
-  hour: [
-    { value: 25, label: "$25+/hr" },
-    { value: 35, label: "$35+/hr" },
-    { value: 45, label: "$45+/hr" },
-    { value: 60, label: "$60+/hr" },
-  ],
-  year: [
-    { value: 80_000, label: "$80k+/yr" },
-    { value: 100_000, label: "$100k+/yr" },
-    { value: 120_000, label: "$120k+/yr" },
-    { value: 150_000, label: "$150k+/yr" },
-  ],
-};
+export const PAY_OPTIONS = Object.fromEntries(
+  contractFilter("salary").units.map((unit) => [
+    unit.value,
+    unit.options.map((o) => ({ value: Number(o.value), label: o.label })),
+  ]),
+) as Record<PayPer, { value: number; label: string }[]>;
 
 /** Every query key a filter writes, so a change can clear the old values. */
 export const FILTER_KEYS = [
@@ -213,17 +185,17 @@ export const FILTER_KEYS = [
 ] as const;
 
 /** The API's ceiling on ?location= (routers/jobs.py) and its code shape. */
-const MAX_PLACES = 60;
+const MAX_PLACES = contractFilter("location").max;
 const PLACE = /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/;
-const MAX_PAY = 10_000_000;
+const MAX_PAY = contractFilter("salary").max_amount;
 /** The API's shape and limit for ?start_term= (routers/jobs.py SeasonKey). */
 const SEASON = /^((winter|spring|summer|fall)-)?20[0-9]{2}$/;
-const MAX_SEASONS = 12;
+const MAX_SEASONS = contractFilter("start_date").max;
 /** The API's limits for ?custom_role= (backend schemas/jobs.py CustomRole,
  *  MAX_CUSTOM_ROLES): 2 to 60 characters holding a letter or digit, 5 at
  *  most. */
-export const MAX_CUSTOM_ROLES = 5;
-const CUSTOM_ROLE_LENGTH = 60;
+export const MAX_CUSTOM_ROLES = contractFilter("custom_role").max;
+const CUSTOM_ROLE_LENGTH = contractFilter("custom_role").max_length;
 
 /** Typed roles as the API takes them: trimmed, its shape only, each once
  *  ignoring case (the first spelling kept), and no more than its cap. */
@@ -330,7 +302,7 @@ export function readFilters(params: Params): FeedFilters {
     customRoles: tidyCustomRoles(all(params.custom_role)),
     levels: pick(params.experience, EXPERIENCE_OPTIONS),
     jobTypes: withLegacyStudent(params, pick(params.job_type, JOB_TYPE_OPTIONS)),
-    sites: pick(params.job_site, [...SOURCE_OPTIONS, ...SITE_OPTIONS]),
+    sites: pick(params.job_site, SITE_OPTIONS),
     postedWithin: DATE_POSTED_OPTIONS.some((o) => o.value === posted) ? posted : null,
     minPay,
     maxPay,

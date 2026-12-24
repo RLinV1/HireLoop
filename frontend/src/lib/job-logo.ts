@@ -46,5 +46,5 @@ function brandfetchLogo(domain: string | null | undefined): string | null {
 
 /** The company website's icon, read once and kept by the stack's API. */
 function ownIcon(domain: string | null | undefined): string | null {
-  return domain ? `${OWN_ICON}${encodeURIComponent(domain)}` : null;
+  return domain ? `${OWN_ICON}${encodeURIComponent(domain)}?v=2` : null;
 }

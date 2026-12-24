@@ -31,10 +31,12 @@ from app.queries.jobs.filters import (
     window_start,
 )
 from app.queries.jobs.listings import listing_page, to_listing
+from app.queries.jobs.search import every_season
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.jobs import FacetCount, JobFacets, JobListing, JobRoleOption
 from app.services.company_resolver import CompanyResolver
+from app.services.job_sites import SITE_KEYS
 from app.services.role_resolver import RoleResolver, raw_words
 from app.services.search_facts import FoundFact, query_facts, without_words
 from app.services.start_terms import season_is_over, season_of
@@ -272,6 +274,7 @@ def test_a_search_s_year_is_a_start_term(no_database, monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     assert TestClient(app).get("/jobs", params={"q": "intern 2027"}).status_code == 200
     (filters,) = seen
     assert list(filters.query_start_terms) == ["Summer 2027", "January 2027", "2027"]
@@ -293,6 +296,7 @@ def test_a_search_s_remote_and_season_reach_the_title_too(no_database, monkeypat
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     assert TestClient(app).get("/jobs", params={"q": "Fall 2027 remote hybrid"}).status_code == 200
     (filters,) = seen
     assert list(filters.query_start_phrases) == ["fall 2027"]
@@ -699,6 +703,44 @@ def test_each_filter_narrows_its_own_column():
     ]
 
 
+async def not_every_season(db, seasons):
+    return False
+
+
+@pytest.mark.parametrize("field, every", [
+    ("work_styles", list(dto.work_style)),
+    ("levels", ["new_grad", "experienced"]),
+    ("job_types", list(dto.job_type)),
+    ("sites", [key for key in SITE_KEYS if key != "boards"]),
+])
+def test_every_option_picked_narrows_nothing_and_one_less_is_strict(field, every):
+    assert matching(JobFilters(**{field: every})) == []
+    assert len(matching(JobFilters(**{field: every[1:]}))) == 1
+
+
+def test_every_site_picked_still_wins_over_the_hidden_sources():
+    every = [key for key in SITE_KEYS if key != "boards"]
+    assert matching(JobFilters(sites=every, hidden_sites=["simplify"])) == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("seasons, every", [
+    (["summer-2097", "fall-2097"], True),
+    (["summer-2097"], False),
+    (["summer-2097", "fall-2097", "spring-2098"], True),
+])
+async def test_every_season_on_offer(seasons, every):
+    class Session:
+        async def execute(self, statement):
+            assert "created_at" in str(statement)
+            return self
+
+        def scalars(self):
+            return iter(["Summer 2097", "Fall 2097", "Summer 2020", "whenever"])
+
+    assert await every_season(Session(), seasons) is every
+
+
 def test_entry_level_takes_in_the_internships():
     # Every internship counts as entry level (KAN-284), so Internship with
     # Entry Level / New Grad shows the internships rather than no job.
@@ -843,6 +885,7 @@ def test_route_reads_seasons_and_visa(no_database, monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     params = [("start_term", "summer-2027"), ("start_term", "2027"), ("visa", "sponsors")]
     assert TestClient(app).get("/jobs", params=params).status_code == 200
     (filters,) = seen
@@ -865,6 +908,7 @@ def test_a_season_no_posting_names_matches_nothing(no_database, monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_listings", fetch)
     monkeypatch.setattr("app.routers.jobs.terms_in", terms_in)
+    monkeypatch.setattr("app.routers.jobs.every_season", not_every_season)
     assert TestClient(app).get("/jobs?start_term=fall-2030").status_code == 200
     # An empty list, not None, which would mean "any start date".
     assert seen == [[]]

@@ -407,6 +407,13 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   (`MOVED_PARTS` in `info/sections.ts`): never delete a forward, since
   bookmarks and older extension copies still open them. The
   self-identification card stays closed while reading (`concealed`).
+- **Auto Apply's settings are the student's own** (`lib/auto-apply-settings*.ts`,
+  Settings > Auto Apply and Experimental Features): Submit for Me and Tick
+  Terms Boxes are on until turned off, the Swipe tab off until ticked on.
+  The API takes the whole object, so a switch saves through
+  `saveAutoApplySetting`, which changes one value over what the API has now.
+  A new experimental feature gets a row in Experimental Features, off by
+  default, and its screen says how to turn it on when opened by address.
 - **The Privacy Policy and Terms (`(landing)/privacy`, `(landing)/terms`)
   describe the self-hosted app as it is.** A new outbound call, a new stored
   secret or a change to what the extension may do updates the Privacy
@@ -426,6 +433,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **Prettier** runs from `frontend/` and skips the markdown docs.
 - **The shared UI folder** `src/shared-ui/` has its own rules in its
   `CLAUDE.md`. Nothing there imports Next.
+
+- **Filter choices, names and limits live in `shared/app-contract.json`**, not
+  here. Edit that file and run `node shared/sync.mjs`; `filterOptions` and
+  `contractFilter` (`src/lib/contract-options.ts`) read the copy. The apps get
+  the same list, so typing a choice here would leave them behind.
 
 ## Where to read before you change a screen
 
