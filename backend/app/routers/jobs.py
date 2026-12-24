@@ -54,6 +54,7 @@ of: a job tagged in job_role_tags with any of them, KAN-155),
 ?custom_role= (a role the student typed that job_roles lacks, "UX
 Researcher"; repeated, at most 5: a job whose title says its words, in
 order; one Role filter with ?role=, so a job matching either is kept),
+?company= (one company's openings, by its GET /companies key),
 ?job_type= (internship among them, KAN-233) and ?experience= (new_grad,
 experienced; repeated, any of: new_grad takes in the internships, whose
 level is student, KAN-284), ?posted_within=
@@ -95,6 +96,7 @@ from app.deps import (
     get_signed_in_applicant_id,
 )
 from app.models import dto
+from app.queries.companies import listed_directory
 from app.queries.jobs import home, kept
 from app.queries.jobs.facets import (
     fetch_facets,
@@ -162,6 +164,8 @@ async def read_filters(
     # All Filters' "Auto Apply Supported": only job postings auto apply can
     # fill (every hiring system the Fill engine fills, app/auto_apply/hosts.py).
     auto_apply: bool = False,
+    # One company's openings, by its directory key (GET /companies).
+    company: str | None = Query(None, max_length=200, pattern=r"^[a-z0-9]+$"),
     # /search's words, read by the role resolver (JobFilters.query_roles).
     q: str | None = Query(None, max_length=200),
     applicant_id: uuid.UUID | None = Depends(get_signed_in_applicant_id),
@@ -175,7 +179,12 @@ async def read_filters(
     if min_pay is not None and max_pay is not None and min_pay > max_pay:
         min_pay, max_pay = max_pay, min_pay
     search = await read_search(db, q)
+    companies = None
+    if company is not None:
+        hit = (await listed_directory(db)).get(company)
+        companies = hit.spellings if hit else ()
     return JobFilters(
+        companies=companies,
         places=location,
         work_styles=work_style,
         roles=role,
@@ -433,8 +442,10 @@ async def get_job_company(
     job = await postings.listed(db, job_id)
     if job is None:
         raise HTTPException(404, "That job isn't open any more.")
+    key = briefs.company_key(job.company_name or "")
     return JobCompany(
         company=job.company_name or "",
+        key=key if key in await listed_directory(db) else None,
         website=f"https://{job.company_domain}" if job.company_domain else None,
         facts=await briefs.brief_for(db, job.company_name, job_id),
     )

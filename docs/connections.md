@@ -2,9 +2,11 @@
 
 For each job, HireLoop suggests people the applicant could reach out to:
 recruiters, the team that hires for the role, people doing the job now, and
-alumni of their schools at the company. It shows in the web app only, and
-only once the applicant has applied: on the job's Company tab and on the
-application's own page. The extension no longer shows it, so the side panel
+alumni of their schools at the company. It shows in the web app only, before
+applying too: in the job page's Overview, on the application's own page and on
+the company's page (`/companies/{key}`), which lists recruiter, alumni and
+team-page searches and the contacts its newest 20 postings name (at most 5,
+each with its posting). The extension no longer shows it, so the side panel
 stays short and the extension keeps nothing about people.
 
 ## Where the people come from
@@ -54,6 +56,7 @@ fourth that is off until a web search model is set:
 | Route | Use |
 | --- | --- |
 | `GET /jobs/{id}/connections` | A job the Jobs page lists. A signed-in applicant also gets one they track that the Jobs page doesn't list (an auto-tracked job, or a posting that closed after they applied). Signed out: no alumni searches. 404 for any other job, another applicant's tracked job included. |
+| `GET /companies/{key}/connections` | One company's recruiter, alumni and team-page searches and the contacts its current postings name. Signed out: no alumni searches. 404 for a company with no listed posting. A note or web search from there sends the company's name with no job. |
 | `POST /connections/search` | The live web search: `job_posting_id` or the job's company and title. 503 when `SCOUT_ENDPOINTS_SEARCH` is unset or no search model answers, 429 past the limit. `web_search` on the connections answer says whether to offer it. |
 | `POST /connections/note` | The drafted note: `kind`, optional `name` or `school`, and `job_posting_id` or the job's company, title and text. 429 past the limit, 503 with no model. |
 
@@ -61,10 +64,8 @@ fourth that is off until a web search model is set:
 
 - A search link is drawn only when it is https on `www.linkedin.com` or
   `www.google.com` (`frontend/src/lib/connections.ts`).
-- The web app asks for connections only once the applicant has applied
-  (`appliedAt` set, or the application at an applied stage), so the
-  Company tab and the application page show nothing for a job still saved or
-  in progress. `POST /autofill/connections` was removed with the extension's
+- The web app shows connections before the applicant applies (the person's
+  call, 2026-12-22). `POST /autofill/connections` was removed with the extension's
   section; a job's id is the only way in.
 - Nothing about the people found is written to the database or the logs.
 - The search chain never falls back to the default chain or the stack's

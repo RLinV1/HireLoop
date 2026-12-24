@@ -412,6 +412,21 @@
     return boxes.some((box) => box && own(box) && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']"));
   }
 
+  function listFilled(el) {
+    const shown = words(textOf(el));
+    return Boolean(shown) && !/^(select( one)?|choose|please select)$/.test(shown);
+  }
+
+  function pressed(el) {
+    return el.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(el.className);
+  }
+
+  function filledNow(d) {
+    if (d.kind === "listbox") return listFilled(d.el);
+    if (d.kind === "combobox") return comboFilled(d.el);
+    return d.kind === "buttons" && d.options.some((o) => pressed(o.el));
+  }
+
   function drawnList(el) {
     return el.getAttribute("role") === "combobox" && !["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)
       && !el.isContentEditable && !el.querySelector("input:not([type='hidden']), select, textarea");
@@ -519,8 +534,7 @@
         if (el.closest("[data-automation-id='header'], [role='banner'], nav")) continue;
         if (!visible(el) || !usable(el)) continue;
         const d = base(el, "listbox", labelFor(el));
-        const shown = words(textOf(el));
-        d.filled = Boolean(shown) && !/^(select( one)?|choose|please select)$/.test(shown);
+        d.filled = listFilled(el);
         out.push(d);
       } else if ((el.isContentEditable || el.getAttribute("contenteditable") === "true") && !(el.parentElement && el.parentElement.closest("[contenteditable='true']"))) {
         if (!visible(el)) continue;
@@ -536,7 +550,7 @@
           const d = base(el, "buttons", precedingText(el, 4));
           d.required = d.required || marked(d.label);
           d.options = kids.map((k) => ({ label: textOf(k), value: textOf(k), el: k }));
-          d.filled = kids.some((k) => k.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(k.className));
+          d.filled = kids.some(pressed);
           out.push(d);
         }
       }
@@ -601,5 +615,5 @@
     return () => doc.removeEventListener("load", loaded, true);
   }
 
-  return { scan, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, PANEL_HOST_ID, QUESTION_HOST_ID };
+  return { scan, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, PANEL_HOST_ID, QUESTION_HOST_ID };
 });

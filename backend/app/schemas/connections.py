@@ -17,6 +17,9 @@ class PostingContactOut(BaseModel):
     role: str
     name: str | None = None
     email: str | None = None
+    # On a company's list: the posting that names them.
+    job_id: uuid.UUID | None = None
+    job_title: str | None = None
 
 
 class SearchLinkOut(BaseModel):

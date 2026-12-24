@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import get_engine
-from app.scraper.closures import detect_and_close, update_sources
+from app.scraper.closures import bulk_update_sources, detect_and_close, update_sources
 
 pytestmark = pytest.mark.anyio
 
@@ -276,3 +276,47 @@ async def test_update_sources_empty_list_is_noop(database):
             "SELECT count(*) FROM job_sources WHERE schedule_id = :sid"
         ), {"sid": board})).scalar()
         assert count == 0
+
+
+async def test_a_read_without_inline_descriptions_keeps_the_stored_version(database):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn)
+        await update_sources(conn, board, [(URL_A, "1")], inline_versions={URL_A: 3})
+        await update_sources(conn, board, [(URL_A, "1")])
+
+        row = (await conn.execute(
+            text("SELECT description_version, description_fetched_at FROM job_sources")
+        )).one()
+        assert row.description_version == 3
+        assert row.description_fetched_at is not None
+
+
+async def test_a_link_listed_twice_is_written_once(database):
+    async with get_engine().begin() as conn:
+        board = await _seed_schedule(conn)
+        await update_sources(conn, board, [(URL_A, "1"), (URL_A, "2")])
+
+        assert await conn.scalar(text("SELECT count(*) FROM job_sources")) == 1
+
+
+async def test_a_board_is_upserted_with_one_array_per_column():
+    calls = []
+
+    class Recorder:
+        async def execute(self, statement, params=None):
+            calls.append((str(statement), params))
+
+    board = uuid.uuid4()
+    await bulk_update_sources(
+        Recorder(), [(board, [(URL_A, "1"), (URL_A, "2")], {URL_A: 3})]
+    )
+    await bulk_update_sources(Recorder(), [(board, [], None)])
+
+    [(statement, params)] = calls
+    assert "unnest(" in statement
+    assert params == {
+        "schedule_ids": [board],
+        "apply_urls": [URL_A],
+        "external_ids": ["2"],
+        "versions": [3],
+    }

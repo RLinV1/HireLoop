@@ -429,6 +429,77 @@ test("a search box is searched only after the list the field before left open is
   assert.equal(out[0].status, "filled");
 });
 
+test("what the applicant types while a fill runs is not written over", async () => {
+  const dom = load("greenhouse-like.html");
+  const doc = dom.window.document;
+  const fields = scan(doc);
+  doc.getElementById("phone").value = "+44 7000 TYPED";
+  const results = await fillAll(fields, buildFacts(sampleData()), quick);
+  assert.equal(doc.getElementById("phone").value, "+44 7000 TYPED");
+  assert.equal(results.find((r) => r.d.el.id === "phone").status, "kept");
+  assert.equal(doc.getElementById("first_name").value, "Sam");
+});
+
+async function whileFilling(body, during, facts = buildFacts(sampleData()), ctx = {}) {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(body, { url: "https://example.test/apply", pretendToBeVisual: true }).window.document;
+  const slow = async () => {
+    during(doc);
+    return null;
+  };
+  const results = await fillAll(scan(doc), facts, { wait: () => Promise.resolve(), getResume: slow, ...ctx });
+  return { doc, status: Object.fromEntries(results.map((r) => [r.d.el.id, r.status])) };
+}
+
+test("a cover letter or preferred name typed while a fill runs is kept", async () => {
+  const facts = buildFacts(sampleData());
+  delete facts.preferred_name;
+  const { doc, status } = await whileFilling(
+    `<label>Resume<input type="file" id="r"></label><label>Cover letter<textarea id="c" name="cover_letter"></textarea></label><label>Preferred first name*<input id="n" required></label>`,
+    (d) => {
+      d.getElementById("c").value = "MY OWN WORDS";
+      d.getElementById("n").value = "Robin";
+    },
+    facts,
+    { getCoverLetter: async () => ({ letter: { id: "1", name: "L", text: "SAVED LETTER" }, match: "default" }) },
+  );
+  assert.equal(doc.getElementById("c").value, "MY OWN WORDS");
+  assert.equal(doc.getElementById("n").value, "Robin");
+  assert.equal(status.c, "kept");
+  assert.equal(status.n, "kept");
+});
+
+test("a dial code the page wrote during a fill is not a phone number", async () => {
+  const { doc } = await whileFilling(`<label>Resume<input type="file" id="r"></label><label>Phone<input id="t" type="tel"></label>`, (d) => {
+    d.getElementById("t").value = "+1";
+  });
+  assert.equal(doc.getElementById("t").value, "631-555-0100");
+});
+
+test("a list, radio or checkbox choice made while a fill runs is kept", async () => {
+  const body = `<label>Resume<input type="file" id="r"></label>
+    <label>State<select id="s"><option value="">Select</option><option>New York</option><option>Texas</option></select></label>
+    <fieldset><legend>Are you legally authorized to work in the United States?</legend><label><input type="radio" name="a" id="yes">Yes</label><label><input type="radio" name="a" id="no">No</label></fieldset>
+    <label><input type="checkbox" id="age">Are you at least 18 years of age?</label>`;
+  const untouched = await whileFilling(body, () => {});
+  assert.equal(untouched.doc.getElementById("s").value, "New York");
+  assert.equal(untouched.doc.getElementById("yes").checked, true);
+  const { doc } = await whileFilling(body, (d) => {
+    d.getElementById("s").value = "Texas";
+    d.getElementById("no").checked = true;
+  });
+  assert.equal(doc.getElementById("s").value, "Texas");
+  assert.equal(doc.getElementById("no").checked, true);
+});
+
+test("countLeft: a step that only asks for a file is not an application ready to submit", () => {
+  const { countLeft } = require("../src/content/fill.js");
+  const upload = { status: "filled", key: "resume", d: { kind: "file" } };
+  assert.equal(countLeft([upload], null).account, true);
+  assert.equal(countLeft([upload, { status: "never", d: { kind: "text" } }], null).account, true);
+  assert.equal(countLeft([upload, { status: "filled", key: "first_name", d: { kind: "text" } }], null).account, false);
+});
+
 test("countLeft: a page whose only field is never touched holds no form; every empty required field counts", () => {
   const { countLeft } = require("../src/content/fill.js");
   assert.equal(countLeft([{ status: "never", d: {} }], null).total, 0);
@@ -779,4 +850,83 @@ test("a closed react-select that opens only on a press is pressed without first 
   const [result] = await fillAll(scan(doc), buildFacts(sampleData()), { ...quick, wait: async (ms) => { waited += ms; } });
   assert.equal(result.status, "filled");
   assert.ok(waited <= 500, `${waited} ms`);
+});
+
+test("a custom list or Yes/No pick made while a fill runs is kept", async () => {
+  const body = `<label>Resume<input type="file" id="r"></label>
+    <label id="sl">State</label><button id="s" type="button" aria-haspopup="listbox" aria-controls="u" aria-labelledby="sl">Select One</button>
+    <ul id="u" role="listbox"><li role="option">New York</li><li role="option">Texas</li></ul>
+    <p>Are you legally authorized to work in the United States?</p><div id="g"><button type="button" id="yes">Yes</button><button type="button" id="no">No</button></div>`;
+  const wire = (doc) => {
+    for (const o of doc.querySelectorAll("li")) o.onclick = () => { doc.getElementById("s").textContent = o.textContent; };
+    for (const b of doc.querySelectorAll("#g button")) b.onclick = () => b.setAttribute("aria-pressed", "true");
+  };
+  const untouched = await whileFilling(body, wire);
+  assert.equal(untouched.doc.getElementById("s").textContent, "New York");
+  assert.equal(untouched.doc.getElementById("yes").getAttribute("aria-pressed"), "true");
+  const { doc, status } = await whileFilling(body, (d) => {
+    wire(d);
+    d.getElementById("s").textContent = "Texas";
+    d.getElementById("no").setAttribute("aria-pressed", "true");
+  });
+  assert.equal(doc.getElementById("s").textContent, "Texas");
+  assert.equal(doc.getElementById("yes").getAttribute("aria-pressed"), null);
+  assert.equal(status.s, "kept");
+});
+
+test("states the page refills during a fill are not the person's choice", async () => {
+  const { doc } = await whileFilling(
+    `<label>Resume<input type="file" id="r"></label><label>State<select id="s"><option value="">Select</option><option>Ontario</option></select></label>`,
+    (d) => {
+      d.getElementById("s").innerHTML = "<option>Alabama</option><option>New York</option>";
+      d.getElementById("s").selectedIndex = 1;
+      d.getElementById("s").selectedIndex = 0;
+    },
+  );
+  assert.equal(doc.getElementById("s").value, "New York");
+});
+
+function drawn(body, wire) {
+  const { JSDOM } = require("jsdom");
+  const doc = new JSDOM(body, { url: "https://example.test/apply", pretendToBeVisual: true }).window.document;
+  wire(doc);
+  return fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() }).then(() => doc);
+}
+
+test("a preview the list puts on its button as it opens is not the person's pick", async () => {
+  const doc = await drawn(
+    `<label id="gl">Gender</label><button id="g" type="button" aria-haspopup="listbox" aria-controls="u" aria-labelledby="gl">Select One</button><ul id="u" role="listbox"></ul>`,
+    (d) => {
+      const button = d.getElementById("g");
+      button.onclick = () => {
+        d.getElementById("u").innerHTML = "<li role='option'>Female</li><li role='option'>Male</li><li role='option'>Decline to answer</li>";
+        button.textContent = "Female";
+        for (const o of d.querySelectorAll("li")) o.onclick = () => { button.textContent = o.textContent; };
+      };
+    },
+  );
+  assert.equal(doc.getElementById("g").textContent, "Decline to answer");
+});
+
+test("options a list draws inside its own box are not the person's pick", async () => {
+  const doc = await drawn(`<label id="sl">State*</label><div id="s" role="combobox" tabindex="0" aria-labelledby="sl" aria-required="true">Select</div>`, (d) => {
+    const box = d.getElementById("s");
+    box.onclick = (e) => {
+      if (e.target !== box || box.firstElementChild) return;
+      box.innerHTML = "<ul role='listbox'><li role='option'>Texas</li><li role='option'>New York</li></ul>";
+      for (const o of box.querySelectorAll("li")) o.onclick = () => { box.textContent = o.textContent; };
+    };
+  });
+  assert.equal(doc.getElementById("s").textContent, "New York");
+});
+
+test("a state picked after the page refilled the list is kept", async () => {
+  const { doc } = await whileFilling(
+    `<label>Resume<input type="file" id="r"></label><label>State<select id="s"><option value="">Select</option><option>Ontario</option></select></label>`,
+    (d) => {
+      d.getElementById("s").innerHTML = '<option value="">Select</option><option>New York</option><option>Texas</option>';
+      d.getElementById("s").value = "Texas";
+    },
+  );
+  assert.equal(doc.getElementById("s").value, "Texas");
 });
