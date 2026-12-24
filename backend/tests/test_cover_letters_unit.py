@@ -227,3 +227,9 @@ def test_many_letters_are_checked_on_plain_data_and_each_posting_is_read_once(mo
 
     assert [c.text for c in found[one]] == ["Kafka"] and [c.text for c in found[two]] == ["five thousand"]
     assert len(built) == 1
+
+
+def test_a_degree_written_out_is_the_one_the_resume_shortens():
+    body = "I am working toward a Bachelor of Science in Computer Science."
+    assert letters.claims(body, ["BS Computer Science"], company=None, title=None) == []
+    assert [c.text for c in letters.claims(body, ["Computer Science"], company=None, title=None)] == ["Bachelor of Science"]

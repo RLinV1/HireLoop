@@ -13,7 +13,7 @@ export async function HiddenSitesNote({
   if (!hidesSites(await getSavedPreferences(), filters)) return null;
   return (
     <span className={className}>
-      Jobs on sites you turned off are hidden.{" "}
+      Jobs from sources you turned off are hidden.{" "}
       <TextLink href="/settings/preferences">Settings &gt; Job Preferences</TextLink>
     </span>
   );

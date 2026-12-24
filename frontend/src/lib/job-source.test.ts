@@ -2,22 +2,28 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { hiddenSitesError, SITE_OPTIONS, siteLabel, toggleSite } from "./job-source.ts";
+import {
+  hiddenSourcesError,
+  SITE_OPTIONS,
+  siteLabel,
+  SOURCE_OPTIONS,
+  toggleSource,
+} from "./job-source.ts";
 
 const link = "https://recruiting.paylocity.com/1";
 
 test("names the job's site, and the list it was found through", () => {
-  assert.equal(siteLabel({ apply_url: link, site: "paylocity" }), "Paylocity");
+  assert.equal(siteLabel({ apply_url: link, site: "paylocity" }), "Company Job Board · Paylocity");
   assert.equal(
     siteLabel({ apply_url: link, site: "successfactors", source: null }),
-    "SuccessFactors",
+    "Company Job Board · SuccessFactors",
   );
   assert.equal(
     siteLabel({ apply_url: link, site: "paylocity", source: "simplify" }),
-    "Paylocity · via Simplify",
+    "Simplify · Paylocity",
   );
   assert.equal(siteLabel({ apply_url: link, site: "jobright", source: "jobright" }), "Jobright");
-  assert.equal(siteLabel({ apply_url: link, site: "company" }), "Company Site");
+  assert.equal(siteLabel({ apply_url: link, site: "company" }), "Company Job Board · Company Site");
 });
 
 test("no usable link, or an API that names no site, shows none", () => {
@@ -32,24 +38,19 @@ test("offers exactly the sites the API knows", () => {
   );
   const literal = python.match(/JobSiteKey = Literal\[([^\]]*)\]/)?.[1] ?? "";
   const keys = [...literal.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(SITE_OPTIONS.map((o) => o.value).sort(), keys.sort());
+  assert.deepEqual([...SITE_OPTIONS, ...SOURCE_OPTIONS].map((o) => o.value).sort(), keys.sort());
 });
 
-test("turning a site off and on again leaves the list as it was, in the options' order", () => {
-  assert.deepEqual(toggleSite(["lever", "workday"], "ashby"), ["ashby", "lever", "workday"]);
-  assert.deepEqual(toggleSite(toggleSite(["lever", "workday"], "lever"), "lever"), [
-    "lever",
-    "workday",
-  ]);
+test("turning a source off and on again leaves the list as it was, in the options' order", () => {
+  assert.deepEqual(toggleSource(["jobright"], "boards"), ["boards", "jobright"]);
+  assert.deepEqual(toggleSource(toggleSource(["jobright"], "simplify"), "simplify"), ["jobright"]);
 });
 
-test("refuses a choice that would hide every job", () => {
-  const all = SITE_OPTIONS.map((o) => o.value);
-  assert.equal(hiddenSitesError([]), null);
-  assert.equal(hiddenSitesError(all), "Keep at least one job site on.");
+test("refuses to turn every source off", () => {
+  assert.equal(hiddenSourcesError([]), null);
+  assert.equal(hiddenSourcesError(["boards", "simplify"]), null);
   assert.equal(
-    hiddenSitesError(all.filter((s) => s !== "simplify")),
-    "Keep at least one site besides Simplify on.",
+    hiddenSourcesError(["boards", "simplify", "jobright"]),
+    "Keep at least one job source on.",
   );
-  assert.equal(hiddenSitesError(all.filter((s) => s !== "simplify" && s !== "jobright")), null);
 });

@@ -308,8 +308,16 @@ def body_of(text: str) -> str:
     return letter_body(_SALUTATION.split(text.replace("\r\n", "\n"), maxsplit=1)[-1])
 
 
+_DEGREES = {
+    r"\bB\.?S\.?(?!\w)": "Bachelor of Science",
+    r"\bB\.?A\.?(?!\w)": "Bachelor of Arts",
+    r"\bM\.?S\.?(?!\w)": "Master of Science",
+}
+
+
 def _checker(own: list[str], company: str | None, title: str | None, posting: str):
     named = [t for t in (company, title, "Hiring Manager") if t]
+    named += [name for short, name in _DEGREES.items() if any(re.search(short, text) for text in own)]
     return truth.checker(own, named, posting=posting or None, company=company, spelled=True)
 
 

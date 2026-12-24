@@ -13,7 +13,9 @@ import {
 import { DateField } from "@/components/date-field";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { SuggestField } from "@/components/ui/suggest-field";
 import { TextField } from "@/components/ui/text-field";
+import { suggestPlaces } from "@/lib/place-actions";
 import { useToast } from "@/components/ui/toast";
 import {
   AVAILABILITY,
@@ -226,13 +228,15 @@ export function ApplicationAnswers({
               placeholder="City, State"
               value={draft.location_preferences}
               onChange={(location_preferences) => set({ location_preferences })}
+              suggest={suggestPlaces}
             />
-            <TextField
+            <SuggestField
               id="answers-internship_location"
               label="Where You'll Live During the Internship"
               placeholder="City, State"
               value={draft.internship_location ?? ""}
-              onChange={(e) => set({ internship_location: e.target.value || null })}
+              onValueChange={(place) => set({ internship_location: place || null })}
+              suggest={suggestPlaces}
             />
           </Group>
 

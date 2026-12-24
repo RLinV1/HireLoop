@@ -28,6 +28,34 @@ def _no_snapshot(monkeypatch):
     monkeypatch.setattr(job_refresh, "sweep", no_sweep)
 
 
+@pytest.fixture(autouse=True)
+def list_reads(monkeypatch) -> list[str]:
+    reads: list[str] = []
+
+    async def fake_read() -> None:
+        reads.append("lists")
+
+    monkeypatch.setattr(job_refresh, "read_lists_once", fake_read)
+    return reads
+
+
+async def test_the_lists_are_read_before_the_first_round(monkeypatch, list_reads) -> None:
+    async def fake_round(**kwargs) -> dict:
+        list_reads.append("round")
+        return {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setenv("JOBS_SNAPSHOT", "0")
+    monkeypatch.delenv("JOBS_LISTS", raising=False)
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert list_reads == ["lists", "round"]
+
+    list_reads.clear()
+    monkeypatch.setenv("JOBS_LISTS", "0")
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert list_reads == ["round"]
+
+
 async def test_the_snapshot_seeds_before_the_first_round(monkeypatch) -> None:
     order: list[str] = []
 

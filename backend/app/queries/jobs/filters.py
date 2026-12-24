@@ -73,7 +73,7 @@ from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule
 from app.scraper.constants import RECENT_DAYS
-from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, LIST_SITES
+from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, SOURCE_KEYS
 from app.services.location_resolver import Place
 from app.services.postings import LISTED, OPEN  # noqa: F401 (re-export)
 from app.services.role_resolver import title_pattern
@@ -115,12 +115,12 @@ SITE = func.coalesce(
 
 
 def on_sites(sites: Sequence[str]) -> ColumnElement[bool]:
-    either = []
-    if systems := [s for s in sites if s != "simplify"]:
-        either.append(SITE.in_(systems))
-    if lists := [s for s in sites if s in LIST_SITES]:
-        either.append(func.coalesce(Job_Post.source, "").in_(lists))
-    return or_(*either)
+    both = []
+    if systems := [s for s in sites if s not in SOURCE_KEYS]:
+        both.append(SITE.in_(systems))
+    if sources := [s for s in sites if s in SOURCE_KEYS]:
+        both.append(func.coalesce(Job_Post.source, "boards").in_(sources))
+    return and_(*both)
 
 
 def not_on(job_systems: Sequence[str]) -> ColumnElement[bool]:

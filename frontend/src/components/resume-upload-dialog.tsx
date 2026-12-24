@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { FileTextIcon } from "@/components/icons";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/shadcn/dialog";
 import { Button } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 const SLOW_MS = 90_000;
 
@@ -29,17 +31,22 @@ function Reading({ name }: { name: string }) {
 
   return (
     <Dialog open={open}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
+      <DialogContent showCloseButton={false} className="gap-6 p-6 sm:max-w-md">
+        <DialogHeader className="items-center text-center">
+          <span className="bg-brand-tint text-brand rounded-card mb-2 flex size-12 items-center justify-center">
+            <FileTextIcon aria-hidden className="size-6" />
+          </span>
           <DialogTitle>Reading Your Resume</DialogTitle>
-          <DialogDescription className="break-words">
-            Uploading {name} and reading what it says. This can take up to a minute. Keep this page
-            open.
+          <DialogDescription className="w-full">
+            <span className="text-ink block truncate font-medium" title={name}>
+              {name}
+            </span>
+            This can take up to a minute. Keep this page open.
           </DialogDescription>
         </DialogHeader>
-        <progress className="accent-brand h-2 w-full" aria-label="Reading your resume" />
+        <ProgressBar label="Reading your resume" />
         {slow && (
-          <DialogFooter>
+          <DialogFooter className="-mx-6 -mb-6">
             <p role="status" className="text-note text-ink-meta sm:mr-auto">
               This is taking longer than usual.
             </p>

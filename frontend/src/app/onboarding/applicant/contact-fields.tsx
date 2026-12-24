@@ -7,7 +7,9 @@ import {
   WebsiteGlyph,
 } from "@/app/(seeker)/profile/icons";
 import { PinIcon } from "@/components/icons";
-import { TextField, TextInput } from "@/components/ui/text-field";
+import { SuggestField } from "@/components/ui/suggest-field";
+import { TextField } from "@/components/ui/text-field";
+import { suggestPlaces } from "@/lib/place-actions";
 import type { ApplicantProfile } from "@/lib/profile-actions";
 
 import { Field, fieldId } from "./role-step";
@@ -61,30 +63,23 @@ export function LocationField({
   labelledBy?: string;
 }) {
   const id = fieldId("Location");
-  if (labelledBy)
-    return (
-      <TextInput
-        size="lg"
-        aria-labelledby={labelledBy}
-        placeholder="New York, NY"
-        maxLength={100}
-        value={value ?? ""}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    );
+  const box = (
+    <SuggestField
+      id="onboarding-location"
+      size="lg"
+      label="Location"
+      labelledBy={labelledBy ?? id}
+      placeholder="New York, NY"
+      maxLength={100}
+      value={value ?? ""}
+      onValueChange={onChange}
+      suggest={suggestPlaces}
+    />
+  );
+  if (labelledBy) return box;
   return (
     <Field Icon={PinIcon} label="Location" hint="Where you live, as forms ask it: city and state.">
-      {/* Named by the question's heading, so the bare box: a typed answer at
-          the wizard's 16px. */}
-      <TextInput
-        size="lg"
-        aria-labelledby={id}
-        aria-describedby={`${id}-hint`}
-        placeholder="New York, NY"
-        maxLength={100}
-        value={value ?? ""}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {box}
     </Field>
   );
 }

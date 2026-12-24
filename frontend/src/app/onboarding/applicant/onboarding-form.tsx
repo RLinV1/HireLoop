@@ -21,7 +21,9 @@ import { getProfile, updateProfile } from "@/lib/profile-actions";
 import { startFromResume } from "@/lib/built-resume-actions";
 import { webLink } from "@/lib/profile-links";
 import {
+  previewPrimaryResume,
   previewResume,
+  setPrimaryResume,
   uploadResume,
   type PreviewEntry,
   type ResumePreview,
@@ -508,6 +510,15 @@ export function OnboardingForm({
     }));
   }
 
+  /** The upload's contact details, saved on the profile where it holds none
+   *  and shown in Contact's fields. A value already there is left alone. */
+  async function fillEmptyProfile(uploadedId: string) {
+    const { changes } = await previewPrimaryResume(uploadedId);
+    const empty = (changes ?? []).filter((change) => !change.current);
+    if (!empty.length || (await setPrimaryResume(uploadedId, empty)).error) return;
+    fillContact(Object.fromEntries(empty.map((change) => [change.field, change.value])));
+  }
+
   /** On from the resume made here: a built one's header may hold what the
    *  student added in the editor, so the profile is read for Contact. */
   function leaveMade() {
@@ -590,15 +601,13 @@ export function OnboardingForm({
         replaceMatching: true,
         reading: preview ?? undefined,
       });
-      // What the resume's header filled on the profile (KAN-436) shows in
-      // Contact's fields, as saved, unless the student typed there.
-      fillContact(saved?.bank?.header?.added ?? {});
       // A duplicate is already uploaded (KAN-267): an upload that reached
       // the API before a dropped connection, sent again on retry. Not a
       // reason to keep the student here.
       if (uploadError && !duplicateOf) return fail(uploadError);
       setSavedResume(resume!.name);
       const uploadedId = saved?.id ?? duplicateOf;
+      if (uploadedId) await fillEmptyProfile(uploadedId);
       // AN UPLOAD OPENS AS AN EDITABLE COPY (2026-11-18): Documents' Start
       // From This Resume, so an uploader meets the editor and its Getting
       // Started too, its chapters counted from what the upload held. It

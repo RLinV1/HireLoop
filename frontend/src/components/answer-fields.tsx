@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip, RemovableChip } from "@/components/ui/chip";
+import { SuggestField, type Suggestion } from "@/components/ui/suggest-field";
 import { TextField } from "@/components/ui/text-field";
 import { cn } from "@/lib/cn";
 import {
@@ -103,17 +104,20 @@ export function RankedListField({
   value,
   onChange,
   placeholder,
+  suggest,
 }: {
   id: string;
   label: string;
   value: string[] | null;
   onChange: (next: string[] | null) => void;
   placeholder?: string;
+  /** Suggestions for what is typed; one picked joins the list at once. */
+  suggest?: (typed: string) => Promise<Suggestion[]>;
 }) {
   const [text, setText] = useState("");
   const items = value ?? [];
-  function add() {
-    const item = text.trim();
+  function add(picked = text) {
+    const item = picked.trim();
     if (item && !items.some((i) => i.toLowerCase() === item.toLowerCase())) {
       onChange([...items, item]);
     }
@@ -123,20 +127,33 @@ export function RankedListField({
     <div className="grid gap-2">
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
-          <TextField
-            id={id}
-            label={label}
-            value={text}
-            placeholder={placeholder}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              add();
-            }}
-          />
+          {suggest ? (
+            <SuggestField
+              id={id}
+              label={label}
+              value={text}
+              placeholder={placeholder}
+              onValueChange={setText}
+              onPick={add}
+              onEnter={() => add()}
+              suggest={suggest}
+            />
+          ) : (
+            <TextField
+              id={id}
+              label={label}
+              value={text}
+              placeholder={placeholder}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                add();
+              }}
+            />
+          )}
         </div>
-        <Button type="button" variant="secondary" disabled={!text.trim()} onClick={add}>
+        <Button type="button" variant="secondary" disabled={!text.trim()} onClick={() => add()}>
           Add
         </Button>
       </div>

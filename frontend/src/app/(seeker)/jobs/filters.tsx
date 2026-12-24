@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { CheckRowBox, checkRowClasses } from "@/components/ui/check-row";
 import { AllFiltersButton, ClearFiltersButton } from "@/components/filter-actions";
 import { cn } from "@/lib/cn";
-import { SITE_OPTIONS } from "@/lib/job-source";
+import { SOURCE_OPTIONS } from "@/lib/job-source";
 import { SearchFacet } from "@/shared-ui/search-facet";
 
 import {
@@ -40,6 +40,8 @@ import {
 import { AllFiltersPanel } from "./all-filters";
 import { useFeedTransition } from "./feed-transition";
 import type { JobFacets, JobLocationOption } from "./listings";
+
+const isSource = (site: string) => SOURCE_OPTIONS.some((o) => o.value === site);
 
 /**
  * The filter row on /jobs and on /search, built from the filter parts every
@@ -464,13 +466,15 @@ export function JobFilters({
         className={className}
       />
     ),
-    jobSite: (className: string) => (
+    source: (className: string) => (
       <FieldFacet
         Icon={ExternalLinkIcon}
-        label="Job Site"
-        options={optionsOf(SITE_OPTIONS)}
-        values={shown.sites}
-        onChange={(sites) => set({ sites })}
+        label="Source"
+        options={optionsOf(SOURCE_OPTIONS)}
+        values={shown.sites.filter(isSource)}
+        onChange={(sources) =>
+          set({ sites: [...sources, ...shown.sites.filter((s) => !isSource(s))] })
+        }
         className={className}
       />
     ),
@@ -517,21 +521,14 @@ export function JobFilters({
           room for. */}
       {/* Sort is always in the row, first, so on the Jobs page each facet steps
           out one place sooner: Sort takes Location's place on a phone. */}
-      {shownSort && (
-        <SortMenu
-          value={shownSort}
-          options={SORT_OPTIONS}
-          onChange={applySort}
-          className="min-w-36"
-        />
-      )}
+      {shownSort && <SortMenu value={shownSort} options={SORT_OPTIONS} onChange={applySort} />}
       {sort ? (
         <>
-          {facet.location("hidden min-w-36 @min-[26.75rem]:flex")}
-          {facet.role("hidden min-w-36 @min-[36.25rem]:flex")}
-          {facet.workplace("hidden min-w-36 @min-[46.25rem]:flex")}
-          {facet.jobType("hidden min-w-36 @min-[55.75rem]:flex")}
-          {facet.jobSite("hidden min-w-36 @min-[65.25rem]:flex")}
+          {facet.location("hidden @min-[26.75rem]:flex")}
+          {facet.role("hidden @min-[36.25rem]:flex")}
+          {facet.workplace("hidden @min-[46.25rem]:flex")}
+          {facet.jobType("hidden @min-[55.75rem]:flex")}
+          {facet.source("hidden @min-[56.5rem]:flex")}
         </>
       ) : (
         <>
@@ -539,7 +536,7 @@ export function JobFilters({
           {facet.role("hidden min-w-36 @min-[26.75rem]:flex")}
           {facet.workplace("hidden min-w-36 @min-[36.25rem]:flex")}
           {facet.jobType("hidden min-w-36 @min-[46.25rem]:flex")}
-          {facet.jobSite("hidden min-w-36 @min-[55.75rem]:flex")}
+          {facet.source("hidden min-w-36 @min-[55.75rem]:flex")}
         </>
       )}
 

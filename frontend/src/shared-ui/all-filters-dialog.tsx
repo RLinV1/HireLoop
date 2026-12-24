@@ -116,11 +116,14 @@ export function FilterSection({
   Icon,
   label,
   first = false,
+  action,
   children,
 }: {
   Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   label: string;
   first?: boolean;
+  /** At the heading's right end: a long list's Select All. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -128,6 +131,7 @@ export function FilterSection({
       <h3 className="text-body text-ink mb-2.5 flex items-center gap-2 font-semibold">
         <Icon aria-hidden className="text-ink-meta size-4 shrink-0" />
         {label}
+        {action && <span className="ml-auto">{action}</span>}
       </h3>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </section>

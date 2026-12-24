@@ -4,6 +4,7 @@ import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react
 
 import { CloseIcon, FileIcon, PdfIcon, UploadIcon } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { cn } from "@/lib/cn";
 
 const ALLOWED_EXTENSIONS = [".pdf", ".docx"];
@@ -190,17 +191,9 @@ export function ResumeUpload({
           </div>
           {/* While HireLoop reads it: a bar with no figure, since the API
               sends no progress. */}
-          {busy && <ProgressBar />}
+          {busy && <ProgressBar className="mt-3" label="Reading your resume" />}
         </div>
       )}
     </div>
-  );
-}
-
-function ProgressBar() {
-  return (
-    <span aria-hidden className="bg-ink/8 mt-3 block h-1.5 w-full overflow-hidden rounded-full">
-      <span className="bg-brand block h-full w-full animate-pulse rounded-full motion-reduce:animate-none" />
-    </span>
   );
 }

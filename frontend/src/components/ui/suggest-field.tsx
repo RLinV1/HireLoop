@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { ChevronDownIcon } from "@/components/icons";
-import { TextField } from "@/components/ui/text-field";
+import { TextField, TextInput } from "@/components/ui/text-field";
 import { cn } from "@/lib/cn";
 
 export type Suggestion = { name: string; place?: string | null };
@@ -43,8 +43,13 @@ const WAIT_MS = 150;
 export function SuggestField({
   id,
   label,
+  labelledBy,
+  size,
+  invalid,
   value,
   onValueChange,
+  onPick,
+  onEnter,
   suggest,
   openOnFocus = false,
   browse = false,
@@ -54,8 +59,17 @@ export function SuggestField({
 }: {
   id: string;
   label: string;
+  /** The id of a heading that already names the box, which then draws no
+   *  label of its own. */
+  labelledBy?: string;
+  size?: "default" | "lg";
+  invalid?: boolean;
   value: string;
   onValueChange: (value: string) => void;
+  /** Takes a picked suggestion in place of filling the box with it. */
+  onPick?: (value: string) => void;
+  /** Enter while the list is closed. */
+  onEnter?: () => void;
   /** The suggestions for what is typed, best first; at once or from the API. */
   suggest: (typed: string) => Suggestion[] | Promise<Suggestion[]>;
   /** List the suggestions as soon as the box takes focus, before any typing:
@@ -128,10 +142,12 @@ export function SuggestField({
   }, [open]);
 
   function pick(item: Suggestion) {
-    onValueChange(item.name);
+    (onPick ?? onValueChange)(item.name);
     setAsked(null);
     setOpen(false);
   }
+
+  const Box = labelledBy ? TextInput : TextField;
 
   return (
     <div
@@ -141,9 +157,11 @@ export function SuggestField({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <TextField
+      <Box
         id={id}
-        label={label}
+        {...(labelledBy ? { "aria-labelledby": labelledBy } : { label })}
+        size={size}
+        aria-invalid={invalid || undefined}
         required={required}
         maxLength={maxLength}
         placeholder={placeholder}
@@ -173,6 +191,10 @@ export function SuggestField({
             if (event.key === "ArrowDown") {
               event.preventDefault();
               openList();
+            } else if (event.key === "Enter" && onEnter) {
+              event.preventDefault();
+              setAsked(null);
+              onEnter();
             }
             return;
           }
