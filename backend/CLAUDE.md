@@ -414,11 +414,18 @@ catalog of boards is `../scraper/boards.csv`.
   both.
 - **Closure.** A posting stale on every enabled board for two complete reads
   and supported by no other board is closed (`gone_from_board`). A surge
-  guard refuses mass closures (`tests/test_closures.py`). A Workday board is read
-  only through the two-week window, so a Workday posting with no date, or older
-  than the window at the board's last read, is left open: a later removal of one
-  is never seen. The Jobs page hides it by date; an undated one it dates by
-  import, so that one can stay up to 14 days.
+  guard refuses mass closures (`tests/test_closures.py`). A Workday board is
+  read only through the two-week window, so a Workday posting with no date, or
+  older than the window at the board's last read, is left open: a later
+  removal of one is never seen. The Jobs page hides it by date; an undated one
+  it dates by import, so that one can stay up to 14 days. Every complete read,
+  unchanged ones too, upserts the board's own list into `job_sources`; only
+  the import is skipped. "Unchanged" means the same ids **and apply links**:
+  on ids alone a moved link closed the posting and imported nothing. Never
+  mark a source seen from anything but that list: touching every source kept a
+  removed posting open for good, and touching those of the last read closed
+  open ones. A board read once supports what it listed (`prior_read_at IS
+  NULL`), so a posting that moves there stays open.
 - **A board left for later** (its lane's `budget_s` is spent, or Workday keeps
   refusing) is counted as `boards_deferred` and writes nothing, and a refused
   description is not stamped, so neither counts against it.
