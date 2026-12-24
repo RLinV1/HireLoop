@@ -46,6 +46,8 @@ test("only boxes that accept the site's terms, privacy policy or data processing
     "By typing my name I sign this application and accept the terms",
     "I understand",
     "I agree to share my data with third parties",
+    "I agree to the privacy policy and consent to be contacted by phone about other roles",
+    "I accept the terms and agree to receive calls from an autodialer",
   ]) assert.equal(submit.termsBox(label), false, label);
 });
 

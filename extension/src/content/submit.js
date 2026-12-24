@@ -60,7 +60,8 @@
     "\\bmarketing\\b", "\\bnewsletter", "\\bsms\\b", "\\btext (message|messages|me)\\b", "\\btexts\\b", "\\bwhatsapp\\b",
     "\\bfuture (opportunit|job|role|position|opening|vacanc)", "\\bother (opportunit|jobs|roles|positions|openings)",
     "\\btalent (community|network|pool|pipeline)", "\\bjob alerts?\\b", "\\bpromotion", "\\boffers\\b",
-    "\\bkeep me (informed|updated|posted)\\b", "\\bcontact me\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
+    "\\bkeep me (informed|updated|posted)\\b", "\\bcontact me\\b", "\\bcontacted\\b", "\\bcalls?\\b", "\\bphone\\b",
+    "\\bauto-?dial", "\\bprerecorded\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
     "\\bevents?\\b", "\\bsurvey", "\\bshare (my )?(data|information|profile) with (third|other|partner)",
     "\\bthird[- ]part", "\\bpartners?\\b", "\\baffiliates?\\b",
   ].join("|"), "i");
