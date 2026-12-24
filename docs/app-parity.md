@@ -2,7 +2,7 @@
 
 The website is the main app. The Android, iPhone, Windows and Mac apps
 follow it. This page is the standard: where each thing lives, who may differ,
-and what a pull request must do. Status: draft, waiting for Raymond's OK. The
+and what a pull request must do. The
 parts marked **to build** do not exist yet.
 
 ## What each app is
