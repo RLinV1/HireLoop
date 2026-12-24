@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change app-contract. Update Purpose after archive.
+Keep the Android, iPhone, Windows and Mac apps in step with the website: one shared list of what the screens offer, checked so that no part falls behind.
 
 ## Requirements
 
