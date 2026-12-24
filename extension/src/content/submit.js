@@ -116,10 +116,15 @@
     return null;
   }
 
+  // "Apply" alone is also a posting page's button that only opens the form,
+  // so it counts as the final Submit only inside a form.
+  const OPENS_FORM = /^apply( now)?$/i;
+
   /** The page's one final Submit control, or null when there is none or more than one. */
   function finalSubmit(doc) {
     const found = [...doc.querySelectorAll("button, input[type='submit'], [role='button']")]
-      .filter((el) => FINAL.test(wordsOf(el)) && !disabled(el) && shown(el));
+      .filter((el) => FINAL.test(wordsOf(el)) && !disabled(el) && shown(el))
+      .filter((el) => !OPENS_FORM.test(wordsOf(el)) || Boolean(el.closest("form")));
     return found.length === 1 ? found[0] : null;
   }
 

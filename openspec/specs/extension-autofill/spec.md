@@ -1492,6 +1492,11 @@ With the applicant's Submit for me setting on (the default), Auto Apply SHALL pr
 - **WHEN** the pressed form stays on the page without saying the application went in
 - **THEN** the tab and the application show Needs you
 
+#### Scenario: A posting page's Apply button
+
+- **WHEN** a page's only button that says Apply sits outside any form, as a posting page's button that opens the form does
+- **THEN** it is not the final Submit, and it is never pressed for the applicant
+
 #### Scenario: Submit for me is off
 
 - **WHEN** the applicant turned Submit for me off

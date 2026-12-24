@@ -20,3 +20,7 @@ Raymond asked that Auto Apply submit the jobs he swipes right on and tick the ac
 ## Open
 
 - Real hiring sites in Chrome are untested here: confirmation wording, sites that submit through a script after a delay, and invisible reCAPTCHA v3 without a widget.
+
+## Hardening (Dec 24)
+
+- A button that says only "Apply" or "Apply now" counts as the final Submit only inside a form, so a posting page's Apply button, which opens the form, is never pressed by Submit for me. Tests in `test/submit-for-me.test.js`.

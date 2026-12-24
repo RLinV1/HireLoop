@@ -104,6 +104,10 @@ test("one final Submit with nothing of the applicant's is pressed, and only then
   assert.equal(sent, 1);
   assert.equal(armed, 1, "the submit watch starts before the press");
 
+  const inForm = page(`<form id="f"><input name="a"><button type="submit">Apply</button></form>`);
+  inForm.getElementById("f").addEventListener("submit", (e) => { sent++; e.preventDefault(); });
+  assert.equal(submit.pressSubmit(inForm), true, "an Apply button inside the form is its Submit");
+
   const cases = {
     two: `<form><button type="submit">Submit</button><button type="submit">Submit application</button></form>`,
     next: `<form><button type="submit">Next</button></form>`,
@@ -113,6 +117,7 @@ test("one final Submit with nothing of the applicant's is pressed, and only then
     disabled: `<form><button type="submit" disabled>Submit</button></form>`,
     hidden: `<form><button type="submit" style="display:none">Submit</button></form>`,
     linkedin: `<form><button type="button">Apply with LinkedIn</button></form>`,
+    posting: `<h1>Backend Intern</h1><button type="button">Apply now</button><form><input name="a"><button type="button">Next</button></form>`,
   };
   for (const [name, html] of Object.entries(cases)) {
     const doc = page(html);
