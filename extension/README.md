@@ -762,8 +762,8 @@ npm run film:capture, film:render, film:finish        # the animated film: front
   for a stack that wants the signup confirmed: the script opens the
   confirmation link it finds there).
 
-- `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
-  video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
+- `demo` (`test/browser/demo.mjs`) records the narrated demo
+  tour at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
   beside the page while the extension works, against a running stack (with
   Local AI turned on and a pulled
   model): a resume uploaded and tailored, Auto Apply filling the real

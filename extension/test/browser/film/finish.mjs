@@ -19,6 +19,11 @@ const colour = ["-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc"
 ffmpeg(...input, "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-level", "4.2", "-crf", "17", "-threads", "3", "-rc-lookahead", "15", ...colour, ...sound, at("hireloop-film.mp4"));
 ffmpeg("-ss", "78.5", "-i", at("hireloop-film.mp4"), "-frames:v", "1", "-q:v", "2", at("hireloop-film-poster.jpg"));
 
+const web = ["-i", at("hireloop-film.mp4"), "-vf", "fps=30", "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-b:v", "1230k", "-maxrate", "4000k", "-bufsize", "8000k", "-threads", "2", "-rc-lookahead", "30", ...colour, "-passlogfile", at("web")];
+ffmpeg(...web, "-pass", "1", "-an", "-f", "null", "-");
+ffmpeg(...web, "-pass", "2", "-c:a", "aac", "-b:a", "128k", at("hireloop-film-web.mp4"));
+assert.ok(fs.statSync(at("hireloop-film-web.mp4")).size < 15e6);
+
 const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_packets", "-show_entries", "stream=codec_name,width,height,r_frame_rate,nb_read_packets,pix_fmt:format=duration,size", "-of", "json", at("hireloop-film.mp4")]));
 const video = info.streams.find((s) => s.width);
 assert.deepEqual([video.width, video.height, video.r_frame_rate, Number(video.nb_read_packets)], [1920, 1080, `${FPS}/1`, LENGTH * FPS]);

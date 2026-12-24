@@ -441,9 +441,9 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   `docs/editor-walkthrough.md`, then `../docs/live_page.md`,
   `../docs/cut_to_one_page.md` and `../docs/tailor_resume.md`.
 - Sign-in, signup, OAuth, password reset: `docs/auth.md`.
-- The home page's demo video (`public/demo/`), how to record it again and
-  what it may show: `docs/demo-video.md`. The animated film, which no page
-  uses: `docs/demo-film.md`.
+- The film on the `/demo` page (`public/demo/`), how to render it again and
+  what it may show: `docs/demo-film.md`. The recorded tour it replaced:
+  `docs/demo-video.md`.
 - shadcn components and their local forks: `docs/shadcn.md`.
 - Search: `../docs/search.md`. Sent resumes: `../docs/sent_resume.md`. Cover
   letters: `../docs/cover_letters.md`. Email tracker: `../docs/email_tracker.md`.
