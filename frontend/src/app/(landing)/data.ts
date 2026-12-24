@@ -75,8 +75,8 @@ export const hero = {
   // logo is a loop too.
   title: "Your whole job search, in one loop.",
   // The promise, step by step, starting from what the student does first.
-  // Auto apply fills the form and the student clicks Submit
-  // (autofiller_extension/CLAUDE.md), so it never says HireLoop applies or sends.
+  // It doesn't say HireLoop applies or sends: Submit for Me presses Submit only
+  // on a queued form with nothing left for the student (extension/src/content/submit.js).
   // It ends on why: the time HireLoop saves goes into each application's
   // quality, the headline's promise (the user's call, 2026-11-20). It opened
   // "HireLoop learns your experience", which was vague and sounded like a
@@ -154,8 +154,8 @@ export const testimonial = {
  * exist (resources/catalog.ts); the home page's FAQ held them until the user
  * took it off (KAN-923, 2026-11-19).
  * Each answer is a claim about the product: the jobs' source must match the
- * hiring-system list above, and "you press Submit" is auto-apply's rule
- * (autofiller_extension/CLAUDE.md). Pricing is not set, so the cost answer says
+ * hiring-system list above, and who submits must match Submit for Me
+ * (Settings > Auto Apply, on until turned off; extension/src/content/submit.js). Pricing is not set, so the cost answer says
  * no more than the header's "Get started for free".
  */
 export const faqs = [
@@ -179,7 +179,7 @@ export const faqs = [
   {
     question: "Does HireLoop apply without me?",
     answer:
-      "No. HireLoop tailors your resume and the Chrome extension fills in the company's form, but you check every application and press Submit yourself.",
+      "It can. The Chrome extension fills in each queued form and, with Submit for Me on, presses Submit once nothing is left for you. A form with a CAPTCHA, an account to make or a question only you can answer waits for you. Turn Submit for Me off in Settings > Auto Apply to press every Submit yourself.",
   },
   {
     question: "How much does it cost?",
