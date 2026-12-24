@@ -1,5 +1,6 @@
 import re
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,12 +9,19 @@ from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
 from workit_scraper.providers import PROVIDERS
 
+from app.auto_apply.hosts import GH_JID_URL_PATTERN
 from app.db import get_session
-from app.deps import get_signed_in_applicant, get_signed_in_applicant_id
+from app.deps import (
+    get_current_account,
+    get_signed_in_applicant,
+    get_signed_in_applicant_id,
+)
 from app.main import app
-from app.queries.jobs.facets import fetch_facets, site_counts
+from app.queries.jobs import home
 from app.queries.jobs.filters import JobFilters, matching
 from app.queries.jobs.listings import fetch_listings
+from app.schemas.auth import AccountType, AuthenticatedAccount
+from app.schemas.jobs import HomeMatches
 from app.schemas.preferences import JobPreferences
 from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, SITE_KEYS
 
@@ -83,22 +91,73 @@ def test_jobs_named_by_id_are_never_hidden():
     assert "job_sources" not in sql(JobFilters(job_ids=[uuid.uuid4()], hidden_sites=["lever"]))
 
 
-def test_facet_counts_include_the_jobs_found_through_a_list():
-    rows = [("paylocity", "simplify", 2), ("paylocity", None, 3), ("jobright", "jobright", 4)]
-    assert {c.value: c.jobs for c in site_counts(rows)} == {
-        "paylocity": 5, "simplify": 2, "jobright": 4,
-    }
-
-
 def test_preferences_keep_hidden_sites_once_and_leave_them_out_when_unsent():
     assert JobPreferences().hidden_job_sites is None
     assert JobPreferences(hidden_job_sites=["lever", "lever"]).hidden_job_sites == ["lever"]
 
 
-@pytest.mark.parametrize("bad", [["monster"], list(SITE_KEYS)])
-def test_preferences_refuse_an_unknown_site_or_every_site(bad):
-    with pytest.raises(ValidationError):
+@pytest.mark.parametrize(("bad", "said"), [
+    (["monster"], "Input should be"),
+    (list(SITE_KEYS), "Keep at least one job site ticked."),
+    ([k for k in SITE_KEYS if k != "simplify"], "Keep at least one site besides Simplify ticked."),
+    (["lever"] * (len(SITE_KEYS) + 1), "at most"),
+])
+def test_preferences_refuse_hidden_sites_that_are_unknown_too_many_or_leave_no_job(bad, said):
+    with pytest.raises(ValidationError, match=said):
         JobPreferences(hidden_job_sites=bad)
+
+
+def test_one_real_site_left_on_is_enough():
+    hidden = [k for k in SITE_KEYS if k not in ("simplify", "jobright")]
+    assert JobPreferences(hidden_job_sites=hidden).hidden_job_sites == hidden
+
+
+def test_a_companys_own_page_showing_a_greenhouse_posting_reads_as_greenhouse():
+    clause = sql(JobFilters(sites=["greenhouse"])).lower()
+    assert clause.index("job_sources") < clause.index("substring") < clause.index("gh_jid")
+    assert clause.index("gh_jid") < clause.index("'company'")
+    pattern = re.compile(GH_JID_URL_PATTERN, re.IGNORECASE)
+    assert pattern.match("https://careers.acme.example/open?gh_jid=123")
+    assert not pattern.match("https://careers.acme.example/open?gh_jid=abc")
+
+
+def test_homes_kept_matches_are_keyed_by_the_hidden_sites(monkeypatch):
+    me = uuid.uuid4()
+    hidden, scored = [], []
+
+    async def made_from(db, applicant_id):
+        return ("unchanged",)
+
+    async def fetch_hidden(db, applicant_id):
+        return list(hidden)
+
+    async def load_bank(db, applicant_id):
+        return SimpleNamespace(entries=[object()], skills=[])
+
+    async def home_matches(db, account, bank, **kwargs):
+        scored.append(kwargs["hidden_sites"])
+        return HomeMatches(top=[], auto_apply=[], strong_posted=[])
+
+    monkeypatch.setattr("app.routers.jobs.kept.made_from", made_from)
+    monkeypatch.setattr("app.routers.jobs.fetch_hidden_sites", fetch_hidden)
+    monkeypatch.setattr("app.routers.jobs.load_bank", load_bank)
+    monkeypatch.setattr(home, "home_matches", home_matches)
+    app.dependency_overrides[get_session] = lambda: None
+    app.dependency_overrides[get_current_account] = lambda: AuthenticatedAccount(
+        id=me, email="a@example.com", full_name="A",
+        account_type=AccountType.APPLICANT, onboarding_completed=True,
+    )
+    home.KEPT.clear()
+    try:
+        url = f"/jobs/recommended/{me}/home?posted_within=30&min_match=0"
+        client = TestClient(app)
+        assert client.get(url).status_code == client.get(url).status_code == 200
+        hidden.append("lever")
+        assert client.get(url).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+        home.KEPT.clear()
+    assert scored == [[], ["lever"]]
 
 
 @pytest.fixture
@@ -162,10 +221,18 @@ async def test_postgres_names_and_filters_each_jobs_site(database):
                 text("INSERT INTO job_sources (schedule_id, apply_url) VALUES (:s, :url)"),
                 {"s": schedule, "url": url},
             )
+        second = await session.scalar(
+            text("INSERT INTO scraper_schedules (ats, token, company)"
+                 " VALUES ('workday', 'acme', 'Acme') RETURNING id"))
+        await session.execute(
+            text("INSERT INTO job_sources (schedule_id, apply_url) VALUES (:s, :url)"),
+            {"s": second, "url": jobs[0][0]},
+        )
         await session.commit()
 
         async def sites(**filters):
             found = await fetch_listings(session, 10, JobFilters(**filters))
+            assert len(found) == len({job.apply_url for job in found})
             return {job.apply_url: job.site for job in found}
 
         assert await sites() == dict(zip(
@@ -175,7 +242,3 @@ async def test_postgres_names_and_filters_each_jobs_site(database):
         ))
         assert set(await sites(sites=["simplify", "icims"])) == {jobs[1][0], jobs[3][0]}
         assert set(await sites(hidden_sites=["simplify", "company"])) == {jobs[0][0], jobs[3][0]}
-        facets = await fetch_facets(session)
-        assert {c.value: c.jobs for c in facets.job_site} == {
-            "successfactors": 1, "paylocity": 1, "simplify": 1, "company": 1, "icims": 1,
-        }

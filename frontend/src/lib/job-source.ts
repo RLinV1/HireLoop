@@ -26,6 +26,25 @@ export const SITE_OPTIONS: { value: string; label: string }[] = [
 
 const LABELS = new Map(SITE_OPTIONS.map((o) => [o.value, o.label]));
 
+export function orderSites(sites: string[]): string[] {
+  return SITE_OPTIONS.map((o) => o.value).filter((v) => sites.includes(v));
+}
+
+export function toggleSite(hidden: string[], site: string): string[] {
+  return orderSites(
+    hidden.includes(site) ? hidden.filter((s) => s !== site) : [...hidden, site],
+  );
+}
+
+export function hiddenSitesError(hidden: string[]): string | null {
+  const shown = SITE_OPTIONS.filter((o) => !hidden.includes(o.value));
+  if (shown.length === 0) return "Keep at least one job site ticked.";
+  if (shown.length === 1 && shown[0].value === "simplify") {
+    return "Keep at least one site besides Simplify ticked.";
+  }
+  return null;
+}
+
 export function siteLabel(job: {
   apply_url: string;
   site?: string | null;

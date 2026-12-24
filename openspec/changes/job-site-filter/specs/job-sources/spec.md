@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A job card names the posting's site
-A job card, the job's page and the Tracker SHALL name the posting's site: the hiring system a company job board read found it on, else the one its application link's host belongs to (the host itself or a subdomain), else "Company Site". A posting found through Simplify or Jobright SHALL also name that list, once. A posting with no usable link SHALL show no site.
+A job card, the job's page, Home's Top Matches, Auto Apply's lists and the Tracker SHALL name the posting's site: the hiring system a company job board read found it on, else the one its application link's host belongs to (the host itself or a subdomain), else Greenhouse for a `?gh_jid=` link, else "Company Site". A posting found through Simplify or Jobright SHALL also name that list, once. A posting with no usable link SHALL show no site.
 
 #### Scenario: A hiring system
 - **WHEN** a posting's link is on `boards.greenhouse.io`
@@ -33,7 +33,7 @@ The Jobs page and a company's page SHALL offer a multi-select Job Site filter of
 - **THEN** the API answers 422
 
 ### Requirement: A user can turn job sites off
-Settings > Job Preferences SHALL list every job site, all ticked until the user unticks one. A job whose site or list is unticked SHALL be left out of the Jobs page, its counts, Best Match, Home's matches, job alerts and auto apply's matches. Saved and applied jobs and a job's own page SHALL be unaffected. A Job Site pick on the Jobs page SHALL win over the setting for that view. Unticking every site SHALL be refused.
+Settings > Job Preferences SHALL list every job site, all ticked until the user unticks one. A job whose site or list is unticked SHALL be left out of the Jobs page, its counts, Best Match, Home's matches, job alerts and auto apply's matches. Saved and applied jobs and a job's own page SHALL be unaffected. A Job Site pick on the Jobs page SHALL win over the setting for that view. Unticking every site, or every site but Simplify, SHALL be refused. While sites are hidden, the empty Jobs page and a company's page SHALL say so and link to Job Preferences.
 
 #### Scenario: Either one is off
 - **WHEN** Simplify is unticked and a job found through Simplify is on Paylocity
@@ -46,3 +46,11 @@ Settings > Job Preferences SHALL list every job site, all ticked until the user 
 #### Scenario: Nothing ticked
 - **WHEN** the user unticks every site
 - **THEN** Save is off and says "Keep at least one job site ticked."
+
+#### Scenario: Only Simplify ticked
+- **WHEN** the user unticks every site but Simplify
+- **THEN** Save is off and says "Keep at least one site besides Simplify ticked."
+
+#### Scenario: An empty list with sites hidden
+- **WHEN** a user with a hidden site sees no jobs
+- **THEN** the page says "Jobs on sites you turned off are hidden." with a link to Job Preferences

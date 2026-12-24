@@ -73,6 +73,16 @@ def test_get_matches_leaves_out_every_job_with_an_application(monkeypatch):
     assert kwargs["min_match"] == pipeline.MIN_MATCH
 
 
+def test_get_matches_leaves_out_the_hidden_job_sites(monkeypatch):
+    calls = []
+    monkeypatch.setattr(pipeline, "fetch_recommended", fake_recommended([], calls))
+    monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=["lever"]))
+
+    asyncio.run(pipeline.get_matches(None, ACCOUNT))
+
+    assert calls[0]["filters"].hidden_sites == ["lever"]
+
+
 def test_get_matches_drops_repeats_then_takes_size(monkeypatch):
     scored = [
         job("1", GH + "1", title="A"),

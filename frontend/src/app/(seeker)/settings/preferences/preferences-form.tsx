@@ -10,7 +10,7 @@ import { ExternalLinkIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useToast } from "@/components/ui/toast";
-import { SITE_OPTIONS } from "@/lib/job-source";
+import { hiddenSitesError, orderSites, SITE_OPTIONS, toggleSite } from "@/lib/job-source";
 
 import { useUnsavedChanges } from "../unsaved-changes";
 
@@ -39,13 +39,13 @@ export function PreferencesForm({
   const toast = useToast();
   const [saved, setSaved] = useState(initial);
   const [answers, setAnswers] = useState(initial);
-  const [savedHidden, setSavedHidden] = useState(initialHidden);
-  const [hidden, setHidden] = useState(initialHidden);
+  const [savedHidden, setSavedHidden] = useState(() => orderSites(initialHidden));
+  const [hidden, setHidden] = useState(savedHidden);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const changed = JSON.stringify([answers, hidden]) !== JSON.stringify([saved, savedHidden]);
-  const noSite = SITE_OPTIONS.every((o) => hidden.includes(o.value));
+  const siteError = hiddenSitesError(hidden);
   const complete =
     // A role the student typed counts as a role (2026-11-16).
     answers.roles.length + answers.customRoles.length > 0 &&
@@ -91,11 +91,7 @@ export function PreferencesForm({
             <Chip
               key={o.value}
               pressed={!hidden.includes(o.value)}
-              onClick={() =>
-                setHidden((now) =>
-                  now.includes(o.value) ? now.filter((s) => s !== o.value) : [...now, o.value],
-                )
-              }
+              onClick={() => setHidden((now) => toggleSite(now, o.value))}
             >
               {o.label}
             </Chip>
@@ -120,13 +116,13 @@ export function PreferencesForm({
             Pick a role, a job type and a workplace to save.
           </p>
         )}
-        {noSite && (
+        {siteError && (
           <p role="alert" className="text-note text-danger">
-            Keep at least one job site ticked.
+            {siteError}
           </p>
         )}
         <div className="flex gap-3">
-          <Button onClick={save} disabled={!changed || !complete || noSite || saving}>
+          <Button onClick={save} disabled={!changed || !complete || siteError != null || saving}>
             {saving ? "Saving…" : "Save"}
           </Button>
           {changed && !saving && (

@@ -210,7 +210,6 @@ class JobFacets(BaseModel):
     role: list[JobRoleOption]
     experience: list[FacetCount]
     job_type: list[FacetCount]
-    job_site: list[FacetCount] = []
     posted_within: list[FacetCount]
     visa: list[FacetCount]
     start_term: list[FacetCount]

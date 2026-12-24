@@ -62,6 +62,7 @@ from sqlalchemy import (
 
 from app.auto_apply.hosts import (
     AUTO_APPLY_URL_PATTERN,
+    GH_JID_URL_PATTERN,
     JOB_BOARD_URL_PATTERN,
     NAMED_FORM_PATTERN,
     systems_pattern,
@@ -108,6 +109,7 @@ _SCRAPED_SITE = (
 SITE = func.coalesce(
     _SCRAPED_SITE,
     case(HOST_SITE, value=func.substring(func.lower(Job_Post.apply_url), HOST_PATTERN)),
+    case((Job_Post.apply_url.op("~*")(GH_JID_URL_PATTERN), "greenhouse")),
     "company",
 )
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { siteLabel, SITE_OPTIONS } from "./job-source.ts";
+import { hiddenSitesError, SITE_OPTIONS, siteLabel, toggleSite } from "./job-source.ts";
 
 const link = "https://recruiting.paylocity.com/1";
 
@@ -33,4 +33,23 @@ test("offers exactly the sites the API knows", () => {
   const literal = python.match(/JobSiteKey = Literal\[([^\]]*)\]/)?.[1] ?? "";
   const keys = [...literal.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(SITE_OPTIONS.map((o) => o.value).sort(), keys.sort());
+});
+
+test("turning a site off and on again leaves the list as it was, in the options' order", () => {
+  assert.deepEqual(toggleSite(["lever", "workday"], "ashby"), ["ashby", "lever", "workday"]);
+  assert.deepEqual(toggleSite(toggleSite(["lever", "workday"], "lever"), "lever"), [
+    "lever",
+    "workday",
+  ]);
+});
+
+test("refuses a choice that would hide every job", () => {
+  const all = SITE_OPTIONS.map((o) => o.value);
+  assert.equal(hiddenSitesError([]), null);
+  assert.equal(hiddenSitesError(all), "Keep at least one job site ticked.");
+  assert.equal(
+    hiddenSitesError(all.filter((s) => s !== "simplify")),
+    "Keep at least one site besides Simplify ticked.",
+  );
+  assert.equal(hiddenSitesError(all.filter((s) => s !== "simplify" && s !== "jobright")), null);
 });

@@ -55,7 +55,7 @@ class JobPreferences(BaseModel):
     pay_per: Literal["hour", "year"] = "year"
     start_term: list[SeasonKey] = Field(default_factory=list, max_length=12)
     visa: Literal["sponsors"] | None = None
-    hidden_job_sites: list[JobSiteKey] | None = None
+    hidden_job_sites: list[JobSiteKey] | None = Field(None, max_length=len(SITE_KEYS))
 
     @model_validator(mode="after")
     def _tidy(self) -> "JobPreferences":
@@ -74,8 +74,11 @@ class JobPreferences(BaseModel):
         self.custom_role = kept
         if self.hidden_job_sites is not None:
             self.hidden_job_sites = list(dict.fromkeys(self.hidden_job_sites))
-            if len(self.hidden_job_sites) == len(SITE_KEYS):
+            shown = set(SITE_KEYS) - set(self.hidden_job_sites)
+            if not shown:
                 raise ValueError("Keep at least one job site ticked.")
+            if shown == {"simplify"}:
+                raise ValueError("Keep at least one site besides Simplify ticked.")
         if self.min_pay is not None and self.max_pay is not None and self.min_pay > self.max_pay:
             self.min_pay, self.max_pay = self.max_pay, self.min_pay
         return self

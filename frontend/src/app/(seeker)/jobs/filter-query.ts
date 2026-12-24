@@ -486,6 +486,13 @@ export function queryParams(query: string): Record<string, string[]> {
   return params;
 }
 
+export function hidesSites(
+  saved: Pick<SavedPreferences, "hidden_job_sites"> | null,
+  filters: FeedFilters,
+): boolean {
+  return filters.sites.length === 0 && (saved?.hidden_job_sites?.length ?? 0) > 0;
+}
+
 /** Whether any filter narrows the feed: what the empty state says depends on it. */
 export function isFiltered(filters: FeedFilters): boolean {
   return filterEntries(filters).length > 0;
