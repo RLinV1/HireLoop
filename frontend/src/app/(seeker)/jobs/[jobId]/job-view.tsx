@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { CompanyLogo } from "@/components/company-logo";
 import { TailorIcon } from "@/components/icons";
 import { JOB_CARD_IN_PANEL, JobDetailHeader } from "@/components/job-detail/job-detail-header";
@@ -13,7 +12,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { listBuiltResumes } from "@/lib/built-resume-actions";
 import { companyHref, companyKey } from "@/lib/companies";
 import { cn } from "@/lib/cn";
-import { hasConnections, type Connections } from "@/lib/connections";
+import { type Connections } from "@/lib/connections";
 import { listSentResumes } from "@/lib/sent-resume-actions";
 
 import type { ApplicationStage } from "../../auto-apply/actions";
@@ -29,7 +28,6 @@ import { factText, toPosting } from "../to-posting";
 import { ApplySplitButton } from "../apply-split-button";
 import { JobMoreMenu } from "../job-more-menu";
 import { ApplyButton } from "../apply-button";
-import { ConnectionsSection } from "./connections";
 import { JobDescription } from "./description";
 import { getCompany, getConnections, type JobCompany } from "./company-tab";
 import { getRequirements, KeyRequirementsCard, type Requirement } from "./key-requirements";
@@ -425,21 +423,6 @@ export function JobViewBody({
           minYearsExperience={job.min_years_experience}
         />
       )}
-      {/* The ATS score of the user's resume for this posting
-          (docs/ats_score.md), scored on their own server. Applicants only:
-          `applied` is null for a signed-out viewer or a company. */}
-      {!descriptionOnly && view.applied && <AtsScorePanel jobPostingId={job.id} />}
-
-      {!descriptionOnly && hasConnections(view.connections) && (
-        <ConnectionsSection
-          target={{ jobId: job.id }}
-          connections={view.connections}
-          canDraft={view.applied != null}
-          heading="h2"
-          className=""
-        />
-      )}
-
       {/* Its title is for screen readers: the Overview tab names it, and
           the description's own 20px section headings (description.tsx)
           carry it on screen, as Jobright's do. The block under the title

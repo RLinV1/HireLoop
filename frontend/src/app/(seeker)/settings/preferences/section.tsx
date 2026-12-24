@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
 
-import { getSavedFilters } from "../../jobs/listings";
+import { filtersFromPreferences } from "../../jobs/filter-query";
+import { getSavedPreferences } from "../../jobs/listings";
 import { PreferencesForm } from "./preferences-form";
 
 /**
@@ -14,7 +15,7 @@ import { PreferencesForm } from "./preferences-form";
  * form whose Save would replace what is saved.
  */
 export async function PreferencesSection() {
-  const [saved, options] = await Promise.all([getSavedFilters(), getRoleOptions()]);
+  const [saved, options] = await Promise.all([getSavedPreferences(), getRoleOptions()]);
 
   return (
     <Card as="section" aria-labelledby="job-preferences" className="flex flex-col gap-4">
@@ -25,7 +26,11 @@ export async function PreferencesSection() {
         What you&apos;re looking for. The Jobs page starts filtered by these each time you open it.
       </p>
       {saved ? (
-        <PreferencesForm initial={saved} {...options} />
+        <PreferencesForm
+          initial={filtersFromPreferences(saved)}
+          initialHidden={saved.hidden_job_sites ?? []}
+          {...options}
+        />
       ) : (
         <LoadFailed compact title="Your Job Preferences Aren't Loading Right Now">
           We couldn&apos;t reach your saved preferences. Try again in a few minutes.

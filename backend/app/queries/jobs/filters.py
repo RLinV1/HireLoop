@@ -48,10 +48,21 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, literal_column, or_
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    exists,
+    func,
+    literal_column,
+    not_,
+    or_,
+    select,
+)
 
 from app.auto_apply.hosts import (
     AUTO_APPLY_URL_PATTERN,
+    GH_JID_URL_PATTERN,
     JOB_BOARD_URL_PATTERN,
     NAMED_FORM_PATTERN,
     systems_pattern,
@@ -60,7 +71,9 @@ from app.models import dto
 from app.models.applications import Job_Application
 from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
+from app.models.scraper import Job_Source, Scraper_Schedule
 from app.scraper.constants import RECENT_DAYS
+from app.services.job_sites import FOLDED, HOST_PATTERN, HOST_SITE, SOURCE_KEYS
 from app.services.location_resolver import Place
 from app.services.postings import LISTED, OPEN  # noqa: F401 (re-export)
 from app.services.role_resolver import title_pattern
@@ -83,6 +96,31 @@ FORM_URL = case(
 # A job posting auto apply takes: it has a form. The matches and every
 # queueing require it.
 AUTO_APPLY_SUPPORTED = FORM_URL.is_not(None)
+
+
+_SCRAPED_SITE = (
+    select(func.min(case(FOLDED, value=Scraper_Schedule.ats, else_=Scraper_Schedule.ats)))
+    .select_from(Job_Source)
+    .join(Scraper_Schedule, Scraper_Schedule.id == Job_Source.schedule_id)
+    .where(Job_Source.apply_url == Job_Post.apply_url)
+    .correlate(Job_Post)
+    .scalar_subquery()
+)
+SITE = func.coalesce(
+    _SCRAPED_SITE,
+    case(HOST_SITE, value=func.substring(func.lower(Job_Post.apply_url), HOST_PATTERN)),
+    case((Job_Post.apply_url.op("~*")(GH_JID_URL_PATTERN), "greenhouse")),
+    "company",
+)
+
+
+def on_sites(sites: Sequence[str]) -> ColumnElement[bool]:
+    both = []
+    if systems := [s for s in sites if s not in SOURCE_KEYS]:
+        both.append(SITE.in_([*systems, "jobright"] if "company" in systems else systems))
+    if sources := [s for s in sites if s in SOURCE_KEYS]:
+        both.append(func.coalesce(Job_Post.source, "boards").in_(sources))
+    return and_(*both)
 
 
 def not_on(job_systems: Sequence[str]) -> ColumnElement[bool]:
@@ -258,6 +296,8 @@ class JobFilters:
     # folds together (queries/companies.py), matched exactly. None: any
     # company; empty matches nothing.
     companies: Sequence[str] | None = None
+    sites: Sequence[str] = ()
+    hidden_sites: Sequence[str] = ()
 
 
 def job_type_matches(job_types: Sequence[str]) -> ColumnElement[bool]:
@@ -391,6 +431,10 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
         clauses.append(Job_Post.start_term.in_(filters.start_terms))
     if filters.companies is not None:
         clauses.append(Job_Post.company_name.in_(list(filters.companies)))
+    if filters.sites:
+        clauses.append(on_sites(filters.sites))
+    elif filters.hidden_sites and filters.job_ids is None:
+        clauses.append(not_(on_sites(filters.hidden_sites)))
     if filters.query_companies:
         clauses.append(Job_Post.company_name.in_(filters.query_companies))
     # Each role a search names narrows on its own: "ml software" is jobs

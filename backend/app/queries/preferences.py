@@ -21,6 +21,7 @@ from app.services.location_resolver import Place
 
 # A saved place as its filter code (Place.code): the state's, else the country's.
 _PLACE_CODE = func.coalesce(Applicant_Location.state, Applicant_Location.country)
+from app.services.job_sites import SOURCE_KEYS
 
 
 def picked_array(column, where):
@@ -44,6 +45,20 @@ async def unknown_codes(session: AsyncSession, roles: list[str], places: list[st
     return [slug for slug in roles if slug not in found] + [
         p.code for p in wanted if p.country not in found or (p.state and p.state not in found)
     ]
+
+
+def known_sources(hidden: list[str] | None) -> list[str]:
+    """The saved sources still on offer. Rows saved before 2026-12-24 may name
+    hiring systems, which the setting no longer hides."""
+    return [key for key in hidden or [] if key in SOURCE_KEYS]
+
+
+async def fetch_hidden_sites(session: AsyncSession, applicant_id: uuid.UUID) -> list[str]:
+    hidden = await session.scalar(
+        select(Applicant_Preferences.hidden_job_sites)
+        .where(Applicant_Preferences.applicant_id == applicant_id)
+    )
+    return known_sources(hidden)
 
 
 async def fetch_preferences(session: AsyncSession, applicant_id: uuid.UUID) -> JobPreferences | None:
@@ -71,6 +86,7 @@ async def fetch_preferences(session: AsyncSession, applicant_id: uuid.UUID) -> J
         pay_per=row.pay_per,
         start_term=row.start_terms,
         visa=row.visa,
+        hidden_job_sites=known_sources(row.hidden_job_sites),
     )
 
 
@@ -93,6 +109,8 @@ async def save_preferences(
         "pay_per": body.pay_per,
         "visa": body.visa,
     }
+    if body.hidden_job_sites is not None:
+        values["hidden_job_sites"] = body.hidden_job_sites
     await session.execute(
         pg_insert(Applicant_Preferences)
         .values(applicant_id=applicant_id, **values)

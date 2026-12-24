@@ -41,6 +41,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
+from app.auto_apply import truth
 from app.db import get_session
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.models.jobs import Job_Post
@@ -58,6 +59,7 @@ from app.schemas.connections import (
     WebSearchReply,
     WebSearchRequest,
 )
+from app.schemas.cover_letters import ClaimOut
 from app.schemas.linkedin_connections import KnownPersonOut
 from app.services import autofill as helper
 from app.services import connections as found
@@ -65,6 +67,7 @@ from app.services import postings
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.identity import load_identity
+from app.services.letter_writer import own_facts
 from app.services.models import get_large_llm, get_search_llm, search_enabled
 from app.services.usage import Feature, count_use, uses_left
 
@@ -176,9 +179,14 @@ async def draft_note(
         reading = await llm.complete_json(messages, NoteReading, identity=identity, max_tokens=1500)
     except ScoutUnavailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, AI.failure(exc)) from exc
+    note = helper.trimmed(reading.note, 140)
+    claims = truth.unsupported(
+        note, await own_facts(session, applicant_id),
+        [t for t in (company, title, body.name, body.school) if t], posting=posting, company=company, spelled=True,
+    )
     await count_use(session, applicant_id, Feature.AUTOFILL)
     await session.commit()
-    return NoteReply(note=helper.trimmed(reading.note, 140), uses_left=left - 1)
+    return NoteReply(note=note, uses_left=left - 1, claims=[ClaimOut.model_validate(c) for c in claims])
 
 
 @router.post("/connections/search", response_model=WebSearchReply)

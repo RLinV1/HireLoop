@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 
 import { ChevronDownIcon } from "@/components/icons";
-import { TextField } from "@/components/ui/text-field";
+import { TextField, TextInput } from "@/components/ui/text-field";
 import { cn } from "@/lib/cn";
 
 export type Suggestion = { name: string; place?: string | null };
@@ -43,9 +51,15 @@ const WAIT_MS = 150;
 export function SuggestField({
   id,
   label,
+  labelledBy,
+  size,
+  invalid,
   value,
   onValueChange,
+  onPick,
+  onEnter,
   suggest,
+  keepTyped = false,
   openOnFocus = false,
   browse = false,
   placeholder,
@@ -54,10 +68,22 @@ export function SuggestField({
 }: {
   id: string;
   label: string;
+  /** The id of a heading that already names the box, which then draws no
+   *  label of its own. */
+  labelledBy?: string;
+  size?: "default" | "lg";
+  invalid?: boolean;
   value: string;
   onValueChange: (value: string) => void;
+  /** Takes a picked suggestion in place of filling the box with it. */
+  onPick?: (value: string) => void;
+  /** Enter while the list is closed. */
+  onEnter?: () => void;
   /** The suggestions for what is typed, best first; at once or from the API. */
   suggest: (typed: string) => Suggestion[] | Promise<Suggestion[]>;
+  /** Nothing is active until an arrow key or the pointer picks it, so Enter
+   *  keeps the words typed ("Texas", not Texas City). */
+  keepTyped?: boolean;
   /** List the suggestions as soon as the box takes focus, before any typing:
    *  for a short list (the degrees). */
   openOnFocus?: boolean;
@@ -96,7 +122,7 @@ export function SuggestField({
         asked.text === "" ? found : found.filter((s) => s.name !== value || found.length > 1);
       const current = shown.findIndex((s) => s.name === value);
       setItems(shown);
-      setActive(current >= 0 ? current : 0);
+      setActive(current >= 0 || keepTyped ? current : 0);
       setOpen(shown.length > 0);
     }, WAIT_MS);
     return () => {
@@ -128,10 +154,70 @@ export function SuggestField({
   }, [open]);
 
   function pick(item: Suggestion) {
-    onValueChange(item.name);
+    (onPick ?? onValueChange)(item.name);
     setAsked(null);
     setOpen(false);
   }
+
+  const box = {
+    id,
+    size,
+    "aria-invalid": invalid || undefined,
+    required,
+    maxLength,
+    placeholder,
+    autoComplete: "off",
+    role: "combobox",
+    "aria-expanded": open,
+    "aria-controls": listId,
+    "aria-autocomplete": "list" as const,
+    "aria-activedescendant": open && items[active] ? optionId(active) : undefined,
+    value,
+    // Room for the caret, so a long degree never runs under it.
+    style: browse ? { paddingRight: "2.5rem" } : undefined,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      onValueChange(event.target.value);
+      if (keepTyped) setActive(-1);
+      search(event.target.value);
+    },
+    onFocus: () => {
+      if (openOnFocus) openList();
+    },
+    // A click in a box that already has focus opens the list too: focus
+    // alone fired only on the first click.
+    onClick: () => {
+      if (openOnFocus && !open) openList();
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+      if (!open) {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          openList();
+        } else if (event.key === "Enter" && onEnter) {
+          event.preventDefault();
+          setAsked(null);
+          onEnter();
+        }
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setActive((i) => Math.min(Math.max(i + step, 0), items.length - 1));
+      } else if (event.key === "Enter" && items[active]) {
+        event.preventDefault();
+        pick(items[active]);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        setAsked(null);
+        setOpen(false);
+        onEnter?.();
+      } else if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+      }
+    },
+  };
 
   return (
     <div
@@ -141,54 +227,11 @@ export function SuggestField({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <TextField
-        id={id}
-        label={label}
-        required={required}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={open && items.length ? optionId(active) : undefined}
-        value={value}
-        // Room for the caret, so a long degree never runs under it.
-        style={browse ? { paddingRight: "2.5rem" } : undefined}
-        onChange={(event) => {
-          onValueChange(event.target.value);
-          search(event.target.value);
-        }}
-        onFocus={() => {
-          if (openOnFocus) openList();
-        }}
-        // A click in a box that already has focus opens the list too: focus
-        // alone fired only on the first click.
-        onClick={() => {
-          if (openOnFocus && !open) openList();
-        }}
-        onKeyDown={(event) => {
-          if (!open) {
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              openList();
-            }
-            return;
-          }
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            const step = event.key === "ArrowDown" ? 1 : -1;
-            setActive((i) => Math.min(Math.max(i + step, 0), items.length - 1));
-          } else if (event.key === "Enter" && items[active]) {
-            event.preventDefault();
-            pick(items[active]);
-          } else if (event.key === "Escape") {
-            event.stopPropagation();
-            setOpen(false);
-          }
-        }}
-      />
+      {labelledBy ? (
+        <TextInput {...box} aria-labelledby={labelledBy} />
+      ) : (
+        <TextField {...box} label={label} />
+      )}
 
       {browse && (
         // Sits over the box's right end, the box's own height (42px, the

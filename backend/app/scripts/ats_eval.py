@@ -39,7 +39,7 @@ from workit_scout.identity import Identity
 from workit_scout.llm import LLM, ScoutUnavailable
 from workit_scout.settings import Endpoint
 
-from app.services import ats_refine, ats_score, keywords
+from app.services import ats_refine, ats_score, keywords, local_models
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -71,7 +71,8 @@ def _claims(suggestions: list[tuple[str, str]], missing: list[str]) -> int:
 
 
 async def _run_model(model: str, base_url: str, pairs, timeout: float) -> dict:
-    llm = LLM([Endpoint(base_url=base_url, model=model, api_key="ollama", reasoning_effort="none")])
+    llm = LLM([Endpoint(base_url=base_url, model=model, api_key="ollama", reasoning_effort="none",
+                        temperature=local_models.OLLAMA_TEMPERATURE)])
     calls = ok = claims = suggestions_made = 0
     grounded: list[float] = []
     agree: list[float] = []

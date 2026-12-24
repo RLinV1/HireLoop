@@ -81,8 +81,11 @@ reply:
 }
 ```
 
-Rewordings pass the handle check, the truth rule and the overlap check
-(`keeps_its_bullet`). **A rewording that changes only case, spacing or
+Rewordings pass the handle check, the truth rule, the numbers check and the
+overlap check (`keeps_its_bullet`). **A rewording that loses a number its bullet
+shows is dropped** (`lost_numbers`), and the bullet stays as it was: the small
+local model turned "cut load time by 40%" into "improved load time". A small
+number may be spelled out. **A rewording that changes only case, spacing or
 punctuation is no change** (`same_words`), so it is skipped, not marked.
 
 ## Tailor with my Claude
@@ -137,7 +140,9 @@ A wording may hold a number or tool only if its original bullet or what the
 user has already said holds it (`tailor.known`): the view's skills, **the
 picked skills** (picking one says the user has it), and **the posting's
 keywords the resume already shows anywhere**, coursework included. Each
-missing keyword has one way in: the user's pick. The model's text is checked
+missing keyword has one way in: the user's pick. The prompt says the same: until 2026-12-24
+it also told the model it could add a tool the job needs, and those rewordings
+were then thrown away. The model's text is checked
 once, when the run saves it. No text comes from the browser.
 
 ## A picked skill belongs to the tailored resume

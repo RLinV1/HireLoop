@@ -40,6 +40,7 @@ class Endpoint:
     # Ollama ignores the key but the SDK insists on one.
     api_key: str | None = None
     reasoning_effort: str | None = None
+    temperature: float | None = None
 
 
 class ScoutSettings(BaseSettings):
@@ -64,8 +65,8 @@ class ScoutSettings(BaseSettings):
     read_timeout: float = Field(default=READ_TIMEOUT_S, gt=0)
 
     # The endpoint chain, tried in order: a JSON list of objects with
-    # base_url, model and, optionally, api_key and reasoning_effort. Unset
-    # means one endpoint, the one the four fields above name.
+    # base_url, model and, optionally, api_key, reasoning_effort and
+    # temperature. Unset means one endpoint, the one the four fields above name.
     endpoints: list[Endpoint] = []
     # Each size's own chain (SCOUT_ENDPOINTS_LARGE, SCOUT_ENDPOINTS_SMALL),
     # same format. The default chain follows it, so the fallback (Gemini,

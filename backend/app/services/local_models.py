@@ -241,12 +241,14 @@ def reading_model() -> str | None:
 
 #: The reasoning effort the stack's Ollama gets when SCOUT_* names none.
 OLLAMA_EFFORT = "none"
+OLLAMA_TEMPERATURE = 0.2
 
 
 def apply(chain: list[Endpoint], model: str | None = None) -> list[Endpoint]:
     """`chain` with every Ollama endpoint asking `model` (the saved choice
     when not given) with thinking off unless an effort is set
-    (`OLLAMA_EFFORT`), or with no Ollama endpoint while local AI is off.
+    (`OLLAMA_EFFORT`) and a low temperature (`OLLAMA_TEMPERATURE`), or
+    with no Ollama endpoint while local AI is off.
     Endpoints that are not Ollama are kept as they are; a duplicate made by
     the swap is tried once. The result may be empty (`LLM.offline()`)."""
     url = ollama_url(chain)
@@ -265,6 +267,7 @@ def apply(chain: list[Endpoint], model: str | None = None) -> list[Endpoint]:
                 # no effort when none is set, so a hosted model never gets
                 # "none", which Gemini and GPT-5 reject.
                 reasoning_effort=endpoint.reasoning_effort or OLLAMA_EFFORT,
+                temperature=OLLAMA_TEMPERATURE if endpoint.temperature is None else endpoint.temperature,
             )
         if endpoint not in out:
             out.append(endpoint)

@@ -117,6 +117,7 @@ class JobListing(BaseModel):
     # board. Jobright's link is jobright.ai's page for the job, not the
     # employer's form, so the page says where the link goes.
     source: Literal["simplify", "jobright"] | None = None
+    site: str | None = None
     # Match score (0-100) and highlights, filled when a signed-in applicant
     # with a non-empty bank views the feed; None/[] for everyone else.
     match: int | None = None
