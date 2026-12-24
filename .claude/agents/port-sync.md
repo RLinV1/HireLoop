@@ -16,7 +16,7 @@ Then read the `CLAUDE.md` of each app folder you touch.
 3. For the rest, search `android/`, `ios/` and `desktop/` for their copy of
    what changed: filter choices and names, site names, salary presets, limits,
    stage counts, card wording, colors, API fields, Swipe rules. Until
-   `shared/app-contract.json` exists, these are typed by hand in each app
+   each app reads `GET /app-contract`, these are typed by hand in it
    (`DeckFilters`, `JobFormat`, `Stats`, `DatePosted` and the theme files).
 4. Check the open pull requests for the same work (`gh pr list`) before you
    write any, so nothing is done twice.
