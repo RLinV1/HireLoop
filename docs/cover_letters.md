@@ -129,8 +129,8 @@ the applicant's own work, and a number that came only from the notes is listed
 on read. Claude's letters are not checked here. Numbers in words and K, M, B are
 read only for letters and notes; written answers and the answer bank check
 digits as before. In a sentence about the applicant's own work, the posting
-proves nothing unless "your", "team" or the company's name stands between the
-first-person verb and the claim. Vague amounts ("thousands of users", "many
+proves nothing unless "your", the employer's team ("join a team", never "I led a
+team") or the company's name stands between the first-person verb and the claim. Vague amounts ("thousands of users", "many
 teams", "half a million" against "500,000") are not caught or not compared.
 
 Two small limits of the first version: the `claude` writer ignores

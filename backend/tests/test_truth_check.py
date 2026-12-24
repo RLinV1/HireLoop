@@ -2,6 +2,7 @@
 the claims in an answer that none of the student's sources hold. The
 connector's tests (test_connector_review.py) show the flag in the tab."""
 
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -286,6 +287,8 @@ def test_without_the_posting_only_the_applicants_own_clause_is_judged():
 @pytest.mark.parametrize(("answer", "claims"), [
     ("I led a team of ten engineers.", ["ten"]),
     ("I managed teams of twelve.", ["twelve"]),
+    ("I led the team of ten engineers.", ["ten"]),
+    ("I oversaw ten engineers.", ["ten"]),
     ("I would like to work with the platform team of ten engineers.", []),
     ("I am excited to join a team of ten engineers.", []),
 ])
@@ -301,5 +304,17 @@ def test_a_team_the_student_led_is_theirs_and_the_posting_s_team_is_not(answer, 
 ])
 def test_years_the_letter_opens_with_are_the_student_s_when_i_follows(answer, claims):
     posting = "3+ years of Java. 20 years of history."
-    found = unsupported(answer, "Built a parser in Python.", posting=posting, company="Globex", spelled=True)
+    found = unsupported(answer, "Built a parser in Python.", ("Globex",), posting=posting, company="Globex", spelled=True)
     assert [c.text for c in found] == claims
+
+
+def test_a_company_named_a_does_not_make_every_a_the_employer():
+    found = unsupported("I built a Kafka pipeline.", "Built a parser.", ("A",), posting="Kafka", company="A")
+    assert [c.text for c in found] == ["Kafka"]
+
+
+@pytest.mark.parametrize("piece", ["with ", "with years ", "with 3 years of "])
+def test_a_long_odd_line_is_checked_quickly(piece):
+    start = time.perf_counter()
+    unsupported(piece * 900, "Built a parser.", spelled=True)
+    assert time.perf_counter() - start < 1

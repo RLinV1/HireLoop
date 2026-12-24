@@ -99,8 +99,8 @@ def checker(
     words = _lower(held)
     spans = [span for text in texts for line in text.splitlines() for span in _spans(line)]
     facts_of = cache(lambda: _facts(texts))
-    employer = re.compile("|".join([r"\byours?\b|\b(?:(?:the|this|that)|(?:to|join|joining)\s+an?)\s+(?:\w+\s+)?teams?\b", *(
-        [rf"(?<!\w){re.escape(company.strip())}(?!\w)"] if company and company.strip() else [])]), re.IGNORECASE)
+    employer = re.compile("|".join([r"\byours?\b|\b(?:(?<!^\s)(?:the|this|that)|(?:to|join|joining)\s+an?)\s+(?:\w+\s+)?teams?\b", *(
+        [rf"(?-i:(?<!\w){re.escape(company.strip())}(?!\w))"] if company and company.strip() else [])]), re.IGNORECASE)
 
     def check(answer: str, story: str = "") -> list[Claim]:
         lower = words | _lower(answer)
@@ -213,14 +213,14 @@ def _normal(number: str) -> str:
 
 
 _VERB = (r"(?:\w+ed|\w+ing(?!\s+to\b)|built|led|ran|wrote|made|grew|taught|won|cut|gave|took|brought|set|spent|sold"
-         r"|commit\w*|available|work|serve|manage|know|bring|have|use|develop|design|write|proficient|familiar|fluent|skilled)")
+         r"|oversaw|got|did|run|hold|maintain|commit\w*|available|work|serve|manage|know|bring|have|use|develop|design|write|proficient|familiar|fluent|skilled)")
 _NOT_DOING = (r"(?!(?:excited|interested|impressed|inspired|drawn|thrilled|pleased|attracted|intrigued|motivated"
               r"|passionate|noticed|read|admired|followed|need|applying|writing|looking|hoping|seeking)\b)"
               r"(?!applied\s+(?:to|for)\b)(?!learned\s+(?:about|that)\b)")
 _AUX = r"(?:\s+(?:\w+ly|have|had|has|been|also|then|can|will|would|could|am|was|are|were|be|long|since))*"
 OWN_WORK = re.compile(
     r"\b(?:my(?!\s+(?:interest|name|application|resume))"
-    r"|with(?=[^,.;]*\byears?\b[^,.;]*,\s+I\b)"
+    r"|with(?=[^,.;]{0,80}\byears?\b[^,.;]{0,80},\s+I\b)"
     rf"|(?:(?:I|we)(?:['’](?:ve|m|d|ll|re))?|having){_AUX}\s+{_NOT_DOING}{_VERB})\b", re.IGNORECASE)
 
 
