@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mailHref, noteTarget, searchHref, sourceHref } from "./connections.ts";
+import { hasConnections, mailHref, noteTarget, searchHref, sourceHref } from "./connections.ts";
 
 test("search links open only https LinkedIn and Google searches", () => {
   const ok = "https://www.linkedin.com/search/results/people/?keywords=Acme+recruiter";
@@ -43,4 +43,19 @@ test("a web search's source opens only over https", () => {
   assert.equal(sourceHref("javascript:alert(1)"), null);
   assert.equal(sourceHref("https://localhost/x"), null);
   assert.equal(sourceHref("not a url"), null);
+});
+
+test("people the applicant knows are enough to show the section", () => {
+  const none = {
+    company: "Acme",
+    title: "",
+    schools: [],
+    contacts: [],
+    searches: [],
+    job_posting_id: null,
+  };
+  const ada = { name: "Ada Quill", profile_url: null, position: "", connected_on: null };
+  assert.equal(hasConnections(null), false);
+  assert.equal(hasConnections(none), false);
+  assert.equal(hasConnections({ ...none, known: [ada], known_total: 1 }), true);
 });

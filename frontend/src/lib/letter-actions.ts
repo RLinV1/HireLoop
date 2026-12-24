@@ -147,7 +147,7 @@ export async function downloadLetter(
 
 export type LetterJob = { id: string; title: string; company: string; open: boolean };
 
-/** The jobs the user saved or applied to, for "Write for a Job": open
+/** The jobs the user saved, queued for auto apply, started or applied to, for "Write for a Job": open
  *  postings first, then closed ones. A closed posting stays a pick, since
  *  its text is still stored and the API writes from a tracked posting
  *  (services/postings.py `reachable`). Dropping closed ones left the list
@@ -155,6 +155,8 @@ export type LetterJob = { id: string; title: string; company: string; open: bool
 export async function listLetterJobs(): Promise<Result<LetterJob[]>> {
   const { applications, error } = await getApplications([
     "saved",
+    "queued",
+    "needs_you",
     "in_progress",
     "applied",
     "interviewing",

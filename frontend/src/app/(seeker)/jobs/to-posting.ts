@@ -1,5 +1,6 @@
 import type { JobPosting } from "@/components/job-detail/data";
 import { NOT_LISTED } from "@/components/job-posting-card";
+import { siteLabel } from "@/lib/job-source";
 
 import { listingFacts } from "./listing-card";
 import type { JobListing } from "./listings";
@@ -22,6 +23,7 @@ export function toPosting(job: JobListing): JobPosting {
   return {
     id: job.id,
     companyName: job.company,
+    site: siteLabel(job),
     title: job.title,
     status: "Open",
     jobType: factText(facts.jobType),

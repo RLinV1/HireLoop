@@ -18,7 +18,7 @@ import datetime
 import logging
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -26,6 +26,8 @@ from workit_scraper import logos, providers
 from workit_scraper.board_read import BoardRead, ReadStatus, read_board
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Board, Job, fetch
+from workit_scraper.providers.model import _placeless
+from workit_scraper.providers.text import _work_style as _stated_style
 from workit_scraper.scheduling import fingerprint as compute_fingerprint
 from workit_scraper.shortlist import classify, recent
 
@@ -35,7 +37,6 @@ from app.schemas.jobs import JobListing
 from app.scraper.closures import (
     bulk_update_sources,
     detect_and_close,
-    touch_unchanged_sources,
 )
 from app.scraper.descriptions import (
     _experience_level,
@@ -177,6 +178,10 @@ async def _board_logo(schedule, kept: bool) -> tuple[tuple[str | None, str | Non
 
 def job_to_listing(job, company: str) -> JobListing:
     """Convert a provider's Job object into a JobListing for import_feed."""
+    location = job.location
+    if _placeless(location):
+        job = replace(job, work_style=job.work_style or _stated_style(location, None))
+        location = None
     facts = job.page.facts if job.page else None
     pay = facts.pay if facts else None
 
@@ -186,15 +191,15 @@ def job_to_listing(job, company: str) -> JobListing:
         company=company,
         apply_url=job.apply_url,
         form_url=job.form_url,
-        experience_level=_experience_level(facts),
+        experience_level=_experience_level(job.title, facts),
         work_style=_work_style(job, facts),
-        location=job.location,
+        location=location,
         location_label=None,
         posted_at=job.posted_at,
         logo_url=None,
         company_domain=None,
         description=job.page.description if job.page else None,
-        job_type=_job_type(facts),
+        job_type=_job_type(job.title, facts),
         salary=None,
         salary_min=pay.low if pay else None,
         salary_max=pay.high if pay else None,
@@ -353,7 +358,7 @@ async def _reader(
         # Compute fingerprint for hot boards (D1).
         has_kept = bool(jobs)
         if has_kept or schedule.has_kept:
-            fp = compute_fingerprint(job.external_id for job in jobs)
+            fp = compute_fingerprint(f"{job.external_id}\n{job.apply_url}" for job in jobs)
         else:
             fp = None
 
@@ -387,7 +392,7 @@ async def _reader(
             schedule=schedule,
             status="done",
             listings=[] if unchanged else listings,
-            all_postings=[] if unchanged else all_postings,
+            all_postings=all_postings,
             inline_urls=[] if unchanged else inline_urls,
             boards_s=boards_s,
             fingerprint=fp,
@@ -453,24 +458,17 @@ async def _write_batch(
                     role_resolver=role_resolver,
                 )
 
-        # 2. update_sources for changed boards only (D2), one INSERT for all.
+        # 2. update_sources for every board read, unchanged ones too, one INSERT.
         source_boards = [
             (
                 r.schedule.id,
                 r.all_postings,
                 {url: providers.PAGE_VERSION for url in r.inline_urls},
             )
-            for r in changed
-            if r.all_postings
+            for r in batch
+            if r.status == "done" and r.all_postings
         ]
         await bulk_update_sources(conn, source_boards)
-
-        # 2b. Touch last_seen_at for unchanged boards.
-        unchanged = [r for r in batch if r.status == "done" and r.unchanged]
-        if unchanged:
-            await touch_unchanged_sources(
-                conn, [r.schedule.id for r in unchanged]
-            )
 
         # 3. Bulk schedule updates.
         done_ids: list = []
@@ -841,7 +839,9 @@ async def run_cycle(
                 else:
                     await conn.commit()
                     try:
-                        await fetch_descriptions(conn, summary, robots=robots)
+                        await fetch_descriptions(
+                            conn, summary, robots=robots, resolver=resolver
+                        )
                     except Exception:
                         await conn.rollback()
                         logger.exception(

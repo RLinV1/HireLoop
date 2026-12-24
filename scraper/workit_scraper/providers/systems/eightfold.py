@@ -2,8 +2,9 @@
 record.
 
 Eightfold hosts company boards at ``{tenant}.eightfold.ai``. Its JSON API at
-``/api/pcsx/search`` and ``/api/pcsx/position_details`` is explicitly allowed by
-every tenant's robots.txt (``Allow: /api/pcsx``), which every read checks.
+``/api/pcsx/search`` and ``/api/pcsx/position_details`` is named in every
+tenant's robots.txt (``Allow: /api/pcsx``), but after ``Disallow: /``, so
+``polite.Robots`` refuses it and the boards are skipped (docs/coverage.md).
 The search API returns 10 postings per page with no descriptions;
 each kept posting's detail is read once (``describe_eightfold``).
 

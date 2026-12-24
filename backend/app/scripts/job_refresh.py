@@ -30,7 +30,8 @@ postings snapshot the repo carries, which a GitHub Actions workflow refreshes
 every 6 hours (`app.scraper.snapshot`; JOBS_SNAPSHOT=0 turns it off,
 JOBS_SNAPSHOT_URL picks where the newest copy is downloaded from, empty for
 the bundled copy only). Each round then closes the snapshot's postings that no
-board read found again within two days.
+board read found again within two days. The two public lists are read before
+the first round too, since that round takes many minutes.
 
 Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
@@ -61,6 +62,7 @@ from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
+from app.services.local_models import OLLAMA_TEMPERATURE
 
 logger = logging.getLogger("job_refresh")
 
@@ -88,7 +90,7 @@ def local_endpoint(chosen: str | None = None) -> Endpoint:
     JOBS_OLLAMA_MODEL wins over `chosen`, the model saved in Settings."""
     url = os.environ.get("JOBS_OLLAMA_URL", "").strip() or DEFAULT_OLLAMA_URL
     model = os.environ.get("JOBS_OLLAMA_MODEL", "").strip() or chosen or DEFAULT_OLLAMA_MODEL
-    return Endpoint(url, model, None, "none")
+    return Endpoint(url, model, None, "none", OLLAMA_TEMPERATURE)
 
 
 def local_llm(chosen: str | None = None) -> LLM:
@@ -189,6 +191,19 @@ async def seed_once() -> None:
         await engine.dispose()
 
 
+async def read_lists_once() -> None:
+    """The Simplify and Jobright lists before the first scrape, which takes
+    many minutes, so their jobs show at once. Each round reads them again
+    after its boards. A failure is logged: the round tries again."""
+    engine = get_engine()
+    try:
+        logger.info("Read the public lists: %s", await refresh_lists(engine))
+    except Exception:
+        logger.exception("Reading the Simplify and Jobright lists failed")
+    finally:
+        await engine.dispose()
+
+
 async def main(*, once: bool) -> None:
     hours = _env_float("JOBS_REFRESH_HOURS", DEFAULT_HOURS)
     keywords_limit = _env_int("JOBS_KEYWORDS_PER_ROUND", KEYWORDS_PER_RUN)
@@ -207,6 +222,8 @@ async def main(*, once: bool) -> None:
 
     if snapshot_on():
         await seed_once()
+    if lists_on():
+        await read_lists_once()
 
     while not stop.is_set():
         try:

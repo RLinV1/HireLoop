@@ -25,6 +25,7 @@ from app.config import get_settings
 from app.models.jobs import Job_Post
 from app.models.notification import Notification
 from app.queries.jobs.filters import JobFilters
+from app.queries.preferences import fetch_hidden_sites
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import ScoredJob
@@ -46,7 +47,10 @@ async def build_digest(db: AsyncSession, account: AuthenticatedAccount) -> list[
         # rule auto apply's own batch follows: a digest that kept nagging
         # about a job the student already applied to, skipped or even just
         # saved would train them to ignore it.
-        filters=JobFilters(no_application_by=account.id),
+        filters=JobFilters(
+            no_application_by=account.id,
+            hidden_sites=await fetch_hidden_sites(db, account.id),
+        ),
         min_match=MIN_MATCH,
         # Every match, not a page: pick_batch drops repeats before it takes
         # BATCH_SIZE, same reasoning auto_apply/pipeline.py's own _matches

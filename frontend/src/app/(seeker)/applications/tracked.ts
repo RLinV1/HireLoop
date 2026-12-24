@@ -19,7 +19,7 @@ import {
 import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "../jobs/listings";
 import type { Application, ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
-import { jobSource } from "@/lib/job-source";
+import { siteLabel } from "@/lib/job-source";
 import { continueLinkOf } from "../continue-link";
 import { sentOn, trackerStage } from "./tracker-stage";
 
@@ -291,7 +291,7 @@ function toApplication(
     places: placesOf(job.location_label ?? job.location),
     workModel: job.work_style ? formatWorkStyle(job.work_style) : null,
     track: job.job_type ? formatJobType(job.job_type) : null,
-    source: jobSource(job.apply_url),
+    source: siteLabel(job),
     continueHref: continueLinkOf(job.apply_url, open),
     postingHref: continueLinkOf(job.apply_url, open),
     pay: payOf(job),
