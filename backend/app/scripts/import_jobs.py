@@ -350,6 +350,9 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
             merged[col] = func.coalesce(new[col], _jobs.c[col])
         for col in _PAGE_COLUMNS:
             merged[col] = case((unread, func.coalesce(new[col], _jobs.c[col])), else_=new[col])
+        guessed = and_(unread, new.job_type != dto.job_type.internship)
+        for col in ("job_type", "experience_level"):
+            merged[col] = case((guessed, func.coalesce(_jobs.c[col], new[col])), else_=merged[col])
         for col in _PAY_COLUMNS:
             merged[col] = case((unpaid, _jobs.c[col]), else_=new[col])
         merged["location_label"] = case(
