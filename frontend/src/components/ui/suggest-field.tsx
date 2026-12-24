@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 
 import { ChevronDownIcon } from "@/components/icons";
 import { TextField, TextInput } from "@/components/ui/text-field";
@@ -151,7 +159,64 @@ export function SuggestField({
     setOpen(false);
   }
 
-  const Box = labelledBy ? TextInput : TextField;
+  const box = {
+    id,
+    size,
+    "aria-invalid": invalid || undefined,
+    required,
+    maxLength,
+    placeholder,
+    autoComplete: "off",
+    role: "combobox",
+    "aria-expanded": open,
+    "aria-controls": listId,
+    "aria-autocomplete": "list" as const,
+    "aria-activedescendant": open && items[active] ? optionId(active) : undefined,
+    value,
+    // Room for the caret, so a long degree never runs under it.
+    style: browse ? { paddingRight: "2.5rem" } : undefined,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      onValueChange(event.target.value);
+      search(event.target.value);
+    },
+    onFocus: () => {
+      if (openOnFocus) openList();
+    },
+    // A click in a box that already has focus opens the list too: focus
+    // alone fired only on the first click.
+    onClick: () => {
+      if (openOnFocus && !open) openList();
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+      if (!open) {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          openList();
+        } else if (event.key === "Enter" && onEnter) {
+          event.preventDefault();
+          setAsked(null);
+          onEnter();
+        }
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setActive((i) => Math.min(Math.max(i + step, 0), items.length - 1));
+      } else if (event.key === "Enter" && items[active]) {
+        event.preventDefault();
+        pick(items[active]);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        setAsked(null);
+        setOpen(false);
+        onEnter?.();
+      } else if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+      }
+    },
+  };
 
   return (
     <div
@@ -161,65 +226,11 @@ export function SuggestField({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <Box
-        id={id}
-        {...(labelledBy ? { "aria-labelledby": labelledBy } : { label })}
-        size={size}
-        aria-invalid={invalid || undefined}
-        required={required}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={open && items[active] ? optionId(active) : undefined}
-        value={value}
-        // Room for the caret, so a long degree never runs under it.
-        style={browse ? { paddingRight: "2.5rem" } : undefined}
-        onChange={(event) => {
-          onValueChange(event.target.value);
-          search(event.target.value);
-        }}
-        onFocus={() => {
-          if (openOnFocus) openList();
-        }}
-        // A click in a box that already has focus opens the list too: focus
-        // alone fired only on the first click.
-        onClick={() => {
-          if (openOnFocus && !open) openList();
-        }}
-        onKeyDown={(event) => {
-          if (!open) {
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              openList();
-            } else if (event.key === "Enter" && onEnter) {
-              event.preventDefault();
-              setAsked(null);
-              onEnter();
-            }
-            return;
-          }
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            const step = event.key === "ArrowDown" ? 1 : -1;
-            setActive((i) => Math.min(Math.max(i + step, 0), items.length - 1));
-          } else if (event.key === "Enter" && items[active]) {
-            event.preventDefault();
-            pick(items[active]);
-          } else if (event.key === "Enter") {
-            event.preventDefault();
-            setAsked(null);
-            setOpen(false);
-            onEnter?.();
-          } else if (event.key === "Escape") {
-            event.stopPropagation();
-            setOpen(false);
-          }
-        }}
-      />
+      {labelledBy ? (
+        <TextInput {...box} aria-labelledby={labelledBy} />
+      ) : (
+        <TextField {...box} label={label} />
+      )}
 
       {browse && (
         // Sits over the box's right end, the box's own height (42px, the

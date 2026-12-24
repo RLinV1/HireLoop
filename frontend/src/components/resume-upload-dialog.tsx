@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { FileTextIcon } from "@/components/icons";
+import { FileTextIcon } from "@phosphor-icons/react/ssr";
 import {
   Dialog,
   DialogContent,

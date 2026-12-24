@@ -519,7 +519,10 @@ export function OnboardingForm({
     ]);
     if (!profile) return;
     const empty = (changes ?? []).filter(
-      ({ field }) => field !== "full_name" && field !== "resume_header_extra" && !profile[field],
+      ({ field }) =>
+        field !== "full_name" &&
+        field !== "resume_header_extra" &&
+        !profile[field as keyof typeof profile],
     );
     if (!empty.length || (await setPrimaryResume(uploadedId, empty)).error) return;
     fillContact(Object.fromEntries(empty.map((change) => [change.field, change.value])));

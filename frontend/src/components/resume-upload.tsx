@@ -146,7 +146,7 @@ export function ResumeUpload({
             </>
           )}
         </span>
-        {zone && busy && <ProgressBar />}
+        {zone && busy && <ProgressBar label="Reading your file" />}
       </button>
       <input
         ref={inputRef}
