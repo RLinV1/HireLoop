@@ -12,11 +12,15 @@ only when it answers); `claude` leaves a `claude_requests` row and a
 import datetime
 import logging
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
+from app.auto_apply import truth
+from app.auto_apply.queries import fetch_profile_facts
+from app.auto_apply.written import bank_facts
 from app.models.ai_settings import AI_Preference
 from app.models.claude_requests import Claude_Request
 from app.models.cover_letters import Cover_Letter
@@ -24,13 +28,19 @@ from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as queries
 from app.schemas.auth import AuthenticatedAccount
-from app.schemas.cover_letters import GenerateIn, Letter, LetterJob, LetterReading
+from app.schemas.cover_letters import (
+    ClaimOut,
+    GenerateIn,
+    Letter,
+    LetterJob,
+    LetterReading,
+)
 from app.services import autofill as helper
 from app.services import cover_letters as letters
 from app.services import postings
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
-from app.services.identity import load_identity
+from app.services.identity import load_applicant_identity, load_identity
 from app.services.usage import Feature, count_use, uses_left
 
 logger = logging.getLogger(__name__)
@@ -62,6 +72,17 @@ def _job_view(job: Job_Post | None, seen: tuple[str | None, str | None]) -> Lett
     return LetterJob(id=job.id, company=company, title=title, url=job.apply_url, logo_url=postings.seen_logo(job, company)[1])
 
 
+async def own_facts(db: AsyncSession, applicant_id: uuid.UUID) -> list[str]:
+    identity = await load_applicant_identity(db, applicant_id)
+    private = [identity.name, identity.email, identity.phone, *identity.links] if identity else []
+    return [*bank_facts(await load_bank(db, applicant_id)), *await fetch_profile_facts(db, applicant_id),
+            *(x for x in private if x)]
+
+
+def _checked(row: Cover_Letter) -> bool:
+    return row.source == "ollama" and row.status == "ready"
+
+
 async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
     """The `Letter` shape of each row, with its job's company, title, link and logo."""
     jobs = await queries.jobs_by_id(db, {r.job_id for r in rows if r.job_id})
@@ -70,6 +91,17 @@ async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
         (r.applicant_id, r.job_id): await postings.seen_text(db, r.applicant_id, jobs[r.job_id])
         for r in rows if r.job_id in jobs
     }
+    own = {a: await own_facts(db, a) for a in {r.applicant_id for r in rows if _checked(r)}}
+
+    def claims(r: Cover_Letter) -> list[ClaimOut]:
+        if not _checked(r):
+            return []
+        job = jobs.get(r.job_id)
+        found = letters.claims(
+            letters.body_of(r.text), own[r.applicant_id], company=r.company, title=r.title,
+            posting=(job.description if job else None) or "")
+        return [ClaimOut.model_validate(c) for c in found]
+
     return [
         Letter(
             id=r.id, name=r.name, source=r.source, status=r.status, error=r.error, text=r.text, job_id=r.job_id,
@@ -77,6 +109,7 @@ async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
             has_file=bool(r.storage_path), is_default=r.is_default, edited=r.edited,
             created_at=r.created_at, updated_at=r.updated_at,
             job=_job_view(jobs.get(r.job_id), seen.get((r.applicant_id, r.job_id), (None, None))),
+            claims=claims(r),
         )
         for r in rows
     ]
@@ -155,7 +188,14 @@ async def _write_local(
     body = letters.letter_body(reading.letter)
     words = letters.word_count(body)
     if body and (letters.too_short(words, max_words) or letters.too_long(words, max_words)):
-        body = await _again(llm, messages, reading, body, identity, max_words)
+        body, reading = await _again(llm, messages, reading, body, identity, max_words)
+    if body:
+        own = [*await own_facts(db, applicant_id), *([notes] if notes else [])]
+        if base and (base.source in ("own", "upload") or base.edited):
+            own.append(base.text)
+        body = await _truer(
+            llm, messages, reading, body, identity, max_words,
+            lambda text: letters.claims(text, own, company=company, title=title, posting=posting))
     text = letters.fill_placeholders(body, identity)
     if not text:
         need = "; ".join(m.strip() for m in reading.missing if m.strip())
@@ -174,7 +214,7 @@ async def _write_local(
 
 async def _again(
     llm: LLM, messages: list, first: LetterReading, body: str, identity, max_words: int | None,
-) -> str:
+) -> tuple[str, LetterReading]:
     """Ask once more when the body came out too short (or over the user's
     limit), and keep whichever body is nearer the range. A failed second ask
     keeps the first letter."""
@@ -184,14 +224,38 @@ async def _again(
         second = await llm.complete_json(again, LetterReading, identity=identity, max_tokens=4000)
     except ScoutUnavailable as exc:
         logger.warning("The longer letter failed; keeping the short one: %s", exc)
+        return body, first
+    other = letters.letter_body(second.letter)
+    nearer = other and _off(other, max_words) < _off(body, max_words)
+    return (other, second) if nearer else (body, first)
+
+
+def _off(body: str, max_words: int | None) -> int:
+    low, high = letters.word_range(max_words)
+    words = letters.word_count(body)
+    return max(low - words, words - high, 0)
+
+
+async def _truer(
+    llm: LLM, messages: list, first: LetterReading, body: str, identity, max_words: int | None,
+    check: Callable[[str], list[truth.Claim]],
+) -> str:
+    found = check(body)
+    if not found:
+        return body
+    again = [*messages, {"role": "assistant", "content": first.model_dump_json()},
+             {"role": "user", "content": letters.claims_note(found)}]
+    try:
+        second = await llm.complete_json(again, LetterReading, identity=identity, max_tokens=4000)
+    except ScoutUnavailable as exc:
+        logger.warning("The second letter failed; keeping the first: %s", exc)
         return body
     other = letters.letter_body(second.letter)
-    low, high = letters.word_range(max_words)
-
-    def off(text: str) -> int:
-        words = letters.word_count(text)
-        return max(low - words, words - high, 0)
-    return other if other and off(other) < off(body) else body
+    words = letters.word_count(other)
+    usable = other and (
+        not (letters.too_short(words, max_words) or letters.too_long(words, max_words))
+        or _off(other, max_words) <= _off(body, max_words))
+    return other if usable and len(check(other)) < len(found) else body
 
 
 async def _ask_claude(

@@ -114,6 +114,20 @@ runs from three quarters of the limit up to it, and one more than a tenth over
 is asked for again. Raymond asked for this on
 2026-12-12, when a 4B model's letter came out around 200 words with no sign-off.
 
+**A local letter is checked for invented facts** (`auto_apply/truth.py`, plain
+code). The model once turned "50 weekly users" into "five thousand". The body
+is checked against the applicant's bank, profile, notes, and a base letter they
+wrote or edited (not an unedited model letter, which would pass its own
+inventions). The posting, company and title may be named, but the posting
+proves no number or name in a sentence about the applicant's own work. With
+claims, the model is asked once more (at most three calls a letter); the second
+body is kept only with fewer claims at a usable length. `Letter.claims` is
+computed on every read of a ready `ollama` letter, so editing a claim out
+clears it. Pasted posting text, notes and the base letter are not stored: a
+letter with no linked posting lists numbers and names only from sentences about
+the applicant's own work, and a number that came only from the notes is listed
+on read. Claude's letters are not checked here.
+
 Two small limits of the first version: the `claude` writer ignores
 `base_letter_id` and `notes` (a Claude request carries only the posting), and
 the local model's list of missing facts is not returned (a model that can write

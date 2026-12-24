@@ -36,7 +36,9 @@ connections ("People you know", below):
    60 to 110 word first message from the experience bank (`note_prompt`;
    the posting and names are fenced as data). It counts against the drafted
    answer limit (`AI_AUTOFILL_CAP`). The applicant edits it, copies it and
-   sends it themselves. HireLoop never sends a message.
+   sends it themselves. HireLoop never sends a message. The reply's `claims`
+   are what the applicant's facts do not hold (docs/cover_letters.md), shown
+   under the note.
 4. **A live web search (off by default).** With `SCOUT_ENDPOINTS_SEARCH`
    set to a model that searches the web on its own (Groq's
    `groq/compound`, Perplexity's `sonar`), the page offers **Search the Web

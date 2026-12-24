@@ -258,6 +258,21 @@ async def test_a_full_length_letter_is_not_asked_for_again(student, use_model):
     assert len(fake.prompts) == 1 and "Hiring Manager\nHooli" in res.json()["text"]
 
 
+async def test_claims_are_asked_out_once_reported_on_read_and_cleared_by_an_edit(student, use_model):
+    client, me = student
+    await _fill_bank(client, me)
+    body = "\n\n".join(" ".join(["At Acme I built a billing service for five thousand weekly users."] * 6) for _ in range(4))
+    fake = use_model(json.dumps({"letter": body, "missing": []}), json.dumps({"letter": body, "missing": []}))
+
+    made = (await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "local"})).json()
+
+    assert len(fake.prompts) == 2 and '"five thousand"' in fake.prompts[1][-1]["content"]
+    assert [c["text"] for c in made["claims"]] == ["five thousand"]
+    assert (await client.get(f"{me}/letters/{made['id']}")).json()["claims"] == made["claims"]
+    fixed = made["text"].replace(" for five thousand weekly users", "")
+    assert (await client.patch(f"{me}/letters/{made['id']}", json={"text": fixed})).json()["claims"] == []
+
+
 async def test_a_word_limit_shapes_the_prompt_and_a_letter_over_it_is_asked_again(student, use_model):
     client, me = student
     body = "\n\n".join(" ".join(["At Acme I built and ran a billing service for our customers."] * 7) for _ in range(4))

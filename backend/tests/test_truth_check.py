@@ -160,3 +160,38 @@ def test_a_short_reply_that_opens_with_a_plain_word_has_no_name_claim():
 def test_a_plain_noun_opening_a_sentence_is_no_name():
     assert _found("Small robots that sort marbles.") == []
     assert _found("Google taught me to test, and Stripe hired me.") == [("name", "Google"), ("name", "Stripe")]
+
+
+def _numbers_in(answer: str, own: str) -> list[str]:
+    return [c.text for c in unsupported(answer, own) if c.kind == "number"]
+
+
+def test_a_number_spelled_as_words_is_compared_by_value():
+    assert _numbers_in("I grew it to five thousand weekly users.", "50 weekly users") == ["five thousand"]
+    assert _numbers_in("I grew it to fifty weekly users.", "50 weekly users") == []
+    assert _numbers_in("I cut it by forty percent.", "Cut load time by 40%") == []
+    assert _numbers_in("I cut it by forty percent.", "Cut load time by 30%") == ["forty"]
+    assert _numbers_in("I ran two hundred and fifty tests.", "250 tests") == []
+    assert _numbers_in("I handled 5 thousand rows.", "5,000 rows") == []
+    assert _numbers_in("I handled 5 thousand rows.", "5 rows") == ["5 thousand"]
+    assert _numbers_in("I wrote 50 tests.", "fifty tests") == []
+    assert _numbers_in("I wrote sixty tests.", "none") == ["sixty"]
+
+
+def test_small_words_used_loosely_are_no_number_claim():
+    assert _numbers_in("One of the two things, a few times, one-on-one, for someone, at the twenty-first.", "x") == []
+    assert _numbers_in("I can be in the office three days per week.", "x") == ["three"]
+    assert _numbers_in("I tried it five, six times.", "5 and 6") == []
+    assert _numbers_in("In 2025 one of my tools shipped.", "2025") == []
+
+
+def test_the_posting_is_no_proof_of_the_students_own_work():
+    posting = "Acme serves 10,000 users and runs SQL pipelines."
+
+    def found(answer: str) -> list[str]:
+        return [c.text for c in unsupported(answer, "Built a billing service", ("Acme",), posting=posting)]
+
+    assert found("I served ten thousand users.") == ["ten thousand"]
+    assert found("I have built SQL pipelines.") == ["SQL"]
+    assert found("Your team serves ten thousand users with SQL.") == []
+    assert found("I am excited that Acme serves 10,000 users.") == []

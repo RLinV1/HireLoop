@@ -10,8 +10,12 @@ import io
 import pytest
 from docx import Document
 from workit_scout.identity import Identity
+from workit_scout.llm import ScoutUnavailable
 
+from app.schemas.cover_letters import LetterReading
+from app.services import connections as found
 from app.services import cover_letters as letters
+from app.services import letter_writer
 from app.services.text_extraction import UploadRejected
 
 pytestmark = pytest.mark.anyio
@@ -142,3 +146,66 @@ def test_a_word_limit_sets_the_range_and_the_retries():
     assert letters.too_long(230, 200) and not letters.too_long(215, 200) and not letters.too_long(900)
     assert "never go over 200 words" in letters.system_prompt(200)
     assert "never go over" not in letters.system_prompt()
+
+
+def test_the_prompts_forbid_promises_and_an_unearned_degree():
+    for prompt in (letters.system_prompt(), found.NOTE_SYSTEM_PROMPT):
+        for words in ("availability", "office days", "start date", "work authorization", "graduated"):
+            assert words in prompt
+
+
+def test_only_the_body_of_a_framed_letter_is_checked():
+    framed = letters.framed("I built it.", Identity(name="Sam Seeker", phone="555-0100"), datetime.date(2026, 12, 12))
+    assert letters.body_of(framed) == "I built it."
+    assert letters.body_of("Just my own words.") == "Just my own words."
+
+
+def test_a_letters_claims_need_the_posting_only_outside_the_applicants_own_work():
+    body = "I grew it to five thousand weekly users. Your team uses Kafka. I built Kafka pipelines."
+    own = ["## Intern, Acme\n50 weekly users"]
+
+    with_posting = letters.claims(body, own, company="Initech", title="Intern", posting="We use Kafka.")
+    assert [c.text for c in with_posting] == ["five thousand", "Kafka"]
+    without = letters.claims("Your team uses Kafka and SQL. I built a parser.", own, company="Initech", title=None)
+    assert without == []
+    assert [c.text for c in letters.claims(body, own, company=None, title=None)] == ["five thousand", "Kafka"]
+
+
+class Scripted:
+    def __init__(self, *bodies):
+        self.bodies, self.prompts = list(bodies), []
+
+    async def complete_json(self, messages, schema, **_):
+        self.prompts.append(messages)
+        body = self.bodies.pop(0)
+        if body is None:
+            raise ScoutUnavailable("down")
+        return schema(letter=body)
+
+
+def _long(sentence: str) -> str:
+    return " ".join([sentence] * 40)
+
+
+@pytest.mark.parametrize(("second", "kept"), [
+    (_long("I built a billing service at Acme."), "second"),
+    (_long("I served nine thousand users and sixty teams."), "first"),
+    ("I built it.", "first"),
+    (None, "first"),
+])
+async def test_one_more_ask_names_the_claims_and_keeps_the_truer_letter(second, kept):
+    first = _long("I served five thousand users at Acme.")
+    llm = Scripted(second)
+
+    body = await letter_writer._truer(
+        llm, [], LetterReading(letter=first), first, Identity(), None,
+        lambda text: letters.claims(text, ["## Intern, Acme\nBuilt a billing service"], company=None, title=None))
+
+    assert body == (second if kept == "second" else first)
+    assert len(llm.prompts) == 1 and '"five thousand"' in llm.prompts[0][-1]["content"]
+
+
+async def test_a_letter_with_no_claims_is_not_asked_again():
+    llm = Scripted()
+    assert await letter_writer._truer(llm, [], LetterReading(letter="x"), "x", Identity(), None, lambda _: []) == "x"
+    assert llm.prompts == []

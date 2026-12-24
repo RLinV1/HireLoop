@@ -11,7 +11,8 @@ Plain code, no model: it finds what plain code can find, and leaves
 judgment to the Claude path each side has (the claim check and the
 pre-submit review). It looks for four kinds of claim:
 
-- **number**: a number no source states ("40 tests"). A year counts.
+- **number**: a number no source states ("40 tests", "five thousand"),
+  compared by value. A year counts; a spelled "one" or "two" does not.
 - **name**: a tool, employer, product or other name no source names: a run
   of capitalized words, a word with a capital inside it ("PyTorch"), an
   acronym ("CUDA"), or one capitalized word inside a sentence. The word
@@ -66,7 +67,9 @@ class Claim:
         return f'"{self.text}" ({KINDS[self.kind]})'
 
 
-def unsupported(answer: str, own: str | Iterable[str], others: str | Iterable[str] = (), story: str = "") -> list[Claim]:
+def unsupported(
+    answer: str, own: str | Iterable[str], others: str | Iterable[str] = (), story: str = "", posting: str | None = "",
+) -> list[Claim]:
     """Each claim in `answer` that no source holds, in the order the answer
     makes them, each once. `own` are the texts the student gave: their
     profile, resume or experience, answer bank and story bank. `others` are
@@ -79,9 +82,9 @@ def unsupported(answer: str, own: str | Iterable[str], others: str | Iterable[st
     answer's until a sentence names one."""
     texts = [s for s in ([own] if isinstance(own, str) else own) if s]
     theirs = "\n".join(texts)
-    held = "\n".join([theirs, *(s for s in ([others] if isinstance(others, str) else others) if s)])
-    plain = _plain(held)
-    known = {_normal(n) for n in _numbers(held)}
+    given = "\n".join([theirs, *(s for s in ([others] if isinstance(others, str) else others) if s)])
+    held = f"{given}\n{posting or ''}"
+    pools = [(_plain(text), {value for _, value in _numbers(text)}) for text in (held, given)]
     lower = {w.casefold() for w in re.findall(r"(?<![\w'’-])[a-z][\w'’-]*", f"{held}\n{answer}")}
     spans = [span for text in texts for line in text.splitlines() for span in _spans(line)]
     facts = _facts(texts) if any(said.search(answer) for said, _ in OUTCOMES) else []
@@ -89,10 +92,14 @@ def unsupported(answer: str, own: str | Iterable[str], others: str | Iterable[st
     about = _story(story, facts)  # the project the last sentence that named one named
     for sentence in _sentences(answer):
         named = names(sentence, lower)
-        found += [Claim("number", n, sentence) for n in _numbers(sentence) if _normal(n) not in known]
-        found += [Claim("name", name, sentence) for name in named if not _held(name, plain)]
+        mine = says_own_work(sentence)
+        plain, known = pools[mine]
+        if mine or posting is not None:
+            found += [Claim("number", n, sentence) for n, value in _numbers(sentence)
+                      if value not in known and (n[0].isdigit() or float(value) >= LOOSE)]
+            found += [Claim("name", name, sentence) for name in named if not _held(name, plain)]
         for m in DATED.finditer(sentence):
-            if _normal(m.group(2)) in known and _plain(m.group()) not in _plain(theirs) and not _covered(m, spans):
+            if m.group(2) in pools[0][1] and _plain(m.group()) not in _plain(theirs) and not _covered(m, spans):
                 found.append(Claim("date", m.group(), sentence))
         about = _about(named, facts) or about
         for said, backed in OUTCOMES:
@@ -110,17 +117,52 @@ def reason(claims: Iterable[Claim]) -> str:
 
 # Numbers, as the answer writes them: "1,200", "3.8", "30%". A digit inside
 # a word ("S3", "EC2") is part of a name.
-NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*%?")
+UNITS = {word: value for value, word in enumerate(
+    ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"])}
+UNITS |= {word: value * 10 for value, word in enumerate(["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"], 2)}
+SCALES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9}
+LOOSE = 3
+_WORD_NUMBER = rf"(?:{'|'.join(sorted([*UNITS, *SCALES], key=len, reverse=True))})(?![\w]|-(?:first|second|third|\w+th)\b)"
+_AND = "|".join(f"(?<={scale})" for scale in SCALES)
+NUMBER = re.compile(
+    rf"(?<![\w.])(?:\d+(?:[.,]\d+)*%?(?:[ \t-]+(?:{'|'.join(SCALES)})(?![\w]))*|{_WORD_NUMBER}(?:(?:[ \t-]+|(?:{_AND}) and ){_WORD_NUMBER})*)",
+    re.IGNORECASE)
 
 
-def _numbers(text: str) -> list[str]:
-    return [n.rstrip(".,") for n in NUMBER.findall(text)]
+def _numbers(text: str) -> list[tuple[str, str]]:
+    return [(said, _value(said)) for said in (n.rstrip(".,") for n in NUMBER.findall(text))]
+
+
+def _value(said: str) -> str:
+    total = current = 0.0
+    for word in re.split(r"[ \t-]+", said.casefold()):
+        if word in SCALES:
+            current = (current or 1) * SCALES[word]
+            if SCALES[word] > 100:
+                total, current = total + current, 0.0
+        elif word != "and":
+            current += UNITS[word] if word in UNITS else float(_normal(word))
+    value = total + current
+    return str(int(value)) if value == int(value) else str(value)
 
 
 def _normal(number: str) -> str:
     """A number in one form: "1,200" as "1200", "3.80" as "3.8", "30%" as "30"."""
     number = number.rstrip("%").replace(",", "")
     return number.rstrip("0").rstrip(".") if "." in number else number
+
+
+OWN_WORK = re.compile(
+    r"\b(?:my(?!\s+(?:interest|name|application|resume))"
+    r"|I(?:['’](?:ve|m|d|ll))?(?:\s+(?:have|had|also|then|can|will|would|could|am|be|personally|recently|successfully))*"
+    r"\s+(?!(?:excited|interested|impressed|inspired|drawn|thrilled|pleased|attracted|intrigued|motivated|passionate"
+    r"|noticed|learned|read|admired|followed|applied)\b)"
+    r"(?:\w+ed|built|led|ran|wrote|made|grew|taught|won|cut|gave|took|brought|set|spent|sold|commit\w*|available"
+    r"|work|serve|manage|know|bring|have))\b", re.IGNORECASE)
+
+
+def says_own_work(sentence: str) -> bool:
+    return OWN_WORK.search(sentence) is not None
 
 
 # Names.
