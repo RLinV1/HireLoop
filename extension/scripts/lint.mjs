@@ -21,6 +21,7 @@ const files = [
   ...inFolder(path.join("src", "content"), ".js"),
   ...inFolder(path.join("src", "shared"), ".js"),
   ...inFolder(path.join("test", "browser"), ".mjs"),
+  ...inFolder(path.join("test", "browser", "film"), "js"),
   ...inFolder("scripts", ".mjs"),
 ];
 
