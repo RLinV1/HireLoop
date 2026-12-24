@@ -139,10 +139,10 @@ test("workday apply flow: every step filled from the applicant's data, never mov
   assert.match(results.find((r) => r.d.el.id === "skills--skills").reason, /Underwater Basket Weaving/);
   // jsdom has no DataTransfer to attach with; the browser run checks the file itself.
   assert.ok(results.some((r) => r.key === "resume" && r.d.el.id === "resumeAttachments--attachments"));
-  assert.equal(v("socialNetworkAccounts--linkedInAccount"), "https://linkedin.com/in/sam");
+  assert.equal(v("socialNetworkAccounts--linkedInAccount"), "https://linkedin.com/in/sam-seeker-made-up-test-applicant");
   const sites = workday.panelsOf(doc, "webAddress");
   assert.equal(sites.length, 1, "GitHub in Websites; LinkedIn has its own box");
-  assert.equal(doc.getElementById(`${sites[0].prefix}url`).value, "https://github.com/sam");
+  assert.equal(doc.getElementById(`${sites[0].prefix}url`).value, "https://github.com/sam-seeker-made-up--test");
   assert.equal(W.presses, 1, "only the applicant's own press");
   // The second school is the applicant's to pick.
   const box = doc.getElementById(`${schools[1].prefix}school`);

@@ -668,6 +668,7 @@ CHROME_PATH=/path/to/chromium npm run test:queue     # Auto Apply end to end
 CHROME_PATH=/path/to/chromium npm run test:e2e
 CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
 npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
+CHROME_PATH=/path/to/chromium npm run test:live-forms -- <out-dir> https://<posting> ...   # real postings, no stack
 CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
 CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (video + screenshots)
 ```
@@ -731,6 +732,18 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
+- `test:live-forms <output folder> <posting URL>...`
+  (`test/browser/live-forms.mjs`) fills real postings with a made-up
+  applicant and needs no Docker or running stack. It opens each posting on
+  its form page, fills it, and writes `<n>.json`, `<n>.jpg` and
+  `blocked.txt`. Only GET, HEAD, OPTIONS and a read-only GraphQL `query` (one
+  holding no `mutation` or `subscription`) go out. A page's other fetch or
+  XHR is answered with an empty reply, anything else is stopped, WebSockets
+  are closed and the page's service workers are off, so nothing is submitted
+  or uploaded. GET requests do go out, so whatever a fill types into a search
+  box reaches that site; the applicant is made up. The empty reply matters:
+  Paylocity reloads the whole page on any failed fetch, which threw the fill
+  away.
 - `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
   postings through Auto Apply in test Chrome against a running local stack,
   with a fresh test applicant. `jobs.json` is a list of
