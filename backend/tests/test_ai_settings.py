@@ -21,7 +21,7 @@ from app.services import local_models, models
 
 pytestmark = pytest.mark.anyio
 
-OLLAMA = Endpoint("http://ollama:11434/v1", "qwen3.5:4b", None, "none")
+OLLAMA = Endpoint("http://ollama:11434/v1", "qwen3.5:4b", None, "none", 0.2)
 HOSTED = Endpoint("https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "key", "low")
 
 
@@ -129,7 +129,11 @@ def test_apply_turns_the_local_models_thinking_off_unless_an_effort_is_set():
         assert out[0].reasoning_effort == local_models.OLLAMA_EFFORT == "none"
         assert out[1] == hosted
         assert local_models.apply([own])[0].reasoning_effort == "low"
-        assert local_models.apply([unset], "qwen3.5:9b")[0] == Endpoint("http://ollama:11434/v1", "qwen3.5:9b", None, "none")
+        assert local_models.apply([unset], "qwen3.5:9b")[0] == Endpoint(
+            "http://ollama:11434/v1", "qwen3.5:9b", None, "none", local_models.OLLAMA_TEMPERATURE)
+        assert out[0].temperature == local_models.OLLAMA_TEMPERATURE == 0.2
+        warm = Endpoint("http://ollama:11434/v1", "qwen3.5:4b", None, None, 0.7)
+        assert local_models.apply([warm])[0].temperature == 0.7
     finally:
         local_models.set_chosen(was)
 

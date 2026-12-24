@@ -67,6 +67,24 @@
     return n.isContentEditable === true || n.getAttribute("contenteditable") === "true";
   }
 
+  const BLOCKS = "div, p, li, td, th, dd, dt, label, legend, h1, h2, h3, h4, h5, h6, section, form, body";
+
+  function nearest(buffer) {
+    const blocks = [];
+    buffer.forEach(([t, block], i) => {
+      if (i && block === buffer[i - 1][1]) blocks[blocks.length - 1] += ` ${t}`;
+      else blocks.push(t);
+    });
+    if (blocks.join(" ").length > 400) {
+      let from = blocks.findLastIndex(asks);
+      if (from < 0) from = blocks.findIndex((b) => marked(b) || b.includes("?"));
+      if (from > 0) blocks.splice(0, from);
+      while (from < 0 && blocks.length > 1 && blocks.join(" ").length > 400) blocks.shift();
+    }
+    const label = cleanLabel(blocks.join(" "));
+    return label.length <= 1500 ? label : `${label.slice(0, 600)} … ${label.slice(-600)}`;
+  }
+
   /**
    * The words just before `el` inside one of its near ancestors: the label a
    * form draws as plain text beside the control. Text before another control
@@ -110,13 +128,13 @@
           const parent = node.parentElement;
           if (parent && !NO_TEXT_PARENTS.has(parent.tagName) && !(parent.closest && parent.closest("button"))) {
             const t = node.nodeValue.replace(/\s+/g, " ").trim();
-            if (t) buffer.push(t);
+            if (t) buffer.push([t, parent.closest(BLOCKS)]);
           }
         }
         node = walker.nextNode();
       }
-      const label = cleanLabel(buffer.join(" "));
-      if (reached && label) return label.length <= 400 ? label : cleanLabel(label.slice(-400));
+      const label = nearest(buffer);
+      if (reached && label) return label;
       // A container holding other fields is a form section: words above it
       // are a heading, not this field's label.
       if (Array.from(container.querySelectorAll(CONTROL_SELECTOR)).some((c) => c !== el && !el.contains(c) && isControl(c) && c.tagName !== "BUTTON")) break;
@@ -192,23 +210,41 @@
   }
 
   /**
-   * True for a hiring system's own "Autofill from resume" upload (Ashby's sits
-   * above the form, with no label): it reads the file and overwrites the form
+   * True for a hiring system's own "Autofill from resume" or "we'll automatically
+   * fill" upload (Ashby's sits above the form, with no label; Paylocity's waits
+   * in a hidden modal): it reads the file and overwrites the form
    * with its own guesses. Only on a page with another file field, so a page
    * whose one upload is called autofill (Workday's) still gets the resume.
    */
   function siteAutofill(el) {
     const doc = el.ownerDocument;
-    if (doc.querySelectorAll("input[type=file]").length < 2) return false;
+    const another = Array.from(doc.querySelectorAll("input[type=file]")).some((f) => {
+      if (f === el) return false;
+      const said = words(`${labelFor(f)} ${f.id} ${f.name}`);
+      return /\b(resume|résumé|cv|curriculum vitae)\b/.test(said) && !/\bcover\b/.test(said) && !/\bauto ?fill\b/.test(words(labelFor(f)));
+    });
+    if (!another) return false;
     let n = el.parentElement;
     for (let i = 0; n && i < 5; i++, n = n.parentElement) {
       // Stop at a box that holds another file field: its words are not ours.
       if (n.querySelectorAll("input[type=file]").length > 1) return false;
       const t = (n.textContent || "").replace(/\s+/g, " ").trim();
       if (t.length > 300) return false;
-      if (/\bauto-?fill\b/i.test(t)) return true;
+      if (/\bauto-?fill\b|\bautomatically (?:fill|populate|complete)/i.test(t)) return true;
     }
     return false;
+  }
+
+  const REQUIRED_MARK = /[*✱]|\(\s*required\s*\)/i;
+  const STAR_NOTE = /(?:\bfields? (?:marked|with)\b|\brequired (?:fields? )?(?:are )?marked\b)[^.]*[*✱][^.]*|[*✱]\)?\s*(?:indicates|denotes|marks|=)[^.]*/gi;
+
+  function asks(s) {
+    const t = s.replace(STAR_NOTE, "").trim();
+    return /[a-z]/i.test(t) && /(\?|[*✱]|\(\s*required\s*\))$/i.test(t);
+  }
+
+  function marked(s) {
+    return REQUIRED_MARK.test(String(s || "").replace(STAR_NOTE, ""));
   }
 
   // A star the page hides from screen readers (Workday's <abbr aria-hidden>
@@ -226,7 +262,7 @@
         /* an id CSS can't escape */
       }
     }
-    return nodes.some((n) => /[*✱]/.test(n.textContent || "") || Boolean(n.querySelector("abbr[title*='required' i]")));
+    return nodes.some((n) => REQUIRED_MARK.test(n.textContent || "") || Boolean(n.querySelector("abbr[title*='required' i]")));
   }
 
   const REQUIRED_CLASS = /^(?:_|is[-_]?)?required(?:_[a-z0-9]{4,8}(?:_\d+)?)?$/i;
@@ -247,14 +283,14 @@
   }
 
   function isRequired(el, label) {
-    if (el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(String(label || ""))) return true;
+    if (el.required || el.getAttribute("aria-required") === "true" || marked(label)) return true;
     if (starredLabel(el) || markedRequired(el)) return true;
     // One box of a group the form marks required as a whole ("From*" over
     // its month and year boxes).
     const group = el.closest && el.closest("[role='group'][aria-labelledby], [role='group'][aria-label]");
     if (!group) return false;
     if (group.getAttribute("aria-required") === "true") return true;
-    return /[*✱]/.test(byIds(group, "aria-labelledby") || group.getAttribute("aria-label") || "");
+    return REQUIRED_MARK.test(byIds(group, "aria-labelledby") || group.getAttribute("aria-label") || "");
   }
 
   function styleHidden(el) {
@@ -375,10 +411,24 @@
   }
 
   function comboFilled(el) {
-    if (el.value && el.value.trim()) return true;
+    if (el.value && el.value.trim() && !(words(el.value) && text.isPlaceholder(el.value))) return true;
     const boxes = [el.parentElement && el.parentElement.closest("[class*='control']"), el.closest("[class*='container']"), el.parentElement];
     const own = (box) => !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea")).some((c) => c !== el && visible(c));
     return boxes.some((box) => box && own(box) && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']"));
+  }
+
+  function listFilled(el) {
+    return !text.isPlaceholder(textOf(el));
+  }
+
+  function pressed(el) {
+    return el.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(el.className);
+  }
+
+  function filledNow(d) {
+    if (d.kind === "listbox") return listFilled(d.el);
+    if (d.kind === "combobox") return comboFilled(d.el);
+    return d.kind === "buttons" && d.options.some((o) => pressed(o.el));
   }
 
   function drawnList(el) {
@@ -395,6 +445,34 @@
 
   const BUTTON_ANSWERS = /^(yes|no|y|n|true|false|i do|i don t|i am|i am not|decline|prefer not to say)$/;
 
+  const JOB_ALERT = /\bjob alerts?|\bemail jobs to me/i;
+  const APPLICATION_CONTROLS = "input[type=file], input[type=password], input[type=checkbox], textarea";
+
+  function namesApplicant(input) {
+    return input.type === "tel" || /\b(name|phone)\b/.test(words(`${labelFor(input)} ${input.name} ${input.id} ${input.getAttribute("autocomplete") || ""}`));
+  }
+
+  function advances(form) {
+    return Array.from(form.querySelectorAll("button, input[type=submit], input[type=button]")).some((b) => /\b(next|continue|apply)\b/i.test(b.value || b.textContent || ""));
+  }
+
+  function jobAlert(el) {
+    const own = labelFor(el);
+    const form = el.closest("form");
+    if (!/\balerts?\b/i.test(own) && (el.tagName === "SELECT" || isRequired(el, own) || (form && advances(form)))) return false;
+    if (form && (form.querySelector(APPLICATION_CONTROLS) || Array.from(form.querySelectorAll("input:not([type=hidden])")).some(namesApplicant))) return false;
+    for (let n = el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 5; n = n.parentElement, i++) {
+      if (n.querySelector(APPLICATION_CONTROLS) || n.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]), select").length > 3) return false;
+      if (Array.from(n.querySelectorAll("input:not([type=hidden])")).some(namesApplicant)) return false;
+      const box = n.cloneNode(true);
+      box.querySelectorAll("select, option, [role='listbox']").forEach((x) => x.remove());
+      const said = (box.textContent || "").replace(/\s+/g, " ").trim();
+      if (said.length > 300) return false;
+      if (JOB_ALERT.test(said)) return true;
+    }
+    return false;
+  }
+
   /**
    * The form fields on the page (or under `root`), each a descriptor with
    * its element. Radios and multi-checkboxes sharing a name are one group.
@@ -409,6 +487,7 @@
     for (const el of elements) {
       if (insidePanel(el)) continue;
       const tag = el.tagName;
+      if ((tag === "SELECT" || (tag === "INPUT" && !/^(checkbox|radio|file|password|hidden)$/i.test(el.type))) && jobAlert(el)) continue;
       if (tag === "INPUT") {
         const type = (el.type || "text").toLowerCase();
         if (SKIP_INPUT_TYPES.has(type)) continue;
@@ -463,8 +542,7 @@
         if (el.closest("[data-automation-id='header'], [role='banner'], nav")) continue;
         if (!visible(el) || !usable(el)) continue;
         const d = base(el, "listbox", labelFor(el));
-        const shown = words(textOf(el));
-        d.filled = Boolean(shown) && !/^(select( one)?|choose|please select)$/.test(shown);
+        d.filled = listFilled(el);
         out.push(d);
       } else if ((el.isContentEditable || el.getAttribute("contenteditable") === "true") && !(el.parentElement && el.parentElement.closest("[contenteditable='true']"))) {
         if (!visible(el)) continue;
@@ -478,9 +556,9 @@
           if (!visible(el)) continue;
           answerGroups.add(el);
           const d = base(el, "buttons", precedingText(el, 4));
-          d.required = d.required || /[*✱]/.test(d.label);
+          d.required = d.required || marked(d.label);
           d.options = kids.map((k) => ({ label: textOf(k), value: textOf(k), el: k }));
-          d.filled = kids.some((k) => k.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(k.className));
+          d.filled = kids.some(pressed);
           out.push(d);
         }
       }
@@ -511,7 +589,7 @@
       d.id = "";
       if (new Set(g.els.map((e) => e.name)).size > 1) Object.assign(d, { name: "", automation: "" });
       d.els = g.els;
-      d.required = d.required || g.els.some((e) => e.required) || /[*✱]/.test(label);
+      d.required = d.required || g.els.some((e) => e.required) || marked(label);
       d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
       d.filled = g.els.some((e) => e.checked);
       result.push(d);
@@ -545,5 +623,5 @@
     return () => doc.removeEventListener("load", loaded, true);
   }
 
-  return { scan, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, PANEL_HOST_ID, QUESTION_HOST_ID };
+  return { scan, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, PANEL_HOST_ID, QUESTION_HOST_ID };
 });

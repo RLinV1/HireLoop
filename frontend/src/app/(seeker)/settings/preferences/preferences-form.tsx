@@ -4,10 +4,13 @@ import { useState } from "react";
 
 import { statesNarrowCountries, type FeedFilters } from "@/app/(seeker)/jobs/filter-query";
 import { savePreferences } from "@/app/onboarding/applicant/actions";
-import { RoleStep } from "@/app/onboarding/applicant/role-step";
+import { Field, RoleStep } from "@/app/onboarding/applicant/role-step";
 import type { PickOption } from "@/components/filter-controls";
+import { ExternalLinkIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { useToast } from "@/components/ui/toast";
+import { hiddenSourcesError, orderSources, SOURCE_OPTIONS, toggleSource } from "@/lib/job-source";
 
 import { useUnsavedChanges } from "../unsaved-changes";
 
@@ -22,11 +25,13 @@ import { useUnsavedChanges } from "../unsaved-changes";
  */
 export function PreferencesForm({
   initial,
+  initialHidden,
   roles,
   places,
   seasons,
 }: {
   initial: FeedFilters;
+  initialHidden: string[];
   roles: PickOption[];
   places: PickOption[];
   seasons: PickOption[];
@@ -34,10 +39,13 @@ export function PreferencesForm({
   const toast = useToast();
   const [saved, setSaved] = useState(initial);
   const [answers, setAnswers] = useState(initial);
+  const [savedHidden, setSavedHidden] = useState(() => orderSources(initialHidden));
+  const [hidden, setHidden] = useState(savedHidden);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const changed = JSON.stringify(answers) !== JSON.stringify(saved);
+  const changed = JSON.stringify([answers, hidden]) !== JSON.stringify([saved, savedHidden]);
+  const siteError = hiddenSourcesError(hidden);
   const complete =
     // A role the student typed counts as a role (2026-11-16).
     answers.roles.length + answers.customRoles.length > 0 &&
@@ -50,13 +58,14 @@ export function PreferencesForm({
     setSaving(true);
     try {
       const next = statesNarrowCountries(answers);
-      const { error: saveError } = await savePreferences(next);
+      const { error: saveError } = await savePreferences(next, hidden);
       if (saveError) {
         setError(saveError);
         return;
       }
       setSaved(next);
       setAnswers(next);
+      setSavedHidden(hidden);
       toast.show({ message: "Your job preferences are saved." });
     } catch {
       setError("Could not reach the server.");
@@ -76,6 +85,23 @@ export function PreferencesForm({
         seasons={seasons}
       />
 
+      <Field dense Icon={ExternalLinkIcon} label="Job Sources" tag={false}>
+        <div role="group" aria-label="Job Sources" className="flex flex-wrap gap-2">
+          {SOURCE_OPTIONS.map((o) => (
+            <Chip
+              key={o.value}
+              pressed={!hidden.includes(o.value)}
+              onClick={() => setHidden((now) => toggleSource(now, o.value))}
+            >
+              {o.label}
+            </Chip>
+          ))}
+        </div>
+        <p className="text-note text-ink-meta mt-2">
+          Where HireLoop finds jobs. Turn one off to hide its jobs.
+        </p>
+      </Field>
+
       {/* Pinned to the foot of what scrolls (the modal's section, or the
           page), so Save is in view however far down the student is: at the
           end of seven fields it sat below the fold (KAN-364). */}
@@ -90,8 +116,13 @@ export function PreferencesForm({
             Pick a role, a job type and a workplace to save.
           </p>
         )}
+        {siteError && (
+          <p role="alert" className="text-note text-danger">
+            {siteError}
+          </p>
+        )}
         <div className="flex gap-3">
-          <Button onClick={save} disabled={!changed || !complete || saving}>
+          <Button onClick={save} disabled={!changed || !complete || siteError != null || saving}>
             {saving ? "Saving…" : "Save"}
           </Button>
           {changed && !saving && (
@@ -99,6 +130,7 @@ export function PreferencesForm({
               variant="secondary"
               onClick={() => {
                 setAnswers(saved);
+                setHidden(savedHidden);
                 setError(null);
               }}
             >

@@ -6,13 +6,14 @@ Each fixture in ``fixtures/providers/`` is a trimmed Jobvite response.
 
 from __future__ import annotations
 
+import time
 import urllib.error
 from pathlib import Path
 
 import pytest
 
 from workit_scraper import providers
-from workit_scraper.providers.model import BoardNotFound
+from workit_scraper.providers.model import BoardNotFound, Incomplete, TooLarge
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 
@@ -83,8 +84,97 @@ class TestJobvite:
         jobs = providers.jobvite("examplecorp", "Example Corp")
         assert len(jobs) == 3
 
+    def test_markup_inside_a_link_stays_out_of_the_title(self, monkeypatch) -> None:
+        html = fixture_text("jobvite-list-blocks.html")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
+        first, second = providers.jobvite("examplecorp", "Example Corp")
+        assert first.title == "Geospatial Analytics & Mapping Intern"
+        assert first.location == "Africa - Various Locations, Kenya & Uganda"
+        assert second.title == "Junior Developer | Req#4505"
+        assert second.location is None
+
+    def test_show_more_is_followed_to_every_page(self, monkeypatch) -> None:
+        asked: list[str] = []
+        paced: list[str] = []
+
+        def get(url: str) -> str:
+            asked.append(url)
+            if "/search" not in url:
+                return fixture_text("jobvite-list-more.html")
+            return fixture_text(f"jobvite-search-{url[-1]}.html")
+
+        monkeypatch.setattr(providers.fetch, "_get_text", get)
+        jobs = providers.jobvite("examplecorp", "Example Corp", pace=paced.append)
+        search = "https://jobs.jobvite.com/examplecorp/search?c=Research+%26+Design&p="
+        assert asked[1:] == [search + "0", search + "1"]
+        assert paced == asked[1:]
+        assert [j.external_id for j in jobs] == ["oAAA0001", "oAAA0002", "oAAA0003"]
+        assert jobs[1].location == "Zürich & Bern, Switzerland"
+
+    @pytest.mark.parametrize("label", ["View all 3 jobs", "<span>Show More</span>"])
+    def test_a_search_link_is_followed_whatever_its_text(self, monkeypatch, label) -> None:
+        listed = fixture_text("jobvite-list-more.html").replace("<strong>Show More</strong>", label)
+
+        def get(url: str) -> str:
+            if "/search" not in url:
+                return listed
+            return fixture_text(f"jobvite-search-{url[-1]}.html")
+
+        monkeypatch.setattr(providers.fetch, "_get_text", get)
+        assert len(providers.jobvite("examplecorp", "Example Corp")) == 3
+
+    def test_an_unclosed_job_link_over_blank_space_returns_quickly(self, monkeypatch) -> None:
+        page = '<a href="/examplecorp/job/oAAA0001">' + " " * 2000
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: page)
+        started = time.monotonic()
+        assert providers.jobvite("examplecorp", "Example Corp") == []
+        assert time.monotonic() - started < 2
+
+    @pytest.mark.parametrize("second", ["", "<p>moved</p>", None])
+    def test_a_short_read_is_incomplete(self, monkeypatch, second) -> None:
+        def get(url: str) -> str:
+            if "/search" not in url:
+                return fixture_text("jobvite-list-more.html")
+            if url.endswith("p=0"):
+                return fixture_text("jobvite-search-0.html")
+            if second is None:
+                raise BoardNotFound(url)
+            return second
+
+        monkeypatch.setattr(providers.fetch, "_get_text", get)
+        with pytest.raises(Incomplete):
+            providers.jobvite("examplecorp", "Example Corp")
+
+    def test_a_count_over_the_cap_is_too_large(self, monkeypatch) -> None:
+        page = fixture_text("jobvite-search-0.html").replace("of 3", "of 9000")
+        monkeypatch.setattr(
+            providers.fetch,
+            "_get_text",
+            lambda url: page if "/search" in url else fixture_text("jobvite-list-more.html"),
+        )
+        with pytest.raises(TooLarge):
+            providers.jobvite("examplecorp", "Example Corp")
+
+    def test_robots_must_allow_the_search_path(self) -> None:
+        assert providers.robots_urls("jobvite", "examplecorp") == [
+            "https://jobs.jobvite.com/examplecorp",
+            "https://jobs.jobvite.com/examplecorp/search",
+        ]
+
 
 class TestDescribeJobvite:
+    def test_a_page_without_json_ld_is_read_from_its_html(self, monkeypatch) -> None:
+        html = fixture_text("jobvite-detail-no-ld.html")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
+        job = providers.Job(
+            "jobvite", "examplecorp", "Example Corp", "oAAA0001", "Software Intern", "u"
+        )
+        read = providers.describe_jobvite(job)
+        assert "pursuing a degree" in read.description
+        assert "Apply" not in read.description
+        assert read.places == ("Overland Park, Kansas", "Troy, Michigan")
+        assert read.posted_at is None
+
     def test_description_and_facts_from_detail(self, monkeypatch, swap_provider) -> None:
         html = fixture_text("jobvite-detail.html")
         monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
@@ -151,8 +241,8 @@ class TestProviderRecord:
         pattern = providers.PROVIDERS["jobvite"].apply_link
         assert pattern.search("https://jobs.jobvite.com/tylertech") is None
 
-    def test_not_paged(self) -> None:
-        assert providers.PROVIDERS["jobvite"].paged is False
+    def test_paged(self) -> None:
+        assert providers.PROVIDERS["jobvite"].paged is True
 
     def test_has_describe(self) -> None:
         assert providers.PROVIDERS["jobvite"].describe is not None

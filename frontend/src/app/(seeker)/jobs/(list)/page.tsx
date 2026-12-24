@@ -9,6 +9,7 @@ import JobLoading from "../[jobId]/loading";
 import { RememberFeed } from "../[jobId]/page-actions";
 import { CanonicalUrl } from "../canonical-url";
 import { ClearFeedFilters } from "../filters";
+import { HiddenSitesNote } from "../hidden-sites-note";
 import { ListingsError } from "../listing-card";
 import {
   filtersQuery,
@@ -157,11 +158,13 @@ function NoJobs({ filters, sort }: { filters: FeedFilters; sort: Sort }) {
       action={<ClearFeedFilters sort={sort} />}
     >
       Nothing in the feed fits every filter you picked. Loosen one, or clear them all.
+      <HiddenSitesNote filters={filters} className="mt-2 block" />
     </EmptyState>
   ) : (
     <EmptyState Icon={BriefcaseIcon} title="No Jobs Yet" className="mt-4">
       New internship and new-grad jobs land here as companies post them. Check back tomorrow
       morning.
+      <HiddenSitesNote filters={filters} className="mt-2 block" />
     </EmptyState>
   );
 }

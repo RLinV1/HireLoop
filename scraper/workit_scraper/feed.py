@@ -141,6 +141,8 @@ def closings(run: Store, roles: list[Role]) -> dict[str, str]:
     - Not listed (two complete reads lacked it): `gone_from_board`.
     - Listed, its title no longer kept (`pick` reads every title again), or
       posted before the Jobs page's window (`shortlist.recent`): `filtered_out`.
+      A Workday posting that old, or undated, is `filtered_out` unlisted too,
+      since a windowed read (`providers.workday`) stops listing it.
     - Listed and kept, but another copy of its requisition leads the card:
       `replaced`. Copies of one requisition share a title, so a copy's own title
       stands for its card's.
@@ -151,15 +153,19 @@ def closings(run: Store, roles: list[Role]) -> dict[str, str]:
     for job in run.jobs:
         if job.apply_url in shown:
             continue
+        reads = run.boards.get(job.board_key)
         if run.is_listed(job):
             why = (
                 "replaced"
                 if recent(job, scraped) and classify_with_description(job.title, job.description)
                 else "filtered_out"
             )
+        elif reads and reads.missing_at:
+            why = "board_gone"
+        elif job.ats == "workday" and (job.posted_at is None or not recent(job, scraped)):
+            why = "filtered_out"
         else:
-            reads = run.boards.get(job.board_key)
-            why = "board_gone" if reads and reads.missing_at else "gone_from_board"
+            why = "gone_from_board"
         if job.apply_url not in found or REASONS.index(why) < REASONS.index(found[job.apply_url]):
             found[job.apply_url] = why
     return found

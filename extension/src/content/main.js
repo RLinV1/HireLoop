@@ -258,6 +258,7 @@
   ns.stopFill = () => {
     ns.control.stopped = true;
     if (ns.stopFollowing) ns.stopFollowing();
+    stopAwaitingForm();
   };
 
   async function run() {
@@ -321,6 +322,21 @@
     if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
   }
 
+  function stopAwaitingForm() {
+    if (ns.stopAwaiting) ns.stopAwaiting();
+    ns.stopAwaiting = null;
+  }
+
+  function awaitForm() {
+    stopAwaitingForm();
+    ns.stopAwaiting = ns.applyLink.watch(
+      document,
+      () => ns.applyLink.isForm(ns.scan.scan(document)) || ns.scan.embeddedForms(document).length > 0,
+      () => run(),
+      { busy: () => Boolean(ns.running) },
+    );
+  }
+
   const FRAMES_MS = 60000;
 
   function followFrames() {
@@ -345,6 +361,7 @@
     }
     if (isForm) await pageSettled();
     ns.questionButton.remove();
+    stopAwaitingForm();
     if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
     const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
@@ -367,8 +384,10 @@
         ns.questionButton.remove();
         ns.fill.clearMarks(document);
         if (ns.stopFollowing) ns.stopFollowing();
+        stopAwaitingForm();
       },
     };
+    const page = ns.applyLink && isTop && !base.embedded.length ? ns.applyLink.look(document, fields, ns.scan.visible) : null;
 
     const bundle = await ask({ type: "bundle" });
     if (ctl !== ns.control) return;
@@ -505,7 +524,9 @@
     // this count. Outside a queue tab the service worker ignores it.
     const counts = ns.fill.countLeft(results, account);
     if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
-    const report = () => ask({ type: "queueFill", counts });
+    const report = () => ask({ type: "queueFill", counts, page }).then((reply) => {
+      if (page && reply.ok && reply.data && !ctl.stopped) awaitForm();
+    });
     if (!counts.total && base.embedded.length) setTimeout(report, FRAME_REPORT_MS);
     else report();
     keepAnswers(results, account, view);
