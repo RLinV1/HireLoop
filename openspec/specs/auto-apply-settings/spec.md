@@ -2,7 +2,9 @@
 
 ## Purpose
 
-TBD - created by archiving change website-auto-apply-settings. Update Purpose after archive.
+Let the applicant choose, on the website, how Auto Apply finishes the jobs in
+their queue (Submit for Me, Tick Terms Boxes) and try experimental features
+such as the Swipe tab, and show what Auto Apply accepted for each application.
 
 ## Requirements
 
