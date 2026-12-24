@@ -13,6 +13,7 @@ import { getWrittenQuestions } from "../answers/questions";
 import type { SavedJob } from "../add-jobs-dialog";
 import { AppQueue } from "../app-queue";
 import { ExtensionNotice } from "../extension-notice";
+import { ruleResume } from "../resume-rule";
 import { UpNext } from "../up-next";
 import { jobLogo } from "@/lib/job-logo";
 
@@ -76,9 +77,12 @@ export const metadata: Metadata = {
  * picker, kept as the sent resume the application names, `sent_resume`),
  * else the run's own rule, `pick_resume` (backend/app/auto_apply/queries.py): the built
  * resume tailored to that job posting, else the default resume (built or
- * uploaded), else none (`ruleFor`). The rule is worked out here from the
- * two resume lists, for display only; the run decides when it fills the
- * form. Keep the two in step if the rule changes.
+ * uploaded), else none (`ruleResume`, ../resume-rule.ts). The rule is worked
+ * out here from the two resume lists, for display only; the run decides
+ * when it fills the form. Keep the two in step if the rule changes. A list
+ * that failed to load is not an empty one (#282): a row whose pick hangs on
+ * it is `resumeUnknown`, and Up Next says the resumes didn't load in place
+ * of Choose Resume, since the run still sends its own pick.
  *
  * Everything is read here, on the server, and passed through the client
  * panel; a batch or a queueing refreshes the route to redraw it. A failed
@@ -102,20 +106,9 @@ export default async function AutoApplyPage() {
     (written.data ?? []).map((posting) => [posting.job_id, posting.questions.length]),
   );
 
-  const builtList = built.data ?? [];
-  const uploadedList = (uploaded.resumes ?? []).filter((resume) => resume.storage_path);
-  const defaultBuilt = builtList.find((resume) => resume.is_default);
-  const defaultUpload = uploadedList.find((resume) => resume.is_default);
-  /** The rule's pick, as a name and the picker's key. */
-  const ruleFor = (jobId: string) => {
-    const tailored = builtList.find((resume) => resume.job_posting_id === jobId);
-    if (tailored) return { name: tailored.name, key: `built:${tailored.id}` };
-    if (defaultBuilt) return { name: defaultBuilt.name, key: `built:${defaultBuilt.id}` };
-    if (defaultUpload) {
-      return { name: defaultUpload.original_filename, key: `uploaded:${defaultUpload.id}` };
-    }
-    return { name: null, key: null };
-  };
+  // A list that failed is null, not empty: the rule can't name a pick that hangs on it (#282).
+  const builtList = built.error == null ? (built.data ?? []) : null;
+  const uploadedList = uploaded.error == null ? uploaded.resumes : null;
 
   // Queue order, oldest first: the API answers newest first, but the job the
   // extension opens next belongs at the top and a newly queued one joins at
@@ -131,12 +124,14 @@ export default async function AutoApplyPage() {
                 : sent.uploaded_resume_id
                   ? `uploaded:${sent.uploaded_resume_id}`
                   : null,
+              unknown: false,
             }
-          : ruleFor(application.job.id);
+          : ruleResume(application.job.id, builtList, uploadedList);
         return {
           ...activityOf(application),
           resume: resume.name,
           resumeKey: resume.key,
+          resumeUnknown: resume.unknown,
           questions: toWriteBy.get(application.job.id) ?? 0,
         };
       })
