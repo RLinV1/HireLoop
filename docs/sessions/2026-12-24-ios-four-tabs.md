@@ -13,3 +13,7 @@ The iOS twin of the Android change: Swipe as the main screen, then Auto Apply, D
 ## Checked
 
 HireLoopCore's 59 tests in `swift:6.0-noble`. The app and the UI tests build and run in CI only (macOS).
+
+## Hardening (Dec 24)
+
+- The Auto Apply tab on a server without the settings route (404 "Not Found" or 405) now says the server needs updating, in place of the bare error. `Error.olderServer` in HireLoopCore tells a missing route from a real 404, with a core test (60 pass).

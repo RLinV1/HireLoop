@@ -20,6 +20,11 @@ The Auto Apply tab SHALL show Submit for me and Tick terms boxes as the server k
 
 ## MODIFIED Requirements
 
+#### Scenario: A server older than the settings
+
+- **WHEN** the signed-in server has no Auto Apply settings to read
+- **THEN** the tab says the server needs updating to change them, and the statistics still show
+
 ### Requirement: The HireLoop tab shows the website and stays on it
 
 The Documents and Profile tabs SHALL show the HireLoop website named by the API's `web_url` (or the address the user types), opened on its Resumes and Profile pages, SHALL open any link to another site in Safari, SHALL open no new windows, SHALL refuse invalid certificates, and Sign out, on the Profile tab, SHALL clear the website's cookies and storage.

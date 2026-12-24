@@ -299,6 +299,8 @@ final class AppModel {
     }
 
     /// Reads Auto Apply's settings, as the Auto Apply tab opens.
+    static let olderServer = "Your HireLoop server doesn't have these settings yet. Update it to change them here."
+
     func refreshAutoApply() {
         guard let client = api, case let .signedIn(account) = screen else { return }
         Task {
@@ -309,7 +311,7 @@ final class AppModel {
                     autoApplyError = nil
                 }
             } catch {
-                autoApplyError = error.userMessage
+                autoApplyError = error.olderServer ? Self.olderServer : error.userMessage
             }
         }
     }
@@ -331,7 +333,7 @@ final class AppModel {
                 autoApply = try await client.saveAutoApplySettings(applicantId: account.id, current)
             } catch {
                 autoApply = shown
-                autoApplyError = error.userMessage
+                autoApplyError = error.olderServer ? Self.olderServer : error.userMessage
             }
             autoApplySaving = false
         }

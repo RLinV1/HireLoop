@@ -137,6 +137,22 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertEqual(t.requests[1].url?.absoluteString, "https://hireloop.example.com/applicants/..%2Fx%3Fy/applications")
     }
 
+    func testAnOlderServerWithoutTheSettingsIsToldApart() async throws {
+        for (status, body, older) in [(404, #"{"detail":"Not Found"}"#, true), (405, #"{"detail":"Method Not Allowed"}"#, true),
+                                      (404, #"{"detail":"Applicant not found."}"#, false), (500, #"{"detail":"boom"}"#, false)] {
+            let t = FakeTransport()
+            t.on("GET", "/applicants/me1/auto-apply/settings", status: status, body)
+            let c = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
+            do {
+                _ = try await c.autoApplySettings(applicantId: "me1")
+                XCTFail("\(status) answered")
+            } catch {
+                XCTAssertEqual(error.olderServer, older, "\(status) \(body)")
+            }
+        }
+        XCTAssertFalse(Unreachable().olderServer)
+    }
+
     func testAutoApplySettingsAreReadAndSavedWhole() async throws {
         let t = FakeTransport()
         t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"#)
