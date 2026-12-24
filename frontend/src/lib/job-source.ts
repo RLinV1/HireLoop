@@ -31,9 +31,7 @@ export function orderSites(sites: string[]): string[] {
 }
 
 export function toggleSite(hidden: string[], site: string): string[] {
-  return orderSites(
-    hidden.includes(site) ? hidden.filter((s) => s !== site) : [...hidden, site],
-  );
+  return orderSites(hidden.includes(site) ? hidden.filter((s) => s !== site) : [...hidden, site]);
 }
 
 export function hiddenSitesError(hidden: string[]): string | null {

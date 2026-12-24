@@ -33,7 +33,7 @@ The Jobs page and a company's page SHALL offer a multi-select Job Site filter of
 - **THEN** the API answers 422
 
 ### Requirement: A user can turn job sites off
-Settings > Job Preferences SHALL list every job site, all ticked until the user unticks one. A job whose site or list is unticked SHALL be left out of the Jobs page, its counts, Best Match, Home's matches, job alerts and auto apply's matches. Saved and applied jobs and a job's own page SHALL be unaffected. A Job Site pick on the Jobs page SHALL win over the setting for that view. Unticking every site, or every site but Simplify, SHALL be refused. While sites are hidden, the empty Jobs page and a company's page SHALL say so and link to Job Preferences.
+Settings > Job Preferences SHALL list every job site, all ticked until the user unticks one. A job whose site or list is unticked SHALL be left out of the Jobs page, its counts, Best Match, Home's matches, job alerts and auto apply's matches. Saved and applied jobs and a job's own page SHALL be unaffected. A Job Site pick on the Jobs page SHALL win over the setting for that view.
 
 #### Scenario: Either one is off
 - **WHEN** Simplify is unticked and a job found through Simplify is on Paylocity
@@ -43,6 +43,9 @@ Settings > Job Preferences SHALL list every job site, all ticked until the user 
 - **WHEN** HireLoop learns a new hiring system after the user saved
 - **THEN** its jobs are shown
 
+### Requirement: A choice that hides every job is refused
+Unticking every site, or every site but Simplify, SHALL be refused.
+
 #### Scenario: Nothing ticked
 - **WHEN** the user unticks every site
 - **THEN** Save is off and says "Keep at least one job site ticked."
@@ -50,6 +53,9 @@ Settings > Job Preferences SHALL list every job site, all ticked until the user 
 #### Scenario: Only Simplify ticked
 - **WHEN** the user unticks every site but Simplify
 - **THEN** Save is off and says "Keep at least one site besides Simplify ticked."
+
+### Requirement: A list says when sites are hidden
+While sites are hidden, the empty Jobs page and a company's page SHALL say so and link to Job Preferences.
 
 #### Scenario: An empty list with sites hidden
 - **WHEN** a user with a hidden site sees no jobs

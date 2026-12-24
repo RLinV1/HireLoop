@@ -1218,7 +1218,7 @@ def test_job_match_is_empty_for_an_id_that_is_no_job(no_database):
 def _page_sql(filters: JobFilters = JobFilters()) -> tuple[str, str]:
     """listing_page's SQL, split at its inner page: (the page, the rest)."""
     sql = str(listing_page(51, filters).compile(dialect=postgresql.dialect()))
-    inner = sql[sql.index("(SELECT"):sql.index(") AS page")]
+    inner = sql[sql.index("(SELECT job_postings.id AS id"):sql.index(") AS page")]
     return inner, sql.replace(inner, "")
 
 
