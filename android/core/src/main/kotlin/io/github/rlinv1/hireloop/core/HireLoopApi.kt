@@ -206,6 +206,20 @@ class HireLoopApi(
         send(Request.Builder().url(url("/applicants/$applicantId/applications/$jobId/pass")).delete())
     }
 
+    /** Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab). */
+    suspend fun autoApplySettings(applicantId: String): AutoApplySettings =
+        decode(send(get("/applicants/$applicantId/auto-apply/settings")))
+
+    /** Saves the whole object; answers what the server kept. */
+    suspend fun saveAutoApplySettings(applicantId: String, settings: AutoApplySettings): AutoApplySettings {
+        val body = buildJsonObject {
+            put("submit_for_me", settings.submitForMe)
+            put("tick_terms", settings.tickTerms)
+            put("swipe_deck", settings.swipeDeck)
+        }
+        return decode(send(Request.Builder().url(url("/applicants/$applicantId/auto-apply/settings")).put(body.toString().toRequestBody(JSON_TYPE))))
+    }
+
     /** Every application, any stage: what the statistics count. */
     suspend fun applications(applicantId: String): List<Application> =
         decode(send(get("/applicants/$applicantId/applications")))

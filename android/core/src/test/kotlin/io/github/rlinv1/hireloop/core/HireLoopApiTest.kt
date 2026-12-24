@@ -88,6 +88,22 @@ class HireLoopApiTest {
     }
 
     @Test
+    fun autoApplySettingsAreReadAndSavedWhole() = runTest {
+        server.enqueue(json("""{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"""))
+        server.enqueue(json("""{"submit_for_me":false,"tick_terms":true,"swipe_deck":false}"""))
+        val api = api(signedIn())
+        val read = api.autoApplySettings(applicant)
+        assertEquals(AutoApplySettings(submitForMe = true, tickTerms = true, swipeDeck = false), read)
+        val saved = api.saveAutoApplySettings(applicant, read.copy(submitForMe = false))
+        assertEquals(false, saved.submitForMe)
+        assertEquals("GET /applicants/$applicant/auto-apply/settings", server.takeRequest().let { "${it.method} ${it.path}" })
+        server.takeRequest().let {
+            assertEquals("PUT /applicants/$applicant/auto-apply/settings", "${it.method} ${it.path}")
+            assertEquals("""{"submit_for_me":false,"tick_terms":true,"swipe_deck":false}""", it.body.readUtf8())
+        }
+    }
+
+    @Test
     fun aRightSwipeQueuesAndALeftSwipePasses() = runTest {
         server.enqueue(json("""{"job_id":"$job","stage":"queued"}"""))
         server.enqueue(json("""{"job_id":"$job","stage":"skipped"}"""))

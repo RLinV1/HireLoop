@@ -7,6 +7,7 @@ import android.webkit.WebView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
+import io.github.rlinv1.hireloop.core.AutoApplySettings
 import io.github.rlinv1.hireloop.core.DatePosted
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.FilterChoices
@@ -51,6 +52,13 @@ data class FilterOptions(
 
 data class StatsState(val loading: Boolean = false, val stats: Stats? = null, val error: String? = null)
 
+/** Auto Apply's settings as the server keeps them; null until read. A save in flight shows as [saving]. */
+data class AutoApplyState(
+    val settings: AutoApplySettings? = null,
+    val saving: Boolean = false,
+    val error: String? = null,
+)
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val sessions = EncryptedSessionStore(app)
@@ -72,6 +80,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _stats = MutableStateFlow(StatsState())
     val stats: StateFlow<StatsState> = _stats.asStateFlow()
+
+    private val _autoApply = MutableStateFlow(AutoApplyState())
+    /** The Auto Apply tab's two switches (the website's Settings > Auto Apply). */
+    val autoApply: StateFlow<AutoApplyState> = _autoApply.asStateFlow()
 
     var deck: SwipeDeck? = null
         private set
@@ -308,6 +320,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Reads Auto Apply's settings, as the Auto Apply tab opens. */
+    fun refreshAutoApply() {
+        val client = api ?: return
+        val account = (screen.value as? Screen.SignedIn)?.account ?: return
+        viewModelScope.launch {
+            try {
+                val read = client.autoApplySettings(account.id)
+                _autoApply.update { if (it.saving) it else AutoApplyState(settings = read) }
+            } catch (e: IOException) {
+                _autoApply.update { it.copy(error = e.message ?: "Couldn't load your Auto Apply settings.") }
+            }
+        }
+    }
+
+    /**
+     * Saves one switch. The server takes the whole object, so this reads it
+     * first: a change made on the website since this tab opened is kept.
+     * The switch flips at once and goes back if the save fails.
+     */
+    fun setAutoApply(change: (AutoApplySettings) -> AutoApplySettings) {
+        val client = api ?: return
+        val account = (screen.value as? Screen.SignedIn)?.account ?: return
+        val shown = _autoApply.value.settings ?: return
+        _autoApply.value = AutoApplyState(settings = change(shown), saving = true)
+        viewModelScope.launch {
+            try {
+                val current = client.autoApplySettings(account.id)
+                val saved = client.saveAutoApplySettings(account.id, change(current))
+                _autoApply.value = AutoApplyState(settings = saved)
+            } catch (e: IOException) {
+                _autoApply.value = AutoApplyState(settings = shown, error = e.message ?: "Couldn't save that.")
+            }
+        }
+    }
+
     fun signOut() {
         val client = api
         _signingOut.value = true
@@ -349,6 +396,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         api = null
         deck = null
         _stats.value = StatsState()
+        _autoApply.value = AutoApplyState()
         _screen.value = Screen.SignIn
     }
 }

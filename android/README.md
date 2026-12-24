@@ -1,24 +1,32 @@
 # HireLoop for Android
 
-HireLoop on your phone: the whole web app, plus swiping on matches and
-statistics. The Chrome extension still does the applying.
+HireLoop on your phone: swiping on matches, Auto Apply's settings and
+statistics, and the website's documents and profile. The Chrome extension
+does the applying. Four tabs at the bottom:
 
-- **HireLoop**: the HireLoop website itself, every page the web app has
-  (Home, Jobs, Applications, Auto Apply, Resumes, Cover Letters, Profile,
-  Settings and the rest), in its phone layout. Links that leave HireLoop (an
-  employer's application form, for instance) open in your phone's browser.
-  Files the website makes, like a resume PDF, are saved to Downloads.
-- **Swipe**: your best matches from the Jobs page, one card at a time, best
-  first. Swipe right (or press the check) to add the job to your auto-apply
-  queue. Swipe left (or press the cross) to skip it, so it never comes back.
-  **Undo** takes back the last swipe.
-- **Statistics**: how many jobs you applied to (and in the last 7 days),
-  what is in the queue, what you started, how many heard back, your interview rate, a chart of
-  applications per week and where every application stands.
+- **Swipe**, the main screen: your best matches from the Jobs page, one card
+  at a time, best first. Swipe right (or press the check) to add the job to
+  your auto-apply queue. Swipe left (or press the cross) to skip it, so it
+  never comes back. **Undo** takes back the last swipe.
+- **Auto Apply**: **Submit for me** and **Tick terms boxes**, the same
+  settings as the website's Settings > Auto Apply (both on until you turn
+  them off), then your statistics: how many jobs you applied to (and in the
+  last 7 days), what is in the queue, how many heard back, your interview
+  rate, a chart of applications per week and where every application stands.
+- **Documents**: the website's Resumes and Cover Letters pages.
+- **Profile**: the website's Profile page, with who is signed in and
+  **Sign out** above it.
 
-The app never fills or submits an application. Queued jobs are filled by the
+Documents and Profile are the website itself in its phone layout, so every
+other page of the web app is a link away. Links that leave HireLoop (an
+employer's application form, for instance) open in your phone's browser.
+Files the website makes, like a resume PDF, are saved to Downloads.
+
+The app never fills an application itself. Queued jobs are filled by the
 HireLoop extension on your computer (Auto Apply in the web app, or the side
-panel), and you review and submit each one there.
+panel). With **Submit for me** on, the extension submits the forms it fills
+completely; any form with a CAPTCHA, an account to make or a question it
+couldn't answer waits for you there.
 
 Only jobs that auto apply can fill are dealt (the same matches the web app's
 Auto Apply batch uses), only ones with no application yet, and, as on the
@@ -29,15 +37,12 @@ Workplace (On-Site, Hybrid, Remote), Job Type, Experience, a minimum
 Salary (by the hour or the year), Start Date and Sponsors Visas, as on the
 Jobs page, and the app remembers them.
 
-The app follows your phone's dark mode, and so does the HireLoop tab's
-website when its theme is set to System.
-
 Each card shows the company's logo when your HireLoop server has its
 website's icon (the same one the Jobs page shows), and its first letter
 otherwise.
 
-The app follows your phone's dark mode, and so does the HireLoop tab's
-website when its theme is set to System.
+The app follows your phone's dark mode, and so do the Documents and Profile
+tabs' website when its theme is set to System.
 
 ## Install it
 
@@ -85,5 +90,5 @@ once the server is back. If your session ends at the server (you signed out
 everywhere, or it expired), the app asks you to sign in again.
 
 Your session's tokens are kept encrypted on the phone (Android Keystore),
-and left out of backups and phone-to-phone transfers. **Sign out** on the Statistics tab ends the session
-on the server too, and signs the HireLoop tab out of the website.
+and left out of backups and phone-to-phone transfers. **Sign out** on the Profile tab ends the session
+on the server too, and signs the Documents and Profile tabs out of the website.
