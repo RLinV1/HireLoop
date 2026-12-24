@@ -417,7 +417,10 @@ catalog of boards is `../scraper/boards.csv`.
   both.
 - **Closure.** A posting stale on every enabled board for two complete reads
   and supported by no other board is closed (`gone_from_board`). A surge
-  guard refuses mass closures (`tests/test_closures.py`). A Workday board is
+  guard refuses mass closures (`tests/test_closures.py`). Cast a fraction
+  bound into SQL (`CAST(:share AS double precision)`): beside a `count(*)`
+  Postgres reads a bare `:share` as a bigint, so 0.5 became 0 and the guard
+  refused every closure. A Workday board is
   read only through the two-week window, so a Workday posting with no date, or
   older than the window at the board's last read, is left open: a later
   removal of one is never seen. The Jobs page hides it by date; an undated one

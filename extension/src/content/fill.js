@@ -276,8 +276,29 @@
     return false;
   }
 
+  const CLAIMS = ["aria-controls", "aria-owns", "aria-activedescendant"];
+
+  function ownToggle(c, el) {
+    return Boolean(el.parentElement) && el.parentElement.contains(c) && !c.matches("input:not([type='hidden']), select, textarea, [role='combobox']")
+      && !(el.tagName === "BUTTON" && c.hasAttribute("aria-haspopup"));
+  }
+
+  function claimedByOther(option, el) {
+    const doc = el.ownerDocument;
+    const list = option.closest("[role='listbox']");
+    return Array.from(doc.querySelectorAll(CLAIMS.map((a) => `[${a}]`).join(", "))).some((c) => c !== el && !c.contains(el) && !el.contains(c) && !c.contains(option) && !ownToggle(c, el)
+      && CLAIMS.flatMap((a) => (c.getAttribute(a) || "").split(/\s+/)).filter(Boolean).map((id) => doc.getElementById(id))
+        .some((n) => n && (n === option || n === list || Boolean(list && list.contains(n)))));
+  }
+
+  function inOwnBox(option, el) {
+    let box = el.parentElement;
+    while (box && !box.contains(option)) box = box.parentElement;
+    return Boolean(box) && !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea, [role='combobox'], [aria-haspopup='listbox']")).some((c) => c !== el && !ownToggle(c, el));
+  }
+
   /** The options a combobox or listbox button opened, nearest list first. */
-  function openOptions(el) {
+  function openOptions(el, ctx = {}) {
     const doc = el.ownerDocument;
     const ids = `${el.getAttribute("aria-controls") || ""} ${el.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
     for (const id of ids) {
@@ -287,7 +308,10 @@
         if (found.length) return found;
       }
     }
-    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el));
+    const otherOpen = Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el));
+    if (el.getAttribute("aria-expanded") === "false" && otherOpen) return [];
+    const unsure = ctx.lists && ctx.lists.slow && (otherOpen || el.getAttribute("aria-expanded") !== "true");
+    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el) && !claimedByOther(o, el) && (!unsure || inOwnBox(o, el)));
     if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
     // Lever's location suggestions are plain divs beside the box.
     const near = el.closest(".application-question, .application-field, li, form") || doc;
@@ -309,11 +333,17 @@
     }
   }
 
-  async function waitForOptions(el, ctx, tries = 6) {
+  function changedSince(before, textOf) {
+    const stale = new Set(before);
+    const was = before.map(textOf).join("|");
+    return (found) => found.length > 0 && (found.some((o) => !stale.has(o)) || found.map(textOf).join("|") !== was);
+  }
+
+  async function waitForOptions(el, ctx, tries = 6, ready = (found) => found.length > 0) {
     let found = [];
-    for (let n = 0; n < tries && !found.length; n++) {
+    for (let n = 0; n < tries && !ready(found); n++) {
       await (ctx.wait || wait)(n ? 250 : 150);
-      found = openOptions(el);
+      found = openOptions(el, ctx);
     }
     return found;
   }
@@ -328,6 +358,10 @@
     if ((key === "location" || key === "city") && value.includes(",")) {
       const city = value.split(",")[0].trim();
       if (city.length >= 3) out.push(city);
+    }
+    if (key === "school") {
+      const short = value.replace(/^the\s+/i, "").replace(/\s+university$/i, "");
+      if (short !== value && short.length >= 3) out.push(short);
     }
     if ((key === "location" || key === "city") && options.inNewYorkCity(value, facts)) out.push("New York City", "New York");
     return out;
@@ -371,15 +405,21 @@
       // Greenhouse's react-select searches its server only once the list is
       // open, so press it first, as a person would click into it.
       if (d.kind === "combobox") pointerClick(el);
+      const answer = () => {
+        const changed = changedSince(openOptions(el, ctx), optionText);
+        return (found) => changed(found) || options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0;
+      };
       for (const search of searchesFor(key, typed, facts)) {
+        const ready = answer();
         typeInto(el, search);
         // A list that searches the hiring system's server (Greenhouse's schools
         // and disciplines) takes a second or two to answer.
-        const found = await waitForOptions(el, ctx, 14);
+        const found = await waitForOptions(el, ctx, 14, ready);
         sawOptions = sawOptions || found.length > 0;
         const done = found.length ? await pick(found) : null;
         if (done) return done;
-        if (nearSearch === null && options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0) nearSearch = search;
+        const index = options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts);
+        if (nearSearch === null && index >= 0 && !options.isOther(optionText(found[index]))) nearSearch = search;
       }
       // No option to pick. Some boxes keep free text; others (react-select)
       // drop it when they lose focus. Leave the words only where they stay.
@@ -395,8 +435,9 @@
       if (sawOptions || key === "how_heard") {
         el.focus && el.focus();
         if (d.kind === "combobox") pointerClick(el);
+        const ready = nearSearch ? answer() : undefined;
         typeInto(el, nearSearch || "");
-        const near = await pick(await waitForOptions(el, ctx, 14), true);
+        const near = await pick(await waitForOptions(el, ctx, 14, ready), true);
         if (near) return near;
         if (el.value) typeInto(el, "");
         close();
@@ -410,15 +451,26 @@
       fire(el, "mousedown", "MouseEvent");
       fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
     }
-    let found = await waitForOptions(el, ctx);
-    if (!found.length && d.kind === "combobox" && pointerClick(el)) found = await waitForOptions(el, ctx);
+    const drawnAtOnce = d.kind === "combobox" && el.classList.contains("select__input");
+    let found = await waitForOptions(el, ctx, drawnAtOnce ? 1 : 6);
+    if (!found.length && drawnAtOnce && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
+    const pressed = !found.length && d.kind === "combobox" && pointerClick(el);
+    if (pressed) found = await waitForOptions(el, ctx);
     if (!found.length) {
+      if (ctx.lists) ctx.lists.slow = true;
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
     }
     const done = (await pick(found)) || (await pick(found, true));
+    if (!done) close();
+    if (pressed && ctx.lists && !el.hasAttribute("aria-expanded")) {
+      await (ctx.wait || wait)(1600);
+      if (openOptions(el).length) {
+        ctx.lists.slow = true;
+        close();
+      }
+    }
     if (done) return done;
-    close();
     return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
   }
 
@@ -506,6 +558,7 @@
   const BLANK_REASONS = {
     "other-person": "About someone else: fill it in yourself",
     repeat: "Another job or school: fill it in yourself",
+    preference: "Not in your saved data",
   };
 
   async function fillOne(d, m, facts, ctx) {
@@ -637,7 +690,7 @@
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
-    ctx = { ...ctx, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
+    ctx = { ...ctx, lists: ctx.lists || {}, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
     for (const [i, d] of fields.entries()) {
       const m = matches[i];
       if (m.key === "never") {
@@ -724,6 +777,6 @@
 
   return {
     countLeft, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
-    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
+    setText, setNativeValue, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

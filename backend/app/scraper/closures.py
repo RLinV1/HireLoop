@@ -66,7 +66,7 @@ counts AS (
 guard AS (
     SELECT closing, total FROM counts
     WHERE closing > 0
-      AND (total <= :floor OR closing <= :share * total)
+      AND (total <= :floor OR closing <= CAST(:share AS double precision) * total)
 ),
 closed AS (
     UPDATE job_postings

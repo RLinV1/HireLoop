@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { CompanyLogo } from "@/components/company-logo";
 import { CompanyIcon } from "@/components/icons";
@@ -8,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
+import { PageLinks } from "@/components/page-links";
 import { cn } from "@/lib/cn";
 import {
   COMPANY_SORTS,
@@ -30,6 +32,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
   const query = readCompaniesQuery(await searchParams);
   const data = await getCompanies(query);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  if (data && query.page > pages) redirect(companiesHref({ ...query, page: pages }));
 
   return (
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
@@ -70,17 +73,17 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
       ) : data.companies.length === 0 ? (
         <EmptyState
           Icon={CompanyIcon}
-          title={query.q || query.page > 1 ? "No Companies Found" : "No Companies Yet"}
+          title={query.q ? "No Companies Found" : "No Companies Yet"}
           className="mt-4"
           action={
-            query.q || query.page > 1 ? (
+            query.q ? (
               <ButtonLink href="/companies" variant="secondary" size="sm">
                 Show All Companies
               </ButtonLink>
             ) : undefined
           }
         >
-          {query.q || query.page > 1
+          {query.q
             ? "Try part of a company's name, or show every company with open jobs."
             : "Companies show here once job postings have been collected."}
         </EmptyState>
@@ -90,7 +93,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
             {data.total.toLocaleString("en-US")} {data.total === 1 ? "company" : "companies"} with
             open jobs
           </p>
-          <ul className="mt-3 grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
+          <ul className="mt-3 grid grid-cols-1 gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
             {data.companies.map((company) => (
               <li key={company.key}>
                 <Link
@@ -120,29 +123,11 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
       )}
 
       {data != null && pages > 1 && (
-        <nav aria-label="Pages" className="mt-4 flex items-center justify-center gap-3">
-          {query.page > 1 && (
-            <ButtonLink
-              href={companiesHref({ ...query, page: Math.min(query.page - 1, pages) })}
-              variant="secondary"
-              size="sm"
-            >
-              Previous
-            </ButtonLink>
-          )}
-          <span className="text-body text-ink-meta">
-            Page {query.page.toLocaleString("en-US")} of {pages.toLocaleString("en-US")}
-          </span>
-          {query.page < pages && (
-            <ButtonLink
-              href={companiesHref({ ...query, page: query.page + 1 })}
-              variant="secondary"
-              size="sm"
-            >
-              Next
-            </ButtonLink>
-          )}
-        </nav>
+        <PageLinks
+          page={query.page}
+          pages={pages}
+          href={(page) => companiesHref({ ...query, page })}
+        />
       )}
     </div>
   );

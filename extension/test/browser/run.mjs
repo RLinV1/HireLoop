@@ -459,7 +459,7 @@ try {
     assert.equal(v[`${edu}lastYearAttended`], "2027");
     assert.deepEqual(v["skills--skills"], ["Python", "SQL"]);
     assert.equal(v["resumeAttachments--attachments"], "Sam_Seeker_Resume.pdf");
-    assert.equal(v["socialNetworkAccounts--linkedInAccount"], "https://linkedin.com/in/sam");
+    assert.equal(v["socialNetworkAccounts--linkedInAccount"], "https://linkedin.com/in/sam-seeker-made-up-test-applicant");
     assert.equal((await W()).presses, 1);
     await page.screenshot({ path: path.join(work, "workday-apply-experience.png"), fullPage: true });
     console.log(`# screenshot: ${path.join(work, "workday-apply-experience.png")}`);

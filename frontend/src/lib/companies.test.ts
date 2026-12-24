@@ -10,6 +10,7 @@ import {
   openJobs,
   readCompaniesQuery,
   websiteOf,
+  pageNumbers,
 } from "./companies.ts";
 
 test("the address is read within bounds, with defaults for anything else", () => {
@@ -71,4 +72,19 @@ test("a website is drawn from a bare domain alone, over https", () => {
   for (const bad of [null, "", "acme.com/x", "user@acme.com", "javascript:alert(1)", "localhost"]) {
     assert.equal(websiteOf(bad), null);
   }
+});
+
+test("page numbers keep the first and last page and the ones around the current page", () => {
+  const show = (page: number, pages: number) =>
+    pageNumbers(page, pages)
+      .map((n) => n ?? "…")
+      .join(" ");
+  assert.equal(show(1, 1), "1");
+  assert.equal(show(2, 5), "1 2 3 4 5");
+  assert.equal(show(1, 35), "1 2 3 4 5 … 35");
+  assert.equal(show(4, 35), "1 2 3 4 5 6 … 35");
+  assert.equal(show(5, 35), "1 2 3 4 5 6 7 … 35");
+  assert.equal(show(18, 35), "1 … 16 17 18 19 20 … 35");
+  assert.equal(show(35, 35), "1 … 31 32 33 34 35");
+  assert.equal(show(4, 7), "1 2 3 4 5 6 7");
 });
