@@ -618,6 +618,8 @@ applications for them. The consent page is in the web app
   names stay where the user must know the service.
 - **Possible connections show in the web app before applying too**, for a
   job and for a company (`GET /companies/{key}/connections`).
+  Both routes add the applicant's imported people through
+  `routers/connections.add_known`, on the event loop, never in `to_thread`.
   `GET /jobs/{id}/connections` uses `postings.reachable` for a signed-in
   applicant (a listed job, or one they track that the feed doesn't list or has
   closed) and `postings.listed` otherwise. `POST /autofill/connections` is
