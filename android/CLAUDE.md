@@ -125,6 +125,18 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   queued) leaves Undo on the change before. A new deck (`restart`, a new
   Date Posted or filter) waits for the writes too, so a job just swiped is
   never dealt again. A newer statistics read cancels the one in flight.
+  A refill that read the server while a swipe was on its way never marks
+  the deck done (a page of jobs just swiped looks like "no more"); the
+  swipe's landing refills again, and the empty deck shows the spinner
+  while `DeckState.writing` is above 0. A refill asked for while another
+  filled the deck reads nothing. A failed load keeps its reason
+  (`DeckState.loadError`) on the empty deck after the snackbar goes, until
+  a load works.
+- **Back in front** (the activity's start after a stop, `HireLoopApp`'s
+  `LifecycleEventEffect`): an empty deck with nothing coming
+  (`DeckState.needsReload`) loads again, and the Auto Apply tab, when it
+  is showing, reads its numbers and switches again
+  (`AppViewModel.cameBack`), as iOS does. Cards on the deck stay.
 - **A card leaves once.** `SwipeableCard`'s `leaving` lets the first of a
   drag, a button press or a TalkBack action fly it out and ignores the
   rest, drags included. A button press names the card it was made on. A

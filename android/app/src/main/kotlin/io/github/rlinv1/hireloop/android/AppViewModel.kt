@@ -299,6 +299,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearDeckMessage() = deck?.clearMessage()
 
+    /**
+     * The app is in front again (it may have sat in the background for
+     * hours): an empty deck looks for new matches, and the Auto Apply tab,
+     * when it is the one showing, reads its numbers again. Cards still on
+     * the deck stay as they are.
+     */
+    fun cameBack(autoApplyShowing: Boolean) {
+        if (_screen.value !is Screen.SignedIn) return
+        if (deck?.state?.value?.needsReload == true) reloadDeck()
+        if (autoApplyShowing) {
+            refreshStats()
+            refreshAutoApply()
+        }
+    }
+
     fun refreshStats() {
         val client = api ?: return
         val account = (screen.value as? Screen.SignedIn)?.account ?: return
