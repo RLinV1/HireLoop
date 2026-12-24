@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { connectionsFilesError, profileHref } from "./known-people.ts";
+import { connectionCount, connectionsFilesError, profileHref } from "./known-people.ts";
 
 test("only an https www.linkedin.com address becomes a link", () => {
   assert.equal(
@@ -30,4 +30,10 @@ test("files are checked before anything is uploaded", () => {
   assert.match(connectionsFilesError([{ name: "Export.ZIP", size: 10 }]) ?? "", /\.zip.*inside/);
   assert.match(connectionsFilesError([{ name: "a.pdf", size: 10 }]) ?? "", /\.csv/);
   assert.match(connectionsFilesError([{ name: "a.csv", size: limit + 1 }]) ?? "", /5 MB/);
+});
+
+test("one connection is counted in the singular", () => {
+  assert.equal(connectionCount(1), "1 connection");
+  assert.equal(connectionCount(0), "0 connections");
+  assert.equal(connectionCount(2048), "2,048 connections");
 });

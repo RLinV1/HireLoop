@@ -198,6 +198,16 @@ def test_clean_sign_in_url_drops_query_fragment_userinfo_keeps_port():
     assert site_secrets.clean_sign_in_url("nonsense") == ""
 
 
+def test_clean_sign_in_url_keeps_web_addresses_only():
+    # The Passwords page prints it as a link, so never a javascript: one,
+    # even with a host in it.
+    assert site_secrets.clean_sign_in_url("javascript://example.com/%0aalert(1)") == ""
+    assert site_secrets.clean_sign_in_url("data://example.com/x") == ""
+    assert site_secrets.clean_sign_in_url("ftp://files.example.com/login") == ""
+    assert site_secrets.clean_sign_in_url("HTTPS://Jobs.Example.com/login") == "https://jobs.example.com/login"
+    assert site_secrets.clean_sign_in_url("http://localhost:3000/login") == "http://localhost:3000/login"
+
+
 async def test_stored_sign_in_url_has_no_query_or_userinfo(student):
     await student.post("/site-accounts/for-page", json={"url": "https://u:p@acme.wd5.myworkdayjobs.com/login?t=secret#x"})
     listed = (await student.get("/site-accounts")).json()

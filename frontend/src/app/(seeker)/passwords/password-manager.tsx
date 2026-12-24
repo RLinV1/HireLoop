@@ -33,6 +33,7 @@ import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 import { OWN_ICON } from "@/lib/job-logo";
+import { webHref } from "@/lib/web-href";
 import {
   addSiteAccount,
   deleteSiteAccount,
@@ -221,6 +222,7 @@ function AccountCard({
 
   const name = accountName(account);
   const domain = siteDomain(account.site);
+  const signIn = webHref(account.sign_in_url);
 
   async function reveal(): Promise<string | null> {
     if (password) return password;
@@ -268,9 +270,9 @@ function AccountCard({
         />
         <div className="min-w-0 flex-1">
           <p className="text-body text-ink truncate font-semibold">
-            {account.sign_in_url ? (
+            {signIn ? (
               <a
-                href={account.sign_in_url}
+                href={signIn}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-brand hover:underline"

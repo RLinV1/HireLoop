@@ -120,14 +120,15 @@ def site_of(url: str) -> str | None:
 def clean_sign_in_url(url: str) -> str:
     """The page address to keep: scheme://host[:port]/path, at most 2000
     characters. Query, fragment and user:pass@ are dropped: they can carry
-    tokens and are stored unsealed."""
+    tokens and are stored unsealed. Only a web address (http or https) is
+    kept: the Passwords page prints it as a link."""
     try:
         parts = urlsplit(url.strip())
         host = parts.hostname or ""
         port = parts.port
     except ValueError:
         return ""
-    if not parts.scheme or not host:
+    if parts.scheme not in ("http", "https") or not host:
         return ""
     if ":" in host:
         host = f"[{host}]"
