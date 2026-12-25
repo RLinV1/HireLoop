@@ -24,6 +24,15 @@
       [d.label, d.aria, d.placeholder, d.name, d.autocomplete].some((s) => APPLICATION.test(s || "")));
   }
 
+  /**
+   * Whether the page's own fields are the application. Not when the page
+   * embeds one from a hiring system (T-Rex Solutions' careers page has a small
+   * form of its own beside Greenhouse's), unless its own form takes a file.
+   */
+  function ownForm(fields, embedded) {
+    return !embedded.length || fields.some((d) => d.kind === "file" || d.kind === "password");
+  }
+
   function clean(label) {
     return label.replace(/\s+/g, " ").replace(/^[\s»›→>]+|[\s»›→>!.]+$/g, "");
   }
@@ -128,5 +137,5 @@
     return stop;
   }
 
-  return { look, isForm, watch };
+  return { look, isForm, ownForm, watch };
 });
