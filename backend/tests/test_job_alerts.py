@@ -8,12 +8,15 @@ it. backend/CLAUDE.md's Tests section: test behaviour, never a prompt.
 
 import asyncio
 import uuid
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy import text
 
 from app.auto_apply.pipeline import BATCH_SIZE, MIN_MATCH
+from app.queries.jobs.filters import JobFilters
 from app.services import job_alerts
 from tests.test_auto_apply_rules import GH, job
 
@@ -29,8 +32,8 @@ def fake_recommended(scored, calls):
 
 
 @pytest.fixture(autouse=True)
-def no_hidden_sites(monkeypatch):
-    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=[]))
+def no_preferences(monkeypatch):
+    monkeypatch.setattr(job_alerts, "preferred_filters", AsyncMock(return_value=JobFilters()))
 
 
 class FakeDB:
@@ -65,14 +68,15 @@ def test_build_digest_leaves_out_every_job_with_an_application(monkeypatch):
     assert kwargs["min_match"] == MIN_MATCH
 
 
-def test_build_digest_leaves_out_the_hidden_job_sites(monkeypatch):
+def test_build_digest_follows_the_job_preferences(monkeypatch):
     calls = []
     monkeypatch.setattr(job_alerts, "fetch_recommended", fake_recommended([], calls))
-    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=["lever"]))
+    saved = JobFilters(job_types=["full_time"], hidden_sites=["simplify"], tracked_by=APPLICANT)
+    monkeypatch.setattr(job_alerts, "preferred_filters", AsyncMock(return_value=saved))
 
     asyncio.run(job_alerts.build_digest(None, ACCOUNT))
 
-    assert calls[0]["filters"].hidden_sites == ["lever"]
+    assert calls[0]["filters"] == replace(saved, no_application_by=APPLICANT)
 
 
 def test_build_digest_drops_repeats_then_takes_batch_size(monkeypatch):
@@ -280,6 +284,30 @@ async def test_a_suppression_list_ses_cannot_give_does_not_stop_the_run(database
     report = await send_job_alerts._run(dry_run=False)
 
     assert report.failed == 0
+
+
+@pytest.mark.anyio
+async def test_one_failure_leaves_the_others_their_digest(database, monkeypatch):
+    from app.scripts import send_job_alerts
+
+    async with database() as session:
+        for _ in range(3):
+            applicant = uuid.uuid4()
+            await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": applicant})
+            await session.execute(
+                text("INSERT INTO applicant_profiles (id, email, full_name, job_alerts_enabled)"
+                     " VALUES (:id, :email, 'Sam Seeker', TRUE)"),
+                {"id": applicant, "email": f"{applicant}@example.com"},
+            )
+        await session.commit()
+    monkeypatch.setattr(send_job_alerts, "sync_suppressions", AsyncMock())
+    monkeypatch.setattr(
+        send_job_alerts, "send_job_alert", AsyncMock(side_effect=[RuntimeError("no model"), True, True])
+    )
+
+    report = await send_job_alerts._run(dry_run=False)
+
+    assert (report.checked, report.failed, report.sent) == (3, 1, 2)
 
 
 def test_web_url_defaults_to_the_local_webapp(monkeypatch):

@@ -11,6 +11,7 @@ restricts to Greenhouse: a digest links to HireLoop's own job page, never
 The one caller is app/scripts/send_job_alerts.py.
 """
 
+import dataclasses
 import html
 import logging
 import re
@@ -24,9 +25,7 @@ from app.auto_apply.rules import pick_batch
 from app.config import get_settings
 from app.models.jobs import Job_Post
 from app.models.notification import Notification
-from app.queries.jobs.filters import JobFilters
-from app.queries.preferences import fetch_hidden_sites
-from app.routers.jobs import EmptyBank, fetch_recommended
+from app.routers.jobs import EmptyBank, fetch_recommended, preferred_filters
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import ScoredJob
 from app.services.email import send_email
@@ -37,9 +36,9 @@ logger = logging.getLogger(__name__)
 
 async def build_digest(db: AsyncSession, account: AuthenticatedAccount) -> list[ScoredJob]:
     """This applicant's best new matches, best first, up to BATCH_SIZE, one
-    per company+title. Raises EmptyBank for an account with nothing to
-    score against -- the caller skips it, the same way every other
-    fetch_recommended caller does."""
+    per company+title, all kept by their Job Preferences. Raises EmptyBank
+    for an account with nothing to score against -- the caller skips it, the
+    same way every other fetch_recommended caller does."""
     scored = await fetch_recommended(
         db,
         account,
@@ -47,9 +46,8 @@ async def build_digest(db: AsyncSession, account: AuthenticatedAccount) -> list[
         # rule auto apply's own batch follows: a digest that kept nagging
         # about a job the student already applied to, skipped or even just
         # saved would train them to ignore it.
-        filters=JobFilters(
-            no_application_by=account.id,
-            hidden_sites=await fetch_hidden_sites(db, account.id),
+        filters=dataclasses.replace(
+            await preferred_filters(db, account.id), no_application_by=account.id
         ),
         min_match=MIN_MATCH,
         # Every match, not a page: pick_batch drops repeats before it takes

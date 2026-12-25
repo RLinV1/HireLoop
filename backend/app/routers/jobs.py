@@ -402,7 +402,7 @@ async def recommended_jobs(
         raise HTTPException(404, str(exc)) from exc
 
 
-async def _preferred(db: AsyncSession, applicant_id: uuid.UUID) -> JobFilters:
+async def preferred_filters(db: AsyncSession, applicant_id: uuid.UUID) -> JobFilters:
     """The applicant's saved Job Preferences as the Jobs page's filters."""
     saved = await fetch_preferences(db, applicant_id) or JobPreferences()
     levels = [level for level in saved.experience if level != "student"]
@@ -450,7 +450,7 @@ async def recommended_home(
     changed. Only jobs the applicant's Job Preferences keep, as the Jobs
     page opens. 404 while the bank is empty."""
     assert_applicant_owns(account, applicant_id)
-    filters = await _preferred(db, account.id)
+    filters = await preferred_filters(db, account.id)
     key = (
         account.id, await kept.made_from(db, account.id), posted_within, min_match, limit,
         kept.filters_key(filters),
