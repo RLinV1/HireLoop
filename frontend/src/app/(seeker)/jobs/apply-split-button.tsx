@@ -19,6 +19,7 @@ import { REMOVE_FROM_QUEUE, useAutoApply } from "../auto-apply/auto-apply-button
 import type { ApplicationStage } from "../auto-apply/actions";
 import { ApplyDialog } from "./apply-button";
 import { externalHref } from "@/lib/path-segment";
+import { useStartApplying } from "./use-start-applying";
 
 /**
  * One Apply for a job Auto Apply can fill (2026-11-09, after Simplify's):
@@ -70,6 +71,7 @@ export function ApplySplitButton({
   const router = useRouter();
   const auto = useAutoApply({ jobId, title, company, stage });
   const [asking, setAsking] = useState(false);
+  const { begin, settle } = useStartApplying(jobId, title);
   // Acting: Auto Apply can still take the job. Otherwise it has it, or is
   // done with it, and the main part says which.
   const acting = !auto.done && !auto.queued;
@@ -176,7 +178,9 @@ export function ApplySplitButton({
                 />
               }
               onClick={() => {
-                if (canMarkApplied && !applied) setAsking(true);
+                if (!canMarkApplied || applied) return;
+                begin();
+                setAsking(true);
               }}
               className="items-start gap-3 rounded-md px-3 py-2.5"
             >
@@ -196,7 +200,10 @@ export function ApplySplitButton({
         jobId={jobId}
         title={title}
         open={asking}
-        onOpenChange={setAsking}
+        onOpenChange={(next) => {
+          setAsking(next);
+          if (!next) void settle();
+        }}
         onApplied={marked}
       />
     </>

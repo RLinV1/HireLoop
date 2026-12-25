@@ -22,6 +22,11 @@ final class FakeDeckSource: DeckSource, @unchecked Sendable {
         return lock.withLock { pages.isEmpty ? [] : pages.removeFirst() }
     }
 
+    func stage(_ jobId: String) async throws -> String? {
+        try take()
+        return lock.withLock { stages[jobId] }
+    }
+
     func queue(_ jobId: String) async throws -> ApplicationStage {
         try take()
         return lock.withLock {

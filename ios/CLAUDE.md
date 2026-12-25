@@ -107,7 +107,9 @@ when the screens change.
   that account sends the unsent swipes, in order, in one turn of the write
   lock before its first deal, and offers Undo at once, for a day after the
   last change (#350); any other account
-  gets nothing. A saved swipe that still can't reach the server puts its
+  gets nothing. A job that has an application by then keeps it (#349): the
+  swipe had arrived, or the user changed the job on the website since. A job
+  taken off the queue there has none, so its swipe is sent again. A saved swipe that still can't reach the server puts its
   card back on top. Sign-out drops them; at most 100 are kept.
 - **Back in front** (`willEnterForeground`), an empty deck loads again and
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).

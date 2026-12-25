@@ -5,6 +5,7 @@ public enum Swipe: String, Codable, Equatable, Sendable { case right, left }
 /// What the deck needs from the server; `HireLoopAPI` behind it in the app, a fake in tests.
 public protocol DeckSource: Sendable {
     func matches() async throws -> [JobCard]
+    func stage(_ jobId: String) async throws -> String?
     func queue(_ jobId: String) async throws -> ApplicationStage
     func dequeue(_ jobId: String) async throws
     func pass(_ jobId: String) async throws -> ApplicationStage
@@ -35,6 +36,7 @@ public struct APIDeckSource: DeckSource {
     public func matches() async throws -> [JobCard] {
         try await api.matches(applicantId: applicantId, size: size, postedWithin: postedWithin(), filters: filters())
     }
+    public func stage(_ jobId: String) async throws -> String? { try await api.stage(applicantId: applicantId, jobId: jobId) }
     public func queue(_ jobId: String) async throws -> ApplicationStage { try await api.queue(applicantId: applicantId, jobId: jobId) }
     public func dequeue(_ jobId: String) async throws { try await api.dequeue(applicantId: applicantId, jobId: jobId) }
     public func pass(_ jobId: String) async throws -> ApplicationStage { try await api.pass(applicantId: applicantId, jobId: jobId) }
@@ -230,10 +232,14 @@ public final class SwipeDeck {
     /// and not swiped go, and may come back if they still match.
     public func restart() async {
         await replay()
-        await refills.run {
-            seen.removeAll()
-            state.cards = []
-            state.exhausted = false
+        // Swipes still on their way land first, another load's replay included: until then their
+        // jobs are still matches on the server and would be dealt again.
+        await writes.run {
+            await refills.run {
+                seen.removeAll()
+                state.cards = []
+                state.exhausted = false
+            }
         }
         await refill(force: true)
     }
@@ -261,8 +267,8 @@ public final class SwipeDeck {
     }
 
     /// Inside `writes`. The swipe leaves the unsent list when its write ends, however it ends.
-    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe) async {
-        await send(card, direction)
+    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe, replayed: Bool = false) async {
+        await send(card, direction, replayed: replayed)
         landed += 1
         unsent.removeAll { $0.number == number }
         var next = state
@@ -272,6 +278,8 @@ public final class SwipeDeck {
     }
 
     /// Sends the swipes an earlier run left unsent, in order, then refills once.
+    /// A job that has an application by now keeps it: the swipe had arrived, or
+    /// the user changed the job on the website since.
     private func replay() async {
         guard !toReplay.isEmpty else { return }
         let numbers = toReplay
@@ -285,7 +293,7 @@ public final class SwipeDeck {
         // All in one turn of the lock, so a swipe made meanwhile (on a card a failed one put back)
         // is written after them, in the order the swipes were made.
         await writes.run {
-            for entry in swipes { await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction) }
+            for entry in swipes { await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction, replayed: true) }
         }
     }
 
@@ -297,15 +305,16 @@ public final class SwipeDeck {
         onSave?(now)
     }
 
-    private func send(_ card: JobCard, _ direction: Swipe) async {
+    private func send(_ card: JobCard, _ direction: Swipe, replayed: Bool) async {
         do {
-            let written: ApplicationStage
-            if direction == .right {
-                written = try await source.queue(card.id)
+            let stage: String
+            if replayed, let kept = try await source.stage(card.id) {
+                stage = kept
+            } else if direction == .right {
+                stage = try await source.queue(card.id).stage
             } else {
-                written = try await source.pass(card.id)
+                stage = try await source.pass(card.id).stage
             }
-            let stage = written.stage
             let changed = (direction == .right && stage == Stages.queued) || (direction == .left && stage == Stages.skipped)
             lastWritten = changed ? UndoableSwipe(card: card, direction: direction) : nil
             if direction == .right && changed { state.queuedCount += 1 }
@@ -359,6 +368,7 @@ public final class SwipeDeck {
         switch stage {
         case Stages.queued, Stages.needsYou: return "\(card.title) at \(card.company) is already in your queue."
         case Stages.inProgress: return "You started applying to \(card.title) at \(card.company)."
+        case Stages.saved: return "You saved \(card.title) at \(card.company)."
         case Stages.skipped: return "You skipped \(card.title) at \(card.company) before."
         default: return "You already applied to \(card.title) at \(card.company)."
         }

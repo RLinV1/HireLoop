@@ -61,6 +61,13 @@ final class LiveDeckSource: DeckSource, @unchecked Sendable {
         }
     }
 
+    func set(_ jobId: String, _ stage: String) { lock.withLock { stages[jobId] = stage } }
+
+    func stage(_ jobId: String) async throws -> String? {
+        try takeFailure()
+        return lock.withLock { stages[jobId] }
+    }
+
     func queue(_ jobId: String) async throws -> ApplicationStage { try await write("queue", jobId, Stages.queued) }
     func dequeue(_ jobId: String) async throws { _ = try await write("dequeue", jobId, nil) }
     func pass(_ jobId: String) async throws -> ApplicationStage { try await write("pass", jobId, Stages.skipped) }
@@ -195,6 +202,22 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertEqual(next.state.queuedCount, 0, "a swipe from before this launch never counts below zero")
         XCTAssertNil(next.state.undo)
         XCTAssertTrue(next.saved.isEmpty)
+    }
+
+    func testAJobChangedOnTheWebsiteSinceTheKillIsLeftAsItIs() async {
+        let server = LiveDeckSource(["a", "b", "c", "d"])
+        server.set("a", Stages.saved)
+        server.set("b", Stages.applied)
+        let saved = SavedDeck(unsent: [
+            UndoableSwipe(card: cards("b")[0], direction: .right),
+            UndoableSwipe(card: cards("a")[0], direction: .left),
+        ])
+        let deck = SwipeDeck(source: server, saved: saved)
+        await deck.load()
+        XCTAssertEqual(server.log, ["matches"])
+        XCTAssertEqual(deck.state.message, SwipeDeck.alreadyMessage(cards("a")[0], Stages.saved))
+        XCTAssertNil(deck.state.undo)
+        XCTAssertTrue(deck.saved.isEmpty)
     }
 
     func testAnUnsentSwipeThatStillCantReachTheServerComesBackOnTop() async {

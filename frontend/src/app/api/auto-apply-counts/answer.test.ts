@@ -3,21 +3,16 @@ import { test } from "node:test";
 
 import { SIGNED_OUT, countsAnswer } from "./answer.ts";
 
-test("counts the queued and needs-you applications, and nothing else", () => {
-  const answer = countsAnswer(200, [
-    { stage: "queued", job: { id: "a", company: "Acme" } },
-    { stage: "needs_you", job: { id: "b" } },
-    { stage: "queued" },
-    { stage: "applied" },
-    null,
-    "junk",
-  ]);
+test("passes on the two counts, and nothing else", () => {
+  const answer = countsAnswer(200, { queued: 2, needs_you: 1, applicant: "a" });
   assert.deepEqual(answer, { status: 200, body: { queued: 2, needs_you: 1 } });
-  assert.deepEqual(Object.keys(answer.body), ["queued", "needs_you"]);
 });
 
 test("an empty queue is zero, not a failure", () => {
-  assert.deepEqual(countsAnswer(200, []), { status: 200, body: { queued: 0, needs_you: 0 } });
+  assert.deepEqual(countsAnswer(200, { queued: 0, needs_you: 0 }), {
+    status: 200,
+    body: { queued: 0, needs_you: 0 },
+  });
 });
 
 test("a token the API refuses is signed out", () => {
@@ -30,7 +25,9 @@ test("other failures are 502 with a fixed sentence, never the API's own", () => 
     [null, null],
     [403, { detail: "internal detail" }],
     [500, null],
-    [200, { detail: "not a list" }],
+    [200, { detail: "not counts" }],
+    [200, { queued: "2", needs_you: 1 }],
+    [200, null],
   ] as const) {
     const answer = countsAnswer(status, body);
     assert.equal(answer.status, 502);

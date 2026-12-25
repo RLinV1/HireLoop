@@ -6,20 +6,17 @@ import { PAGE_SEARCH } from "@/components/ui/search-field";
 export type ResumesView = "resumes" | "cover-letters" | "experiences";
 
 /**
- * The header of Documents' two tabs and of Experiences: on Documents
- * (/resumes and /cover-letters, KAN-766), a row of tabs, Resumes then Cover
- * Letters, over the view's search on the left and its actions on the
- * right; on Experiences, the search and its action alone. On a phone the
+ * The header of Documents' three tabs (/resumes, /cover-letters and
+ * /experiences): a row of tabs over the view's search on the left and its
+ * actions on the right. On a phone the
  * search takes a line of its own. The section's title is in the top bar
  * (../bar-title.tsx). The tabs are plain links between two routes, not a
  * shallow move, since each reads its own data on the server.
  *
  * Resumes and Experiences were two pages until KAN-249, then two views of
- * one page behind a switcher (Resumes & Experiences) until KAN-766, which
- * gave Experiences its own sidebar row again: it is the source every
- * resume, match and written answer reads, not a kind of document, and the
- * switcher, which is for two looks of the same content, sat where a tab
- * should. Documents' tabs are tabs (`ui/tabs.tsx`) for the same reason.
+ * one page behind a switcher (Resumes & Experiences) until KAN-766, then a
+ * sidebar row of its own until 2026-12-25, when the user asked for a shorter
+ * sidebar.
  */
 export function ResumesHeader({
   view,
@@ -32,17 +29,16 @@ export function ResumesHeader({
 }) {
   return (
     <header className="flex flex-col gap-4">
-      {view !== "experiences" && (
-        <TabLinks
-          ruled
-          label="Documents"
-          value={view}
-          options={[
-            { value: "resumes", label: "Resumes", href: "/resumes" },
-            { value: "cover-letters", label: "Cover Letters", href: "/cover-letters" },
-          ]}
-        />
-      )}
+      <TabLinks
+        ruled
+        label="Documents"
+        value={view}
+        options={[
+          { value: "resumes", label: "Resumes", href: "/resumes" },
+          { value: "cover-letters", label: "Cover Letters", href: "/cover-letters" },
+          { value: "experiences", label: "Experiences", href: "/experiences" },
+        ]}
+      />
       {(search || action) && (
         <div className="flex flex-wrap items-center gap-3">
           {search}

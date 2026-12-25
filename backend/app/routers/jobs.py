@@ -108,6 +108,7 @@ from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
 from app.queries.jobs.recommendations import score_jobs
 from app.queries.jobs.search import every_season, read_search, terms_in
+from app.queries.jobs.similar import similar_jobs
 from app.queries.preferences import fetch_hidden_sites, fetch_preferences
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import (
@@ -528,6 +529,19 @@ async def get_job_match(
         return JobMatch()
     hit = next((s for s in scored if s.id == str(job_uuid)), None)
     return JobMatch(match=hit.match, highlights=hit.highlights) if hit else JobMatch()
+
+
+@router.get(
+    "/{job_id}/similar",
+    response_model=list[JobListing],
+    response_model_exclude={"__all__": {"description"}},
+)
+async def get_similar_jobs(
+    job_id: uuid.UUID,
+    applicant_id: uuid.UUID | None = Depends(get_signed_in_applicant_id),
+    db: AsyncSession = Depends(get_session),
+) -> list[JobListing]:
+    return await similar_jobs(db, job_id, applicant_id)
 
 
 # Last, so the paths above ("/count", "/facets", "/locations", "/roles") are matched as
