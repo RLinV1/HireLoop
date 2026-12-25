@@ -1134,3 +1134,41 @@ def test_boards_are_queued_one_system_at_a_time_and_workday_last():
     ]
     order = [b.token for b in worker._read_order(due)]
     assert order == ["g", "j", "o1", "o2", "w0", "w1"]
+
+
+async def test_a_cycle_hands_back_all_a_jobright_companys_board_listed(database, boards_csv, monkeypatch):
+    """Titles the early-career filter drops too, and only for a company with an
+    open Jobright job: the list step finds employer links in them."""
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    from app.schemas.jobs import JobListing
+    from app.scripts.import_jobs import import_feed
+
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
+        pass
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    kept, dropped = _job("Software Engineering Intern", 1), _job("Software Engineer (Starship)", 2)
+    monkeypatch.setattr(
+        worker, "read_board_listing",
+        lambda board, robots=None: (BoardRead(ReadStatus.OK, jobs=[kept, dropped]), [kept], 1.0),
+    )
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    seen = {}
+    await worker.run_cycle(get_engine(), seen=seen)
+    assert seen == {}
+
+    url = "https://jobright.ai/jobs/info/6b1c2bf0c556152b40920ecc"
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [JobListing(
+            id=url, title="Software Engineer (Starship)", company="Acme, Inc.", apply_url=url,
+            experience_level="new_grad", work_style=None, location=None, posted_at=None,
+            logo_url=None, source="jobright",
+        )], close_missing=False)
+    await worker.run_cycle(get_engine(), full=True, seen=seen)
+    assert {key: [p.title for p in postings] for key, postings in seen.items()} == {
+        "acme": [kept.title, dropped.title]}
+    assert [p.apply_url for p in seen["acme"]] == [kept.apply_url, dropped.apply_url]

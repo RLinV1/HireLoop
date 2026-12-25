@@ -78,10 +78,20 @@ postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does no
 read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 `jobright` and the list's facts, with no description.
 
-- A posting a board read found wins: same link, same posting number, or same
-  company and title. Simplify's wins over Jobright's, because Simplify's link is the
-  employer's form and Jobright's is jobright.ai's page for the job (its bot check
+- A posting a board read found wins: same link, same posting number, or the same job
+  by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
+  as words, without season, year, work style and "new grad" synonyms; any other word
+  that differs makes two jobs. Simplify's wins over Jobright's, because Simplify's link
+  is the employer's form and Jobright's is jobright.ai's page for the job (its bot check
   hides the employer's link).
+- A Jobright job the company's own board lists gets the employer's link and the board's
+  date, and becomes that board's job (`source` empty). The round's board cycle hands over
+  everything those boards listed, titles the early-career filter drops too, so this makes
+  no extra request. Exactly one posting must fit, with the same level; else the
+  jobright.ai link stays. A new job waits for its company's next board read.
+- Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
+  are the time Jobright first added it) when that is earlier than the listed day.
+- Jobright's own copies of one job become one with all their places.
 - A list posting closes when a list read whole no longer names it
   (`gone_from_board`), or when a board now has it (`replaced`).
 - Neither repo has a license file. HireLoop copies nothing from them into the repo;

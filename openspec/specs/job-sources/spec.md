@@ -23,8 +23,11 @@ posting as a job whose `source` names the list.
 ### Requirement: A board's own posting wins
 
 A list posting SHALL NOT be added when a board-read job has the same link, the
-same posting number on the same site, or the same company and title. A Jobright
-posting SHALL NOT be added when Simplify lists the same company and title.
+same posting number on the same site, or is open and is the same job by
+company, title and place. A Jobright posting SHALL NOT be added when Simplify
+lists the same job. Titles SHALL be compared as words without season, year,
+work style and new-grad synonyms, and any other differing word SHALL make two
+jobs. Two stated places that cannot be one SHALL make two jobs.
 
 #### Scenario: Same posting behind another link shape
 - **WHEN** Simplify lists `jobs.ashbyhq.com/acme/<id>/application` and a board read found `jobs.ashbyhq.com/acme/<id>`
@@ -33,6 +36,18 @@ posting SHALL NOT be added when Simplify lists the same company and title.
 #### Scenario: A board finds a list posting later
 - **WHEN** a board read finds a posting a list added earlier, under another link
 - **THEN** the next round closes the list's copy with reason `replaced`
+
+#### Scenario: The same job under a slightly different title
+- **WHEN** Jobright lists "Software Engineer New Grad (Onsite)" and Simplify lists "Software Engineer New Grad" at the same company and place
+- **THEN** only Simplify's job is listed
+
+#### Scenario: A word that names another job
+- **WHEN** Jobright lists "Software Engineer (Starship)" and a board lists "Software Engineer (Starshield)"
+- **THEN** they are two jobs
+
+#### Scenario: The same title in another city
+- **WHEN** Jobright lists a job in Plano, TX and Simplify lists the same title at the same company in Austin, TX
+- **THEN** both are listed
 
 ### Requirement: A Jibe posting keeps the iCIMS form its list names
 
@@ -537,3 +552,44 @@ Home's Top Matches and Excellent Matches SHALL count and list only jobs the user
 #### Scenario: Full-time only
 - **WHEN** the user's preferences hold only Full-Time
 - **THEN** Top Matches lists no internship
+
+### Requirement: A Jobright job links to the employer when its board lists it
+
+When exactly one posting on the company's own boards read this round has the
+same company, title, level and term as a Jobright job, in a place that fits, the
+job SHALL take that posting's link and date and become a board job, keeping its
+id. The match SHALL include postings the early-career filter drops. In any other
+case the jobright.ai link SHALL stay. HireLoop SHALL NOT request a jobright.ai
+page.
+
+#### Scenario: The board lists the job
+- **WHEN** a board read finds one posting with the title and city of an open Jobright job
+- **THEN** the same job, saved or applied to as before, links to the employer's posting, shows the board's date and closes when the board drops it
+
+#### Scenario: Two postings fit
+- **WHEN** the board lists two postings with that title in that city
+- **THEN** the job keeps its jobright.ai link
+
+#### Scenario: The board closed it
+- **WHEN** a job's board no longer lists it and Jobright still does
+- **THEN** the job stays closed
+
+### Requirement: Jobright jobs show their true date
+
+A Jobright job SHALL be dated by the time its id holds when that is earlier than
+the day Jobright lists. A time before 2023 or in the future SHALL be ignored.
+
+#### Scenario: An old job listed again
+- **WHEN** Jobright lists a job as posted today and its id is from June 2025
+- **THEN** the job is dated June 2025 and is not on the two-week Jobs page
+
+### Requirement: Jobright's copies of one job are one job
+
+Jobright postings of one company with the same title, level and term that no
+board or Simplify posting matches SHALL become one job with all their places.
+A place listed more than once SHALL count from its first listing, and the job
+SHALL be dated by its newest place. A copy already open SHALL keep its link.
+
+#### Scenario: One job in three cities
+- **WHEN** Jobright lists the same title at one company in three cities under three links
+- **THEN** the Jobs page shows one job naming the three cities

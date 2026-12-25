@@ -12,7 +12,9 @@ wins over the same posting from a list.
   with the employer's own apply link. We keep the Software category only.
 - **Jobright** publishes only a Markdown table in each README. Its links go to
   jobright.ai's own page for the job, which is behind a bot check, so the
-  employer's link is not known and the jobright.ai link is kept.
+  employer's link is not known here; `backend/app/scraper/lists.py` finds some on
+  the company's own board. Jobright lists old jobs again as new, so a job is
+  dated by its id when that is earlier (`_first_added`).
 
 Both are read from raw.githubusercontent.com through `web.get`, behind
 robots.txt, once per round. Nothing is copied into the repo. The internship
@@ -54,6 +56,8 @@ WORK_MODEL = {"on site": "onsite", "onsite": "onsite", "hybrid": "hybrid", "remo
 _TRACKING = re.compile(r"^(utm_.*|ref|source|src|gh_src|lever-source.*)$", re.IGNORECASE)
 _MONTHS = {m: i for i, m in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+_JOBRIGHT_ID = re.compile(r"/jobs/info/([0-9a-f]{8})[0-9a-f]{16}$")
+_JOBRIGHT_SINCE = dt.datetime(2023, 1, 1, tzinfo=dt.UTC)
 _LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<url>[^)\s]+)\)")
 
 
@@ -144,6 +148,20 @@ def _posted(text: str, today: dt.date) -> str | None:
     return None
 
 
+def _first_added(url: str, listed: str | None, today: dt.date) -> str | None:
+    """The earlier of the listed day and the time in the job's id: 24 hex digits,
+    the first 8 the second it was first added. A time in the future or before
+    Jobright's lists is no time, and the listed day stands."""
+    match = _JOBRIGHT_ID.search(url)
+    if not match:
+        return listed
+    added = dt.datetime.fromtimestamp(int(match.group(1), 16), dt.UTC)
+    latest = dt.datetime.fromisoformat(listed).date() if listed else today
+    if added < _JOBRIGHT_SINCE or added.date() >= latest + dt.timedelta(days=not listed):
+        return listed
+    return added.isoformat()
+
+
 def parse_jobright(markdown: str, *, student: bool, today: dt.date) -> list[Listed]:
     """The README's table: Company | Job Title | Location | Work Model | Date
     Posted. A row whose company cell is "↳" is the company above's."""
@@ -164,14 +182,15 @@ def parse_jobright(markdown: str, *, student: bool, today: dt.date) -> list[List
             domain = _domain(found.group("url")) if found else None
         if not company:
             continue
+        url = clean_url(title_link.group("url"))
         out.append(Listed(
             source="jobright",
             title=title_link.group("text").strip(),
             company=company,
-            apply_url=clean_url(title_link.group("url")),
+            apply_url=url,
             student=student,
             locations=(cells[2],) if cells[2] else (),
-            posted_at=_posted(cells[4], today),
+            posted_at=_first_added(url, _posted(cells[4], today), today),
             work_style=WORK_MODEL.get(cells[3].lower()),
             company_domain=domain,
         ))
