@@ -46,6 +46,17 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 - **WHEN** the applicant picks Change Server
 - **THEN** the app asks the website to end the session at the server, clears the website's sign-in here and asks for an address
 
+### Requirement: Plain http works for a single-word home server name
+The desktop app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+
+#### Scenario: A home server's name
+- **WHEN** the user enters "nas:3000"
+- **THEN** the address becomes "http://nas:3000"
+
+#### Scenario: A number that is a public address
+- **WHEN** the user enters "http://134744072", which is 8.8.8.8
+- **THEN** it is refused and `https://` is asked for
+
 ### Requirement: The desktop app says when jobs need the applicant
 
 While signed in, the desktop app SHALL look at the queue's counts in the background, through the website's own sign-in, and show, from its menu bar or tray icon, how many jobs are queued and how many need the applicant. When the number that need the applicant goes up, it SHALL send a notification, unless the applicant turned notifications off. It SHALL NOT notify for jobs that already needed the applicant at its first look after sign-in.

@@ -44,6 +44,13 @@ The extension SHALL answer a question such as "What city and state do you curren
 - **WHEN** a box asks "What city and state do you live in, and are you willing to relocate?"
 - **THEN** it does not get the saved location
 
+### Requirement: The saved phone country picks its own row
+When the profile's phone country names a country and several options of a country code list share its code, the extension SHALL pick that country's option, whatever the home country is.
+
+#### Scenario: Canada and the United States
+- **WHEN** the profile saved "Canada (+1)", the home location is in the US, and the list has "United States (+1)" and "Canada (+1)"
+- **THEN** the extension picks "Canada (+1)"
+
 ### Requirement: Other website is the other link
 
 The extension SHALL fill a box labeled Other website, Other URL, Other link or Other profile with the saved other link, and SHALL NOT fill it with the portfolio link.

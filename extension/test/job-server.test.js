@@ -25,6 +25,9 @@ test("server addresses: normalized, https away from home", () => {
   assert.equal(normalizeServer("https://api.example.com").pattern, "https://api.example.com/*");
   assert.equal(normalizeServer("http://192.168.1.20:8000").ok, true);
   assert.equal(normalizeServer("http://api.example.com").ok, false);
+  assert.equal(normalizeServer("http://nas:8000").base, "http://nas:8000");
+  assert.equal(normalizeServer("nas:8000").pattern, "http://nas/*");
+  for (const number of ["134744072", "0x08080808"]) assert.equal(normalizeServer(`http://${number}`).ok, false, `${number} is 8.8.8.8`);
   assert.equal(normalizeServer("ftp://x.test").ok, false);
   assert.equal(normalizeServer("https://user:pw@x.test").ok, false);
   assert.equal(normalizeServer("").ok, false);

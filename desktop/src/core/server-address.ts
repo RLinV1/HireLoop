@@ -43,10 +43,11 @@ function bareScheme(address: string): "http" | "https" {
   }
 }
 
-/** This computer or a private network: loopback, RFC 1918, link-local, .local and .lan names. */
+/** This computer or a private network: loopback, RFC 1918, link-local, .local, .lan and single-word names. */
 export function isPrivateHost(input: string): boolean {
   const h = input.toLowerCase().replace(/^\[|\]$/g, "");
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan")) return true;
+  if (/^(?!0x)[a-z0-9_-]*[a-z][a-z0-9_-]*$/.test(h)) return true;
   if (h.includes(":")) {
     return h === "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd");
   }
