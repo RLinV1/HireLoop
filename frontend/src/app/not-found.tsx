@@ -48,7 +48,7 @@ export const metadata: Metadata = { title: "Page Not Found" };
  */
 export default function NotFound() {
   return (
-    <main className="bg-panel flex flex-1 items-center justify-center p-6">
+    <main id="main" className="bg-panel flex flex-1 items-center justify-center p-6">
       <div className="max-w-auth relative box-content w-full px-8 py-10 shadow-[0_0_0_1px_rgb(15_23_42/0.08)]">
         {["top-0 left-0", "top-0 left-full", "top-full left-0", "top-full left-full"].map((at) => (
           <i

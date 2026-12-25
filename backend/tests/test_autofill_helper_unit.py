@@ -237,6 +237,19 @@ async def test_one_address_is_stopped_across_many_emails(client, auth):
     assert fourth.status_code == 429 and "Retry-After" in fourth.headers
 
 
+async def test_the_web_server_names_the_browser_it_signs_in_for(client, auth):
+    _, replies = auth
+    replies += [(400, {"error_code": "invalid_credentials"})] * 4
+    guesser = {"x-workit-client-ip": "198.51.100.4"}
+    for n in range(3):
+        body = {"email": f"u{n}@example.com", "password": "nope"}
+        assert (await client.post("/autofill/session", json=body, headers=guesser)).status_code == 401
+    body = {"email": "u9@example.com", "password": "nope"}
+    assert (await client.post("/autofill/session", json=body, headers=guesser)).status_code == 429
+    someone_else = {"x-workit-client-ip": "198.51.100.5"}
+    assert (await client.post("/autofill/session", json=body, headers=someone_else)).status_code == 401
+
+
 async def test_guesses_sent_at_once_cannot_all_pass_the_brake(client, monkeypatch):
     # Supabase holds every answer until all the guesses are in, so each one
     # passed the check before any failure was counted (audit, 2026-12-16).

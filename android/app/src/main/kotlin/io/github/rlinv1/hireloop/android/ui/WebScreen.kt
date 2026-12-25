@@ -171,6 +171,7 @@ private fun AddressForm(model: AppViewModel, current: String?, why: String, onRe
                 if (error == null) onRetry?.invoke()
             },
             modifier = Modifier.fillMaxWidth(),
+            colors = brandButtonColors(),
         ) { Text(if (onRetry != null) "Try again" else "Open") }
     }
 }

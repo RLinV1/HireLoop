@@ -78,7 +78,9 @@ export function BarTitle({ home }: { home: ReactNode }) {
  * own h1.
  */
 const isAutoApplyTab = (pathname: string) =>
-  pathname === "/auto-apply/desktop" || partOf(pathname) != null;
+  pathname === "/auto-apply/desktop" ||
+  pathname === "/auto-apply/swipe" ||
+  partOf(pathname) != null;
 
 /** Apart from the rest because useSearchParams suspends on a prerendered route
  *  (./search/query-field.tsx). */

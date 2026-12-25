@@ -301,13 +301,14 @@ what the account may do. It never hashes a password or signs a token. Read
   `<applicant_id>/` in each bucket of `ACCOUNT_BUCKETS`, then the auth user,
   whose foreign keys cascade. Files go first because Storage has no cascade.
   Tests: `tests/test_delete_account.py`.
-- **The extension signs in through the API** (`routers/autofill.py`):
+- **The website, the extension and the phone apps sign in through the API** (`routers/autofill.py`):
   `/autofill/session` proxies a password sign-in to Auth and `/autofill/session/logout`
   revokes the refresh token.
 - **Brakes on guessing use `app/services/rate_limit.py`** (`FailedAttempts`):
   a sliding window per key, a 429 with `Retry-After` from `.check()`, and
   `.reset()` for tests. In use: `/autofill/session` (5 failures per email per
-  15 minutes, 30 per client address) and `PUT /applicants/{id}/gmail/app-password`
+  15 minutes, 30 per client address; the web server names the browser in
+  `x-workit-client-ip`) and `PUT /applicants/{id}/gmail/app-password`
   (5 Gmail refusals per applicant per 10 minutes; each try logs in to Gmail
   from the server's address). Count only real failures, never a 503. Call
   `.check()` then `.begin()` with no `await` between, and `.forgive()` the try
@@ -465,7 +466,13 @@ catalog of boards is `../scraper/boards.csv`.
 `../scraper/workit_scraper/lists.py`) add the software postings those public
 GitHub lists name, after each round's board cycle, with
 `job_postings.source` set (migration `a7c3e9f1b250`). A board's job always
-wins (same link, posting number, or company and title); only a list read whole
+wins (same link, posting number, or company, title and place by
+`app/scraper/same_job.py`: a new noise word there needs a pair of real titles in
+`tests/test_same_job.py`, since a wrong match puts a wrong apply link on a job).
+A Jobright job its company's board lists moves to the employer's link and
+becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
+listed this round, since no table keeps a dropped title, and only for a company
+whose boards were all read (one unread board could hold the real posting). Only a list read whole
 closes its own jobs; `import_feed`'s close step never touches a job with a
 source, and a board import that finds the same link clears the source.
 `JOBS_LISTS=0` turns it off. Rules and why: the module docstring.

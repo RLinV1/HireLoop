@@ -1,0 +1,180 @@
+"""Whether two postings are the same job, from their company, title and place.
+
+Used only where no link can be compared: Jobright's list links to jobright.ai,
+not to the employer (`lists.py`). A wrong "same" can put a wrong apply link on
+a job, so every word that is not known noise parts two titles ("Starship" and
+"Starshield", "Associate" and none, "I" and "II"). "Spring" is a season only
+beside a year (it is also a Java framework), and "graduate" in an internship's
+title is the degree asked for, so it stays a word there.
+
+`_NAMES` and `_NAMES_AT` join a company two sources name differently, each pair
+read in live data. No rule does it: dropping "Technologies" or "Systems" from
+every name would join different companies (Relay, Cook, Odyssey). A name more
+than one company has ("Shield") needs its website too.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import NamedTuple
+
+from app.services.location_resolver import LocationResolver
+
+_LEGAL = re.compile(r"^the (?=.)|\b(?:inc|llc|ltd|corp|corporation|co|company|group|plc)\b")
+_NAMES = {
+    "palantir technologies": "palantir",
+    "caci international": "caci",
+    "general atomics aeronautical systems": "general atomics",
+    "sambanova systems": "sambanova",
+}
+_NAMES_AT = {("shield", "shield.ai"): "shield ai"}
+_TERM = re.compile(
+    r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"
+)
+_STYLE = re.compile(r"\b(?:on ?site|hybrid|in office|remote(?! sensing))\b")
+_NEW_GRAD = re.compile(
+    r"\b(?:(?:new )?(?:college|university) grad(?:uate)?s?|(?:new|recent) grad(?:uate)?s?"
+    r"|entry level|early careers?)\b"
+)
+_GRADUATE = re.compile(r"\bgrad(?:uate)?s?\b")
+_INTERN = re.compile(r"\bintern(?:ship)?s?\b")
+_COOP = re.compile(r"\bco ?ops?\b")
+_BETWEEN_PLACES = re.compile(r"[;|/\n•]")
+
+
+def norm(text: str | None) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def company_key(company: str | None, domain: str | None = None) -> str:
+    key = " ".join(_LEGAL.sub("", norm(company)).split())
+    return _NAMES_AT.get((key, domain)) or _NAMES.get(key, key)
+
+
+class Posting(NamedTuple):
+    """One posting a board read saw, kept or not (`worker._reader`)."""
+
+    apply_url: str
+    title: str
+    location: str | None
+    posted_at: str | None
+    form_url: str | None = None
+
+
+class BoardPostings(NamedTuple):
+    """Everything all of one company's boards listed this round. `windowed`:
+    one of them was read only as far as the two-week window (Workday)."""
+
+    postings: list[Posting]
+    windowed: bool
+
+
+@dataclass(frozen=True)
+class Title:
+    words: tuple[str, ...]
+    new_grad: bool
+    seasons: frozenset[str]
+    years: frozenset[str]
+
+    def same(self, other: Title, *, any_level: bool = False) -> bool:
+        """`any_level` also joins a title that states "new grad" with one that
+        states no level: safe only where both are known to be early career."""
+        return (
+            bool(self.words)
+            and self.words == other.words
+            and (any_level or self.new_grad == other.new_grad)
+            and _meet(self.seasons, other.seasons)
+            and _meet(self.years, other.years)
+        )
+
+
+def _meet(one: frozenset[str], other: frozenset[str]) -> bool:
+    return not one or not other or bool(one & other)
+
+
+@lru_cache(maxsize=50_000)
+def read_title(title: str | None, student: bool = False) -> Title:
+    """`student`: the posting is known to be an internship whatever its title says."""
+    text = re.sub(r"[^a-z0-9+#]+", " ", (title or "").lower()).strip()
+    terms = {"fall" if t == "autumn" else t for t in _TERM.findall(text)}
+    text = _COOP.sub("coop", _INTERN.sub("intern", _STYLE.sub(" ", _TERM.sub(" ", text))))
+    text = " ".join(text.split())
+    if student and not re.search(r"\b(?:intern|coop)\b", text):
+        text += " intern"
+    level = _NEW_GRAD if re.search(r"\b(?:intern|coop)\b", text) else _GRADUATE
+    bare, found = _NEW_GRAD.subn(" ", text)
+    if level is _GRADUATE:
+        bare, more = _GRADUATE.subn(" ", bare)
+        found += more
+    years = frozenset(t for t in terms if t.isdigit())
+    return Title(
+        words=tuple(sorted(w for w in bare.split() if w != "and")),
+        new_grad=bool(found),
+        seasons=frozenset(terms) - years,
+        years=years,
+    )
+
+
+class Places:
+    """Whether two location texts can name one place. A text that names none
+    ("3 Locations", empty) can be anywhere."""
+
+    def __init__(self, resolver: LocationResolver) -> None:
+        self._resolver = resolver
+        self._read: dict[str, list[_Spot]] = {}
+
+    def agree(self, one: str | None, other: str | None) -> bool:
+        here, there = self._spots(one or ""), self._spots(other or "")
+        return not here or not there or any(a.near(b) for a in here for b in there)
+
+    def surely_agree(self, one: str | None, other: str | None) -> bool:
+        """`agree`, with a place read in both texts, or both remote. Jobright
+        lists US jobs, so "Remote" alone is not "Remote, Canada"."""
+        here, there = self._spots(one or ""), self._spots(other or "")
+        if here and there:
+            return self.agree(one, other)
+        remote = "remote" in norm(one).split() and "remote" in norm(other).split()
+        named = here or there
+        return remote and (not named or any(spot.country == "US" for spot in named))
+
+    def _spots(self, text: str) -> list[_Spot]:
+        if text not in self._read:
+            spots = self._read[text] = []
+            for segment in _BETWEEN_PLACES.split(text):
+                found = self._resolver.resolve(segment)
+                if found.label:
+                    spots += [
+                        _Spot("US", label[-2:], norm(label[:-4])) for label in found.label.split("; ")
+                    ]
+                    continue
+                for place in found.places:
+                    home = place.country == "US"
+                    spots.append(_Spot(
+                        place.country,
+                        (place.state or "").removeprefix("US-") if home else "",
+                        "" if home else norm(segment.split(",")[0]),
+                        norm(segment),
+                    ))
+        return self._read[text]
+
+
+@dataclass(frozen=True)
+class _Spot:
+    """One place. Abroad the resolver names no city and files most countries as
+    "ZZ", so the text's own first name stands in for it."""
+
+    country: str
+    state: str
+    city: str
+    text: str = ""
+
+    def near(self, other: _Spot) -> bool:
+        if self.country != other.country:
+            return False
+        if self.country != "US":
+            return f" {self.city} " in f" {other.text} " or f" {other.city} " in f" {self.text} "
+        return (not self.state or not other.state or self.state == other.state) and (
+            not self.city or not other.city or self.city == other.city
+        )

@@ -61,6 +61,26 @@ class TestJobright:
         assert lists._posted("Dec 12", NOW.date()).startswith("2025-12-12")
         assert lists._posted("yesterday", NOW.date()) is None
 
+    def test_a_relisted_job_keeps_the_day_jobright_first_added_it(self):
+        def posted(job_id, listed="Dec 11"):
+            link = f"https://jobright.ai/jobs/info/{job_id}"
+            row = f"| Acme | [SWE]({link}) | Austin, TX | Hybrid | {listed} |"
+            [job] = lists.parse_jobright(row, student=False, today=NOW.date())
+            return job.posted_at
+
+        def job_id(day):
+            noon = dt.datetime.fromisoformat(day + "T12:00:00+00:00")
+            return f"{int(noon.timestamp()):08x}" + "0" * 16
+
+        assert posted(job_id("2025-06-02")) == "2025-06-02T12:00:00+00:00"
+        assert posted(job_id("2026-12-10")) == "2026-12-10T12:00:00+00:00"
+        assert posted(job_id("2026-12-11")).startswith("2026-12-11T00:00")
+        assert posted(job_id("2026-12-14")).startswith("2026-12-11")
+        assert posted("0000002a" + "0" * 16).startswith("2026-12-11")
+        assert posted("not-an-id").startswith("2026-12-11")
+        assert posted(job_id("2026-12-09"), listed="soon") == "2026-12-09T12:00:00+00:00"
+        assert posted(job_id("2026-12-14"), listed="soon") is None
+
 
 def test_clean_url_keeps_what_names_the_job():
     url = "https://boards.greenhouse.io/acme/jobs/1?gh_jid=1&utm_source=Simplify&ref=Simplify"

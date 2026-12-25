@@ -13,6 +13,4 @@ The import and the worker keep the first date of a BrassRing or Phenom posting
 it still shows that edit's date.
 
 **Open:**
-GA-ASI postings carry the company name "General Atomics", so a list's
-copy named "General Atomics Aeronautical Systems" may not be matched to them.
 The two new systems have no logo and are not in the landing page's list.

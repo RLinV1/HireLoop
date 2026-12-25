@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import type { OAuthProvider } from "@/lib/oauth-actions";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-rules";
+import { startPasswordSession } from "@/lib/password-session";
 import { startGoogleFlow } from "@/lib/google-oauth-start";
 import { requestOrigin } from "@/lib/request-origin";
 import { getAccessToken, getSignInProviders } from "@/lib/session";
@@ -70,15 +71,16 @@ export async function changePassword(
   if (typeof email !== "string") redirect("/login");
 
   if ((await getSignInProviders()).includes("email")) {
-    const signIn = await supabase.auth.signInWithPassword({
+    const signIn = await startPasswordSession(
+      supabase,
       email,
-      password: text(formData, "currentPassword"),
-    });
-    if (signIn.error) {
-      const wrong = signIn.error.code === "invalid_credentials";
+      text(formData, "currentPassword"),
+      "Your current password is wrong.",
+    );
+    if ("error" in signIn) {
       return {
-        error: wrong ? "Your current password is wrong." : signIn.error.message,
-        field: wrong ? "currentPassword" : undefined,
+        error: signIn.error,
+        field: signIn.wrong ? "currentPassword" : undefined,
         changed: false,
       };
     }

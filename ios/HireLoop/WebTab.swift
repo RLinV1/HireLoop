@@ -25,6 +25,7 @@ struct WebTab: View {
                                     holder.reload()
                                 }
                                 .buttonStyle(.borderedProminent)
+                                .tint(Brand.indigoFill)
                                 Button("Change address") {
                                     self.problem = nil
                                     model.forgetWebAddress()
