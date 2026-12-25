@@ -151,6 +151,7 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 - **Editing is two levels.** An entry is one row (`EntryRow`) with its dates and pencil. The pencil opens a dialog form. Skills edit in a dialog too. Clear All empties a section after asking.
 - An entry warns what a resume would miss. Deleting one confirms with how many built resumes show it. Bullets show their original wording only. A bullet moves by its handle, and a bullet box grows with its text.
 - Field rules: a school's end is its Graduation Date. A project has no Location, lists its tools, and its second field is Context.
+- **Skills Your Saved Jobs Ask For** (`missing-skills-card.tsx`) sits under Skills for every resume pick, since it reads the whole bank, and never during a search: the skills two or more saved jobs ask for and the bank does not show, each opening its jobs. It reads stored keywords only, says how many saved jobs have none, and always says to add a skill only if the user has really used it. One press adds one skill; never add an Add All. Hidden when it has nothing to say.
 - **Import** reads an uploaded resume into the bank (`import-card.tsx`, `?import=1`). The upload is scanned whole, and an import replaces what the upload owned. The user confirms the reading before it is saved (ADR 0005). Fill With Scout is off by its flag.
 - A group wears one icon. Glyphs beside group labels only inform, so they are `ink-meta` (`design.md`).
 

@@ -229,13 +229,14 @@ def test_job_alerts_take_true_or_false_but_never_null():
 @pytest.mark.parametrize(
     ("typed", "stored"),
     [("44", "+44"), ("+44", "+44"), ("0044", "+44"), ("+ 44", "+44"), (" +1 ", "+1"),
-     ("(+353)", "+353"), ("", None), ("  ", None), (None, None)],
+     ("(+353)", "+353"), ("Canada (+1)", "Canada (+1)"), (" United  Kingdom(+44) ", "United Kingdom (+44)"),
+     ("Guinea-Bissau (+245)", "Guinea-Bissau (+245)"), ("", None), ("  ", None), (None, None)],
 )
 def test_a_phone_country_is_stored_as_a_plus_and_its_digits(typed, stored):
     assert ApplicantProfileUpdate(phone_country=typed).phone_country == stored
 
 
-@pytest.mark.parametrize("bad", ["0", "+0", "+01", "1234", "+", "00", "abc", "+4a", "United Kingdom"])
+@pytest.mark.parametrize("bad", ["0", "+0", "+01", "1234", "+", "00", "abc", "+4a", "United Kingdom", "Canada (+01)", "Canada (+1234)", "<b> (+1)", "x" * 70 + " (+1)"])
 def test_a_phone_country_that_is_not_a_calling_code_is_refused(bad):
     with pytest.raises(ValidationError):
         ApplicantProfileUpdate(phone_country=bad)
@@ -245,7 +246,7 @@ def test_patch_refuses_a_bad_phone_country_with_a_plain_message(client):
     http, session = client
     res = http.patch(URL, json={"phone_country": "UK"})
     assert res.status_code == 422
-    assert res.json()["detail"][0]["msg"] == "Enter a country code, such as +1 or +44"
+    assert res.json()["detail"][0]["msg"] == "Pick a country, or enter a code such as +44"
     assert session.commits == 0
 
 

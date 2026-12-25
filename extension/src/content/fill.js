@@ -781,10 +781,26 @@
   const formOf = (el) => el.form || el.closest("form") || el.ownerDocument;
   const went = (r) => r.status === "filled" || r.status === "review";
 
+  function shownCode(d) {
+    if (d.kind === "select") return d.el.selectedOptions[0] ? d.el.selectedOptions[0].textContent : "";
+    if (TEXT_KINDS.has(d.kind)) return d.el.value || "";
+    return scan.comboText(d.el);
+  }
+
+  function holdsCode(r, facts) {
+    if (went(r)) return true;
+    if (r.status !== "kept") return false;
+    const held = shownCode(r.d).replace(/\s+/g, " ").trim();
+    const codes = held.match(/\+\d[\d -]*/g);
+    if (codes) return codes.length === 1 && codes[0].replace(/[ -]+/g, "") === facts.phone_country;
+    return Boolean(held) && (`+${held}` === facts.phone_country || text.words(held) === text.words(facts.phone_country_name || ""));
+  }
+
   const nationalBox = (d) => /(^|\s)tel-national(\s|$)/i.test(d.autocomplete || "");
 
   /**
-   * A phone box on the same form as a country code box this fill set gets
+   * A phone box on the same form as a country code box this fill set, or that the
+   * page already set to the same code, gets
    * the number without its code ("20 7946 0958", not "+44 20 7946 0958"),
    * so the code isn't sent twice; so does a box marked
    * autocomplete="tel-national". Only when the number is written with the
@@ -792,7 +808,7 @@
    */
   function dropRepeatedCode(results, facts) {
     if (!facts.phone_national) return;
-    const codes = results.filter((r) => r.key === "phone_country" && went(r) && r.d && r.d.el);
+    const codes = results.filter((r) => r.key === "phone_country" && r.d && r.d.el && holdsCode(r, facts));
     for (const r of results) {
       if (r.key !== "phone" || !went(r) || r.coded || !r.d || !TEXT_KINDS.has(r.d.kind) || !r.d.el.isConnected) continue;
       if (!nationalBox(r.d) && !codes.some((c) => formOf(c.d.el) === formOf(r.d.el))) continue;

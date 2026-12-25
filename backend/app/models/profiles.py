@@ -59,10 +59,10 @@ class Applicant_Profile(Profile):
     # Where the student lives, as forms ask it ("Stony Brook, NY"; KAN-372).
     # Free text: not a job-search place (applicant_locations holds those).
     location: Mapped[str | None] = mapped_column(String(100))
-    # The phone's country calling code as forms ask it, "+44" (#305): "+"
-    # and 1 to 3 digits. NULL means the extension works it out from the
+    # The phone's country with its calling code, "Canada (+1)" (#352), or the
+    # code alone, "+44" (#305). NULL means the extension works it out from the
     # number or the home country and marks it to check.
-    phone_country: Mapped[str | None] = mapped_column(String(4))
+    phone_country: Mapped[str | None] = mapped_column(String(80))
     # Where the student will work from, as forms ask it ("for payroll tax
     # purposes"; #286). Free text, "New York, NY". NULL means `location`.
     work_location: Mapped[str | None] = mapped_column(String(100))

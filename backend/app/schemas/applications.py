@@ -162,6 +162,11 @@ class BatchQueued(BaseModel):
     queued: list[str]
 
 
+class QueueCounts(BaseModel):
+    queued: int
+    needs_you: int
+
+
 class QueueRequest(BaseModel):
     """POST .../applications: one job posting to queue."""
 

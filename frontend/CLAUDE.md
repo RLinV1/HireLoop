@@ -321,6 +321,10 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   holds it.
   Possible Connections are drawn before applying too: the job page's Overview,
   the application page and the company page, never in the Company tab.
+- **Hide This Company** (`(seeker)/jobs/use-hide-company.ts`, #364) is in a
+  job's menu and on the company's page, for a signed-in applicant. The API
+  leaves the jobs out; `rememberHidden` takes them off the lists already on
+  screen. Settings > Job Preferences lists them with Show Again.
 - **Follow** (`components/follow-button.tsx`) is drawn only for a signed-in
   applicant. A directory card is not one big link: its name's link covers the
   card and the button sits above it, since a button cannot go inside a link.

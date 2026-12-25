@@ -37,6 +37,7 @@ def no_job_system_off(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_hidden_sites(monkeypatch):
     monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=[]))
+    monkeypatch.setattr(pipeline, "fetch_hidden_companies", AsyncMock(return_value=()))
 
 
 class FakeDB:
@@ -77,6 +78,7 @@ def test_get_matches_leaves_out_the_hidden_job_sites(monkeypatch):
     calls = []
     monkeypatch.setattr(pipeline, "fetch_recommended", fake_recommended([], calls))
     monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=["lever"]))
+    monkeypatch.setattr(pipeline, "fetch_hidden_companies", AsyncMock(return_value=()))
 
     asyncio.run(pipeline.get_matches(None, ACCOUNT))
 

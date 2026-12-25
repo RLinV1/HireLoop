@@ -36,6 +36,7 @@ from app.auto_apply.queries import (
     fetch_stage,
     pass_application,
     queue_applications,
+    queue_counts,  # noqa: F401 (re-exported)
     remove_queued,
     remove_skipped,
     set_stage,
@@ -84,6 +85,7 @@ from app.auto_apply.written import (  # noqa: F401 (re-exported: callers name th
     written_answers,
 )
 from app.models.dto import application_stage
+from app.queries.companies import fetch_hidden_companies
 from app.queries.jobs import kept
 from app.queries.jobs.filters import JobFilters
 from app.queries.preferences import fetch_hidden_sites
@@ -139,6 +141,7 @@ async def _matches(
             filters, no_application_by=account.id, auto_apply_only=True,
             disabled_job_systems=tuple(disabled),
             hidden_sites=await fetch_hidden_sites(db, account.id),
+            hidden_companies=await fetch_hidden_companies(db, account.id),
         ),
         min_match=min_match,
         # Every match, not a page: pick_batch drops repeats before it takes

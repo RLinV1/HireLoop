@@ -13,6 +13,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/cn";
 import { companyHref, companyKey, companyQuery, openJobs, websiteOf } from "@/lib/companies";
 import { getFollowedCompanies } from "@/lib/company-actions";
+import { getHiddenCompanies } from "@/lib/hidden-company-actions";
 import { getCompanyConnections, getDirectoryCompany } from "@/lib/company-queries";
 import { hasConnections } from "@/lib/connections";
 import { jobLogo } from "@/lib/job-logo";
@@ -25,6 +26,7 @@ import { FeedList } from "../../jobs/feed-list";
 import { FeedTransition, PendingFeed } from "../../jobs/feed-transition";
 import { feedQuery, isFiltered, readFilters } from "../../jobs/filter-query";
 import { JobFilters } from "../../jobs/filters";
+import { HideCompanyButton } from "./hide-company-button";
 import { HiddenSitesNote } from "../../jobs/hidden-sites-note";
 import { ListingsError } from "../../jobs/listing-card";
 import {
@@ -72,7 +74,11 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   }
   const website = websiteOf(company.company_domain);
   const jobs = page.jobs ?? [];
-  const following = applicant && (await getFollowedCompanies()).includes(key);
+  const [followed, hiddenList] = applicant
+    ? await Promise.all([getFollowedCompanies(), getHiddenCompanies()])
+    : [[], null];
+  const following = followed.includes(key);
+  const hidden = hiddenList?.some((company) => company.company_key === key) ?? false;
 
   return (
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
@@ -102,9 +108,17 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
             )}
           </p>
           <HiddenSitesNote filters={filters} className="text-note text-ink-meta mt-1 block" />
+          {hidden && (
+            <p className="text-note text-ink-meta mt-1">
+              You hid this company, so its jobs show only here.
+            </p>
+          )}
         </div>
         {applicant && (
-          <FollowButton key={key} companyKey={key} name={company.name} initial={following} />
+          <div className="flex flex-wrap items-start gap-2">
+            <HideCompanyButton companyKey={key} name={company.name} hidden={hidden} />
+            <FollowButton key={key} companyKey={key} name={company.name} initial={following} />
+          </div>
         )}
       </Card>
 

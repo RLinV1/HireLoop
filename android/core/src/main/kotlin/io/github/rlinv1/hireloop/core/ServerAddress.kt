@@ -50,11 +50,14 @@ object ServerAddress {
         return if (isPrivate(host)) "http" else "https"
     }
 
-    /** This device or a private network: loopback, RFC 1918, link-local, .local and .lan names. */
+    private val SINGLE_WORD = Regex("(?!0x)[a-z0-9_-]*[a-z][a-z0-9_-]*")
+
+    /** This device or a private network: loopback, RFC 1918, link-local, .local, .lan and single-word names. */
     fun isPrivate(host: String): Boolean {
         val h = host.lowercase().trim('[', ']')
         if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan")) return true
         if (h == "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")) return ':' in h
+        if (SINGLE_WORD.matches(h)) return true
         val parts = h.split('.')
         if (parts.size != 4) return false
         val n = parts.map { it.toIntOrNull() ?: return false }

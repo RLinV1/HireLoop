@@ -2,6 +2,7 @@ import re
 import uuid
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -175,6 +176,7 @@ def test_homes_matches_follow_the_job_preferences_and_the_hidden_sites(monkeypat
 
     monkeypatch.setattr("app.routers.jobs.kept.made_from", made_from)
     monkeypatch.setattr("app.routers.jobs.fetch_hidden_sites", fetch_hidden)
+    monkeypatch.setattr("app.routers.jobs.fetch_hidden_companies", AsyncMock(return_value=()))
     monkeypatch.setattr("app.routers.jobs.fetch_preferences", fetch_saved)
     monkeypatch.setattr("app.routers.jobs.load_bank", load_bank)
     monkeypatch.setattr(home, "home_matches", home_matches)
@@ -215,6 +217,7 @@ def counted(monkeypatch):
 
     monkeypatch.setattr("app.routers.jobs.fetch_count", fetch_count)
     monkeypatch.setattr("app.routers.jobs.fetch_hidden_sites", hidden)
+    monkeypatch.setattr("app.routers.jobs.fetch_hidden_companies", AsyncMock(return_value=()))
     app.dependency_overrides[get_session] = lambda: None
     app.dependency_overrides[get_signed_in_applicant] = lambda: None
     yield seen

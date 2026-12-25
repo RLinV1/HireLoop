@@ -71,20 +71,25 @@ LINK_FIELDS = ("linkedin_url", "portfolio_url", "github_url", "other_url")
 RESUME_HEADER_EXTRA_MAX = 100
 # A country calling code is 1 to 3 digits and never starts with 0 (ITU E.164)
 _CALLING_CODE = re.compile(r"[1-9]\d{0,2}")
+_COUNTRY_AND_CODE = re.compile(r"([^\W\d_][^\d_()+<>]{0,59}?) ?\(\+([1-9]\d{0,2})\)")
 
 
 def calling_code(value: str | None) -> str | None:
     """A phone country code as stored: "+" and its digits. "44", "+44",
-    "0044" and "+ 44" all save as "+44"; anything else is refused."""
+    "0044" and "+ 44" all save as "+44"; a country with its code, as the
+    Profile page's picker gives it, saves as "Canada (+1)" (#352: the US and
+    Canada share +1). Anything else is refused."""
     if not value:
         return None
+    if picked := _COUNTRY_AND_CODE.fullmatch(" ".join(value.split())):
+        return f"{picked[1]} (+{picked[2]})"
     digits = re.sub(r"[\s().-]", "", value)
     if digits.startswith("+"):
         digits = digits[1:]
     elif digits.startswith("00"):
         digits = digits[2:]
     if not _CALLING_CODE.fullmatch(digits):
-        raise PydanticCustomError("calling_code", "Enter a country code, such as +1 or +44")
+        raise PydanticCustomError("calling_code", "Pick a country, or enter a code such as +44")
     return f"+{digits}"
 
 
@@ -132,8 +137,8 @@ class ApplicantProfileUpdate(BaseModel):
     other_url: str | None = Field(None, max_length=500)
     # Where the student lives (KAN-372), as forms ask it: "Stony Brook, NY".
     location: str | None = Field(None, max_length=100)
-    # The phone's country calling code (#305), checked by `calling_code`
-    phone_country: str | None = Field(None, max_length=10)
+    # The phone's country and calling code (#305, #352), checked by `calling_code`
+    phone_country: str | None = Field(None, max_length=80)
     # Where the student will work from, as forms ask it (#286)
     work_location: str | None = Field(None, max_length=100)
     # The resume header's Additional line (KAN-436): one short line

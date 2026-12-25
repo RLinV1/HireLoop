@@ -12,7 +12,7 @@
 //   Electron's checker downloads its dictionaries from Google, so it is off.
 
 import { BrowserWindow, Menu, WebContentsView, session, shell, type Session as ElectronSession } from "electron";
-import { isWebAddress, sameSite } from "../core/web-address.ts";
+import { isMailLink, isWebAddress, sameSite } from "../core/web-address.ts";
 import type { WebStatus } from "../shared/ipc.ts";
 import { canKeep } from "./keeps-secrets.ts";
 
@@ -102,7 +102,7 @@ export class Website {
     this.view = view;
     const wc = view.webContents;
     const leave = (url: string) => {
-      if (isWebAddress(url)) void shell.openExternal(url);
+      if (isWebAddress(url) || isMailLink(url)) void shell.openExternal(url);
     };
     wc.setWindowOpenHandler(({ url }) => {
       if (sameSite(url, address)) void wc.loadURL(url);

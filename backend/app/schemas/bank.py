@@ -251,6 +251,23 @@ class SkillCreate(BaseModel):
     group: Name | None = None
 
 
+class SavedJob(BaseModel):
+    id: UUID
+    title: str
+    company: str | None
+
+
+class MissingSkill(BaseModel):
+    name: str
+    jobs: list[SavedJob]
+
+
+class MissingSkills(BaseModel):
+    saved_jobs: int
+    read_jobs: int
+    skills: list[MissingSkill]
+
+
 class SkillUpdate(BaseModel):
     """PATCH body. Only fields present in the JSON change."""
 

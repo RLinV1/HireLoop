@@ -84,6 +84,41 @@ test("a phone box keeps its code when no code box was filled on its form", async
   assert.equal(none.value("ph"), "+44 20 7946 0958", "the code box has no +44, so the phone keeps it");
 });
 
+test("a saved phone country picks its own row when countries share the code", async () => {
+  const list = `<form><label for="cc">Country code</label><select id="cc"><option value="">Select...</option>
+    <option value="US">United States (+1)</option><option value="CA">Canada (+1)</option></select></form>`;
+  const saved = (country) => (data) => { data.profile.phone_country = country; };
+  assert.equal((await fill(list, saved("Canada (+1)"))).value("cc"), "CA", "home is in the US");
+  assert.equal((await fill(list, saved("United States (+1)"))).value("cc"), "US");
+  assert.equal((await fill(list, saved("+1"))).value("cc"), "US", "a code alone goes by the home country");
+  const island = list.replace("</select>", `<option value="JM">Jamaica (+1876)</option></select>`);
+  assert.equal((await fill(island, saved("Jamaica (+1)"))).value("cc"), "JM", "its own row, whatever code it shows");
+});
+
+const preset = (options) => `<label for="cc">Country code</label><select id="cc"><option value="">Select...</option>${options}</select>`;
+const PHONE = '<label for="ph">Phone</label><input id="ph" type="tel">';
+
+test("a code box the page already set to the saved code takes the code off the phone box too", async () => {
+  const set = await fill(`<form>${preset('<option value="US">United States (+1)</option><option value="GB" selected>United Kingdom (+44)</option>')}${PHONE}</form>`, UK);
+  assert.equal(set.by("cc").status, "kept");
+  assert.equal(set.value("ph"), "20 7946 0958");
+  const typed = await fill(`<form><input id="cc" autocomplete="tel-country-code" value="+44">${PHONE}</form>`, UK);
+  assert.equal(typed.value("ph"), "20 7946 0958");
+  const named = await fill(`<form>${preset('<option value="GB" selected>United Kingdom</option>')}${PHONE}</form>`, UK);
+  assert.equal(named.value("ph"), "20 7946 0958", "the country's name with no code");
+  const drawn = await fill(`<form><div class="select__container"><label for="cc">Country code</label><div class="select__control"><div class="select__single-value">+44</div>
+    <input id="cc" role="combobox" aria-expanded="false"></div></div>${PHONE}</form>`, UK);
+  assert.equal(drawn.by("cc").status, "kept");
+  assert.equal(drawn.value("ph"), "20 7946 0958", "a drawn list");
+});
+
+test("a code box the page set to another code leaves the phone box its own code", async () => {
+  for (const other of ["United States (+1)", "Guernsey (+44 1481)", "Somewhere (+441)", "Other"]) {
+    const { value } = await fill(`<form>${preset(`<option value="x" selected>${other}</option>`)}${PHONE}</form>`, UK);
+    assert.equal(value("ph"), "+44 20 7946 0958", other);
+  }
+});
+
 test("a box marked tel-national gets the number without its code, a tel-country-code box the code", async () => {
   const { by, value } = await fill(`<form><input id="cc" autocomplete="tel-country-code"><input id="ph" autocomplete="tel-national">
     <input id="whole" autocomplete="tel"></form>`, UK);
@@ -168,6 +203,7 @@ test("a phone country saved on the profile is used as is, with nothing to check"
   assert.deepEqual(savedDial("44"), { code: "+44", from: "saved", country: null });
   assert.deepEqual(savedDial("United Kingdom (+44)"), { code: "+44", from: "saved", country: "United Kingdom" });
   assert.deepEqual(savedDial("Canada"), { code: "+1", from: "saved", country: "Canada" });
+  assert.deepEqual(savedDial("Croatia (+385)"), { code: "+385", from: "saved", country: "Croatia" });
   assert.equal(savedDial(""), null);
   assert.equal(savedDial(undefined), null);
   assert.equal(savedDial("Atlantis"), null);

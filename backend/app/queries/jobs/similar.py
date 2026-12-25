@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Post
+from app.queries.companies import fetch_hidden_companies
 from app.queries.jobs.filters import LISTED, JobFilters, matching, on_jobs_page
 from app.queries.jobs.listings import LISTING_COLUMNS, to_listing
 from app.queries.preferences import fetch_hidden_sites
@@ -67,6 +68,7 @@ async def similar_jobs(db: AsyncSession, job_id: uuid.UUID, applicant_id: uuid.U
     filters = JobFilters(
         tracked_by=applicant_id,
         hidden_sites=await fetch_hidden_sites(db, applicant_id) if applicant_id else (),
+        hidden_companies=await fetch_hidden_companies(db, applicant_id) if applicant_id else (),
     )
     roles = select(Job_Role_Tag.role_slug).where(Job_Role_Tag.job_id == job_id)
     same_role = Job_Post.id.in_(select(Job_Role_Tag.job_id).where(Job_Role_Tag.role_slug.in_(roles)))

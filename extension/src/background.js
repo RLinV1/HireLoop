@@ -5,7 +5,8 @@
 /* global importScripts, jfhServer, jfhQueue, __jfh */
 "use strict";
 
-importScripts("shared/server.js", "content/text.js", "content/submitted.js", "content/answers.js", "queue.js");
+const WORKER_FILES = ["shared/server.js", "content/text.js", "content/submitted.js", "content/answers.js", "queue.js"];
+importScripts(...WORKER_FILES);
 
 const CONTENT_FILES = [
   "src/content/text.js",
@@ -28,6 +29,13 @@ const CONTENT_FILES = [
 ];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
 const REFRESH_MARGIN_S = 60;
+const UPDATED = "HireLoop was updated on this computer. Press Restart HireLoop, then open this panel and press Fill again.";
+const STALE_CHECK_MS = 60 * 1000;
+const BUSY_MS = 5 * 60 * 1000;
+const CARRIED = [
+  "queueTabs", "queueClosed", "queueDown", "pendingSubmits", "resumeChoice", "trackedLinks",
+  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts",
+];
 
 // Tokens: the short-lived access token in session storage (memory, cleared
 // when the browser closes), the refresh token in this extension's own
@@ -194,7 +202,7 @@ async function clearSession() {
     "queueTabs", "queueClosed", "queueDown",
   ]);
   await deleteSecret("refreshToken");
-  await local.remove(["refreshToken", "email"]);
+  await local.remove(["refreshToken", "email", "carried"]);
 }
 
 let refreshing = null;
@@ -386,7 +394,88 @@ function tabOf(message, sender) {
   return sender.tab && !ownPage(sender) ? sender.tab.id : Number.isInteger(message.tabId) ? message.tabId : null;
 }
 
+let installed = Promise.resolve();
+let working = 0;
+
+async function fingerprint() {
+  const paths = new Set([
+    "manifest.json", "src/background.js", ...WORKER_FILES.map((f) => `src/${f}`),
+    ...CONTENT_FILES, "src/content/page-panel.js",
+  ]);
+  const texts = await Promise.all([...paths].map(async (path) => {
+    const text = await fetch(chrome.runtime.getURL(path), { cache: "no-store" })
+      .then((res) => (res.ok ? res.text() : null))
+      .catch(() => null);
+    return [path, text];
+  }));
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(texts)));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function saveFingerprint() {
+  await local.set({ fingerprint: await fingerprint() });
+}
+
+async function stale() {
+  try {
+    if (chrome.runtime.getManifest().update_url) return false;
+    await installed;
+    const now = await fingerprint();
+    const { fingerprint: saved } = await local.get("fingerprint");
+    if (!saved) await local.set({ fingerprint: now });
+    return Boolean(saved) && saved !== now;
+  } catch {
+    return false;
+  }
+}
+
+async function restart() {
+  await saveFingerprint();
+  await local.set({ carried: await session.get(CARRIED) });
+  chrome.runtime.reload();
+}
+
+function noteBusy(tabId, busy) {
+  return locked("busyTabs", async () => {
+    const { busyTabs = {} } = await session.get("busyTabs");
+    if (busy) busyTabs[tabId] = Date.now();
+    else delete busyTabs[tabId];
+    await session.set({ busyTabs });
+  });
+}
+
+async function idle() {
+  const { queueTabs = {}, drafts = {}, busyTabs = {}, pagePanels = {} } =
+    await session.get(["queueTabs", "drafts", "busyTabs", "pagePanels"]);
+  if (working || Object.keys(drafts).length || Object.keys(await pendingSubmits()).length) return false;
+  if (Object.values(queueTabs).some((e) => ["filling", "ready", "needs_you"].includes(e.state))) return false;
+  if (Object.values(busyTabs).some((at) => Date.now() - at < BUSY_MS)) return false;
+  if (Object.values(pagePanels).includes(true)) return false;
+  return (await chrome.runtime.getContexts({})).every((c) => c.contextType === "BACKGROUND");
+}
+
+function quietRestart() {
+  return locked("restart", async () => {
+    const { staleCheckedAt = 0 } = await session.get("staleCheckedAt");
+    if (Date.now() - staleCheckedAt < STALE_CHECK_MS) return;
+    await session.set({ staleCheckedAt: Date.now() });
+    if ((await stale()) && (await idle())) await restart();
+  });
+}
+
+const restored = local.get("carried").then(async ({ carried }) => {
+  if (!carried) return;
+  for (const entry of Object.values(carried.queueTabs || {})) if (!entry.pressed) entry.refilled = true;
+  await session.set(carried);
+  await local.remove("carried");
+  for (const [id, entry] of Object.entries(carried.queueTabs || {})) {
+    if (entry.pressed || carried.pendingSubmits?.[id]) continue;
+    chrome.tabs.get(Number(id)).then((tab) => (tab ? queue.loaded(tab.id) : queue.removed(Number(id))), () => queue.removed(Number(id))).catch(() => {});
+  }
+}).catch(() => {});
+
 async function inject(tabId) {
+  if (await stale()) throw Object.assign(new ApiError(UPDATED, 0), { stale: true });
   const files = CONTENT_FILES;
   try {
     await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files });
@@ -467,6 +556,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 async function injectLateFrames(tabId) {
+  if (await stale()) return 0;
   const frames = await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
     func: () => ({ url: location.href, ready: Boolean(globalThis.__jfh && globalThis.__jfh.fill) }),
@@ -492,7 +582,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile",
+  "resumeFile", "stale", "restart",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -841,14 +931,18 @@ async function checkTab(tabId) {
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status !== "complete") return;
-  checkTab(tabId).catch(() => {});
-  queue.loaded(tabId).catch(() => {});
-  restorePagePanel(tabId).catch(() => {});
+  restored.then(() => {
+    checkTab(tabId).catch(() => {});
+    queue.loaded(tabId).catch(() => {});
+    restorePagePanel(tabId).catch(() => {});
+    quietRestart().catch(() => {});
+  });
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   setPending(tabId, null).catch(() => {});
   dropDraft(tabId).catch(() => {});
   queue.removed(tabId).catch(() => {});
+  noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
 });
 
@@ -1008,7 +1102,8 @@ function countsOf(message) {
 chrome.runtime.onStartup.addListener(() => {
   ensureBridge().catch(() => {});
 });
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details?.reason !== "chrome_update") installed = saveFingerprint().catch(() => {});
   ensureBridge().catch(() => {});
 });
 
@@ -1093,6 +1188,11 @@ async function handle(message, sender) {
   switch (message.type) {
     case "status":
       return status();
+    case "stale":
+      return stale();
+    case "restart":
+      await restart();
+      return true;
     case "connect": {
       const s = jfhServer.normalizeServer(message.apiUrl);
       if (!s.ok) throw new ApiError(s.error, 0);
@@ -1308,11 +1408,15 @@ async function handle(message, sender) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
+  if (message.type === "fillBusy" && sender.tab) noteBusy(sender.tab.id, message.busy).catch(() => {});
   if (message.type === "reviewReady" || message.type === "fillBusy") return false; // Addressed to the side panel.
-  handle(message, sender).then(
+  working += 1;
+  restored.then(() => handle(message, sender)).then(
     (data) => sendResponse({ ok: true, data }),
-    (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err), status: err && err.status }),
-  );
+    (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err), status: err && err.status, ...(err && err.stale ? { stale: true } : {}) }),
+  ).finally(() => {
+    working -= 1;
+  });
   return true;
 });
 
@@ -1328,7 +1432,8 @@ chrome.commands.onCommand.addListener((command, tab) => {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(async (err) => {
     if (!(await panelOnPage())) throw err;
     await showPagePanel(tab.id, true);
-  }).then(() => inject(tab.id)).catch(() => {
-    chrome.action.setTitle({ tabId: tab.id, title: "HireLoop couldn't fill this page." });
+  }).then(() => inject(tab.id)).catch((err) => {
+    if (err && err.stale) chrome.runtime.sendMessage({ type: "updated" }).catch(() => {});
+    chrome.action.setTitle({ tabId: tab.id, title: err && err.stale ? UPDATED : "HireLoop couldn't fill this page." });
   });
 });
