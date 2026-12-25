@@ -70,6 +70,8 @@ through `web.get` (Workday's and TikTok's use `web.post`) behind
 `polite.Robots`. Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR and
 Pinpoint return a whole board in one request. Workday, Oracle, TikTok, Jibe,
 SmartRecruiters, SuccessFactors, Eightfold and Jobvite page (`Provider.paged`).
+So do Phenom and BrassRing, whose lists are a POST and whose pages share one
+cookie session (`web.cookie_opener`): without it a paged read missed postings.
 JazzHR and iCIMS list in one HTML page or sitemap. JazzHR, Jobvite and iCIMS need
 each kept posting's page. A Jobvite board page shows at most 20 postings of a
 category, so its search links ("Show More", matched by address) are read too: reading the first page alone

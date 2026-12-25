@@ -1,0 +1,35 @@
+{
+ "refineSearch": {
+  "status": 200,
+  "hits": 2,
+  "totalHits": 2,
+  "data": {
+   "jobs": [
+    {
+     "jobId": "131487BR",
+     "title": "Contracts Intern, Summer 2027 (Cedar Rapids, IA)",
+     "cityStateCountry": "Cedar Rapids, Iowa, United States",
+     "location": "Cedar Rapids, Iowa, United States",
+     "multi_location": [
+      "Cedar Rapids, Iowa, United States"
+     ],
+     "category": "Other Professionals",
+     "postedDate": "2026-11-11T05:02:31.622+0000",
+     "type": "Full-Time"
+    },
+    {
+     "jobId": "129620BR",
+     "title": "Task Manager - Transit Bus Program Management Team",
+     "cityStateCountry": "Endicott, New York, United States",
+     "location": "Endicott, New York, United States",
+     "multi_location": [
+      "Endicott, New York, United States"
+     ],
+     "category": "Project & Program Management",
+     "postedDate": "2026-11-11T05:02:31.623+0000",
+     "type": "Full-Time"
+    }
+   ]
+  }
+ }
+}

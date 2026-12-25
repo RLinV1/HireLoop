@@ -11,6 +11,7 @@ import time
 import urllib.error
 from collections.abc import Callable
 from datetime import UTC, datetime
+from urllib.request import OpenerDirector
 
 from workit_scraper import web
 from workit_scraper.providers.model import BoardNotFound, Provider, Refused
@@ -51,16 +52,24 @@ def _get_json(url: str) -> object:
     return _json(url, lambda: web.get(url, timeout=TIMEOUT_S))
 
 
-def _post_json(url: str, payload: object, headers: dict[str, str] | None = None) -> object:
+def _post_json(
+    url: str,
+    payload: object,
+    headers: dict[str, str] | None = None,
+    opener: OpenerDirector | None = None,
+) -> object:
     """`_get_json` for a POST: Workday's and TikTok's lists. `headers` adds any a
-    search needs (TikTok's `website-path`)."""
-    return _json(url, lambda: web.post(url, payload, timeout=TIMEOUT_S, headers=headers))
+    search needs (TikTok's `website-path`), `opener` a session's cookies."""
+    extra = {"opener": opener} if opener else {}
+    return _json(url, lambda: web.post(url, payload, timeout=TIMEOUT_S, headers=headers, **extra))
 
 
-def _get_text(url: str) -> str:
+def _get_text(url: str, opener: OpenerDirector | None = None) -> str:
     """`_get_json` for a page that is not JSON: iCIMS's sitemap and job pages,
     SuccessFactors' search and job pages."""
-    return _fetched(url, lambda: web.get(url, timeout=TIMEOUT_S)).decode("utf-8", "replace")
+    extra = {"opener": opener} if opener else {}
+    body = _fetched(url, lambda: web.get(url, timeout=TIMEOUT_S, **extra))
+    return body.decode("utf-8", "replace")
 
 
 def _json(url: str, fetch: Callable[[], bytes]) -> object:

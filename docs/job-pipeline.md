@@ -108,6 +108,8 @@ How each hiring system is read:
 | iCIMS | Its sitemap in one request, then each kept posting's page |
 | Workday, Oracle | Paged (20 or 200 a request), so a run reads as many boards as fit in a 12-minute budget, least recently read first. A Workday board is paged only as far as the two-week window |
 | TikTok, Jibe, SuccessFactors, Eightfold | Paged, read whole or not at all |
+| Phenom | Paged, 500 a request, in one cookie session; then each kept posting's page |
+| BrassRing | The search page's session, then its list, 50 a request, descriptions included |
 
 Workday is the biggest and slowest. A 12-minute run reaches roughly 100 to 160 of
 its ~1,650 boards (an estimate from a short live run, `scraper/docs/workday.md`), so a

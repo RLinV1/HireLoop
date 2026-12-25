@@ -132,6 +132,30 @@ Tests: `tests/test_more_providers.py`.
   robots.txt disallows the RSS feed, so the search page is the only list. A
   posting's id is its path.
 
+## Phenom and BrassRing
+
+- **Phenom** (jobs.baesystems.com) is read from the site's own `/widgets`
+  search, 500 postings a request (it gives no more). The token is the host and
+  its locale path. **All pages share one cookie session**: without it pages
+  overlapped and BAE Systems read 1,773 of 2,035 postings. The list has only a
+  teaser, so each kept posting's page is read for its JSON-LD.
+- **BrassRing** (sjobs.brassring.com) has one public list: the search page
+  starts an anonymous session (cookies, a request token, a session value) and
+  the list answers only within it, 50 a request, descriptions included. The
+  token is `partnerid=N&siteid=N`. **Sort by requisition** (`AutoReq`): sorted
+  by date, General Atomics read 859 of 927. Each site names its own title and
+  place fields on the search page. The only date is "last updated".
+- General Atomics' site 25539/5313 lists all US jobs, GA-ASI's too. Its
+  internship site (5310) repeats 47 of its 50 postings under other links, so
+  it is not in `boards.csv`.
+
+## Careers sites that refuse us
+
+Checked 2026-12-24. Lockheed Martin (lockheedmartinjobs.com): its robots.txt
+redirects to another host, which `web.get` refuses, so nothing there is read.
+Qualcomm: careers.qualcomm.com (Eightfold) is refused by our first-match
+reading of its robots.txt, and its Workday site lists nothing.
+
 ## Others
 
 - **SmartRecruiters**: a reader exists (`test_smartrecruiters.py`), but
