@@ -23,4 +23,6 @@ reopened posting keeps its row.
 
 - After a preference change, jobs posted since the follow that now fit are told.
 - A second opening with the same title and place as an earlier one is silent.
+- If a board's first read found nothing, its first real job counts as a first-read
+  job, and stays silent when its page gives no date either.
 - With SES not set up, the notice is in the bell only.

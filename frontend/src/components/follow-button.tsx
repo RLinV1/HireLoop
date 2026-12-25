@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { setFollowing } from "@/lib/company-actions";
 
+const OFFLINE = "Could not reach the server. Check your connection and try again.";
+
 export function FollowButton({
   companyKey,
   name,
@@ -26,7 +28,9 @@ export function FollowButton({
     setError(null);
     startTransition(async () => {
       setShown(next);
-      const { error } = await setFollowing(companyKey, next);
+      const { error } = await setFollowing(companyKey, next).catch(() => ({
+        error: OFFLINE,
+      }));
       if (error) setError(error);
     });
   }
