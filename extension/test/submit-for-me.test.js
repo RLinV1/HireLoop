@@ -242,7 +242,8 @@ test("a Submit that wasn't pressed is tried again on the next report, but not wh
     const counts = { total: 9, needs: 0, questions: 0, account: false, submit: true };
     const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
     await w.q.filled(tab, counts, 0, page);
-    await w.q.filled(tab, { ...counts, ticked: ["I agree to the terms"] }, 0, page);
+    await w.q.filled(tab, counts, 0, page);
+    await w.q.filled(tab, counts, 0, page);
     assert.equal(asked, times);
   }
 });
@@ -307,6 +308,8 @@ test("a refusal, a marketing opt-in or a fact about the person's history is neve
     "I authorize Acme to obtain a consumer report under the terms of the FCRA",
     "I authorize Acme to contact my employer and I accept the terms",
     "I authorize my former employers to release my personal information for use by Acme under its privacy policy",
+    "I authorize Acme to collect personal information from my previous employers, as its privacy policy describes",
+    "I give my authorization to verify my personal information under the privacy policy",
     "I authorize Acme to verify my personal information and use it under its privacy policy",
     "Tick this box if you do not agree to the processing of your personal data",
     "If you do not agree to the processing of your personal data, tick this box",

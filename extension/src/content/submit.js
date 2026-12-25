@@ -46,7 +46,7 @@
   const FACT = new RegExp([
     "\\bcertif", "\\battest", "\\baccurate\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
     "\\bfalsif", "\\bmisrepresent", "\\bomission",
-    "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?! ((\\S+ ){1,6}?to (process|collect|store|use|retain|keep)|(the )?(processing|collection|storage|use) of)\\b)", "\\bauthori[sz]e\\b.*\\b(releas|verif|obtain|contact|investigat)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
+    "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?! ((\\S+ ){1,6}?to (process|collect|store|use|retain|keep)|(the )?(processing|collection|storage|use) of)\\b)", "\\bauthori[sz]ation to\\b", "\\b(previous|former|past|prior) employers?\\b", "\\bauthori[sz]e\\b.*\\b(releas|verif|obtain|contact|investigat)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
     "\\b(18|eighteen|21)\\b", "\\bage\\b", "\\bover the age\\b",
     "\\bbackground (check|screen|investigation)", "\\bcriminal\\b", "\\bdrug\\b", "\\bcredit (check|report)", "\\breference check",
     "\\bveteran", "\\bdisabilit", "\\bself[- ]?identif", "\\bgender\\b", "\\brace\\b", "\\bethnic", "\\bhispanic\\b", "\\beeo\\b",
