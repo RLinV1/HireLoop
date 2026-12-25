@@ -1,5 +1,6 @@
 import { HomeFrame } from "./frame";
 import { HeadlineSkeleton } from "./headline";
+import { ProfileCardSkeleton } from "./profile-card";
 import { StreakSkeleton } from "./streak";
 import { TopMatchesSkeleton } from "./top-matches";
 
@@ -34,6 +35,7 @@ export default function HomeLoading() {
     <HomeFrame
       tiles={<HeadlineSkeleton />}
       topMatches={<TopMatchesSkeleton />}
+      profile={<ProfileCardSkeleton />}
       activity={<StreakSkeleton />}
     />
   );

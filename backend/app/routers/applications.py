@@ -25,6 +25,9 @@ POST   /jobs/{job_id}/saved  the Save button: keeps the job as saved and
                              has an application keeps it and answers that
                              stage (queued, in_progress, applied...): saving
                              never moves one back.
+POST   /jobs/{job_id}/started  Apply Now: puts the job at in_progress and
+                             answers its stage. A saved job moves there;
+                             any other stage stays.
 DELETE /jobs/{job_id}/saved  takes it back out of saved, or in_progress (the
                              Tracker's Remove): 204, and also when it was
                              never saved. 409 when it is past both
@@ -122,6 +125,7 @@ from app.queries.applications import (
     mark_applied,
     save_job,
     sent_to_job,
+    start_job,
     track,
     unsave_job,
 )
@@ -263,6 +267,18 @@ async def post_saved(
     """Saves this job for the signed-in applicant."""
     applicant_id = _applicant_only(account)
     stage = await save_job(db, applicant_id, job_id)
+    if stage is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That job isn't open any more.")
+    return JobSaved(stage=stage)
+
+
+@router.post("/{job_id}/started", response_model=JobSaved)
+async def post_started(
+    job_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    db: AsyncSession = Depends(get_session),
+) -> JobSaved:
+    stage = await start_job(db, _applicant_only(account), job_id)
     if stage is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That job isn't open any more.")
     return JobSaved(stage=stage)

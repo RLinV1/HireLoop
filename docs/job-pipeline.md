@@ -277,7 +277,8 @@ code, drop later.
 ### 5.5 `job_applications`
 
 An applicant id and a posting id with a `stage`, `created_at` and `applied_at`. A
-Save button writes `saved`; answering "Did You Apply?" after Apply Now writes
+Save button writes `saved`; Apply Now writes `in_progress` (over `saved`, never
+over a later stage); answering "Did You Apply?" after Apply Now writes
 `applied`; auto apply writes `queued` and moves it on. Saving never moves a later
 stage back. A join table keeps the import's upsert from rewriting it.
 
@@ -294,7 +295,7 @@ apply stays in.
 | `GET /jobs/facets`, `GET /jobs/locations`, `GET /jobs/roles` | Filter options with counts |
 | `GET /jobs/{id}` | One posting with its description, or 404 once closed |
 | `GET /jobs/{id}/match` | Signed-in: its match score and reasons |
-| `POST /jobs/{id}/applied`, `POST` / `DELETE /jobs/{id}/saved` | Applicants only: mark applied, save, unsave |
+| `POST /jobs/{id}/applied`, `POST /jobs/{id}/started`, `POST` / `DELETE /jobs/{id}/saved` | Applicants only: mark applied, in progress, save, unsave |
 
 Every posting carries `auto_apply`, true when its `apply_url`, or the `form_url` its
 own job list names (iCIMS behind a company's careers site), is on a hiring system

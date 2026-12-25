@@ -103,6 +103,15 @@ public actor HireLoopAPI {
         try decode(try await send(request("POST", "/applicants", applicantId, "applications", jobId, "pass")))
     }
 
+    public func stage(applicantId: String, jobId: String) async throws -> String? {
+        do {
+            let found: Application = try decode(try await send(request("GET", "/applicants", applicantId, "applications", jobId)))
+            return found.stage
+        } catch let e as ApiError where e.status == 404 {
+            return nil
+        }
+    }
+
     /// Undo on a left swipe.
     public func unpass(applicantId: String, jobId: String) async throws {
         _ = try await send(request("DELETE", "/applicants", applicantId, "applications", jobId, "pass"))

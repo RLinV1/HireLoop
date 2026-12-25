@@ -3,8 +3,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { Skeleton } from "@/components/shadcn/skeleton";
-import { StatTile, StatTileSkeleton } from "@/components/stat-tile";
-import { Badge } from "@/components/ui/badge";
 import { SegmentedToggle } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/card";
@@ -153,7 +151,7 @@ export function Streak({
   // False until the canvas has drawn its first frame, which it can do only
   // once this component hydrates: until then the map's room holds a
   // skeleton bar. Without it the server's HTML drew the heading and the
-  // numbers over 150px of blank white, which read as a section with no
+  // numbers over a blank white band, which read as a section with no
   // loader, for as long as the page's script took to load and hydrate.
   const [drawn, setDrawn] = useState(false);
   // The day whose applications the dialog lists. Kept after it closes, so
@@ -278,16 +276,16 @@ export function Streak({
           top. In 3D the stage grows over the numbers as they fade, so the
           section never changes height. */}
       <div className="relative mt-3">
-        <div aria-hidden="true" style={{ height: "var(--streak-h2, 150px)" }} />
+        <div aria-hidden="true" style={{ height: "var(--streak-h2, 68px)" }} />
 
         {!drawn && (
-          <Skeleton aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-[150px]" />
+          <Skeleton aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-[68px]" />
         )}
 
         <div
           aria-hidden={!showRow}
           inert={!showRow}
-          className="ease-glide grid grid-cols-2 gap-3 pt-3 transition-opacity @2xl/streak:grid-cols-4"
+          className="ease-glide grid grid-cols-2 gap-x-3 gap-y-2 pt-3 transition-opacity"
           style={{
             opacity: showRow ? 1 : 0,
             // Out at once, ahead of the rising bars; back only once the
@@ -297,27 +295,22 @@ export function Streak({
           }}
         >
           {blocks.map(({ label, value, unit, sub }) => (
-            // The app's one stat tile (components/stat-tile.tsx, KAN-828),
-            // as a grey well inside this card, its dates in a tag pill.
-            <StatTile
-              key={label}
-              on="card"
-              label={label}
-              value={value}
-              unit={unit}
-              note={
-                <Badge variant="tag" pill>
-                  {sub}
-                </Badge>
-              }
-            />
+            <div key={label} title={sub}>
+              <p className="text-label text-ink font-semibold">
+                {value} {unit}
+              </p>
+              <p className="text-note text-ink-meta">
+                {label}
+                <span className="sr-only">, {sub}</span>
+              </p>
+            </div>
           ))}
         </div>
 
         <div
           ref={stageRef}
           className="outline-brand-ring absolute inset-x-0 top-0 overflow-hidden rounded-md outline-offset-4 has-[:focus-visible]:outline-2"
-          style={{ height: 150 }}
+          style={{ height: 68 }}
         >
           <canvas
             ref={canvasRef}
@@ -394,28 +387,14 @@ export function StreakFailed({ className }: { className?: string }) {
 
 type StatBlock = { label: string; value: number; unit: string; sub: string };
 
-/*
- * Each number under the heat map is the app's one stat tile
- * (components/stat-tile.tsx, KAN-828) on `card`: a grey well, its label
- * over the figure, its unit beside it, and its dates in a pill under it,
- * each on a line of its own, so the four keep one shape whatever their
- * words. Home draws every date in a pill (docs/screens.md). The pill sat
- * on the label's line for a while, to save height, and wrapped under
- * "Current Streak" alone, which made that well taller than its three
- * siblings. A block with nothing to date says so in the pill ("None yet",
- * "Apply today"). Until KAN-828 the wells drew their label in meta grey
- * and the figure at --text-display, a third look beside Home's tiles and
- * an application's.
- */
-
 /**
  * Activity while the tracker loads (Home streams it in its own
  * <Suspense>, and its loading.tsx draws it too): the heading as a bar, the
- * view switch's pill, the heat map's room at its default 150px (--streak-h2's
+ * view switch's pill, the heat map's room at about its default 68px (--streak-h2's
  * fallback, which the canvas resets to the map's own height on mount) and
- * the four wells, each the stat tile's own skeleton (StatTileSkeleton).
+ * the four numbers.
  * The section is the page's last, so a map a few
- * pixels taller than 150 moves nothing under it.
+ * pixels taller moves nothing under it.
  */
 export function StreakSkeleton({ className }: { className?: string }) {
   return (
@@ -432,10 +411,10 @@ export function StreakSkeleton({ className }: { className?: string }) {
         <Skeleton className="h-9 w-20 rounded-full" />
       </div>
       <div aria-hidden="true" className="mt-3">
-        <Skeleton className="h-[150px] w-full" />
-        <div className="grid grid-cols-2 gap-3 pt-3 @2xl/streak:grid-cols-4">
+        <Skeleton className="h-[68px] w-full" />
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-3">
           {Array.from({ length: 4 }, (_, i) => (
-            <StatTileSkeleton key={i} on="card" />
+            <Skeleton key={i} className="h-9" />
           ))}
         </div>
       </div>

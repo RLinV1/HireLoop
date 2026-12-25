@@ -38,7 +38,7 @@ export function FollowButton({
   return (
     <div className={cn("flex shrink-0 flex-col items-end gap-1", className)}>
       <Button
-        variant={following ? "secondary" : "default"}
+        variant={following ? "default" : "secondary"}
         size="sm"
         aria-pressed={following}
         aria-label={`Follow ${name}`}

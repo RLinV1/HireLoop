@@ -44,6 +44,11 @@ private class FakeSource(jobs: List<String>) : DeckSource {
         return ApplicationStage(jobId, stage)
     }
 
+    override suspend fun stage(jobId: String): String? {
+        check()
+        return stages[jobId]
+    }
+
     override suspend fun dequeue(jobId: String) {
         check(); calls += "dequeue $jobId"; stages[jobId] = null
     }
@@ -464,6 +469,23 @@ class SavedSwipesTest {
         assertEquals(listOf("b"), deck.state.value.cards.map { it.id })
         assertNull(deck.state.value.message)
         assertEquals(Stages.QUEUED, source.stages["a"])
+        assertEquals("a", deck.state.value.undo?.first?.id)
+    }
+
+    @Test
+    fun aJobChangedOnTheWebsiteSinceTheKillIsLeftAsItIs() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        source.stages["a"] = Stages.SAVED
+        source.stages["b"] = Stages.APPLIED
+        val store = killedWith(listOf(SavedSwipe(card("b"), Swipe.RIGHT), SavedSwipe(card("a"), Swipe.LEFT)))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals(listOf("matches"), source.calls)
+        assertEquals(Stages.SAVED, source.stages["a"])
+        assertEquals(Stages.APPLIED, source.stages["b"])
+        assertNull(deck.state.value.undo)
+        assertEquals("You saved Role a at Co a.", deck.state.value.message)
+        assertNull(store.text)
     }
 
     @Test

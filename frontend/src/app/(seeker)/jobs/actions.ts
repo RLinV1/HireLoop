@@ -117,6 +117,24 @@ export async function saveJob(
   }
 }
 
+export async function startJob(
+  jobId: string,
+): Promise<{ stage: ApplicationStage; error: null } | { stage: null; error: string }> {
+  const token = await viewerToken();
+  if (!token) return { stage: null, error: SIGNED_OUT };
+  try {
+    const res = await apiFetch(
+      `/jobs/${encodeURIComponent(jobId)}/started`,
+      { method: "POST" },
+      token,
+    );
+    if (!res.ok) return { stage: null, error: await extractErrorMessage(res) };
+    return { stage: ((await res.json()) as { stage: ApplicationStage }).stage, error: null };
+  } catch {
+    return { stage: null, error: UNREACHABLE };
+  }
+}
+
 /** Takes a job back out of saved (`DELETE /jobs/{id}/saved`). One already
  *  queued or applied stays, and the API's 409 says why. */
 export async function unsaveJob(jobId: string): Promise<{ error: string | null }> {

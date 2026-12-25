@@ -15,18 +15,11 @@ export type CountsAnswer =
 export const SIGNED_OUT: CountsAnswer = { status: 401, body: { error: "Signed out." } };
 const UNREADABLE: CountsAnswer = { status: 502, body: { error: "Couldn't read the queue." } };
 
-/** `apiStatus` is null when the API couldn't be reached; `applications` is its JSON body. */
-export function countsAnswer(apiStatus: number | null, applications: unknown): CountsAnswer {
+/** `apiStatus` is null when the API couldn't be reached; `counts` is its JSON body. */
+export function countsAnswer(apiStatus: number | null, counts: unknown): CountsAnswer {
   if (apiStatus === 401) return SIGNED_OUT;
-  if (apiStatus === null || apiStatus < 200 || apiStatus >= 300 || !Array.isArray(applications)) {
-    return UNREADABLE;
-  }
-  let needsYou = 0;
-  let queued = 0;
-  for (const application of applications) {
-    const stage: unknown = (application as { stage?: unknown } | null)?.stage;
-    if (stage === "needs_you") needsYou++;
-    else if (stage === "queued") queued++;
-  }
-  return { status: 200, body: { queued, needs_you: needsYou } };
+  if (apiStatus === null || apiStatus < 200 || apiStatus >= 300) return UNREADABLE;
+  const { queued, needs_you } = (counts ?? {}) as { queued?: unknown; needs_you?: unknown };
+  if (typeof queued !== "number" || typeof needs_you !== "number") return UNREADABLE;
+  return { status: 200, body: { queued, needs_you } };
 }

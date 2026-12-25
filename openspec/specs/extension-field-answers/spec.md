@@ -44,6 +44,13 @@ The extension SHALL answer a question such as "What city and state do you curren
 - **WHEN** a box asks "What city and state do you live in, and are you willing to relocate?"
 - **THEN** it does not get the saved location
 
+### Requirement: The saved phone country picks its own row
+When the profile's phone country names a country and several options of a country code list share its code, the extension SHALL pick that country's option, whatever the home country is.
+
+#### Scenario: Canada and the United States
+- **WHEN** the profile saved "Canada (+1)", the home location is in the US, and the list has "United States (+1)" and "Canada (+1)"
+- **THEN** the extension picks "Canada (+1)"
+
 ### Requirement: Other website is the other link
 
 The extension SHALL fill a box labeled Other website, Other URL, Other link or Other profile with the saved other link, and SHALL NOT fill it with the portfolio link.
@@ -116,13 +123,15 @@ When a country code box on the same form got the code the saved phone is written
 - **THEN** it gets "+44 20 7946 0958"
 
 ### Requirement: A drafted answer fits its box
-
-The extension SHALL cut a drafted answer longer than its box's maxlength at the last whole sentence that fits, else the last whole word.
+When a box's maxlength is less than a usual draft, the extension SHALL ask for an answer of at most that many characters. It SHALL cut a drafted answer still longer than the maxlength at the last whole sentence that fits, else the last whole word, and SHALL say under the box that it was shortened to fit that many characters.
 
 #### Scenario: A short box
-
 - **WHEN** a drafted answer has three sentences and only the first two fit the box's maxlength
-- **THEN** the box gets the first two sentences
+- **THEN** the box gets the first two sentences, and the note under it says the answer was shortened
+
+#### Scenario: A very small box
+- **WHEN** the applicant asks for a draft in a box that takes 50 characters
+- **THEN** the writer is asked for at most 50 characters
 
 ### Requirement: A question about where the applicant will work gets the work location
 The extension SHALL answer a question asking where the applicant will work from with the saved work location, matching lists by that place's own state and country. With no work location saved it SHALL use the home location and mark the field to check. A question about where the applicant lives SHALL still get the home location, and a question about a preferred place, an office or a move SHALL NOT get the work location.
@@ -139,9 +148,13 @@ The extension SHALL answer a question asking where the applicant will work from 
 - **WHEN** the work location is "London, England, United Kingdom", the home is in the United States and the question is a list of countries
 - **THEN** "United Kingdom" is picked
 
-### Requirement: The saved phone country picks its own row
-When the profile's phone country names a country and several options of a country code list share its code, the extension SHALL pick that country's option, whatever the home country is.
+### Requirement: A country code box the page already set counts as holding the code
+When a country code box on the phone box's form already shows the code the saved phone is written with, or the saved phone country's name with no code, the extension SHALL leave that box as it is and type the phone without the code. When it shows any other code, the phone SHALL keep its own.
 
-#### Scenario: Canada and the United States
-- **WHEN** the profile saved "Canada (+1)", the home location is in the US, and the list has "United States (+1)" and "Canada (+1)"
-- **THEN** the extension picks "Canada (+1)"
+#### Scenario: The page picked the same code
+- **WHEN** the saved phone is "+44 20 7946 0958" and the page starts its code list at "United Kingdom (+44)"
+- **THEN** the phone box gets "20 7946 0958"
+
+#### Scenario: The page picked another code
+- **WHEN** the saved phone is "+44 20 7946 0958" and the page starts its code list at "United States (+1)"
+- **THEN** the phone box gets "+44 20 7946 0958"

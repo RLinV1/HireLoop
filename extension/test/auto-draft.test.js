@@ -71,6 +71,33 @@ test("pickWriter: the applicant's own API key comes first, with no daily limit",
   assert.equal(qb.pickWriter({ ...live, claude: true }), "claude");
 });
 
+test("a small box asks for a draft that fits it", () => {
+  assert.deepEqual(qb.draftSize({ kind: "textarea", maxLength: 50 }), { maxWords: 20, note: " (Answer in at most 50 characters.)" });
+  assert.deepEqual(qb.draftSize({ kind: "text", maxLength: 1 }), { maxWords: 20, note: " (Answer in at most 1 character.)" });
+  assert.deepEqual(qb.draftSize({ kind: "textarea", maxLength: 700 }), { maxWords: 100, note: " (Answer in at most 700 characters.)" });
+  assert.deepEqual(qb.draftSize({ kind: "textarea", maxLength: 5000 }), { maxWords: 200, note: "" }, "200 words fit anyway");
+  assert.deepEqual(qb.draftSize({ kind: "text", maxLength: null }), { maxWords: 40, note: "" });
+  assert.deepEqual(qb.draftSize({ kind: "number", maxLength: 3 }), { maxWords: 20, note: " (Answer with a number only.)" });
+});
+
+test("a draft cut to its box says so under the box", async () => {
+  const long = "I like payments. I also like building tools that people use every day.";
+  const cut = await draw({ draft: async () => ({ ...ANSWER, answer: long }) });
+  cut.box.setAttribute("maxlength", "30");
+  cut.button.click();
+  await tick();
+  await tick();
+  assert.equal(cut.box.value, "I like payments.");
+  assert.match(cut.note.textContent, /Shortened to fit this box's 30 characters\./);
+
+  const whole = await draw({ draft: async () => ({ ...ANSWER, answer: long }) });
+  whole.button.click();
+  await tick();
+  await tick();
+  assert.equal(whole.box.value, long);
+  assert.doesNotMatch(whole.note.textContent, /Shortened/);
+});
+
 test("the panel no longer drafts: it lists each question and offers no draft controls", async () => {
   const { doc, results } = await form();
   const shadow = panel.render(doc, { results, job: { company: "Initech", title: "Backend Intern" }, onShow: () => {} });
