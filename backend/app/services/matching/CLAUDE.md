@@ -186,6 +186,22 @@ over the whole feed.
   clears a posting's vector on any change. If imports slow down or the index
   bloats, look first at why so many postings change.
 
+## Similar jobs (`queries/jobs/similar.py`)
+
+`GET /jobs/{job_id}/similar`, for the foot of a job's page, compares posting
+vectors with each other: no bank and no model call. It reads the `NEAREST` (40)
+ids from the same HNSW index, then those rows.
+
+- **`MIN_SIMILARITY` (0.75) is a judgement, not measured on real vectors.** It
+  sits above the 0.6 a bank needs for "Strong overall fit", since two postings
+  are the same kind of text.
+- **The cut-off is applied after the read, never in the index statement**: a
+  distance condition there would make the iterative scan read up to
+  `hnsw.max_scan_tuples` entries whenever few jobs are close.
+- **No exact ranking when the index returns few**: the list is just shorter.
+- **A copy is the same company and title in any place** (`same_job.read_title`),
+  and one company gets two rows at most.
+
 ## `fetch_recommended()` and `GET /jobs/recommended/{applicant_id}`
 
 Both in `routers/jobs.py`. `fetch_recommended(db, account, filters=,
