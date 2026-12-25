@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 from workit_scraper import providers
-from workit_scraper.details import Facts
+from workit_scraper.details import Facts, Pay
 from workit_scraper.providers import Job, Page
 
 from app.db import get_engine
@@ -26,9 +26,9 @@ class Titles:
         return frozenset({title})
 
 
-def _described(title, description="About the job", stored="a slug"):
+def _described(title, description="About the job", stored="a slug", facts=Facts()):
     job = Job("icims", "acme", "Acme", "1", title, URL_A)
-    job = replace(job, page=Page(providers.PAGE_VERSION, description, Facts()))
+    job = replace(job, page=Page(providers.PAGE_VERSION, description, facts))
     return SimpleNamespace(apply_url=URL_A, schedule_id="board", title=stored), job, None
 
 
@@ -162,3 +162,28 @@ async def test_a_page_with_no_description_wipes_nothing(database):
         ))).one()
         assert tuple(posting) == ("Backend Intern II", "About", 2)
         assert await conn.scalar(text("SELECT description_version FROM job_sources")) == providers.PAGE_VERSION
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("stored", "after"), [
+    ("salary_max = 50, salary_currency = 'USD', salary_period = 'year'", (None, 50, "USD", "year")),
+    ("salary_max = NULL", (60, 70, "GBP", "hour")),
+])
+async def test_pay_is_kept_or_taken_whole(database, stored, after):
+    async with get_engine().connect() as conn:
+        board = await _seed_schedule(conn, ats="icims")
+        await _seed_posting(conn, URL_A)
+        await conn.execute(text(
+            "UPDATE job_postings SET description = 'About', salary_min = NULL, salary_max = NULL"
+        ))
+        await conn.execute(text(f"UPDATE job_postings SET {stored}"))
+        await update_sources(conn, board, [(URL_A, "1")])
+        row, job, error = _described(
+            "Backend Intern II", description=None, facts=Facts(pay=Pay("GBP", 60, 70, "hour"))
+        )
+        row.schedule_id = board
+        await descriptions.commit_description_batch(conn, [(row, job, error)])
+        pay = (await conn.execute(text(
+            "SELECT salary_min, salary_max, salary_currency, salary_period::text FROM job_postings"
+        ))).one()
+        assert tuple(pay) == after

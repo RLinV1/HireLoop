@@ -104,11 +104,17 @@ _BULK_UPDATE_POSTINGS = text("""\
             THEN COALESCE(jp.experience_level, v.experience_level::experience_level) ELSE v.experience_level::experience_level END,
         work_style = COALESCE(v.work_style::work_style, jp.work_style),
         salary_min = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
-            THEN COALESCE(jp.salary_min, v.salary_min) ELSE v.salary_min END,
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_min ELSE v.salary_min END,
         salary_max = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
-            THEN COALESCE(jp.salary_max, v.salary_max) ELSE v.salary_max END,
-        salary_currency = COALESCE(v.salary_currency, jp.salary_currency),
-        salary_period = COALESCE(v.salary_period::salary_period, jp.salary_period),
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_max ELSE v.salary_max END,
+        salary_currency = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_currency ELSE COALESCE(v.salary_currency, jp.salary_currency) END,
+        salary_period = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_period ELSE COALESCE(v.salary_period::salary_period, jp.salary_period) END,
         min_years_experience = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
             THEN COALESCE(jp.min_years_experience, v.min_years) ELSE v.min_years END,
         start_term = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
