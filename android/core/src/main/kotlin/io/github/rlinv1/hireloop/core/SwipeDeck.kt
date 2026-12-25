@@ -1,5 +1,6 @@
 package io.github.rlinv1.hireloop.core
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -7,8 +8,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import kotlinx.serialization.Serializable
 import java.util.concurrent.atomic.AtomicLong
 
+@Serializable
 enum class Swipe { RIGHT, LEFT }
 
 /** What the deck needs from the server; [HireLoopApi] behind it in the app, a fake in tests. */
@@ -73,8 +76,16 @@ data class DeckState(
  * submits the forms it fills completely, with Submit for me on); a left swipe skips it. The card leaves the deck at
  * once; when the server refuses or can't be reached, it comes back on top
  * with the reason. The last swipe can be undone.
+ *
+ * With [saved], the swipes still on their way and the last Undo are kept on
+ * the phone as they change: the first [load] after the app was killed sends
+ * the unsent swipes again, in order, before it deals, and offers that Undo.
  */
-class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3) {
+class SwipeDeck(
+    private val source: DeckSource,
+    private val refillBelow: Int = 3,
+    private val saved: SavedSwipes? = null,
+) {
     private val _state = MutableStateFlow(DeckState())
     val state: StateFlow<DeckState> = _state.asStateFlow()
 
@@ -103,7 +114,81 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
     private val started = AtomicLong()
     private val landed = AtomicLong()
 
-    suspend fun load() = refill(force = true)
+    /** The swipes made and not yet written, oldest first: what [saved] keeps. */
+    private val unsent = mutableListOf<SavedSwipe>()
+    private var resumed = false
+
+    suspend fun load() {
+        if (!resumed) {
+            resumed = true
+            resume()
+        }
+        refill(force = true)
+    }
+
+    /**
+     * What a killed app left: Undo as it was, and the swipes it never heard
+     * back on, sent again before the first deal (so none is dealt again). A
+     * swipe the server had already taken answers the same stage again. One
+     * that still fails comes back on top, as any failed swipe does.
+     */
+    private suspend fun resume() {
+        val deck = saved?.read() ?: return
+        lastChange = deck.undo?.let { it.card to it.direction }
+        _state.update { it.copy(undo = lastChange) }
+        val swipes = deck.unsent
+        if (swipes.isEmpty()) return
+        lock.withLock { swipes.forEach { seen.add(it.card.id) } }
+        unsent += swipes
+        started.addAndGet(swipes.size.toLong())
+        _state.update { it.copy(writing = it.writing + swipes.size) }
+        var done = 0
+        try {
+            writes.withLock {
+                for (entry in swipes) {
+                    try {
+                        write(entry)
+                    } finally {
+                        // Counted by write() itself, cancelled or not.
+                        done++
+                    }
+                }
+            }
+        } finally {
+            // Cancelled part way: the rest stay saved for the next launch, and stop counting as on their way.
+            val left = swipes.size - done
+            if (left > 0) {
+                landed.addAndGet(left.toLong())
+                _state.update { it.copy(writing = it.writing - left) }
+            }
+        }
+    }
+
+    /**
+     * Sends one swipe (the caller holds [writes]). Once its write ends (taken,
+     * refused or not reached) it is no longer unsent. Cancelled (the app
+     * closed), it may never have left: it stays saved, to send at the next
+     * launch.
+     */
+    private suspend fun write(entry: SavedSwipe) {
+        var cancelled = false
+        try {
+            send(entry.card, entry.direction)
+        } catch (e: CancellationException) {
+            cancelled = true
+            throw e
+        } finally {
+            if (!cancelled) {
+                val at = unsent.indexOfFirst { it === entry }
+                if (at >= 0) unsent.removeAt(at)
+            }
+            keep()
+            landed.incrementAndGet()
+            _state.update { it.copy(writing = it.writing - 1) }
+        }
+    }
+
+    private fun keep() = saved?.save(unsent, lastChange?.let { (card, direction) -> SavedSwipe(card, direction) })
 
     /**
      * Deals a new deck, as after a new Date Posted choice: the cards shown
@@ -127,11 +212,22 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
         val card = _state.value.cards.firstOrNull() ?: return
         started.incrementAndGet()
         _state.update { it.copy(cards = it.cards.drop(1), undo = null, writing = it.writing + 1) }
+        val entry = SavedSwipe(card, direction)
+        unsent += entry
+        keep()
+        var waiting = true
         try {
-            writes.withLock { send(card, direction) }
+            writes.withLock {
+                waiting = false
+                write(entry)
+            }
         } finally {
-            landed.incrementAndGet()
-            _state.update { it.copy(writing = it.writing - 1) }
+            // Cancelled while it waited its turn: it never left, so it stays saved, and isn't on its way now.
+            if (waiting) {
+                keep()
+                landed.incrementAndGet()
+                _state.update { it.copy(writing = it.writing - 1) }
+            }
         }
         if (_state.value.cards.size < refillBelow) refill(force = false)
     }
@@ -173,6 +269,7 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
                 Swipe.LEFT -> source.unpass(card.id)
             }
             lastChange = null
+            keep()
             _state.update {
                 it.copy(
                     cards = listOf(card) + it.cards,
@@ -184,6 +281,7 @@ class SwipeDeck(private val source: DeckSource, private val refillBelow: Int = 3
         } catch (e: ApiException) {
             // A 409: the extension already started this job, so it stays.
             lastChange = null
+            keep()
             _state.update { it.copy(undo = null, message = e.message) }
         } catch (e: IOException) {
             // The server wasn't reached, so nothing changed: Undo stays, to try again.
