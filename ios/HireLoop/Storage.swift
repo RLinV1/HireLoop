@@ -74,6 +74,13 @@ struct Settings {
         nonmutating set { defaults.set(newValue, forKey: "deckFilters") }
     }
 
+    /// The filters the signed-in server lists, else the ones the app came with.
+    var contract: AppContract {
+        defaults.string(forKey: "contract").flatMap(AppContract.parse) ?? .bundled
+    }
+
+    func keepContract(_ text: String?) { defaults.set(text, forKey: "contract") }
+
     /// False on the first launch after an install. The Keychain outlives a
     /// delete of the app, so a session left from an earlier install is
     /// dropped then.
@@ -83,6 +90,6 @@ struct Settings {
     }
 
     func clearAll() {
-        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "installed"] { defaults.removeObject(forKey: key) }
+        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "contract", "installed"] { defaults.removeObject(forKey: key) }
     }
 }

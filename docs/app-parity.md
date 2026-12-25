@@ -2,8 +2,7 @@
 
 The website is the main app. The Android, iPhone, Windows and Mac apps
 follow it. This page is the standard: where each thing lives, who may differ,
-and what a pull request must do. The parts
-marked **to build** do not exist yet.
+and what a pull request must do.
 
 ## What each app is
 
@@ -38,7 +37,7 @@ connecting to a server.
 | A filter choice, preset, limit or name | `shared/app-contract.json`                | None                        |
 | A new filter of a known kind           | The same file, plus the API               | None                        |
 | A new kind of filter                   | The same file, plus the API               | Android and iPhone draw it  |
-| How statistics or stages are counted   | `shared/parity-cases.json` (**to build**) | Android and iPhone          |
+| How statistics or stages are counted   | `shared/parity-cases.json`                | Android and iPhone          |
 | A color                                | `frontend/` tokens                        | Each phone app's theme file |
 | How Swipe works                        | The website's deck, Android and iPhone    | All three                   |
 
@@ -47,14 +46,17 @@ connecting to a server.
   and a `version`. The kinds are `many`, `one`, `pay` and `typed`.
   `options_from` names the API route that lists the choices. The API serves
   the file at `GET /app-contract`, open to anyone, and the website reads the
-  same lists (`frontend/src/lib/contract-options.ts`). The phone apps still
-  type theirs by hand (**to build**: reading the route).
+  same lists (`frontend/src/lib/contract-options.ts`). The phone
+  apps read the route (`AppContract` in both).
 - **After editing a file in `shared/`, run `node shared/sync.mjs`.** It writes
   the copies each part ships, since the API and web images are built from
   separate folders. Never edit a copy. CI's Frontend job runs it with
   `--check` and fails when a copy differs.
-- **`shared/parity-cases.json`**: inputs and the expected answer for stage
-  counts, pay and date wording, filter queries and saved filters.
+- **`shared/parity-cases.json`**: inputs and the expected answer for saved
+  filters, the pay units of a job type, start date and site names, and which
+  Tracker group a stage counts in. `ParityTest` (Android), `ParityTests`
+  (iPhone) and `frontend/src/lib/parity-cases.test.ts` run it. The website
+  runs all but the saved filters, which only the phones keep.
 
 ## Old apps and old servers
 

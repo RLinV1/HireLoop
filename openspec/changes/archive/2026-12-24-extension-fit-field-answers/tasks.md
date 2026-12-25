@@ -1,0 +1,5 @@
+- [x] Cut a text fact to the box's maxlength, or leave the box for the applicant
+- [x] Give a middle initial box one letter
+- [x] Match long "which city do you live in" questions to the saved location
+- [x] Match "Other website" to the other link
+- [x] Tests

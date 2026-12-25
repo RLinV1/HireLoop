@@ -164,6 +164,8 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   connection, as unreachable.
 - **A location that is only a work model is not a place.** Greenhouse has no
   work-model field, and some companies name every location "In-Office".
+  The Jobs API drops such a stored location too (`queries/jobs/listings.py`):
+  the import keeps an old `location_raw` when a new read names none.
   `Job.places` takes the city from the posting page's `offices`. Two cards that
   look identical are usually this, not a dedupe bug: `pick` keys on the apply
   URL on purpose. A posting with no apply URL is left out of `pick`: `""` merged

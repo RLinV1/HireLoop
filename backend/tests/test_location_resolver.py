@@ -199,3 +199,22 @@ def test_a_us_city_is_labelled_for_the_card(resolver, text, label):
 )
 def test_nothing_better_than_the_text_is_no_label(resolver, text):
     assert resolver.resolve(text).label is None
+
+
+@pytest.mark.parametrize(
+    "text, label",
+    [
+        ("PL-Warsaw-Lixa C", "Warsaw"),
+        ("US-TX-Austin", "Austin, TX"),
+        ("US-Austin-Domain 2", "Austin, TX"),
+        ("PL-Lixa-C", None),
+        ("US-Remote-Austin", None),
+        ("DE-Berlin-Spree 1; US-Austin-Domain 2", "Berlin; Austin, TX"),
+        ("PL-Warsaw-Krakow", None),
+        ("IN-Pimpri-Chinchwad", None),
+        ("US-Lexington-Fayette", "Lexington-Fayette, KY"),
+        ("CA-Richmond-Hilltop", None),
+    ],
+)
+def test_office_codes_show_the_city(resolver, text, label):
+    assert resolver.resolve(text).label == label

@@ -180,7 +180,7 @@ final class HireLoopUITests: XCTestCase {
         // Location and Role come first, so Workplace can be below the sheet's fold.
         let remote = app.switches["filter:Remote"]
         _ = app.switches["filter:California, US"].waitForExistence(timeout: 10)
-        for _ in 0..<4 where !(remote.exists && remote.isHittable) { app.swipeUp() }
+        for _ in 0..<12 where !(remote.exists && remote.isHittable) { app.swipeUp() }
         switchOn(remote)
         app.buttons["filters-apply"].tap()
         XCTAssertTrue(app.buttons["filters-chip"].waitForExistence(timeout: 10))
@@ -222,10 +222,10 @@ final class HireLoopUITests: XCTestCase {
         app.buttons["filters-chip"].tap()
         // Every stand-in posting pays $120k to $150k a year, so $150k+ keeps them all.
         let fullTime = app.switches["filter:Full-Time"]
-        for _ in 0..<4 where !fullTime.exists { app.swipeUp() }
+        for _ in 0..<12 where !fullTime.exists { app.swipeUp() }
         switchOn(fullTime)
         let top = app.switches["filter:$150k+/yr"]
-        for _ in 0..<4 where !top.exists { app.swipeUp() }
+        for _ in 0..<12 where !top.exists { app.swipeUp() }
         XCTAssertFalse(app.segmentedControls["pay-unit"].exists, "Full-Time is paid by the year only")
         XCTAssertFalse(app.switches["filter:$25+/hr"].exists)
         switchOn(top)

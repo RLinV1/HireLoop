@@ -6,9 +6,6 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
   const filling = new Map();
-  const picker = document.createElement("select");
-  picker.setAttribute("aria-label", "Form to review");
-  $("reviews").appendChild(picker);
   let windowId;
   let active;
   let settings = false;
@@ -135,11 +132,10 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
 
   function draw() {
     drawReason();
-    const forms = [...reviews.values()].filter((r) => r.tabId === active).sort((a, b) => a.frameId - b.frameId);
-    const selected = forms.find((r) => r.key === picker.value) || forms.find((r) => r.hasFields) || forms[0];
-    picker.hidden = forms.length < 2;
-    picker.replaceChildren(...forms.map((r, i) => new Option(r.frameId ? `Embedded form ${i}` : "Main page", r.key)));
-    if (selected) picker.value = selected.key;
+    // The application alone: of a page's forms, the one with the most fields
+    // HireLoop knows. A menu of the others confused people (2026-12-24).
+    const selected = [...reviews.values()].filter((r) => r.tabId === active)
+      .sort((a, b) => b.known - a.known || a.frameId - b.frameId)[0];
     for (const r of reviews.values()) r.container.hidden = r !== selected;
     preview.hidden = Boolean(selected);
     $("reviews").hidden = settings;
@@ -151,7 +147,6 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     if (!selected && !settings) drawPreview();
   }
 
-  picker.onchange = draw;
   $("settings").onclick = () => {
     settings = !settings;
     say("");
@@ -200,7 +195,7 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     container.dataset.tab = tabId;
     container.dataset.frame = frameId;
     container.dataset.review = message.id;
-    const r = { key, tabId, documentId, frameId, port, container, id: message.id, hasFields: message.results.length || message.account };
+    const r = { key, tabId, documentId, frameId, port, container, id: message.id, known: message.account ? Infinity : message.results.filter((row) => row.key).length + message.results.length / 1000 };
     reviews.set(key, r);
     port.onDisconnect.addListener(() => drop(r));
     $("reviews").appendChild(container);
@@ -240,7 +235,6 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     if (tabId === active) {
       settings = false;
       say(message.error || "", Boolean(message.error));
-      if (!old && r.hasFields && !reviews.get(picker.value)?.hasFields) picker.value = "";
     }
     draw();
   }

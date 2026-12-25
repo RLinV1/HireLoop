@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
+import io.github.rlinv1.hireloop.core.AppContract
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.Session
@@ -89,8 +90,15 @@ class Settings(context: Context) {
         get() = prefs.getInt("posted_within", 0).takeIf { it > 0 }
         set(value) = prefs.edit().putInt("posted_within", value ?: 0).apply()
 
-    /** The swipe deck's other filters (Location, Role, Workplace, Job Type, Experience, Salary, Start Date, Visa), as `DeckFilters.encode()` wrote them. */
+    /** The filters the server last listed (GET /app-contract), or the ones this app came with. */
+    val contract: AppContract
+        get() = prefs.getString("contract", null)?.let { AppContract.parse(it) } ?: AppContract.BUNDLED
+
+    fun keepContract(text: String?) =
+        prefs.edit().apply { if (text == null) remove("contract") else putString("contract", text) }.apply()
+
+    /** The swipe deck's other filters, as `DeckFilters.encode()` wrote them. */
     var deckFilters: DeckFilters
-        get() = DeckFilters.decode(prefs.getString("deck_filters", null))
+        get() = DeckFilters.decode(prefs.getString("deck_filters", null), contract)
         set(value) = prefs.edit().putString("deck_filters", value.encode()).apply()
 }
