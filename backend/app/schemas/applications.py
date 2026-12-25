@@ -136,6 +136,7 @@ class Application(BaseModel):
     # The consent boxes the extension ticked on this application's form, by
     # their labels (Settings > Auto Apply).
     ticked_consents: list[str] = []
+    follow_up_dismissed_at: datetime.datetime | None = None
     # False once the job posting has closed: the extension skips it. True
     # on a job a student added (KAN-515), which is open though no feed lists it.
     open: bool
@@ -159,6 +160,11 @@ class BatchQueued(BaseModel):
     fewer matches are left."""
 
     queued: list[str]
+
+
+class QueueCounts(BaseModel):
+    queued: int
+    needs_you: int
 
 
 class QueueRequest(BaseModel):

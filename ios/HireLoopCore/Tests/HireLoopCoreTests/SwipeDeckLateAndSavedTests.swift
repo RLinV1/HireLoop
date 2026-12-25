@@ -61,6 +61,13 @@ final class LiveDeckSource: DeckSource, @unchecked Sendable {
         }
     }
 
+    func set(_ jobId: String, _ stage: String) { lock.withLock { stages[jobId] = stage } }
+
+    func stage(_ jobId: String) async throws -> String? {
+        try takeFailure()
+        return lock.withLock { stages[jobId] }
+    }
+
     func queue(_ jobId: String) async throws -> ApplicationStage { try await write("queue", jobId, Stages.queued) }
     func dequeue(_ jobId: String) async throws { _ = try await write("dequeue", jobId, nil) }
     func pass(_ jobId: String) async throws -> ApplicationStage { try await write("pass", jobId, Stages.skipped) }
@@ -197,6 +204,22 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertTrue(next.saved.isEmpty)
     }
 
+    func testAJobChangedOnTheWebsiteSinceTheKillIsLeftAsItIs() async {
+        let server = LiveDeckSource(["a", "b", "c", "d"])
+        server.set("a", Stages.saved)
+        server.set("b", Stages.applied)
+        let saved = SavedDeck(unsent: [
+            UndoableSwipe(card: cards("b")[0], direction: .right),
+            UndoableSwipe(card: cards("a")[0], direction: .left),
+        ])
+        let deck = SwipeDeck(source: server, saved: saved)
+        await deck.load()
+        XCTAssertEqual(server.log, ["matches"])
+        XCTAssertEqual(deck.state.message, SwipeDeck.alreadyMessage(cards("a")[0], Stages.saved))
+        XCTAssertNil(deck.state.undo)
+        XCTAssertTrue(deck.saved.isEmpty)
+    }
+
     func testAnUnsentSwipeThatStillCantReachTheServerComesBackOnTop() async {
         let server = LiveDeckSource(["a", "b", "c", "d"])
         server.fail = Unreachable()
@@ -254,6 +277,23 @@ final class SavedDeckFormTests: XCTestCase {
         XCTAssertTrue(SavedDeck.decode(Data("not json".utf8), owner: owner).isEmpty)
         XCTAssertTrue(SavedDeck.decode(nil, owner: owner).isEmpty)
         XCTAssertNil(SavedDeck().encoded(owner: owner), "nothing to keep saves nothing")
+    }
+
+    func testAnUndoSavedOverADayAgoIsDroppedAndItsUnsentSwipesAreKept() throws {
+        let deck = SavedDeck(
+            unsent: [UndoableSwipe(card: JobCard(id: "b", title: "", company: ""), direction: .left)],
+            undo: UndoableSwipe(card: JobCard(id: "a", title: "", company: ""), direction: .right)
+        )
+        let then = Date(timeIntervalSince1970: 1_000)
+        let data = try XCTUnwrap(deck.encoded(owner: "o", now: then))
+        XCTAssertEqual(SavedDeck.decode(data, owner: "o", now: then + 24 * 60 * 60), deck)
+        let late = SavedDeck.decode(data, owner: "o", now: then + 24 * 60 * 60 + 1)
+        XCTAssertNil(late.undo)
+        XCTAssertEqual(late.unsent, deck.unsent)
+
+        var older = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        older["savedAt"] = nil
+        XCTAssertNil(SavedDeck.decode(try JSONSerialization.data(withJSONObject: older), owner: "o", now: then).undo)
     }
 
     func testTheSavedFormKeepsTheNewestHundred() throws {

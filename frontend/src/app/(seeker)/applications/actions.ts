@@ -47,6 +47,10 @@ export async function setApplicationStage(jobId: string, stage: PickableStage) {
   });
 }
 
+export async function dismissFollowUp(jobId: string) {
+  return send(`/applications/${encodeId(jobId)}/follow-up/dismiss`, { method: "POST" });
+}
+
 /** Create Event (POST .../applications/{job_id}/events). An interview, offer
  *  or rejection moves the application forward; the API says so and the
  *  refreshed page shows it. */

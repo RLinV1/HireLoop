@@ -25,6 +25,10 @@ keeps the companies they follow (401 with no applicant).
 GET    /applicants/{applicant_id}/followed-companies         -> {keys}
 PUT    /applicants/{applicant_id}/followed-companies/{key}   204; 404 as above
 DELETE /applicants/{applicant_id}/followed-companies/{key}   204
+
+GET    /applicants/{applicant_id}/hidden-companies         -> [HiddenCompany], by name
+POST   /applicants/{applicant_id}/hidden-companies         {company: its name} -> CompanyHidden; 404 as above
+DELETE /applicants/{applicant_id}/hidden-companies/{key}   204
 """
 
 import asyncio
@@ -36,19 +40,29 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auto_apply.briefs import company_key
 from app.db import get_session
 from app.deps import get_signed_in_applicant_id, owned_applicant
 from app.models.company_follows import Company_Follow
+from app.models.hidden_companies import Hidden_Company
 from app.queries.companies import Company, listed_directory, postings_of, search
 from app.queries.connections import schools_of
 from app.routers.connections import add_known
-from app.schemas.companies import CompanyOut, CompanyPage, FollowedCompanies
+from app.schemas.companies import (
+    CompanyHidden,
+    CompanyOut,
+    CompanyPage,
+    FollowedCompanies,
+    HiddenCompany,
+    HideCompany,
+)
 from app.schemas.connections import Connections, PostingContactOut, SearchLinkOut
 from app.services import connections as found
 from app.services.models import search_enabled
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 follows_router = APIRouter(prefix="/applicants/{applicant_id}/followed-companies", tags=["companies"])
+hidden_router = APIRouter(prefix="/applicants/{applicant_id}/hidden-companies", tags=["companies"])
 
 CompanyKey = Annotated[str, Path(max_length=200, pattern=r"^[a-z0-9]+$")]
 COMPANY_SEARCHES = ("recruiter", "alumni", "company")
@@ -152,6 +166,48 @@ async def unfollow_company(
     await db.execute(
         delete(Company_Follow).where(
             Company_Follow.applicant_id == applicant_id, Company_Follow.company_key == key
+        )
+    )
+    await db.commit()
+
+
+@hidden_router.get("", response_model=list[HiddenCompany])
+async def hidden_companies(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> list[Hidden_Company]:
+    return list(await db.scalars(
+        select(Hidden_Company)
+        .where(Hidden_Company.applicant_id == applicant_id)
+        .order_by(Hidden_Company.name, Hidden_Company.company_key)
+    ))
+
+
+@hidden_router.post("", response_model=CompanyHidden)
+async def hide_company(
+    body: HideCompany,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> CompanyHidden:
+    company = await _company(db, company_key(body.company))
+    await db.execute(
+        insert(Hidden_Company)
+        .values(applicant_id=applicant_id, company_key=company.key, name=company.name)
+        .on_conflict_do_nothing()
+    )
+    await db.commit()
+    return CompanyHidden(company_key=company.key, name=company.name, spellings=list(company.spellings))
+
+
+@hidden_router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
+async def show_company(
+    key: CompanyKey,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    await db.execute(
+        delete(Hidden_Company).where(
+            Hidden_Company.applicant_id == applicant_id, Hidden_Company.company_key == key
         )
     )
     await db.commit()

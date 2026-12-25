@@ -31,6 +31,7 @@ export type Application<Stage extends ApplicationStage = ApplicationStage> = {
   applied_at: string | null;
   /** The student's own day to apply by, "YYYY-MM-DD" (KAN-429), or null. */
   apply_by?: string | null;
+  follow_up_dismissed_at?: string | null;
   /** When the job posting stops taking applications, an ISO instant, where
    *  it says; null for most scraped postings. */
   closes_at?: string | null;
@@ -113,6 +114,14 @@ export async function getApplicationStage(jobId: string): Promise<ApplicationSta
  *  Auto Apply row shows it (../queue-badge.tsx). Null when it can't be read,
  *  so a failure never passes for an empty queue. */
 export async function getQueueCount(): Promise<number | null> {
-  const { applications } = await getApplications(["queued", "needs_you"] as const);
-  return applications ? applications.length : null;
+  await connection();
+  try {
+    const { id, token } = await getApplicantSession();
+    const res = await apiGet(`/applicants/${id}/applications/counts`, token);
+    if (!res.ok) return null;
+    const counts = (await res.json()) as { queued: number; needs_you: number };
+    return counts.queued + counts.needs_you;
+  } catch {
+    return null;
+  }
 }

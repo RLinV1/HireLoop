@@ -22,6 +22,7 @@ import type { ApplicationStage } from "../../../auto-apply/actions";
 import { AutoApplyButton } from "../../../auto-apply/auto-apply-button";
 import { DidYouApply } from "../../apply-button";
 import type { JobListing } from "../../listings";
+import { useStartApplying } from "../../use-start-applying";
 import { externalHref } from "@/lib/path-segment";
 
 /** What the review knows about applying to its job, read with the page. */
@@ -81,6 +82,7 @@ export function TailorFinish({
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const { begin, settle } = useStartApplying(job.id, job.title);
   const download = useResumeDownload(resumeId);
   const back = useBack({ href: `/jobs/${encodeURIComponent(job.id)}`, name: "Job Posting" });
   const downloadRef = useRef<HTMLButtonElement>(null);
@@ -119,7 +121,15 @@ export function TailorFinish({
           className={asking ? "sm:max-w-3xl" : "gap-5 sm:max-w-md"}
         >
           {asking ? (
-            <DidYouApply jobId={job.id} title={job.title} onClose={leave} onApplied={leave} />
+            <DidYouApply
+              jobId={job.id}
+              title={job.title}
+              onClose={() => {
+                leave();
+                void settle();
+              }}
+              onApplied={leave}
+            />
           ) : (
             <>
               <DialogHeader>
@@ -188,7 +198,9 @@ export function TailorFinish({
                       onClick={() => {
                         // The form opens in the new tab; this one asks whether
                         // they applied, as Apply Now's dialog does.
-                        if (apply.canMarkApplied && !apply.applied) setAsking(true);
+                        if (!apply.canMarkApplied || apply.applied) return;
+                        begin();
+                        setAsking(true);
                       }}
                     >
                       Open {job.company}&apos;s Application

@@ -84,10 +84,11 @@ test("clearJobSession works with storage off", () => {
   assert.equal(store.read(), null);
 });
 
-test("the stores are the Jobs page's four and onboarding's answers", () => {
+test("the stores are the Jobs page's five and onboarding's answers", () => {
   assert.deepEqual([...JOB_SESSION_KEYS].sort(), [
     "workit:feed-pages",
     "workit:feed-snapshot",
+    "workit:hidden-companies",
     "workit:onboarding",
     "workit:shown-list",
     "workit:stage-changes",

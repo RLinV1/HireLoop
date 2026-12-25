@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auto_apply.briefs import _ENDINGS, company_key
+from app.models.hidden_companies import Hidden_Company
 from app.models.jobs import Job_Post
 from app.queries.jobs.filters import on_jobs_page
 from app.queries.jobs.kept_options import kept_options
@@ -91,6 +92,18 @@ async def fetch_directory(db: AsyncSession) -> dict[str, Company]:
 
 async def listed_directory(db: AsyncSession) -> dict[str, Company]:
     return await kept_options(db, "companies", fetch_directory)
+
+
+async def fetch_hidden_companies(db: AsyncSession, applicant_id: uuid.UUID) -> tuple[str, ...]:
+    keys = (await db.scalars(
+        select(Hidden_Company.company_key)
+        .where(Hidden_Company.applicant_id == applicant_id)
+        .order_by(Hidden_Company.company_key)
+    )).all()
+    if not keys:
+        return ()
+    listed = await listed_directory(db)
+    return tuple(name for key in keys if key in listed for name in listed[key].spellings)
 
 
 async def postings_of(db: AsyncSession, spellings: Sequence[str]) -> list[tuple[uuid.UUID, str, str]]:

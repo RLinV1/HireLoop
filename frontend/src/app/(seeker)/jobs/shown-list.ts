@@ -60,6 +60,16 @@ const changes = sessionStore<Record<string, StageChange>>("workit:stage-changes"
 export const readStageChanges = changes.read;
 export const subscribeStageChanges = changes.subscribe;
 
+const hiddenCompanies = sessionStore<Record<string, string[]>>("workit:hidden-companies");
+
+export const readHidden = hiddenCompanies.read;
+export const subscribeHidden = hiddenCompanies.subscribe;
+
+export function rememberHidden(key: string, spellings: string[] | null) {
+  const others = Object.entries(hiddenCompanies.read() ?? {}).filter(([other]) => other !== key);
+  hiddenCompanies.write(Object.fromEntries(spellings ? [...others, [key, spellings]] : others));
+}
+
 /** One job's new application, so its other buttons and every list follow: a
  *  job saved on its page fills the bookmark on its compact card and leaves
  *  the feed and the rail (KAN-217), and the reverse. Save, its Undo, Did You

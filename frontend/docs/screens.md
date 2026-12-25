@@ -54,18 +54,22 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 - A click anywhere on a card opens it through a hidden layer. The title is the real link that keyboards and screen readers reach. The card does not lift on hover: a card under the sticky header lifted into it and was cut off.
 - **Possible Connections** show in the Overview, before and after applying. Tabs are **Overview** and **Company**. Benefits, How to Apply and About the Company come last, folded. Section headings are 20px at weight 600.
 - The page shows the match once (the rail's tile), the facts, the description, Tailor My Resume (reads "Tailored Resume" once one exists), Auto Apply, Ask Scout (hidden by its flag) and **Apply Now**.
+- **Apply Now puts the job In Progress on the Tracker** at the click (`jobs/use-start-applying.ts`), and so does Apply Manually. The job leaves the feed once the Did You Apply? dialog closes, not before, since its card holds the dialog.
 - **Every Apply Now opens one dialog** that explains the next step and then opens the posting's own apply page. Below md, Apply Now comes first.
 - **ATS Score** sits under Key Requirements: pick a resume (the primary one by default), press **Check ATS Score**, then **Get AI Suggestions** for the model's advice (`components/ats-score/ats-score-panel.tsx`, `../../docs/ats_score.md`). The number never comes from the model.
+- **Similar Jobs** ends the page: up to four close, open jobs (`similar-jobs.tsx`). It loads last, and is not drawn when none is close.
 - **Marking a job applied** moves it to Applied on the Tracker with an Undo toast.
 - In the Split view only, the rail of jobs sits on the left (`jobs/layout.tsx`, `jobs/jobs-rail.tsx`). It stays mounted and scrolled while the user opens one job after another. A job opened from the Cards view or Home is the page alone, with Back. Tailor draws no rail.
 
 ## Home (`/home`)
 
-Sign-in lands here. It is a bento of tiles under the top bar.
+Sign-in lands here. On a computer it fits one screen without scrolling (the user asked, 2026-12-25): a row of short number tiles, then Top Matches beside the profile and Activity. Keep a new part inside that height. Narrower pages stack.
 
 - The bar title is the greeting ("Good Evening, Alex", from the user's clock; `(seeker)/greeting.tsx`). Below sm it is "Hi, Alex" with the full line as its `title`.
 - A range switch (`home/range-switch.tsx`, shallow) sets the span the numbers cover. The numbers count the user's applications and matches. **Excellent Matches** counts scores of 80 and up.
-- **Top Matches** lists the twelve best-scoring open jobs (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
+- **A follow-up suggestion** shares the range switch's row, one application at a time, so it adds no height (`applications/follow-ups.tsx`, below).
+- **Top Matches** lists the five best-scoring open jobs (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
+- **Profile** (`home/profile-card.tsx`) shows the photo, name, headline, email, phone, location and one link, each missing one as an Add link, with **Edit** opening `/profile`. The sidebar has no Profile row: Home is lit there, and the account menu opens it too.
 - **Activity** is a daily streak: a heat grid over the range. A filled day opens that day's applications.
 - Next Up, Up Next and Waiting are archived. Their code stays (`next-up-hero.tsx`, `up-next.tsx`, `waiting.tsx`); a note in `home/page.tsx` says how to bring them back.
 - Home reuses the tracker's stage colours and `matchColor()` (`design.md`, Colour).
@@ -79,6 +83,7 @@ Sign-in lands here. It is a bento of tiles under the top bar.
 - The list is a table with a frozen Job column (logo, role and company), Status, dates, match ring, resume and more. Other cells are plain text. A saved job whose posting closed is the only row that says so. The table can be arranged as a Notion table: Table Settings, Group By.
 - The filter row matches the Jobs page's: search, Status, Company and other dropdowns, All Filters, Sort, Clear.
 - **The stage changes from the Tracker itself** through each row's stage menu. An in progress job cannot go back to it. For a form the user started, the application's page shows a **Continue Application** button that opens the form, "Not Submitted Yet", and **Answers So Far**, what the extension has saved from the form.
+- **A quiet application gets one follow-up suggestion**, here and on Home (`applications/follow-up.ts`): in Applied for the days chosen in Settings > Notifications (14, 0 is off), at most 90, with no event added or dated since it was sent. Add Follow-Up opens Create Event; Write Note opens a fixed text to edit and copy, and nothing is sent; Dismiss settles it for good, and so does copying the note.
 - Rows are picked with a select box. While any row is picked, a selection bar covers the filter row: "N selected", **Status** (an in progress job among the picks asks first; Undo moves each back to its own stage) and **Remove** (a trash glyph, only while every pick is a saved or started job, not one in Auto Apply; it unsaves them, and the API keeps the application). Escape or Select All clears the pick. The grid has no boxes.
 - Application dates are real dates (`tracker.ts`), printed in the viewer's zone. They link to the Calendar only once it comes back.
 
@@ -108,7 +113,7 @@ Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page
 
 - **Queue** is one table in the Tracker's frame (one white card, grey headings, rules between rows): **Up Next**, the user's jobs waiting or needing them. Live Activity (the run history) is archived, its code kept (`live-activity.tsx`; the note in `(queue)/page.tsx` says how to bring it back).
 - Jobs join the queue from a job's Auto Apply button or Up Next's Add Jobs. The header holds no primary button: page headers keep their top right for a view switcher.
-- A user picks Up Next rows and presses Auto Apply, which opens the batch in the extension (up to five tabs). The toast says so, or says why not (`auto-apply/opened-note.ts`). Tabs already open stay as they are, and the user is never taken to a tab.
+- Each queued row has a **Start Applying** button in its Status cell (and in its ⋯ menu) that opens that one job. To start several, a user picks Up Next rows and presses Auto Apply, which opens the batch in the extension (up to five tabs). The toast says so, or says why not (`auto-apply/opened-note.ts`). Tabs already open stay as they are, and the user is never taken to a tab.
 - Each row's actions are one ⋯ menu, the same three items on every row, and an item does only its own action. Remove works on every row. The Resume cell says View, and Change Resume is in the ⋯ menu. A tab closed without submitting reads "Tab Closed, Not Submitted". A posting that closed reads in ink, never red: red is for Rejected and failed fills.
 - With **Submit for Me** on (Settings > Auto Apply, on by default) the extension submits a queued job's form it filled completely, with no CAPTCHA, account form or further steps; every other tab waits for the user's own Submit. With **Tick Terms Boxes** on (also on by default) it ticks terms, privacy-policy and data-processing boxes, never one that states a fact about the user, and the application page lists them under Boxes Ticked for You. One line over the queue says which of the two are on, with a link to change them.
 - **Swipe** (`/auto-apply/swipe`, experimental, off until ticked on): the phone apps' deck, one match at a time. Right (drag, Queue or the right arrow) queues it, left (Skip or the left arrow) skips it, Undo takes back the last one. Opened by its address while off, it says how to turn it on.
@@ -146,12 +151,13 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 - **Editing is two levels.** An entry is one row (`EntryRow`) with its dates and pencil. The pencil opens a dialog form. Skills edit in a dialog too. Clear All empties a section after asking.
 - An entry warns what a resume would miss. Deleting one confirms with how many built resumes show it. Bullets show their original wording only. A bullet moves by its handle, and a bullet box grows with its text.
 - Field rules: a school's end is its Graduation Date. A project has no Location, lists its tools, and its second field is Context.
+- **Skills Your Saved Jobs Ask For** (`missing-skills-card.tsx`) sits under Skills for every resume pick, since it reads the whole bank, and never during a search: the skills two or more saved jobs ask for and the bank does not show, each opening its jobs. It reads stored keywords only, says how many saved jobs have none, and always says to add a skill only if the user has really used it. One press adds one skill; never add an Add All. Hidden when it has nothing to say.
 - **Import** reads an uploaded resume into the bank (`import-card.tsx`, `?import=1`). The upload is scanned whole, and an import replaces what the upload owned. The user confirms the reading before it is saved (ADR 0005). Fill With Scout is off by its flag.
 - A group wears one icon. Glyphs beside group labels only inform, so they are `ink-meta` (`design.md`).
 
 ## Documents: Resumes (`/resumes`) and Cover Letters (`/cover-letters`)
 
-Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on both.
+Documents is one sidebar row with three tabs, **Resumes**, **Cover Letters** and **Experiences**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on all three. Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25).
 
 ### Resumes
 

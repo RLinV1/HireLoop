@@ -186,6 +186,24 @@ over the whole feed.
   clears a posting's vector on any change. If imports slow down or the index
   bloats, look first at why so many postings change.
 
+## Similar jobs (`queries/jobs/similar.py`)
+
+`GET /jobs/{job_id}/similar`, for the foot of a job's page, compares role tags
+and title words in Postgres: no vector, no bank and no model call, so it works
+on every stack. A default self-hosted stack stores no posting vectors
+(`EMBEDDING_PROVIDER: none`), and a first version built on them showed nothing
+there.
+
+- **Closeness is the titles' trigram similarity, plus `SAME_ROLE` and
+  `SAME_TYPE`.** A job with the same role needs a title similarity over 0.3, any
+  other one over 0.5. Both were picked by reading results for real postings
+  (2026-12-25).
+- **`FILLER` words are dropped before titles are compared** ("Intern", "Summer
+  2027"): with them, "Account Management Intern" matched every "Management
+  Internship". A title of nothing else gets no list.
+- **A copy is the same company and title in any place** (`same_job.read_title`),
+  and one company gets two rows at most.
+
 ## `fetch_recommended()` and `GET /jobs/recommended/{applicant_id}`
 
 Both in `routers/jobs.py`. `fetch_recommended(db, account, filters=,

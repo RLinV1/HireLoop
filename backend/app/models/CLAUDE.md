@@ -63,8 +63,9 @@ file for columns, and `../../alembic/CLAUDE.md` before writing a migration.
   saved. NULL until onboarding completes.
 - **`resume_header_extra`** (100 characters) is the resume header's Additional
   line. It never goes to a model: no model path reads the profile.
-- **`phone_country`** is the phone's calling code as forms ask it, always
-  "+" and 1 to 3 digits (`schemas/profile.calling_code` writes it).
+- **`phone_country`** is the phone's country with its code as forms ask
+  it, "Canada (+1)", or the code alone, "+44" (`schemas/profile.calling_code`
+  writes it; #352: +1 alone can't tell Canada from the US).
   **`work_location`** is where the student will work from, free text; NULL
   means `location`. Both are for the extension (#305, #286).
 - **`updated_at`** is maintained by SQLAlchemy's `onupdate`, which misses edits
@@ -422,6 +423,14 @@ One row per applicant and directory key (`queries/companies.py`). `created_at`
 is the Follow press: a second press never moves it. `told_job_ids` holds only
 the jobs the user was told about; the row is locked while it is read and
 written, and committed before any email.
+
+### `hidden_companies`
+
+One row per applicant and directory key (#364). `name` lets Settings list a
+company with no open job left. `queries/companies.py` `fetch_hidden_companies`
+turns the keys into the spellings `JobFilters.hidden_companies` leaves out:
+every job list and every match, never one company's own page (`?company=`), and
+never an application the user already has.
 
 ## Application answers (`autofill_answers.py`)
 

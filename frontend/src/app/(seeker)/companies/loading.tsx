@@ -2,10 +2,12 @@ import { Skeleton } from "@/components/shadcn/skeleton";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { JobsTabs } from "../jobs/jobs-tabs";
 
 export default function CompaniesLoading() {
   return (
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
+      <JobsTabs view="companies" className="mb-4" />
       <p role="status" className="sr-only">
         Loading companies
       </p>

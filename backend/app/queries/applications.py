@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 from sqlalchemy import and_, case, delete, func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.models.applications import Job_Application
 from app.models.dto import BEFORE_APPLIED, application_stage, job_post_status
@@ -22,7 +23,7 @@ from app.models.sent_resume import Sent_Resume
 from app.queries.jobs.filters import LISTED, OPEN
 from app.services.added_logos import added_logo
 from app.services.autofill import named_form_links
-from app.services.postings import tracked_by
+from app.services.postings import tracked_by, typed_text
 
 # mark_applied's default: leave the application's sent resume as it is.
 KEEP: Any = object()
@@ -160,6 +161,21 @@ async def keep_saved(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUI
     )
 
 
+async def saved_postings(db: AsyncSession, applicant_id: uuid.UUID) -> list[tuple[Job_Post, str, str | None]]:
+    rows = await db.execute(
+        select(
+            Job_Post,
+            typed_text(Job_Post.title, Job_Application.title),
+            typed_text(Job_Post.company_name, Job_Application.company_name),
+        )
+        .join(Job_Application, Job_Application.job_id == Job_Post.id)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.stage == application_stage.saved)
+        .options(undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash))
+        .order_by(Job_Application.created_at.desc(), Job_Post.id)
+    )
+    return [(row[0], row[1], row[2]) for row in rows]
+
+
 async def save_job(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
 ) -> application_stage | None:
@@ -179,6 +195,30 @@ async def save_job(
             Job_Application.job_id == job_id,
         )
     )
+
+
+async def start_job(
+    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
+) -> application_stage | None:
+    listed = await db.scalar(select(Job_Post.id).where(Job_Post.id == job_id, LISTED))
+    if listed is None:
+        return None
+    await db.execute(
+        insert(Job_Application)
+        .values(
+            applicant_id=applicant_id,
+            job_id=job_id,
+            stage=application_stage.in_progress,
+            applied_at=None,
+        )
+        .on_conflict_do_update(
+            index_elements=["applicant_id", "job_id"],
+            set_={"stage": application_stage.in_progress},
+            where=Job_Application.stage == application_stage.saved,
+        )
+    )
+    await db.commit()
+    return await application_stage_of(db, applicant_id, job_id)
 
 
 async def unsave_job(

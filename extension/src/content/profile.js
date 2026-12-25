@@ -168,7 +168,7 @@
     const name = countryWords(raw.replace(/\+?\s*\d+/g, " "));
     const code = plus ? plus[1] : DIAL[name];
     if (!code) return null;
-    return { code: `+${code}`, from: "saved", country: DIAL[name] === code ? titleCase(FULL_NAME[name] || name) : null };
+    return { code: `+${code}`, from: "saved", country: DIAL[name] === code ? titleCase(FULL_NAME[name] || name) : (/^(.+?)\s*\(\+/.exec(raw) || [])[1] || null };
   }
 
   const SUFFIX = /^(jr|sr|ii|iii|iv|v|phd|md|esq)\.?$/i;

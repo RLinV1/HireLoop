@@ -306,6 +306,7 @@ class JobFilters:
     companies: Sequence[str] | None = None
     sites: Sequence[str] = ()
     hidden_sites: Sequence[str] = ()
+    hidden_companies: Sequence[str] = ()
 
 
 def job_type_matches(job_types: Sequence[str]) -> ColumnElement[bool]:
@@ -452,6 +453,10 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
             clauses.append(on_sites(filters.sites))
     elif filters.hidden_sites and filters.job_ids is None:
         clauses.append(not_(on_sites(filters.hidden_sites)))
+    if filters.hidden_companies:
+        clauses.append(or_(
+            Job_Post.company_name.is_(None), Job_Post.company_name.not_in(list(filters.hidden_companies)),
+        ))
     if filters.query_companies:
         clauses.append(Job_Post.company_name.in_(filters.query_companies))
     # Each role a search names narrows on its own: "ml software" is jobs

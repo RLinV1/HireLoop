@@ -24,6 +24,7 @@ import { getCompanies } from "@/lib/company-queries";
 import { jobLogo } from "@/lib/job-logo";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { JobsTabs } from "../jobs/jobs-tabs";
 import { isApplicant } from "../jobs/listings";
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
 
   return (
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
+      <JobsTabs view="companies" className="mb-4" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <form action="/companies" role="search" className={PAGE_SEARCH}>
           {query.sort !== "jobs" && <input type="hidden" name="sort" value={query.sort} />}

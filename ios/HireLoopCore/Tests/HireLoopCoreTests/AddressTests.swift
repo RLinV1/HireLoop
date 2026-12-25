@@ -33,6 +33,15 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertThrowsError(try ServerAddress.parse("https://"))
     }
 
+    func testASingleWordNameIsAHomeServerButANumberIsNot() throws {
+        XCTAssertEqual(try ServerAddress.parse("http://nas:8000"), "http://nas:8000")
+        XCTAssertEqual(try ServerAddress.parse("hireloop-1:8000"), "http://hireloop-1:8000")
+        for number in ["134744072", "0x08080808", "0X08080808"] {
+            XCTAssertFalse(ServerAddress.isPrivate(number), number)
+            XCTAssertThrowsError(try ServerAddress.parse("http://\(number)"), number)
+        }
+    }
+
     func testPrivateHosts() {
         for h in ["localhost", "a.localhost", "nas.local", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.1.1", "127.0.0.1", "::1", "fe80::1", "fd00::1"] {
             XCTAssertTrue(ServerAddress.isPrivate(h), h)

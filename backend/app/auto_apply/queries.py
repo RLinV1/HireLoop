@@ -153,6 +153,7 @@ def _applications(applicant_id: uuid.UUID) -> Select:
             Job_Application.created_at.label("added_at"),
             Job_Application.applied_at.label("applied_at"),
             Job_Application.apply_by.label("apply_by"),
+            Job_Application.follow_up_dismissed_at.label("follow_up_dismissed_at"),
             Job_Application.ticked_consents.label("ticked_consents"),
             Job_Post.closes_at.label("closes_at"),
             OPEN.label("open"),
@@ -181,6 +182,7 @@ def _to_application(row) -> Application:
         added_at=row.added_at,
         applied_at=row.applied_at,
         apply_by=row.apply_by,
+        follow_up_dismissed_at=row.follow_up_dismissed_at,
         closes_at=row.closes_at,
         open=row.open,
         sent_resume=SentResumeResponse.from_row(row.Sent_Resume) if row.Sent_Resume else None,
@@ -224,6 +226,18 @@ async def fetch_applications(
         )
     )
     return [_to_application(row) for row in rows]
+
+
+async def queue_counts(db: AsyncSession, applicant_id: uuid.UUID) -> dict[application_stage, int]:
+    rows = await db.execute(
+        select(Job_Application.stage, func.count())
+        .where(
+            Job_Application.applicant_id == applicant_id,
+            Job_Application.stage.in_([application_stage.queued, application_stage.needs_you]),
+        )
+        .group_by(Job_Application.stage)
+    )
+    return {stage: count for stage, count in rows}
 
 
 async def fetch_application(

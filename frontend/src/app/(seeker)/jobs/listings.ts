@@ -397,6 +397,18 @@ export async function getJobListing(
   }
 }
 
+export async function getSimilarJobs(id: string): Promise<JobListing[]> {
+  try {
+    const res = await apiGet(
+      `/jobs/${encodeURIComponent(id)}/similar`,
+      (await viewerToken()) ?? undefined,
+    );
+    return res.ok ? ((await res.json()) as JobListing[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** This job's match for the viewer (`GET /jobs/{id}/match`, 2026-11-10), the
  *  score and reasons its card in the feed shows, for the match rail on its
  *  own page. Asked apart from `getJobListing`, which is the same for everyone

@@ -6,9 +6,9 @@ import { getApplicationStages } from "../auto-apply/applications";
 import { formatPosted, placesOf } from "../jobs/format";
 import { listingFacts } from "../jobs/listing-card";
 import { drawnAt, isApplicant, type JobListing } from "../jobs/listings";
-import { getMatches } from "./data";
+import { getMatches, TOP_MATCHES_SHOWN } from "./data";
 import { SectionHeader } from "./section-header";
-import { LIST, SHOWN, TOP_MATCHES_LINK } from "./top-matches-frame";
+import { LIST, TOP_MATCHES_LINK } from "./top-matches-frame";
 import { TopMatchesList, type TopMatchRow } from "./top-matches-list";
 import { jobLogo } from "@/lib/job-logo";
 import { siteLabel } from "@/lib/job-source";
@@ -145,15 +145,10 @@ function rowFacts(job: JobListing): string[] {
 /** The heading with only its way onward, where there is nothing to pick:
  *  the empty and failed states. */
 function StaticHeading() {
-  return (
-    <div>
-      <SectionHeader id="top-matches" title="Top Matches" link={TOP_MATCHES_LINK} />
-      <p className="text-body text-ink-meta mt-1">Your highest-scoring jobs right now.</p>
-    </div>
-  );
+  return <SectionHeader id="top-matches" title="Top Matches" link={TOP_MATCHES_LINK} />;
 }
 
-/** Top Matches while the scores load: its heading over SHOWN rows in their
+/** Top Matches while the scores load: its heading over the rows in their
  *  own shape (a logo, a title line, a meta line, the buttons) and the See
  *  More rule under them, so Activity below does not jump when the jobs
  *  arrive. Below @xl/main a row's buttons take a full-width line under the
@@ -176,16 +171,13 @@ export function TopMatchesSkeleton({ className }: { className?: string }) {
           <div className="flex h-[22px] items-center">
             <Skeleton className="h-4 w-28" />
           </div>
-          <div className="mt-1 flex h-5 items-center">
-            <Skeleton className="h-3.5 w-60 max-w-full" />
-          </div>
         </div>
         <div className="flex h-[22px] items-center">
           <Skeleton className="h-3.5 w-16" />
         </div>
       </div>
       <ul aria-hidden="true" className={LIST}>
-        {Array.from({ length: SHOWN }, (_, i) => (
+        {Array.from({ length: TOP_MATCHES_SHOWN }, (_, i) => (
           <li
             key={i}
             className="bg-well rounded-card flex shrink-0 flex-col gap-3 p-3 @xl/main:flex-row @xl/main:items-center"
@@ -202,7 +194,7 @@ export function TopMatchesSkeleton({ className }: { className?: string }) {
                   buttons. */}
               <span className="hidden shrink-0 items-center gap-2 @4xl/main:flex">
                 <span className="bg-panel h-6 w-16 animate-pulse rounded-full" />
-                <span className="bg-panel h-3 w-24 animate-pulse rounded" />
+                <span className="bg-panel h-3 w-24 animate-pulse rounded @max-6xl/main:hidden" />
               </span>
             </span>
             {/* The match below @4xl/main, Save's bare bookmark, then Apply. */}
@@ -214,13 +206,6 @@ export function TopMatchesSkeleton({ className }: { className?: string }) {
           </li>
         ))}
       </ul>
-      {/* The Show More strip, its 44px. */}
-      <div
-        aria-hidden="true"
-        className="border-border-subtle -mx-5 mt-4 -mb-5 flex h-11 items-center justify-center border-t"
-      >
-        <Skeleton className="h-3.5 w-24" />
-      </div>
     </Card>
   );
 }

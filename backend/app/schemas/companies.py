@@ -2,7 +2,7 @@
 
 import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CompanyOut(BaseModel):
@@ -18,6 +18,21 @@ class CompanyOut(BaseModel):
 
 class FollowedCompanies(BaseModel):
     keys: list[str]
+
+
+class HideCompany(BaseModel):
+    company: str = Field(min_length=1, max_length=300)
+
+
+class HiddenCompany(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    company_key: str
+    name: str
+
+
+class CompanyHidden(HiddenCompany):
+    spellings: list[str]
 
 
 class CompanyPage(BaseModel):

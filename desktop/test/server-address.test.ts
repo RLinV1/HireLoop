@@ -16,6 +16,12 @@ test("plain http only for this computer and private networks", () => {
   assert.equal(parseServerAddress("http://[::1]:8000"), "http://[::1]:8000");
   assert.throws(() => parseServerAddress("http://hireloop.example.com"), /https:\/\//);
   assert.throws(() => parseServerAddress("http://8.8.8.8"), InvalidAddress);
+  assert.equal(parseServerAddress("http://hireloop:3000"), "http://hireloop:3000");
+  assert.equal(parseServerAddress("NAS:3000"), "http://nas:3000");
+  for (const number of ["http://134744072", "http://0x08080808"]) {
+    assert.throws(() => parseServerAddress(number), InvalidAddress, `${number} is 8.8.8.8`);
+    assert.ok(!isPrivateHost(number.slice(7)), number);
+  }
   // A public host that only looks private.
   assert.throws(() => parseServerAddress("http://192.168.1.20.nip.io"), InvalidAddress);
 });

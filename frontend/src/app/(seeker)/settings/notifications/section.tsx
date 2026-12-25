@@ -7,6 +7,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { getGmailStatus } from "@/lib/gmail-actions";
 import { getProfile } from "@/lib/profile-actions";
 
+import { FollowUpDays } from "./follow-up-days";
 import { GmailCard } from "./gmail-card";
 import { JobAlertsSwitch } from "./job-alerts-switch";
 
@@ -50,6 +51,15 @@ export async function NotificationsSection() {
             </p>
           </div>
           <JobAlertsSwitch initialEnabled={profile?.job_alerts_enabled ?? false} />
+        </li>
+        <li className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+          <div className="min-w-0 flex-1">
+            <p className="text-label text-ink font-semibold">Follow-Up Suggestions</p>
+            <p id="follow-up-line" className="text-note text-ink-meta">
+              Suggest a follow-up on Home and the Tracker when an application has no news.
+            </p>
+          </div>
+          <FollowUpDays initial={profile?.follow_up_days ?? 14} />
         </li>
         {COMING_SOON.map(({ key, title, line }) => (
           <li key={key} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
