@@ -417,7 +417,7 @@
     // Tick terms boxes (Settings > Auto Apply), never on a page with a
     // job-site account form: agreeing there opens an account, the applicant's to do.
     const tickTerms = Boolean(data.auto_apply && data.auto_apply.tick_terms) && !account;
-    const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, base.embedded);
+    const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, isTop ? ns.scan.embeddedForms(document, true) : []);
     const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),

@@ -959,3 +959,32 @@ test("an answer the page came with is kept but told apart from the applicant's o
   const results = await fillAll(scan(doc), buildFacts(sampleData()), quick);
   assert.deepEqual(results.map((r) => [r.status, Boolean(r.preset)]), [["needs", false], ["kept", true], ["kept", true]]);
 });
+
+const leftOn = async (html, late) => {
+  const { countLeft } = require("../src/content/fill.js");
+  const doc = new (require("jsdom").JSDOM)(`<body>${html}</body>`, { pretendToBeVisual: true }).window.document;
+  let looks = 0;
+  const results = await fillPage(() => {
+    if (late && looks++ === 1) doc.querySelector("button").insertAdjacentHTML("beforebegin", late);
+    return scan(doc);
+  }, buildFacts(sampleData()), quick);
+  return { results, left: countLeft(results, null) };
+};
+
+test("an optional setting the page picked is not the applicant's work", async () => {
+  const sort = '<label>Results per page<select><option value="10">10</option><option value="25" selected>25</option></select></label><form><button>Apply now</button></form>';
+  assert.equal((await leftOn(sort)).left.total, 0);
+  const gate = '<form><label>Email*<input type="email" required></label><label>Preferred contact time<select><option value="am">Morning</option></select></label><label><input type="checkbox" checked> I agree to receive marketing emails</label><button>Submit</button></form>';
+  assert.equal((await leftOn(gate)).left.account, true);
+});
+
+test("a required question that appears during the fill already answered is told apart too", async () => {
+  const { results } = await leftOn('<form><label>First Name*<input required></label><button>Submit</button></form>',
+    '<fieldset><legend>Which shift suits you? *</legend><label><input type="radio" name="z" value="d" required checked> Day</label><label><input type="radio" name="z" value="n" required> Night</label></fieldset>');
+  assert.deepEqual(results.map((r) => [r.status, Boolean(r.preset)]), [["filled", false], ["kept", true]]);
+});
+
+test("a required list still on its placeholder is not answered, whatever the placeholder's value", async () => {
+  const { results } = await leftOn('<form><label>Which office suits you?*<select required><option value="0">- Select -</option><option value="1">New York</option></select></label><button>Submit</button></form>');
+  assert.equal(results[0].status, "needs");
+});
