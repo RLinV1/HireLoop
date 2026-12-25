@@ -84,6 +84,17 @@ test("a phone box keeps its code when no code box was filled on its form", async
   assert.equal(none.value("ph"), "+44 20 7946 0958", "the code box has no +44, so the phone keeps it");
 });
 
+test("a saved phone country picks its own row when countries share the code", async () => {
+  const list = `<form><label for="cc">Country code</label><select id="cc"><option value="">Select...</option>
+    <option value="US">United States (+1)</option><option value="CA">Canada (+1)</option></select></form>`;
+  const saved = (country) => (data) => { data.profile.phone_country = country; };
+  assert.equal((await fill(list, saved("Canada (+1)"))).value("cc"), "CA", "home is in the US");
+  assert.equal((await fill(list, saved("United States (+1)"))).value("cc"), "US");
+  assert.equal((await fill(list, saved("+1"))).value("cc"), "US", "a code alone goes by the home country");
+  const island = list.replace("</select>", `<option value="JM">Jamaica (+1876)</option></select>`);
+  assert.equal((await fill(island, saved("Jamaica (+1)"))).value("cc"), "JM", "its own row, whatever code it shows");
+});
+
 test("a box marked tel-national gets the number without its code, a tel-country-code box the code", async () => {
   const { by, value } = await fill(`<form><input id="cc" autocomplete="tel-country-code"><input id="ph" autocomplete="tel-national">
     <input id="whole" autocomplete="tel"></form>`, UK);
@@ -168,6 +179,7 @@ test("a phone country saved on the profile is used as is, with nothing to check"
   assert.deepEqual(savedDial("44"), { code: "+44", from: "saved", country: null });
   assert.deepEqual(savedDial("United Kingdom (+44)"), { code: "+44", from: "saved", country: "United Kingdom" });
   assert.deepEqual(savedDial("Canada"), { code: "+1", from: "saved", country: "Canada" });
+  assert.deepEqual(savedDial("Croatia (+385)"), { code: "+385", from: "saved", country: "Croatia" });
   assert.equal(savedDial(""), null);
   assert.equal(savedDial(undefined), null);
   assert.equal(savedDial("Atlantis"), null);
