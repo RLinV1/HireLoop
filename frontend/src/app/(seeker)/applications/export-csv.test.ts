@@ -61,7 +61,7 @@ test("commas, quotes and newlines are quoted", () => {
 });
 
 test("text a spreadsheet would run as a formula is prefixed", () => {
-  for (const start of ["=", "+", "-", "@", "\t", "\r"]) {
+  for (const start of ["=", "+", "-", "@", "\t", "\r", "\n", " =", "＝"]) {
     const csv = toCsv([app({ company: `${start}1` })], LABELS);
     assert.match(csv.split("\r\n")[1], /^"?'/);
   }
