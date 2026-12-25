@@ -74,6 +74,7 @@ from app.models.jobs import Job_Location, Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule
 from app.scraper.constants import RECENT_DAYS
 from app.services.job_sites import (
+    BYTEDANCE_URL_PATTERN,
     FOLDED,
     HOST_PATTERN,
     HOST_SITE,
@@ -113,6 +114,7 @@ _SCRAPED_SITE = (
     .scalar_subquery()
 )
 SITE = func.coalesce(
+    case((Job_Post.apply_url.op("~*")(BYTEDANCE_URL_PATTERN), "company")),
     _SCRAPED_SITE,
     case(HOST_SITE, value=func.substring(func.lower(Job_Post.apply_url), HOST_PATTERN)),
     case((Job_Post.apply_url.op("~*")(GH_JID_URL_PATTERN), "greenhouse")),

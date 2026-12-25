@@ -4,15 +4,19 @@ their reader and record."""
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 
 from workit_scraper.providers import fetch
+from workit_scraper.providers.fetch import _iso
 from workit_scraper.providers.model import Incomplete, Job, Provider
 from workit_scraper.providers.registry import TIKTOK_SITES, listing_url
 from workit_scraper.providers.text import _listed_page, _place
 
 #: Postings per TikTok request; it takes 200 (lifeattiktok.com itself asks for 12).
 TIKTOK_PAGE = 200
+#: A posting's date before this is an id that holds no time.
+_EARLIEST = 1_420_070_400  # 2015-01-01
 
 
 def tiktok(
@@ -68,7 +72,7 @@ def tiktok(
                 apply_url=f"{shown_at}/{job_id}",
                 location=_tiktok_place(row.get("city_info")),
                 department=_tiktok_root(row.get("job_category")),
-                # The search gives no date.
+                posted_at=_tiktok_posted(job_id),
                 page=_listed_page(
                     title,
                     "\n\n".join(row.get(part) or "" for part in ("description", "requirement")),
@@ -76,6 +80,13 @@ def tiktok(
             )
         )
     return jobs
+
+
+def _tiktok_posted(job_id: str) -> str | None:
+    """When the posting was created: the search gives no date, but the top half of
+    its 19-digit id is that time in seconds."""
+    seconds = int(job_id) >> 32 if job_id.isdigit() else 0
+    return _iso(seconds * 1000) if _EARLIEST <= seconds <= time.time() else None
 
 
 def _tiktok_place(city: dict | None) -> str | None:

@@ -1,27 +1,29 @@
-# Amazon, ByteDance, Intuit and CGI job boards (2026-12-24)
+# Amazon, ByteDance and Intuit job boards (2026-12-24)
 
 ## Changed
 
-- Readers for amazon.jobs, TalentBrew (Intuit) and Njoyn (CGI); ByteDance on
-  TikTok's reader. Rows in `scraper/boards.csv`.
-- One live read each: Amazon 695 postings (513 early career, 39 in the two week
-  window), ByteDance 1,332 (408), Intuit 593 (23 by title), CGI 3,023 (72 by
-  title). ByteDance and CGI give no date, so all their kept postings count as
-  recent.
+- Readers for amazon.jobs and TalentBrew (Intuit); ByteDance on TikTok's
+  reader. Rows in `scraper/boards.csv`.
+- TikTok and ByteDance postings are dated by `id >> 32`. Migration
+  `d41a7c93e5b2` dates stored undated rows: the import never sends again a
+  posting older than two weeks, so they would have looked new.
+- ByteDance's Job Site is "company".
+- Live reads: Amazon 695 postings (513 early career, 39 in the two week
+  window), ByteDance 1,332 (408, 6), TikTok 3,540 (1,233, 53), Intuit 593
+  (23 by title).
 
 ## Decided
 
-- Amazon: only `business_category=studentprograms`. Early-career roles filed
-  elsewhere are missed.
-- IBM (AWS WAF challenge; API host's robots.txt redirects) and Infosys (403; no
-  job list on the landing page) are left out.
-- New systems fold to the "company" Job Site.
+- Amazon: only `business_category=studentprograms`.
+- IBM (AWS WAF challenge), Infosys (403; no job list) and CGI (no posting
+  date; 61 requests a read) are left out.
 
 ## Left
 
-- CGI costs 61 requests of about 375 KB a read. Narrowing it needs a form POST,
-  which `web.post` (JSON only) does not send.
-- Backend tests were not run.
+- Apply the migration: `docker compose -f selfhost/docker-compose.yml up -d`.
+- If another branch adds a migration off `c8e2f4a7b915`, re-parent one.
+- The migration was checked offline (`--sql`) only. Backend tests that need
+  Postgres were not run.
 
 ## Pick up
 

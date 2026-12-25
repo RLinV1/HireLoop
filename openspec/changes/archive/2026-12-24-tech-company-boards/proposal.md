@@ -4,10 +4,11 @@ Jobright lists jobs at large technology employers with a jobright.ai link only. 
 
 ## What Changes
 
-- Company job boards for Amazon (student programs only), ByteDance, Intuit and CGI.
-- New readers for amazon.jobs, TalentBrew careers sites and Njoyn; ByteDance is read by TikTok's reader.
-- Their Job Site on the Jobs page is "company" (ByteDance: "TikTok", as its hosts already are).
-- IBM and Infosys are left out: their sites refuse automated reads.
+- Company job boards for Amazon (student programs only), ByteDance and Intuit.
+- New readers for amazon.jobs and TalentBrew careers sites; ByteDance is read by TikTok's reader.
+- Their Job Site on the Jobs page is "company".
+- TikTok and ByteDance postings are dated from their ids; a migration dates the stored undated ones.
+- IBM, Infosys and CGI are left out: the first two refuse automated reads, CGI gives no posting date.
 
 ## Capabilities
 
@@ -15,8 +16,8 @@ Jobright lists jobs at large technology employers with a jobright.ai link only. 
 
 ### Modified Capabilities
 
-- `job-sources`: four more employers' own job lists are read.
+- `job-sources`: three more employers' own job lists are read, and TikTok and ByteDance postings are dated.
 
 ## Impact
 
-`scraper/` (readers, `boards.csv`), `backend/app/services/job_sites.py`, `selfhost/NO-PHONE-HOME.md`.
+`scraper/` (readers, `boards.csv`), `backend/app/services/job_sites.py` and its filter, one data migration, `selfhost/NO-PHONE-HOME.md`.

@@ -38,9 +38,6 @@ def _parts(ats: str, token: str) -> dict[str, str]:
         region, _, slug = token.rpartition("/")
         eu = "eu." if region == "eu" else ""
         return {"slug": slug, "api": f"api.{eu}lever.co", "site": f"jobs.{eu}lever.co"}
-    if ats == "njoyn":
-        sub, clid = token.split("/")
-        return {"sub": sub, "clid": clid}
     if ats == "tiktok":
         return {"api": TIKTOK_SITES[token][0]}
     if ats == "eightfold":

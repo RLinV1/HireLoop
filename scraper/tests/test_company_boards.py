@@ -1,4 +1,4 @@
-"""Amazon's own search, TalentBrew career sites, Njoyn, and ByteDance on TikTok's
+"""Amazon's own search, TalentBrew career sites, and ByteDance on TikTok's
 reader. The fixtures in `fixtures/providers/` are real responses from 2026-12-24,
 trimmed to a few postings and the fields the readers use."""
 
@@ -13,8 +13,8 @@ import pytest
 from workit_scraper import providers
 from workit_scraper.providers import Incomplete, TooLarge
 from workit_scraper.providers.systems import amazon as amazon_system
-from workit_scraper.providers.systems import njoyn as njoyn_system
 from workit_scraper.providers.urls import board_keys
+from workit_scraper.store import carry
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 
@@ -42,6 +42,26 @@ class TestByteDance:
         assert len(jobs) == 3
         assert jobs[0].apply_url == f"https://joinbytedance.com/search/{jobs[0].external_id}"
         assert jobs[0].key == f"tiktok/joinbytedance#{jobs[0].external_id}"
+
+    @pytest.mark.parametrize("token", ["lifeattiktok", "joinbytedance"])
+    def test_a_posting_is_dated_by_its_id(self, monkeypatch, token) -> None:
+        def row(posting_id: int) -> dict:
+            return {"id": str(posting_id), "title": "Software Engineer Intern"}
+
+        in_2090 = 3_786_912_000 << 32
+        rows = [row(7714584826079480117), row(1_000 << 32), row(in_2090), row(12)]
+        answer = {"code": 0, "data": {"count": len(rows), "job_post_list": rows}}
+        monkeypatch.setattr(providers.fetch, "_post_json", lambda *a, **k: answer)
+        dates = [job.posted_at for job in providers.tiktok(token, "x")]
+        assert dates == ["2026-12-02T06:09:10+00:00", None, None, None]
+
+    def test_a_stored_undated_posting_takes_the_date_on_the_next_read(self, monkeypatch) -> None:
+        payload = json.loads(fixture("bytedance-list.json"))
+        monkeypatch.setattr(providers.fetch, "_post_json", lambda *a, **k: payload)
+        fresh = providers.tiktok("joinbytedance", "ByteDance")[0]
+        stored = replace(fresh, posted_at=None, first_seen_at="2026-12-01T00:00:00+00:00")
+        assert fresh.posted_at
+        assert carry(fresh, {stored.key: stored}).posted_at == fresh.posted_at
 
     def test_its_link_names_the_board(self) -> None:
         assert board_keys("https://joinbytedance.com/search/7714584826079480117") == [
@@ -133,64 +153,3 @@ class TestTalentBrew:
         assert read.page.offices[0].startswith("Mountain View, California")
         assert "Responsibilities" in (read.description or "")
         assert replace(read, page=None).location == "Mountain View"
-
-
-class TestNjoyn:
-    TOKEN = "cgi/21001"
-
-    def serve(self, monkeypatch, *pages: str) -> list[str]:
-        asked: list[str] = []
-        answers = iter(pages)
-        monkeypatch.setattr(
-            providers.fetch, "_get_text", lambda url: asked.append(url) or next(answers)
-        )
-        return asked
-
-    def test_a_listing_row_is_a_posting(self, monkeypatch) -> None:
-        asked = self.serve(monkeypatch, fixture("njoyn-list.html"))
-        jobs = providers.njoyn(self.TOKEN, "CGI")
-        assert asked == ["https://cgi.njoyn.com/corp/xweb/xweb.asp?clid=21001&page=joblisting"]
-        first = jobs[0]
-        assert first.title == "ServiceNow Application Developer **"
-        assert first.external_id == "J1226-1626"
-        assert first.location == "Knoxville, United States"
-        assert first.department == "Software Development / Engineering"
-        assert first.apply_url == (
-            "https://cgi.njoyn.com/corp/xweb/xweb.asp?clid=21001&page=JobDetails&jobid=J1226-1626"
-        )
-        assert len(jobs) == 3
-        assert board_keys(first.apply_url) == [("njoyn", self.TOKEN)]
-
-    def test_later_pages_are_asked_by_number(self, monkeypatch) -> None:
-        one = fixture("njoyn-list.html").replace("Page 1 of 1", "Page 1 of 2")
-        one = one.replace("Results (3)", "Results (4)")
-        two = one.replace("J1226-1626", "J1226-9999")
-        asked = self.serve(monkeypatch, one, two)
-        paced: list[str] = []
-        assert len(providers.njoyn(self.TOKEN, "CGI", pace=paced.append)) == 4
-        assert asked[1].endswith("&page=joblisting&pn=2") and len(paced) == 1
-
-    def test_fewer_than_counted_is_not_whole(self, monkeypatch) -> None:
-        self.serve(monkeypatch, fixture("njoyn-list.html").replace("Results (3)", "Results (9)"))
-        with pytest.raises(Incomplete):
-            providers.njoyn(self.TOKEN, "CGI")
-
-    def test_too_many_pages_are_not_read(self, monkeypatch) -> None:
-        big = f"Page 1 of {njoyn_system.NJOYN_MAX_PAGES + 1}"
-        self.serve(monkeypatch, fixture("njoyn-list.html").replace("Page 1 of 1", big))
-        with pytest.raises(TooLarge):
-            providers.njoyn(self.TOKEN, "CGI")
-
-    def test_a_page_with_no_count_is_not_an_empty_board(self, monkeypatch) -> None:
-        self.serve(monkeypatch, "<html>Sorry</html>")
-        with pytest.raises(Incomplete):
-            providers.njoyn(self.TOKEN, "CGI")
-
-    def test_its_page_gives_the_description(self, monkeypatch) -> None:
-        self.serve(monkeypatch, fixture("njoyn-list.html"))
-        job = providers.njoyn(self.TOKEN, "CGI")[1]
-        asked = self.serve(monkeypatch, fixture("njoyn-job.html"))
-        read = providers.describe(job)
-        assert asked == [job.apply_url]
-        assert "root cause and trend analysis" in (read.description or "")
-        assert "I'm Interested" not in (read.description or "")

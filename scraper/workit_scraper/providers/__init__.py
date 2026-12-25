@@ -67,7 +67,6 @@ from workit_scraper.providers.systems.jazzhr import describe_jazzhr, jazzhr
 from workit_scraper.providers.systems.jibe import jibe
 from workit_scraper.providers.systems.jobvite import describe_jobvite, jobvite
 from workit_scraper.providers.systems.lever import lever
-from workit_scraper.providers.systems.njoyn import describe_njoyn, njoyn
 from workit_scraper.providers.systems.oracle import describe_oracle, oracle
 from workit_scraper.providers.systems.pinpoint import pinpoint
 from workit_scraper.providers.systems.recruitee import recruitee
@@ -109,7 +108,6 @@ PROVIDERS.update(
         "successfactors": systems.successfactors.PROVIDER,
         "amazon": systems.amazon.PROVIDER,
         "talentbrew": systems.talentbrew.PROVIDER,
-        "njoyn": systems.njoyn.PROVIDER,
     }
 )
 
@@ -137,7 +135,6 @@ __all__ = [
     "describe_icims",
     "describe_jazzhr",
     "describe_jobvite",
-    "describe_njoyn",
     "describe_oracle",
     "describe_rippling",
     "describe_smartrecruiters",
@@ -155,7 +152,6 @@ __all__ = [
     "lever",
     "listing_url",
     "name_url",
-    "njoyn",
     "oracle",
     "pinpoint",
     "plain_lines",

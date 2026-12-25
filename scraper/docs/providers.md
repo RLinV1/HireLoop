@@ -108,9 +108,11 @@ Tests: `tests/test_more_providers.py`.
   `tiktok/lifeattiktok` and ByteDance's `tiktok/joinbytedance`, whose list is on
   `jobs.bytedance.com`. Each is the POST its own search makes, which answers
   "invalid request" without a `website-path` header (`tiktok`, `en`). About 4,300
-  and 1,300 postings, 200 a request, with descriptions and no date, so each is
-  dated by when the scraper first saw it (`shortlist.recent`). ByteDance's Job
-  Site on the Jobs page is "TikTok", as auto apply already names those hosts.
+  and 1,300 postings, 200 a request, with descriptions and no date field: a
+  posting is dated by its 19-digit id, whose top half (`id >> 32`) is its
+  creation time (400 live TikTok rows: 2022-06 to 2026-12-22, none in the
+  future). Before 2015 or in the future is no date. ByteDance's Job
+  Site on the Jobs page is "company" (`job_sites.BYTEDANCE_URL_PATTERN`).
 - **Jibe** is a company's own careers site that fronts iCIMS
   (`careers.amd.com/jobs/{id}?icims=1`). `/api/jobs` lists every posting with its
   description, 100 a request. The board is the site's host, and only rows marked
@@ -135,7 +137,7 @@ Tests: `tests/test_more_providers.py`.
   robots.txt disallows the RSS feed, so the search page is the only list. A
   posting's id is its path.
 
-## Amazon, TalentBrew, Njoyn
+## Amazon, TalentBrew
 
 Tests: `tests/test_company_boards.py`. Their Job Site is "company".
 
@@ -146,16 +148,15 @@ Tests: `tests/test_company_boards.py`. Their Job Site is "company".
 - **TalentBrew** (Radancy; the token is the careers site's host) is read from
   `/sitemap.xml`, since robots.txt disallows `/search-jobs/`. Title and city are
   the URL's slugs until a kept posting's page gives its schema.org JobPosting.
-- **Njoyn** (`njoyn/{subdomain}/{client}`; CGI is `cgi/21001`) pages the results
-  table with `&pn=N`, 50 a page, one second apart (CGI: 3,023 postings, 61
-  pages). Its filters are a form post, so the list cannot be narrowed. No page
-  gives a date.
 
 ## Left out (checked 2026-12-24)
 
 - **IBM**: `careers.ibm.com` (Avature) answers our requests with an AWS WAF
   challenge, and its search API's host answers robots.txt with a redirect, which
   the check reads as disallowed.
+- **CGI** (Njoyn): neither its list nor a posting's page gives a date (the job
+  number holds only the month), and a read is 61 requests of 375 KB for 72 kept
+  postings.
 - **Infosys**: `career.infosys.com` answers 403, and `digitalcareers.infosys.com`
   is a landing page with no job list.
 
