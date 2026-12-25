@@ -46,7 +46,7 @@ WHAT IT DOES
 
 WHAT IT NEVER DOES
 • It never presses Next, Create Account or Sign In. It presses Submit only for Auto Apply's Submit for me, which you can turn off in Settings.
-• It never touches CAPTCHAs, emailed codes or consent boxes.
+• It never touches CAPTCHAs or emailed codes. On a form it fills, it ticks the terms, privacy and data-processing boxes and lists each one. It leaves other consent boxes to you.
 • It talks to one host only: the server you configured. No analytics, no tracking, no third parties.
 
 YOU NEED
