@@ -148,7 +148,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      looks to be outside the United States, unless the question names it), a
      GPA, school, degree or location box that asks something else, and a
      box that asks two questions at once. "Without sponsorship" wording is
-     answered by its meaning, a finished degree and a degree under way are
+     answered by its meaning, and so is work "for any employer" or "without
+     restriction" (Yes only when you need no sponsorship), a finished degree and a degree under way are
      different answers, and a required preferred name gets your first name,
      marked to check. Search boxes are never touched.
    - **Written questions**: a plain list of the form's written questions.

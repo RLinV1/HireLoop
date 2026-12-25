@@ -1295,6 +1295,17 @@ def test_unset_the_wait_scale_is_twelve_for_the_stacks_ollama_and_one_for_a_host
     assert wait_scale() == 1
 
 
+def test_the_old_templates_wait_scale_of_one_is_unset_for_the_stacks_ollama(monkeypatch):
+    from app.config import get_settings
+    from app.services.bank_import import wait_scale
+
+    monkeypatch.setenv("OLLAMA_URL", "http://ollama:11434")
+    monkeypatch.setattr(get_settings(), "resume_model_wait_scale", 1.0)
+    stack = LLM([Endpoint("http://ollama:11434/v1", "qwen3.5:4b")])
+    hosted = LLM([Endpoint("https://api.groq.com/openai/v1", "m")])
+    assert (wait_scale(stack), wait_scale(hosted)) == (12, 1)
+
+
 def test_an_empty_wait_scale_setting_is_unset(monkeypatch):
     # Compose passes ${RESUME_MODEL_WAIT_SCALE:-}, an empty string when unset
     from app.config import Settings

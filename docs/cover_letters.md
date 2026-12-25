@@ -103,7 +103,8 @@ job: {id, company, title, url, logo_url} | null}`. Routes are in the router's
 docstring (`backend/app/routers/cover_letters.py`).
 
 **A letter the local model writes is laid out like a career office's
-template** (`cover_letters.framed`): the user's name and contact line, the
+template** (`cover_letters.framed`): the user's name and contact line (the
+profile's contact email, else the sign-in one), the
 date, "Hiring Manager" and the company, "Dear Hiring Manager,", the body, then
 "Sincerely," and the name. The model writes only the body, 300 to 400 words in
 four full paragraphs (`cover_letters.WORDS`); a greeting or sign-off it writes

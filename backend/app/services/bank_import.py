@@ -865,11 +865,14 @@ LOCAL_WAIT_SCALE = 12.0
 def wait_scale(llm: LLM | None = None) -> float:
     """How many times the waits above a reading by `llm` gets:
     RESUME_MODEL_WAIT_SCALE when set, else LOCAL_WAIT_SCALE when the chain's
-    first model is the stack's Ollama, else 1 (a hosted model)."""
+    first model is the stack's Ollama, else 1 (a hosted model). A set 1 counts
+    as unset: .env.example shipped it until 2026-12-12, and those stacks
+    never gave a local model time to load, so the rules read every resume."""
     from app.config import get_settings
     from app.services import local_models
 
-    if (setting := get_settings().resume_model_wait_scale) is not None:
+    setting = get_settings().resume_model_wait_scale
+    if setting is not None and setting != 1:
         return setting
     if llm is not None and local_models.first_is_ollama(llm.endpoints):
         return LOCAL_WAIT_SCALE
