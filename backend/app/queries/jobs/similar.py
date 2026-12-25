@@ -22,7 +22,8 @@ NEAREST = 200
 
 FILLER = (
     r"\m(interns?|internships?|co-?ops?|new grads?|new graduates?|graduates?|early careers?|entry[- ]level"
-    r"|junior|jr|summer|fall|autumn|winter|spring|20[0-9][0-9]|full[- ]time|part[- ]time|programs?|campus"
+    r"|junior|jr|summer|fall|autumn|winter|spring|20[0-9][0-9]|full[- ]time|part[- ]time|campus"
+    r"|programs?(?!\s+(manag|coordinat|analy|special|direct|lead|assist|assoc))"
     r"|hire|university|college|students?|trainee|apprentice(ship)?|remote|hybrid)\M"
 )
 

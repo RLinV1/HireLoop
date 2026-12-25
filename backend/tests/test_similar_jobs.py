@@ -112,6 +112,14 @@ async def test_words_that_only_say_who_a_job_is_for_match_nothing(database):
     assert await _get(job) == []
 
 
+async def test_a_program_manager_is_not_any_manager(database):
+    job = await _seed(database, "Acme", "Program Manager Intern", role=None)
+    close = await _seed(database, "Globex", "Program Manager", role=None)
+    await _seed(database, "Initech", "Manager Trainee", role=None)
+
+    assert [j["id"] for j in await _get(job)] == [close]
+
+
 async def test_the_same_kind_of_job_comes_first(database):
     job = await _seed(database, "Acme", "Data Analyst Intern", role="data_analyst", job_type="internship")
     full_time = await _seed(database, "Globex", "Data Analyst", role="data_analyst", job_type="full_time")
