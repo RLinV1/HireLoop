@@ -154,7 +154,7 @@ const read = {
 // Each site: the page, how to reach its form, and its checks
 // [fact, reader, target, options]. "file" checks the resume's name; "none"
 // checks a field that must stay empty (another person, a question no saved
-// fact answers, a consent box).
+// fact answers, a certify box); "terms" a terms box, which is ticked.
 const SITES = {
   "greenhouse-like": { page: "greenhouse-like.html", checks: [
     ["first_name", "value", "#first_name"], ["last_name", "value", "#last_name"], ["email", "value", "#email"], ["phone", "value", "#phone"],
