@@ -57,6 +57,7 @@ from workit_scraper.providers.registry import (
     name_url,
     robots_urls,
 )
+from workit_scraper.providers.systems.amazon import amazon
 from workit_scraper.providers.systems.ashby import ashby
 from workit_scraper.providers.systems.bamboohr import bamboohr, describe_bamboohr
 from workit_scraper.providers.systems.eightfold import describe_eightfold, eightfold
@@ -66,6 +67,7 @@ from workit_scraper.providers.systems.jazzhr import describe_jazzhr, jazzhr
 from workit_scraper.providers.systems.jibe import jibe
 from workit_scraper.providers.systems.jobvite import describe_jobvite, jobvite
 from workit_scraper.providers.systems.lever import lever
+from workit_scraper.providers.systems.njoyn import describe_njoyn, njoyn
 from workit_scraper.providers.systems.oracle import describe_oracle, oracle
 from workit_scraper.providers.systems.pinpoint import pinpoint
 from workit_scraper.providers.systems.recruitee import recruitee
@@ -75,6 +77,7 @@ from workit_scraper.providers.systems.smartrecruiters import (
     smartrecruiters,
 )
 from workit_scraper.providers.systems.successfactors import describe_successfactors, successfactors
+from workit_scraper.providers.systems.talentbrew import describe_talentbrew, talentbrew
 from workit_scraper.providers.systems.tiktok import tiktok
 from workit_scraper.providers.systems.workable import describe_workable, workable
 from workit_scraper.providers.systems.workday import describe_workday, workday
@@ -104,6 +107,9 @@ PROVIDERS.update(
         "jobvite": systems.jobvite.PROVIDER,
         "smartrecruiters": systems.smartrecruiters.PROVIDER,
         "successfactors": systems.successfactors.PROVIDER,
+        "amazon": systems.amazon.PROVIDER,
+        "talentbrew": systems.talentbrew.PROVIDER,
+        "njoyn": systems.njoyn.PROVIDER,
     }
 )
 
@@ -120,6 +126,7 @@ __all__ = [
     "Refused",
     "TIMEOUT_S",
     "TooLarge",
+    "amazon",
     "ashby",
     "bamboohr",
     "cap",
@@ -130,10 +137,12 @@ __all__ = [
     "describe_icims",
     "describe_jazzhr",
     "describe_jobvite",
+    "describe_njoyn",
     "describe_oracle",
     "describe_rippling",
     "describe_smartrecruiters",
     "describe_successfactors",
+    "describe_talentbrew",
     "describe_workable",
     "describe_workday",
     "eightfold",
@@ -146,6 +155,7 @@ __all__ = [
     "lever",
     "listing_url",
     "name_url",
+    "njoyn",
     "oracle",
     "pinpoint",
     "plain_lines",
@@ -155,6 +165,7 @@ __all__ = [
     "robots_urls",
     "smartrecruiters",
     "successfactors",
+    "talentbrew",
     "tiktok",
     "workable",
     "workday",

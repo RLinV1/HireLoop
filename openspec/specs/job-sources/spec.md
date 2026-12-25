@@ -537,3 +537,17 @@ Home's Top Matches and Excellent Matches SHALL count and list only jobs the user
 #### Scenario: Full-time only
 - **WHEN** the user's preferences hold only Full-Time
 - **THEN** Top Matches lists no internship
+
+### Requirement: Employers' own job lists for Amazon, ByteDance, Intuit and CGI
+
+The `jobs` service SHALL read Amazon's student-program postings and the job lists
+of ByteDance, Intuit and CGI from those employers' own sites, honouring
+robots.txt, and keep early-career postings with the employer's own link.
+
+#### Scenario: An Amazon internship
+- **WHEN** a round reads Amazon's student programs and finds an internship
+- **THEN** the Jobs page lists it with its `amazon.jobs` link
+
+#### Scenario: A site that refuses automated reads
+- **WHEN** a board's robots.txt forbids its list
+- **THEN** the board is skipped and no request is made for the list

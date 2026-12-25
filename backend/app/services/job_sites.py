@@ -11,7 +11,7 @@ JobSiteKey = Literal[
 JobSourceKey = Literal["boards", "simplify", "jobright"]
 SITE_KEYS: tuple[str, ...] = get_args(JobSiteKey)
 SOURCE_KEYS: tuple[str, ...] = get_args(JobSourceKey)
-FOLDED = {"jibe": "icims"}
+FOLDED = {"jibe": "icims", "amazon": "company", "talentbrew": "company", "njoyn": "company"}
 
 HOSTS = SYSTEM_HOSTS | {
     "bamboohr": ("bamboohr.com",),
