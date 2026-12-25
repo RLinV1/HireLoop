@@ -16,13 +16,11 @@ Checked and not built (2026-12-22):
 - **UKG** (`recruiting.ultipro.com`, `recruiting2.ultipro.com`; 45 open postings
   on Simplify's list): no reader. Its list is
   `.../JobBoard/{id}/JobBoardView/LoadSearchResults`, which robots.txt disallows
-  (`Disallow: */JobBoardView`, longer than `Allow: */JobBoard/`), and
-  `polite.Robots` refuses the whole host anyway (next section). The list was
+  (`Disallow: */JobBoardView`, longer than `Allow: */JobBoard/`). The list was
   not requested.
 - **Eightfold**: the reader exists and each tenant's robots.txt has
-  `Allow: /api/pcsx`, but after `Disallow: /`. `polite.Robots` takes the first
-  rule that matches, so every Eightfold board is skipped with reason
-  "robots.txt". No board is in `boards.csv`.
+  `Allow: /api/pcsx` after `Disallow: /`. The longer rule wins, so
+  `polite.Robots` allows the list. No board is in `boards.csv` yet.
 - **JazzHR and Jobvite** had readers and no board only because nobody had run a
   curated-list import for them. 74 and 27 boards are now in `boards.csv`.
   Wyetech is on both JazzHR and Lever; the Lever board is retired
@@ -31,11 +29,24 @@ Checked and not built (2026-12-22):
 
 ## How robots.txt is matched
 
-`polite.Robots` uses the standard library's parser, which differs from RFC 9309:
-the first matching rule wins, not the longest, and `*` in a path is read as a
-plain character (checked on Python 3.12 and 3.14). So an `Allow` after
-`Disallow: /` does nothing, and a wildcard `Disallow` is not honoured. Both are
-open.
+`polite.Robots` matches as RFC 9309 says, with its own matcher: the standard
+library's `urllib.robotparser` takes the first matching rule and reads `*` as a
+plain character (checked on Python 3.12 and 3.14).
+
+- Every group naming our product token (`hireloop-scraper`, any case) is merged;
+  `HireLoop` names us too. With none, the `*` groups. A part of the token
+  (`scraper`) does not name us.
+- Only `Allow` and `Disallow` end a run of `User-agent` lines: a `Crawl-delay`,
+  `Sitemap` or blank line between them does not.
+- The longest matching pattern wins, `Allow` on a tie. `*` matches any run, a
+  trailing `$` the end. An empty `Disallow` allows. `/robots.txt` is always
+  allowed.
+- Paths and patterns are compared in one form: an encoded character (`%2C`, `%2F`)
+  equals the plain one, except `*`, `$`, `?`, `#` and `%`.
+- The match walks the pattern's parts with `str.find`, with no regex, so a
+  hostile file cannot make it backtrack.
+- Crawl-delay is read separately and its group is chosen as before
+  (`polite._Rules`).
 
 ## Where postings are missed
 
