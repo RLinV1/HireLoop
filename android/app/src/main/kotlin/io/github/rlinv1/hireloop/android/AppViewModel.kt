@@ -10,12 +10,14 @@ import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.AutoApplyPanel
 import io.github.rlinv1.hireloop.core.AutoApplySettings
 import io.github.rlinv1.hireloop.core.AutoApplyState
-import io.github.rlinv1.hireloop.core.DatePosted
+import io.github.rlinv1.hireloop.core.AppContract
+import io.github.rlinv1.hireloop.core.Choice
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
+import io.github.rlinv1.hireloop.core.JobFilter
 import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
 import io.github.rlinv1.hireloop.core.Swipe
@@ -46,9 +48,8 @@ data class SignInState(val busy: Boolean = false, val error: String? = null)
 /** The Filters dialog's Location, Role and Start Date choices, read from the server when it first opens. */
 data class FilterOptions(
     val loading: Boolean = false,
-    val places: List<Pair<String, String>> = emptyList(),
-    val roles: List<Pair<String, String>> = emptyList(),
-    val seasons: List<Pair<String, String>> = emptyList(),
+    /** The choices by the list the shared file names (`JobFilter.optionsFrom`). */
+    val lists: Map<String, List<Choice>> = emptyMap(),
     val error: String? = null,
     val loaded: Boolean = false,
 )
@@ -92,7 +93,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The website the HireLoop tab shows, or null until the API names one or the user types it. */
     val webAddress: StateFlow<String?> = _webAddress.asStateFlow()
 
-    private val _postedWithin = MutableStateFlow(DatePosted.valid(settings.postedWithin))
+    private val _contract = MutableStateFlow(settings.contract)
+    /** The Jobs page's filters, as the signed-in server lists them (docs/app-parity.md). */
+    val contract: StateFlow<AppContract> = _contract.asStateFlow()
+
+    private val _postedWithin = MutableStateFlow(validDays(settings.postedWithin))
     /** The swipe deck's Date Posted choice, as the Jobs page's. */
     val postedWithin: StateFlow<Int?> = _postedWithin.asStateFlow()
 
@@ -187,6 +192,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             _screen.value = Screen.SignedIn(account)
             if (_webAddress.value == null) findWebAddress(client)
+            viewModelScope.launch { readContract(client) }
             deck?.load()
             refreshStats()
         } catch (e: ApiException) {
@@ -225,9 +231,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         e.message
     }
 
+    /** A Date Posted choice the list still has, else none. */
+    private fun validDays(days: Int?): Int? = days?.takeIf { d -> _contract.value.datePosted.any { it.first == d } }
+
+    /** Reads the server's filters. A choice it no longer offers is dropped, which deals a new deck. */
+    private suspend fun readContract(client: HireLoopApi) {
+        val text = try {
+            client.contract()
+        } catch (_: IOException) {
+            return
+        }
+        if (api !== client) return
+        settings.keepContract(text)
+        _contract.value = settings.contract
+        setPostedWithin(validDays(_postedWithin.value))
+        setFilters(_filters.value.kept(_contract.value))
+    }
+
     /** A new Date Posted choice deals a new deck. */
     fun setPostedWithin(days: Int?) {
-        val valid = DatePosted.valid(days)
+        val valid = validDays(days)
         if (valid == _postedWithin.value) return
         settings.postedWithin = valid
         _postedWithin.value = valid
@@ -246,9 +269,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val places = FilterChoices.places(client.locations())
                 val facets = client.facets()
                 FilterOptions(
-                    places = places,
-                    roles = FilterChoices.roles(facets.role),
-                    seasons = FilterChoices.seasons(facets.startTerm),
+                    lists = mapOf(
+                        JobFilter.PLACES to places,
+                        JobFilter.ROLES to FilterChoices.roles(facets.role),
+                        JobFilter.SEASONS to FilterChoices.seasons(facets.startTerm),
+                    ),
                     loaded = true,
                 )
             } catch (e: IOException) {

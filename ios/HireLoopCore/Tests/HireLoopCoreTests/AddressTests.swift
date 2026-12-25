@@ -67,12 +67,3 @@ final class WebAddressTests: XCTestCase {
         XCTAssertTrue(WebAddress.sameSite(URL(string: "https://hireloop.example.com/x")!, web: "https://hireloop.example.com:443"))
     }
 }
-
-final class DatePostedTests: XCTestCase {
-    func testValid() {
-        XCTAssertEqual(DatePosted.valid(3), 3)
-        XCTAssertNil(DatePosted.valid(30))
-        XCTAssertNil(DatePosted.valid(nil))
-        XCTAssertEqual(DatePosted.options.map(\.label), ["Past 24 Hours", "Past 3 Days", "Past Week", "Past 2 Weeks"])
-    }
-}
