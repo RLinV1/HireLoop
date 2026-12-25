@@ -6,7 +6,7 @@ date. Two nullable columns rewrite no rows. Jobs already relisted before this
 stay NULL: their first date was not kept. Apply it before the deploy.
 
 Revision ID: b4d8f1a63c27
-Revises: a9c4e2f7b1d8
+Revises: e5a1c7d3b896
 Create Date: 2026-12-25 20:00:00.000000
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'b4d8f1a63c27'
-down_revision: str | Sequence[str] | None = 'a9c4e2f7b1d8'
+down_revision: str | Sequence[str] | None = 'e5a1c7d3b896'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
