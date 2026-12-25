@@ -67,6 +67,7 @@ class Job_Application(Base):
     # scraped postings never publish. A date, not an instant, so it is the
     # same day in every zone. NULL while none is set
     apply_by: Mapped[datetime.date | None] = mapped_column(Date)
+    interview_prep: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     # The company and title this student typed when they added the job
     # (d3f5a7c9e162, KAN-542). Shown to this student only while the job is
     # an added one (services/postings.py, typed_text), so a second student

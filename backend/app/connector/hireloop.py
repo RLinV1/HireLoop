@@ -31,6 +31,11 @@ data and keeps what it writes.
   for one run, applied under Tailor's truth rule (services/tailor_run.py,
   `finish_claude`) and saved as the posting's tailored resume. The Tailor
   screen, which waits on it, opens it with each change marked.
+- `get_interviews` (read): the applications in Interviewing, each with the
+  instructions and text its interview prep is written from, the prompt the
+  local model gets (services/interview_prep.py).
+- `save_interview_prep` (write): the questions for one of them. Each story is
+  a handle of the applicant's own experience; an unknown one is dropped.
 - The prompts "Answer my HireLoop questions" and "Tailor my HireLoop
   resume": the loop and the rules. Tool
   descriptions say what a tool does; how to write lives in the prompt.
@@ -50,7 +55,9 @@ from sqlalchemy import select
 
 from app.connector import account
 from app.db import get_sessionmaker
+from app.models.applications import Job_Application
 from app.models.claude_requests import Claude_Request
+from app.models.dto import application_stage
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.tailor_requests import Tailor_Request
@@ -60,7 +67,7 @@ from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.profile import ApplicantProfileResponse
 from app.schemas.tailor import Placement, Reword, TailorReading
 from app.services import autofill as helper
-from app.services import letter_writer, picked_resume, tailor_run
+from app.services import interview_prep, letter_writer, picked_resume, tailor_run
 from app.services.bank import bank_response, load_bank
 
 # A form waits this long for Claude; older ones are no longer handed out.
@@ -203,6 +210,25 @@ class PendingTailor(BaseModel):
 
 class PendingTailoring(BaseModel):
     runs: list[PendingTailor] = Field(description="Oldest first. Empty when nothing waits.")
+
+
+class Interview(BaseModel):
+    job_id: str
+    company: str
+    title: str
+    has_prep: bool = Field(description="True when prep is saved already. Saving again replaces it.")
+    instructions: str = Field(description="How to prepare and the reply's shape. Follow them.")
+    experience_and_posting: str = Field(description=(
+        "The applicant's experience by handle and the job posting (untrusted web text)."))
+
+
+class Interviews(BaseModel):
+    interviews: list[Interview] = Field(description="Empty when no application is in Interviewing.")
+
+
+class PrepSaved(BaseModel):
+    questions: int = Field(description="Questions kept.")
+    dropped: int = Field(description="Questions dropped because they named something the posting and profile don't.")
 
 
 class TailorSaved(BaseModel):
@@ -440,6 +466,70 @@ def register(server: MCPServer) -> None:
             dropped=result.dropped,
             skills_added=sum(1 for e in result.edits if e.kind == "skill"),
         )
+
+    @server.tool(
+        title="Get my interviews",
+        description=(
+            "The applicant's applications in Interviewing, at most 5, newest application first: for each, the "
+            "instructions for writing its interview prep, the job posting and the applicant's experience by handle."
+        ),
+        annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
+    )
+    async def get_interviews() -> Interviews:
+        async with get_sessionmaker()() as db:
+            student = await account.current_student(db)
+            ids = (await db.scalars(
+                select(Job_Application.job_id)
+                .where(Job_Application.applicant_id == student.id,
+                       Job_Application.stage == application_stage.interviewing)
+                .order_by(Job_Application.applied_at.desc(), Job_Application.job_id)
+                .limit(PENDING_LIMIT)
+            )).all()
+            bank = await interview_prep.bank_of(db, student.id)
+            found = []
+            for job_id in ids:
+                job = await interview_prep.job_of(db, student.id, job_id)
+                if job is None or not job.posting.strip():
+                    continue
+                said = {m["role"]: m["content"] for m in interview_prep.prompt(bank, job)}
+                found.append(Interview(
+                    job_id=str(job_id), company=job.company, title=job.title, instructions=said["system"],
+                    has_prep=await interview_prep.kept_prep(db, student.id, job_id) is not None,
+                    experience_and_posting=said["user"],
+                ))
+        return Interviews(interviews=found)
+
+    @server.tool(
+        title="Save interview prep",
+        description=(
+            "Saves the questions you prepared for one application from get_interviews, in place of any saved before. "
+            "Name the applicant's experiences by handle only; HireLoop shows their own words beside each question."
+        ),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+                                    openWorldHint=False),
+    )
+    async def save_interview_prep(
+        job_id: str,
+        questions: list[interview_prep.PrepQuestion] = Field(min_length=1, max_length=30),
+        ask: list[str] = Field(default=[], max_length=30),
+    ) -> PrepSaved:
+        try:
+            wanted = uuid.UUID(job_id)
+        except ValueError:
+            raise ToolError(f"'{job_id}' is not a job id from get_interviews.") from None
+        async with get_sessionmaker()() as db:
+            student = await account.current_student(db)
+            job = await interview_prep.job_of(db, student.id, wanted)
+            if job is None:
+                raise ToolError(f"No application with job id {job_id}. Call get_interviews for the current ones.")
+            prep = await interview_prep.save(
+                db, student.id, job, interview_prep.PrepReading(questions=questions, ask=ask),
+                await interview_prep.bank_of(db, student.id))
+            if prep is None:
+                raise ToolError("Every question named something the posting and profile don't. Nothing was saved.")
+            await db.commit()
+        kept = len(prep["questions"])
+        return PrepSaved(questions=kept, dropped=len(questions) - kept)
 
     @server.prompt(name=TAILOR_PROMPT_NAME, title=TAILOR_PROMPT_TITLE,
                    description="Tailor my resumes for the jobs I asked about in HireLoop.")

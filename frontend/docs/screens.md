@@ -89,6 +89,7 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 
 - Its job half is the job page itself. Tabs sit beside Back, for every stage. Back names the page that opened it.
 - **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **What You Sent** holds Key Information (short facts such as name, email and salary), Files (the resume and cover letter the form took) and the rest of the answers, marking the ones HireLoop AI wrote. **Possible Connections** show here before and after applying. The company name links to its company page when it has one. Apply By saves on a pick and says so in a toast with Undo.
+- **Interview Prep** is a tab while the application is in Interviewing (`interview-prep.tsx`): likely questions with the words of the posting each comes from, the user's own experiences that answer it (each a link to `/experiences`), the written answers they sent, and questions to ask. A story is always the bank's own text: the model only picks it (`../../docs/ai-models.md`, "Interview prep"). Nothing is written before the press.
 - Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and show on the application's timeline (and the Calendar, once it comes back).
 - Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume.
 

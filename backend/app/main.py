@@ -53,6 +53,7 @@ from app.routers.fill_events import router as fill_events_router
 from app.routers.fill_reports import router as fill_reports_router
 from app.routers.gmail import router as gmail_router
 from app.routers.intake import router as intake_router
+from app.routers.interview_prep import router as interview_prep_router
 from app.routers.job_system_requests import router as job_system_requests_router
 from app.routers.jobs import router as jobs_router
 from app.routers.linkedin_connections import router as linkedin_connections_router
@@ -184,6 +185,7 @@ app.include_router(extension_config_router)
 app.include_router(extension_rules_router)
 app.include_router(rules_anomalies_router)
 app.include_router(tracker_router)
+app.include_router(interview_prep_router)
 app.include_router(sent_applications_router)
 app.include_router(uninstall_answers_router)
 app.include_router(apply_app_router)

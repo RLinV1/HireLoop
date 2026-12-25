@@ -27,25 +27,27 @@ import { INBOX_LIVE } from "../../inbox/live";
  * request's there. They are tabs (`TabLinks`, KAN-766), not the switcher
  * they were: each is a different pane, not a look of one.
  */
-type Tab = "application" | "emails" | "job";
+type Tab = "application" | "prep" | "emails" | "job";
 
 /** The tab the page is showing. Your Application leads: it is what this
  *  page adds to the job's own, so any other ?tab= opens it. */
-function useTab(): Tab {
+function useTab(prep: boolean): Tab {
   const tab = useShallowParams().get("tab");
+  if (tab === "prep" && prep) return tab;
   return tab === "job" || (tab === "emails" && INBOX_LIVE) ? tab : "application";
 }
 
 /** The tabs, in the action bar beside Back, where the job page's sit.
  *  `base` is the page's own address, with no query. */
-export function ApplicationTabs({ base }: { base: string }) {
+export function ApplicationTabs({ base, prep }: { base: string; prep: boolean }) {
   return (
     <TabLinks
       shallow
       label="Application Tabs"
-      value={useTab()}
+      value={useTab(prep)}
       options={[
         { value: "application", label: "Your Application", href: base },
+        ...(prep ? [{ value: "prep", label: "Interview Prep", href: `${base}?tab=prep` }] : []),
         // Archived with the Inbox (KAN-428, ../../inbox/live.ts).
         ...(INBOX_LIVE ? [{ value: "emails", label: "Emails", href: `${base}?tab=emails` }] : []),
         { value: "job", label: "Overview", href: `${base}?tab=job` },
@@ -57,13 +59,16 @@ export function ApplicationTabs({ base }: { base: string }) {
 /** The pane for the tab shown, of the two the server drew. */
 export function TabPanes({
   application,
+  prep,
   emails,
   job,
 }: {
   application: ReactNode;
+  prep: ReactNode | null;
   emails: ReactNode | null;
   job: ReactNode;
 }) {
-  const tab = useTab();
+  const tab = useTab(prep !== null);
+  if (tab === "prep") return prep;
   return tab === "job" ? job : tab === "emails" ? emails : application;
 }
