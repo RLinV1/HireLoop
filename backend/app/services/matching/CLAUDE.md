@@ -188,17 +188,19 @@ over the whole feed.
 
 ## Similar jobs (`queries/jobs/similar.py`)
 
-`GET /jobs/{job_id}/similar`, for the foot of a job's page, compares posting
-vectors with each other: no bank and no model call. It reads the `NEAREST` (200)
-ids from the same HNSW index, then those rows.
+`GET /jobs/{job_id}/similar`, for the foot of a job's page, compares role tags
+and title words in Postgres: no vector, no bank and no model call, so it works
+on every stack. A default self-hosted stack stores no posting vectors
+(`EMBEDDING_PROVIDER: none`), and a first version built on them showed nothing
+there.
 
-- **`MIN_SIMILARITY` (0.75) is a judgement, not measured on real vectors.** It
-  sits above the 0.6 a bank needs for "Strong overall fit", since two postings
-  are the same kind of text.
-- **The cut-off is applied after the read, never in the index statement**: a
-  distance condition there would make the iterative scan read up to
-  `hnsw.max_scan_tuples` entries whenever few jobs are close.
-- **No exact ranking when the index returns few**: the list is just shorter.
+- **Closeness is the titles' trigram similarity, plus `SAME_ROLE` and
+  `SAME_TYPE`.** A job with the same role needs a title similarity of 0.3, any
+  other one 0.5. Both were picked by reading results for real postings
+  (2026-12-25).
+- **`FILLER` words are dropped before titles are compared** ("Intern", "Summer
+  2027"): with them, "Account Management Intern" matched every "Management
+  Internship". A title of nothing else gets no list.
 - **A copy is the same company and title in any place** (`same_job.read_title`),
   and one company gets two rows at most.
 

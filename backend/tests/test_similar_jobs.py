@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from sqlalchemy import event, text
+from sqlalchemy import text
 
 from app.deps import get_signed_in_applicant_id
 from app.main import app
@@ -14,9 +14,9 @@ from tests.test_saved_jobs import _seed_applicant
 pytestmark = pytest.mark.anyio
 
 
-def _row(title="Data Engineer", company="Globex", similarity=0.9, job_type=None):
+def _row(title="Data Engineer", company="Globex", closeness=0.9, job_type=None):
     return SimpleNamespace(
-        title=title, company_name=company, similarity=similarity, job_type=job_type, company_domain=None
+        title=title, company_name=company, closeness=closeness, job_type=job_type, company_domain=None
     )
 
 
@@ -28,16 +28,9 @@ def _titles(rows):
 
 
 def test_nearest_first_and_at_most_four():
-    rows = [_row(company=f"C{n}", similarity=0.8 + n / 100) for n in range(6)]
+    rows = [_row(company=f"C{n}", closeness=0.8 + n / 100) for n in range(6)]
 
     assert [company for company, _ in _titles(rows)] == ["C5", "C4", "C3", "C2"]
-
-
-def test_a_job_that_is_not_close_enough_never_shows():
-    close = _row(company="Close", similarity=similar.MIN_SIMILARITY)
-    far = _row(company="Far", similarity=similar.MIN_SIMILARITY - 0.001)
-
-    assert _titles([far, close]) == [("Close", "Data Engineer")]
 
 
 def test_copies_of_the_job_and_of_each_other_are_left_out():
@@ -62,23 +55,21 @@ def test_at_most_two_from_one_company():
     assert _titles(rows) == [("Globex", "Data Engineer"), ("Globex", "Web Engineer"), ("Initech", "Data Engineer")]
 
 
-def _vector(near: int) -> str:
-    return "[" + ",".join(["0.1"] * near + ["-0.1"] * (768 - near)) + "]"
-
-
-async def _seed(database, company: str, near: int | None = 750, *, title="Engineer", days=1,
-                status="published", source=None) -> str:
+async def _seed(database, company: str, title="Backend Software Engineer", *, days=1, role="software_engineer",
+                job_type=None, status="published", source=None) -> str:
     async with database() as session:
         job = await session.scalar(
             text(
                 "INSERT INTO job_postings (title, company_name, apply_url, status, experience_level,"
-                " posted_at, source, embedding) VALUES (:title, :company, :url, :status, 'new_grad',"
-                " now() - make_interval(days => :days), :source, CAST(:vector AS vector)) RETURNING id"
+                " job_type, posted_at, source) VALUES (:title, :company, :url, :status, 'new_grad',"
+                " CAST(:job_type AS job_type), now() - make_interval(days => :days), :source) RETURNING id"
             ),
             {"title": title, "company": company, "url": f"https://jobs.example/{uuid.uuid4().hex}",
-             "status": status, "days": days, "source": source,
-             "vector": None if near is None else _vector(near)},
+             "status": status, "days": days, "source": source, "job_type": job_type},
         )
+        if role:
+            await session.execute(
+                text("INSERT INTO job_role_tags (job_id, role_slug) VALUES (:job, :role)"), {"job": job, "role": role})
         await session.commit()
     return str(job)
 
@@ -92,13 +83,12 @@ async def _get(job: str) -> list[dict]:
 
 
 async def test_a_visitor_gets_the_close_listed_jobs_nearest_first(database):
-    job = await _seed(database, "Acme", 768)
-    second = await _seed(database, "Globex", 720)
-    first = await _seed(database, "Initech", 750)
-    await _seed(database, "Unrelated", 650)
-    await _seed(database, "Old", 760, days=30)
-    await _seed(database, "Closed", 760, status="closed")
-    await _seed(database, "Unembedded", None)
+    job = await _seed(database, "Acme")
+    second = await _seed(database, "Globex", "Software Engineer, Backend Platform")
+    first = await _seed(database, "Initech", "Backend Software Engineer II")
+    await _seed(database, "Unrelated", "Registered Nurse", role="nurse")
+    await _seed(database, "Old", days=30)
+    await _seed(database, "Closed", status="closed")
 
     found = await _get(job)
 
@@ -106,28 +96,51 @@ async def test_a_visitor_gets_the_close_listed_jobs_nearest_first(database):
     assert "description" not in found[0]
 
 
+async def test_a_title_alone_is_enough_without_a_role(database):
+    job = await _seed(database, "Acme", "Auto Glass Technician", role=None)
+    close = await _seed(database, "Globex", "Auto Glass Technician Trainee", role=None)
+    await _seed(database, "Initech", "Dental Technician", role=None)
+
+    assert [j["id"] for j in await _get(job)] == [close]
+
+
+async def test_words_that_only_say_who_a_job_is_for_match_nothing(database):
+    job = await _seed(database, "Acme", "Summer 2027 Intern", role=None)
+    await _seed(database, "Globex", "Summer 2027 Intern", role=None)
+    await _seed(database, "Initech", "Marketing Intern - Summer 2027", role="marketing_specialist")
+
+    assert await _get(job) == []
+
+
+async def test_the_same_kind_of_job_comes_first(database):
+    job = await _seed(database, "Acme", "Data Analyst Intern", role="data_analyst", job_type="internship")
+    full_time = await _seed(database, "Globex", "Data Analyst", role="data_analyst", job_type="full_time")
+    internship = await _seed(database, "Initech", "Data Analyst Intern", role="data_analyst", job_type="internship",
+                             days=3)
+
+    assert [j["id"] for j in await _get(job)] == [internship, full_time]
+
+
 async def test_copies_in_many_places_do_not_use_up_the_rows_read(database, monkeypatch):
     monkeypatch.setattr(similar, "NEAREST", 3)
-    job = await _seed(database, "Acme", 768)
+    job = await _seed(database, "Acme")
     for _ in range(4):
-        await _seed(database, "Acme", 768)
-    other = await _seed(database, "Globex", 750)
+        await _seed(database, "Acme")
+    other = await _seed(database, "Globex")
 
     assert [j["id"] for j in await _get(job)] == [other]
 
 
-async def test_nothing_without_a_vector_or_for_no_such_job(database):
-    job = await _seed(database, "Acme", None)
+async def test_nothing_for_no_such_job(database):
     await _seed(database, "Globex")
 
-    assert await _get(job) == []
     assert await _get(str(uuid.uuid4())) == []
 
 
 async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(database, monkeypatch):
     me = uuid.uuid4()
     await _seed_applicant(database, me)
-    job = await _seed(database, "Acme", 768)
+    job = await _seed(database, "Acme")
     saved = await _seed(database, "Saved")
     applied = await _seed(database, "Applied")
     hidden = await _seed(database, "Hidden", source="simplify")
@@ -150,27 +163,3 @@ async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(databa
 
     monkeypatch.delitem(app.dependency_overrides, get_signed_in_applicant_id)
     assert {j["id"] for j in await _get(job)} == {saved, applied, hidden, other}
-
-
-async def test_the_similar_query_reads_the_hnsw_index(database):
-    job = await _seed(database, "Acme", 768)
-    await _seed(database, "Globex")
-    ran = []
-    engine = database.kw["bind"]
-
-    def record(conn, cursor, statement, parameters, context, executemany):
-        if "<=>" in statement and "LIMIT" in statement:
-            ran.append((statement, parameters))
-
-    event.listen(engine.sync_engine, "before_cursor_execute", record)
-    try:
-        async with database() as session:
-            assert await similar.similar_jobs(session, uuid.UUID(job), uuid.uuid4())
-    finally:
-        event.remove(engine.sync_engine, "before_cursor_execute", record)
-
-    statement, parameters = ran[0]
-    async with engine.connect() as conn:
-        await conn.execute(similar._INDEX_ORDER)
-        plan = "\n".join((await conn.exec_driver_sql("EXPLAIN " + statement, tuple(parameters))).scalars())
-    assert "job_postings_embedding_hnsw_idx" in plan, plan

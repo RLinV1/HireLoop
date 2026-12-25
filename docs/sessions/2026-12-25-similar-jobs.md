@@ -5,13 +5,13 @@
   job page (OpenSpec `similar-jobs`).
 
 ## Decisions
-- Cut-off: cosine similarity 0.75 or more. The only threshold in the code is
-  0.6 between a bank and a posting ("Strong overall fit"); two postings are the
-  same kind of text and sit closer, so it is higher.
+- Matched on role tags and title words, not on stored vectors. The first
+  version used vectors, and a default stack has none (0 of 9,179 open postings
+  on a real one). The user asked for it to work on their setup.
+- The two title cut-offs and the filler words were picked by reading results
+  for real postings.
 - A copy is the same company and title (`same_job.py`'s reading) in any place,
   so one role opened in several cities shows once at most.
-- No exact fallback when the HNSW index returns few: the list is just shorter.
 
 ## Left
-- The cut-off is untested on real embeddings. Check a few job pages on a stack
-  with a provider and tune `MIN_SIMILARITY` (`queries/jobs/similar.py`).
+- Nothing.
