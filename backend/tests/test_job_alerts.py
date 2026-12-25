@@ -8,12 +8,14 @@ it. backend/CLAUDE.md's Tests section: test behaviour, never a prompt.
 
 import asyncio
 import uuid
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from app.auto_apply.pipeline import BATCH_SIZE, MIN_MATCH
+from app.queries.jobs.filters import JobFilters
 from app.services import job_alerts
 from tests.test_auto_apply_rules import GH, job
 
@@ -29,8 +31,8 @@ def fake_recommended(scored, calls):
 
 
 @pytest.fixture(autouse=True)
-def no_hidden_sites(monkeypatch):
-    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=[]))
+def no_preferences(monkeypatch):
+    monkeypatch.setattr(job_alerts, "preferred_filters", AsyncMock(return_value=JobFilters()))
 
 
 class FakeDB:
@@ -65,14 +67,15 @@ def test_build_digest_leaves_out_every_job_with_an_application(monkeypatch):
     assert kwargs["min_match"] == MIN_MATCH
 
 
-def test_build_digest_leaves_out_the_hidden_job_sites(monkeypatch):
+def test_build_digest_follows_the_job_preferences(monkeypatch):
     calls = []
     monkeypatch.setattr(job_alerts, "fetch_recommended", fake_recommended([], calls))
-    monkeypatch.setattr(job_alerts, "fetch_hidden_sites", AsyncMock(return_value=["lever"]))
+    saved = JobFilters(job_types=["full_time"], hidden_sites=["simplify"], tracked_by=APPLICANT)
+    monkeypatch.setattr(job_alerts, "preferred_filters", AsyncMock(return_value=saved))
 
     asyncio.run(job_alerts.build_digest(None, ACCOUNT))
 
-    assert calls[0]["filters"].hidden_sites == ["lever"]
+    assert calls[0]["filters"] == replace(saved, no_application_by=APPLICANT)
 
 
 def test_build_digest_drops_repeats_then_takes_batch_size(monkeypatch):
