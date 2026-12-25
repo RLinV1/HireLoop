@@ -778,7 +778,6 @@ html:has(.landing) {
   z-index: 2;
 }
 .draft > i,
-.pipe-lines > i,
 .header-marks > i {
   position: absolute;
   width: 6px;
@@ -796,30 +795,8 @@ html:has(.landing) {
  * The home hero's pipeline (hero-pipeline.tsx, 2026-11-21): four cells of
  * the drafting grid under the headline, one per product, each a framed box
  * with a scene of one application's way through it.
- *
- * Its own lines, from lg up, where the cells stand in one row from rail to
- * rail: a rule across the window at the cells' top, one down between each
- * pair of cells to the hero frame's foot (1.5rem below, `DraftLines`' gap),
- * and the frame's ink squares at every crossing.
+ * Only the sign-in screens draw it (auth-frame.tsx).
  */
-.pipe-lines {
-  display: none;
-}
-@media (min-width: 64rem) {
-  .pipe-lines {
-    display: block;
-    position: absolute;
-    inset: 0 0 -1.5rem;
-    pointer-events: none;
-  }
-}
-.pipe-v {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: rgb(15 23 42 / 0.08);
-}
 
 @layer components {
   /* A scene is drawn at 252px wide with every size in em; the box is a
@@ -870,19 +847,13 @@ html:has(.landing) {
  *
  * Opacity and transform only. Paused while the cells are off screen
  * (`HoldOffscreen`); with reduced motion nothing moves and every piece
- * shows finished. On the home page the loop starts when the cells arrive
- * (`.pipe-arrive`, below), on the sign-in screens on load: either way the
- * first scene starts at `--pipe-lead`, as the first frame closes. That is
- * 0.6s on the home page, where nothing else enters with the cells, and 1s
- * on the sign-in screens, whose frames are drawn after the form's rows.
+ * shows finished. The loop starts on load: the first scene starts at
+ * `--pipe-lead`, as the first frame closes, after the form's rows.
  */
 .pipe {
   --pipe-loop: 8s;
   --pipe-lead: 1s;
   --pipe-stagger: 0.25s;
-}
-.pipe-arrive .pipe {
-  --pipe-lead: 0.6s;
 }
 .pipe-anim {
   animation-duration: var(--pipe-loop);
@@ -890,13 +861,6 @@ html:has(.landing) {
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   animation-iteration-count: infinite;
   animation-fill-mode: both;
-}
-/* The home page's cells play from their first frame when they arrive, not
-   on load, when the loop ran below the screen and the cells came into view
-   at some point in it. Until then, and in the server's HTML, the pieces
-   stand finished (the cells are clipped until they arrive in any case). */
-.pipe-arrive:not([data-arrived="true"]) .pipe-anim {
-  animation-name: none;
 }
 .pipe[data-paused] .pipe-anim {
   animation-play-state: paused;
@@ -1060,7 +1024,7 @@ html:has(.landing) {
  * The home page's entrance (2026-11-21, the user's asks: only the hero's
  * words came in on load, and the entrance should use the grid; then the
  * first version's fades read as AI-made, so nothing here fades). The grid
- * draws itself and the content comes out of it, in about 1.7s:
+ * draws itself and the content comes out of it, in about 1.4s:
  *
  *   0s     the header drops down from above the window, as one bar: its
  *          content, its foot line and its rails together (a plain move,
@@ -1069,26 +1033,7 @@ html:has(.landing) {
  *   0.1s   the headline rises from behind its own foot, as from a slot;
  *          its line and the sign-up pair follow (`.hero-reveal`, `--rd`)
  *   0.3s   the rails draw down the hero's sides, from the header's foot
- *   0.55s  the pipeline's top rule grows from the centre
- *   0.6s   the four cells are drawn, left to right, 160ms apart: each is
- *          dragged out from its top left corner like a frame in a design
- *          tool, and an ink square rides the corner as its handle, then
- *          rests as the grid's mark at the cell's far corner; the square
- *          at a cell's near corner pops as its frame starts, and the
- *          divider at its far side draws down behind the handle
  *   0.9s   the frame's foot line grows
- *   1s     the first cell's scene starts as its frame closes, and each
- *          next cell's 0.25s after it (`.pipe-anim`'s delay: the wave)
- *   1.7s   the last frame closes
- *
- * Since the cells moved under That's why HireLoop exists (2026-11-23) their
- * part, from the top rule on, runs from the section's arrival and 0.4s
- * sooner (below): the top rule at 0.15s, the frames from 0.2s, the first
- * scene at 0.6s and the last frame closed at 1.28s.
- *
- * The cells' move is the user's pick (2026-11-21) over one where each cell
- * fed down out of the top rule like paper from a plotter, the two compared
- * in the page.
  *
  * No opacity anywhere: a piece is hidden by a clip, and where it also
  * moves, the clip and the translate are paired so the clip's edge stands
@@ -1097,9 +1042,9 @@ html:has(.landing) {
  * transform is left on an element once it has played (a clip left on the
  * header would hold its menu panels in its own box). CSS on the server's
  * HTML, so it plays before any script. Never a loading screen: the content
- * is in the HTML, and a curtain would hide a finished page. The lines and
- * the handles run from lg up, where the grid shows; below lg the header
- * drops, the words rise and the cells are drawn with no lines. The
+ * is in the HTML, and a curtain would hide a finished page. The lines run
+ * from lg up, where the grid shows; below lg the header drops and the words
+ * rise. The
  * header's drop runs only on a page that draws the grid. With reduced
  * motion nothing here runs and the page is simply there.
  */
@@ -1107,29 +1052,8 @@ html:has(.landing) {
   .hero-reveal {
     animation: load-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--rd, 0s) backwards;
   }
-  /* The pipeline cells (hero-pipeline.tsx): drawn as the section arrives,
-     not on load, when they would play below the screen. Hidden only once script has said the section
-     has not arrived, so the server's HTML shows them drawn. Their part of
-     the timeline above runs 0.4s sooner from the arrival (the frames from
-     0.2s, the first scene at 0.6s), since nothing enters before them
-     there: at the load timings the section stood still for its first
-     0.55s (2026-12-08). */
-  .pipe-arrive[data-arrived="true"] .pipe li {
-    animation: load-frame 0.6s cubic-bezier(0.65, 0, 0.35, 1) calc(0.2s + var(--i) * 0.16s)
-      backwards;
-  }
-  .pipe-arrive[data-arrived="false"] .pipe li {
-    clip-path: inset(0 100% 100% 0);
-  }
   .landing:has(.draft) .site-header > div {
     animation: load-drop 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  }
-}
-/* The handles travel a cell's width and the pipeline's height, which only
-   container units can say in a transform. */
-@media (min-width: 64rem) {
-  .pipe-lines {
-    container-type: size;
   }
 }
 @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
@@ -1137,42 +1061,11 @@ html:has(.landing) {
     transform-origin: top;
     animation: load-draw-y 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.3s backwards;
   }
-  .pipe-arrive[data-arrived="true"] .pipe-lines > .draft-h {
-    animation: load-draw-x 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.15s backwards;
-  }
-  /* `--k` on a line or a square is the cell it belongs to (0 to 3; the
-     top rule's last square closes the row, so it waits a cell longer). */
-  .pipe-arrive[data-arrived="true"] .pipe-lines > i.top-0 {
-    animation: load-mark 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) calc(0.15s + var(--k) * 0.16s)
-      backwards;
-  }
-  .pipe-lines > .pipe-v {
-    transform-origin: top;
-  }
-  .pipe-arrive[data-arrived="true"] .pipe-lines > .pipe-v {
-    animation: load-draw-y 0.4s ease-out calc(0.4s + var(--k) * 0.16s) backwards;
-  }
-  .pipe-arrive[data-arrived="true"] .pipe-lines > .pipe-handle {
-    animation: load-handle 0.6s cubic-bezier(0.65, 0, 0.35, 1) calc(0.2s + var(--k) * 0.16s)
-      backwards;
-  }
   .draft-first > .draft-h {
     animation: load-draw-x 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.9s backwards;
   }
   .draft-first > i {
     animation: load-mark 0.3s cubic-bezier(0.65, 0, 0.35, 1) 0.9s backwards;
-  }
-  .pipe-arrive[data-arrived="true"] .pipe-lines > i.top-full:not(.pipe-handle) {
-    animation: load-mark 0.3s cubic-bezier(0.65, 0, 0.35, 1) 0.5s backwards;
-  }
-  .pipe-arrive[data-arrived="false"] .pipe-lines > .draft-h {
-    transform: scaleX(0);
-  }
-  .pipe-arrive[data-arrived="false"] .pipe-lines > .pipe-v {
-    transform: scaleY(0);
-  }
-  .pipe-arrive[data-arrived="false"] .pipe-lines > i {
-    transform: translate(-50%, -50%) scale(0);
   }
 }
 @keyframes load-draw-x {
@@ -1204,23 +1097,6 @@ html:has(.landing) {
   to {
     transform: translateY(0);
     clip-path: inset(0 -2em -0.25em -2em);
-  }
-}
-/* A cell dragged out from its top left corner. Open past the right and
-   the foot at its end, so nothing beside the cell is cut as it lands. */
-@keyframes load-frame {
-  from {
-    clip-path: inset(0 100% 100% 0);
-  }
-  to {
-    clip-path: inset(0 -1rem -1rem 0);
-  }
-}
-/* A cell's handle: from the cell's top left corner (a cell's width to the
-   left of its resting place and the pipeline's height above it) to rest. */
-@keyframes load-handle {
-  from {
-    transform: translate(calc(-50% - 25cqw), calc(-50% - 100cqh));
   }
 }
 /* The header, down from above the window. */
