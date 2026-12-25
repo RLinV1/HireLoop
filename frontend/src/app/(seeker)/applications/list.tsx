@@ -305,7 +305,7 @@ type Group<R> = {
  * they can be seen and removed together. By Job Type or Workplace, A to Z,
  * then Not Listed. An empty group is not drawn.
  */
-function groupRows<R extends { original: Application }>(
+export function groupRows<R extends { original: Application }>(
   rows: R[],
   by: Exclude<GroupBy, "none">,
 ): Group<R>[] {
