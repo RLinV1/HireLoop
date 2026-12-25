@@ -336,3 +336,15 @@ test("an unticked box stays unticked when a later Fill injects the files afresh"
   assert.equal(doc.getElementById("box").checked, false);
   assert.equal(row.status, "needs");
 });
+
+test("a tab filled again after HireLoop restarted waits for the applicant's own Submit", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const all = await w.deps.store.get("queueTabs");
+  await w.deps.store.set({ queueTabs: { ...all, [tab]: { ...all[tab], refilled: true } } });
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, account: false, submit: true };
+  assert.equal(await w.q.filled(tab, counts, 0, page), "ready");
+  assert.deepEqual(w.presses, []);
+});

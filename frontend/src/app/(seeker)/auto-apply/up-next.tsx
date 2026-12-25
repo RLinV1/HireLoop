@@ -293,6 +293,7 @@ export function UpNext({ items, saved }: { items: ActivityItem[]; saved: SavedJo
           picked={picked}
           onPick={(ids) => setPicked(new Set(ids))}
           onAction={act}
+          busy={pending}
           onResume={setResumeFor}
           onRemove={(row) => remove([row])}
           onRemoveAll={remove}

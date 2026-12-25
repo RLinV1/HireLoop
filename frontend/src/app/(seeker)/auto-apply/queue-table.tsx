@@ -12,6 +12,7 @@ import { useCallback, useState, type ComponentType, type ReactNode } from "react
 
 import { ClickableRow } from "@/components/clickable-row";
 import { CompanyLogo } from "@/components/company-logo";
+import { LightningRoundedIcon } from "@/components/custom-icons";
 import { PlusIcon } from "@/components/icons";
 import { MATCH_BAND_GLYPH, MatchBadge } from "@/components/match-badge";
 import { Reflow } from "@/components/reflow";
@@ -249,6 +250,7 @@ export function QueueTable({
   picked,
   onPick,
   onAction,
+  busy,
   onResume,
   onRemove,
   onRemoveAll,
@@ -260,6 +262,7 @@ export function QueueTable({
   onPick: (ids: string[]) => void;
   /** The row's one action (`actionOf`). */
   onAction: (row: QueueRow) => void;
+  busy: boolean;
   onResume: (row: QueueRow) => void;
   onRemove: (row: QueueRow) => void;
   /** Every closed posting's job out of the queue at once, from its group's
@@ -373,6 +376,7 @@ export function QueueTable({
                         picked={picked.has(row.id)}
                         onPick={pick}
                         onAction={onAction}
+                        busy={busy}
                         onResume={onResume}
                         onRemove={onRemove}
                       />
@@ -394,6 +398,7 @@ function Row({
   picked,
   onPick,
   onAction,
+  busy,
   onResume,
   onRemove,
 }: {
@@ -405,6 +410,7 @@ function Row({
   picked: boolean;
   onPick: (row: QueueRow, on: boolean) => void;
   onAction: (row: QueueRow) => void;
+  busy: boolean;
   onResume: (row: QueueRow) => void;
   onRemove: (row: QueueRow) => void;
 }) {
@@ -462,7 +468,7 @@ function Row({
       </TableCell>
 
       <TableCell className={cn(TD, ALIGN, "overflow-hidden")}>
-        <Status row={row} byStatus={byStatus} onAction={onAction} />
+        <Status row={row} byStatus={byStatus} busy={busy} onAction={onAction} />
       </TableCell>
 
       <TableCell className={cn(TD, "overflow-hidden py-0 text-center")}>
@@ -518,7 +524,14 @@ function Row({
       <TableCell
         className={cn(TD, "text-center", STICKY_END, "py-0 transition-colors", frozenFill(picked))}
       >
-        {row.tab !== "applied" && <RowMenu item={row} onResume={onResume} onRemove={onRemove} />}
+        {row.tab !== "applied" && (
+          <RowMenu
+            item={row}
+            onStart={canOpen(row) && !busy ? () => onAction(row) : undefined}
+            onResume={onResume}
+            onRemove={onRemove}
+          />
+        )}
       </TableCell>
     </>
   );
@@ -558,10 +571,11 @@ function Row({
  *   Tab Closed, Not         a job whose batch tab the student closed before
  *   Submitted               HireLoop saw its submit (KAN-512): amber, one item
  *   Needs You               any other started job whose tab was closed
- *   (nothing)               a queued job, whatever it holds: its group's
- *                           name says it, and its questions show once it
- *                           starts (they can be written ahead on Written
- *                           Answers)
+ *   Start Applying          a queued job, whatever it holds: its questions
+ *                           show once it starts (they can be written ahead
+ *                           on Written Answers). The cell was blank until
+ *                           2026-12-25, and the user could not tell how to
+ *                           start the job
  *
  * A click goes where the student finishes it (`onAction`, ./up-next.tsx):
  * the job's tab, opened again if it was closed.
@@ -577,10 +591,12 @@ function Status({
   row,
   byStatus,
   onAction,
+  busy,
 }: {
   row: QueueRow;
   byStatus: boolean;
   onAction: (row: QueueRow) => void;
+  busy: boolean;
 }) {
   // Its group, Posting Closed, says it (2026-11-10), as Queued's name says
   // a queued job's state; under another Group By the cell says it, in ink
@@ -597,7 +613,18 @@ function Status({
   // A queued job shows no questions: they wait for it to start (asked for 2026-10-29), though they
   // can be written ahead on Written Answers.
   if (row.group === "queued") {
-    return byStatus ? null : <PlainStatus Icon={ClockIcon} label="Queued" ink="text-ink-meta" />;
+    return (
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={busy}
+        aria-label={`Start applying to ${row.role} at ${row.company}`}
+        onClick={() => onAction(row)}
+      >
+        <LightningRoundedIcon aria-hidden />
+        Start Applying
+      </Button>
+    );
   }
   const waiting = row.tab === "needs_you" ? tabReason(row.reason) : null;
   if (row.questions && !waiting && row.tab !== "filling" && row.tab !== "applied") {

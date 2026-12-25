@@ -1881,3 +1881,57 @@ With the applicant's Create Accounts for Me setting on (the default), a fill SHA
 
 - **WHEN** the page shows an error after the press
 - **THEN** the panel repeats what the page says and nothing is retried
+
+### Requirement: An unpacked install restarts when its files changed
+
+An install that does not come from the Chrome Web Store SHALL detect that its
+files on disk differ from those it started with, and SHALL NOT inject content
+scripts until it has restarted.
+
+#### Scenario: Fill after an update
+
+- **WHEN** the files changed on disk and the person presses Fill
+- **THEN** nothing is injected
+- **AND** the panel says HireLoop was updated and offers Restart HireLoop
+
+#### Scenario: Auto Apply tab after an update
+
+- **WHEN** a queue tab loads while the files differ
+- **THEN** the tab shows the same reason and stays in the queue
+
+#### Scenario: Nothing would be lost
+
+- **WHEN** a page finishes loading, the files differ, and no queue tab, pending
+  submit, fill, draft or HireLoop panel is open
+- **THEN** the extension restarts itself once
+
+#### Scenario: Open Auto Apply tabs after a restart
+
+- **WHEN** the extension restarts while Auto Apply tabs are open
+- **THEN** each one whose Submit was not pressed is filled again
+- **AND** Submit for Me does not press Submit there, since the person may have
+  been typing
+
+#### Scenario: Restart asked by a page
+
+- **WHEN** a web page or content script asks for the restart
+- **THEN** it is refused
+
+### Requirement: A queued job can be started from its own row
+
+The Auto Apply page SHALL give each queued job whose posting is open a Start Applying button in its row and in its row menu. It SHALL open that job alone through the extension, as picking the row and pressing Auto Apply does.
+
+#### Scenario: Starting one job
+
+- **WHEN** the user presses Start Applying on a queued job
+- **THEN** the extension opens that job's form in a background tab and the row shows Filling
+
+#### Scenario: The extension is missing
+
+- **WHEN** the user presses Start Applying without the extension
+- **THEN** the page says to install it and the job stays queued
+
+#### Scenario: A closed posting
+
+- **WHEN** a queued job's posting has closed
+- **THEN** its row and menu offer no Start Applying
