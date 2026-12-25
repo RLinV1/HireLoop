@@ -17,14 +17,16 @@ async function setup({ tabs, hiring = () => false, own, framed = false, storage 
   let active = 1;
   let pending = null;
   let activated;
+  let receive;
   const chrome = {
-    runtime: { id: "me", onMessage: { addListener() {} } },
+    runtime: { id: "me", onMessage: { addListener(fn) { receive = fn; } } },
     storage,
     tabs: {
       query: async () => [{ id: active, windowId: 1 }],
       get: async (id) => tabs[id],
       getCurrent: async () => own,
       sendMessage: async () => ({}),
+      connect: () => ({ onDisconnect: { addListener() {} }, disconnect() {} }),
       onActivated: { addListener(fn) { activated = fn; } },
       onUpdated: { addListener() {} },
       onRemoved: { addListener() {} },
@@ -65,6 +67,10 @@ async function setup({ tabs, hiring = () => false, own, framed = false, storage 
   return {
     calls, ready, shadow, tabs,
     answer: async (granted) => { pending.resolve(granted); await tick(20); },
+    review: async (frameId, results) => {
+      receive({ type: "reviewReady", id: 1, results, job: { title: `Frame ${frameId}` } }, { id: "me", tab: { id: 1, windowId: 1 }, frameId, documentId: `d${frameId}` });
+      await tick(20);
+    },
     switchTo: (id) => { active = id; },
     activate: async (id) => { activated({ tabId: id, windowId: 1 }); await tick(20); },
     press: () => shadow().querySelector(".act button.primary").click(),
@@ -163,4 +169,14 @@ test("the side panel says why the queue's tab waits, and follows the change", as
   changed({ queueTabs: {} }, "session");
   await tick(10);
   assert.equal(line.hidden, true);
+});
+
+test("only the application shows, with no menu of the page's other forms", async () => {
+  const t = await setup({ tabs: { 1: { id: 1, windowId: 1, url: "https://initech.com/careers" } } });
+  const row = (label, key) => ({ d: { kind: "text", label, index: 0 }, key, status: "filled", value: "Sam" });
+  const open = () => [...document.querySelectorAll(".review")].filter((n) => !n.hidden).map((n) => n.dataset.frame);
+  await t.review(0, [row("Email", "email")]);
+  await t.review(4, [row("First Name", "first_name"), row("Last Name", "last_name")]);
+  assert.deepEqual(open(), ["4"]);
+  assert.equal(document.querySelector("#reviews select"), null);
 });

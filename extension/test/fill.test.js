@@ -930,3 +930,32 @@ test("a state picked after the page refilled the list is kept", async () => {
   );
   assert.equal(doc.getElementById("s").value, "Texas");
 });
+
+const UNKNOWN = `
+  <label for="ex">Have you worked at Initech before?*</label>
+  <div class="select__control"><input id="ex" role="combobox" aria-required="true" aria-expanded="false"></div>
+  <fieldset><legend>Which shift suits you? *</legend>
+    <label><input type="radio" name="shift" value="d" required> Day</label>
+    <label><input type="radio" name="shift" value="n" required> Night</label></fieldset>
+  <label><input id="agree" type="checkbox" required> I agree to the privacy policy</label>`;
+const unknownPage = () => new (require("jsdom").JSDOM)(`<body><form>${UNKNOWN}</form></body>`, { pretendToBeVisual: true }).window.document;
+
+test("fill again keeps the answers the applicant picked to questions it has no saved answer for", async () => {
+  const doc = unknownPage();
+  const run = async () => fillAll(scan(doc), buildFacts(sampleData()), quick);
+  assert.deepEqual((await run()).map((r) => r.status), ["needs", "needs", "needs"]);
+  doc.getElementById("ex").insertAdjacentHTML("beforebegin", '<div class="select__single-value">No</div>');
+  doc.querySelector("[value=d]").checked = true;
+  doc.getElementById("agree").checked = true;
+  const again = await run();
+  assert.deepEqual(again.map((r) => r.status), ["kept", "kept", "kept"]);
+  assert.ok(again.every((r) => !r.preset));
+});
+
+test("an answer the page came with is kept but told apart from the applicant's own", async () => {
+  const doc = unknownPage();
+  doc.querySelector("[value=n]").checked = true;
+  doc.getElementById("agree").checked = true;
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), quick);
+  assert.deepEqual(results.map((r) => [r.status, Boolean(r.preset)]), [["needs", false], ["kept", true], ["kept", true]]);
+});

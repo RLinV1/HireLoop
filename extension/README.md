@@ -143,6 +143,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
+     Answer one on the page and **Fill again** drops it from the list.
      A question that only looks like a saved answer is left to you, not guessed:
      work authorization or sponsorship for another country (or on a job that
      looks to be outside the United States, unless the question names it), a
@@ -548,7 +549,10 @@ Routes (`backend/app/routers/site_accounts.py`):
 
 - A form inside another site's frame cannot be reached with `activeTab`. The
   panel links the embedded form so you can open it in its own tab. A frame
-  from the same site is filled and gets its own panel.
+  from the same site is filled too. The panel shows one form, the one with
+  the most fields HireLoop knows, with no menu of the others. Beside a hiring
+  system's embedded form, the page's own form is left alone unless it takes a
+  file or a password.
   A careers page that loads its hiring system's form in a frame after the
   page opened is watched for 60 seconds: a frame of a hiring system (only
   those hosts) that shows up in that time is filled too, once its fields have

@@ -562,8 +562,20 @@
     preference: "Not in your saved data",
   };
 
+  /**
+   * A question with no saved answer. One the applicant answered since an
+   * earlier look is theirs; one that already held an answer at first sight is
+   * `preset`, maybe the page's own default, so nothing is submitted for them
+   * (main.js).
+   */
+  const seenBlank = new WeakSet();
+  function heldAnswer(d) {
+    return seenBlank.has(d.el) ? { status: "kept" } : { status: "kept", preset: true };
+  }
+
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
+    if (!d.filled) seenBlank.add(d.el);
     if (key === "resume") {
       if (d.filled) return { status: "kept" };
       const file = ctx.getResume ? await ctx.getResume() : null;
@@ -587,8 +599,8 @@
       // Tick terms boxes (Settings > Auto Apply): the site's terms, privacy
       // policy or data processing only, never a fact about the applicant.
       const label = submit.labelOf(d);
+      if (d.filled) return heldAnswer(d);
       if (ctx.tickTerms && d.kind === "checkbox" && submit.termsBox(label)) {
-        if (d.el.checked) return { status: "kept" };
         return check(d.el)
           ? { status: "review", value: "Ticked", ticked: label, reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" }
           : { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
@@ -604,6 +616,7 @@
       return { status: "needs", reason: `Not your resume: attach this document yourself (${asked ? asked.slice(0, 120) : "upload"})` };
     }
     if (key === null) {
+      if (d.filled) return d.required ? heldAnswer(d) : { status: "kept" };
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }
     if (d.filled) return { status: "kept" };
