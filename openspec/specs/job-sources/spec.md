@@ -707,6 +707,26 @@ The daily digest, in the bell and by email, SHALL list only jobs the user's save
 - **WHEN** no match fits the user's preferences
 - **THEN** no notification and no email is sent
 
+### Requirement: Stored slug titles are replaced by the page's title
+
+The stack SHALL read once more the page of each open iCIMS posting of the last
+two weeks whose stored title is all lower case, and take the page's title. Role
+tags SHALL come from the stored title. A page read that gives no description
+SHALL keep the stored description and facts, and SHALL keep or replace a
+posting's pay as a whole.
+
+#### Scenario: A card that shows a slug
+- **WHEN** the database is migrated and the next round reads the posting's page
+- **THEN** the card shows the page's title, and its role tags follow that title
+
+#### Scenario: A page with a lowercase title
+- **WHEN** the page itself states an all-lowercase title
+- **THEN** it is stored and the page is not read again
+
+#### Scenario: A page that no longer describes the job
+- **WHEN** the read page gives no description
+- **THEN** the stored description and facts stay
+
 ### Requirement: A town is read in the US state or country written after it
 A posting's location that names the USA SHALL NOT be read as a city outside the US, unless that city has a million people or more and the location also names another US city. A US state written after a town the data knows only abroad SHALL place the town in that state, unless that town has a million people or more. Places joined with "; " SHALL each be read on their own.
 

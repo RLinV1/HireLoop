@@ -17,8 +17,14 @@ from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Job, Refused, fetch
 from workit_scraper.shortlist import Tag, stage
 
-from app.scripts.import_jobs import Report, _sync_locations, parse_posted_at
+from app.scripts.import_jobs import (
+    Report,
+    _sync_locations,
+    _sync_roles,
+    parse_posted_at,
+)
 from app.services.location_resolver import LocationResolver
+from app.services.role_resolver import RoleResolver
 
 logger = logging.getLogger(__name__)
 
@@ -85,23 +91,36 @@ _STALE_QUERY = text("""\
 _BULK_UPDATE_POSTINGS = text("""\
     UPDATE job_postings jp SET
         title = COALESCE(v.title, jp.title),
-        description = v.description,
-        embedding = CASE WHEN jp.description IS DISTINCT FROM v.description
+        description = COALESCE(v.description, jp.description),
+        embedding = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                          THEN NULL ELSE jp.embedding END,
-        keywords = CASE WHEN jp.description IS DISTINCT FROM v.description
+        keywords = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                         THEN NULL ELSE jp.keywords END,
-        keywords_hash = CASE WHEN jp.description IS DISTINCT FROM v.description
+        keywords_hash = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                               THEN NULL ELSE jp.keywords_hash END,
-        job_type = v.job_type::job_type,
-        experience_level = v.experience_level::experience_level,
+        job_type = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.job_type, v.job_type::job_type) ELSE v.job_type::job_type END,
+        experience_level = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.experience_level, v.experience_level::experience_level) ELSE v.experience_level::experience_level END,
         work_style = COALESCE(v.work_style::work_style, jp.work_style),
-        salary_min = v.salary_min,
-        salary_max = v.salary_max,
-        salary_currency = COALESCE(v.salary_currency, jp.salary_currency),
-        salary_period = COALESCE(v.salary_period::salary_period, jp.salary_period),
-        min_years_experience = v.min_years,
-        start_term = v.start_term,
-        sponsorship = v.sponsorship::visa_sponsorship,
+        salary_min = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_min ELSE v.salary_min END,
+        salary_max = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_max ELSE v.salary_max END,
+        salary_currency = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_currency ELSE COALESCE(v.salary_currency, jp.salary_currency) END,
+        salary_period = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+            THEN jp.salary_period ELSE COALESCE(v.salary_period::salary_period, jp.salary_period) END,
+        min_years_experience = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.min_years_experience, v.min_years) ELSE v.min_years END,
+        start_term = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.start_term, v.start_term) ELSE v.start_term END,
+        sponsorship = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.sponsorship, v.sponsorship::visa_sponsorship) ELSE v.sponsorship::visa_sponsorship END,
         posted_at = COALESCE(jp.posted_at, v.posted_at),
         updated_at = now()
     FROM unnest(
@@ -119,6 +138,7 @@ _BULK_UPDATE_POSTINGS = text("""\
            min_years, start_term, sponsorship, posted_at, title)
     WHERE jp.apply_url = v.apply_url
       AND jp.company_id IS NULL AND jp.status = 'published'
+    RETURNING jp.id, jp.apply_url
 """)
 
 _BULK_FILL_LOCATIONS = text("""\
@@ -194,6 +214,7 @@ async def fetch_descriptions(
     *,
     robots: Robots | None = None,
     resolver: LocationResolver | None = None,
+    role_resolver: RoleResolver | None = None,
 ) -> None:
     """Phase 2: fetch descriptions for postings that lack a current one.
 
@@ -224,7 +245,7 @@ async def fetch_descriptions(
         )
     for offset in range(0, len(results), DESCRIPTION_BATCH_SIZE):
         fetched, failed = await commit_description_batch(
-            conn, results[offset : offset + DESCRIPTION_BATCH_SIZE], resolver
+            conn, results[offset : offset + DESCRIPTION_BATCH_SIZE], resolver, role_resolver
         )
         summary["descriptions_fetched"] += fetched
         summary["descriptions_failed"] += failed
@@ -255,6 +276,7 @@ async def commit_description_batch(
     conn: AsyncConnection,
     batch: list[tuple],
     resolver: LocationResolver | None = None,
+    role_resolver: RoleResolver | None = None,
 ) -> tuple[int, int]:
     """Write one batch of description results to the database and commit.
     Returns ``(fetched_count, failed_count)``.
@@ -288,7 +310,11 @@ async def commit_description_batch(
     for row, described, error in batch:
         if error == "refused":
             continue
-        if described and described.page:
+        untold = (
+            described and described.page and PROVIDERS[described.ats].page_title
+            and not described.page.description and described.title == row.title
+        )
+        if described and described.page and not untold:
             facts = described.page.facts
             pay = facts.pay if facts else None
             urls.append(row.apply_url)
@@ -322,7 +348,7 @@ async def commit_description_batch(
             )
 
     if urls:
-        await conn.execute(_BULK_UPDATE_POSTINGS, {
+        written = await conn.execute(_BULK_UPDATE_POSTINGS, {
             "apply_urls": urls, "descriptions": descs,
             "job_types": jts, "experience_levels": els,
             "work_styles": wss,
@@ -333,6 +359,15 @@ async def commit_description_batch(
             "posted_ats": posted,
             "titles": titles,
         })
+        if role_resolver:
+            page_titles = {url: title for url, title in zip(urls, titles, strict=True) if title}
+            ids = {row.apply_url: row.id for row in written if row.apply_url in page_titles}
+            await _sync_roles(
+                conn,
+                {url: role_resolver.resolve(page_titles[url]) for url in ids},
+                ids,
+                Report(),
+            )
     if offices and resolver:
         await _fill_locations(conn, offices, resolver)
     if ok_urls:
