@@ -48,6 +48,11 @@ A fill SHALL always tick a checkbox that only accepts the site's terms, its priv
 - **WHEN** a box says only "I agree" and the words around it do not mention terms or privacy
 - **THEN** it is left for the applicant
 
+#### Scenario: A refusal, an opt-in or a statement about the past
+
+- **WHEN** a box declines or opts out, signs the applicant up for messages, or says something about their past, anywhere in its label
+- **THEN** it is left for the applicant
+
 #### Scenario: Only I agree
 
 - **WHEN** a box says only "I agree" and the words around it are about terms or privacy

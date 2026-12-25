@@ -590,7 +590,7 @@
     return seenBlank.has(d.el) ? { status: "kept" } : { status: "kept", preset: true };
   }
 
-  const tickedHere = new WeakSet();
+  const tickedHere = (globalThis.__jfhTicked = globalThis.__jfhTicked || new WeakSet());
 
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
@@ -626,7 +626,7 @@
       // Terms boxes are always ticked: the site's terms, privacy policy or data
       // processing only, never a fact about the applicant.
       const label = submit.labelOf(d);
-      const ours = { status: "review", value: "Ticked", ticked: label, reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" };
+      const ours = { status: "review", value: "Ticked", ticked: label.slice(0, submit.MAX_LABEL), reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" };
       if (tickedHere.has(d.el)) return d.el.checked ? ours : { status: "needs", reason: "You unticked this box, so HireLoop left it" };
       if (d.filled && d.required) return heldAnswer(d);
       if (d.kind === "checkbox" && submit.termsBox(label, d.el)) {
