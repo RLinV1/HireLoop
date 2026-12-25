@@ -50,6 +50,16 @@ class ServerAddressTest {
     }
 
     @Test
+    fun aSingleWordNameIsAHomeServerButANumberIsNot() {
+        assertEquals("http://nas:8000", ServerAddress.parse("http://nas:8000"))
+        assertEquals("http://hireloop-1:8000", ServerAddress.parse("hireloop-1:8000"))
+        for (number in listOf("134744072", "0x08080808", "0X08080808")) {
+            assertFalse(ServerAddress.isPrivate(number), number)
+            assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("http://$number") }
+        }
+    }
+
+    @Test
     fun privateHosts() {
         assertTrue(ServerAddress.isPrivate("172.16.0.5"))
         assertTrue(ServerAddress.isPrivate("::1"))

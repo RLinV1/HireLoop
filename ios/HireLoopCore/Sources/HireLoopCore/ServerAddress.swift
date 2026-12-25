@@ -49,13 +49,14 @@ public enum ServerAddress {
         return "\(scheme!)://\(shownHost)\(port)\(path)"
     }
 
-    /// This device or a private network: loopback, RFC 1918, link-local and .local names.
+    /// This device or a private network: loopback, RFC 1918, link-local, .local and single-word names.
     /// Not .lan: App Transport Security doesn't count a .lan name as local, so
     /// http to one would fail on every request; the user is asked for https or the IP.
     public static func isPrivate(_ host: String) -> Bool {
         let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         if h == "localhost" || h.hasSuffix(".localhost") || h.hasSuffix(".local") { return true }
         if h == "::1" || h.hasPrefix("fe80:") || h.hasPrefix("fc") || h.hasPrefix("fd") { return h.contains(":") }
+        if h.range(of: "^(?!0x)[a-z0-9_-]*[a-z][a-z0-9_-]*$", options: .regularExpression) != nil { return true }
         let parts = h.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 4 else { return false }
         var n: [Int] = []

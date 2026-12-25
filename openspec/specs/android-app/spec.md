@@ -381,3 +381,14 @@ The Android app SHALL keep the swipes still on their way to the server and the s
 
 - **WHEN** the phone signs in to another server or applicant
 - **THEN** the swipes saved for the earlier one are dropped, never sent
+
+### Requirement: Plain http works for a single-word home server name
+The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+
+#### Scenario: A home server's name
+- **WHEN** the user enters "nas:8000"
+- **THEN** the address becomes "http://nas:8000"
+
+#### Scenario: A number that is a public address
+- **WHEN** the user enters "http://134744072", which is 8.8.8.8
+- **THEN** it is refused and `https://` is asked for
