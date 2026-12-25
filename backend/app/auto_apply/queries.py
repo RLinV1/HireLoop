@@ -226,6 +226,18 @@ async def fetch_applications(
     return [_to_application(row) for row in rows]
 
 
+async def queue_counts(db: AsyncSession, applicant_id: uuid.UUID) -> dict[application_stage, int]:
+    rows = await db.execute(
+        select(Job_Application.stage, func.count())
+        .where(
+            Job_Application.applicant_id == applicant_id,
+            Job_Application.stage.in_([application_stage.queued, application_stage.needs_you]),
+        )
+        .group_by(Job_Application.stage)
+    )
+    return {stage: count for stage, count in rows}
+
+
 async def fetch_application(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
 ) -> Application | None:

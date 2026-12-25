@@ -19,7 +19,7 @@ You stay in charge of every application.
   country saved on your profile, else the code your phone number is written
   with (`+44 ...`), else your saved country's (a saved one is not marked).
   A country code list you search is searched by the country's name first.
-  Beside a country code box that got your code, the phone box gets your
+  Beside a country code box that holds your code (filled, or already set by the page), the phone box gets your
   number without it (`20 7946 0958`), so the code isn't sent twice.
   "Where will you be working from?" gets the Work Location saved on your
   profile, else your home location, marked for you to check.
@@ -30,7 +30,8 @@ You stay in charge of every application.
   same fact (your phone's digits, a link without `https://`, a ZIP without
   its +4) or, when none fits, nothing, listed for you with the box's limit
   ("This box takes at most 4 characters"). A drafted answer longer than its
-  box's limit is cut at its last whole sentence that fits.
+  box's limit is cut at its last whole sentence that fits, and the note
+  under the box says so. A small box asks for a draft of its size.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into

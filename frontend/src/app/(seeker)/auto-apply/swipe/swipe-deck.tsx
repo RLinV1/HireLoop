@@ -16,6 +16,7 @@ import {
 import { formatPlaces, formatPosted, formatSalary, formatWorkStyle } from "../../jobs/format";
 import type { JobListing } from "../../jobs/listings";
 import { getSwipeMatches, swipePass, swipeQueue, swipeUnpass, swipeUnqueue } from "./actions";
+import { whenBack } from "./check-again";
 import { refillFrom } from "./refill";
 
 type Way = "right" | "left";
@@ -94,6 +95,13 @@ export function SwipeDeck({
         if (out.again) setLanded((n) => n + 1);
       });
   }, [cards.length, exhausted, loadFailed, landed]);
+
+  const lookAgain = useCallback(() => {
+    setExhausted(false);
+    setLoadFailed(false);
+  }, []);
+  const empty = cards.length === 0;
+  useEffect(() => (empty ? whenBack(lookAgain) : undefined), [empty, lookAgain]);
 
   const swipe = useCallback(
     (way: Way) => {
@@ -224,8 +232,12 @@ export function SwipeDeck({
           }
           action={
             loadFailed ? (
-              <Button variant="secondary" onClick={() => setLoadFailed(false)}>
+              <Button variant="secondary" onClick={lookAgain}>
                 Try Again
+              </Button>
+            ) : exhausted ? (
+              <Button variant="secondary" onClick={lookAgain}>
+                Check Again
               </Button>
             ) : undefined
           }

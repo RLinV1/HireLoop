@@ -63,11 +63,12 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 
 ## Home (`/home`)
 
-Sign-in lands here. It is a bento of tiles under the top bar.
+Sign-in lands here. On a computer it fits one screen without scrolling (the user asked, 2026-12-25): a row of short number tiles, then Top Matches beside the profile and Activity. Keep a new part inside that height. Narrower pages stack.
 
 - The bar title is the greeting ("Good Evening, Alex", from the user's clock; `(seeker)/greeting.tsx`). Below sm it is "Hi, Alex" with the full line as its `title`.
 - A range switch (`home/range-switch.tsx`, shallow) sets the span the numbers cover. The numbers count the user's applications and matches. **Excellent Matches** counts scores of 80 and up.
-- **Top Matches** lists the twelve best-scoring open jobs (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
+- **Top Matches** lists the five best-scoring open jobs (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
+- **Profile** (`home/profile-card.tsx`) shows the photo, name, headline, email, phone, location and one link, each missing one as an Add link, with **Edit** opening `/profile`. The sidebar has no Profile row: Home is lit there, and the account menu opens it too.
 - **Activity** is a daily streak: a heat grid over the range. A filled day opens that day's applications.
 - Next Up, Up Next and Waiting are archived. Their code stays (`next-up-hero.tsx`, `up-next.tsx`, `waiting.tsx`); a note in `home/page.tsx` says how to bring them back.
 - Home reuses the tracker's stage colours and `matchColor()` (`design.md`, Colour).
@@ -153,7 +154,7 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 
 ## Documents: Resumes (`/resumes`) and Cover Letters (`/cover-letters`)
 
-Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on both.
+Documents is one sidebar row with three tabs, **Resumes**, **Cover Letters** and **Experiences**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on all three. Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25).
 
 ### Resumes
 
