@@ -33,6 +33,7 @@ import { STAGE_ICON } from "../stage-colors";
 import type { RunStage } from "./actions";
 import type { Application } from "./applications";
 import type { Sort, StatusFilter } from "./query";
+import { siteLabel } from "@/lib/job-source";
 import { jobLogo, type LogoSrc } from "@/lib/job-logo";
 
 type Glyph = ComponentType<{ className?: string }>;
@@ -50,6 +51,7 @@ export type ActivityItem = {
   id: string;
   role: string;
   company: string;
+  site?: string | null;
   /** The job posting's logo URL; its initials when null. */
   logoUrl: LogoSrc;
   status: ActivityStatus;
@@ -98,6 +100,7 @@ export function activityOf(application: Application<RunStage>): ActivityItem {
     id: job.id,
     role: job.title,
     company: job.company,
+    site: siteLabel(job),
     logoUrl: jobLogo(job),
     status,
     // A closed one waits on nothing: its page is gone.

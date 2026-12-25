@@ -2,8 +2,8 @@ import HireLoopCore
 import UIKit
 import WebKit
 
-/// The HireLoop tab's one website view, kept for as long as the app is
-/// signed in, so switching tabs keeps its page.
+/// One website tab's view (Documents, Profile), kept for as long as the app
+/// is signed in, so switching tabs keeps its page. It opens on `path`.
 ///
 /// It stays on the website's origin (`WebAddress.sameSite`): any other
 /// http(s) link opens in Safari, and the view opens no new windows. The
@@ -21,6 +21,13 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     var onSaved: ((URL) -> Void)?
     private var loadedOnce = false
     private var destinations: [ObjectIdentifier: URL] = [:]
+    /// The page this tab opens on: "/resumes", "/profile".
+    let path: String
+
+    init(path: String) {
+        self.path = path
+        super.init()
+    }
 
     func view(for site: String) -> WKWebView {
         if let webView, self.site == site { return webView }
@@ -41,13 +48,13 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
         view.scrollView.refreshControl = refresh
         webView = view
         self.site = site
-        if let url = URL(string: site) { view.load(URLRequest(url: url)) }
+        if let url = URL(string: site + path) { view.load(URLRequest(url: url)) }
         return view
     }
 
     func reload() {
         guard let webView else { return }
-        if webView.url == nil, let site, let url = URL(string: site) {
+        if webView.url == nil, let site, let url = URL(string: site + path) {
             webView.load(URLRequest(url: url))
         } else {
             webView.reload()

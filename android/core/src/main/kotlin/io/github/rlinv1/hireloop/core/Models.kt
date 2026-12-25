@@ -130,3 +130,16 @@ data class Facets(
     val role: List<RoleOption> = emptyList(),
     @SerialName("start_term") val startTerm: List<FacetCount> = emptyList(),
 )
+
+/**
+ * GET/PUT /applicants/{id}/auto-apply/settings: how Auto Apply finishes a
+ * queued job (the website's Settings > Auto Apply). Both on until the
+ * applicant turns them off; [swipeDeck] is the website's experimental Swipe
+ * tab, which the app leaves as it is (its own Swipe is always on).
+ */
+@Serializable
+data class AutoApplySettings(
+    @SerialName("submit_for_me") val submitForMe: Boolean = true,
+    @SerialName("tick_terms") val tickTerms: Boolean = true,
+    @SerialName("swipe_deck") val swipeDeck: Boolean = false,
+)

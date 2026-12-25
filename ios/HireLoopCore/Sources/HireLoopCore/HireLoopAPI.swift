@@ -108,9 +108,52 @@ public actor HireLoopAPI {
         _ = try await send(request("DELETE", "/applicants", applicantId, "applications", jobId, "pass"))
     }
 
+    /// Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab).
+    public func autoApplySettings(applicantId: String) async throws -> AutoApplySettings {
+        try decode(try await send(request("GET", "/applicants", applicantId, "auto-apply", "settings")))
+    }
+
+    /// Saves the whole object; answers what the server kept.
+    public func saveAutoApplySettings(applicantId: String, _ settings: AutoApplySettings) async throws -> AutoApplySettings {
+        var req = request("PUT", "/applicants", applicantId, "auto-apply", "settings")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        req.httpBody = try encoder.encode(settings)
+        return try decode(try await send(req))
+    }
+
     /// Every application, any stage: what the statistics count.
     public func applications(applicantId: String) async throws -> [Application] {
         try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
+    }
+
+    /// The places the Jobs page's Location filter lists, only those whose code the API takes.
+    public func locations() async throws -> [LocationOption] {
+        let list: [LocationOption] = try decode(try await send(request("GET", "/jobs/locations")))
+        return list.filter { DeckFilters.isPlace($0.code) }
+    }
+
+    /// GET /jobs/facets' roles and Start Date seasons, only those the API takes back.
+    public func facets() async throws -> Facets {
+        let all: Facets = try decode(try await send(request("GET", "/jobs/facets")))
+        return Facets(role: all.role.filter { DeckFilters.isRole($0.value) }, startTerm: all.startTerm.filter { DeckFilters.isSeason($0.value) })
+    }
+
+    /// The company's logo as the user's own server keeps it: its website's
+    /// icon, read by the server (`GET /company-logos/{domain}`), the one the
+    /// Jobs page shows. Sent with no token, as the route is public, and
+    /// never to the employer's own logo address, which is another site. Nil
+    /// with no logo, a domain the server wouldn't take, an answer that isn't
+    /// a PNG, JPEG, GIF, WebP or ICO image (`Logo.isRaster`), or one over
+    /// `Logo.maxBytes`: the card shows the company's letter then.
+    public func logo(domain: String?) async -> Data? {
+        guard let name = domain?.lowercased(), Logo.isDomain(name) else { return nil }
+        var req = request("GET", "/company-logos", name)
+        req.setValue("image/*", forHTTPHeaderField: "Accept")
+        guard let answer = try? await transport.send(req), answer.status == 200,
+              !answer.body.isEmpty, answer.body.count <= Logo.maxBytes, Logo.isRaster(answer.body) else { return nil }
+        return answer.body
     }
 
     // MARK: - plumbing

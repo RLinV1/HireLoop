@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
+import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { cn } from "@/lib/cn";
+import { hasConnections } from "@/lib/connections";
 
 import { SEEKER_GUTTER } from "../../gutter";
 import { ListingsError } from "../listing-card";
@@ -8,6 +10,7 @@ import { JobActionBar } from "./action-bar";
 import { hasCompanyContent } from "./company-content";
 import { CompanyTab } from "./company-tab";
 import { companyFromPosting } from "./description";
+import { ConnectionsSection } from "./connections";
 import { JobTabPanes, JobTabs } from "./job-tabs";
 import {
   JOB_COLUMN,
@@ -62,6 +65,14 @@ export async function JobPage({
     about: about != null,
   });
 
+  const withConnections = hasConnections(view.connections);
+  const shown = [
+    "overview" as const,
+    ...(view.applied ? ["ats" as const] : []),
+    ...(withConnections ? ["connections" as const] : []),
+    ...(hasCompany ? ["company" as const] : []),
+  ];
+
   // The actions, header and body are ./job-view's, which the application's
   // own page (/applications/[jobId]) draws too.
   return (
@@ -84,10 +95,22 @@ export async function JobPage({
               companyKey={view.company?.key}
             />
           }
-          tabs={hasCompany ? <JobTabs /> : undefined}
+          tabs={shown.length > 1 ? <JobTabs shown={shown} /> : undefined}
         >
           <JobTabPanes
             overview={<JobViewBody view={view} job={job} />}
+            ats={view.applied && <AtsScorePanel jobPostingId={job.id} />}
+            connections={
+              withConnections && (
+                <ConnectionsSection
+                  target={{ jobId: job.id }}
+                  connections={view.connections}
+                  canDraft={view.applied != null}
+                  heading="h2"
+                  className=""
+                />
+              )
+            }
             company={
               hasCompany && <CompanyTab name={job.company} company={view.company} about={about} />
             }

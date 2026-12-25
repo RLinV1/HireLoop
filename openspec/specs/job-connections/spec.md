@@ -88,11 +88,11 @@ The job page SHALL show its Company tab only when it holds something: a fact fro
 
 #### Scenario: Connections after applying
 - **WHEN** a job has nothing else for the tab and the applicant applies to it
-- **THEN** the tab stays hidden, since Possible Connections are in the Overview
+- **THEN** the tab stays hidden, since Possible Connections have their own tab
 
 ### Requirement: Possible connections show in the web app at once
 The web app SHALL show a job's possible connections before the applicant has
-applied: in the job page's Overview, on the application's own page, and, for a
+applied: in the job page's Connections tab, on the application's own page, and, for a
 company, on its company page. The extension SHALL NOT show them. A signed-in
 applicant SHALL also get them for a job they track that the Jobs page doesn't
 list, or one that closed after they applied, and SHALL NOT get another
@@ -101,7 +101,7 @@ exist.
 
 #### Scenario: A job not applied to yet
 - **WHEN** someone signed in opens a job they have not applied to
-- **THEN** its Overview shows Possible Connections
+- **THEN** its Connections tab shows Possible Connections
 
 #### Scenario: A job the Jobs page doesn't list
 - **WHEN** a signed-in applicant tracks a job added by link, or a posting that closed after they applied
@@ -208,6 +208,35 @@ Settings SHALL show the day a LinkedIn file was imported in the viewer's own tim
 #### Scenario: An evening import in New York
 - **WHEN** a person in New York imports a file at 8:45 pm on December 23
 - **THEN** Settings says it was imported on Dec 23
+
+### Requirement: A drafted note names what the applicant's facts do not hold
+
+A drafted note SHALL be returned with its unsupported claims, shown under the
+note, and its prompt SHALL forbid promises about availability, office days,
+start dates and work authorization, and calling the applicant a graduate
+unless the facts say so.
+
+#### Scenario: An invented tool
+
+- **WHEN** the note says the applicant built something with a tool only the
+  posting names
+- **THEN** the tool is listed under the note
+
+#### Scenario: The applicant edits it out
+
+- **WHEN** the applicant removes the claim's words from the note
+- **THEN** it is no longer listed
+
+### Requirement: The ATS score and connections have their own tabs
+The job page SHALL show an ATS Score tab for a signed-in applicant and a Connections tab for a job with possible connections, beside Overview and Company. A tab with nothing to show SHALL NOT appear, and its address SHALL open the Overview. A score SHALL stay when the applicant moves between tabs.
+
+#### Scenario: A signed-in applicant
+- **WHEN** an applicant opens a job with possible connections
+- **THEN** the page has Overview, ATS Score and Connections tabs, and the Overview holds neither the score nor the connections
+
+#### Scenario: Signed out
+- **WHEN** someone signed out opens a job with `?tab=ats`
+- **THEN** the Overview opens and there is no ATS Score tab
 
 ### Requirement: The import counts one connection in the singular
 

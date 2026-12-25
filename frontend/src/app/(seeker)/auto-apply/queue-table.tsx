@@ -442,8 +442,11 @@ function Row({
               </p>
             )}
             <p className="text-note text-ink-meta flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="truncate" title={row.company}>
-                {row.company}
+              <span
+                className="truncate"
+                title={[row.company, row.site].filter(Boolean).join(" · ")}
+              >
+                {[row.company, row.site].filter(Boolean).join(" · ")}
               </span>
               {/* Match and Date Added, here while their columns are closed (COLUMNS); under the
                   company where the line has no room. */}

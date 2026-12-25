@@ -199,3 +199,42 @@ Making a personal MCP token SHALL leave the student with exactly one live person
 #### Scenario: The first tokens ever made at once
 - **WHEN** the first two personal tokens are made at the same moment
 - **THEN** neither request fails
+
+### Requirement: The local model stays close to the facts it is given
+HireLoop SHALL ask the stack's own Ollama model at a low temperature with a
+presence penalty of 1.5, unless the endpoint sets its own temperature. It SHALL send
+neither setting to a hosted model, unless its endpoint sets a temperature.
+
+#### Scenario: Local AI writes
+- **WHEN** a feature asks the stack's own Ollama model
+- **THEN** the request carries temperature 0.2 and a presence penalty of 1.5
+
+#### Scenario: A hosted model
+- **WHEN** a feature asks a hosted model whose endpoint sets no temperature
+- **THEN** the request carries no temperature and no presence penalty
+
+### Requirement: Tailoring keeps the numbers a bullet shows
+A tailored bullet SHALL hold every number its bullet shows; a small one may be
+spelled out. When a rewording loses one, HireLoop SHALL leave the bullet as it was.
+
+#### Scenario: A lost result
+- **WHEN** the model rewords "Cut page load time by 40%" without the 40
+- **THEN** the tailored resume keeps "Cut page load time by 40%"
+
+#### Scenario: A number in a tool's name
+- **WHEN** the model rewords "Moved uploads to S3" without the 3
+- **THEN** the numbers check does not drop it
+
+### Requirement: A picked model that is not downloaded says so
+AI Models SHALL show "In Use" only on an installed model. When the picked model is not installed and another is, it SHALL say the picked model isn't downloaded and AI features can't run.
+
+#### Scenario: The default is missing
+- **WHEN** Local AI is on with `qwen3.5:4b` picked and only `qwen3.5:2b` is installed
+- **THEN** the page says `qwen3.5:4b` isn't downloaded yet and marks no model "In Use"
+
+### Requirement: A local model gets time to load
+A resume reading by the stack's Ollama SHALL wait twelve times a hosted model's time when `RESUME_MODEL_WAIT_SCALE` is unset or 1, so a model that must load first can still answer.
+
+#### Scenario: An early setup file
+- **WHEN** `selfhost/.env` holds `RESUME_MODEL_WAIT_SCALE=1` and Local AI is on
+- **THEN** a one-page resume gets 2 minutes for each model try, not 10 seconds

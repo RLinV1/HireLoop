@@ -8,24 +8,17 @@ import {
   PinIcon,
   workStyleIcon,
 } from "@/components/icons";
+import { FACT_NAME } from "@/components/job-posting-card";
 import { PlacesValue } from "@/components/places-value";
 import { Fact } from "@/components/ui/fact";
 
 import type { JobPosting } from "./data";
 
 /**
- * The icon-and-label facts under the header's title, laid out as the feed
- * card's (`JobPostingCard`, KAN-157): two fixed rows of three, location, job
- * type and salary, then work style, level and when it starts, each in the same
- * column on every job. A fact the posting doesn't state leaves its slot empty
- * rather than letting the next fact slide into it. Under 448px of card it is
- * two columns and the empty slots close up, as the card's do.
- *
- * It used to be two columns with empty facts left out, so the six moved around
- * from job to job (Neuralink's location, salary and level stacked in one
- * column) and read differently from the card the seeker had just clicked
- * (2026-10-17). Plain, no rule or fill of its own: `JobDetailHeader` supplies
- * both.
+ * The icon-and-label facts under the header's title, in the feed card's grid
+ * (`JobPostingCard`, "THE FACTS ARE A GRID"): one the posting doesn't state
+ * says so in grey. Plain, no rule or fill of its own: `JobDetailHeader`
+ * supplies both.
  *
  * Location, job type, salary, work style and level draw the same glyphs as
  * `JobPostingCard` (see the job facts note in components/icons.tsx), because
@@ -47,35 +40,36 @@ export function JobFacts({ posting }: { posting: JobPosting }) {
           <PlacesValue places={posting.places ?? []} wrap />
         </Fact>
       ) : (
-        <JobFact Icon={PinIcon} value={posting.locationCity} />
+        (posting.locationCity || posting.workStyle !== "Remote") && (
+          <JobFact name="location" Icon={PinIcon} value={posting.locationCity} />
+        )
       )}
-      <JobFact Icon={JobTypeIcon} value={posting.jobType} />
-      <JobFact Icon={CoinIcon} value={posting.salary} />
-      <JobFact Icon={workStyleIcon(posting.workStyle)} value={posting.workStyle} />
-      <JobFact Icon={LevelIcon} value={posting.level} />
-      <JobFact Icon={CalendarIcon} value={posting.starts} />
+      <JobFact name="jobType" Icon={JobTypeIcon} value={posting.jobType} />
+      <JobFact name="salary" Icon={CoinIcon} value={posting.salary} />
+      <JobFact name="workStyle" Icon={workStyleIcon(posting.workStyle)} value={posting.workStyle} />
+      <JobFact name="experienceLevel" Icon={LevelIcon} value={posting.level} />
+      <JobFact
+        name={posting.jobType === "Internship" ? "startTerm" : "minYearsExperience"}
+        Icon={CalendarIcon}
+        value={posting.starts}
+      />
     </div>
   );
 }
 
-/** One slot: a stated fact is its glyph and value, with the whole value in a
- *  title in case its column cuts it short. An unstated one is the same slot
- *  drawn invisibly, so its row keeps its height and the facts after it keep
- *  their columns; under 448px of card it steps out of the grid and they close
- *  up, as the feed card's `FactSlot` does. */
-function JobFact({ Icon, value }: { Icon: ComponentType<{ className?: string }>; value: string }) {
-  if (!value) {
-    return (
-      <span aria-hidden="true" className="@max-md:hidden">
-        <Fact Icon={Icon} size="md" wrap className="invisible">
-          {" "}
-        </Fact>
-      </span>
-    );
-  }
+/** One fact: its glyph and value, or in grey that it isn't listed. */
+function JobFact({
+  name,
+  Icon,
+  value,
+}: {
+  name: keyof typeof FACT_NAME;
+  Icon: ComponentType<{ className?: string }>;
+  value: string;
+}) {
   return (
-    <Fact Icon={Icon} size="md" wrap>
-      <span title={value}>{value}</span>
+    <Fact Icon={Icon} size="md" wrap className={value ? undefined : "text-ink-meta"}>
+      <span title={value || undefined}>{value || `${FACT_NAME[name]} not listed`}</span>
     </Fact>
   );
 }

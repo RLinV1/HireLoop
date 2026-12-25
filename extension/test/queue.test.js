@@ -294,7 +294,6 @@ const FORM = "https://jobs.example.test/acme/1/apply";
 async function submittedTab() {
   const w = world({ queued: 2 });
   w.deps.confirmed = (url) => url.endsWith("/confirmation");
-  w.deps.tabs.query = async ({ windowId }) => [...w.tabs.values()].filter((t) => t.windowId === windowId);
   await w.q.open({});
   const [first, second] = [...w.tabs.keys()];
   Object.assign(w.tabs.get(first), { url: FORM, windowId: 7 });
@@ -325,7 +324,6 @@ for (const [name, change] of [
   ["went to another site", (w) => { w.tab.url = "https://elsewhere.test/"; }],
   ["went to a page the extension can't read", (w) => { w.tab.url = undefined; }],
   ["pressed a link that is still loading", (w) => { w.tab.pendingUrl = "https://jobs.example.test/acme/2"; }],
-  ["has no other tab in the window", (w) => { w.tab.windowId = 9; }],
 ]) {
   test(`a submitted tab stays when the applicant ${name}`, async () => {
     const w = await submittedTab();
@@ -335,6 +333,14 @@ for (const [name, change] of [
     assert.ok(w.tabs.has(w.first));
   });
 }
+
+test("a submitted tab closes even as Chrome's only tab", async () => {
+  const w = await submittedTab();
+  await w.q.submitted(w.first);
+  w.tabs.delete(w.second);
+  assert.equal(await w.q.closeApplied(w.first, FORM, 0), true);
+  assert.equal(w.tabs.size, 0);
+});
 
 test("a submitted tab whose address wasn't known stays", async () => {
   const w = await submittedTab();

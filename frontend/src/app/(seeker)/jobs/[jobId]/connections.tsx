@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 
+import { ClaimsNotice } from "@/components/claims-notice";
 import { GrowTextarea } from "@/components/grow-textarea";
 import { ExternalLinkIcon, LinkedInIcon, MailIcon, UserIcon } from "@/components/icons";
 import IntentLink from "@/components/intent-link";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { stillSaid, type Claim } from "@/lib/claims";
 import { draftConnectionNote, searchConnectionPeople } from "@/lib/connection-actions";
 import {
   mailHref,
@@ -238,6 +240,7 @@ function NoteDraft({
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [claims, setClaims] = useState<Claim[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -247,6 +250,7 @@ function NoteDraft({
     const result = await draftConnectionNote({ kind, target, name, school });
     setBusy(false);
     if (result.error != null) return setError(result.error);
+    setClaims(result.claims);
     setNote(result.note);
   }
 
@@ -281,6 +285,7 @@ function NoteDraft({
         }}
         className="border-border-surface rounded-control text-body bg-panel w-full border p-2"
       />
+      <ClaimsNotice claims={stillSaid(claims, note)} />
       <div className="flex items-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => void copy()}>
           {copied ? "Copied" : "Copy"}

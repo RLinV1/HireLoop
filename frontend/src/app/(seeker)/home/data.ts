@@ -1,7 +1,8 @@
 import { cache } from "react";
 
 import { getApplications, getNow, getTrackerUnscored } from "../applications/data";
-import { getHomeMatches } from "../jobs/listings";
+import { NO_FILTERS, sortHref } from "../jobs/filter-query";
+import { getHomeMatches, getSavedFilters } from "../jobs/listings";
 import { upcomingEvents, type Application, type EventKind, type TrackerEvent } from "../tracker";
 import { rangeDays, type RangeKey } from "./range";
 
@@ -64,11 +65,12 @@ export const getMatches = cache(() =>
 /** Where the Jobs page shows what Excellent Matches counts, best first. The
  *  Jobs page reaches back two weeks (backend/app/queries/jobs/filters.py
  *  RECENT_DAYS), so Month and Season count and open those two weeks: Month
- *  by its Date Posted filter, Season as the whole Best Match list. */
-const EXCELLENT_MATCHES_HREF: Record<RangeKey, string> = {
-  week: "/jobs?sort=match&posted_within=7",
-  month: "/jobs?sort=match&posted_within=14",
-  season: "/jobs?sort=match",
+ *  by its Date Posted filter, Season as the whole Best Match list,
+ *  all under the saved preferences the count follows. */
+const EXCELLENT_MATCHES_DAYS: Record<RangeKey, number | null> = {
+  week: 7,
+  month: 14,
+  season: null,
 };
 
 /** Under Excellent Matches in place of a change. */
@@ -124,7 +126,11 @@ const EXCELLENT_MATCHES_NOTE: Record<RangeKey, string> = {
 export async function getHeadline(): Promise<Record<RangeKey, HomeStat[]>> {
   const now = getNow();
   const seasonDays = rangeDays("season", now);
-  const [matched, tracker] = await Promise.all([getMatches(), getTrackerUnscored()]);
+  const [matched, tracker, saved] = await Promise.all([
+    getMatches(),
+    getTrackerUnscored(),
+    getSavedFilters(),
+  ]);
   /** Strong matches posted in the last `days` days; null without scores. */
   const strongMatches = (days: number) =>
     matched && matched !== "empty"
@@ -157,7 +163,10 @@ export async function getHeadline(): Promise<Record<RangeKey, HomeStat[]>> {
         ? { note: "Add your experience first", href: "/experiences" }
         : {
             note: matched ? EXCELLENT_MATCHES_NOTE[range] : undefined,
-            href: EXCELLENT_MATCHES_HREF[range],
+            href: sortHref("match", {
+              ...(saved ?? NO_FILTERS),
+              postedWithin: EXCELLENT_MATCHES_DAYS[range],
+            }),
           }),
     },
     {

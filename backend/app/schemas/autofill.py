@@ -16,6 +16,9 @@ from app.schemas.profile import ApplicantProfileResponse
 Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 
 
+from app.schemas.auto_apply_settings import AutoApplySettings
+
+
 class HelperConfig(BaseModel):
     """GET /autofill/config: public, so the helper can check that the address
     it was given is this API before it asks for a password."""
@@ -118,6 +121,9 @@ class HelperData(BaseModel):
     # bank is that resume's entries and skills, not every one saved.
     from_resume: list[str] = []
     bank_from_resume: bool = False
+    # Settings > Auto Apply (routers/auto_apply_settings.py): whether the
+    # extension submits a queued job's filled form and ticks its terms boxes.
+    auto_apply: AutoApplySettings = AutoApplySettings()
 
 
 class DraftRequest(BaseModel):

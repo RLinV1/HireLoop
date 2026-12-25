@@ -1,6 +1,7 @@
 // Auto-track (openspec/specs/extension-autofill): tells when the applicant's
 // own Submit went through, so the job lands on their applications tracker
-// as Applied. It only watches: it never presses Submit or anything else.
+// as Applied. It only watches: it never presses Submit or anything else
+// (Auto Apply's Submit for me is src/content/submit.js, and arms this watch).
 // Pure helpers plus a watcher; the service worker loads the helpers too
 // (importScripts) to read a page it reached after a full-page submit.
 (function (root, factory) {
@@ -204,11 +205,16 @@
     };
     doc.addEventListener("click", onClick, true);
     doc.addEventListener("submit", onSubmit, true);
-    return () => {
+    const stop = () => {
       doc.removeEventListener("click", onClick, true);
       doc.removeEventListener("submit", onSubmit, true);
       stopLooking();
     };
+    // Auto Apply's Submit for me presses Submit itself (src/content/submit.js):
+    // that press is not a person's, so it starts the watch by name.
+    stop.arm = arm;
+    stop.confirmed = () => done;
+    return stop;
   }
 
   return { isConfirmation, frameConfirms, confirmedUrl, said, saidCount, postingUrl, trackedJob, watch, WATCH_MS };

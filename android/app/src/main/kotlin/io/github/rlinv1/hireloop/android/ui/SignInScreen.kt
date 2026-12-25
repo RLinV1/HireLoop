@@ -55,7 +55,7 @@ fun SignInScreen(model: AppViewModel) {
         Text("HireLoop", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
             "Swipe right to add a job to your auto-apply queue, left to skip it. " +
-                "The HireLoop extension fills the queued applications, and you submit each one.",
+                "The HireLoop extension fills the queued applications and submits the ones it fills completely.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))

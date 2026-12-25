@@ -31,7 +31,7 @@ async def load_applicant_identity(db: AsyncSession, applicant_id) -> Identity | 
 def _of(profile: Applicant_Profile) -> Identity:
     return Identity(
         name=profile.full_name,
-        email=profile.email,
+        email=profile.contact_email or profile.email,
         phone=profile.phone_number,
         links=(
             profile.linkedin_url,
