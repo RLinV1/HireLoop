@@ -120,6 +120,24 @@ CASES = [
     ("Avenida das Nações Unidas, 12901,11° andar São Paulo", ["ZZ"]),
     # neighbourhoods GeoNames lists as cities don't take over a real one
     ("Mount Pleasant, SC", ["US-SC"]),
+    ("Liverpool, New York, USA", ["US-NY"]),
+    ("Liverpool, New York", ["US-NY"]),
+    ("Liverpool New York USA", ["US-NY"]),
+    ("Liverpool", ["ZZ"]),
+    ("Liverpool, UK", ["ZZ"]),
+    ("Liverpool, UK; New York, USA", ["ZZ", "US-NY"]),
+    ("London; New York, NY", ["ZZ", "US-NY"]),
+    ("London, New York", ["ZZ", "US-NY"]),
+    ("London, Ontario", ["ZZ"]),
+    ("Paris, Texas", ["US-TX"]),
+    ("Paris, Texas, USA", ["US-TX"]),
+    ("Dublin, OH", ["US-OH"]),
+    ("Dublin, Ohio, United States", ["US-OH"]),
+    ("Liverpool, USA", ["US"]),
+    ("London, New York, USA", ["US-NY"]),
+    ("Austin, New York, USA", ["US-TX", "US-NY"]),
+    ("Cambridge, MA, USA", ["US-MA"]),
+    ("Vancouver, WA", ["US-WA"]),
 ]
 
 

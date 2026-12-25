@@ -290,7 +290,11 @@ not say company or scraped: that is `company_id IS NULL`.
   must stay; build it with `scripts/build_geonames.py`, never by hand). **Add a
   failing string to `tests/test_location_resolver.py` before changing a rule**:
   the rules interact. Unresolved postings are stored anyway with no rows, and
-  `location_raw` keeps the text for a later re-resolve. Known accepted misses:
+  `location_raw` keeps the text for a later re-resolve. A
+  segment naming the USA never reads a city abroad, and a US state after a
+  town known only abroad takes it in, under a million people ("London, New
+  York" stays two places); without this "Liverpool, New York, USA" matched a
+  UK filter (#334). Known accepted misses:
   `Santa Cruz`, lone `LA`, `Birmingham`.
 
 ### Job roles (`job_roles.py`)
