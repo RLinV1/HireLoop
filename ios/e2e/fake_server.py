@@ -74,6 +74,8 @@ def reset() -> None:
     STATE.clear()
     # Settings > Auto Apply, as backend/app/schemas/auto_apply_settings.py defaults it.
     STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False}
+    # PUTs of those settings that the stand-in took: one per switch change.
+    STATE["auto_apply_saves"] = 0
     STATE["jobs"] = [
         {**job(1, "Backend Engineer", "Northwind", 1, 92), "company_domain": "northwind.example"},
         {**job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"), "company_domain": "contoso.example",
@@ -207,7 +209,7 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(204)
             if method == "GET" and url.path == "/__state":
                 apps = {k: v["stage"] for k, v in STATE["applications"].items()}
-                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"]), "logos": STATE["logos"], "auto_apply": STATE["auto_apply"]})
+                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"]), "logos": STATE["logos"], "auto_apply": STATE["auto_apply"], "auto_apply_saves": STATE["auto_apply_saves"]})
             if method == "GET" and len(parts) == 2 and parts[0] == "company-logos":
                 # Public, as the real route is (backend/app/routers/company_logos.py).
                 STATE["logos"].append({"domain": parts[1], "auth": self.headers.get("Authorization") or ""})
@@ -256,6 +258,7 @@ class Api(BaseHTTPRequestHandler):
                 if set(b) - keys or not all(isinstance(b.get(k, True), bool) for k in keys):
                     return self.reply(422, {"detail": "Invalid settings."})
                 STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, **b}
+                STATE["auto_apply_saves"] += 1
                 return self.reply(200, STATE["auto_apply"])
             if method == "GET" and rest == ["auto-apply", "matches"]:
                 within = query.get("posted_within", [None])[0]

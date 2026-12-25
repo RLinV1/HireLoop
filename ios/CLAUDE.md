@@ -15,8 +15,9 @@ HireLoop website. How to use it: `README.md`.
   `swift test` runs it on a Mac with no simulator. The API client
   (`HireLoopAPI`, an actor), the address checks (`ServerAddress`,
   `WebAddress`), the swipe deck (`SwipeDeck`), `DatePosted`, `Stats`,
-  `JobFormat`, `Days` (calendar days as integers) and `Latest` (only the
-  newest read's answer is shown). Everything with logic
+  `JobFormat`, `Days` (calendar days as integers), `Latest` (only the
+  newest read's answer is shown) and `AutoApplyPanel` (the Auto Apply
+  tab's switches, as Android's). Everything with logic
   lives here, with a test.
 - `HireLoop/`: the app. `AppModel` (the screens' state), the Keychain store,
   `WebHolder` (the website view's rules) and the SwiftUI screens. Keep logic
@@ -97,9 +98,15 @@ when the screens change.
   for the empty deck after the toast goes.
 - **Back in front** (`willEnterForeground`), an empty deck loads again and
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
-- **Only the newest answer shows**: statistics and Auto Apply reads go
-  through `Latest`, and sign-out drops every read in flight. A request that
-  ends after the client changed writes nothing (`api === client`).
+- **Only the newest answer shows**: statistics reads go through `Latest`,
+  and sign-out drops every read in flight. A request that ends after the
+  client changed writes nothing (`api === client`).
+- **Auto Apply switches save one at a time** (`AutoApplyPanel`, the
+  Android app's rules): a switch flips at once and goes back if the save
+  fails; a tap while a save is on its way sends nothing (even one that
+  lands before the switches redraw as disabled); a read that overlapped a
+  save, or that a newer read overtook, is dropped; `clear()` at sign-out
+  drops a save or read still on its way.
 - **VoiceOver and large text**: match lines read "Matches: …" or
   "Missing: …" (`JobFormat.highlightLabel`), the toast's sentence is
   announced, the card's title and facts scroll with its highlights, and
