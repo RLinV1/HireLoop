@@ -142,14 +142,15 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
     cycle's summary, with the lists' under "lists" and the number of postings
     that got keywords under "keywords"."""
     engine = get_engine()
+    seen: dict | None = {} if lists else None
     try:
-        summary = await run_cycle(engine, full=full)
+        summary = await run_cycle(engine, full=full, seen=seen)
         summary["keywords"] = 0
         if lists and not summary.get("lease_held"):
             # After the boards, so a posting a board read found wins. A failed
             # list step must not cost the round its keywords.
             try:
-                summary["lists"] = await refresh_lists(engine)
+                summary["lists"] = await refresh_lists(engine, seen=seen)
             except Exception:
                 logger.exception("Reading the Simplify and Jobright lists failed")
         if not summary.get("lease_held"):

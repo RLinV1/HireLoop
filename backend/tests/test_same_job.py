@@ -1,0 +1,149 @@
+"""When two postings are the same job (app/scraper/same_job.py). The titles are
+real ones, from Jobright's lists and the boards they came from."""
+
+import datetime as dt
+from types import SimpleNamespace
+
+import pytest
+
+from app.scraper.lists import _can_be
+from app.scraper.same_job import Places, company_key, read_title
+from app.scraper.schedules import BOARDS_CSV, _load_csv
+from app.services.location_resolver import LocationResolver
+
+US_STATES = {"US-CA": "California", "US-TX": "Texas", "US-WA": "Washington", "US-NY": "New York"}
+
+
+@pytest.fixture(scope="module")
+def places():
+    return Places(LocationResolver({"US", "CA", "GB"}, US_STATES))
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Software Engineer New Grad (Onsite)", "Software Engineer New Grad"),
+    ("Entry Level C++ Software Engineer (Spring 2027 Graduates)", "Entry Level C++ Software Engineer"),
+    ("Software Engineer, Full Stack - New College Grad 2027", "Software Engineer New Grad - Full Stack"),
+    ("Embedded Software Engineer - Entry-Level", "Embedded Software Engineer, Early Career"),
+    ("Software Engineer Internship - Summer 2027", "Software Engineer Intern"),
+    ("R&D Software Engineer", "R and D Software Engineer"),
+])
+def test_noise_does_not_part_one_job(one, other):
+    assert read_title(one).same(read_title(other))
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Software Engineer (Starship)", "Software Engineer (Starshield)"),
+    ("Software Engineer (Starship)", "Software Engineer (Starfall)"),
+    ("Software Engineer, New Grad - Warp Speed", "Software Engineer, New Grad - Commercial"),
+    ("Software Engineer - Middleware", "Software Engineer - Wireless"),
+    ("Software Engineer Associate", "Software Engineer"),
+    ("Software Engineer I", "Software Engineer II"),
+    ("C++ Software Engineer", "C# Software Engineer"),
+    ("Software Engineer Intern", "Software Engineer"),
+    ("Software Engineer Intern - Summer 2027", "Software Engineer Intern - Fall 2027"),
+    ("Software Engineer Intern 2026", "Software Engineer Intern 2027"),
+    ("Graduate Software Engineer Intern", "Software Engineer Intern"),
+    ("Remote Sensing Engineer", "Sensing Engineer"),
+    ("Java Spring Engineer", "Java Engineer"),
+    ("New Grad", "Early Career 2027"),
+])
+def test_a_word_that_names_the_job_parts_two(one, other):
+    assert not read_title(one).same(read_title(other))
+    assert not read_title(one).same(read_title(other), any_level=True)
+
+
+def test_a_level_only_one_title_states_parts_two_unless_asked():
+    stated, silent = read_title("Embedded Software Engineer - Entry-Level"), read_title("Embedded Software Engineer")
+    assert not stated.same(silent)
+    assert stated.same(silent, any_level=True)
+
+
+def test_an_internship_list_makes_a_silent_title_an_internship():
+    assert read_title("Software Engineer", student=True).same(read_title("Software Engineer Intern"))
+    assert not read_title("Software Engineer", student=True).same(read_title("Software Engineer"))
+    assert read_title("Software Engineer Co-op", student=True).same(read_title("Software Engineer Co-op"))
+
+
+def test_company_key_drops_only_legal_words_and_the():
+    assert company_key("The Boeing Company") == company_key("Boeing")
+    assert company_key("Relay Technologies") != company_key("Relay")
+    assert company_key("Acme, Inc.") == company_key("ACME")
+    assert company_key("Scout AI") != company_key("Scout")
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Palantir Technologies", "Palantir"),
+    ("CACI International Inc", "CACI"),
+    ("SambaNova", "SambaNova Systems"),
+])
+def test_a_company_two_sources_name_differently_is_one(one, other):
+    assert company_key(one) == company_key(other)
+
+
+def test_shield_is_shield_ai_only_by_its_website():
+    assert company_key("Shield", "shield.ai") == company_key("Shield AI")
+    assert company_key("Shield", "shieldtp.com") != company_key("Shield AI")
+    assert company_key("Shield") != company_key("Shield AI")
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Authentic Brands Group", "Authentic"),
+    ("Applied Intuition", "Intuition"),
+    ("General Intuition & Medal", "Applied Intuition"),
+    ("Blue Shield of California", "Shield AI"),
+    ("Relay Technologies", "Relay"),
+    ("Odyssey Systems", "Odyssey"),
+    ("Acuity International", "Acuity"),
+])
+def test_names_that_only_share_a_word_stay_apart(one, other):
+    assert company_key(one) != company_key(other)
+
+
+def test_the_two_authentics_have_their_own_names():
+    names = {board["token"]: board["company"] for board in _load_csv(BOARDS_CSV)}
+    assert company_key(names["authenticbrandsgroup"]) != company_key(names["authenticinsurance"])
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Austin, TX, United States", "Austin, Texas"),
+    ("Austin, TX, United States", "Seattle, WA; Austin, TX"),
+    ("California, United States", "San Diego, CA"),
+    ("United States", "San Diego, CA"),
+    ("Toronto, ON, Canada", "Canada"),
+    ("London, England, United Kingdom", "London"),
+    ("Austin, TX, United States", None),
+    ("Austin, TX, United States", "3 Locations"),
+])
+def test_places_that_can_be_one(places, one, other):
+    assert places.agree(one, other) and places.agree(other, one)
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Palo Alto, CA, United States", "Hawthorne, CA"),
+    ("Austin, TX, United States", "Seattle, WA"),
+    ("United States", "London, United Kingdom"),
+    ("Toronto, ON, Canada", "Vancouver, BC, Canada"),
+])
+def test_places_that_cannot_be_one(places, one, other):
+    assert not places.agree(one, other) and not places.agree(other, one)
+
+
+@pytest.mark.parametrize(("listed", "on_board", "sure"), [
+    ("Remote", "Remote", True),
+    ("Remote", "Remote - United States", True),
+    ("Remote", "Remote, Canada", False),
+    ("Remote", "Remote - London, United Kingdom", False),
+    ("Remote, Canada", "Remote, Canada", True),
+])
+def test_remote_alone_is_not_remote_abroad(places, listed, on_board, sure):
+    assert places.surely_agree(listed, on_board) is sure
+    assert places.surely_agree(on_board, listed) is sure
+
+
+@pytest.mark.parametrize(("days", "can"), [(5, True), (12, False), (13, False)])
+def test_a_job_near_the_windows_edge_may_be_an_unseen_older_posting(days, can):
+    now = dt.datetime(2026, 12, 24, tzinfo=dt.UTC)
+    first = (now - dt.timedelta(days=days)).isoformat()
+    either = SimpleNamespace(posted_at=first)
+    assert _can_be(either, either, True, now) is can
+    assert _can_be(either, either, False, now)
