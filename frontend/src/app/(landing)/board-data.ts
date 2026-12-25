@@ -1,6 +1,6 @@
 /**
  * Sample jobs for the landing page: the stages of the applications section
- * (applications.tsx), and the jobs the bridge's and the tour's cards draw
+ * and the jobs the bridge's and the tour's cards draw
  * on. Every
  * company is a real employer on scraper/boards.csv with an intern or
  * new-grad title, the only roles the scraper keeps, like the hero's cards;

@@ -450,18 +450,6 @@ ul.g li::before { content: attr(data-g); position: absolute; left: 0; }
 """
 
 
-def sections_in_order(p: dict, order: list[str]) -> list[str]:
-    out = []
-    for name in order:
-        if name == "summary" and p.get("summary"):
-            out.append(("summary", None))
-        elif name == "skills":
-            out.append(("skills", None))
-        elif items(p, name):
-            out.append((name, items(p, name)))
-    return out
-
-
 def sec(p: dict, name: str, body: str) -> str:
     return f"<h2>{h(head(p, name))}</h2>{body}"
 

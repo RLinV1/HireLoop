@@ -42,7 +42,7 @@ export function useLoopsHeld(): boolean {
  * little. Two observers: one leaving at the arrival line undid reveals in
  * full view (the footer wordmark emptied after one notch back up). A
  * reveal that plays in time, not scrubbed by the scroll, so it never rests
- * half done (scene-time.ts). Always true when not `enabled`: the still
+ * half done. Always true when not `enabled`: the still
  * versions show the finished frame.
  */
 export function useArrived(

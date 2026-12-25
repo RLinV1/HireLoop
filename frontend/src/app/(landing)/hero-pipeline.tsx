@@ -1,5 +1,4 @@
-import { ArrowDownIcon, CheckIcon, CursorIcon } from "@phosphor-icons/react/ssr";
-import Link from "next/link";
+import { CheckIcon, CursorIcon } from "@phosphor-icons/react/ssr";
 import type { CSSProperties, ReactNode } from "react";
 
 import { MatchGlyph } from "@/components/match-badge";
@@ -14,45 +13,6 @@ import { FeatureIcon } from "./features/feature-icon";
 import { HoldOffscreen } from "./hold-offscreen";
 import { StudioBox, studioGround } from "./layout-parts";
 
-/**
- * The whole pipeline (KAN-923's hero, redrawn 2026-11-21; under That's why
- * HireLoop exists from 2026-11-23 until the Orbit revamp): one application start
- * to finish, as four cells of the page's own drafting grid. Each cell is a product, in the
- * order a search meets them, with its mark and name over one framed box
- * (`StudioBox`, on the product's own sky, as its section further down the
- * page): the resume reworded for the posting, the posting's match, the
- * form filled with Submit left to the student, and the application in the
- * tracker. Every cell shows the followed application (`followedJob`), so
- * the four read as one story.
- *
- * It plays as a wave (2026-12-08): a line in the product's colour fills
- * along each cell's top rule while its 1.2s scene plays, each cell starting 0.25s
- * after the one before, so all four payoffs are on screen within about
- * 2.5s; they hold, then clear and play again in the same wave. One cell
- * at a time, the last payoff came 14.5s in, after most readers had
- * scrolled on; at 2.4s a scene, the wave still read as slow. As
- * the section arrives (`.pipe-arrive`) the cells are drawn left to right,
- * each dragged out from its corner with an ink square as its handle, and
- * each scene starts as its frame closes (the `load-*` rules and
- * `.pipe-anim` in landing.css). All CSS on the server's HTML,
- * opacity and transform only, stopped off screen (`HoldOffscreen`) and
- * finished and still with reduced motion.
- *
- * Why this shape (the user's calls): the first makeover hero was a mosaic
- * of flat pastel tiles on a grey panel, built in a look the rest of the
- * page did not have, and it read as off beside the untouched sections. So
- * the hero is drawn from what the page already uses (the drafting grid,
- * the framed boxes, the feature marks, white cards with slate shadows),
- * and it shows all four products where the tile grid before it showed Job
- * Matching alone.
- *
- * Each scene is drawn at 252 × 201px with every size in em, and the box
- * sets the em from its own width (`.pipe-stage`), so a scene is the same
- * picture at any width. On a phone the cells are one row that swipes
- * sideways, so a box is about 268px wide and its words can be read. Each
- * cell is a link to its product's section; its name is the link's text
- * and the scene is hidden from screen readers.
- */
 const STAGES: { slug: FeatureSlug; scene: ReactNode }[] = [
   { slug: "resumes", scene: <ResumeScene /> },
   { slug: "matching", scene: <MatchScene /> },
@@ -60,95 +20,21 @@ const STAGES: { slug: FeatureSlug; scene: ReactNode }[] = [
   { slug: "tracker", scene: <TrackerScene /> },
 ];
 
-export function HeroPipeline({ className }: { className?: string }) {
-  return (
-    <HoldOffscreen className={cn("pipe relative lg:-mx-6", className)}>
-      {/* Below sm the cells are one row that swipes sideways, a cell at
-          78% of the row so the next one shows at the edge: two by two on a
-          phone, each box was 165px wide and the words in its scene 6 to
-          8px tall. The row runs to the screen's edges (`-mx-4`). From sm
-          it is the grid: two by two, then four across from lg. */}
-      <ul className="relative -mx-4 flex snap-x snap-mandatory scroll-pl-4 [scrollbar-width:none] gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4 lg:gap-0 [&::-webkit-scrollbar]:hidden">
-        {STAGES.map(({ slug, scene }, i) => {
-          const feature = FEATURES[slug];
-          return (
-            <li
-              key={slug}
-              className="relative w-[78%] shrink-0 snap-start sm:w-auto lg:px-4 lg:pt-4"
-              style={{ "--i": i } as CSSProperties}
-            >
-              {/* The whole cell is a link to its product's section further
-                  down the page (the sections' ids are the slugs, as
-                  the product sections' ids): a visitor who sees a product
-                  here tries to click it. Its name is the link's text; the
-                  scene is decoration. */}
-              <Link href={`/#${slug}`} className="group block rounded-2xl">
-                <span
-                  aria-hidden="true"
-                  className="pipe-anim pipe-fill absolute inset-x-0 top-0 hidden h-0.5 origin-left lg:block"
-                  style={{ background: feature.glow }}
-                />
-                <p className="text-ink flex items-center gap-2 text-sm font-medium">
-                  <FeatureIcon feature={feature} />
-                  {feature.name}
-                  <ArrowDownIcon
-                    aria-hidden="true"
-                    className="text-ink-meta ml-auto size-4 transition-transform duration-200 group-hover:translate-y-0.5"
-                  />
-                </p>
-                <StudioBox
-                  ground={studioGround({ glow: feature.glow })}
-                  className="pipe-scene mt-3 aspect-[5/4]"
-                >
-                  <div aria-hidden="true" className="pipe-stage">
-                    {scene}
-                  </div>
-                </StudioBox>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      {/* The grid's own lines, from lg up: a rule across the window at the
-          cells' top, one down between each pair of cells to the frame's
-          foot (1.5rem below), and an ink
-          square at every crossing, as the frame's corners have. */}
-      <span aria-hidden="true" className="pipe-lines">
-        <span className="draft-h top-0" />
-        {[25, 50, 75].map((x, k) => (
-          <span key={x} className="pipe-v" style={{ left: `${x}%`, "--k": k } as CSSProperties} />
-        ))}
-        {[0, 25, 50, 75, 100].map((x, k) => (
-          <i key={x} className="top-0" style={{ left: `${x}%`, "--k": k } as CSSProperties} />
-        ))}
-        {/* The foot's squares, the frame's two corners among them
-            (`DraftLines first` draws none). Each but the first is a cell's
-            handle on load (`.pipe-handle`): it rides the cell's corner as
-            the cell is drawn, then rests here. `--k` is that cell. */}
-        {[0, 25, 50, 75, 100].map((x, k) => (
-          <i
-            key={x}
-            className={k === 0 ? "top-full" : "pipe-handle top-full"}
-            style={{ left: `${x}%`, "--k": k - 1 } as CSSProperties}
-          />
-        ))}
-      </span>
-    </HoldOffscreen>
-  );
-}
-
 /**
- * The same four cells two by two, for the auth screens' scene half
- * (components/auth-frame.tsx, the user's pick of two directions,
- * 2026-11-22): the right half of that frame is two of the hero's columns
- * wide, so each cell keeps the width it has on the home page, and the
- * frame's own lines rule the half in four. The rows share the frame's
- * height and each cell's content is centred in its own. The cells are no
- * links here and the whole block is decoration: beside a form, a picture
- * that takes a click would take it from the form. It plays the hero's
- * loop on the hero's clock, and each cell is drawn out from its corner on
- * load by the same rule (`.pipe li` in landing.css), with the frame's
- * handles (auth-frame.css).
+ * One application start to finish, as four cells two by two, for the auth
+ * screens' scene half (components/auth-frame.tsx, the user's pick of two
+ * directions, 2026-11-22). Each cell is a product with its mark and name
+ * over one framed box (`StudioBox`), and shows the followed application
+ * (`followedJob`), so the four read as one story. It plays as a wave
+ * (`.pipe-anim` in landing.css): all CSS on the server's HTML, opacity and
+ * transform only, stopped off screen (`HoldOffscreen`) and still with
+ * reduced motion.
+ *
+ * Each scene is drawn at 252 × 201px with every size in em, and the box
+ * sets the em from its own width (`.pipe-stage`), so a scene is the same
+ * picture at any width. The cells are no links and the whole block is
+ * decoration: beside a form, a picture that takes a click would take it
+ * from the form. The frame's handles are in auth-frame.css.
  */
 export function PipelineQuad() {
   return (

@@ -203,20 +203,6 @@ export async function addSkill(
   return call<Skill>(`/skills${query}`, { method: "POST", body: JSON.stringify({ name, group }) });
 }
 
-export async function updateSkill(
-  skillId: string,
-  changes: { name?: string; group?: string | null },
-): Promise<Result<Skill>> {
-  return call<Skill>(`/skills/${id(skillId)}`, {
-    method: "PATCH",
-    body: JSON.stringify(changes),
-  });
-}
-
-export async function deleteSkill(skillId: string): Promise<Result<null>> {
-  return call<null>(`/skills/${id(skillId)}`, { method: "DELETE" });
-}
-
 /** Adds a section the student names (KAN-498), into `resumeId` as
  *  `createEntry` does (under a built resume it is the student's own).
  *  `error` says when the owner has five, or one of that name. */
