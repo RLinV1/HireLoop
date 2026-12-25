@@ -5,12 +5,15 @@ import { redirect } from "next/navigation";
 import { getSavedFilters } from "@/app/(seeker)/jobs/listings";
 import { FINISH_SETUP_PATH, needsAccountSetup } from "@/lib/account-setup";
 import { getAutofillAnswers } from "@/lib/autofill-answers-actions";
+import { listBuiltResumes } from "@/lib/built-resume-actions";
 import { claudeConnectorLink } from "@/lib/claude-connector";
 import { getProfile } from "@/lib/profile-actions";
+import { listResumes } from "@/lib/resume-actions";
 import { getCurrentAccount, getSessionUser } from "@/lib/session";
 
 import { OnboardingForm } from "./onboarding-form";
 import { getRoleOptions } from "./role-options";
+import { latestResume } from "./saved-resume";
 import { EXTENSION_STEP_PATH, startStep } from "./steps";
 
 export const metadata: Metadata = {
@@ -74,11 +77,13 @@ export default async function ApplicantOnboardingPage({
     redirect("/home?installed=1");
   }
 
-  const [options, saved, savedAnswers, { profile }, params] = await Promise.all([
+  const [options, saved, savedAnswers, { profile }, uploads, built, params] = await Promise.all([
     getRoleOptions(),
     getSavedFilters(),
     getAutofillAnswers(),
     getProfile(),
+    listResumes(),
+    listBuiltResumes(),
     searchParams,
   ]);
 
@@ -98,6 +103,7 @@ export default async function ApplicantOnboardingPage({
           : undefined
       }
       name={account?.full_name}
+      resume={latestResume(uploads.resumes, built.data ?? [])}
       claudeLink={claudeConnectorLink()}
       startStep={startStep(params.step, saved != null, account?.onboarding_completed === true)}
     />
