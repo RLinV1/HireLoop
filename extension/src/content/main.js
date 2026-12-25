@@ -203,14 +203,20 @@
     account.notPressed = ns.submit.createBlocked(document, found(), saved, results);
     if (account.notPressed) return;
     const reply = await ask({ type: "createAccountPress", login: saved.login });
-    if (ctl !== ns.control || ctl.stopped) return;
+    const allowed = reply.ok && !reply.data;
+    if (ctl !== ns.control || ctl.stopped) {
+      if (allowed) await ask({ type: "createAccountNotPressed", login: saved.login });
+      return;
+    }
     account.notPressed = reply.ok ? reply.data : reply.error;
     if (account.notPressed) {
       account.said = ns.submit.pageSays(document);
       return;
     }
     account.pressed = ns.submit.pressCreateAccount(document, found(), saved, results);
-    if (!account.pressed) account.notPressed = ns.submit.createBlocked(document, found(), saved, results);
+    if (account.pressed) return;
+    account.notPressed = ns.submit.createBlocked(document, found(), saved, results);
+    await ask({ type: "createAccountNotPressed", login: saved.login });
   }
 
   function sayAfterPress(ctl, view) {

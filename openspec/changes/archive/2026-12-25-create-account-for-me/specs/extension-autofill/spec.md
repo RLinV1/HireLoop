@@ -11,7 +11,7 @@ With the applicant's Create Accounts for Me setting on (the default), a fill SHA
 
 #### Scenario: A guard fails
 
-- **WHEN** the setting is off, the setting cannot be read, the save failed, a required or terms box is empty, a box of the form has focus or was just typed in, the page has a CAPTCHA, bot check or code box, there is not exactly one visible enabled button in the form, or the queue tab was refilled after a restart
+- **WHEN** the setting is off, the setting cannot be read, the save failed, a required or terms box is empty, the person is in a box they typed in, or typed in the last few seconds, the page has a CAPTCHA, bot check or code box, there is not exactly one visible enabled button in the form, or the queue tab was refilled after a restart
 - **THEN** nothing is pressed
 
 #### Scenario: A second fill for the same account

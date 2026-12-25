@@ -774,12 +774,23 @@ async function lettersOf(tabId) {
   return lettersGiven[tabId] || [];
 }
 
+function pressKey(sender, login) {
+  return `${new URL(senderPage(sender)).hostname}\n${String(login || "").trim().toLowerCase()}`;
+}
+
+function createAccountNotPressed(sender, login) {
+  return locked("createPressed", async () => {
+    const { createPressed = {} } = await local.get("createPressed");
+    delete createPressed[pressKey(sender, login)];
+    await local.set({ createPressed });
+  });
+}
+
 async function createAccountPress(sender, login) {
-  const url = new URL(senderPage(sender));
+  const key = pressKey(sender, login);
   const { queueTabs = {} } = await session.get("queueTabs");
   if (queueTabs[sender.tab.id] && queueTabs[sender.tab.id].refilled) return "HireLoop restarted while this tab was open";
-  const who = String(login || "").trim().toLowerCase();
-  if (!who) return "it has no saved account for this page";
+  if (key.endsWith("\n")) return "it has no saved account for this page";
   let me;
   try {
     me = await api("/autofill/me");
@@ -789,7 +800,6 @@ async function createAccountPress(sender, login) {
   if (!me || !me.auto_apply || me.auto_apply.create_account_for_me !== true) return "Create Accounts for Me is off";
   return locked("createPressed", async () => {
     const { createPressed = {} } = await local.get("createPressed");
-    const key = `${url.hostname}\n${who}`;
     if (createPressed[key]) return "it already pressed it once for this account";
     createPressed[key] = true;
     await local.set({ createPressed });
@@ -1327,6 +1337,8 @@ async function handle(message, sender) {
     }
     case "createAccountPress":
       return createAccountPress(sender, message.login);
+    case "createAccountNotPressed":
+      return createAccountNotPressed(sender, message.login);
     case "siteAccountForSignup": {
       const url = senderPage(sender);
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });

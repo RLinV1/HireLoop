@@ -608,6 +608,15 @@ test("Create Account is allowed once for each saved account, and only to a page"
   assert.equal((await send(w, { type: "createAccountPress", login: "sam@example.com" }, POPUP)).ok, false);
 });
 
+test("a press that never happened is allowed again, for that site and account only", async () => {
+  const w = worker({ answers: ME });
+  await press(w);
+  await press(w, "https://other.wd5.myworkdayjobs.com/apply");
+  await send(w, { type: "createAccountNotPressed", login: "sam@example.com" }, page("https://acme.wd5.myworkdayjobs.com/apply"));
+  assert.equal((await press(w)).data, "");
+  assert.match((await press(w, "https://other.wd5.myworkdayjobs.com/apply")).data, /already pressed/);
+});
+
 test("a queue tab refilled after a restart never gets Create Account pressed", async () => {
   const w = worker({ answers: ME });
   await w.chrome.storage.session.set({ queueTabs: { 3: { state: "needs_you", refilled: true } } });

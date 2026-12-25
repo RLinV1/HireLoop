@@ -198,7 +198,7 @@
 
   function typing(doc, boxes) {
     const at = doc.activeElement;
-    return boxes.some((el) => (el === at && !/^(checkbox|radio|button|submit|reset)$/.test(el.type))
+    return boxes.some((el) => (el === at && typedAt.has(el) && !/^(checkbox|radio|button|submit|reset)$/.test(el.type))
       || Date.now() - typedAt.get(el) < TYPING_MS);
   }
 

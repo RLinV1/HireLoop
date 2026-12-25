@@ -113,9 +113,15 @@ test("an empty required custom dropdown blocks the press", () => {
   assert.equal(why(), null);
 });
 
-test("nothing is pressed while the person is in a box of the form", () => {
+test("nothing is pressed while the person is in a box they typed in, but a page's own focus doesn't count", (t) => {
+  let now = 1_000_000;
+  t.mock.method(Date, "now", () => now);
   const p = page();
+  submit.watchTyping(p.doc, () => true);
   fieldAt(p, "wd-email").focus();
+  assert.equal(p.why(), null);
+  fieldAt(p, "wd-email").dispatchEvent(new p.doc.defaultView.Event("input", { bubbles: true }));
+  now += 60_000;
   assert.match(p.why(), /typing/);
   assert.equal(p.press(), false);
   fieldAt(p, "wd-email").blur();
