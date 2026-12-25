@@ -433,8 +433,7 @@ class LocationResolver:
         )
 
     def _in_us(self, piece: _Piece, keep_major: bool) -> _Piece:
-        own_places = {country for country, _ in piece.regions} | piece.countries
-        if own_places and "US" not in own_places:
+        if piece.regions or piece.countries:
             return piece
         own, alternate = (
             [c for c in tier if self._is_us(c.country) or (keep_major and c.population >= _MAJOR_CITY)]
