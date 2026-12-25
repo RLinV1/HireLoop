@@ -17,6 +17,7 @@ enum class Swipe { RIGHT, LEFT }
 /** What the deck needs from the server; [HireLoopApi] behind it in the app, a fake in tests. */
 interface DeckSource {
     suspend fun matches(): List<JobCard>
+    suspend fun stage(jobId: String): String?
     suspend fun queue(jobId: String): ApplicationStage
     suspend fun dequeue(jobId: String)
     suspend fun pass(jobId: String): ApplicationStage
@@ -31,6 +32,7 @@ fun HireLoopApi.deckSource(
     filters: () -> DeckFilters = { DeckFilters() },
 ) = object : DeckSource {
     override suspend fun matches() = this@deckSource.matches(applicantId, size, postedWithin(), filters())
+    override suspend fun stage(jobId: String) = this@deckSource.stage(applicantId, jobId)
     override suspend fun queue(jobId: String) = this@deckSource.queue(applicantId, jobId)
     override suspend fun dequeue(jobId: String) = this@deckSource.dequeue(applicantId, jobId)
     override suspend fun pass(jobId: String) = this@deckSource.pass(applicantId, jobId)
@@ -129,7 +131,8 @@ class SwipeDeck(
     /**
      * What a killed app left: Undo as it was, and the swipes it never heard
      * back on, sent again before the first deal (so none is dealt again). A
-     * swipe the server had already taken answers the same stage again. One
+     * job that has an application by now keeps it: the swipe had arrived, or
+     * the user changed the job on the website since. One
      * that still fails comes back on top, as any failed swipe does.
      */
     private suspend fun resume() {
@@ -147,7 +150,7 @@ class SwipeDeck(
             writes.withLock {
                 for (entry in swipes) {
                     try {
-                        write(entry)
+                        write(entry, replayed = true)
                     } finally {
                         // Counted by write() itself, cancelled or not.
                         done++
@@ -170,10 +173,10 @@ class SwipeDeck(
      * closed), it may never have left: it stays saved, to send at the next
      * launch.
      */
-    private suspend fun write(entry: SavedSwipe) {
+    private suspend fun write(entry: SavedSwipe, replayed: Boolean = false) {
         var cancelled = false
         try {
-            send(entry.card, entry.direction)
+            send(entry.card, entry.direction, replayed)
         } catch (e: CancellationException) {
             cancelled = true
             throw e
@@ -232,9 +235,10 @@ class SwipeDeck(
         if (_state.value.cards.size < refillBelow) refill(force = false)
     }
 
-    private suspend fun send(card: JobCard, direction: Swipe) {
+    private suspend fun send(card: JobCard, direction: Swipe, replayed: Boolean) {
         try {
-            val stage = when (direction) {
+            val kept = if (replayed) source.stage(card.id) else null
+            val stage = kept ?: when (direction) {
                 Swipe.RIGHT -> source.queue(card.id)
                 Swipe.LEFT -> source.pass(card.id)
             }.stage
@@ -302,6 +306,7 @@ class SwipeDeck(
     private fun alreadyMessage(card: JobCard, stage: String) = when (stage) {
         Stages.QUEUED, Stages.NEEDS_YOU -> "${card.title} at ${card.company} is already in your queue."
         Stages.IN_PROGRESS -> "You started applying to ${card.title} at ${card.company}."
+        Stages.SAVED -> "You saved ${card.title} at ${card.company}."
         Stages.SKIPPED -> "You skipped ${card.title} at ${card.company} before."
         else -> "You already applied to ${card.title} at ${card.company}."
     }

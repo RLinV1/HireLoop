@@ -197,6 +197,9 @@ Layers, from the outside in. Keep them apart.
   `../docs/ats_score.md`). The model (`refine`, `services/ats_refine.py`)
   may read the posting's keywords and add suggestions, never set the score,
   and a refine that fails still answers 200 with the rules' report.
+- **Missing skills across saved jobs read cached keywords only**
+  (`services/missing_skills.py`, `../docs/ats_score.md`, "Across saved jobs").
+  Never call a model there, and report a job with no current cache as unread.
 - **A resume feature reads the built resume view.** Editor, Tailor, Fit and
   sending all go through it. Design: `../docs/resume.md`,
   `../docs/tailor_resume.md`, `../docs/cut_to_one_page.md`,

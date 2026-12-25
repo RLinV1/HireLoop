@@ -50,6 +50,16 @@ catalog's own case and not as a line's first word; "CV" never counts.
 missing skill is always "if you have used it": the score never tells anyone
 to claim what they lack.
 
+## Across saved jobs
+
+The Experiences page lists the skills that two or more saved jobs ask for and
+the experience bank does not show (`services/missing_skills.py`,
+`GET /applicants/{id}/bank/missing-skills`). It uses the same matching
+(`shows`) and only current cached keywords (`keywords.cached`): it never calls
+a model and never falls back to `posting_keywords`. A saved job with no
+current cache is reported as not read, never as "not asked for". Only names
+in the skills catalog are listed, without degrees and spoken languages.
+
 ## The model pass (`refine`)
 
 Get AI Suggestions sends `refine: true`. The small model chain

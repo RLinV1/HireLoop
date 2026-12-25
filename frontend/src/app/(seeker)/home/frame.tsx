@@ -7,14 +7,15 @@ import { RangeSwitch } from "./range-switch";
 
 /**
  * Home's frame: the page's width and gutters, the range switch, the numbers'
- * grid, then Top Matches and Activity. The greeting is in the top bar
+ * grid, then Top Matches beside the profile and Activity, so a computer
+ * shows all of it without scrolling (the user's ask, 2026-12-25). The greeting is in the top bar
  * (../layout.tsx). The page (./page.tsx) fills it with what it read and
  * ./loading.tsx with skeletons, so the two are one layout by construction:
  * the loading state is replaced by the page without a pixel moving, which
  * two copies of this markup would not keep for long.
  *
  * Every seeker page's spacing (KAN-821): 24px under the bar (`py-6`) and
- * 24px between groups (`gap-6`), set here once, so a card passes no margin
+ * 16px between groups, set here once, so a card passes no margin
  * of its own. Home was 20px under the bar, 20px to the numbers and 16px
  * between cards, so the page jumped against the others in the sidebar.
  */
@@ -22,6 +23,7 @@ export function HomeFrame({
   installedToast,
   tiles,
   topMatches,
+  profile,
   activity,
 }: {
   /** The extension's one-time "installed" toast (./installed-toast.tsx,
@@ -30,12 +32,13 @@ export function HomeFrame({
   /** The four numbers, each a cell of the grid. */
   tiles: ReactNode;
   topMatches: ReactNode;
+  profile: ReactNode;
   activity: ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "max-w-dashboard mx-auto flex w-full flex-1 flex-col gap-6 py-6",
+        "max-w-dashboard mx-auto flex w-full flex-1 flex-col gap-4 py-6",
         SEEKER_GUTTER,
       )}
     >
@@ -47,12 +50,15 @@ export function HomeFrame({
         <RangeSwitch />
       </header>
 
-      {/* The numbers, in a grid of their own: four across, with Activity
-          the full width under them. */}
       <div className="grid grid-cols-2 gap-4 @4xl/main:grid-cols-4">{tiles}</div>
 
-      {topMatches}
-      {activity}
+      <div className="grid items-start gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_17rem] @6xl/main:grid-cols-[minmax(0,1fr)_21rem]">
+        {topMatches}
+        <div className="flex min-w-0 flex-col gap-4">
+          {profile}
+          {activity}
+        </div>
+      </div>
     </div>
   );
 }

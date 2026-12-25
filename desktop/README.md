@@ -16,7 +16,7 @@ The app adds:
   too) and asks for another address.
 
 Links that leave HireLoop, such as an employer's application form, open in
-your default browser. Files the website makes, like a resume PDF, are saved
+your default browser, and email links in your mail app. Files the website makes, like a resume PDF, are saved
 where you choose. Swiping on matches is experimental: turn it on in the
 website's Settings > Experimental Features.
 

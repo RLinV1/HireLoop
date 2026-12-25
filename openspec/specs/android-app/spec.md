@@ -36,6 +36,17 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 - **WHEN** the job is already queued
 - **THEN** it stays queued
 
+### Requirement: Plain http works for a single-word home server name
+The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+
+#### Scenario: A home server's name
+- **WHEN** the user enters "nas:8000"
+- **THEN** the address becomes "http://nas:8000"
+
+#### Scenario: A number that is a public address
+- **WHEN** the user enters "http://134744072", which is 8.8.8.8
+- **THEN** it is refused and `https://` is asked for
+
 ### Requirement: Undo takes back the last swipe
 
 The app SHALL offer Undo for the last swipe that changed a job's stage, even after later swipes that changed nothing. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card on top. Swipes SHALL reach the server in order, and Undo SHALL wait for every swipe before it. When the server can't be reached, Undo SHALL stay to try again; when it refuses, Undo SHALL go with its reason.
@@ -381,3 +392,21 @@ The Android app SHALL keep the swipes still on their way to the server and the s
 
 - **WHEN** the phone signs in to another server or applicant
 - **THEN** the swipes saved for the earlier one are dropped, never sent
+
+### Requirement: A saved Undo is offered for a day
+The Android app SHALL offer an Undo saved from before the app was killed only within a day of the deck's last change. After that it SHALL drop the Undo and still send the unsent swipes.
+
+#### Scenario: Opened two days later
+- **WHEN** the applicant swipes, the app is killed and it is opened again two days later
+- **THEN** Undo is not offered, and the swipe stays as the server took it
+
+### Requirement: A saved swipe never overrides a later change
+Before it sends a swipe saved from before the app was killed, the Android app SHALL read whether the job has an application by now. When it has one, the app SHALL leave that application as it is and send nothing.
+
+#### Scenario: Changed on the website since
+- **WHEN** a right swipe never landed before the app was killed, and the applicant marked that job applied on the website before opening the app again
+- **THEN** the job stays applied and the app says so
+
+#### Scenario: The swipe had landed
+- **WHEN** the server had taken the swipe but the app was killed before it heard
+- **THEN** the job keeps its stage and Undo is offered for it

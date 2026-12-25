@@ -10,6 +10,7 @@
   globalThis.__hireloopBridge = true;
 
   window.addEventListener("message", (event) => {
+    if (!chrome.runtime?.id) return;
     if (event.source !== window || event.origin !== location.origin) return;
     const data = event.data;
     if (!data || data.hireloop !== "request" || typeof data.id !== "string" || data.id.length > 100) return;

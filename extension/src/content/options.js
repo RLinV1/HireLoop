@@ -233,8 +233,10 @@
     options.forEach((o, i) => {
       if (real[i] !== "\u0000" && shows.test(String(o.label || "").trim())) hits.push(i);
     });
-    if (hits.length === 1) return hits[0];
     const names = real.map((w) => w.replace(/\b\d+\b/g, " ").replace(/\s+/g, " ").trim());
+    const saved = facts.phone_country_name ? chooseCountry(names, facts.phone_country_name) : -1;
+    if (saved >= 0) return saved;
+    if (hits.length === 1) return hits[0];
     const named = Object.entries(profile.DIAL).filter(([, c]) => c === code).map(([name]) => name);
     const mine = facts.country && named.includes(words(facts.country)) ? facts.country : named[0];
     const country = mine || facts.country;

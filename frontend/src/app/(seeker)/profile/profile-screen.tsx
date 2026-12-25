@@ -19,6 +19,7 @@ import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading, SectionHeadingSkeleton } from "@/components/ui/section-heading";
 import { SuggestField } from "@/components/ui/suggest-field";
 import { TextInput } from "@/components/ui/text-field";
+import { codeOf, phoneCountry, suggestPhoneCountries } from "@/lib/phone-countries";
 import { suggestPlaces } from "@/lib/place-actions";
 import { cn } from "@/lib/cn";
 
@@ -27,7 +28,7 @@ import { FACT_LABEL, FACT_VALUE, FIELD_GRID, FIELD_LABEL, SECTION_CARD } from ".
 import { MoreOfYou } from "./more-of-you";
 import { SectionAction } from "./section-action";
 import { updateProfile, type ApplicantProfile } from "@/lib/profile-actions";
-import { callingCode, linkText, phoneText, safeHref, siteName, webLink } from "@/lib/profile-links";
+import { linkText, phoneText, safeHref, siteName, webLink } from "@/lib/profile-links";
 import { GitHubGlyph, LinkedInGlyph, OtherLinkGlyph, WebsiteGlyph } from "./icons";
 import { getProfilePage } from "@/lib/profile-page-actions";
 import { SEEKER_GUTTER } from "../gutter";
@@ -402,9 +403,9 @@ function ContactSection({
       if (link === "invalid") bad.push(id);
       else values[id] = link;
     }
-    const code = callingCode(draft.phone_country);
-    if (code === "invalid") bad.unshift("phone_country");
-    else values.phone_country = code;
+    const country = phoneCountry(draft.phone_country);
+    if (country === "invalid") bad.unshift("phone_country");
+    else values.phone_country = country;
     setBadLinks(bad);
     if (bad.length) {
       document.getElementById(`edit-${bad[0]}`)?.focus();
@@ -477,23 +478,23 @@ function ContactSection({
       label: "Phone",
       editLabel: "Phone",
       Icon: PhoneIcon,
-      text: phone ? phoneText(phone, profile.phone_country) : null,
+      text: phone ? phoneText(phone, codeOf(profile.phone_country)) : null,
       href: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : null,
       type: "tel",
       placeholder: "Your phone number",
     },
     {
-      // The code forms ask beside the phone (#305). Saved, the extension
+      // The country and code forms ask beside the phone (#305, #352). Saved, the extension
       // fills it as it is; empty, it works it out and marks it to check.
       field: "phone_country",
-      label: "Phone Country Code",
-      editLabel: "Phone Country Code",
+      label: "Phone Country",
+      editLabel: "Phone Country",
       Icon: PhoneIcon,
       text: profile.phone_country,
       href: null,
-      placeholder: "+1",
+      placeholder: "United States (+1)",
       hint: "For forms that ask it beside your phone. Leave it empty to work it out from your phone or location.",
-      error: "Enter a country code, such as +1 or +44.",
+      error: "Pick a country, or enter a code such as +44.",
     },
     {
       // Where the student lives, as forms ask it (KAN-372): onboarding asks
@@ -582,26 +583,31 @@ function ContactSection({
                         keepTyped
                         labelledBy={`edit-${field}-label`}
                       />
+                    ) : field === "phone_country" ? (
+                      <SuggestField
+                        id={`edit-${field}`}
+                        label={editLabel}
+                        value={draft[field]}
+                        onValueChange={(country) => set(field, country)}
+                        placeholder={placeholder}
+                        suggest={suggestPhoneCountries}
+                        browse
+                        keepTyped
+                        invalid={invalid}
+                        labelledBy={`edit-${field}-label`}
+                      />
                     ) : (
                       <TextInput
                         ref={i === 0 ? firstField : undefined}
                         id={`edit-${field}`}
                         type={type ?? "text"}
-                        inputMode={
-                          field.endsWith("_url")
-                            ? "url"
-                            : field === "phone_country"
-                              ? "tel"
-                              : undefined
-                        }
+                        inputMode={field.endsWith("_url") ? "url" : undefined}
                         autoComplete={
                           field === "phone_number"
                             ? "tel"
-                            : field === "phone_country"
-                              ? "tel-country-code"
-                              : field === "contact_email"
-                                ? "email"
-                                : "url"
+                            : field === "contact_email"
+                              ? "email"
+                              : "url"
                         }
                         value={draft[field]}
                         onChange={(e) => set(field, e.target.value)}

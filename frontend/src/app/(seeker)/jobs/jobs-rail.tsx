@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { companyList } from "@/lib/companies";
 
+import { SEEKER_GUTTER } from "../gutter";
 import { SearchFacts } from "../search/search-facts";
 import { ResultCount, ResultCountSkeleton, SearchTopRow } from "../search/search-top-row";
 import { loadStages } from "./actions";
@@ -35,6 +36,7 @@ import {
   sortHref,
 } from "./filter-query";
 import { JobFilters } from "./filters";
+import { JobsTabs } from "./jobs-tabs";
 import { JobsTopRow } from "./jobs-top-row";
 import { nextPage } from "./list-pages";
 import { useFilterOptions } from "./list-data";
@@ -147,6 +149,12 @@ export function JobsRailFrame({ view, children }: { view: JobsView; children: Re
           split && "@4xl/main:mx-auto @4xl/main:w-full @4xl/main:max-w-[86rem]",
         )}
       >
+        {split && !words && (
+          <JobsTabs
+            view="jobs"
+            className={cn("shrink-0 pt-4", SEEKER_GUTTER, !onList && "hidden @4xl/main:flex")}
+          />
+        )}
         {split && (
           <FeedHeader
             flush

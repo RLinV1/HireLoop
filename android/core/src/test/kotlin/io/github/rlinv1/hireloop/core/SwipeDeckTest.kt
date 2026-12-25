@@ -44,6 +44,11 @@ private class FakeSource(jobs: List<String>) : DeckSource {
         return ApplicationStage(jobId, stage)
     }
 
+    override suspend fun stage(jobId: String): String? {
+        check()
+        return stages[jobId]
+    }
+
     override suspend fun dequeue(jobId: String) {
         check(); calls += "dequeue $jobId"; stages[jobId] = null
     }
@@ -412,10 +417,10 @@ class SavedSwipesTest {
     private val owner = SavedSwipes.owner("https://hl.example", "me")
 
     private fun stored(store: MemoryDeckStore): SavedDeck? =
-        store.text?.let { HireLoopApi.JSON.decodeFromString(SavedDeck.serializer(), it) }
+        store.text?.let { HireLoopApi.JSON.decodeFromString(SavedDeck.serializer(), it).copy(savedAt = 0) }
 
-    private fun killedWith(unsent: List<SavedSwipe>, undo: SavedSwipe? = null) = MemoryDeckStore(
-        HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo)),
+    private fun killedWith(unsent: List<SavedSwipe>, undo: SavedSwipe? = null, savedAt: Long = System.currentTimeMillis()) = MemoryDeckStore(
+        HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo, savedAt)),
     )
 
     @Test
@@ -464,6 +469,23 @@ class SavedSwipesTest {
         assertEquals(listOf("b"), deck.state.value.cards.map { it.id })
         assertNull(deck.state.value.message)
         assertEquals(Stages.QUEUED, source.stages["a"])
+        assertEquals("a", deck.state.value.undo?.first?.id)
+    }
+
+    @Test
+    fun aJobChangedOnTheWebsiteSinceTheKillIsLeftAsItIs() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        source.stages["a"] = Stages.SAVED
+        source.stages["b"] = Stages.APPLIED
+        val store = killedWith(listOf(SavedSwipe(card("b"), Swipe.RIGHT), SavedSwipe(card("a"), Swipe.LEFT)))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals(listOf("matches"), source.calls)
+        assertEquals(Stages.SAVED, source.stages["a"])
+        assertEquals(Stages.APPLIED, source.stages["b"])
+        assertNull(deck.state.value.undo)
+        assertEquals("You saved Role a at Co a.", deck.state.value.message)
+        assertNull(store.text)
     }
 
     @Test
@@ -478,6 +500,19 @@ class SavedSwipesTest {
         assertNull(source.stages["a"])
         assertEquals("a", deck.state.value.cards.first().id)
         assertNull(store.text)
+    }
+
+    @Test
+    fun anUndoSavedOverADayAgoIsDroppedAndItsUnsentSwipesAreKept() = runTest {
+        val day = 24 * 60 * 60 * 1000L
+        val undo = SavedSwipe(card("a"), Swipe.RIGHT)
+        val unsent = listOf(SavedSwipe(card("b"), Swipe.LEFT))
+        fun readAt(now: Long) = SavedSwipes(killedWith(unsent, undo, savedAt = 1_000), owner) { now }.read()!!
+        assertEquals(undo, readAt(1_000 + day).undo)
+        assertNull(readAt(1_001 + day).undo)
+        assertEquals(unsent, readAt(1_001 + day).unsent)
+        val older = MemoryDeckStore(HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo)))
+        assertNull(SavedSwipes(older, owner).read()!!.undo)
     }
 
     @Test

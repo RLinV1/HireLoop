@@ -16,6 +16,7 @@
   function isLocalHost(hostname) {
     const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
     if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "::1") return true;
+    if (/^(?!0x)[a-z0-9_-]*[a-z][a-z0-9_-]*$/.test(h)) return true;
     const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
     if (!m) return false;
     const [a, b] = [Number(m[1]), Number(m[2])];

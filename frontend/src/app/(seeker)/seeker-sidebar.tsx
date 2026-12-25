@@ -49,29 +49,26 @@ import { INBOX_LIVE } from "./inbox/live";
  * the Interviewing stage's glyph (../stage-colors.ts), and a nav row wearing
  * it would read as a stage.
  *
- * Profile is a row rather than something behind the account in the bar:
- * a profile is somewhere a job seeker goes back to all through a hunt, not
- * somewhere they visit once, and a click of depth is the wrong price for
- * that. It was "My Profile" until 2026-11-05; in the seeker's own shell no
- * employer's profile is ever named, so "My" told nothing apart.
+ * Profile has no row: Home shows it with an Edit button, and the account
+ * menu opens it. It was a row until 2026-12-25, when the user asked for it
+ * on Home instead; Home is lit there (`also`).
  *
- * Experiences and Documents sit right after the Applications Tracker,
- * beside the work they feed: every application goes out with a resume, and
- * every resume is made from the experiences. Experiences (/experiences,
- * where resume facts are kept, KAN-206) comes first, as the source; its
- * glyph is Stack, entries kept one on another. Documents is one row for
- * its two tabs, Resumes (/resumes, with the resume editor under it) and
- * Cover Letters (/cover-letters), lit on either (`also`); its glyph is
- * FileText, the one on Generate Resume. Resumes and Experiences were two
+ * Documents sits right after the Tracker, beside the work it feeds: every
+ * application goes out with a resume, and every resume is made from the
+ * experiences. It is one row for its three tabs, Resumes (/resumes, with
+ * the resume editor under it), Cover Letters (/cover-letters) and
+ * Experiences (/experiences), lit on each (`also`). Jobs is one row for
+ * Jobs and Companies in the same way. The user asked for fewer rows
+ * (2026-12-25). Resumes and Experiences were two
  * rows (Experience Bank, My Resumes) until KAN-249, one row behind a
- * switcher (Resumes & Experiences) until KAN-766, and two rows again since,
- * with cover letters joining the resumes.
+ * switcher (Resumes & Experiences) until KAN-766, and two rows again
+ * until 2026-12-25.
  *
  * The rows themselves are `seekerRail` in ../../shared-ui/shell.tsx, so
  * HireLoop Auto Apply's window draws the same rail (KAN-944, D36).
  *
- * One set of names (2026-11-05): Tracker, Experiences, Documents and
- * Profile on the rail and on the phone's sheet alike. They were the rail's
+ * One set of names (2026-11-05): Tracker and Documents
+ * on the rail and on the phone's sheet alike. They were the rail's
  * short names, beside "Applications Tracker", "Resumes & Experiences" and
  * "My Profile" on the sheet, and the user found two names for one section
  * confusing. The bar's title, page titles, Back links and breadcrumbs use
