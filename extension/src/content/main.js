@@ -160,7 +160,10 @@
    * address, never from the page). Answers what the panel shows, or null when
    * the page has no account form.
    */
+  let saved = null;
+
   async function fillAccount(job) {
+    saved = null;
     if (!ns.account) return null;
     const found = ns.account.find(ns.scan.scan(document), document);
     if (!found) return null;
@@ -169,6 +172,7 @@
     if (found.mode === "signup") {
       const reply = await ask({ type: "siteAccountForSignup", label: job.company || "", maxLength: ns.account.maxLength(found) });
       if (!reply.ok) return { ...view, error: reply.error || "Couldn't make an account for this site." };
+      saved = reply.data.account;
       view.created = reply.data.created;
       view.login = reply.data.account.login;
       view.results = ns.account.fill(found, reply.data.account, ns.fill.setText);
@@ -189,6 +193,32 @@
     }
     for (const r of view.results) if (r.status !== "kept") ns.fill.mark(r.d, r.status);
     return view;
+  }
+
+  const SAYS_AFTER_MS = 5000;
+
+  async function createForThem(ctl, account, results) {
+    if (!saved || !ns.submit) return;
+    const found = () => ns.account.find(ns.scan.scan(document), document);
+    account.notPressed = ns.submit.createBlocked(document, found(), saved, results);
+    if (account.notPressed) return;
+    const reply = await ask({ type: "createAccountPress" });
+    if (ctl !== ns.control || ctl.stopped) return;
+    account.notPressed = reply.ok ? reply.data : reply.error;
+    if (account.notPressed) {
+      account.said = ns.submit.pageSays(document);
+      return;
+    }
+    account.pressed = ns.submit.pressCreateAccount(document, found(), saved, results);
+  }
+
+  function sayAfterPress(ctl, view) {
+    setTimeout(() => {
+      const said = ns.submit.pageSays(document);
+      if (ctl !== ns.control || !said) return;
+      view.account.said = said;
+      ns.review.show(view);
+    }, SAYS_AFTER_MS);
   }
 
   /**
@@ -422,6 +452,7 @@
     ];
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
+    if (account && account.mode === "signup" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await createForThem(ctl, account, results);
     if (workday && isTop && !ctl.stopped) followWorkday();
 
     const writer = {
@@ -520,6 +551,7 @@
       },
     };
     ns.review.show(view);
+    if (account && account.pressed) sayAfterPress(ctl, view);
     ns.results = results;
     ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from

@@ -304,7 +304,13 @@
         ? `Filled your email (${a.login}) and a new strong password. The password is saved in HireLoop in the Password Manager, so you can sign in again later.`
         : `You already have a saved account for ${a.site}: filled its email (${a.login}) and saved password. If the site says the account exists, use its Sign In page instead.`);
       lines.push("Want another email or password? Type it on the page: HireLoop saves what you typed when you press Create Account.");
-      lines.push(`${a.ticked ? "HireLoop ticked the terms box: untick it if you don't agree. Then" : "Tick the terms box yourself if you agree, then"} press the site's Create Account button. If it shows a CAPTCHA or emails you a code, do that step yourself.`);
+      if (a.pressed) {
+        lines.push(`HireLoop pressed Create Account for you. If the site emails you a code or a link, do that step yourself.${a.ticked ? " HireLoop ticked the terms box: untick it if you don't agree." : ""}`);
+      } else {
+        if (a.notPressed) lines.push(`HireLoop didn't press Create Account: ${a.notPressed}.`);
+        lines.push(`${a.ticked ? "HireLoop ticked the terms box: untick it if you don't agree. Then" : "Tick the terms box yourself if you agree, then"} press the site's Create Account button. If it shows a CAPTCHA or emails you a code, do that step yourself.`);
+      }
+      if (a.said) lines.push(`The site says: ${a.said}`);
     } else if (a.count) {
       title = "Sign in";
       lines.push(`Filled your saved account for ${a.site} (${a.login}). Press the site's Sign In button yourself.`

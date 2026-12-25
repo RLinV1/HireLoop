@@ -212,3 +212,19 @@ test("an account form says whether HireLoop ticked the terms box", () => {
     assert.equal(/Tick the terms box yourself/.test(text), !ticked && mode === "signup", `${mode} ${ticked}`);
   }
 });
+
+test("the panel says whether HireLoop pressed Create Account, why not, and what the site said", () => {
+  const text = (account) => {
+    const { window } = new JSDOM("<!doctype html><body></body>");
+    return panel.render(window.document, { results: [], job: {}, account: { mode: "signup", created: true, login: "sam@example.com", site: "acme.example", results: [], ...account } }).textContent;
+  };
+  const pressed = text({ pressed: true, ticked: true });
+  assert.match(pressed, /HireLoop pressed Create Account for you/);
+  assert.match(pressed, /emails you a code or a link/);
+  assert.match(pressed, /HireLoop ticked the terms box/);
+  assert.doesNotMatch(pressed, /press the site's Create Account button/);
+  const left = text({ notPressed: "this page has a CAPTCHA or bot check" });
+  assert.match(left, /didn't press Create Account: this page has a CAPTCHA/);
+  assert.match(left, /press the site's Create Account button/);
+  assert.match(text({ pressed: true, said: "An account already exists." }), /The site says: An account already exists\./);
+});

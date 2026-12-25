@@ -11,6 +11,11 @@ const ROWS = [
     title: "Submit for Me",
     line: "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make or more than one step wait for you.",
   },
+  {
+    name: "create_account_for_me",
+    title: "Create Accounts for Me",
+    line: "Press Create Account on a job site once HireLoop has filled the form with the account saved in your Password Manager. CAPTCHAs, emailed codes and Sign In are left to you.",
+  },
 ] as const;
 
 /**

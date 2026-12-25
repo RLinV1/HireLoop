@@ -194,7 +194,7 @@ async function clearSession() {
     "queueTabs", "queueClosed", "queueDown",
   ]);
   await deleteSecret("refreshToken");
-  await local.remove(["refreshToken", "email"]);
+  await local.remove(["refreshToken", "email", "createPressed"]);
 }
 
 let refreshing = null;
@@ -682,6 +682,24 @@ function noteLetter(tabId, data) {
 async function lettersOf(tabId) {
   const { lettersGiven = {} } = await session.get("lettersGiven");
   return lettersGiven[tabId] || [];
+}
+
+const CREATE_PRESSED_MS = 24 * 60 * 60 * 1000;
+
+async function createAccountPress(sender) {
+  const url = new URL(senderPage(sender));
+  const { queueTabs = {} } = await session.get("queueTabs");
+  if (queueTabs[sender.tab.id] && queueTabs[sender.tab.id].refilled) return "HireLoop restarted while this tab was open";
+  return locked("createPressed", async () => {
+    const { createPressed = {} } = await local.get("createPressed");
+    const now = Date.now();
+    for (const [key, at] of Object.entries(createPressed)) if (now - at > CREATE_PRESSED_MS) delete createPressed[key];
+    const key = url.origin + url.pathname;
+    if (createPressed[key]) return "it already pressed it once on this page";
+    createPressed[key] = now;
+    await local.set({ createPressed });
+    return "";
+  });
 }
 
 async function notePending(tabId, job, reported, attached, attempt = null) {
@@ -1202,6 +1220,8 @@ async function handle(message, sender) {
       if (autoDraft === false) return { off: true };
       return api("/autofill/ai");
     }
+    case "createAccountPress":
+      return createAccountPress(sender);
     case "siteAccountForSignup": {
       const url = senderPage(sender);
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });

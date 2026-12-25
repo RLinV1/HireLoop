@@ -40,8 +40,9 @@ You stay in charge of every application.
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude. Hide the buttons with **Show Autofill with
   HireLoop AI on job questions** in Settings.
-- It **never presses** Next, Create Account or Sign In, and presses Submit
-  only for Auto Apply's **Submit for me** (below). It never touches
+- It **never presses** Next or Sign In. It presses Create Account only for
+  **Create Accounts for Me** (below), and Submit only for Auto Apply's
+  **Submit for me** (below). It never touches
   CAPTCHAs or emailed codes. It always ticks a box that only accepts the
   site's terms, its privacy policy or the processing of your data, on a Create
   Account or Sign In form too, and shows it in the review to untick. A box you
@@ -191,8 +192,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    Continue**, the next step fills by itself (closing the panel stops this).
    On a Workday application page the extension waits up to 30 seconds for
    Workday to draw the application itself, not just the page's header,
-   before it reads the page. You still sign in or press **Create Account**
-   yourself; the extension never does. Real Workday pages can show their own
+   before it reads the page. You still sign in yourself; Create Account is
+   pressed only as **Create Accounts for Me** says below. Real Workday pages can show their own
    security check, which HireLoop does not work around: you pass it.
    On My Experience it adds one Work Experience panel per job and one
    Education panel per school from your experience bank (with Workday's own
@@ -386,8 +387,9 @@ auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
-Continue, and the tab's mark follows. The extension never presses Next or
-Create Account for you, and Submit only as Submit for me says above.
+Continue, and the tab's mark follows. The extension never presses Next for
+you, presses Create Account only as Create Accounts for Me says, and Submit
+only as Submit for me says above.
 
 A tab's mark counts every frame with a form, so a careers page that embeds
 the hiring system's form shows **Needs you** while that form has gaps, even
@@ -458,8 +460,18 @@ press **Fill** on such a page:
   password for this site, if there is one.
 - **Change password form** (current + new): left alone.
 
-HireLoop ticks the terms box; untick it if you don't agree. You press Create
-Account or Sign In yourself and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
+**Create Accounts for Me** (Settings > Auto Apply on the web app, on by
+default, one choice for every site and browser) presses the Create Account
+button for you, once, when all of these hold: you pressed Fill or Auto Apply
+opened the tab; the email and password boxes hold the account your server has
+saved; every required box is filled, and the terms box is ticked; the page has
+no CAPTCHA, bot check or code box; and the form has exactly one visible,
+enabled Create Account button. It is never pressed twice on one page in a day,
+nor on a queue tab that was refilled after a restart. If the site answers with
+an error, the panel repeats it. The panel says when it pressed, or why not.
+
+HireLoop ticks the terms box; untick it if you don't agree. You press Sign In
+yourself and do any CAPTCHA or emailed code or link yourself. Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
 each one, or **Add Password** to save one you made yourself (leave the password blank and
@@ -550,10 +562,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   that one checked press (`pressSubmit` in `src/content/submit.js`, asked
   for by the queue only for a Ready tab, and only when the page has one
   final Submit and no CAPTCHA, password box or Workday steps), the helper
-  never clicks Submit, Apply, Next, Continue, Save, Create Account, Sign In
+  never clicks Submit, Apply, Next, Continue, Save, Sign In
   or any button that would send the form. Every other click it makes (opening a dropdown, picking an
   option, ticking a box) goes through `safeClick` in `src/content/fill.js`,
-  which refuses such a button (a submit-type button or input, or a button
+  which refuses such a button (the one other exception is `pressCreateAccount`, for Create Accounts for Me) (a submit-type button or input, or a button
   whose words say it sends or moves on) and cancels any form submission that
   the page's own scripts start during the click. A dropdown opened by such a
   button is left for you. Nothing in `src/` calls `form.submit()` or

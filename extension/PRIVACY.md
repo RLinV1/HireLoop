@@ -37,6 +37,9 @@ never see yours.
   for me** on (Settings > Auto Apply on your HireLoop, on by default), when
   the form was filled with nothing left for you and has no CAPTCHA or
   account form. Turn it off there to press every Submit yourself.
+- With **Create Accounts for Me** on (Settings > Auto Apply, on by default),
+  it presses a job site's Create Account button on a form it filled from the
+  account saved on your server.
 - On every form it fills, it ticks the terms,
   privacy-policy and data-processing boxes, and your server keeps the list
   of boxes it ticked on that application.

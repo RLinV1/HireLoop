@@ -582,3 +582,14 @@ test("the panel on the page asks about the page it names, not its own address", 
   assert.equal(answer.ok, true, answer.error);
   assert.equal(new URL(w.fetches[0].url).searchParams.get("page_url"), url);
 });
+
+test("Create Account is allowed once per page, never on a refilled queue tab, and only to a page", async () => {
+  const w = worker();
+  const at = (url, tabId) => send(w, { type: "createAccountPress" }, page(url, tabId));
+  assert.equal((await at("https://acme.wd5.myworkdayjobs.com/apply?a=1")).data, "");
+  assert.match((await at("https://acme.wd5.myworkdayjobs.com/apply?a=2")).data, /already pressed/);
+  assert.equal((await at("https://acme.wd5.myworkdayjobs.com/other")).data, "");
+  assert.equal((await send(w, { type: "createAccountPress" }, POPUP)).ok, false);
+  await w.chrome.storage.session.set({ queueTabs: { 3: { state: "needs_you", refilled: true } } });
+  assert.match((await at("https://careers.acme.example/register", 3)).data, /restarted/);
+});

@@ -98,13 +98,14 @@ export default function PrivacyPage() {
       <h2>The Chrome Extension</h2>
       <p>
         The HireLoop extension talks only to the server address you give it. It fills job
-        applications from your own HireLoop data for you to review. It never presses Create Account
-        and never solves a CAPTCHA: you always do that yourself. For jobs in your Auto Apply queue,
-        with Submit for Me on in Settings (on until you turn it off), it presses Submit on a form it
-        filled completely. On every form it fills, it ticks the terms, privacy policy and data
-        processing boxes and lists each one so you can untick it. It has no analytics and loads no
-        code from the internet. When an application goes in, it marks the job as Applied in your
-        tracker.
+        applications from your own HireLoop data for you to review. It never solves a CAPTCHA: you
+        always do that yourself. With Create Accounts for Me on in Settings (on until you turn it
+        off), it presses a job site&apos;s Create Account button on a form it filled from your saved
+        account. For jobs in your Auto Apply queue, with Submit for Me on in Settings (on until you
+        turn it off), it presses Submit on a form it filled completely. On every form it fills, it
+        ticks the terms, privacy policy and data processing boxes and lists each one so you can
+        untick it. It has no analytics and loads no code from the internet. When an application goes
+        in, it marks the job as Applied in your tracker.
       </p>
 
       <h2>What The Server Contacts</h2>
