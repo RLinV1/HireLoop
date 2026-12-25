@@ -36,10 +36,12 @@ import {
   deleteSection,
   entryResumeCount,
   getBank,
+  getMissingSkills,
   importResume,
   type Bank,
   type BankEntry,
   type CustomSection,
+  type MissingSkills,
   type Section,
   type Skill,
 } from "@/lib/bank-actions";
@@ -47,6 +49,7 @@ import {
 import { FeedHeader } from "../jobs/feed-header";
 import { DeleteDialog } from "../resumes/delete-confirm";
 import { AddMenu } from "./add-menu";
+import { MissingSkillsCard } from "./missing-skills-card";
 import { RESUMES_SEARCH, ResumesHeader } from "../resumes/header";
 import { clearAllWords } from "./clear-all";
 import { AddSection, RenameSection } from "./custom-sections";
@@ -151,11 +154,13 @@ type Open =
 
 export function BankScreen({
   initial,
+  initialMissing,
   autoImport = false,
   resumeParam,
   action,
 }: {
   initial: Bank;
+  initialMissing: MissingSkills | null;
   autoImport?: boolean;
   /** The URL's `?resume=`: a resume id or "none". */
   resumeParam?: string;
@@ -163,10 +168,12 @@ export function BankScreen({
   action?: ReactNode;
 }) {
   const [bank, setBank] = useState(initial);
+  const [missing, setMissing] = useState(initialMissing);
   const [received, setReceived] = useState(initial);
   if (received !== initial) {
     setReceived(initial);
     setBank(initial);
+    setMissing(initialMissing);
   }
   const [pick, setPick] = useState<Pick | undefined>(resumeParam);
   const [open, setOpen] = useState<Open>(null);
@@ -379,7 +386,17 @@ export function BankScreen({
   async function reload(): Promise<string | null> {
     const { data, error } = await getBank();
     if (data) setBank(data);
+    void getMissingSkills().then((res) => {
+      if (res.data) setMissing(res.data);
+    });
     return error;
+  }
+
+  async function skillAdded(name: string) {
+    setMissing((was) => was && { ...was, skills: was.skills.filter((s) => s.name !== name) });
+    const reloadError = await reload();
+    if (reloadError) setPageError(reloadError);
+    focusSoon("bank-skills-edit");
   }
 
   /** Opens a dialog, and names where the focus goes back as it closes: the
@@ -664,6 +681,10 @@ export function BankScreen({
       <div className={cn(searching && skillsNow.length === 0 && "hidden")}>
         <SkillsCard skills={skillsNow} resumeId={picked?.id} onOpen={openSkills} />
       </div>
+
+      {missing && !searching && (
+        <MissingSkillsCard missing={missing} resumeId={writeResumeId} onAdded={skillAdded} />
+      )}
 
       {customsDrawn.map((section) => {
         const card = `custom-${section.id}`;
