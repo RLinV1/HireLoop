@@ -135,3 +135,30 @@ async def test_write_with_claude_holds_an_in_progress_job_as_it_does_a_saved_one
 
     res = await client.post("/jobs/added-by-link", json=_add(url, track_only=False))
     assert res.json() == {"job_id": job, "stage": "needs_you"}
+
+
+async def test_apply_now_puts_a_listed_job_in_progress_and_keeps_later_stages(student, database):  # noqa: F811
+    client, me = student
+    job = await _seed_posting(database)
+
+    res = await client.post(f"/jobs/{job}/started")
+    assert (res.status_code, res.json()) == (200, {"stage": "in_progress"})
+    assert tuple(await _row(database, me, job)) == ("in_progress", None)
+    assert (await client.post(f"/jobs/{job}/started")).json() == {"stage": "in_progress"}
+
+    saved = await _seed_posting(database)
+    await client.post(f"/jobs/{saved}/saved")
+    assert (await client.post(f"/jobs/{saved}/started")).json() == {"stage": "in_progress"}
+
+    for stage in ("queued", "needs_you", "skipped", "applied", "interviewing"):
+        other = await _seed_posting(database)
+        await _put(database, me, other, stage)
+        assert (await client.post(f"/jobs/{other}/started")).json() == {"stage": stage}
+        assert (await _row(database, me, other))[0] == stage
+
+
+async def test_apply_now_on_a_closed_job_is_404(student, database):  # noqa: F811
+    client, me = student
+    job = await _seed_posting(database, status="closed")
+    assert (await client.post(f"/jobs/{job}/started")).status_code == 404
+    assert await _row(database, me, job) is None
