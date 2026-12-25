@@ -240,9 +240,23 @@
       mark(d, "review");
       return true;
     }
-    setText(el, text);
+    setText(el, editable ? text : cutTo(text, el.maxLength));
     mark(d, "review");
     return true;
+  }
+
+  /**
+   * A drafted answer cut to a box's maxlength: at its last whole sentence
+   * that fits, else its last whole word. A script's value skips the
+   * maxlength a person's typing would meet, so a longer one could go in
+   * whole and be refused or cut mid-word by the site.
+   */
+  function cutTo(text, max) {
+    if (!Number.isInteger(max) || max <= 0 || text.length <= max) return text;
+    const ends = (i) => i + 1 >= text.length || /\s/.test(text[i + 1]);
+    for (let i = max - 1; i >= max / 2; i--) if (/[.!?]/.test(text[i]) && ends(i)) return text.slice(0, i + 1);
+    for (let i = max; i > 0; i--) if (/\s/.test(text[i])) return text.slice(0, i).trim();
+    return text.slice(0, max);
   }
 
   function clearMarks(doc) {
@@ -355,6 +369,9 @@
     // that filters as you type finds nothing for "NC" (persona run, 2026-12-10).
     const name = key === "state" && options.STATES[String(value).toLowerCase()];
     if (name) return [name.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bOf\b/, "of"), value];
+    // A searchable country code list matches the country's name, often not
+    // "+44" (#304): the name first, then the code.
+    if (key === "phone_country" && facts.phone_country_name) return [facts.phone_country_name, value];
     const out = [value];
     if ((key === "location" || key === "city") && value.includes(",")) {
       const city = value.split(",")[0].trim();
@@ -678,9 +695,15 @@
 
     if (TEXT_KINDS.has(d.kind)) {
       if (typedIn(d)) return { status: "kept" };
+      // A phone box the page started with its own "+44": the code belongs in it.
+      const coded = key === "phone" && /^\+\d{1,3}$/.test(String(d.el.value ?? "").trim());
       const words = options.textFor(key, facts, d);
       if (words == null && key === "expected_pay") {
         return { status: "needs", reason: "You saved an hourly rate; this asks for a salary. Type it yourself" };
+      }
+      const limit = words == null ? options.limitFor(key, facts, d) : 0;
+      if (limit) {
+        return { status: "needs", reason: `This box takes at most ${limit} character${limit === 1 ? "" : "s"}, and your saved answer is longer; type a shorter one yourself` };
       }
       if (words == null) return { status: "needs", reason: "Your saved answer doesn't fit a text box; type it yourself" };
       if (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(words)) return { status: "needs", reason: "Expects a number" };
@@ -701,7 +724,7 @@
         if (!d.el.value) return { status: "needs", reason: "This box wouldn't take your graduation date; type it yourself" };
         return { status: "filled", value: monthYear };
       }
-      return { status: "filled", value: words };
+      return coded ? { status: "filled", value: words, coded } : { status: "filled", value: words };
     }
     return { status: "needs", reason: "A field this helper can't fill" };
   }
@@ -743,7 +766,33 @@
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
       results.push(result);
     }
+    dropRepeatedCode(results, facts);
     return results;
+  }
+
+  const formOf = (el) => el.form || el.closest("form") || el.ownerDocument;
+  const went = (r) => r.status === "filled" || r.status === "review";
+
+  const nationalBox = (d) => /(^|\s)tel-national(\s|$)/i.test(d.autocomplete || "");
+
+  /**
+   * A phone box on the same form as a country code box this fill set gets
+   * the number without its code ("20 7946 0958", not "+44 20 7946 0958"),
+   * so the code isn't sent twice; so does a box marked
+   * autocomplete="tel-national". Only when the number is written with the
+   * code the fill uses (`phone_national`, profile.js).
+   */
+  function dropRepeatedCode(results, facts) {
+    if (!facts.phone_national) return;
+    const codes = results.filter((r) => r.key === "phone_country" && went(r) && r.d && r.d.el);
+    for (const r of results) {
+      if (r.key !== "phone" || !went(r) || r.coded || !r.d || !TEXT_KINDS.has(r.d.kind) || !r.d.el.isConnected) continue;
+      if (!nationalBox(r.d) && !codes.some((c) => formOf(c.d.el) === formOf(r.d.el))) continue;
+      const words = options.textFor("phone", { ...facts, phone: facts.phone_national }, r.d);
+      if (!words || words === r.value) continue;
+      setText(r.d.el, words);
+      r.value = words;
+    }
   }
 
   /**
@@ -765,6 +814,8 @@
       const held = new Set(pass ? fresh.filter((d) => d.filled) : []);
       results.push(...(await fillAll(fresh, facts, ctx)).filter((r) => !held.has(r.d) || r.preset));
     }
+    // A country code box and its phone box found on different passes.
+    dropRepeatedCode(results, facts);
     if (!(ctx.stopped && ctx.stopped())) await refillLost(results, ctx);
     return results;
   }
@@ -808,6 +859,6 @@
 
   return {
     countLeft, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
-    setText, setNativeValue, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
+    setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

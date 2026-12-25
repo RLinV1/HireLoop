@@ -118,6 +118,59 @@
     return code ? { code: `+${code}`, from: "country" } : null;
   }
 
+  // Short names a country list spells out in full.
+  const FULL_NAME = {
+    usa: "united states", us: "united states", "united states of america": "united states",
+    uk: "united kingdom", england: "united kingdom", scotland: "united kingdom", wales: "united kingdom",
+    uae: "united arab emirates", korea: "south korea", czechia: "czech republic",
+  };
+  const titleCase = (w) => w.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+
+  /**
+   * The country a dial code ("+44") is typed as into a searchable country
+   * code list ("United Kingdom"): the saved country when it has that code
+   * (so +1 in Toronto is Canada), else the code's first country. Null for a
+   * code not in the list.
+   */
+  function dialCountry(code, country) {
+    const digits = String(code || "").replace(/\D/g, "");
+    if (!digits) return null;
+    const own = countryWords(country);
+    const name = DIAL[own] === digits ? own : Object.keys(DIAL).find((n) => DIAL[n] === digits);
+    return name ? titleCase(FULL_NAME[name] || name) : null;
+  }
+
+  /**
+   * The phone number without the dial code it is written with ("+44 20 7946
+   * 0958" with "+44" is "20 7946 0958"), for a phone box beside a separate
+   * country code box. Null when the number doesn't start with that code.
+   */
+  function nationalNumber(phone, code) {
+    const digits = String(code || "").replace(/\D/g, "");
+    if (!digits) return null;
+    const lead = new RegExp(`^(?:\\+|00)\\s*\\(?${digits}\\)?(?:[\\s.\\-)]+|(?=\\d))(?:\\(0\\)\\s*)?`);
+    const raw = String(phone || "").trim();
+    const written = dialCode(raw, null);
+    if (!lead.test(raw) || !written || written.code !== `+${digits}`) return null;
+    const rest = raw.replace(lead, "").trim();
+    return rest.replace(/\D/g, "").length >= 4 ? rest : null;
+  }
+
+  /**
+   * A phone country the applicant saved on their profile (`phone_country`,
+   * once the server has it): "+44", "44", "United Kingdom" or "United
+   * Kingdom (+44)". Null when absent or unreadable.
+   */
+  function savedDial(saved) {
+    const raw = String(saved || "").trim();
+    if (!raw) return null;
+    const plus = /^\+?\s*(\d{1,4})$/.exec(raw) || /\+\s*(\d{1,4})\b/.exec(raw);
+    const name = countryWords(raw.replace(/\+?\s*\d+/g, " "));
+    const code = plus ? plus[1] : DIAL[name];
+    if (!code) return null;
+    return { code: `+${code}`, from: "saved", country: DIAL[name] === code ? titleCase(FULL_NAME[name] || name) : null };
+  }
+
   const SUFFIX = /^(jr|sr|ii|iii|iv|v|phd|md|esq)\.?$/i;
 
   /**
@@ -174,10 +227,10 @@
     const place = splitLocation(p.location);
     const fullName = [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(" ") || p.full_name;
     const middle = middleFrom(p);
-    const dial = dialCode(p.phone_number, place.country);
+    const dial = savedDial(p.phone_country) || dialCode(p.phone_number, place.country);
     const toCheck = {};
     if (middle) toCheck.middle_name = "Taken from the middle of your saved full name: check it";
-    if (dial) {
+    if (dial && dial.from !== "saved") {
       toCheck.phone_country = dial.from === "phone"
         ? "Worked out from your saved phone number: check it"
         : `Worked out from your saved country (${place.country}): check it`;
@@ -191,6 +244,10 @@
       email: p.contact_email || p.email,
       phone: p.phone_number,
       phone_country: dial && dial.code,
+      // The country typed into a searchable country code list.
+      phone_country_name: dial && (dial.country || dialCountry(dial.code, place.country)),
+      // The phone without the code a separate country code box holds.
+      phone_national: dial && nationalNumber(p.phone_number, dial.code),
       phone_type: p.phone_number ? "Mobile" : null,
       linkedin_url: p.linkedin_url,
       github_url: p.github_url,
@@ -288,5 +345,5 @@
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",
   };
 
-  return { buildFacts, splitLocation, currentEducation, dialCode, middleFrom, DIAL, YES_NO, CHOICE_KEYS, LABELS, STATES };
+  return { buildFacts, splitLocation, currentEducation, dialCode, dialCountry, nationalNumber, savedDial, middleFrom, DIAL, YES_NO, CHOICE_KEYS, LABELS, STATES };
 });
