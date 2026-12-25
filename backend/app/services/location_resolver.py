@@ -371,7 +371,11 @@ class LocationResolver:
         for segment in self._segments(text):
             pieces = [p for raw in _PIECE_SPLIT.split(segment) for p in self._read(raw)]
             if any("US" in p.countries for p in pieces):
-                pieces = [self._in_us(p) for p in pieces]
+                us_city = [self._names_us_city(p) for p in pieces]
+                pieces = [
+                    self._in_us(p, keep_major=any(us_city[:i] + us_city[i + 1:]))
+                    for i, p in enumerate(pieces)
+                ]
             cities: list[str] | None = [] if not _ARRANGEMENT_RE.search(normalize(segment)) else None
             here: list[Place] = []
             for group in self._group(pieces):
@@ -421,8 +425,17 @@ class LocationResolver:
             return None
         return code[2] if country != "US" else _city_label(found, place)
 
-    def _in_us(self, piece: _Piece) -> _Piece:
-        own, alternate = ([c for c in tier if self._is_us(c.country)] for tier in piece.cities)
+    def _names_us_city(self, piece: _Piece) -> bool:
+        return not piece.countries and any(
+            self._is_us(c.country) and (not piece.regions or self._fits(c, piece))
+            for c in piece.all_cities
+        )
+
+    def _in_us(self, piece: _Piece, keep_major: bool) -> _Piece:
+        own, alternate = (
+            [c for c in tier if self._is_us(c.country) or (keep_major and c.population >= _MAJOR_CITY)]
+            for tier in piece.cities
+        )
         return replace(piece, cities=(own, alternate))
 
     def _segments(self, text: str) -> list[str]:

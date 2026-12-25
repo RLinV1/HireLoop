@@ -6,7 +6,7 @@
 
 ## Decisions
 
-- A segment naming the USA drops every city abroad from its readings.
+- A segment naming the USA drops the cities abroad from its readings. A city of a million people or more stays when the segment also names another US city, so the list "London, Berlin, New York, USA" keeps all three.
 - Without "USA", a US state takes in a town known only abroad, under a million people. Bigger names keep the list reading ("London, New York"), as "Perth, WA" already did.
 - Only the USA settles a segment. Other countries all file under `ZZ`, and dropping cities for them would lose US places from mixed lists.
 

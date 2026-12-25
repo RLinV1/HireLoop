@@ -291,7 +291,8 @@ not say company or scraped: that is `company_id IS NULL`.
   failing string to `tests/test_location_resolver.py` before changing a rule**:
   the rules interact. Unresolved postings are stored anyway with no rows, and
   `location_raw` keeps the text for a later re-resolve. A
-  segment naming the USA never reads a city abroad, and a US state after a
+  segment naming the USA reads no city abroad (but one of a million people or
+  more, beside another US city, is a list of offices), and a US state after a
   town known only abroad takes it in, under a million people ("London, New
   York" stays two places); without this "Liverpool, New York, USA" matched a
   UK filter (#334). Known accepted misses:
