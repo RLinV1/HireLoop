@@ -80,7 +80,7 @@ when the screens change.
   the bearer token to another host. Path pieces (ids) are percent-encoded one
   by one. Info.plist's ATS allows plain http only for local networking
   (`NSAllowsLocalNetworking`); `ServerAddress` is the gate. `.lan` names are
-  not local to ATS, so `ServerAddress` refuses `http://` to one (https or the
+  not local to ATS (single-word names are), so `ServerAddress` refuses `http://` to one (https or the
   IP address works).
 - **Tokens stay on the phone**: the Keychain,
   `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronizable.
