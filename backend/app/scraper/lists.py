@@ -32,8 +32,9 @@ Rules, each against a silent failure:
 - **What its board closed stays closed.** Jobright names a job for days after;
   a listing first added before the close is left out.
 - **Jobright's own copies in one place are one job**, dated by the first
-  listing. A copy with a user's work on it (`_USED_BY`) never closes for
-  another copy.
+  listing.
+- **A job a user works with never closes for another copy** (`_USED_BY`), a
+  board's too: it closes once neither its list nor a board has the job.
 - **Only a list read whole closes its jobs.** A list that failed or listed
   nothing proves nothing. A round that would close more than half of one
   list's open jobs (over `CLOSE_FLOOR`) closes none of them and says so.
@@ -238,7 +239,7 @@ async def refresh_lists(
                 on_boards.add(company, read_title(posting.title), posting.location,
                               posting.apply_url, posting)
         used = set((await conn.scalars(select(_jobs.c.apply_url).where(
-            _jobs.c.source == "jobright",
+            _jobs.c.source.is_not(None),
             or_(*(_jobs.c.id.in_(select(column)) for column in _USED_BY)),
         ))).all())
         now = dt.datetime.now(dt.UTC)
@@ -335,7 +336,8 @@ async def refresh_lists(
                 logger.warning("%s would close %d of its %d jobs; closing none this round",
                                source, len(gone_urls), open_count)
                 gone_urls = []
-            for reason, closing in (("replaced", now_elsewhere), ("gone_from_board", gone_urls)):
+            others = [url for url in now_elsewhere if url not in used]
+            for reason, closing in (("replaced", others), ("gone_from_board", gone_urls)):
                 if closing:
                     summary["closed"] += await _close(conn, closing, reason)
     logger.info("Lists: %s", summary)

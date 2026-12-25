@@ -344,6 +344,23 @@ async def test_no_copy_a_user_saved_closes_for_another(database) -> None:
     assert await _open() == [urls[0], urls[2]]
 
 
+@pytest.mark.parametrize("saved", [True, False])
+async def test_a_saved_job_stays_open_beside_the_boards_copy(database, saved) -> None:
+    job = replace(_jobright(JR + "aaa"), locations=("Austin, TX, United States",))
+    await refresh_lists(get_engine(), read=_reader(job))
+    if saved:
+        await _save(job.apply_url)
+    board = f"{GH}700001"
+    await _board(board, "Software Engineer", "Globex", "new_grad")
+    for read in (_reader(job), _reader(_jobright(JR + "bbb", "Data Analyst"))):
+        await refresh_lists(get_engine(), read=read)
+        assert (job.apply_url in await _open()) is saved
+    async with get_engine().begin() as conn:
+        await conn.execute(text("UPDATE job_postings SET status = 'closed' WHERE apply_url = :url"), {"url": board})
+    await refresh_lists(get_engine(), read=_reader(_jobright(JR + "bbb", "Data Analyst")))
+    assert job.apply_url not in await _open()
+
+
 async def test_the_saved_copy_is_the_one_that_gets_the_employers_link(database) -> None:
     urls = [JR + number for number in ("aaa", "bbb")]
     async with get_engine().begin() as conn:

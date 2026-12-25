@@ -21,11 +21,12 @@ WORKDAY_SITE = re.compile(
 )
 # Job systems whose `apply_link` reads past the host and path, so the strict
 # host-and-path match below never sees them: Jibe's and SuccessFactors' patterns
-# end in their query mark, and TikTok's ends mid-path. They were dropped when
+# end in their query mark, BrassRing's reads its query, and TikTok's ends
+# mid-path. They were dropped when
 # board_keys replaced build_boards' tokens(), which matched the whole link, and
 # their boards stopped reaching boards.csv (KAN-424). Each is matched from the
 # start of the whole link, never searched for inside it.
-WHOLE_LINK = ("tiktok", "jibe", "successfactors")
+WHOLE_LINK = ("tiktok", "jibe", "successfactors", "brassring")
 GREENHOUSE_HOSTS = {
     "boards.greenhouse.io",
     "job-boards.greenhouse.io",

@@ -539,6 +539,27 @@ Home's Top Matches and Excellent Matches SHALL count and list only jobs the user
 - **WHEN** the user's preferences hold only Full-Time
 - **THEN** Top Matches lists no internship
 
+### Requirement: Phenom and BrassRing boards are read whole
+
+The scraper SHALL read company job boards on Phenom and BrassRing through their
+public lists, honouring robots.txt, and SHALL link each posting to the
+employer's own posting.
+
+#### Scenario: A whole read
+
+- **WHEN** a board's list is read to its count
+- **THEN** each posting links to the employer's own page for it
+
+#### Scenario: A short read
+
+- **WHEN** the postings read fall short of the list's count
+- **THEN** the board counts as unread and none of its postings close
+
+#### Scenario: A posting edited or re-indexed
+
+- **WHEN** a BrassRing posting is updated, or a Phenom site re-stamps its posted date
+- **THEN** the scraper keeps the earliest date it knows for the posting
+
 ### Requirement: A Jobright job links to the employer when its board lists it
 
 When every board of the company was read this round, and exactly one posting on
@@ -628,3 +649,7 @@ SHALL NOT close for another copy.
 #### Scenario: The user saved a copy
 - **WHEN** a user saved one of three open copies
 - **THEN** the saved copy stays open and the other two close
+
+#### Scenario: The employer's board has a job the user saved from a list
+- **WHEN** a user saved a listed job and a company job board then lists the same job
+- **THEN** the saved job stays open until neither the list nor the board has it

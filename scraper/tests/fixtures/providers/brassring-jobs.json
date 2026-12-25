@@ -1,0 +1,82 @@
+{
+ "JobsCount": 2,
+ "PageSize": 50,
+ "Jobs": {
+  "Job": [
+   {
+    "Questions": [
+     {
+      "QuestionName": "reqid",
+      "Value": "5240641"
+     },
+     {
+      "QuestionName": "lastupdated",
+      "Value": "22-Dec-2026"
+     },
+     {
+      "QuestionName": "jobtitle",
+      "Value": "PC Board Designer I"
+     },
+     {
+      "QuestionName": "department",
+      "Value": "General Atomics Aeronautical Systems "
+     },
+     {
+      "QuestionName": "jobdescription",
+      "Value": "General Atomics Aeronautical Systems, Inc. (GA-ASI), an affiliate of General Atomics, is a world leader in proven, reliable remotely piloted aircraft and tactical reconnaissance radars, as well as advanced high-resolution surveillance systems.<br><br>With general supervision, this position assists engineers in the design and development of complex and detailed layouts of printed circuit boards. Provides technical solutions to working plans, detailed drawings, and completed electrical drawings of printed circuit (PC) board components and assemblies for a wide variety of complex products and components of products. Works from preliminary schematics, notes, part lists, rough or detailed sketches, a basic description of the board function, and configuration and arrangement as defined by engineering. Establishes design standards and configurations. Verifies completed design elements while che"
+     },
+     {
+      "QuestionName": "formtext4",
+      "Value": "California "
+     },
+     {
+      "QuestionName": "formtext5",
+      "Value": "Poway"
+     },
+     {
+      "QuestionName": "formtext8",
+      "Value": "PC Board Designer"
+     }
+    ],
+    "Link": "https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=25539&siteid=5313&PageType=JobDetails&jobid=5240641"
+   },
+   {
+    "Questions": [
+     {
+      "QuestionName": "reqid",
+      "Value": "5240909"
+     },
+     {
+      "QuestionName": "lastupdated",
+      "Value": "22-Dec-2026"
+     },
+     {
+      "QuestionName": "jobtitle",
+      "Value": "Technician III"
+     },
+     {
+      "QuestionName": "department",
+      "Value": "General Atomics Aeronautical Systems "
+     },
+     {
+      "QuestionName": "jobdescription",
+      "Value": "General Atomics Aeronautical Systems, Inc. (GA-ASI), an affiliate of General Atomics, is a world leader in proven, reliable remotely piloted aircraft and tactical reconnaissance radars, as well as advanced high-resolution surveillance systems.<br><br>We have an exciting opportunity for an individual who is currently enrolled in an aviation or technical education program or someone pursuing a career as a Aircraft Technician. This position under supervision, is responsible for assembly, test, and repair of unmanned aerial vehicles (UAV) in accordance with technical specifications, engineering instructions and technical orders, procedures, and regulations to ensure customer specifications are met.<br><br><strong>DUTIES &amp; RESPONSIBILITIES:</strong><ul><li>Responsibilities include aircraft assembly, test, and repair of Unmanned Aerial Vehicles (UAV).</li><li>Must be detail-oriented, deadl"
+     },
+     {
+      "QuestionName": "formtext4",
+      "Value": "California "
+     },
+     {
+      "QuestionName": "formtext5",
+      "Value": "Adelanto "
+     },
+     {
+      "QuestionName": "formtext8",
+      "Value": "Aircraft Maintenance Technician"
+     }
+    ],
+    "Link": "https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=25539&siteid=5313&PageType=JobDetails&jobid=5240909"
+   }
+  ]
+ }
+}

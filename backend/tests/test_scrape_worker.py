@@ -1136,6 +1136,14 @@ def test_boards_are_queued_one_system_at_a_time_and_workday_last():
     assert order == ["g", "j", "o1", "o2", "w0", "w1"]
 
 
+@pytest.mark.parametrize(("ats", "kept"), [("ashby", 0), ("brassring", 1), ("phenom", 1)])
+def test_an_old_posting_is_kept_where_an_edit_would_make_it_new(monkeypatch, ats, kept):
+    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=60)).isoformat()
+    job = providers.Job(ats, "acme", "Acme", "1", "Software Engineer Intern", "https://a.test/1", posted_at=old)
+    monkeypatch.setattr(worker, "read_board", lambda *_: BoardRead(ReadStatus.OK, [job]))
+    assert len(worker.read_board_listing(providers.Board(ats, "acme", "Acme"))[1]) == kept
+
+
 async def test_a_cycle_hands_back_all_a_jobright_companys_boards_listed(database, boards_csv, monkeypatch):
     """Titles the early-career filter drops too, and only for a company with an
     open Jobright job: the list step finds employer links in them. A company with

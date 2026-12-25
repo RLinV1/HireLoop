@@ -70,6 +70,8 @@ through `web.get` (Workday's and TikTok's use `web.post`) behind
 `polite.Robots`. Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR and
 Pinpoint return a whole board in one request. Workday, Oracle, TikTok, Jibe,
 SmartRecruiters, SuccessFactors, Eightfold and Jobvite page (`Provider.paged`).
+So do Phenom and BrassRing, whose lists are a POST and whose pages share one
+cookie session (`web.cookie_opener`): without it a paged read missed postings.
 JazzHR and iCIMS list in one HTML page or sitemap. JazzHR, Jobvite and iCIMS need
 each kept posting's page. A Jobvite board page shows at most 20 postings of a
 category, so its search links ("Show More", matched by address) are read too: reading the first page alone
@@ -276,6 +278,8 @@ cases the same way, including ones that must be rejected.
 - **`first_seen_at` is written once.** `store.update()` carries it forward; only
   `last_seen_at` moves. `posted_at` is the employer's claim and can be
   re-stamped; our own observation cannot.
+- **A list date that means "last edited" keeps the earliest seen**
+  (`Provider.first_date`: BrassRing, Phenom), or an edit makes an old posting new.
 - **"New today"** (`Store.is_new`): first seen in the 24 hours up to the scrape,
   on a board already read before. A posting found on a board's first read is
   never new. Keep that over "new since the last run".

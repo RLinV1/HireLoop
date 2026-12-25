@@ -133,6 +133,10 @@ const contract = {
           "label": "BambooHR"
         },
         {
+          "value": "brassring",
+          "label": "BrassRing"
+        },
+        {
           "value": "dayforce",
           "label": "Dayforce"
         },
@@ -167,6 +171,10 @@ const contract = {
         {
           "value": "paylocity",
           "label": "Paylocity"
+        },
+        {
+          "value": "phenom",
+          "label": "Phenom"
         },
         {
           "value": "pinpoint",

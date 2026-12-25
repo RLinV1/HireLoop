@@ -94,8 +94,9 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
   company's next board read.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
-- Jobright's own copies of one job in one place become one. A copy a user saved, applied
-  to or made a document for never closes for another copy.
+- Jobright's own copies of one job in one place become one. A listed job a user
+  saved, applied to or made a document for never closes for another copy, a board's too:
+  it closes once neither its list nor a board has it.
 - Two posting numbers on one site are two jobs, whatever their titles.
 - A company the sources name differently is joined by a short list in `same_job.py`.
 - A list posting closes when a list read whole no longer names it
@@ -124,6 +125,8 @@ How each hiring system is read:
 | iCIMS | Its sitemap in one request, then each kept posting's page |
 | Workday, Oracle | Paged (20 or 200 a request), so a run reads as many boards as fit in a 12-minute budget, least recently read first. A Workday board is paged only as far as the two-week window |
 | TikTok, Jibe, SuccessFactors, Eightfold | Paged, read whole or not at all |
+| Phenom | Paged, 500 a request, in one cookie session; then each kept posting's page |
+| BrassRing | The search page's session, then its list, 50 a request, descriptions included |
 
 Workday is the biggest and slowest. A 12-minute run reaches roughly 100 to 160 of
 its ~1,650 boards (an estimate from a short live run, `scraper/docs/workday.md`), so a
