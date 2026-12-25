@@ -183,7 +183,7 @@ async def test_zero_hours_runs_one_round_then_idles(monkeypatch) -> None:
 
 
 async def test_a_held_lease_skips_keywords(monkeypatch) -> None:
-    async def fake_cycle(engine, *, full: bool) -> dict:
+    async def fake_cycle(engine, *, full: bool, **_) -> dict:
         return {"lease_held": True}
 
     async def no_keywords(*args, **kwargs) -> int:
@@ -274,10 +274,10 @@ async def test_lists_can_be_turned_off(monkeypatch) -> None:
 
 
 async def test_a_failed_list_step_keeps_the_round(monkeypatch) -> None:
-    async def fake_cycle(engine, *, full: bool) -> dict:
+    async def fake_cycle(engine, *, full: bool, **_) -> dict:
         return {"boards_ok": 3}
 
-    async def broken_lists(engine) -> dict:
+    async def broken_lists(engine, **_) -> dict:
         raise RuntimeError("raw.githubusercontent.com unreachable")
 
     class FakeEngine:
@@ -289,3 +289,29 @@ async def test_a_failed_list_step_keeps_the_round(monkeypatch) -> None:
     monkeypatch.setattr(job_refresh, "refresh_lists", broken_lists)
     summary = await job_refresh.one_round(full=False, keywords_limit=0)
     assert summary == {"boards_ok": 3, "keywords": 0}
+
+
+@pytest.mark.parametrize("lists", [True, False])
+async def test_the_boards_postings_reach_the_list_step(monkeypatch, lists) -> None:
+    given = []
+
+    async def fake_cycle(engine, *, full: bool, seen) -> dict:
+        given.append(seen)
+        return {"boards_ok": 3}
+
+    async def fake_lists(engine, *, seen) -> dict:
+        given.append(seen)
+        return {}
+
+    class FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
+    monkeypatch.setattr(job_refresh, "refresh_lists", fake_lists)
+    await job_refresh.one_round(full=False, keywords_limit=0, lists=lists)
+    if lists:
+        assert given[0] is given[1] is not None
+    else:
+        assert given == [None]

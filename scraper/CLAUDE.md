@@ -71,6 +71,8 @@ through `web.get` (Workday's and TikTok's use `web.post`) behind
 Pinpoint return a whole board in one request. Workday, Oracle, TikTok (ByteDance
 too), Jibe, SmartRecruiters, SuccessFactors, Eightfold, Jobvite and Amazon
 page (`Provider.paged`).
+So do Phenom and BrassRing, whose lists are a POST and whose pages share one
+cookie session (`web.cookie_opener`): without it a paged read missed postings.
 JazzHR, iCIMS and TalentBrew list in one HTML page or sitemap. JazzHR, Jobvite,
 iCIMS and TalentBrew need each kept posting's page. A Jobvite board page shows at most 20 postings of a
 category, so its search links ("Show More", matched by address) are read too: reading the first page alone
@@ -277,6 +279,8 @@ cases the same way, including ones that must be rejected.
 - **`first_seen_at` is written once.** `store.update()` carries it forward; only
   `last_seen_at` moves. `posted_at` is the employer's claim and can be
   re-stamped; our own observation cannot.
+- **A list date that means "last edited" keeps the earliest seen**
+  (`Provider.first_date`: BrassRing, Phenom), or an edit makes an old posting new.
 - **"New today"** (`Store.is_new`): first seen in the 24 hours up to the scrape,
   on a board already read before. A posting found on a board's first read is
   never new. Keep that over "new since the last run".
@@ -453,7 +457,11 @@ by the backend's `jobs` service only, for postings on company sites and
 boards not in this catalog. That is the one exception to "postings are read
 from the employer": those postings carry the list's facts and no description,
 and a board's copy always wins (`backend/app/scraper/lists.py`). Jobright's
-links are jobright.ai pages behind a bot check, so they are kept as they are.
+links are jobright.ai pages behind a bot check: never request one. The backend
+swaps in the employer's link when the company's own board lists the job. The
+first 8 hex digits of a Jobright job id are the time it was first added; it
+lists old jobs again as new, so the earlier of that and the listed day is the
+date.
 Its repos are named `2026-...` and renamed some seasons; update `SIMPLIFY` and
 `JOBRIGHT` with `SOURCES`.
 
