@@ -22,7 +22,8 @@ test("only the service worker calls fetch, and nothing else opens a connection",
     assert.doesNotMatch(code, /XMLHttpRequest|WebSocket|EventSource|sendBeacon|new Image\(|eval\(|new Function\(/, rel);
   }
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
-  assert.equal((bg.match(/\bfetch\s*\(/g) || []).length, 1);
+  assert.equal((bg.match(/\bfetch\s*\(/g) || []).length, 2);
+  assert.match(bg, /fetch\(chrome\.runtime\.getURL\(path\), \{ cache: "no-store" \}\)/);
   assert.match(bg, /fetch\(`\$\{base\}\$\{path\}`/);
 });
 

@@ -1002,3 +1002,21 @@ test("the Press Apply reason says that pressing may send the application", async
   await w.report(hint({ press: true }));
   assert.match(w.badges.at(-1).title, /Press Apply on this page when you are ready to apply\. On some sites that sends it at once\. /);
 });
+
+test("a tab whose fill files changed on disk waits for a restart and stays in the queue", async () => {
+  let stale = true;
+  const injected = [];
+  const w = world({ queued: 1, inject: async (id) => {
+    if (stale) throw Object.assign(new Error("updated"), { stale: true });
+    injected.push(id);
+  } });
+  await w.q.open({ windowId: 7 });
+  const [id] = w.tabs.keys();
+  await w.q.loaded(id);
+  const entry = (await w.deps.store.get("queueTabs"))[id];
+  assert.deepEqual([entry.state, entry.reason], ["needs_you", "updated"]);
+  assert.ok(!w.calls.some((c) => c.path.endsWith("/finish")));
+  stale = false;
+  await w.q.loaded(id);
+  assert.deepEqual(injected, [id]);
+});

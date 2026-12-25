@@ -149,10 +149,23 @@ $("sign-in-form").addEventListener("submit", (event) => {
   });
 });
 
+function showRestart() {
+  $("restart").hidden = false;
+}
+
+$("restart-button").addEventListener("click", () => send({ type: "restart" }));
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (sender.id === chrome.runtime.id && !sender.tab && message?.type === "updated") showRestart();
+});
+send({ type: "stale" }).then((reply) => {
+  if (reply.ok && reply.data) showRestart();
+});
+
 async function fillTab(tabId) {
   say("");
   const reply = await send({ type: "fillTab", tabId });
-  if (!reply.ok) say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
+  if (reply.stale) showRestart();
+  else if (!reply.ok) say("Can't fill this page. Click the HireLoop toolbar icon on the application tab to grant access, then try again.", true);
   return reply.ok;
 }
 
