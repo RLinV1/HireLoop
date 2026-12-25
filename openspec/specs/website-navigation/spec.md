@@ -1,0 +1,45 @@
+# website-navigation Specification
+
+## Purpose
+
+Lets an applicant reach every part of the web app from a short sidebar, and see
+where they stand on Home.
+
+## Requirements
+
+### Requirement: The sidebar has one row per section
+
+The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Documents and Passwords. Jobs and Companies SHALL be tabs of one section, and Resumes, Cover Letters and Experiences SHALL be tabs of Documents. Each page SHALL keep its own address.
+
+#### Scenario: Opening Companies
+
+- **WHEN** the user opens Jobs and presses the Companies tab
+- **THEN** the companies list opens at `/companies` and the sidebar's Jobs row stays lit
+
+#### Scenario: Opening Experiences
+
+- **WHEN** the user opens Documents and presses the Experiences tab
+- **THEN** the experiences open at `/experiences` and the sidebar's Documents row stays lit
+
+### Requirement: Home shows the profile
+
+Home SHALL show the applicant's photo, name, email, phone, location and a link, with an Edit button that opens the profile. A missing one SHALL show as a link to add it.
+
+#### Scenario: Editing from Home
+
+- **WHEN** the user presses Edit on Home's profile card
+- **THEN** the Profile page opens
+
+#### Scenario: The profile can't be read
+
+- **WHEN** the profile fails to load
+- **THEN** the card says so and the rest of Home still shows
+
+### Requirement: Home fits one screen on a computer
+
+On a page area at least 1280 pixels wide and 800 pixels tall, Home SHALL show its numbers, top matches, profile and activity without scrolling.
+
+#### Scenario: A computer window
+
+- **WHEN** an applicant with five matches opens Home in a 1280 by 800 page area
+- **THEN** every part of Home is visible without scrolling

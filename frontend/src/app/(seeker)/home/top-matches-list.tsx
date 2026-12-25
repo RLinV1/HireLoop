@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { CompanyLogo } from "@/components/company-logo";
-import { ChevronDownIcon } from "@/components/icons";
 import { MatchBadge } from "@/components/match-badge";
 import { matchTier } from "@/lib/match";
 import { cn } from "@/lib/cn";
@@ -17,7 +16,7 @@ import { SaveJobButton } from "../jobs/save-job-button";
 import { readStageChanges, subscribeStageChanges } from "../jobs/shown-list";
 import { SectionHeader } from "./section-header";
 import { TopMatchLink } from "./top-match-link";
-import { LIST, SHOWN, TOP_MATCHES_LINK } from "./top-matches-frame";
+import { LIST, TOP_MATCHES_LINK } from "./top-matches-frame";
 import type { LogoSrc } from "@/lib/job-logo";
 
 /** One Top Matches row, as ./top-matches.tsx reads it: plain data, so it can
@@ -86,7 +85,6 @@ export function TopMatchesList({
   /** When the server read the stages (ms since the epoch). */
   drawnAt: number;
 }) {
-  const [all, setAll] = useState(false);
   // Each job's stage as of now: the server's, with the seeker's changes since.
   const changes = useSyncExternalStore(subscribeStageChanges, readStageChanges, () => null);
   const stages = stagesNow(
@@ -94,18 +92,13 @@ export function TopMatchesList({
     changes,
     drawnAt,
   );
-  const withStage = rows.map((row) => ({ ...row, stage: stages[row.id] ?? null }));
-  const shown = all ? withStage : withStage.slice(0, SHOWN);
-  const more = withStage.length - SHOWN;
+  const shown = rows.map((row) => ({ ...row, stage: stages[row.id] ?? null }));
 
   return (
     <>
-      <div>
-        <SectionHeader id="top-matches" title="Top Matches" link={TOP_MATCHES_LINK} />
-        <p className="text-body text-ink-meta mt-1">Your highest-scoring jobs right now.</p>
-      </div>
+      <SectionHeader id="top-matches" title="Top Matches" link={TOP_MATCHES_LINK} />
 
-      <ul id="top-matches-rows" aria-label="Top Matches" className={LIST}>
+      <ul aria-label="Top Matches" className={LIST}>
         {shown.map((row, i) => (
           // The rows rise in as the scores arrive, 30ms apart and capped
           // at the eighth, so the list never makes anyone wait.
@@ -118,24 +111,6 @@ export function TopMatchesList({
           </li>
         ))}
       </ul>
-
-      {/* The rest of the list in place, under a rule across the card's
-          foot, as Experiences' Show All sits under its rows. The strip is
-          the button, edge to edge, its hover the well's grey. */}
-      {more > 0 && (
-        <div className="border-border-subtle -mx-5 mt-4 -mb-5 border-t">
-          <button
-            type="button"
-            aria-expanded={all}
-            aria-controls="top-matches-rows"
-            onClick={() => setAll((open) => !open)}
-            className="text-label text-ink-muted hover:text-ink hover:bg-well focus-visible:ring-brand-ring rounded-b-card flex h-11 w-full items-center justify-center gap-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-          >
-            {all ? "Show Less" : `Show ${more} More`}
-            <ChevronDownIcon className={cn("size-3.5", all && "rotate-180")} />
-          </button>
-        </div>
-      )}
     </>
   );
 }
@@ -248,7 +223,10 @@ function RowMatch({ score, className }: { score: number; className?: string }) {
   return (
     <span className={cn("shrink-0 items-center gap-2", className)}>
       <MatchBadge score={score} />
-      <span aria-hidden="true" className="text-note text-ink w-24 font-medium @max-md/main:hidden">
+      <span
+        aria-hidden="true"
+        className="text-note text-ink w-24 font-medium @max-md/main:hidden @4xl/main:hidden @6xl/main:inline"
+      >
         {matchTier(score)}
       </span>
     </span>

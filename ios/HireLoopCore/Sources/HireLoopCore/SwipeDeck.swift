@@ -5,6 +5,7 @@ public enum Swipe: String, Codable, Equatable, Sendable { case right, left }
 /// What the deck needs from the server; `HireLoopAPI` behind it in the app, a fake in tests.
 public protocol DeckSource: Sendable {
     func matches() async throws -> [JobCard]
+    func stage(_ jobId: String) async throws -> String?
     func queue(_ jobId: String) async throws -> ApplicationStage
     func dequeue(_ jobId: String) async throws
     func pass(_ jobId: String) async throws -> ApplicationStage
@@ -35,6 +36,7 @@ public struct APIDeckSource: DeckSource {
     public func matches() async throws -> [JobCard] {
         try await api.matches(applicantId: applicantId, size: size, postedWithin: postedWithin(), filters: filters())
     }
+    public func stage(_ jobId: String) async throws -> String? { try await api.stage(applicantId: applicantId, jobId: jobId) }
     public func queue(_ jobId: String) async throws -> ApplicationStage { try await api.queue(applicantId: applicantId, jobId: jobId) }
     public func dequeue(_ jobId: String) async throws { try await api.dequeue(applicantId: applicantId, jobId: jobId) }
     public func pass(_ jobId: String) async throws -> ApplicationStage { try await api.pass(applicantId: applicantId, jobId: jobId) }
@@ -100,24 +102,31 @@ public struct SavedDeck: Codable, Equatable, Sendable {
     private struct Stored: Codable {
         var owner: String
         var deck: SavedDeck
+        /// Nil from an app older than #350.
+        var savedAt: Date?
     }
+
+    /// How long a saved Undo is offered: after a day its card would put back
+    /// an old title or salary.
+    static let undoFor: TimeInterval = 24 * 60 * 60
 
     /// The saved form, tied to one account on one server (`owner`), or nil
     /// when there is nothing to keep.
-    public func encoded(owner: String) -> Data? {
+    public func encoded(owner: String, now: Date = Date()) -> Data? {
         guard !isEmpty else { return nil }
         var kept = self
         kept.unsent = Array(unsent.suffix(SavedDeck.most))
-        return try? JSONEncoder().encode(Stored(owner: owner, deck: kept))
+        return try? JSONEncoder().encode(Stored(owner: owner, deck: kept, savedAt: now))
     }
 
     /// The deck saved for `owner`; empty when nothing was saved, it was
     /// saved for another account or server, or it doesn't read.
-    public static func decode(_ data: Data?, owner: String) -> SavedDeck {
+    public static func decode(_ data: Data?, owner: String, now: Date = Date()) -> SavedDeck {
         guard let data, let stored = try? JSONDecoder().decode(Stored.self, from: data),
               stored.owner == owner else { return SavedDeck() }
         var deck = stored.deck
         deck.unsent = Array(deck.unsent.suffix(most))
+        if now.timeIntervalSince(stored.savedAt ?? .distantPast) > undoFor { deck.undo = nil }
         return deck
     }
 
@@ -223,10 +232,14 @@ public final class SwipeDeck {
     /// and not swiped go, and may come back if they still match.
     public func restart() async {
         await replay()
-        await refills.run {
-            seen.removeAll()
-            state.cards = []
-            state.exhausted = false
+        // Swipes still on their way land first, another load's replay included: until then their
+        // jobs are still matches on the server and would be dealt again.
+        await writes.run {
+            await refills.run {
+                seen.removeAll()
+                state.cards = []
+                state.exhausted = false
+            }
         }
         await refill(force: true)
     }
@@ -254,18 +267,20 @@ public final class SwipeDeck {
     }
 
     /// Inside `writes`. The swipe leaves the unsent list when its write ends, however it ends.
-    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe) async -> Bool {
-        let changed = await send(card, direction)
+    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe, replayed: Bool = false) async -> Bool {
+        let sent = await send(card, direction, replayed: replayed)
         landed += 1
         unsent.removeAll { $0.number == number }
         var next = state
         next.writing -= 1
         next.undo = next.writing == 0 ? lastWritten : nil
         state = next
-        return changed
+        return sent
     }
 
     /// Sends the swipes an earlier run left unsent, in order, then refills once.
+    /// A job that has an application by now keeps it: the swipe had arrived, or
+    /// the user changed the job on the website since.
     private func replay() async {
         guard !toReplay.isEmpty else { return }
         let numbers = toReplay
@@ -281,7 +296,7 @@ public final class SwipeDeck {
         let sent = await writes.run {
             var sent = 0
             for entry in swipes {
-                if await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction) { sent += 1 }
+                if await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction, replayed: true) { sent += 1 }
             }
             return sent
         }
@@ -298,20 +313,22 @@ public final class SwipeDeck {
         onSave?(now)
     }
 
-    private func send(_ card: JobCard, _ direction: Swipe) async -> Bool {
+    private func send(_ card: JobCard, _ direction: Swipe, replayed: Bool) async -> Bool {
         do {
-            let written: ApplicationStage
-            if direction == .right {
-                written = try await source.queue(card.id)
+            let kept = try await replayed ? source.stage(card.id) : nil
+            let stage: String
+            if let kept {
+                stage = kept
+            } else if direction == .right {
+                stage = try await source.queue(card.id).stage
             } else {
-                written = try await source.pass(card.id)
+                stage = try await source.pass(card.id).stage
             }
-            let stage = written.stage
             let changed = (direction == .right && stage == Stages.queued) || (direction == .left && stage == Stages.skipped)
             lastWritten = changed ? UndoableSwipe(card: card, direction: direction) : nil
             if direction == .right && changed { state.queuedCount += 1 }
             state.message = changed ? nil : SwipeDeck.alreadyMessage(card, stage)
-            return changed
+            return changed && kept == nil
         } catch let e as ApiError {
             if e.status == 404 {
                 // The job closed, or auto apply can't fill it: nothing to retry.
@@ -362,6 +379,7 @@ public final class SwipeDeck {
         switch stage {
         case Stages.queued, Stages.needsYou: return "\(card.title) at \(card.company) is already in your queue."
         case Stages.inProgress: return "You started applying to \(card.title) at \(card.company)."
+        case Stages.saved: return "You saved \(card.title) at \(card.company)."
         case Stages.skipped: return "You skipped \(card.title) at \(card.company) before."
         default: return "You already applied to \(card.title) at \(card.company)."
         }

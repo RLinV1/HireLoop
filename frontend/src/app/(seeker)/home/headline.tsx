@@ -76,6 +76,7 @@ export function Headline({ stats }: { stats: Record<RangeKey, HomeStat[]> }) {
 
         return (
           <StatTile
+            compact
             key={stat.key}
             href={stat.href}
             label={stat.label}
@@ -108,7 +109,7 @@ export function HeadlineSkeleton() {
   return (
     <>
       {STAT_ORDER.map((key) => (
-        <StatTileSkeleton key={key} chip />
+        <StatTileSkeleton key={key} compact />
       ))}
     </>
   );

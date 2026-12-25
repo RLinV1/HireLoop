@@ -106,6 +106,16 @@ def test_list_filters_by_stage_latest_applied_first():
     assert "ELSE job_applications.applied_at END DESC NULLS LAST, job_applications.created_at DESC" in sql
 
 
+def test_queue_counts_reads_no_job_posting():
+    db = Recorder()
+    assert asyncio.run(queries.queue_counts(db, APPLICANT)) == {}
+    sql = db.sql()
+    assert "count(*)" in sql and "GROUP BY job_applications.stage" in sql
+    assert "job_applications.applicant_id = " in sql
+    assert "job_postings" not in sql
+    assert db.sent[-1].compile().params["stage_1"] == [application_stage.queued, application_stage.needs_you]
+
+
 def test_set_stage_applied_dates_the_submit_now():
     db = Recorder()
     asyncio.run(queries.set_stage(db, APPLICANT, JOB, application_stage.applied))

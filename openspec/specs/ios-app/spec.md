@@ -298,3 +298,21 @@ After it sends swipes saved from before the app was killed, the iOS app SHALL sa
 #### Scenario: Nothing to send
 - **WHEN** the app is opened again with every swipe already sent
 - **THEN** it says nothing
+
+### Requirement: A saved Undo is offered for a day
+The iOS app SHALL offer an Undo saved from before the app was killed only within a day of the deck's last change. After that it SHALL drop the Undo and still send the unsent swipes.
+
+#### Scenario: Opened two days later
+- **WHEN** the applicant swipes, the app is killed and it is opened again two days later
+- **THEN** Undo is not offered, and the swipe stays as the server took it
+
+### Requirement: A saved swipe never overrides a later change
+Before it sends a swipe saved from before the app was killed, the iOS app SHALL read whether the job has an application by now. When it has one, the app SHALL leave that application as it is and send nothing.
+
+#### Scenario: Changed on the website since
+- **WHEN** a right swipe never landed before the app was killed, and the applicant marked that job applied on the website before opening the app again
+- **THEN** the job stays applied and the app says so
+
+#### Scenario: The swipe had landed
+- **WHEN** the server had taken the swipe but the app was killed before it heard
+- **THEN** the job keeps its stage and Undo is offered for it

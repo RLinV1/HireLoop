@@ -139,10 +139,14 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   change, in the encrypted session store (`EncryptedSessionStore.deck`),
   for one server and applicant (another's is dropped unread). Its first
   `load` sends the unsent ones again, in order, before it deals (their jobs
-  are never dealt again), and offers that Undo. It then says
-  "Sent 2 swipes from before." (#348), and nothing when it sent none. A swipe the server had
-  already taken answers the same stage, so sending it again is harmless; one
-  that still fails comes back on top. A swipe cancelled before its write
+  are never dealt again), and offers that Undo for a day after the last
+  change (#350: an older card shows an old title or salary). It then says
+  "Sent 2 swipes from before." (#348), counting only the ones it sent, and
+  nothing when it sent none. Before it
+  sends one again it reads the job's application (`DeckSource.stage`, #349):
+  a job that has one keeps it, since the swipe had arrived or the user
+  changed the job on the website since. A job taken off the queue there has
+  no application, so its swipe is sent again. One that still fails comes back on top. A swipe cancelled before its write
   ended (the app closed) stays saved. Sign-out (`leave`) retires and clears
   it, so a late landing can't save it again.
 - **Back in front** (the activity's start after a stop, `HireLoopApp`'s

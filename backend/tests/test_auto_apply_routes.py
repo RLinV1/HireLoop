@@ -65,6 +65,7 @@ def step(monkeypatch, name, result=None, raises=None):
         ("post", "/auto-apply/batches", {}),
         ("post", "/applications", {"job_id": str(JOB)}),
         ("get", "/applications", None),
+        ("get", "/applications/counts", None),
         ("get", "/applications/next", None),
         ("get", f"/applications/{JOB}", None),
         ("post", f"/applications/{JOB}/finish", {"outcome": "skipped"}),
@@ -113,6 +114,13 @@ def test_queue_answers_the_stage(client, monkeypatch):
 def test_queue_a_closed_job_is_404(client, monkeypatch):
     step(monkeypatch, "queue_job", raises=pipeline.NotFound("closed"))
     assert client.post(BASE + "/applications", json={"job_id": str(JOB)}).status_code == 404
+
+
+def test_counts_answers_only_the_two_counts(client, monkeypatch):
+    step(monkeypatch, "queue_counts", {application_stage.queued: 3})
+    res = client.get(BASE + "/applications/counts")
+    assert res.status_code == 200
+    assert res.json() == {"queued": 3, "needs_you": 0}
 
 
 def test_list_reads_the_stages_asked_for(client, monkeypatch):
