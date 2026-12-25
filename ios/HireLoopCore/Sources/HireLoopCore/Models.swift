@@ -75,7 +75,7 @@ public struct ServerConfig: Decodable, Equatable, Sendable {
 }
 
 /// One reason a job matches, or doesn't (the Jobs page's match rail).
-public struct Highlight: Decodable, Equatable, Sendable {
+public struct Highlight: Codable, Equatable, Sendable {
     public var text: String
     public var met: Bool
 
@@ -94,8 +94,9 @@ public struct Highlight: Decodable, Equatable, Sendable {
 }
 
 /// A job posting as the Jobs page's card has it (the API's JobListing and
-/// ScoredJob). Only the fields the app shows; the rest are ignored.
-public struct JobCard: Decodable, Equatable, Identifiable, Sendable {
+/// ScoredJob). Only the fields the app shows; the rest are ignored. It
+/// encodes with the same keys, so a saved card (`SavedDeck`) reads back.
+public struct JobCard: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var title: String
     public var company: String
