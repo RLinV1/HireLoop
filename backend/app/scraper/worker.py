@@ -880,7 +880,8 @@ async def run_cycle(
                     await conn.commit()
                     try:
                         await fetch_descriptions(
-                            conn, summary, robots=robots, resolver=resolver
+                            conn, summary, robots=robots, resolver=resolver,
+                            role_resolver=role_resolver,
                         )
                     except Exception:
                         await conn.rollback()

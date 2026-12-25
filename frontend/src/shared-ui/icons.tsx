@@ -25,6 +25,7 @@ import {
   CompassIcon as Compass,
   CurrencyDollarIcon as CurrencyDollar,
   DotsThreeIcon as DotsThree,
+  DownloadSimpleIcon as DownloadSimple,
   EnvelopeIcon as Envelope,
   FileTextIcon as FileText,
   GearIcon as Gear,
@@ -116,6 +117,10 @@ export { SparkleIcon } from "./sparkle-icon.tsx";
  *  editor's Fit to One Page has them, for cutting a resume down. */
 export function TailorIcon({ className }: IconProps) {
   return <NotePencil aria-hidden className={className} />;
+}
+
+export function DownloadIcon({ className }: IconProps) {
+  return <DownloadSimple aria-hidden className={className} />;
 }
 
 export function SearchIcon({ className }: IconProps) {

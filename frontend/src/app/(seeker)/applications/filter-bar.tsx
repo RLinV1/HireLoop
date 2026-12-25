@@ -15,7 +15,9 @@ import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
 import { cn } from "@/lib/cn";
 
 import type { StageKey } from "../stage-colors";
+import type { Application } from "../tracker";
 import { AllFiltersPanel, FIELD_ICON, STATUS_OPTIONS, type Picks } from "./field-filters";
+import { ExportButton } from "./export-button";
 import { StatusIcon } from "./icons";
 import { TrackerSelectionBar } from "./pick";
 import { TableSettingsMenu } from "./list-controls";
@@ -61,10 +63,12 @@ import { useApplicationsQuery } from "./view-switcher";
  */
 export function FilterBar({
   apps,
+  shown,
 }: {
   /** Every tracked application, as the filters read it: the fields'
    *  options, and All Filters' count. */
   apps: Filterable[];
+  shown: Application[];
 }) {
   const query = useApplicationsQuery();
   const router = useRouter();
@@ -132,7 +136,10 @@ export function FilterBar({
             enterKeyHint="search"
           />
         </Form>
-        <ViewSwitcher />
+        <div className="flex shrink-0 items-center gap-2">
+          <ExportButton applications={shown} />
+          <ViewSwitcher />
+        </div>
       </div>
 
       {/* THE DROPDOWNS STEP OUT ONE AT A TIME, least used first, from the
