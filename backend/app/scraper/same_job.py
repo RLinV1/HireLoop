@@ -129,10 +129,14 @@ class Places:
         return not here or not there or any(a.near(b) for a in here for b in there)
 
     def surely_agree(self, one: str | None, other: str | None) -> bool:
-        """`agree`, with a place read in both texts, or both remote."""
-        read = bool(self._spots(one or "")) and bool(self._spots(other or ""))
+        """`agree`, with a place read in both texts, or both remote. Jobright
+        lists US jobs, so "Remote" alone is not "Remote, Canada"."""
+        here, there = self._spots(one or ""), self._spots(other or "")
+        if here and there:
+            return self.agree(one, other)
         remote = "remote" in norm(one).split() and "remote" in norm(other).split()
-        return (read or remote) and self.agree(one, other)
+        named = here or there
+        return remote and (not named or any(spot.country == "US" for spot in named))
 
     def _spots(self, text: str) -> list[_Spot]:
         if text not in self._read:

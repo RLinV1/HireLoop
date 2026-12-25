@@ -81,6 +81,7 @@ logger = logging.getLogger(__name__)
 
 _jobs = Job_Post.__table__
 ORDER = ("simplify", "jobright")
+WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 _USED_BY = (Job_Application.job_id, Built_Resume.job_posting_id, Cover_Letter.job_id,
             Sent_Resume.job_posting_id, Tailor_Request.job_posting_id)
@@ -167,10 +168,11 @@ def _can_be(posting: Posting, job: lists.Listed, windowed: bool, now: dt.datetim
     """Whether the dates let a posting be the listed job. The employer puts it
     up first (a day of slack, since some boards give only the day). A board read
     only through the window cannot show an older job's own posting, so nothing
-    there may stand in for it."""
+    there may stand in for it. Jobright can be a few days late, so the window
+    is taken `WINDOW_SLACK_DAYS` short."""
     put_up, first_listed = parse_posted_at(posting.posted_at), parse_posted_at(job.posted_at)
     if windowed and (
-        not put_up or not first_listed or first_listed < now - dt.timedelta(days=RECENT_DAYS)
+        not put_up or not first_listed or first_listed < now - dt.timedelta(days=RECENT_DAYS - WINDOW_SLACK_DAYS)
     ):
         return False
     return not put_up or not first_listed or put_up <= first_listed + dt.timedelta(days=1)

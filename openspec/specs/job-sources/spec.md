@@ -590,9 +590,10 @@ same site SHALL make two jobs, whatever their titles.
 ### Requirement: An employer link needs a certain match
 
 For a Jobright job to take a board posting's link, the place SHALL be readable on
-both sides, or both remote. A posting put up after Jobright first had the job
+both sides, or both remote; a job that says only "Remote" is a US one, so it
+SHALL NOT match a posting that is remote abroad. A posting put up after Jobright first had the job
 SHALL NOT match. Where a board is read only through the two-week window
-(Workday), a job first added before the window or a posting with no date SHALL
+(Workday), a job first added more than 11 days ago or a posting with no date SHALL
 NOT match.
 
 #### Scenario: A place that cannot be read

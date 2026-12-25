@@ -1,8 +1,12 @@
 """When two postings are the same job (app/scraper/same_job.py). The titles are
 real ones, from Jobright's lists and the boards they came from."""
 
+import datetime as dt
+from types import SimpleNamespace
+
 import pytest
 
+from app.scraper.lists import _can_be
 from app.scraper.same_job import Places, company_key, read_title
 from app.scraper.schedules import BOARDS_CSV, _load_csv
 from app.services.location_resolver import LocationResolver
@@ -122,3 +126,24 @@ def test_places_that_can_be_one(places, one, other):
 ])
 def test_places_that_cannot_be_one(places, one, other):
     assert not places.agree(one, other) and not places.agree(other, one)
+
+
+@pytest.mark.parametrize(("listed", "on_board", "sure"), [
+    ("Remote", "Remote", True),
+    ("Remote", "Remote - United States", True),
+    ("Remote", "Remote, Canada", False),
+    ("Remote", "Remote - London, United Kingdom", False),
+    ("Remote, Canada", "Remote, Canada", True),
+])
+def test_remote_alone_is_not_remote_abroad(places, listed, on_board, sure):
+    assert places.surely_agree(listed, on_board) is sure
+    assert places.surely_agree(on_board, listed) is sure
+
+
+@pytest.mark.parametrize(("days", "can"), [(5, True), (12, False), (13, False)])
+def test_a_job_near_the_windows_edge_may_be_an_unseen_older_posting(days, can):
+    now = dt.datetime(2026, 12, 24, tzinfo=dt.UTC)
+    first = (now - dt.timedelta(days=days)).isoformat()
+    either = SimpleNamespace(posted_at=first)
+    assert _can_be(either, either, True, now) is can
+    assert _can_be(either, either, False, now)

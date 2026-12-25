@@ -90,7 +90,7 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
   no extra request. Every board of the company must have been read that round and exactly
   one posting must fit, with the same level, in a place both texts name, and not put up
   after Jobright first had the job; else the jobright.ai link stays. A Workday read stops
-  at the two-week window, so an older job gets no link there. A new job waits for its
+  at the two-week window, so a job over 11 days old gets no link there. A new job waits for its
   company's next board read.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
