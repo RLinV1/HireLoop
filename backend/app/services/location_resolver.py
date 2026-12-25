@@ -370,10 +370,11 @@ class LocationResolver:
         rewritten = False
         for segment in self._segments(text):
             pieces = [p for raw in _PIECE_SPLIT.split(segment) for p in self._read(raw)]
-            if any("US" in p.countries for p in pieces):
+            named = max((i for i, p in enumerate(pieces) if "US" in p.countries), default=0)
+            if named:
                 us_city = [self._names_us_city(p) for p in pieces]
                 pieces = [
-                    self._in_us(p, keep_major=any(us_city[:i] + us_city[i + 1:]))
+                    self._in_us(p, keep_major=any(us_city[:i] + us_city[i + 1:])) if i < named else p
                     for i, p in enumerate(pieces)
                 ]
             cities: list[str] | None = [] if not _ARRANGEMENT_RE.search(normalize(segment)) else None
@@ -432,6 +433,9 @@ class LocationResolver:
         )
 
     def _in_us(self, piece: _Piece, keep_major: bool) -> _Piece:
+        own_places = {country for country, _ in piece.regions} | piece.countries
+        if own_places and "US" not in own_places:
+            return piece
         own, alternate = (
             [c for c in tier if self._is_us(c.country) or (keep_major and c.population >= _MAJOR_CITY)]
             for tier in piece.cities
@@ -556,7 +560,7 @@ class LocationResolver:
         if any(self._fits(c, piece) for c in group.head.all_cities):
             return True
         names_us_state = any(country == "US" for country, _ in piece.regions)
-        return names_us_state and not any(
+        return names_us_state and not group.head.countries and not any(
             self._is_us(c.country) or c.population >= _MAJOR_CITY for c in group.head.cities[0]
         )
 
