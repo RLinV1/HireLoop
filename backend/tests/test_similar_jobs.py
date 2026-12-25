@@ -7,8 +7,9 @@ from sqlalchemy import text
 
 from app.deps import get_signed_in_applicant_id
 from app.main import app
+from app.models.hidden_companies import Hidden_Company
 from app.models.preferences import Applicant_Preferences
-from app.queries.jobs import similar
+from app.queries.jobs import kept_options, similar
 from tests.test_saved_jobs import _seed_applicant
 
 pytestmark = pytest.mark.anyio
@@ -152,8 +153,11 @@ async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(databa
     saved = await _seed(database, "Saved")
     applied = await _seed(database, "Applied")
     hidden = await _seed(database, "Hidden", source="simplify")
+    refused = await _seed(database, "Refused")
     other = await _seed(database, "Other")
+    kept_options.forget()
     async with database() as session:
+        session.add(Hidden_Company(applicant_id=me, company_key="refused", name="Refused"))
         session.add(Applicant_Preferences(applicant_id=me, hidden_job_sites=["simplify"]))
         for posting, stage in ((saved, "saved"), (applied, "applied")):
             await session.execute(
@@ -170,4 +174,4 @@ async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(databa
     assert [j["id"] for j in await _get(job)] == [other]
 
     monkeypatch.delitem(app.dependency_overrides, get_signed_in_applicant_id)
-    assert {j["id"] for j in await _get(job)} == {saved, applied, hidden, other}
+    assert {j["id"] for j in await _get(job)} == {saved, applied, hidden, refused, other}
