@@ -9,6 +9,7 @@ struct HireLoopApp: App {
         WindowGroup {
             RootView(model: model)
                 .tint(Brand.indigo)
+                .toggleStyle(SwitchToggleStyle(tint: Brand.indigoFill))
         }
     }
 }
@@ -92,6 +93,7 @@ struct OfflineView: View {
             Text(model.savedAddress).font(.footnote).foregroundStyle(Brand.muted)
             Button("Try again") { model.retry() }
                 .buttonStyle(.borderedProminent)
+                .tint(Brand.indigoFill)
                 .accessibilityIdentifier("retry-button")
             Button("Sign out", role: .destructive) { model.signOut() }
                 .disabled(model.signingOut)

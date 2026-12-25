@@ -4,7 +4,8 @@ import SwiftUI
 /// dark (frontend/src/app/theme-dark.css). Each one follows the phone's
 /// appearance, as the website in the Documents and Profile tabs does.
 enum Brand {
-    static let indigo = Color(light: 0x4B3DF5, dark: 0x7065FF)
+    static let indigo = Color(light: 0x4B3DF5, dark: 0x968EFF)
+    static let indigoFill = Color(light: 0x4B3DF5, dark: 0x6256F2)
     static let indigoDark = Color(light: 0x3A2DE0, dark: 0xAAA3FF)
     static let tint = Color(light: 0xEFEDFF, dark: 0x26224F)
     static let ink = Color(light: 0x0E1320, dark: 0xE9EBF1)
@@ -13,9 +14,9 @@ enum Brand {
     static let well = Color(light: 0xF6F7F9, dark: 0x0F1117)
     /// A card or panel: white, or the dark theme's panel.
     static let panel = Color(light: 0xFFFFFF, dark: 0x171A22)
-    static let mint = Color(light: 0x14C08A, dark: 0x1A9A69)
+    static let mint = Color(light: 0x107A52, dark: 0x1A9A69)
     static let mintTint = Color(light: 0xE3F8EF, dark: 0x10291F)
-    static let skip = Color(light: 0xD64545, dark: 0xE9505F)
+    static let skip = Color(light: 0xC02A3D, dark: 0xF4717E)
     /// A toast: dark on the light page, light on the dark one.
     static let inverse = Color(light: 0x0E1320, dark: 0xE9EBF1)
     static let onInverse = Color(light: 0xFFFFFF, dark: 0x0E1320)

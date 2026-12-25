@@ -641,7 +641,7 @@ private fun EmptyDeck(exhausted: Boolean, filtered: Boolean, loadError: String?,
             color = Brand.Muted,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onReload) {
+        Button(onClick = onReload, colors = brandButtonColors()) {
             Icon(Icons.Filled.Refresh, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Check again")

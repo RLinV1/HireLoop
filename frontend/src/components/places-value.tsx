@@ -28,7 +28,7 @@ export function PlacesValue({ places, wrap = false }: { places: string[]; wrap?:
           openOnHover
           delay={150}
           aria-label={`${rest.length} more ${rest.length === 1 ? "location" : "locations"}`}
-          className="text-brand hover:text-brand-hover focus-visible:ring-brand-ring data-popup-open:text-brand-hover relative z-2 shrink-0 cursor-pointer rounded-xs whitespace-nowrap underline decoration-dotted underline-offset-2 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+          className="text-brand hover:text-brand-hover focus-visible:ring-brand-ring data-popup-open:text-brand-hover relative z-2 min-h-6 shrink-0 cursor-pointer rounded-xs whitespace-nowrap underline decoration-dotted underline-offset-2 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
         >
           +{rest.length} more
         </PopoverTrigger>

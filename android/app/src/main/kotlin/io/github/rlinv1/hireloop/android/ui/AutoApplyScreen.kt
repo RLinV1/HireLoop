@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,6 +93,12 @@ private fun Choice(tag: String, title: String, line: String, on: Boolean, enable
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(line, color = Brand.Muted, style = MaterialTheme.typography.bodySmall)
         }
-        Switch(checked = on, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.testTag("switch:$tag"))
+        Switch(
+            checked = on,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            modifier = Modifier.testTag("switch:$tag"),
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Brand.Indigo),
+        )
     }
 }

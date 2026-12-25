@@ -70,7 +70,11 @@ export function SearchFacet({
         if (next) setSearch("");
       }}
     >
-      <ComboboxTrigger disabled={options.length === 0} className={facetClasses(active, className)}>
+      <ComboboxTrigger
+        disabled={options.length === 0}
+        aria-label={values.length > 0 ? `${label}, ${values.length} selected` : label}
+        className={facetClasses(active, className)}
+      >
         <FacetLabel Icon={Icon} label={label} active={active} count={values.length} />
       </ComboboxTrigger>
       <ComboboxContent

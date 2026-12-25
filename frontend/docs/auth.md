@@ -8,8 +8,13 @@ signup or OAuth path.
 
 ## Password sign-in
 
-`login/actions.ts` calls `supabase.auth.signInWithPassword()`. It then calls
-`GET /auth/me` with the new access token to learn the account type and the
+`login/actions.ts` checks the password through the API, `POST
+/autofill/session`, and stores the session it answers (`startPasswordSession`,
+`lib/password-session.ts`). **Never call `supabase.auth.signInWithPassword()`:**
+it goes straight to Auth, which has no limit on wrong passwords, while the API
+stops after 5 for one email in 15 minutes. Settings' current-password check
+uses the same function. `lib/security-config.test.ts` keeps the direct call
+out. The action then calls `GET /auth/me` with the new access token to learn the account type and the
 onboarding state, and redirects from that answer.
 
 - An applicant goes to `/onboarding/applicant` until onboarding is done, then

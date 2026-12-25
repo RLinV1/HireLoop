@@ -84,7 +84,9 @@ signup   Next action --POST /auth/signup--> FastAPI --admin API--> GoTrue
          redirect to /signup/check-email (the user opens the email's link)
          /auth/confirm --verifyOtp(signup)--> GoTrue, then redirect to /login
 
-login    Next action --signInWithPassword--> GoTrue  (sets sb-* cookies)
+login    Next action --POST /autofill/session--> FastAPI --password--> GoTrue
+                                              (FastAPI counts wrong passwords)
+         Next action stores the session it answers (sets sb-* cookies)
          Next action --GET /auth/me, Bearer--> FastAPI  (account type, onboarding)
 
 reset    /login/reset-password --resetPasswordForEmail--> GoTrue (email)

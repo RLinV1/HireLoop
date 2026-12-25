@@ -237,6 +237,8 @@ verifications, 150 token refreshes, 10 one-time-code and 10 SSO requests per
 5 minutes per address. Everyone reaches Auth through the stack's gateway, so
 they share one address: raise a value there if many people use one stack. The
 API adds its own brakes on guessing, in memory (`backend/CLAUDE.md`, "Auth").
+Auth has no limit on wrong passwords, so every password sign-in goes through
+the API, which has one. Keep `/auth/v1/token` off the public internet.
 
 **Job-alert mail from the API uses AWS SES through boto3.** It is off while
 `SES_FROM_EMAIL` is empty, which is the default. Fill it in (and give the

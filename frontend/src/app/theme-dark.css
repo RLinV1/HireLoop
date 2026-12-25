@@ -5,10 +5,11 @@
  * lib/theme.ts's script puts `.dark` on <html> before the first paint.
  *
  * Only colour tokens change here, so every page that draws with the kit's
- * roles turns dark with no component edit. The fills that carry white words
- * (brand, danger, positive, warning buttons) keep a white label at 3:1 or
- * better; text roles (ink, meta, brand-ink, positive-ink, danger as words)
- * hold 4.5:1 on --color-panel. Measured with the WCAG formula.
+ * roles turns dark with no component edit. A fill under white words (brand,
+ * positive, danger) keeps them at 4.5:1.
+ * Words in those roles take a lighter --text-color-* of their own, since no
+ * one colour holds 4.5:1 both under white and on --color-panel.
+ * lib/theme-contrast.test.ts measures both themes.
  *
  * THE LANDING PAGE STAYS LIGHT. Its own palette (landing.css) was drawn for
  * white only, so its layout marks itself `data-light-only` and the dark
@@ -43,9 +44,13 @@
   --color-inverse: #e9ebf1;
   --color-on-inverse: #0e1320;
 
-  --color-brand: #7065ff;
-  --color-brand-hover: #8177ff;
-  --color-brand-active: #5b4ef8;
+  --color-brand: #6256f2;
+  --color-brand-hover: #6a5efc;
+  --color-brand-active: #5548e0;
+  --color-brand-ring: #968eff;
+  --text-color-brand: #968eff;
+  --text-color-brand-hover: #aaa3ff;
+  --text-color-brand-active: #bdb8ff;
   --color-brand-ink: #aaa3ff;
   --color-brand-tint: #26224f;
   --color-brand-pale: #3b3680;
@@ -56,9 +61,8 @@
   --color-rail-border: #2a2846;
   --color-frame: #1b1a30;
 
-  /* Words and a white-labelled fill both use it (the Positive button, a stage
-   * dot), so a mid green: white on it 3.6:1, it on the panel 4.9:1. */
-  --color-positive-ink: #1a9a69;
+  --color-positive-ink: #14815a;
+  --text-color-positive-ink: #35b483;
   --color-positive-tint: #10291f;
   --color-inert-tint: #262b34;
 
@@ -75,7 +79,8 @@
   --color-warning-tint: #33270f;
   --color-warning-deep: #c98a1c;
 
-  --color-danger: #e9505f;
+  --color-danger: #d63a4a;
+  --text-color-danger: #f4717e;
   --color-danger-tint: #3a1a21;
 
   --color-advanced: #1597e0;
