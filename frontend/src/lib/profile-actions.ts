@@ -23,6 +23,12 @@ export type ApplicantProfile = {
   other_url: string | null;
   /** Where the student lives, as forms ask it: "Stony Brook, NY" (KAN-372). */
   location: string | null;
+  /** The phone's country calling code as forms ask it, "+44" (#305). Null:
+   *  the extension works it out from the phone or the location. */
+  phone_country: string | null;
+  /** Where the student will work from, as forms ask it (#286). Null: the
+   *  extension uses `location`. */
+  work_location: string | null;
   /** The resume header's Additional line (KAN-436), set in the editor's
    *  Header panel. */
   resume_header_extra: string | null;

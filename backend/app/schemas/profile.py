@@ -1,5 +1,6 @@
 """Request/response shapes for the applicant profile (GET + PATCH)."""
 
+import re
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -35,6 +36,10 @@ class ApplicantProfileResponse(BaseModel):
     github_url: str | None
     other_url: str | None
     location: str | None = None
+    # The phone's country calling code, "+44" (#305). None: not saved.
+    phone_country: str | None = None
+    # Where the student will work from (#286). None: use `location`.
+    work_location: str | None = None
     # The resume header's Additional line (KAN-436)
     resume_header_extra: str | None = None
     # KAN-298: the Settings opt-in for the daily job-match digest (bell and
@@ -63,6 +68,23 @@ LINK_FIELDS = ("linkedin_url", "portfolio_url", "github_url", "other_url")
 # The resume header's Additional line fits one line of the contact line's
 # small type (KAN-436): longer, it wraps and the header grows
 RESUME_HEADER_EXTRA_MAX = 100
+# A country calling code is 1 to 3 digits and never starts with 0 (ITU E.164)
+_CALLING_CODE = re.compile(r"[1-9]\d{0,2}")
+
+
+def calling_code(value: str | None) -> str | None:
+    """A phone country code as stored: "+" and its digits. "44", "+44",
+    "0044" and "+ 44" all save as "+44"; anything else is refused."""
+    if not value:
+        return None
+    digits = re.sub(r"[\s().-]", "", value)
+    if digits.startswith("+"):
+        digits = digits[1:]
+    elif digits.startswith("00"):
+        digits = digits[2:]
+    if not _CALLING_CODE.fullmatch(digits):
+        raise PydanticCustomError("calling_code", "Enter a country code, such as +1 or +44")
+    return f"+{digits}"
 
 
 def web_link(value: str | None) -> str | None:
@@ -109,12 +131,17 @@ class ApplicantProfileUpdate(BaseModel):
     other_url: str | None = Field(None, max_length=500)
     # Where the student lives (KAN-372), as forms ask it: "Stony Brook, NY".
     location: str | None = Field(None, max_length=100)
+    # The phone's country calling code (#305), checked by `calling_code`
+    phone_country: str | None = Field(None, max_length=10)
+    # Where the student will work from, as forms ask it (#286)
+    work_location: str | None = Field(None, max_length=100)
     # The resume header's Additional line (KAN-436): one short line
     resume_header_extra: str | None = Field(None, max_length=RESUME_HEADER_EXTRA_MAX)
     job_alerts_enabled: bool | None = None
 
     @field_validator(
-        "contact_email", "phone_number", "headline", "middle_name", "location", "resume_header_extra", *LINK_FIELDS,
+        "contact_email", "phone_number", "headline", "middle_name", "location", "resume_header_extra",
+        "phone_country", "work_location", *LINK_FIELDS,
         mode="before",
     )
     @classmethod
@@ -125,6 +152,11 @@ class ApplicantProfileUpdate(BaseModel):
     @classmethod
     def _web_link(cls, value: str | None) -> str | None:
         return web_link(value)
+
+    @field_validator("phone_country")
+    @classmethod
+    def _calling_code(cls, value: str | None) -> str | None:
+        return calling_code(value)
 
     @field_validator("job_alerts_enabled")
     @classmethod

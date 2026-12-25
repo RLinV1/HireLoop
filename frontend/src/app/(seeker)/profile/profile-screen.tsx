@@ -27,7 +27,7 @@ import { FACT_LABEL, FACT_VALUE, FIELD_GRID, FIELD_LABEL, SECTION_CARD } from ".
 import { MoreOfYou } from "./more-of-you";
 import { SectionAction } from "./section-action";
 import { updateProfile, type ApplicantProfile } from "@/lib/profile-actions";
-import { linkText, phoneText, safeHref, siteName, webLink } from "@/lib/profile-links";
+import { callingCode, linkText, phoneText, safeHref, siteName, webLink } from "@/lib/profile-links";
 import { GitHubGlyph, LinkedInGlyph, OtherLinkGlyph, WebsiteGlyph } from "./icons";
 import { getProfilePage } from "@/lib/profile-page-actions";
 import { SEEKER_GUTTER } from "../gutter";
@@ -306,7 +306,9 @@ const CONTACT_LINKS = [
 const CONTACT_FIELDS = [
   "contact_email",
   "phone_number",
+  "phone_country",
   "location",
+  "work_location",
   ...CONTACT_LINKS.map((l) => l.id),
 ] as const;
 type ContactField = (typeof CONTACT_FIELDS)[number];
@@ -325,6 +327,8 @@ type ContactItem = {
   type?: string;
   placeholder?: string;
   hint?: string;
+  /** What to say when Save finds the value refused; links say their own. */
+  error?: string;
   action?: ReactNode;
 };
 
@@ -364,7 +368,8 @@ function ContactSection({
   const [base, setBase] = useState(profile);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Links that are not web addresses, checked on Save the way the API checks.
+  // Links that are not web addresses and a phone country that is no calling
+  // code, checked on Save the way the API checks.
   const [badLinks, setBadLinks] = useState<ContactField[]>([]);
   const firstField = useRef<HTMLInputElement>(null);
 
@@ -397,6 +402,9 @@ function ContactSection({
       if (link === "invalid") bad.push(id);
       else values[id] = link;
     }
+    const code = callingCode(draft.phone_country);
+    if (code === "invalid") bad.unshift("phone_country");
+    else values.phone_country = code;
     setBadLinks(bad);
     if (bad.length) {
       document.getElementById(`edit-${bad[0]}`)?.focus();
@@ -469,10 +477,23 @@ function ContactSection({
       label: "Phone",
       editLabel: "Phone",
       Icon: PhoneIcon,
-      text: phone ? phoneText(phone) : null,
+      text: phone ? phoneText(phone, profile.phone_country) : null,
       href: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : null,
       type: "tel",
       placeholder: "Your phone number",
+    },
+    {
+      // The code forms ask beside the phone (#305). Saved, the extension
+      // fills it as it is; empty, it works it out and marks it to check.
+      field: "phone_country",
+      label: "Phone Country Code",
+      editLabel: "Phone Country Code",
+      Icon: PhoneIcon,
+      text: profile.phone_country,
+      href: null,
+      placeholder: "+1",
+      hint: "For forms that ask it beside your phone. Leave it empty to work it out from your phone or location.",
+      error: "Enter a country code, such as +1 or +44.",
     },
     {
       // Where the student lives, as forms ask it (KAN-372): onboarding asks
@@ -484,6 +505,18 @@ function ContactSection({
       text: profile.location,
       href: null,
       placeholder: "City, State",
+    },
+    {
+      // Where the student will work from (#286), for forms that ask it
+      // ("for payroll tax purposes"). Empty means the location above.
+      field: "work_location",
+      label: "Work Location",
+      editLabel: "Work Location",
+      Icon: PinIcon,
+      text: profile.work_location,
+      href: null,
+      placeholder: "City, State",
+      hint: "For forms that ask where you will work from. Leave it empty to use your location.",
     },
     ...CONTACT_LINKS.map(({ id, label, Icon, placeholder }) => {
       const url = profile[id];
@@ -520,7 +553,7 @@ function ContactSection({
           onKeyDown={(e) => e.key === "Escape" && !saving && setEditing(false)}
         >
           <div className={FIELD_GRID}>
-            {items.map(({ field, editLabel, type, placeholder, hint, action }, i) => {
+            {items.map(({ field, editLabel, type, placeholder, hint, error, action }, i) => {
               const invalid = badLinks.includes(field);
               const note = invalid
                 ? `edit-${field}-error`
@@ -538,29 +571,37 @@ function ContactSection({
                   </label>
                   {/* The bare box: the card's field heading is its label. */}
                   <div className="mt-1.5">
-                    {field === "location" ? (
+                    {field === "location" || field === "work_location" ? (
                       <SuggestField
-                        id="edit-location"
+                        id={`edit-${field}`}
                         label={editLabel}
-                        value={draft.location}
-                        onValueChange={(place) => set("location", place)}
+                        value={draft[field]}
+                        onValueChange={(place) => set(field, place)}
                         placeholder={placeholder}
                         suggest={suggestPlaces}
                         keepTyped
-                        labelledBy="edit-location-label"
+                        labelledBy={`edit-${field}-label`}
                       />
                     ) : (
                       <TextInput
                         ref={i === 0 ? firstField : undefined}
                         id={`edit-${field}`}
                         type={type ?? "text"}
-                        inputMode={field.endsWith("_url") ? "url" : undefined}
+                        inputMode={
+                          field.endsWith("_url")
+                            ? "url"
+                            : field === "phone_country"
+                              ? "tel"
+                              : undefined
+                        }
                         autoComplete={
                           field === "phone_number"
                             ? "tel"
-                            : field === "contact_email"
-                              ? "email"
-                              : "url"
+                            : field === "phone_country"
+                              ? "tel-country-code"
+                              : field === "contact_email"
+                                ? "email"
+                                : "url"
                         }
                         value={draft[field]}
                         onChange={(e) => set(field, e.target.value)}
@@ -571,9 +612,10 @@ function ContactSection({
                     )}
                     {invalid ? (
                       <p id={note} className="text-note text-danger mt-1">
-                        {placeholder
-                          ? `Enter a web address, such as ${placeholder}`
-                          : "Enter a web address."}
+                        {error ??
+                          (placeholder
+                            ? `Enter a web address, such as ${placeholder}`
+                            : "Enter a web address.")}
                       </p>
                     ) : (
                       hint && (

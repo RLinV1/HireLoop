@@ -73,11 +73,25 @@ export function siteName(url: string): string | null {
 
 /** How a phone number prints on My Profile: a U.S. number of 10 digits, or
  *  11 starting with 1, as "+1 646-736-8801" however it was typed (the bare
- *  "16467368801" read as an account number); any other as typed. Display
+ *  "16467368801" read as an account number); any other as typed. A saved
+ *  phone country other than +1 means it is no U.S. number: as typed. Display
  *  only: the saved value, which resumes print, is never changed. */
-export function phoneText(phone: string): string {
+export function phoneText(phone: string, country?: string | null): string {
+  if (country && country !== "+1") return phone;
   const digits = phone.replace(/\D/g, "");
   const us = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
   if (us.length !== 10 || /[^\d\s()+.-]/.test(phone)) return phone;
   return `+1 ${us.slice(0, 3)}-${us.slice(3, 6)}-${us.slice(6)}`;
+}
+
+/** A phone country code as the API stores it (schemas/profile.py,
+ *  `calling_code`): "+" and 1 to 3 digits, never starting with 0. "44",
+ *  "+44", "0044" and "+ 44" all give "+44"; empty gives null; anything else
+ *  "invalid". */
+export function callingCode(text: string): string | null | "invalid" {
+  let digits = text.replace(/[\s().-]/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("+")) digits = digits.slice(1);
+  else if (digits.startsWith("00")) digits = digits.slice(2);
+  return /^[1-9]\d{0,2}$/.test(digits) ? `+${digits}` : "invalid";
 }

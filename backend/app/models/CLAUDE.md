@@ -63,6 +63,10 @@ file for columns, and `../../alembic/CLAUDE.md` before writing a migration.
   saved. NULL until onboarding completes.
 - **`resume_header_extra`** (100 characters) is the resume header's Additional
   line. It never goes to a model: no model path reads the profile.
+- **`phone_country`** is the phone's calling code as forms ask it, always
+  "+" and 1 to 3 digits (`schemas/profile.calling_code` writes it).
+  **`work_location`** is where the student will work from, free text; NULL
+  means `location`. Both are for the extension (#305, #286).
 - **`updated_at`** is maintained by SQLAlchemy's `onupdate`, which misses edits
   made from psql or a dashboard.
 
