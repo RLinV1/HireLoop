@@ -30,7 +30,8 @@ You stay in charge of every application.
   same fact (your phone's digits, a link without `https://`, a ZIP without
   its +4) or, when none fits, nothing, listed for you with the box's limit
   ("This box takes at most 4 characters"). A drafted answer longer than its
-  box's limit is cut at its last whole sentence that fits.
+  box's limit is cut at its last whole sentence that fits, and the note
+  under the box says so. A small box asks for a draft of its size.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into

@@ -116,13 +116,15 @@ When a country code box on the same form got the code the saved phone is written
 - **THEN** it gets "+44 20 7946 0958"
 
 ### Requirement: A drafted answer fits its box
-
-The extension SHALL cut a drafted answer longer than its box's maxlength at the last whole sentence that fits, else the last whole word.
+When a box's maxlength is less than a usual draft, the extension SHALL ask for an answer of at most that many characters. It SHALL cut a drafted answer still longer than the maxlength at the last whole sentence that fits, else the last whole word, and SHALL say under the box that it was shortened to fit that many characters.
 
 #### Scenario: A short box
-
 - **WHEN** a drafted answer has three sentences and only the first two fit the box's maxlength
-- **THEN** the box gets the first two sentences
+- **THEN** the box gets the first two sentences, and the note under it says the answer was shortened
+
+#### Scenario: A very small box
+- **WHEN** the applicant asks for a draft in a box that takes 50 characters
+- **THEN** the writer is asked for at most 50 characters
 
 ### Requirement: A question about where the applicant will work gets the work location
 The extension SHALL answer a question asking where the applicant will work from with the saved work location, matching lists by that place's own state and country. With no work location saved it SHALL use the home location and mark the field to check. A question about where the applicant lives SHALL still get the home location, and a question about a preferred place, an office or a move SHALL NOT get the work location.
