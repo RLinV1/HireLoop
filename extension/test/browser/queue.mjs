@@ -7,8 +7,10 @@
 // extension's bridge. It checks that the queue opens and fills the jobs,
 // reports each fill's state, marks broken jobs failed, steps through a
 // Workday form, closes and reopens tabs, and records a submit only when the
-// applicant presses Submit themselves. The extension never presses Submit:
-// the fixture server refuses every POST and the test checks it saw none.
+// applicant presses Submit themselves, until Settings > Auto Apply's Submit
+// for me is turned on near the end: then one plain form's terms box is ticked
+// and its Submit pressed for them. The fixture server refuses every POST and
+// the test checks it saw none.
 //
 //   CHROME_PATH=/path/to/chromium node test/browser/queue.mjs
 //
@@ -43,7 +45,11 @@ const JOBS = [
   { n: 7, title: "QA Intern", company: "Stark", form_url: `${PAGES}/smartrecruiters-like.html` },
   { n: 8, title: "Ops Intern", company: "Wayne", form_url: "http://127.0.0.1:1/apply" }, // nothing answers there
   { n: 9, title: "Data Intern", company: "Globex", form_url: `${PAGES}/submit-full-page.html` },
-].map((j) => ({ ...j, id: job(j.n), apply_url: j.form_url, stage: "queued" }));
+  // Queued only once Submit for me is turned on, near the end.
+  { n: 20, title: "Platform Intern", company: "Hooli", form_url: `${PAGES}/submit-terms.html`, held: true },
+].map((j) => ({ ...j, id: job(j.n), apply_url: j.form_url, stage: j.held ? "held" : "queued" }));
+// Settings > Auto Apply as /autofill/me hands it over; off (an older server) until the Submit for me check.
+let autoApply = null;
 const byId = new Map(JOBS.map((j) => [j.id, j]));
 
 const seen = [];
@@ -81,7 +87,7 @@ const api = http.createServer((req, res) => {
       return json(res, 401, { detail: "Wrong email or password." });
     }
     if (auth !== "Bearer access-1") return json(res, 401, { detail: "Not authenticated." });
-    if (url.pathname === "/autofill/me") return json(res, 200, data);
+    if (url.pathname === "/autofill/me") return json(res, 200, autoApply ? { ...data, auto_apply: autoApply } : data);
     if (url.pathname === `/autofill/resumes/uploaded/${data.resume.id}/file`) {
       res.writeHead(200, { "Content-Type": "application/pdf" });
       return res.end(PDF);
@@ -371,12 +377,18 @@ try {
     // the page that won't load holds its tab until it fails.
     const added = [...(reopenThree ? [job(3)] : []), job(7), job(8), job(9)].slice(0, 3);
     assert.deepEqual([...again.jobIds].sort(), [job(2), job(4), ...added].sort());
-    await until(() => finishes().some((f) => f.jobId === job(8) && f.outcome === "failed"), 30000, "the unreachable job to fail");
-    const status = await app.evaluate(() => window.hl({ type: "run/status" }));
-    assert.equal(status.jobs.find((t) => t.jobId === job(8)).state, "failed");
+    const status = await until(async () => {
+      const s = await app.evaluate(() => window.hl({ type: "run/status" }));
+      return s.jobs.find((t) => t.jobId === job(8))?.reason === "site_down" && s;
+    }, 30000, "the unreachable job to say the site is down");
+    assert.equal(status.jobs.find((t) => t.jobId === job(8)).state, "needs_you");
+    assert.equal(finishes().some((f) => f.jobId === job(8)), false, "it stays queued");
     for (const id of added.filter((id) => id !== job(8))) await until(() => lastFill(id), 60000, `${id}'s fill state`);
-    const more = await app.evaluate(() => window.webApp.openNextApplication());
-    if (!added.includes(job(9))) assert.ok(more.opened && more.jobIds.includes(job(9)), "the failed tab's place goes to the next job");
+    if (!added.includes(job(9))) {
+      const more = await app.evaluate(() => window.webApp.openNextApplication());
+      assert.ok(more.opened && more.jobIds.includes(job(9)), "the site_down tab holds no slot: Start opens the next job");
+      assert.ok(more.jobIds.includes(job(8)), "and keeps the site_down tab");
+    }
   });
 
   await check("a picked job whose tab was closed opens again", async () => {
@@ -410,6 +422,68 @@ try {
     assert.deepEqual(submittedFinishes, [job(6)], "only the job the applicant submitted");
     const wd = pageOf(byId.get(job(4)).form_url);
     assert.equal(await wd.evaluate(() => window.__workday.submitted), false);
+  });
+
+  async function openPosting(n, form_url) {
+    const j = { n, id: job(n), title: "Backend Intern", company: "Initech", form_url, apply_url: form_url, stage: "queued" };
+    JOBS.push(j);
+    byId.set(j.id, j);
+    const status = await app.evaluate(() => window.hl({ type: "run/status" }));
+    for (const id of status.jobIds) await app.evaluate((id) => window.webApp.closeRunTab(id), id);
+    const opened = context.waitForEvent("page");
+    assert.equal((await app.evaluate((id) => window.webApp.openNextApplication([id]), j.id)).opened, true);
+    const page = await opened;
+    await until(async () => (await tabOf(j.id))?.reason === "site_down", 30000, "the first load, before the test can answer it");
+    await page.goto(form_url);
+    return { ...j, page };
+  }
+  const tabOf = async (id) => (await app.evaluate(() => window.hl({ type: "run/status" }))).jobs.find((t) => t.jobId === id);
+
+  await context.route("https://posting.jfh-test.example/**", (route) => {
+    const at = new URL(route.request().url()).pathname;
+    const body = at === "/apply"
+      ? `<h1>Backend Intern</h1><form><label>First Name <input id="first_name" required></label></form>`
+      : at === "/button"
+        ? `<h1>Backend Intern</h1><p>About the job</p><div id="root"><button id="go">Apply for this job</button></div>
+<script>document.getElementById("go").onclick = () => { document.getElementById("root").innerHTML = '<form><label>First Name <input id="first_name" required></label></form>'; };</script>`
+        : `<h1>Backend Intern</h1><p>About the job</p><a href="/apply">Apply now</a>`;
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><title>Backend Intern</title>${body}` });
+  });
+
+  await check("a posting with an Apply link is opened on its form and filled", async () => {
+    const j = await openPosting(10, "https://posting.jfh-test.example/jobs/10");
+    await until(() => lastFill(j.id)?.state === "ready", 60000, "the form's fill");
+    const page = j.page;
+    assert.equal(new URL(page.url()).pathname, "/apply", "the same tab followed the link");
+    assert.equal(await page.inputValue("#first_name"), sampleData().profile.first_name);
+  });
+
+  await check("an Apply button is left to the applicant, and the form it draws is filled", async () => {
+    const j = await openPosting(11, "https://posting.jfh-test.example/button");
+    await until(async () => (await tabOf(j.id))?.reason === "press_apply", 60000, "the press_apply reason");
+    const page = j.page;
+    assert.equal(await page.locator("#first_name").count(), 0, "the button was not pressed");
+    await page.bringToFront();
+    await page.click("#go");
+    await until(async () => (await page.inputValue("#first_name")) === sampleData().profile.first_name, 30000, "the redrawn form's fill");
+    await until(async () => (await tabOf(j.id))?.state === "ready", 15000, "ready");
+    assert.equal((await tabOf(j.id)).reason, undefined);
+  });
+
+  await check("with Submit for me on, a Ready job's form gets its terms box ticked and its Submit pressed", async () => {
+    // Free every tab, then queue the one job with Submit for me and Tick terms boxes on.
+    const open = await app.evaluate(() => window.hl({ type: "run/status" }));
+    for (const t of open.jobs.filter((x) => ["filling", "ready", "needs_you"].includes(x.state))) await app.evaluate((id) => window.webApp.closeRunTab(id), t.jobId);
+    autoApply = { submit_for_me: true, tick_terms: true, swipe_deck: false };
+    byId.get(job(20)).stage = "queued";
+    const r = await app.evaluate((id) => window.webApp.openNextApplication([id]), job(20));
+    assert.equal(r.opened, true, JSON.stringify(r));
+    await until(() => finishes().some((f) => f.jobId === job(20)), 60000, "the job to finish as submitted");
+    assert.deepEqual(finishes().filter((f) => f.jobId === job(20)), [{ jobId: job(20), outcome: "submitted" }]);
+    assert.deepEqual(fills().filter((f) => f.jobId === job(20)), [{ jobId: job(20), state: "ready", ticked: ["I agree to the privacy policy"] }]);
+    const page = pageOf(byId.get(job(20)).form_url);
+    if (page) await page.waitForSelector("text=Thank you for applying");
+    assert.deepEqual(pages.posts, [], "the in-page form posted nothing to the site itself");
   });
 
   await check("signed out, Start says so and opens nothing", async () => {

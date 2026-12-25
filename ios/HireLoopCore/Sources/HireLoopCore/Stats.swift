@@ -11,14 +11,15 @@ public struct WeekCount: Equatable, Identifiable, Sendable {
 public struct Stats: Equatable, Sendable {
     public var queued: Int
     public var needsYou: Int
-    /// Started at an employer's form (the extension filled it), not yet submitted.
+    /// Started at an employer's form (the extension filled it), not yet
+    /// submitted, or saved: the web app's Tracker shows a saved job as In
+    /// Progress (frontend applications/tracker-stage.ts), so this does too.
     public var inProgress: Int
     public var applied: Int
     public var interviewing: Int
     public var offers: Int
     public var rejected: Int
     public var skipped: Int
-    public var saved: Int
     public var appliedLast7Days: Int
     /// Applications that heard back (an interview, an offer or a rejection), as a share of all applied. Nil with none applied.
     public var responseRate: Double?
@@ -50,13 +51,12 @@ public struct Stats: Equatable, Sendable {
         return Stats(
             queued: n(Stages.queued),
             needsYou: n(Stages.needsYou),
-            inProgress: n(Stages.inProgress),
+            inProgress: n(Stages.inProgress) + n(Stages.saved),
             applied: applied,
             interviewing: n(Stages.interviewing),
             offers: n(Stages.offer),
             rejected: n(Stages.rejected),
             skipped: n(Stages.skipped),
-            saved: n(Stages.saved),
             appliedLast7Days: appliedDays.filter { (0...6).contains(today - $0) }.count,
             responseRate: applied > 0 ? Double(heard) / Double(applied) : nil,
             interviewRate: applied > 0 ? Double(n(Stages.interviewing) + n(Stages.offer)) / Double(applied) : nil,

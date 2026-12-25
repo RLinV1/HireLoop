@@ -25,6 +25,7 @@
     "current_company", "current_title", "job_start_year", "job_start_month", "school", "degree", "field_of_study", "gpa",
     "graduation", "graduation_year", "graduation_month", "school_start_year", "school_start_month",
   ]);
+  const PLACE_WISH = /\b(location|city|office) preferences?\b|\bpreferred( work| office| job)? (location|city)s?\b|\bany other (location|city)\b/;
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|coupon|promo)\b/;
   const SEARCH = /\bsearch\b/;
@@ -78,6 +79,7 @@
   const PLACES_ELSEWHERE = /\b(london|toronto|vancouver|montreal|berlin|munich|paris|amsterdam|dublin|madrid|barcelona|zurich|stockholm|warsaw|tel aviv|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|tokyo|seoul|beijing|shanghai|shenzhen|sydney|melbourne|sao paulo|mexico city|emea|apac|latam|international(ly)?|overseas|abroad)\b/;
   const either = (...patterns) => new RegExp(patterns.map((p) => p.source).join("|"));
   const AUTHORIZED = /\b(authori[sz]ed|eligible|entitled|permitted) to (legally |lawfully )?work\b|\b(legally|lawfully) (able to )?work\b|\bable to (legally |lawfully )?work in (the )?(us|u s|usa|united states|country)\b|\b(authori[sz]ed|eligible) for work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/;
+  const ANY_EMPLOYER = /\bpermanently (legally |lawfully )?authori[sz]ed to (legally |lawfully )?work\b|\b(authori[sz]ed|eligible|entitled|permitted|able|right) to (legally |lawfully )?work\b[^?]*\b(for any (\w+ ){0,2}employers?|without (any )?restrictions?)\b|\bunrestricted (right|authori[sz]ation|eligibility) to work\b|\bunrestricted work authori[sz]ation\b/;
   const NEEDS_PERMIT = /\b(do|will|would) you\b[^?.]*\b(require|need) authori[sz]ation to (legally |lawfully )?work\b/;
   const TWO_QUESTIONS = /\b(authori[sz]ed|eligible|entitled|right|permitted) to work\b[^?]*\?.*\bsponsor/;
   const YES_NO_KEYS = new Set([
@@ -149,7 +151,7 @@
       not: either(ELSEWHERE, TWO_QUESTIONS, /^(?!.*\b(authori[sz]ed|authori[sz]ation|eligible|able|legally|lawfully|right|entitled|permitted|work)\b.*\b(without|no|not|never)\b.*\bsponsor)/),
       kinds: ANSWER_BOX,
     },
-    { key: "us_work_unsponsored", any: /\bpermanently (legally |lawfully )?authori[sz]ed to (legally |lawfully )?work\b/, not: either(ELSEWHERE, PLACES_ELSEWHERE, /\bsponsor/), kinds: ANSWER_BOX },
+    { key: "us_work_unsponsored", any: ANY_EMPLOYER, not: either(ELSEWHERE, PLACES_ELSEWHERE, /\bsponsor/), kinds: ANSWER_BOX },
     { key: "work_authorized_us", any: AUTHORIZED, not: either(ELSEWHERE, PLACES_ELSEWHERE, NEEDS_PERMIT, /\bsponsor|\bstatus\b|\bas an? (u ?s |united states )?citizen|\b(require|need)\b[^?]*\bwork (authori[sz]ation|permit)/), kinds: ANSWER_BOX },
     { key: "needs_sponsorship", any: either(NEEDS_PERMIT, /\bsponsor(ship)?\b|^(do|will|would) you\b.*\b(require|need)( an?)? work (authori[sz]ation|permit)\b|\b(require|need)\b.*\bvisa\b|\bvisa\b.*\b(require|need)\b/), not: either(ELSEWHERE, TWO_QUESTIONS, /\bclearance\b|\bsubject to\b|\b(additional|other|any) (notes|comments|details|information)\b|\bwithout\b[^?]*\bsponsor|\b(will|do) not (need|require)\b/), kinds: ANSWER_BOX },
     { key: "us_person", any: /\b(u ?s|united states) person\b|\bcitizens?\b.*\b(refugee|asylee|asylum)\b/, not: ELSEWHERE, kinds: CHOICE },
@@ -208,7 +210,7 @@
 
   /** Everything the form says about a field, split by how much we trust it. */
   function hay(d) {
-    const primary = norm([d.label, d.aria].filter(Boolean).join(" "));
+    const primary = norm([d.label, d.aria].filter(Boolean).join(" ").replace(/\(\s*required\s*\)/gi, " "));
     const secondary = norm([d.name, d.id, d.automation, d.placeholder].filter(Boolean).join(" "));
     return { primary, secondary, all: `${primary} ${secondary}`.trim() };
   }
@@ -348,6 +350,8 @@
       return { key: null, via: "none" };
     }
 
+    if (PLACE_WISH.test(h.primary) && !/\brelocat/.test(h.primary)) return isQuestion(d, h) ? { key: "question", via: "shape" } : { key: null, via: "preference" };
+
     // One box of a date split in parts ("Month", "Year"): which date it is
     // lives in a heading this field doesn't carry, and an id such as
     // "startDate" is as often a past job's start as the applicant's.
@@ -375,16 +379,17 @@
       return { key: null, via: "date-part" };
     }
 
+    if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
+    if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receive|be contacted)\b/.test(h.primary))) {
+      return { key: "consent", via: "rule" };
+    }
+
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request
       // (and reviewed); a short field about them is never filled.
       return isQuestion(d, h) && (d.kind === "textarea" || d.kind === "editable") ? { key: "question", via: "shape" } : { key: null, via: "other-person" };
     }
 
-    if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
-    if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receive|be contacted)\b/.test(h.primary))) {
-      return { key: "consent", via: "rule" };
-    }
     if (FOLLOW_UP.test(h.primary)) return isQuestion(d, h) ? { key: "question", via: "follow-up" } : { key: null, via: "follow-up" };
 
     // The name and date at the foot of a disability self-identification form

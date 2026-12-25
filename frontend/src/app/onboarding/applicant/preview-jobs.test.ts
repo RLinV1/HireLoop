@@ -12,6 +12,7 @@ const NONE: FeedFilters = {
   customRoles: [],
   levels: [],
   jobTypes: [],
+  sites: [],
   postedWithin: null,
   minPay: null,
   maxPay: null,

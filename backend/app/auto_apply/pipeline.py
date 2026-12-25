@@ -26,6 +26,7 @@ from app.auto_apply.plans import (  # noqa: F401 (re-exported for the connector)
     Plan,
 )
 from app.auto_apply.queries import (
+    add_ticked,
     close_posting,
     fetch_applications,
     fetch_disabled_job_systems,
@@ -85,6 +86,7 @@ from app.auto_apply.written import (  # noqa: F401 (re-exported: callers name th
 from app.models.dto import application_stage
 from app.queries.jobs import kept
 from app.queries.jobs.filters import JobFilters
+from app.queries.preferences import fetch_hidden_sites
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.applications import Application
 from app.schemas.auth import AuthenticatedAccount
@@ -136,6 +138,7 @@ async def _matches(
         filters=dataclasses.replace(
             filters, no_application_by=account.id, auto_apply_only=True,
             disabled_job_systems=tuple(disabled),
+            hidden_sites=await fetch_hidden_sites(db, account.id),
         ),
         min_match=min_match,
         # Every match, not a page: pick_batch drops repeats before it takes
@@ -337,9 +340,12 @@ async def record_fill(
     applicant_id: uuid.UUID,
     job_id: uuid.UUID,
     state: Literal["ready", "needs_you"],
+    ticked: list[str] | None = None,
 ) -> application_stage:
     """
-    Records how a batch tab's fill left the form (FILL_STAGE) and answers the
+    Records how a batch tab's fill left the form (FILL_STAGE), and the
+    consent boxes it ticked (kept with any it ticked before, at most 30),
+    and answers the
     new stage: needs_you while anything is unfilled, back to queued once the
     student has answered it. Only a queued or needs_you application takes
     one: raises NotFound when there is none, WrongStage when it is skipped or
@@ -352,6 +358,8 @@ async def record_fill(
         raise WrongStage(f"That application is {stage}, so its form is no longer open.")
     new = FILL_STAGE[state]
     await set_stage(db, applicant_id, job_id, new)
+    if ticked:
+        await add_ticked(db, applicant_id, job_id, ticked)
     await db.commit()
     return new
 

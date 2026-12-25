@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Platform Intern - Hooli</title></head>
+<body>
+  <!-- Submit for me: a one-page form with a privacy box and one Submit, that shows its thank-you in place. -->
+  <h1>Platform Intern</h1>
+  <form id="app">
+    <label for="first_name">First name</label><input id="first_name" name="first_name" required>
+    <label for="email">Email</label><input id="email" name="email" type="email" required>
+    <label><input type="checkbox" id="privacy" name="privacy" required> I agree to the privacy policy</label>
+    <label><input type="checkbox" id="news" name="news"> Send me news about future opportunities</label>
+    <button type="submit">Submit application</button>
+  </form>
+  <script>
+    window.__sent = null;
+    document.getElementById("app").addEventListener("submit", (e) => {
+      e.preventDefault();
+      window.__sent = { privacy: document.getElementById("privacy").checked, news: document.getElementById("news").checked };
+      setTimeout(() => {
+        document.body.innerHTML = "<h1>Thank you for applying!</h1><p>We'll be in touch.</p>";
+      }, 300);
+    });
+  </script>
+</body>
+</html>

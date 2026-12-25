@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
 import { LoadFailed } from "@/components/ui/load-failed";
+import { TextLink } from "@/components/ui/text-link";
+import type { AutoApplySettings } from "@/lib/auto-apply-settings";
+import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
 import { listBuiltResumes } from "@/lib/built-resume-actions";
 import { listResumes } from "@/lib/resume-actions";
 import { getAppMode } from "@/lib/workit-app-server";
@@ -15,6 +18,7 @@ import { AppQueue } from "../app-queue";
 import { ExtensionNotice } from "../extension-notice";
 import { UpNext } from "../up-next";
 import { jobLogo } from "@/lib/job-logo";
+import { siteLabel } from "@/lib/job-source";
 
 export const metadata: Metadata = {
   title: "Auto Apply",
@@ -91,12 +95,13 @@ export const metadata: Metadata = {
  */
 export default async function AutoApplyPage() {
   if (await getAppMode()) return <AppQueue />;
-  const [run, saved, built, uploaded, written] = await Promise.all([
+  const [run, saved, built, uploaded, written, settings] = await Promise.all([
     getRunApplications(),
     getApplications(["saved"] as const, { scored: true }),
     listBuiltResumes(),
     listResumes(),
     getWrittenQuestions(),
+    getAutoApplySettings(),
   ]);
   const toWriteBy = new Map(
     (written.data ?? []).map((posting) => [posting.job_id, posting.questions.length]),
@@ -149,6 +154,7 @@ export default async function AutoApplyPage() {
     role: job.title,
     company: job.company,
     place: formatPlaces(job.location_label ?? job.location),
+    site: siteLabel(job),
     logoUrl: jobLogo(job),
     match: match ?? null,
     autoApply: job.auto_apply,
@@ -168,9 +174,29 @@ export default async function AutoApplyPage() {
       ) : (
         <>
           <ExtensionNotice className="mb-4" />
+          {settings && <AutoApplyLine settings={settings} />}
           <UpNext items={queue} saved={savedJobs} />
         </>
       )}
     </>
+  );
+}
+
+/**
+ * One line over the queue on what Auto Apply does for the student with
+ * their Settings > Auto Apply choices, which are on until they turn them
+ * off (2026-12-23), with a link to change them. Nothing when both are off.
+ */
+function AutoApplyLine({ settings }: { settings: AutoApplySettings }) {
+  const does = [
+    settings.submit_for_me && "submits the forms it fills completely",
+    settings.tick_terms && "ticks their terms and privacy boxes",
+  ].filter(Boolean);
+  if (!does.length) return null;
+  return (
+    <p className="text-note text-ink-meta mb-4">
+      HireLoop {does.join(" and ")} for you.{" "}
+      <TextLink href="/settings/auto-apply">Change this in Settings</TextLink>
+    </p>
   );
 }

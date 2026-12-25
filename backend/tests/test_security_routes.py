@@ -45,6 +45,7 @@ PUBLIC = {
     ("POST", "/autofill/session/logout"): "revokes the Bearer token it is sent at Auth",
     ("POST", "/apply-app/session"): "trades a one-time code and PKCE verifier",
     ("POST", "/apply-app/web-view-session"): "trades a one-time code",
+    ("GET", "/app-contract"): "the Jobs page's filter names and choices; nothing about a user",
     ("GET", "/company-logos/{domain}"): "an <img> sends no token; only domains a posting names",
     ("GET", "/extension/config"): "the extension's remote off switch",
     ("GET", "/gmail/oauth/callback"): "Google's redirect; the state names the applicant",
@@ -57,6 +58,8 @@ PUBLIC = {
     ("GET", "/jobs/{job_id}/requirements"): "a listed posting only (services/postings.py)",
     ("GET", "/jobs/{job_id}/company"): "a listed posting only (services/postings.py)",
     ("GET", "/jobs/{job_id}"): "a listed posting only (queries/jobs/listings.py)",
+    ("GET", "/companies"): "companies of listed postings only, as the Jobs page",
+    ("GET", "/companies/{key}"): "a company with a listed posting only (queries/companies.py)",
 }
 
 # Under /applicants/{applicant_id} but readable by any signed-in account, on

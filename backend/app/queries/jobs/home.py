@@ -10,8 +10,8 @@ picks every set's candidates in one statement and reads and scores each job
 once, so each list is the one its own GET /jobs/recommended call returns.
 
 KEPT UNTIL IT GOES STALE (queries/jobs/kept.py has the key): the route
-serves KEPT while the bank, the job postings and the applicant's Tracker
-are as they were, for at most HOME_CACHE_SECONDS.
+serves KEPT while the bank, the job postings, the applicant's Tracker and
+their Job Preferences are as they were, for at most HOME_CACHE_SECONDS.
 """
 
 import datetime
@@ -42,6 +42,7 @@ async def home_matches(
     posted_within: int,
     min_match: int,
     limit: int,
+    filters: JobFilters,
 ) -> HomeMatches:
     """Home's three lists from one scoring pass. Checks no ownership: the
     route has."""
@@ -50,10 +51,7 @@ async def home_matches(
         db,
         account,
         bank,
-        # The tracked jobs (saved, applied and after) stay out, as GET
-        # /jobs/recommended leaves them out for a signed-in applicant
-        # (read_filters).
-        JobFilters(tracked_by=account.id),
+        filters,
         {
             "top": None,
             "auto_apply": AUTO_APPLY_SUPPORTED,

@@ -11,6 +11,8 @@
     matcher: req ? require("./matcher.js") : root.__jfh.matcher,
     options: req ? require("./options.js") : root.__jfh.options,
     profile: req ? require("./profile.js") : root.__jfh.profile,
+    submit: req ? require("./submit.js") : root.__jfh.submit,
+    scan: req ? require("./scan.js") : root.__jfh.scan,
   };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -18,7 +20,7 @@
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text, matcher, options, profile } = deps;
+  const { text, matcher, options, profile, submit, scan } = deps;
 
   const STYLE_ID = "jfh-style";
   const TEXT_KINDS = new Set(["text", "email", "tel", "url", "number", "date", "month", "textarea", "editable"]);
@@ -275,8 +277,29 @@
     return false;
   }
 
+  const CLAIMS = ["aria-controls", "aria-owns", "aria-activedescendant"];
+
+  function ownToggle(c, el) {
+    return Boolean(el.parentElement) && el.parentElement.contains(c) && !c.matches("input:not([type='hidden']), select, textarea, [role='combobox']")
+      && !(el.tagName === "BUTTON" && c.hasAttribute("aria-haspopup"));
+  }
+
+  function claimedByOther(option, el) {
+    const doc = el.ownerDocument;
+    const list = option.closest("[role='listbox']");
+    return Array.from(doc.querySelectorAll(CLAIMS.map((a) => `[${a}]`).join(", "))).some((c) => c !== el && !c.contains(el) && !el.contains(c) && !c.contains(option) && !ownToggle(c, el)
+      && CLAIMS.flatMap((a) => (c.getAttribute(a) || "").split(/\s+/)).filter(Boolean).map((id) => doc.getElementById(id))
+        .some((n) => n && (n === option || n === list || Boolean(list && list.contains(n)))));
+  }
+
+  function inOwnBox(option, el) {
+    let box = el.parentElement;
+    while (box && !box.contains(option)) box = box.parentElement;
+    return Boolean(box) && !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea, [role='combobox'], [aria-haspopup='listbox']")).some((c) => c !== el && !ownToggle(c, el));
+  }
+
   /** The options a combobox or listbox button opened, nearest list first. */
-  function openOptions(el) {
+  function openOptions(el, ctx = {}) {
     const doc = el.ownerDocument;
     const ids = `${el.getAttribute("aria-controls") || ""} ${el.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
     for (const id of ids) {
@@ -286,7 +309,10 @@
         if (found.length) return found;
       }
     }
-    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el));
+    const otherOpen = Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el));
+    if (el.getAttribute("aria-expanded") === "false" && otherOpen) return [];
+    const unsure = ctx.lists && ctx.lists.slow && (otherOpen || el.getAttribute("aria-expanded") !== "true");
+    const found = Array.from(doc.querySelectorAll("[role='option']")).filter((o) => shown(o) && !o.closest("#jfh-panel-host") && !belongsElsewhere(o, el) && !claimedByOther(o, el) && (!unsure || inOwnBox(o, el)));
     if (found.length || !el.classList || !el.classList.contains("location-input")) return found;
     // Lever's location suggestions are plain divs beside the box.
     const near = el.closest(".application-question, .application-field, li, form") || doc;
@@ -308,11 +334,17 @@
     }
   }
 
-  async function waitForOptions(el, ctx, tries = 6) {
+  function changedSince(before, textOf) {
+    const stale = new Set(before);
+    const was = before.map(textOf).join("|");
+    return (found) => found.length > 0 && (found.some((o) => !stale.has(o)) || found.map(textOf).join("|") !== was);
+  }
+
+  async function waitForOptions(el, ctx, tries = 6, ready = (found) => found.length > 0) {
     let found = [];
-    for (let n = 0; n < tries && !found.length; n++) {
+    for (let n = 0; n < tries && !ready(found); n++) {
       await (ctx.wait || wait)(n ? 250 : 150);
-      found = openOptions(el);
+      found = openOptions(el, ctx);
     }
     return found;
   }
@@ -327,6 +359,10 @@
     if ((key === "location" || key === "city") && value.includes(",")) {
       const city = value.split(",")[0].trim();
       if (city.length >= 3) out.push(city);
+    }
+    if (key === "school") {
+      const short = value.replace(/^the\s+/i, "").replace(/\s+university$/i, "");
+      if (short !== value && short.length >= 3) out.push(short);
     }
     if ((key === "location" || key === "city") && options.inNewYorkCity(value, facts)) out.push("New York City", "New York");
     return out;
@@ -370,15 +406,21 @@
       // Greenhouse's react-select searches its server only once the list is
       // open, so press it first, as a person would click into it.
       if (d.kind === "combobox") pointerClick(el);
+      const answer = () => {
+        const changed = changedSince(openOptions(el, ctx), optionText);
+        return (found) => changed(found) || options.choose(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0;
+      };
       for (const search of searchesFor(key, typed, facts)) {
+        const ready = answer();
         typeInto(el, search);
         // A list that searches the hiring system's server (Greenhouse's schools
         // and disciplines) takes a second or two to answer.
-        const found = await waitForOptions(el, ctx, 14);
+        const found = await waitForOptions(el, ctx, 14, ready);
         sawOptions = sawOptions || found.length > 0;
         const done = found.length ? await pick(found) : null;
         if (done) return done;
-        if (nearSearch === null && options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts) >= 0) nearSearch = search;
+        const index = options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts);
+        if (nearSearch === null && index >= 0 && !options.isOther(optionText(found[index]))) nearSearch = search;
       }
       // No option to pick. Some boxes keep free text; others (react-select)
       // drop it when they lose focus. Leave the words only where they stay.
@@ -394,8 +436,9 @@
       if (sawOptions || key === "how_heard") {
         el.focus && el.focus();
         if (d.kind === "combobox") pointerClick(el);
+        const ready = nearSearch ? answer() : undefined;
         typeInto(el, nearSearch || "");
-        const near = await pick(await waitForOptions(el, ctx, 14), true);
+        const near = await pick(await waitForOptions(el, ctx, 14, ready), true);
         if (near) return near;
         if (el.value) typeInto(el, "");
         close();
@@ -409,15 +452,26 @@
       fire(el, "mousedown", "MouseEvent");
       fire(el, "keydown", "KeyboardEvent", { key: "ArrowDown", code: "ArrowDown" });
     }
-    let found = await waitForOptions(el, ctx);
-    if (!found.length && d.kind === "combobox" && pointerClick(el)) found = await waitForOptions(el, ctx);
+    const drawnAtOnce = d.kind === "combobox" && el.classList.contains("select__input");
+    let found = await waitForOptions(el, ctx, drawnAtOnce ? 1 : 6);
+    if (!found.length && drawnAtOnce && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
+    const pressed = !found.length && d.kind === "combobox" && pointerClick(el);
+    if (pressed) found = await waitForOptions(el, ctx);
     if (!found.length) {
+      if (ctx.lists) ctx.lists.slow = true;
       close();
       return { status: "needs", reason: "Couldn't open its list; pick it yourself" };
     }
     const done = (await pick(found)) || (await pick(found, true));
+    if (!done) close();
+    if (pressed && ctx.lists && !el.hasAttribute("aria-expanded")) {
+      await (ctx.wait || wait)(1600);
+      if (openOptions(el).length) {
+        ctx.lists.slow = true;
+        close();
+      }
+    }
     if (done) return done;
-    close();
     return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
   }
 
@@ -467,11 +521,27 @@
    * Puts a found letter ({letter, match}) into one cover letter field.
    * Answers a result for the panel, or null when the field is left alone.
    */
+  function typedIn(d) {
+    const now = String(d.el.value ?? d.el.textContent).trim();
+    return /^\+\d{0,3}$/.test(now) ? "" : now;
+  }
+
+  function pickedSince(d, ctx) {
+    if (d.kind === "buttons" || LIST_KINDS.has(d.kind)) return scan.filledNow(d);
+    if (d.kind === "select") {
+      const was = ctx.was && ctx.was.get(d.el);
+      return Boolean(d.el.value && (was && d.el.contains(was) ? d.el.selectedOptions[0] !== was : d.el.selectedIndex > 0));
+    }
+    if (d.kind === "checkbox") return d.el.checked;
+    return (d.kind === "radio" || d.kind === "checkboxes") && d.options.some((o) => o.el.checked);
+  }
+
   async function applyLetter(d, key, found, ctx) {
     const { letter, match } = found;
     const label = describeLetter(letter, match);
     if (key === "cover_letter") {
       if (!letter.text) return { status: "needs", reason: "Your saved letter has no text; type it yourself" };
+      if (typedIn(d)) return { status: "kept" };
       setText(d.el, letter.text);
       return { status: "review", value: label, reason: "Read the letter through before you submit", letter: { id: letter.id, match } };
     }
@@ -489,6 +559,7 @@
   const BLANK_REASONS = {
     "other-person": "About someone else: fill it in yourself",
     repeat: "Another job or school: fill it in yourself",
+    preference: "Not in your saved data",
   };
 
   async function fillOne(d, m, facts, ctx) {
@@ -512,7 +583,18 @@
       }
       return { status: "question", coverLetter: true, reason: "Written question: draft an answer and review it" };
     }
-    if (key === "consent") return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
+    if (key === "consent") {
+      // Tick terms boxes (Settings > Auto Apply): the site's terms, privacy
+      // policy or data processing only, never a fact about the applicant.
+      const label = submit.labelOf(d);
+      if (ctx.tickTerms && d.kind === "checkbox" && submit.termsBox(label)) {
+        if (d.el.checked) return { status: "kept" };
+        return check(d.el)
+          ? { status: "review", value: "Ticked", ticked: label, reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" }
+          : { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
+      }
+      return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
+    }
     if (key === "question") {
       return d.filled ? { status: "kept" } : { status: "question", reason: "Written question: draft an answer and review it" };
     }
@@ -532,6 +614,7 @@
     const value = options.factFor(key, facts);
     if (value == null && key === "preferred_name" && d.required && TEXT_KINDS.has(d.kind) && facts.first_name) {
       const name = /\bfull\b/i.test(d.label) ? [facts.first_name, facts.last_name].filter(Boolean).join(" ") : facts.first_name;
+      if (typedIn(d)) return { status: "kept" };
       setText(d.el, name);
       return { status: "review", value: name, reason: "Your own name: change it if you go by another" };
     }
@@ -543,6 +626,8 @@
       return { status: "needs", soft: true, reason: "Not in your saved data" };
     }
 
+    if (pickedSince(d, ctx)) return { status: "kept" };
+
     if (d.kind === "checkboxes") {
       const picks = options.chooseMany(key, value, d.options, facts);
       if (!picks.length) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -553,6 +638,7 @@
     }
 
     if (PICK_KINDS.has(d.kind)) {
+      if (d.kind === "select") d.options = Array.from(d.el.options).map((o) => ({ label: text.cleanLabel(o.textContent || ""), value: o.value, el: o }));
       const exact = options.choose(key, value, d.options, facts);
       const index = exact >= 0 ? exact : options.closest(key, value, d.options, facts);
       if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
@@ -577,6 +663,7 @@
     if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, { ...ctx, facts });
 
     if (TEXT_KINDS.has(d.kind)) {
+      if (typedIn(d)) return { status: "kept" };
       const words = options.textFor(key, facts, d);
       if (words == null && key === "expected_pay") {
         return { status: "needs", reason: "You saved an hourly rate; this asks for a salary. Type it yourself" };
@@ -615,6 +702,7 @@
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
+    ctx = { ...ctx, lists: ctx.lists || {}, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
     for (const [i, d] of fields.entries()) {
       const m = matches[i];
       if (m.key === "never") {
@@ -689,17 +777,20 @@
   function countLeft(results, account) {
     const done = results.filter((r) => ["filled", "kept", "review"].includes(r.status));
     const onlyContact = done.some((r) => r.key === "email") && done.every((r) => CONTACT_STEP.has(r.key));
+    const onlyUpload = results.every((r) => r.status === "never" || (r.d && r.d.kind === "file"));
     const touched = results.some((r) => !["never", "unmatched"].includes(r.status) && !(done.includes(r) && SITE_PICKERS.has(r.key)));
     return {
       total: (touched ? results.filter((r) => r.status !== "never").length : 0) + (account ? account.results.length : 0),
       needs: results.filter((r) => r.status === "needs" && (!r.soft || (r.d && r.d.required))).length,
       questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
-      account: Boolean(account) || onlyContact,
+      account: Boolean(account) || onlyContact || (onlyUpload && done.length > 0),
+      // The boxes Tick terms boxes ticked, kept on the application.
+      ticked: [...new Set(results.filter((r) => r.ticked).map((r) => r.ticked))].slice(0, 20),
     };
   }
 
   return {
     countLeft, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
-    setText, setNativeValue, typeInto, fire, shown, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
+    setText, setNativeValue, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

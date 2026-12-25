@@ -9,6 +9,7 @@ import {
   DocumentsGlyph,
   ExperiencesGlyph,
   HomeGlyph,
+  CompaniesGlyph,
   JobsGlyph,
   PasswordsGlyph,
   ProfileGlyph,
@@ -118,7 +119,7 @@ export function AccountChip({
 
 /**
  * The rail's sections, in the order the work goes (the reasons for each are
- * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Auto Apply, Tracker,
+ * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Companies, Auto Apply, Tracker,
  * Experiences, Documents, Passwords (the Password Manager), then Inbox and Calendar while they are live, and
  * Profile. One list, so the website's rail and the window's never differ.
  * Each row draws HireLoop's own glyph (./glyphs.tsx, the Orbit revamp);
@@ -136,6 +137,7 @@ export function seekerRail({
       items: [
         { href: "/home", label: "Home", Icon: HomeGlyph },
         { href: "/jobs", also: ["/search"], label: "Jobs", Icon: JobsGlyph },
+        { href: "/companies", label: "Companies", Icon: CompaniesGlyph },
         { href: "/auto-apply", label: "Auto Apply", Icon: AutoApplyGlyph },
         { href: "/applications", label: "Tracker", Icon: TrackerGlyph },
         { href: "/experiences", label: "Experiences", Icon: ExperiencesGlyph },

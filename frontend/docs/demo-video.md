@@ -1,10 +1,9 @@
-# The demo video
+# The recorded demo tour
 
-The "See HireLoop work" page at `/demo` (`src/app/(landing)/demo/page.tsx`,
-linked on its own at the bottom of the footer; it left the home page on
-2026-12-12) shows `src/app/(landing)/demo-video.tsx`, which plays `public/demo/hireloop-demo.mp4` muted and looping, captions burned in, with `public/demo/hireloop-demo-poster.jpg`
-as its poster. Both are files the app serves itself; nothing loads from
-another host.
+A narrated recording of one application on a real local stack. No page shows
+it now: the `/demo` page plays the animated film instead (`demo-film.md`,
+since 2026-12-23). The recorder still works, and git history has the last
+recording (`frontend/public/demo/hireloop-demo.mp4`).
 
 ## Record it again
 
@@ -95,9 +94,6 @@ another host.
    **The voice.** `demo-tts.py` speaks "resume" as "résumé" (`SAY_AS`):
    Kokoro reads the plain word as the verb. Captions keep the plain
    spelling.
-
-4. Copy the MP4 and the poster to `frontend/public/demo/`. Keep the MP4
-   under about 15 MB: it ships in the repo and in the web image.
 
 ## Trying a posting first
 

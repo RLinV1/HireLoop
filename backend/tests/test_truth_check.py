@@ -2,7 +2,10 @@
 the claims in an answer that none of the student's sources hold. The
 connector's tests (test_connector_review.py) show the flag in the tab."""
 
+import time
 from types import SimpleNamespace
+
+import pytest
 
 from app.auto_apply.truth import reason, unsupported
 from app.auto_apply.written import bank_facts
@@ -160,3 +163,159 @@ def test_a_short_reply_that_opens_with_a_plain_word_has_no_name_claim():
 def test_a_plain_noun_opening_a_sentence_is_no_name():
     assert _found("Small robots that sort marbles.") == []
     assert _found("Google taught me to test, and Stripe hired me.") == [("name", "Google"), ("name", "Stripe")]
+
+
+def _numbers_in(answer: str, own: str) -> list[str]:
+    return [c.text for c in unsupported(answer, own, spelled=True) if c.kind == "number"]
+
+
+def test_a_number_spelled_as_words_is_compared_by_value():
+    assert _numbers_in("I grew it to five thousand weekly users.", "50 weekly users") == ["five thousand"]
+    assert _numbers_in("I grew it to fifty weekly users.", "50 weekly users") == []
+    assert _numbers_in("I cut it by forty percent.", "Cut load time by 40%") == []
+    assert _numbers_in("I cut it by forty percent.", "Cut load time by 30%") == ["forty"]
+    assert _numbers_in("I ran two hundred and fifty tests.", "250 tests") == []
+    assert _numbers_in("I handled 5 thousand rows.", "5,000 rows") == []
+    assert _numbers_in("I handled 5 thousand rows.", "5 rows") == ["5 thousand"]
+    assert _numbers_in("I wrote 50 tests.", "fifty tests") == []
+    assert _numbers_in("I wrote sixty tests.", "none") == ["sixty"]
+
+
+def test_small_words_used_loosely_are_no_number_claim():
+    assert _numbers_in("One of the two things, a few times, one-on-one, for someone, at the twenty-first.", "x") == []
+    assert _numbers_in("I can be in the office three days per week.", "x") == ["three"]
+    assert _numbers_in("I tried it five, six times.", "5 and 6") == []
+    assert _numbers_in("In 2025 one of my tools shipped.", "2025") == []
+
+
+def test_the_posting_is_no_proof_of_the_students_own_work():
+    posting = "Acme serves 10,000 users and runs SQL pipelines."
+
+    def found(answer: str) -> list[str]:
+        return [c.text for c in unsupported(
+            answer, "Built a billing service", ("Acme",), posting=posting, company="Acme", spelled=True)]
+
+    assert found("I served ten thousand users.") == ["ten thousand"]
+    assert found("I have built SQL pipelines.") == ["SQL"]
+    assert found("Your team serves ten thousand users with SQL.") == []
+    assert found("I am excited that Acme serves 10,000 users.") == []
+
+
+ODD = ["Python 3.11.4", "10.0.0.1", "12.05.2024", "555.010.1234", "9" * 400, "9" * 400 + " million", "3.11.4 thousand"]
+
+
+@pytest.mark.parametrize("token", ODD)
+@pytest.mark.parametrize("spelled", [False, True])
+def test_a_token_that_is_no_plain_number_never_crashes_the_check(token, spelled):
+    said = f"I used {token}."
+    unsupported("I used Python.", token, spelled=spelled)
+    unsupported("I used Python.", "Python", (token,), posting=token, spelled=spelled)
+    unsupported(said, "Python", spelled=spelled)
+    assert [c for c in unsupported(said, said, spelled=spelled) if c.kind == "number"] == []
+
+
+def test_a_version_number_is_still_named_when_no_source_holds_it():
+    assert _numbers_in("I used Python 3.11.4.", "Python") == ["3.11.4"]
+
+
+@pytest.mark.parametrize(("answer", "own", "claimed"), [
+    ("I saved $1.5M.", "saved 1.5 million", []),
+    ("I saved 1.5 million.", "saved $1.5M", []),
+    ("I had 50K users.", "fifty thousand users", []),
+    ("I had fifty thousand users.", "50K users", []),
+    ("I had 50K weekly users.", "50 weekly users", ["50K"]),
+    ("I saved $2B.", "saved 2 billion", []),
+    ("It was a six-month internship.", "6 months", []),
+    ("It was a six-month internship.", "none", ["six"]),
+    ("It was the twenty-first of the month.", "none", []),
+    ("I started in twenty twenty-four.", "started in 2024", []),
+    ("I saved one and a half million.", "saved 1.5 million", []),
+    ("I saved one and a half million.", "saved 1 million", ["one and a half million"]),
+])
+def test_suffixes_months_years_and_halves(answer, own, claimed):
+    assert _numbers_in(answer, own) == claimed
+
+
+def _against_posting(answer: str, posting: str | None) -> list[str]:
+    return [c.text for c in unsupported(
+        answer, "Built a billing service", ("Initech",), posting=posting, company="Initech", spelled=True)]
+
+
+@pytest.mark.parametrize("answer", [
+    "I quickly built Kafka pipelines.",
+    "We built Kafka pipelines.",
+    "At Initech, we built Kafka pipelines.",
+    "Having built Kafka pipelines, the work is familiar.",
+    "I've been using Kafka.",
+    "I use Kafka.",
+    "I develop with Kafka.",
+    "I design systems with Kafka.",
+    "I write Kafka consumers.",
+    "I am proficient in Kafka.",
+    "I am familiar with Kafka.",
+    "I am fluent in Kafka.",
+    "I am skilled with Kafka.",
+    "I am experienced with Kafka.",
+    "I applied Kafka to billing.",
+    "I learned Kafka.",
+    "Your team runs billing, and I built Kafka pipelines.",
+])
+def test_what_the_applicant_says_they_did_needs_their_own_facts(answer):
+    assert _against_posting(answer, "We run Kafka.") == ["Kafka"]
+
+
+@pytest.mark.parametrize("answer", [
+    "My background fits your team, which runs Kafka.",
+    "I would bring my skills to a team serving 10,000 users.",
+    "I have long admired how your team runs Kafka.",
+    "I have followed your work on Kubernetes.",
+    "I need to see how your team runs Kafka.",
+    "I applied to Initech because of Kafka.",
+    "I learned about Kafka from the posting.",
+    "I am writing to apply for the role that uses Kafka.",
+    "I want to help Initech serve 10,000 users with Kafka.",
+])
+def test_a_sentence_about_the_company_may_rest_on_the_posting(answer):
+    assert _against_posting(answer, "Your team runs Kafka and Kubernetes for 10,000 users.") == []
+
+
+def test_without_the_posting_only_the_applicants_own_clause_is_judged():
+    assert _against_posting("My background fits your team, which runs Kafka.", None) == []
+    assert _against_posting("I quickly built Kafka pipelines.", None) == ["Kafka"]
+
+
+@pytest.mark.parametrize(("answer", "claims"), [
+    ("I led a team of ten engineers.", ["ten"]),
+    ("I managed teams of twelve.", ["twelve"]),
+    ("I led the team of ten engineers.", ["ten"]),
+    ("I oversaw ten engineers.", ["ten"]),
+    ("I possess solid Docker skills.", ["Docker"]),
+    ("I would like to work with the platform team of ten engineers.", []),
+    ("I am excited to join a team of ten engineers.", []),
+])
+def test_a_team_the_student_led_is_theirs_and_the_posting_s_team_is_not(answer, claims):
+    posting = "Docker. Join a team of ten engineers. Teams of twelve run the platform team."
+    found = unsupported(answer, "Built a parser in Python.", posting=posting, spelled=True)
+    assert [c.text for c in found] == claims
+
+
+@pytest.mark.parametrize(("answer", "claims"), [
+    ("With 3+ years of Java, I am a strong fit.", ["3", "Java"]),
+    ("With 20 years of history, Globex is a place to learn.", []),
+])
+def test_years_the_letter_opens_with_are_the_student_s_when_i_follows(answer, claims):
+    posting = "3+ years of Java. 20 years of history."
+    found = unsupported(answer, "Built a parser in Python.", ("Globex",), posting=posting, company="Globex", spelled=True)
+    assert [c.text for c in found] == claims
+
+
+def test_a_company_named_a_does_not_make_every_a_the_employer():
+    found = unsupported("I built a Kafka pipeline.", "Built a parser.", ("A",), posting="Kafka", company="A")
+    assert [c.text for c in found] == ["Kafka"]
+
+
+@pytest.mark.parametrize("piece", ["with ", "with years ", "with 3 years of "])
+def test_a_long_odd_line_is_checked_quickly(piece):
+    start = time.perf_counter()
+    unsupported(piece * 900, "Built a parser.", spelled=True)
+    assert time.perf_counter() - start < 1

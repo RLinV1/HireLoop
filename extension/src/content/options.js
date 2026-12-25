@@ -12,7 +12,7 @@
 })(globalThis, function (text, profile) {
   "use strict";
 
-  const { words } = text;
+  const { words, isPlaceholder } = text;
 
   const DECLINE =
     /\b(decline|declined|prefer not|rather not|don t wish|do not wish|not wish to|choose not|not (to )?(say|answer|disclose|specify|self identify)|i don t want|do not want to answer)\b/;
@@ -121,11 +121,6 @@
   const STATUS_KEYS = new Set(["work_authorized_us", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person"]);
   const PRONOUN_WORDS = { he_him: "he/him", she_her: "she/her", they_them: "they/them" };
 
-  function isPlaceholder(label) {
-    const w = words(label);
-    if (!w) return true;
-    return /^(please )?(select|choose|pick)( one| an option| an answer| a value| your [a-z ]+)?$/.test(w);
-  }
 
   /**
    * The one index whose label passes `test`, or -1 for none or several.
@@ -306,9 +301,18 @@
    * `facts` is the applicant's other facts, for answers that depend on two
    * (race and Hispanic or Latino).
    */
+  function initials(name) {
+    return name.split(/[^A-Za-z]+/).filter((w) => w && !/^(of|the|and|at|for|in)$/i.test(w)).map((w) => w[0].toUpperCase()).join("");
+  }
+
+  function optionWords(key, label) {
+    if (key !== "school") return words(label);
+    return words(label.replace(/\s*\(([A-Z]{2,6})\)/, (all, short) => (initials(label.replace(all, "")) === short ? "" : all)));
+  }
+
   function choose(key, value, options, facts = {}) {
     if (value == null || value === "" || !options || !options.length) return -1;
-    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : optionWords(key, o.label)));
     const real = labels.map((w) => w || "\u0000");
 
     if (Array.isArray(value)) value = value[0];
@@ -355,12 +359,25 @@
       return named >= 0 || !SEASONS[m - 1] ? named : only(real, (w) => w === `${SEASONS[m - 1]} ${year}`);
     }
     if (/_month$/.test(key)) return chooseMonth(real, Number(value));
+    if (key === "school") {
+      const name = words(value).replace(/^the /, "");
+      return only(real, (w) => w.replace(/^the /, "") === name);
+    }
     const others = otherNames(key, value);
     for (const name of others.length ? [value, ...others] : []) {
       const i = only(real, (w) => w === words(name));
       if (i >= 0) return i;
     }
     return byText(real, String(value));
+  }
+
+  function schoolCore(name) {
+    return name
+      .replace(/^the /, "")
+      .replace(/\b(state university of new york|suny)\b|\bat\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/ university$/, "");
   }
 
   const CLOSEST = new Set(["school", "degree", "degree_completed", "field_of_study", "how_heard", "location", "graduation"]);
@@ -386,7 +403,7 @@
 
   function closest(key, value, options, facts = {}) {
     if (!CLOSEST.has(key) || value == null || value === "" || Array.isArray(value)) return -1;
-    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : words(o.label)));
+    const labels = options.map((o) => (isPlaceholder(o.label) ? "" : optionWords(key, o.label)));
     const want = words(value);
     const other = labels.findIndex((w) => OTHER.test(w));
     if (key === "graduation") {
@@ -407,6 +424,12 @@
       const level = DEGREES.find(([mine]) => mine.test(want));
       const same = level ? labels.findIndex((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : -1;
       return same >= 0 ? same : other;
+    }
+    if (key === "school") {
+      const mine = schoolCore(want);
+      const same = mine ? labels.findIndex((w) => schoolCore(w) === mine) : -1;
+      if (same >= 0) return same;
+      return mine && labels.some((w) => ` ${schoolCore(w)} `.includes(` ${mine} `)) ? -1 : other;
     }
     const near = closestByWords(labels, want);
     return near >= 0 ? near : other;
@@ -487,5 +510,5 @@
     return facts[key];
   }
 
-  return { choose, closest, otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
+  return { choose, closest, isOther: (label) => OTHER.test(words(label)), otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
 });

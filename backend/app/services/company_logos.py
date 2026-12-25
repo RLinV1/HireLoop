@@ -5,8 +5,8 @@ The Jobs page shows the logo an employer uploaded to its job board when the
 scraper found one. Otherwise it asks this API for the icon of the company's
 own website, by the registered domain the scraper stored
 (`job_postings.company_domain`). The first ask reads the site's home page,
-picks its best icon (`apple-touch-icon`, then the largest `<link rel=icon>`,
-then `/favicon.ico`) and keeps the bytes; every later ask is served from the
+keeps the largest icon it finds among its first few (`apple-touch-icon`, `<link rel=icon>`,
+`/favicon.ico`, `/apple-touch-icon.png`), measured in pixels, stopping at `SHARP_PX`, and keeps the bytes; every later ask is served from the
 table. When no home page can be read (a 403, or a bare domain whose robots.txt
 redirects to www), it also tries `/favicon.ico` on `www.<domain>`, under that
 host's own robots.txt. So a browser never asks Google, Brandfetch or anyone
@@ -52,16 +52,19 @@ import asyncio
 import contextlib
 import datetime
 import html
+import io
 import ipaddress
 import logging
 import os
 import re
 import socket
+import struct
 import time
 import urllib.error
 from urllib.parse import urljoin, urlsplit
 
 import httpx
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,6 +80,10 @@ logger = logging.getLogger(__name__)
 HIT_DAYS = 30
 MISS_DAYS = 7
 WWW_ICON_FROM = datetime.datetime(2026, 12, 17, 21, tzinfo=datetime.UTC)
+SIZED_FROM = datetime.datetime(2026, 12, 24, 22, 21, tzinfo=datetime.UTC)
+MIN_PX = 40
+SHARP_PX = 128
+MAX_PX = 4096
 # A site we could not reach is asked again after this long, not after a week.
 RETRY_S = 15 * 60
 MAX_BYTES = 512 * 1024
@@ -150,6 +157,83 @@ def sniff(data: bytes) -> str | None:
     if head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in data[:2048].lower()):
         return "image/svg+xml"
     return None
+
+
+def largest_frame(content: bytes) -> tuple[bytes, int] | None:
+    """An ICO holds one icon at several sizes and a browser may draw the
+    smallest, so only its largest sound one is kept, as a PNG or a one-size
+    ICO, with its shorter side. None when no frame is sound. Read from the
+    headers alone: Pillow decodes a whole ICO just to open it."""
+    try:
+        frames = [
+            struct.unpack_from("<BBBBHHII", content, 6 + 16 * i)
+            for i in range(struct.unpack_from("<H", content, 4)[0])
+        ]
+    except struct.error:
+        return None
+    for frame in sorted(
+        frames, key=lambda f: ((f[0] or 256) * (f[1] or 256), f[5]), reverse=True
+    ):
+        data = content[frame[7] : frame[7] + frame[6]]
+        if len(data) != frame[6]:
+            continue
+        if sniff(data) == "image/png":
+            if side := pixels(data):
+                return data, side
+            continue
+        width, height = frame[0] or 256, frame[1] or 256
+        if len(data) > 40 and struct.unpack_from("<Iii", data) == (40, width, 2 * height):
+            one = struct.pack("<H", 1) + struct.pack("<BBBBHHII", *frame[:7], 22)
+            return content[:4] + one + data, min(width, height)
+    return None
+
+
+def pixels(content: bytes) -> int | None:
+    """The shorter side of a PNG, JPEG, GIF or WebP, read from its header, or
+    the side it was drawn at when it is a tiny icon blown up."""
+    try:
+        with Image.open(io.BytesIO(content), formats=("PNG", "JPEG", "GIF", "WEBP")) as image:
+            if max(image.size) > MAX_PX:
+                return None
+            return _blown_up_from(image) or min(image.size)
+    except Exception:
+        return None
+
+
+def _blown_up_from(image: Image.Image) -> int | None:
+    """16 or 32 when every pixel of the icon is a block of one that size, as
+    in EA's 256 px icon. A drawing in a few flat colours can fit that grid and
+    still be sharp, so only shaded ones count."""
+    side = image.width
+    if side != image.height or side > 512:
+        return None
+    drawn = None
+    for tiny in (16, 32):
+        if side <= tiny or side % tiny:
+            continue
+        drawn = drawn or image.convert("RGBA")
+        small = drawn.resize((tiny, tiny), Image.Resampling.NEAREST)
+        same = small.resize(drawn.size, Image.Resampling.NEAREST).tobytes() == drawn.tobytes()
+        if same and len(small.getcolors(tiny * tiny)) > 16:
+            return tiny
+    return None
+
+
+def drawable(content: bytes, kind: str) -> tuple[bytes, str, int] | None:
+    """The icon as a page should draw it and its shorter side (an SVG counts
+    as sharp), or None when it can't be read or is too small to be anything
+    but a blur on a job card."""
+    if kind == "image/svg+xml":
+        return content, kind, SHARP_PX
+    if kind == "image/x-icon":
+        frame = largest_frame(content)
+        if frame is None:
+            return None
+        content, side = frame
+        kind = sniff(content) or kind
+    else:
+        side = pixels(content) or 0
+    return (content, kind, side) if side >= MIN_PX else None
 
 
 def icon_links(page: str, base: str) -> list[str]:
@@ -334,16 +418,39 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
         links = icon_links(page, base)
         if not home:
             links.append(f"https://www.{domain}/favicon.ico")
-        for link in links[:5]:
+        links = links[:5]
+        if home:
+            links.append(urljoin(base, "/apple-touch-icon.png"))
+        best: tuple[bytes, str, int] | None = None
+        for link in dict.fromkeys(links):
             got = reader.get(link, MAX_BYTES)
-            if got and (kind := sniff(got[0])):
-                return got[0], kind
+            icon = drawable(got[0], kind) if got and (kind := sniff(got[0])) else None
+            if icon and (best is None or icon[2] > best[2]):
+                best = icon
+            if best and best[2] >= SHARP_PX:
+                break
+        if best:
+            return best[0], best[1]
     if trouble:
         raise Unreachable(trouble)
     return None
 
 
 async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | None:
+    """The domain's icon as a page should draw it (`drawable`), or None."""
+    found = await _kept_logo(session, domain)
+    icon = drawable(*found) if found else None
+    return icon[:2] if icon else None
+
+
+def _small(row: Company_Logo) -> bool:
+    if not row.content or not row.content_type or row.fetched_at >= SIZED_FROM:
+        return False
+    icon = drawable(row.content, row.content_type)
+    return icon is None or icon[2] < SHARP_PX
+
+
+async def _kept_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | None:
     """The domain's icon from `company_logos`, read from its website when there
     is no fresh row. Flushes the row it writes; the route commits. Raises
     `Unreachable`, storing nothing, when the site could not be read just now
@@ -353,9 +460,10 @@ async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] |
     ).scalar_one_or_none()
     now = datetime.datetime.now(tz=datetime.UTC)
     if row is not None:
-        days = HIT_DAYS if row.content else MISS_DAYS
+        shown = row.content and row.content_type and drawable(row.content, row.content_type)
+        days = HIT_DAYS if shown else MISS_DAYS
         stale_miss = not row.content and row.fetched_at < WWW_ICON_FROM
-        if not stale_miss and row.fetched_at > now - datetime.timedelta(days=days):
+        if not stale_miss and not _small(row) and row.fetched_at > now - datetime.timedelta(days=days):
             return (row.content, row.content_type) if row.content and row.content_type else None
     if not logos_enabled():
         return None

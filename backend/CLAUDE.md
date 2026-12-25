@@ -132,7 +132,10 @@ Layers, from the outside in. Keep them apart.
 - **Utils** (`app/utils/`): the resume parser (`app/utils/CLAUDE.md`).
 - **Scraper** (`app/scraper/`): the scrape cycle (below).
 - **Auto apply** (`app/auto_apply/`): the queue, the stages and the written
-  answers for the browser extension.
+  answers for the browser extension. The applicant's Auto Apply choices
+  (Submit for me, Tick terms boxes, the experimental swipe deck) are
+  `services/auto_apply_settings.py`; no row means the defaults (on, on,
+  off), and `/autofill/me` hands them to the extension as `auto_apply`.
 - **Connector** (`app/connector/`): the MCP server (below).
 - **Scripts** (`app/scripts/`): commands run by hand with
   `uv run python -m app.scripts.<name>`.
@@ -207,6 +210,11 @@ Layers, from the outside in. Keep them apart.
   reading. No 429 and no 503 from an upload.
 - **Every reading adds a row to the reading log** (`resume_readings`), with
   counts and tokens, never the text.
+
+`data/app-contract.json` is a copy of `shared/app-contract.json`, served at
+`GET /app-contract` (`docs/app-parity.md`). Never edit the copy. A new
+`?job_site=` or `?posted_within=` value goes in both `shared/` and the API;
+`tests/test_app_contract.py` fails when they differ.
 
 ## The database
 
@@ -381,6 +389,11 @@ what the account may do. It never hashes a password or signs a token. Read
   untrusted page text are made inert; keep that. Prompts for the inherited
   `/apply-app` routes are in `app/apply_prompts/` (below).
 
+**Text a local model writes as the applicant is checked in code**
+(`app/auto_apply/truth.py`): a cover letter's body and a contact note carry
+their unsupported claims to the screen. A small model invented numbers and
+work; a new writer of this kind runs the same check (`docs/cover_letters.md`).
+
 ## Scraping jobs
 
 The Jobs page feeds on job postings read from company job boards. The
@@ -392,7 +405,19 @@ catalog of boards is `../scraper/boards.csv`.
   through `import_feed`. Phase 2
   fetches description pages for postings that lack the current
   `description_version` (capped per cycle, retried up to 3 times). A
-  description is enrichment; it never filters a posting out.
+  description is enrichment; it never filters a posting out. The newest
+  postings are read first. A date after now is no date (`parse_posted_at`),
+  and a list location that names only a work style ("In-Office", "Hybrid")
+  is no place: `job_to_listing` keeps the style and drops the location. The page's
+  posting date fills a missing one (it can then age a posting out of the window), and
+  its places fill an empty location. A page read once is not read again, so
+  **a listing that states nothing never clears what is stored** (`_upsert` in
+  `import_jobs.py`): most page-reading systems' lists carry no description,
+  facts, date or place, and writing NULL lost them at each change of a board's
+  list. A listing with no description still updates a fact it does state (a
+  list's work style, a feed's level from the title); one with a description
+  replaces every fact, so a removed one is cleared. A new page column joins
+  `_PAGE_COLUMNS` there.
 - **Reader and writer split.** A few async readers pull boards from a queue
   (no database), and one writer batches results into transactions. A cycle
   lease (`scraper_cycle_leases`) keeps two cycles from running at once; a
@@ -402,7 +427,24 @@ catalog of boards is `../scraper/boards.csv`.
   both.
 - **Closure.** A posting stale on every enabled board for two complete reads
   and supported by no other board is closed (`gone_from_board`). A surge
-  guard refuses mass closures (`tests/test_closures.py`).
+  guard refuses mass closures (`tests/test_closures.py`). Cast a fraction
+  bound into SQL (`CAST(:share AS double precision)`): beside a `count(*)`
+  Postgres reads a bare `:share` as a bigint, so 0.5 became 0 and the guard
+  refused every closure. A Workday board is
+  read only through the two-week window, so a Workday posting with no date, or
+  older than the window at the board's last read, is left open: a later
+  removal of one is never seen. The Jobs page hides it by date; an undated one
+  it dates by import, so that one can stay up to 14 days. Every complete read,
+  unchanged ones too, upserts the board's own list into `job_sources`; only
+  the import is skipped. "Unchanged" means the same ids **and apply links**:
+  on ids alone a moved link closed the posting and imported nothing. Never
+  mark a source seen from anything but that list: touching every source kept a
+  removed posting open for good, and touching those of the last read closed
+  open ones. A board read once supports what it listed (`prior_read_at IS
+  NULL`), so a posting that moves there stays open.
+- **A board left for later** (its lane's `budget_s` is spent, or Workday keeps
+  refusing) is counted as `boards_deferred` and writes nothing, and a refused
+  description is not stamped, so neither counts against it.
 - **The catalog sync upserts in batches** (`SYNC_BATCH`): asyncpg takes 32,767
   bind parameters per statement, and a board is 8. One insert of the whole
   catalog failed once the catalog passed 4,095 boards.
@@ -486,7 +528,8 @@ imports it when the database holds no scraped board job: the newest copy from
 Seeded rows are plain board jobs (source NULL), imported with
 `close_missing=False`; a board read claims each it lists by writing its
 `job_sources` row. Each round's `sweep` closes, as `unknown`, a published
-board job with no `job_sources` row and no update in two days, but only once
+board job with no `job_sources` row and no update in two days (a
+`myworkdayjobs.com` one: `RECENT_DAYS`), but only once
 some board has two complete reads, so an offline stack keeps its snapshot.
 Seeding is skipped on any stack with scraped jobs, so an old snapshot never
 overwrites newer reads.
@@ -596,7 +639,10 @@ applications for them. The consent page is in the web app
   answer into `missing`, so the applicant never gets it in the box. Messages
   to the extension call the model "HireLoop AI" (`AI` in the router); real
   names stay where the user must know the service.
-- **Possible connections are for applied jobs, in the web app.**
+- **Possible connections show in the web app before applying too**, for a
+  job and for a company (`GET /companies/{key}/connections`).
+  Both routes add the applicant's imported people through
+  `routers/connections.add_known`, on the event loop, never in `to_thread`.
   `GET /jobs/{id}/connections` uses `postings.reachable` for a signed-in
   applicant (a listed job, or one they track that the feed doesn't list or has
   closed) and `postings.listed` otherwise. `POST /autofill/connections` is

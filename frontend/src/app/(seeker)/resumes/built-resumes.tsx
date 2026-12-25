@@ -685,7 +685,7 @@ export function BuiltResumes({
                 return [
                   <GroupHeadingRow
                     key={`group:${group.value}`}
-                    colSpan={5}
+                    colSpan={4}
                     label={group.label}
                     count={group.rows.length}
                     open={open}

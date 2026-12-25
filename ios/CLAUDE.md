@@ -1,9 +1,11 @@
 # ios/
 
-The iOS app (SwiftUI, iOS 17+), the Android app's twin: its HireLoop tab
-shows the whole website in an in-app view; its own screens swipe on matches
-(right: queue for auto apply; left: skip) and show statistics on the
-applications. It never fills or submits an application. Its own code talks to
+The iOS app (SwiftUI, iOS 17+), the Android app's twin. Four tabs: Swipe,
+the main screen (right: queue for auto apply; left: skip), Auto Apply (the
+Submit for me and Tick terms boxes settings, and the statistics), Documents
+and Profile (the website's own pages in an in-app view each, with Sign out
+over Profile). Keep the four as they are on Android, and simple. It never
+fills or submits an application itself; the extension does. Its own code talks to
 one host, the HireLoop API its user typed; the in-app view shows one site, the
 HireLoop website. How to use it: `README.md`.
 
@@ -13,7 +15,9 @@ HireLoop website. How to use it: `README.md`.
   `swift test` runs it on a Mac with no simulator. The API client
   (`HireLoopAPI`, an actor), the address checks (`ServerAddress`,
   `WebAddress`), the swipe deck (`SwipeDeck`), `DatePosted`, `Stats`,
-  `JobFormat` and `Days` (calendar days as integers). Everything with logic
+  `JobFormat`, `Days` (calendar days as integers), `Latest` (only the
+  newest read's answer is shown) and `AutoApplyPanel` (the Auto Apply
+  tab's switches, as Android's). Everything with logic
   lives here, with a test.
 - `HireLoop/`: the app. `AppModel` (the screens' state), the Keychain store,
   `WebHolder` (the website view's rules) and the SwiftUI screens. Keep logic
@@ -29,7 +33,10 @@ other too.
 ## Commands
 
 No Swift toolchain on Linux sandboxes (swift.org downloads are blocked), so
-these run on a Mac or in CI only.
+these run on a Mac or in CI. The core's tests also run in Docker's
+`swift:6.0-noble` image where Docker Hub is reachable (start `dockerd`
+first): `docker run --rm -v "$PWD":/pkg -w /pkg swift:6.0-noble swift test`
+from `ios/HireLoopCore` (delete `.build` afterwards).
 
 ```bash
 cd ios/HireLoopCore && swift test             # core unit tests
@@ -49,14 +56,16 @@ GitHub's macOS runners have no Docker, so the Compose stack can't run beside
 the simulator. `e2e/fake_server.py` stands in for the API with the same
 routes and answers as `backend/app/routers/autofill.py`, `auth.py` and
 `auto_apply.py`: one throwaway applicant, five postings 1 to 12 days old,
-three applications (applied, interviewing, rejected). Keep it in step when
-those routes change. The tests reset it (`POST /__reset`) and read what a
-swipe did (`GET /__state`). Without `HIRELOOP_API` every test is skipped.
+three applications (applied, interviewing, rejected), and one company logo
+(Northwind's; Contoso's answers 404). Keep it in step when
+those routes change. The tests reset it (`POST /__reset`), read what a
+swipe did (`GET /__state`) and add a sixth posting (`POST /__post_job`). Without `HIRELOOP_API` every test is skipped.
 
 The app's `-uitest-reset` launch argument (Debug builds only) clears the
 settings, which also drops the Keychain session (first launch). Elements the
 tests find have an `accessibilityIdentifier` (`swipe-card`, `card-title`,
-`queue-button`, `chip:<label>`, `tile:<label>`, `stage:<label>`); keep them
+`queue-button`, `chip:<label>`, `tile:<label>`, `stage:<label>`,
+`company-logo`); keep them
 when the screens change.
 
 ## Rules
@@ -83,7 +92,25 @@ when the screens change.
   one at a time in swipe order (`SerialLock`), and Undo waits for them. A
   network failure puts the card back with the reason; a 404 drops it with
   the server's sentence. Undo only takes back a swipe that changed the
-  stage; offline, Undo stays.
+  stage; offline, Undo stays. A swipe that fails leaves the one before it
+  undoable (the server never changed), and Undo is off while a swipe is
+  being written. A failed load keeps its reason (`DeckState.loadError`)
+  for the empty deck after the toast goes.
+- **Back in front** (`willEnterForeground`), an empty deck loads again and
+  the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
+- **Only the newest answer shows**: statistics reads go through `Latest`,
+  and sign-out drops every read in flight. A request that ends after the
+  client changed writes nothing (`api === client`).
+- **Auto Apply switches save one at a time** (`AutoApplyPanel`, the
+  Android app's rules): a switch flips at once and goes back if the save
+  fails; a tap while a save is on its way sends nothing (even one that
+  lands before the switches redraw as disabled); a read that overlapped a
+  save, or that a newer read overtook, is dropped; `clear()` at sign-out
+  drops a save or read still on its way.
+- **VoiceOver and large text**: match lines read "Matches: …" or
+  "Missing: …" (`JobFormat.highlightLabel`), the toast's sentence is
+  announced, the card's title and facts scroll with its highlights, and
+  the round buttons' symbols stop at `.xxxLarge`.
 - **Every web app screen is the website's.** `WebHolder` keeps one
   `WKWebView` per signed-in session:
   - top-level navigation stays on the website's origin
@@ -100,24 +127,46 @@ when the screens change.
   one turned into the API's host with the website's port (`WebAddress.guess`).
 - **Date Posted and the Filters sheet are the Jobs page's**
   (`frontend/.../jobs/filter-query.ts`, `backend/app/routers/jobs.py`
-  `read_filters`, which `matches` reads too). Filters sends Workplace, Job
-  Type, Experience and Visa as `work_style`, `job_type`, `experience`,
-  `visa=sponsors`. Keep `DatePosted.swift` and `DeckFilters.swift` in step,
-  and the stand-in's filtering with them.
+  `read_filters`, which `matches` reads too), as the Android app's
+  `DeckFilters.kt`: Location (`location`), Role (`role`), Workplace, Job
+  Type, Experience, the Salary presets (`min_pay`, `pay_per`), Start Date
+  (`start_term`) and `visa=sponsors`. Location, Role and Start Date list
+  what `GET /jobs/locations` and `GET /jobs/facets` return
+  (`AppModel.loadFilterLists`, once per sign-in, when Filters opens), and
+  every code, slug and season must match the API's own pattern and cap
+  (60, 60, 12) before it is saved or sent (`DeckFilters.isPlace`, `isRole`,
+  `isSeason`). Salary offers only the units the picked job types are paid
+  in, and a job type change drops a pay that no longer fits
+  (`withJobTypes`). Keep `DatePosted.swift` and `DeckFilters.swift` in
+  step, and the stand-in's filtering with them.
+- **The web app's wording and grouping win.** Statistics counts a saved
+  job as In progress, as the Tracker does
+  (`frontend/.../applications/tracker-stage.ts`); a card names its posting's
+  site with the web app's list (`frontend/src/lib/job-source.ts`,
+  `JobFormat.site`). Keep both in step when the website's change.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
   and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
   that follows the phone's appearance. Draw cards and panels with
   `Brand.panel`, never `.white`, or dark mode shows white boxes. The HireLoop
   tab's website follows the phone too (its System pick reads
   `prefers-color-scheme`, which WebKit takes from the app).
+- **Company logos** come only from the user's own server
+  (`GET /company-logos/{domain}`, `HireLoopAPI.logo`), as on Android and
+  desktop: no token, the domain checked against the server's `DOMAIN`
+  pattern before it goes in the path (`Logo.isDomain`), and only a PNG,
+  JPEG, GIF, WebP or ICO by its first bytes, up to 512 KB (`Logo.isRaster`).
+  `LogoCache` keeps them per client (made in `makeClient`, dropped at
+  sign-out), and `CompanyTile` decodes at most 144 px a side with ImageIO,
+  refusing more than 4096 x 4096 pixels. The logo sits on white on purpose
+  (logos are drawn for a light page), the one exception to `Brand.panel`.
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the
   release version (as Android's is).
 
 ## Open
 
 - No App Store listing, no signing; CI builds are unsigned.
-- Company logos aren't drawn (a letter stands in), as on Android.
-- The HireLoop tab can't sign in with Google (Google refuses web views).
+- An SVG logo isn't drawn (ImageIO reads bitmaps); the letter shows.
+- The website tabs can't sign in with Google (Google refuses web views).
 - The UI tests run against a stand-in, not the real stack; the core's API
   contract is only checked against the stand-in and the Android app's
   emulator tests.

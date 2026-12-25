@@ -94,7 +94,7 @@ object E2e {
     }
 }
 
-/** A tab in the bottom bar (the Statistics screen's own title has the same words, without a click). */
+/** A tab in the bottom bar (the Auto Apply screen's own title has the same words, without a click). */
 fun tab(label: String): SemanticsMatcher = hasText(label) and hasClickAction()
 
 /** The top card of the swipe deck holds this company's name. */

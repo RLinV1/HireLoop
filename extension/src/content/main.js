@@ -258,6 +258,7 @@
   ns.stopFill = () => {
     ns.control.stopped = true;
     if (ns.stopFollowing) ns.stopFollowing();
+    stopAwaitingForm();
   };
 
   async function run() {
@@ -321,6 +322,21 @@
     if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
   }
 
+  function stopAwaitingForm() {
+    if (ns.stopAwaiting) ns.stopAwaiting();
+    ns.stopAwaiting = null;
+  }
+
+  function awaitForm() {
+    stopAwaitingForm();
+    ns.stopAwaiting = ns.applyLink.watch(
+      document,
+      () => ns.applyLink.isForm(ns.scan.scan(document)) || ns.scan.embeddedForms(document).length > 0,
+      () => run(),
+      { busy: () => Boolean(ns.running) },
+    );
+  }
+
   const FRAMES_MS = 60000;
 
   function followFrames() {
@@ -345,6 +361,7 @@
     }
     if (isForm) await pageSettled();
     ns.questionButton.remove();
+    stopAwaitingForm();
     if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
     const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
@@ -367,8 +384,10 @@
         ns.questionButton.remove();
         ns.fill.clearMarks(document);
         if (ns.stopFollowing) ns.stopFollowing();
+        stopAwaitingForm();
       },
     };
+    const page = ns.applyLink && isTop && !base.embedded.length ? ns.applyLink.look(document, fields, ns.scan.visible) : null;
 
     const bundle = await ask({ type: "bundle" });
     if (ctl !== ns.control) return;
@@ -395,10 +414,13 @@
     // the general fill leaves every element they dealt with alone.
     const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
+    // Tick terms boxes (Settings > Auto Apply), never on a page with a
+    // job-site account form: agreeing there opens an account, the applicant's to do.
+    const tickTerms = Boolean(data.auto_apply && data.auto_apply.tick_terms) && !account;
     const own = (d) => !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickTerms })),
     ];
     if (ctl !== ns.control) return;
     if (workday && isTop && !ctl.stopped) followWorkday();
@@ -505,13 +527,45 @@
     // this count. Outside a queue tab the service worker ignores it.
     const counts = ns.fill.countLeft(results, account);
     if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
-    const report = () => ask({ type: "queueFill", counts });
+    // Submit for me (Settings > Auto Apply): the queue presses Submit only on
+    // a form this frame filled completely, with one final Submit and no bot
+    // check, account form or further steps (src/content/submit.js).
+    submitFor = Boolean(data.auto_apply && data.auto_apply.submit_for_me) && !workday && !account && !ctl.stopped;
+    counts.submit = submitFor && ns.submit.canSubmit(document);
+    const report = () => ask({ type: "queueFill", counts, page }).then((reply) => {
+      if (page && reply.ok && reply.data && !ctl.stopped) awaitForm();
+    });
     if (!counts.total && base.embedded.length) setTimeout(report, FRAME_REPORT_MS);
     else report();
     keepAnswers(results, account, view);
   }
 
   const FRAME_REPORT_MS = 45000;
+  // How long a Submit pressed for the applicant may take to say it went in.
+  const SUBMIT_WAIT_MS = 20000;
+  let submitFor = false;
+
+  /**
+   * The queue's ask to press this frame's Submit (src/queue.js, Submit for
+   * me). Checked again here: the page may have changed since the fill.
+   * Answers whether it pressed; a press the page never confirms is reported
+   * back so the job shows Needs you.
+   */
+  function autoSubmit() {
+    if (!submitFor || !ns.submit || ns.running) return false;
+    watchSubmit();
+    const arm = ns.stopWatchingSubmit && ns.stopWatchingSubmit.arm;
+    if (!arm) return false;
+    const pressed = ns.submit.pressSubmit(document, arm);
+    if (!pressed) return false;
+    submitFor = false;
+    setTimeout(() => {
+      if (ns.stopWatchingSubmit && ns.stopWatchingSubmit.confirmed && ns.stopWatchingSubmit.confirmed()) return;
+      ask({ type: "queueSubmitStuck", reason: ns.submit.blocked(document) || (ns.submit.finalSubmit(document) ? "still_open" : "unknown") });
+    }, SUBMIT_WAIT_MS);
+    return true;
+  }
+  ns.autoSubmit = autoSubmit;
 
   async function keepAnswers(results, account, view) {
     if (!ns.answers || !ns.answers.starts(results, account)) return;

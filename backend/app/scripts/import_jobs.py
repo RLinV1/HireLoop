@@ -39,10 +39,13 @@ holds unique. One run, in one transaction:
    has under another form of its link onto the feed's link (_take_over_added),
    so the next step makes it the feed's in place;
    then inserts new jobs and updates changed ones, description included,
-   ON CONFLICT (apply_url). A row
+   ON CONFLICT (apply_url). What a listing does not state is not cleared: the
+   stored date, location and logo stay, and a listing with no description
+   keeps the stored description, facts and pay (_upsert). A row
    whose fields all match is left alone, so updated_at means something and a
    second run on the same feed changes nothing;
-4. brings each job's job_locations rows in line with what the resolver says;
+4. brings the job_locations rows of each job whose listing states a location
+   in line with what the resolver says;
 5. brings each job's job_role_tags in line the same way. Every job in the
    feed is re-resolved on every run, so an alias added to role_resolver.py
    reaches every job on the next run with no backfill;
@@ -127,7 +130,7 @@ _tags = Job_Role_Tag.__table__
 # The columns the feed owns, compared to decide whether a known job changed.
 _FEED_COLUMNS = (
     "title", "company_name", "description",
-    "experience_level", "work_style", "location_raw", "location_label", "posted_at",
+    "experience_level", "work_style",
     "job_type", "min_years_experience", "start_term", "sponsorship",
     "salary", "salary_min", "salary_max", "salary_currency", "salary_period",
     # A board's import writes None, so the employer's own board claims a job
@@ -139,6 +142,12 @@ _FEED_COLUMNS = (
 # (app/scraper/logo_backfill.py) sets them later; an import that wrote None
 # over them undid it every round, and cleared the job's embedding too.
 _LOGO_COLUMNS = ("company_logo_url", "company_domain")
+_KEPT_COLUMNS = (*_LOGO_COLUMNS, "posted_at", "location_raw")
+_PAGE_COLUMNS = (
+    "experience_level", "work_style", "job_type", "min_years_experience",
+    "start_term", "sponsorship",
+)
+_PAY_COLUMNS = ("salary", "salary_min", "salary_max", "salary_currency", "salary_period")
 # asyncpg allows 32,767 parameters a statement; a row here binds 22.
 _CHUNK = 1000
 # Keyword extractions a run makes by default, among its own new and changed
@@ -235,7 +244,7 @@ def read_closings(path: Path) -> dict[str, str] | None:
 def parse_posted_at(value: str | None) -> datetime.datetime | None:
     '''
     the feed's ISO timestamp; a value without a zone is UTC, and one that
-    doesn't parse is dropped rather than failing the run
+    doesn't parse, or is after now, is dropped rather than failing the run
     '''
     if not value:
         return None
@@ -243,7 +252,8 @@ def parse_posted_at(value: str | None) -> datetime.datetime | None:
         parsed = datetime.datetime.fromisoformat(value)
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.UTC)
+    parsed = parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.UTC)
+    return parsed if parsed <= datetime.datetime.now(tz=datetime.UTC) else None
 
 
 def prepare(
@@ -291,7 +301,7 @@ def prepare(
             "description": listing.description,
             "experience_level": dto.experience_level(listing.experience_level) if listing.experience_level else None,
             "work_style": listing.work_style,
-            "location_raw": listing.location,
+            "location_raw": listing.location or None,
             # "San Francisco, CA" where the resolver placed a US city, for the
             # card; None leaves the card to tidy location_raw itself.
             "location_label": resolved[listing.location].label,
@@ -332,22 +342,33 @@ def _text_array(values: list[str]):
 async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> None:
     for start in range(0, len(rows), _CHUNK):
         stmt = insert(_jobs).values(rows[start:start + _CHUNK])
+        new = stmt.excluded
+        unread = new.description.is_(None)
+        unpaid = and_(unread, new.salary.is_(None), new.salary_min.is_(None), new.salary_max.is_(None))
+        merged = {col: new[col] for col in _FEED_COLUMNS}
+        for col in (*_KEPT_COLUMNS, "description"):
+            merged[col] = func.coalesce(new[col], _jobs.c[col])
+        for col in _PAGE_COLUMNS:
+            merged[col] = case((unread, func.coalesce(new[col], _jobs.c[col])), else_=new[col])
+        guessed = and_(unread, new.job_type != dto.job_type.internship)
+        for col in ("job_type", "experience_level"):
+            merged[col] = case((guessed, func.coalesce(_jobs.c[col], new[col])), else_=merged[col])
+        for col in _PAY_COLUMNS:
+            merged[col] = case((unpaid, _jobs.c[col]), else_=new[col])
+        merged["location_label"] = case(
+            (new.location_raw.is_(None), _jobs.c.location_label), else_=new.location_label
+        )
         changed = or_(
             _jobs.c.status != dto.job_post_status.published,
             # A job a student added from its form (KAN-515) that the feed now lists.
             _jobs.c.added_by_student.is_(True),
-            *(_jobs.c[col].is_distinct_from(stmt.excluded[col]) for col in _FEED_COLUMNS),
-            *(
-                and_(stmt.excluded[col].is_not(None), _jobs.c[col].is_distinct_from(stmt.excluded[col]))
-                for col in _LOGO_COLUMNS
-            ),
+            *(_jobs.c[col].is_distinct_from(value) for col, value in merged.items()),
         )
-        description_changed = _jobs.c.description.is_distinct_from(stmt.excluded.description)
+        description_changed = _jobs.c.description.is_distinct_from(merged["description"])
         stmt = stmt.on_conflict_do_update(
             index_elements=[_jobs.c.apply_url],
             set_={
-                **{col: stmt.excluded[col] for col in _FEED_COLUMNS},
-                **{col: func.coalesce(stmt.excluded[col], _jobs.c[col]) for col in _LOGO_COLUMNS},
+                **merged,
                 "status": dto.job_post_status.published,
                 # A job a student added (KAN-515) is the feed's now, on the Jobs page.
                 "added_by_student": False,
@@ -606,7 +627,10 @@ async def import_feed(
     await _take_over_added(conn, list(prepared.places), report)
     await _upsert(conn, prepared.rows, report)
     ids = await _scraped_ids(conn, list(prepared.places))
-    await _sync_locations(conn, prepared.places, ids, report)
+    stated = {row["apply_url"] for row in prepared.rows if row["location_raw"]}
+    await _sync_locations(
+        conn, {url: found for url, found in prepared.places.items() if url in stated}, ids, report
+    )
     await _sync_roles(conn, prepared.role_tags, ids, report)
     if close_missing:
         await _close_missing(

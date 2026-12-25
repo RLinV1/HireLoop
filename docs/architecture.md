@@ -185,8 +185,8 @@ applications on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and generic
 forms from the user's saved data, and attaches their resume. It talks only to
 the user's own HireLoop (`/autofill/config`, `/autofill/session`,
 `/autofill/me`, `/autofill/ai`, `/autofill/draft`, the application routes,
-and, for Auto Apply, a small script on the web app). It never submits, never
-touches CAPTCHAs, and shows its review in Chrome's side panel (or, if the user picks it, in the same panel over the page's right edge). A drafted
+and, for Auto Apply, a small script on the web app). It submits only for
+Auto Apply's Submit for me (`src/content/submit.js`), never touches CAPTCHAs, and shows its review in Chrome's side panel (or, if the user picks it, in the same panel over the page's right edge). A drafted
 answer comes from the user's own API key, the local model or Claude, with the
 identity removed and no invented facts. See `extension/README.md`.
 

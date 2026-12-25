@@ -172,8 +172,8 @@ _Avoid_: company research
 
 **Extension**:
 HireLoop's own Chrome extension (`extension/`). It fills a job application
-from the user's saved data. It never submits, never touches CAPTCHAs and
-talks only to the configured server.
+from the user's saved data. It submits only through Auto Apply's Submit for
+me, never touches CAPTCHAs and talks only to the configured server.
 _Avoid_: autofiller, bot
 
 **Application answers**:
@@ -199,10 +199,10 @@ saved answer, or the user's own edit.
 _Avoid_: origin, provenance
 
 **Possible connections**:
-People the user could reach out to about one job: those its posting names,
+People the user could reach out to about one job or company: those its postings name,
 and people searches (recruiters, the hiring team, people in the role, alumni
 of the user's schools) that the user opens in their own browser. They show
-in the web app once the user has applied. HireLoop never reads those pages
+in the web app before and after applying. HireLoop never reads those pages
 and never sends a message (`docs/connections.md`).
 _Avoid_: contacts (for the searches), referrals, network scraping
 

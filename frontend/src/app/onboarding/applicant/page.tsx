@@ -30,9 +30,9 @@ export const metadata: Metadata = {
  *
  * Sign-in sends only an applicant who hasn't finished onboarding here
  * (docs/auth.md); signed out goes to sign-in. A finished applicant can still
- * come back by opening this page again: the form opens blank, and Find Jobs
- * replaces the preferences and adds what was answered, never erasing a
- * saved answer left blank (./onboarding-form). The saved preferences only
+ * come back by opening this page again: the form opens blank but for the
+ * location and links, and Find Jobs replaces the preferences and adds what
+ * was answered, never erasing a saved answer left blank (./onboarding-form). The saved preferences only
  * decide whether ?step=extension is honoured. ?step=<slug> opens that page
  * (./steps' PAGE_SLUGS; a setup page for anyone). ?step=extension opens the
  * extension track (Extension, Add Claude, Practice), which
@@ -84,6 +84,7 @@ export default async function ApplicantOnboardingPage({
 
   return (
     <OnboardingForm
+      accountId={user.id}
       {...options}
       savedAnswers={savedAnswers.answers}
       savedContact={

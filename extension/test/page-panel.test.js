@@ -36,6 +36,7 @@ function setup() {
     panel: window.__jfh.pagePanel,
     hear: (message, sender = { id: "me" }) => hear(message, sender),
     icon: () => shadow().querySelector("button"),
+    close: () => shadow().querySelector("button.close"),
     frame: () => shadow().querySelector("iframe"),
   };
 }
@@ -106,4 +107,25 @@ test("a panel that comes back by itself leaves the cursor where the page put it"
   box.focus();
   t.panel.show(true);
   assert.equal(t.window.document.activeElement, box);
+});
+
+test("the X takes HireLoop off the page and says so, and only a real press does it", () => {
+  const t = setup();
+  t.panel.show(false);
+  assert.equal(t.close().getAttribute("aria-label"), "Close HireLoop on this tab");
+  t.close().dispatchEvent(new t.window.MouseEvent("click", { bubbles: true }));
+  assert.ok(t.shadow(), "a script's click does nothing");
+  t.hear({ type: "pagePanel", close: true });
+  assert.equal(t.shadow(), undefined);
+  assert.deepEqual({ ...t.sent.at(-1) }, { type: "pagePanelState", closed: true });
+  t.panel.toggle();
+  assert.equal(t.frame().hidden, false, "the toolbar icon brings it back");
+});
+
+test("the X hides with the icon while the panel is open", () => {
+  const t = setup();
+  t.panel.show(true);
+  assert.equal(t.close().hidden, true);
+  t.hear({ type: "pagePanel", open: false });
+  assert.equal(t.close().hidden, false);
 });

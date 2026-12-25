@@ -48,8 +48,9 @@ or started job SHALL offer Remove.
 ### Requirement: A card moves to any stage at once
 Dropping a card on any other column, In Progress included, SHALL save that
 stage at once, with no confirmation, and keep the job's applied date, sent
-resume and events. Every card SHALL also carry the stage menu with every
-stage, for touch and keyboard. Each move SHALL offer Undo.
+resume and events. On a touch screen every card SHALL also carry the stage menu
+with every stage; elsewhere the application's own page carries it. Each move
+SHALL offer Undo.
 
 #### Scenario: A drop on Interviewing
 - **WHEN** the applicant drags an applied card to Interviewing
@@ -60,8 +61,12 @@ stage, for touch and keyboard. Each move SHALL offer Undo.
 - **THEN** it moves there at once, with no question, and Undo is offered
 
 #### Scenario: The stage menu
-- **WHEN** the applicant picks In Progress from an applied card's stage menu
+- **WHEN** the applicant, on a touch screen, picks In Progress from an applied card's stage menu
 - **THEN** the card moves to In Progress and keeps its sent resume
+
+#### Scenario: A computer with a mouse
+- **WHEN** the board is open on a screen used with a mouse
+- **THEN** its cards show no stage menu
 
 ### Requirement: A job with no description is not called closed
 
@@ -87,3 +92,10 @@ While "Did You Apply?" is open and the page is visible, the web app SHALL check 
 #### Scenario: Nothing was submitted
 - **WHEN** the popup is open and the job is not marked applied
 - **THEN** the popup stays open
+
+### Requirement: The page scrolls with the pointer over the board
+A vertical wheel or trackpad scroll over the board SHALL scroll the page.
+
+#### Scenario: A column taller than the window
+- **WHEN** the pointer is over a card and the applicant turns the mouse wheel
+- **THEN** the page scrolls to the cards below

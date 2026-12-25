@@ -93,6 +93,11 @@
       clear();
       return false;
     }
+    // Auto Apply's Submit for me, from the service worker only (src/queue.js).
+    if (message?.type === "autoSubmit" && sender.id === chrome.runtime.id && !sender.tab) {
+      respond({ ok: true, data: Boolean(ns.autoSubmit && ns.autoSubmit()) });
+      return false;
+    }
     if (!trusted(sender)) return false;
     if (message.type === "stopFill") {
       if (ns.stopFill) ns.stopFill();

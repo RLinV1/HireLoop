@@ -8,6 +8,7 @@ backend/CLAUDE.md's Tests section has the setup.
 import io
 import json
 import uuid
+from types import SimpleNamespace
 
 import docx
 import httpx
@@ -24,13 +25,19 @@ from app.models.built_resume import Built_Resume_Skill
 from app.models.jobs import Job_Post
 from app.routers import tailor as tailor_router
 from app.schemas.auth import AccountType, AuthenticatedAccount
-from app.schemas.tailor import Placement
+from app.schemas.tailor import Placement, TailorReading
 from app.services import tailor
 from app.services.ai_messages import TOO_LARGE
 from app.services.bank import add_local_skill
 from app.services.keywords import posting_hash
 from app.services.models import get_large_llm, get_small_llm
-from app.services.resume_view import ResumeView, ViewSkill
+from app.services.resume_view import (
+    ResumeView,
+    ViewBullet,
+    ViewEntry,
+    ViewSection,
+    ViewSkill,
+)
 from tests import fake_models
 
 pytestmark = pytest.mark.anyio
@@ -255,6 +262,52 @@ async def test_a_rewording_under_another_bullet_s_handle_is_dropped(student, dat
 
     assert "reword" not in _kinds(body)
     assert body["dropped"] == 1
+
+
+@pytest.mark.parametrize(("text", "lost"), [
+    ("Cut page load time by 40% across 60 tests", []),
+    ("Reduced load time 40 percent, covered by 60 tests", []),
+    ("Cut page load time across 60 tests", ["40"]),
+    ("Cut page load time with tests", ["40", "60"]),
+    ("Cut page load time by 400% across 60 tests", ["40"]),
+])
+def test_a_rewording_names_the_numbers_it_loses(text, lost):
+    assert tailor.lost_numbers(text, "Cut page load time by 40% across 60 tests") == lost
+
+
+def test_a_number_may_change_its_form_but_not_go_missing():
+    assert tailor.lost_numbers("Served 1200 users", "Served 1,200 users") == []
+    assert tailor.lost_numbers("Led three interns", "Led 3 interns") == []
+    assert tailor.lost_numbers("Led interns", "Led 3 interns") == ["3"]
+    assert tailor.lost_numbers("Led interns", "Led interns") == []
+
+
+def test_a_number_inside_a_name_is_not_a_result():
+    assert tailor.lost_numbers("Moved uploads to AWS", "Moved uploads to S3 and EC2") == []
+    assert tailor.lost_numbers("Built a chat helper", "Built a chat helper with GPT-4") == []
+
+
+def test_a_rewording_that_loses_a_result_is_dropped():
+    first, second = uuid.uuid4(), uuid.uuid4()
+    bullets = [
+        ViewBullet(first, "Cut page load time by 40% with React"),
+        ViewBullet(second, "Wrote 60 tests for the billing pages"),
+    ]
+    view = ResumeView(sections=(ViewSection("experience", (
+        ViewEntry(id=uuid.uuid4(), section="experience", title="Intern", bullets=tuple(bullets)),)),))
+    bank = SimpleNamespace(entries=[SimpleNamespace(bullets=bullets)])
+    reading = TailorReading(rewords=[
+        {"bullet": "b1", "text": "Improved page load time with React"},
+        {"bullet": "b2", "text": "Tested the billing pages with 60 automated tests"},
+    ])
+    changes, dropped = tailor.propose(bank, view, reading, {}, [])
+    assert [c.bullet_id for c in changes if c.kind == "reword"] == [second]
+    assert dropped == 1
+
+
+def test_the_prompt_never_asks_for_a_tool_the_student_did_not_give():
+    assert "You can add skill or tool" not in tailor.PROMPT
+    assert "Keep every number" in tailor.PROMPT
 
 
 def test_a_rewording_keeps_its_bullet_and_another_bullet_s_does_not():

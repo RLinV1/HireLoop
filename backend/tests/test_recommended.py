@@ -279,6 +279,20 @@ async def test_home_matches_are_kept_until_the_bank_or_applied_jobs_change(
     assert ids["recent"] not in [j["id"] for j in res.json()["top"]]
 
 
+async def test_home_lists_only_jobs_the_job_preferences_keep(student, gemini, database):
+    client, me, _ = student
+    await _seed_postings(database)
+    await _add(client, me, "skills", {"name": "Python"})
+    assert len((await _home(client, me)).json()["top"]) == 2
+    async with database() as session:
+        await session.execute(
+            text("INSERT INTO applicant_preferences (applicant_id, levels) VALUES (:a, '{experienced}')"),
+            {"a": me},
+        )
+        await session.commit()
+    assert (await _home(client, me)).json()["top"] == []
+
+
 async def test_another_students_home_matches_are_forbidden(student, database):
     client, _, _ = student
     async with database() as session:

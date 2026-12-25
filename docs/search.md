@@ -170,3 +170,68 @@ which ignores weights.
 - Symbols: the `english` parser reads "C++" and "C#" as "c". Searching for them needs
   a title `ILIKE` fallback or another parser.
 - A title trigram index if the title-match cost grows with the feed.
+
+## Postings that don't say
+
+A filter lists only postings that state one of the picks. With **every option
+picked** it narrows nothing, so postings that don't state it are listed too
+(the user's call, 2026-12-24): more than half state no workplace, and picking
+On-Site, Hybrid and Remote used to hide them all. Workplace, Job Type,
+Experience Level and Job Site in `matching()` (`queries/jobs/filters.py`),
+Start Date in `every_season` (`search.py`), against the seasons on offer
+(when only one is, picking it stays strict).
+Visa and Auto Apply are one switch each, so they stay strict. The card says
+"Workplace not listed".
+
+## Job Site
+
+A job's **site** is where its application link goes, worked out in SQL at query
+time (`SITE`, `queries/jobs/filters.py`), never stored:
+
+1. the hiring system of a company job board that lists it (`job_sources` joined
+   to `scraper_schedules.ats`; `jibe` reads as iCIMS), else
+2. the link's host, exactly or as a subdomain, never a substring
+   (`app/services/job_sites.py`, built on `auto_apply/hosts.py`), else
+3. `greenhouse` for a company's own page with `?gh_jid=` (`GH_JID_URL_PATTERN`,
+   `auto_apply/hosts.py`), else
+4. `company` (Company Site).
+
+A link that two systems' company job boards list takes the first key in the
+alphabet (`min(ats)`), not the newest read.
+
+`job_postings.source` adds where it was found (`simplify`, `jobright`).
+`GET /jobs` sends both; the frontend names them (`lib/job-source.ts`,
+"Simplify · Paylocity", or "Company Job Board · Greenhouse" with no source).
+
+- **`?job_site=`** (repeatable) is the one Job Site filter: Simplify and
+  Jobright beside the hiring systems and `company`, any of the picks. The
+  separate Source filter went the day it came (the user's call, 2026-12-24).
+  `boards` still works in the address but is not offered. Unknown keys are 422.
+- **Settings > Job Preferences > Job Sources** stores what the user turned *off*
+  (`applicant_preferences.hidden_job_sites`), so a new source is on for
+  everybody. It holds sources only (the user's call, 2026-12-24): hiring
+  systems were on offer for a day, and one saved then is ignored
+  (`known_sources`). The server
+  applies it for a signed-in applicant to `GET /jobs`, `/jobs/count`,
+  Best Match, Home, job alerts and auto apply's matches. Never to jobs named by
+  id (the Tracker's and the queue's scores) or a job's own page.
+- **A `?job_site=` pick wins** over the setting for that view.
+- `PUT .../preferences` without `hidden_job_sites` keeps what is saved
+  (onboarding sends none). Hiding every source is refused.
+- While the setting applies and hides a source, the empty Jobs page and a
+  company's page say so. The company directory's counts stay global.
+- **Cost:** the site is read per row only when a filter asks
+  for it, one indexed `job_sources(apply_url)` probe and at most one regular
+  expression or two; a feed page also reads it for its own rows. Measured on
+  real data with a site filter: a full count about 0.15 s warm, a feed page
+  1 ms, so no stored column.
+
+## The company directory
+
+`GET /companies` groups the Jobs page's postings by the folded company name
+(`briefs.company_key`), which only Python can compute, so
+`queries/companies.py` reads every (name, logo, domain) group once and keeps
+it until the postings change (`kept_options`). Search, sort and paging run on
+that list, which can be an hour behind when a posting only ages out. A name
+with no Latin letters or digits folds to nothing or to a legal ending alone
+and is left out. `GET /jobs?company={key}` matches the key's spellings exactly.

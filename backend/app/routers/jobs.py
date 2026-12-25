@@ -54,6 +54,7 @@ of: a job tagged in job_role_tags with any of them, KAN-155),
 ?custom_role= (a role the student typed that job_roles lacks, "UX
 Researcher"; repeated, at most 5: a job whose title says its words, in
 order; one Role filter with ?role=, so a job matching either is kept),
+?company= (one company's openings, by its GET /companies key),
 ?job_type= (internship among them, KAN-233) and ?experience= (new_grad,
 experienced; repeated, any of: new_grad takes in the internships, whose
 level is student, KAN-284), ?posted_within=
@@ -95,6 +96,7 @@ from app.deps import (
     get_signed_in_applicant_id,
 )
 from app.models import dto
+from app.queries.companies import listed_directory
 from app.queries.jobs import home, kept
 from app.queries.jobs.facets import (
     fetch_facets,
@@ -105,7 +107,8 @@ from app.queries.jobs.filters import RECENT_DAYS, YEARLY, JobFilters
 from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
 from app.queries.jobs.recommendations import score_jobs
-from app.queries.jobs.search import read_search, terms_in
+from app.queries.jobs.search import every_season, read_search, terms_in
+from app.queries.preferences import fetch_hidden_sites, fetch_preferences
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import (
     MAX_CUSTOM_ROLES,
@@ -125,9 +128,11 @@ from app.schemas.jobs import (
     SearchFact,
     SeasonKey,
 )
+from app.schemas.preferences import JobPreferences
 from app.schemas.requirements import JobRequirement
 from app.services import postings, requirements
 from app.services.bank import load_bank
+from app.services.job_sites import SITE_KEYS, JobSiteKey
 from app.services.role_resolver import raw_words
 from app.services.search_facts import without_words
 
@@ -148,6 +153,7 @@ async def read_filters(
     custom_role: list[CustomRole] = Query([], max_length=MAX_CUSTOM_ROLES),
     experience: list[Literal["student", "new_grad", "experienced"]] = Query([], max_length=3),
     job_type: list[JobTypeKey] = Query([], max_length=4),
+    job_site: list[JobSiteKey] = Query([], max_length=len(SITE_KEYS)),
     # Days back from now: 1, 3, 7 or 14 from the board, any whole number up to
     # the Jobs page's window here (filters.py RECENT_DAYS).
     posted_within: int | None = Query(None, ge=1, le=RECENT_DAYS),
@@ -162,6 +168,8 @@ async def read_filters(
     # All Filters' "Auto Apply Supported": only job postings auto apply can
     # fill (every hiring system the Fill engine fills, app/auto_apply/hosts.py).
     auto_apply: bool = False,
+    # One company's openings, by its directory key (GET /companies).
+    company: str | None = Query(None, max_length=200, pattern=r"^[a-z0-9]+$"),
     # /search's words, read by the role resolver (JobFilters.query_roles).
     q: str | None = Query(None, max_length=200),
     applicant_id: uuid.UUID | None = Depends(get_signed_in_applicant_id),
@@ -175,7 +183,17 @@ async def read_filters(
     if min_pay is not None and max_pay is not None and min_pay > max_pay:
         min_pay, max_pay = max_pay, min_pay
     search = await read_search(db, q)
+    companies = None
+    if company is not None:
+        hit = (await listed_directory(db)).get(company)
+        companies = hit.spellings if hit else ()
+    hidden_sites = (
+        await fetch_hidden_sites(db, applicant_id) if applicant_id and not job_site else ()
+    )
     return JobFilters(
+        companies=companies,
+        sites=job_site,
+        hidden_sites=hidden_sites,
         places=location,
         work_styles=work_style,
         roles=role,
@@ -196,7 +214,11 @@ async def read_filters(
         ),
         # The seasons as the raw terms postings use, so the query stays a
         # plain IN. A season no posting names matches nothing, as it should.
-        start_terms=(await terms_in(db, start_term)) if start_term else None,
+        start_terms=(
+            await terms_in(db, start_term)
+            if start_term and not await every_season(db, start_term)
+            else None
+        ),
         visa=visa,
         auto_apply_only=auto_apply,
         query_companies=search.companies,
@@ -380,6 +402,37 @@ async def recommended_jobs(
         raise HTTPException(404, str(exc)) from exc
 
 
+async def _preferred(db: AsyncSession, applicant_id: uuid.UUID) -> JobFilters:
+    """The applicant's saved Job Preferences as the Jobs page's filters."""
+    saved = await fetch_preferences(db, applicant_id) or JobPreferences()
+    levels = [level for level in saved.experience if level != "student"]
+    job_types = saved.job_type
+    # "student" from before KAN-284 meant the internships, read as the Jobs
+    # page reads it (filter-query.ts, withLegacyStudent).
+    if levels != saved.experience and "internship" not in job_types and (job_types or not levels):
+        job_types = [*job_types, "internship"]
+    return await read_filters(
+        location=saved.location,
+        work_style=saved.work_style,
+        role=saved.role,
+        custom_role=saved.custom_role,
+        experience=levels,
+        job_type=job_types,
+        job_site=[],
+        posted_within=None,
+        min_pay=float(saved.min_pay) if saved.min_pay is not None else None,
+        max_pay=float(saved.max_pay) if saved.max_pay is not None else None,
+        pay_per=saved.pay_per,
+        start_term=saved.start_term,
+        visa=saved.visa,
+        auto_apply=False,
+        company=None,
+        q=None,
+        applicant_id=applicant_id,
+        db=db,
+    )
+
+
 @router.get("/recommended/{applicant_id}/home", response_model=HomeMatches)
 async def recommended_home(
     applicant_id: uuid.UUID,
@@ -394,16 +447,22 @@ async def recommended_home(
     best `limit`, the best `limit` auto apply can fill, and when each job
     posted within `posted_within` days scoring at least `min_match` went
     up. Served from the kept result while nothing it was made from has
-    changed. 404 while the bank is empty."""
+    changed. Only jobs the applicant's Job Preferences keep, as the Jobs
+    page opens. 404 while the bank is empty."""
     assert_applicant_owns(account, applicant_id)
-    key = (account.id, await kept.made_from(db, account.id), posted_within, min_match, limit)
+    filters = await _preferred(db, account.id)
+    key = (
+        account.id, await kept.made_from(db, account.id), posted_within, min_match, limit,
+        kept.filters_key(filters),
+    )
     if (hit := home.KEPT.get(key)) is not None:
         return hit
     bank = await load_bank(db, account.id)
     if not bank.entries and not bank.skills:
         raise HTTPException(404, "Your experience bank is empty")
     matches = await home.home_matches(
-        db, account, bank, posted_within=posted_within, min_match=min_match, limit=limit
+        db, account, bank, posted_within=posted_within, min_match=min_match, limit=limit,
+        filters=filters,
     )
     home.KEPT.put(key, matches)
     return matches
@@ -433,8 +492,10 @@ async def get_job_company(
     job = await postings.listed(db, job_id)
     if job is None:
         raise HTTPException(404, "That job isn't open any more.")
+    key = briefs.company_key(job.company_name or "")
     return JobCompany(
         company=job.company_name or "",
+        key=key if key in await listed_directory(db) else None,
         website=f"https://{job.company_domain}" if job.company_domain else None,
         facts=await briefs.brief_for(db, job.company_name, job_id),
     )

@@ -45,7 +45,7 @@ def robots_urls(ats: str, token: str) -> list[str]:
     `careers_site` where it has one."""
     urls = [listing_url(ats, token)]
     if site := PROVIDERS[ats].careers_site:
-        urls.append(site.format(**_parts(ats, token)))
+        urls.append(site.format(token=token, **_parts(ats, token)))
     return urls
 
 

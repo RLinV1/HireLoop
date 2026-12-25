@@ -6,22 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,40 +22,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.rlinv1.hireloop.android.AppViewModel
-import io.github.rlinv1.hireloop.core.Account
+import io.github.rlinv1.hireloop.android.StatsState
 import io.github.rlinv1.hireloop.core.Stats
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** The Auto Apply tab's statistics (AutoApplyScreen): the counts, the weeks and the stages. */
 @Composable
-fun StatsScreen(model: AppViewModel, account: Account) {
-    val state by model.stats.collectAsStateWithLifecycle()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Statistics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { model.refreshStats() }, enabled = !state.loading) { Text("Refresh") }
+fun StatsContent(state: StatsState) {
+    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    val stats = state.stats
+    if (stats == null) {
+        if (state.loading) {
+            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        val stats = state.stats
-        if (stats == null) {
-            if (state.loading) {
-                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            }
-        } else {
-            StatsBody(stats)
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("Signed in as ${account.email}", color = Brand.Muted, style = MaterialTheme.typography.bodySmall)
-        val signingOut by model.signingOut.collectAsStateWithLifecycle()
-        OutlinedButton(onClick = { model.signOut() }, enabled = !signingOut, modifier = Modifier.fillMaxWidth()) {
-            Text(if (signingOut) "Signing out…" else "Sign out")
-        }
+    } else {
+        StatsBody(stats)
     }
 }
 
@@ -83,7 +59,6 @@ private fun StatsBody(stats: Stats) {
         StageRow("Interviewing", stats.interviewing, Brand.Indigo)
         StageRow("Offers", stats.offers, Brand.Mint)
         StageRow("Rejected", stats.rejected, Brand.Muted)
-        StageRow("Saved", stats.saved, Brand.Muted)
         StageRow("Skipped", stats.skipped, Brand.Muted)
     }
 }

@@ -23,8 +23,15 @@ You stay in charge of every application.
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude. Hide the buttons with **Show Autofill with
   HireLoop AI on job questions** in Settings.
-- It **never presses Submit**, Next, Create Account or Sign In. It never
-  touches CAPTCHAs, emailed codes or consent checkboxes. It never puts your
+- It **never presses** Next, Create Account or Sign In, and presses Submit
+  only for Auto Apply's **Submit for me** (below). It never touches
+  CAPTCHAs or emailed codes. With **Tick terms boxes** on (Settings > Auto
+  Apply on the web app, on by default) it ticks a box that only accepts the
+  site's terms, its privacy policy or the processing of your data, and
+  shows it in the review to untick. It never ticks a box that states a fact
+  about you (that your answers are true, that you can work here, your age,
+  a background check, an EEO answer, a signature) or a marketing, SMS or
+  "future roles" box. It never puts your
   details into someone else's fields (references, emergency contacts,
   referrers). A block about a reference or an emergency contact is found by
   its heading (References, Emergency Contact) or by a Relationship box, and is
@@ -112,8 +119,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
-   that edge; press the icon to open it again. The toolbar icon opens and folds
-   it too. The icon shows on a page once you clicked the toolbar icon there, and
+   that edge; press the icon to open it again. The × on the icon, or beside the
+   arrow, closes HireLoop on that tab until you press the toolbar icon. The
+   toolbar icon opens and folds it too. The icon shows on a page once you clicked the toolbar icon there, and
    on hiring systems' pages by itself when **Work on every job site** is on. On
    Chrome's own pages, where no extension may draw, the toolbar icon opens
    HireLoop in a tab.
@@ -140,7 +148,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      looks to be outside the United States, unless the question names it), a
      GPA, school, degree or location box that asks something else, and a
      box that asks two questions at once. "Without sponsorship" wording is
-     answered by its meaning, a finished degree and a degree under way are
+     answered by its meaning, and so is work "for any employer" or "without
+     restriction" (Yes only when you need no sponsorship), a finished degree and a degree under way are
      different answers, and a required preferred name gets your first name,
      marked to check. Search boxes are never touched.
    - **Written questions**: a plain list of the form's written questions.
@@ -269,14 +278,21 @@ Workable `/apply/`, Oracle `/apply/email`, iCIMS `/login`, Workday
 `/apply/applyManually` (a locale or query in the address stays; an address
 already inside the application is left alone), TikTok
 `/resume/<id>/apply` (it asks you to sign in to TikTok; the extension
-never does); any other
+never does), Paylocity `/Recruiting/Jobs/Apply/<id>`, Jobvite
+`/<company>/job/<id>/apply`; any other
 address as the posting gives it) in
 background tabs in that window, at most five at once, fills each one and
 marks it for you (`src/queue.js`). A job you picked a resume for on **Up
 Next** gets that resume, for its file and its AI answers:
 
 - **Ready** (toolbar badge `✓`): every field it needs is filled. Check it and
-  press Submit yourself. A page where nothing was filled, where only its
+  press Submit yourself, or, with **Submit for me** on (Settings > Auto
+  Apply on the web app, on by default), the extension presses the form's
+  Submit for you (badge `↑`) when the tab's one form has exactly one final
+  Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
+  further steps (Workday's are left to you). If the page doesn't say the
+  application went in within 20 seconds, or the form comes back, the tab
+  shows Needs you, and it is never pressed a second time. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
@@ -285,8 +301,8 @@ Next** gets that resume, for its file and its AI answers:
   also needs you when the extension can't read your saved data, and a page
   that only holds an embedded form reports after 45 seconds so the form
   speaks first.
-- **Failed** (`×`): the job has no web address, or its page didn't load.
-  Your server marks it failed and emails you.
+- **Failed** (`×`): the job has no web address, or the extension may not
+  enter its page. Your server marks it failed and emails you.
 - **Closed** (`×`): the hiring system itself says the posting is closed
   (Lever, Ashby, Greenhouse, Workable, Oracle, iCIMS, and a Workday job's
   own address whose page says it doesn't exist). A posting iCIMS sends to its
@@ -297,16 +313,62 @@ Next** gets that resume, for its file and its AI answers:
   leaves the tab as it was and the badge asks you to mark it on the Auto
   Apply page.
 
+**A posting page with no form.** When the page a queue tab lands on has no
+application form (no name, resume or password box) and every Apply control
+on it is a plain Apply link (`Apply`, `Apply now`, `Apply for this job`) to
+one address, the tab opens that address, once
+(`src/content/apply-link.js`). It must be on the page's own site (and not
+another posting) or a hiring system. To another host name it goes only from
+a company's own site to a known hiring system; on the same host it keeps,
+where the path names the company, the same company. The address is read before anything is filled and opened as the
+page wrote it. Nothing is clicked. The site's nav, header and footer don't
+count (a header or footer inside the job's own `main`, `article` or
+`section` does), and a form the fill worked on is never left. A button that
+belongs to a form with text boxes, or sits beside typed boxes with no form,
+may be the Submit (with no form, boxes past the button's own `section`,
+`dialog` or `main` don't count): nothing is followed and you are not told to press it. The
+same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
+can send an application at once. **I'm interested** is yours to press. No
+link with `data-method` or to a document or archive is followed. Nothing is
+followed while another control that starts with "Apply" leads elsewhere
+("Apply filters" and "Apply with/via/using" a named service such as LinkedIn
+or Indeed aside), and nothing is on a host that can't
+tell one company from another (Jobvite `/careers/`, Dayforce
+`CandidatePortal`, SuccessFactors, `myworkdaysite.com`, Paylocity).
+Otherwise the tab waits and says why, on its badge, in the side panel and on the Auto Apply
+page:
+
+- **Press Apply on this page.** A form that then appears in this tab is
+  filled, after a page load or a redraw (watched for five minutes).
+- **This site wants to check you are a person.** The extension never touches
+  the check; once you finish it the form is filled, or the Apply link
+  followed.
+- **Press Fill in the side panel** when a waiting tab moves to a page the
+  queue may not fill. It also covers a form the tab can't see, such as one
+  opened in a new tab. The reason goes away once your Fill finds fields.
+- **This site isn't answering** for a page that never loads. The job stays
+  queued, is not marked failed, and its tab holds none of the five slots.
+  Once you close it, Start doesn't offer it again until the browser
+  restarts, unless you pick it. If you take that tab somewhere else, it is
+  not filled there unless it is the posting's site or a hiring system.
+
+A box you typed in, or a list, radio button, checkbox or Yes/No button you
+chose while a fill was running, is left as you set it.
+
+Filling a tab yourself (**Fill**) never moves it to another page.
+
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). A queue tab is never set to
-In Progress, but its answers are saved as you type and at your own submit, as above, unless
+extension doesn't add its own for a queue job). The tab closes by itself four
+seconds later, and its window with it when it is the only tab there, unless
+your server didn't record the submit or you went to another site in it. A
+queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above, unless
 auto-track is off. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
-Continue, and the tab's mark follows. The extension never presses Submit,
-Next or Create Account for you.
+Continue, and the tab's mark follows. The extension never presses Next or
+Create Account for you, and Submit only as Submit for me says above.
 
 A tab's mark counts every frame with a form, so a careers page that embeds
 the hiring system's form shows **Needs you** while that form has gaps, even
@@ -465,9 +527,12 @@ Routes (`backend/app/routers/site_accounts.py`):
   worker, which keeps sign-in, server and token requests side-panel-only
   (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
-- **A real person always presses Submit.** The helper never clicks Submit,
-  Apply, Next, Continue, Save, Create Account, Sign In or any button that
-  would send the form. Every click it makes (opening a dropdown, picking an
+- **A real person presses Submit, unless Submit for me does it.** Outside
+  that one checked press (`pressSubmit` in `src/content/submit.js`, asked
+  for by the queue only for a Ready tab, and only when the page has one
+  final Submit and no CAPTCHA, password box or Workday steps), the helper
+  never clicks Submit, Apply, Next, Continue, Save, Create Account, Sign In
+  or any button that would send the form. Every other click it makes (opening a dropdown, picking an
   option, ticking a box) goes through `safeClick` in `src/content/fill.js`,
   which refuses such a button (a submit-type button or input, or a button
   whose words say it sends or moves on) and cancels any form submission that
@@ -623,8 +688,10 @@ CHROME_PATH=/path/to/chromium npm run test:queue     # Auto Apply end to end
 CHROME_PATH=/path/to/chromium npm run test:e2e
 CHROME_PATH=/path/to/chromium npm run test:personas   # resume to filled form, 8 people x 8 sites
 npm run test:workday-live -- https://<company>.wd5.myworkdayjobs.com/...   # a real Workday, by hand
+CHROME_PATH=/path/to/chromium npm run test:live-forms -- <out-dir> https://<posting> ...   # real postings, no stack
 CHROME_PATH=/path/to/chromium npm run test:ollama     # the same with a real local Ollama model
 CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (video + screenshots)
+npm run film:capture, film:render, film:finish        # the animated film: frontend/docs/demo-film.md
 ```
 
 - `test/*.test.js` are unit tests that run in jsdom against the HTML in
@@ -689,6 +756,18 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   IPv6 only, set `HIRELOOP_API=http://127.0.0.1:8000`: the side panel still gets
   `localhost`, the one host the extension may reach.
 
+- `test:live-forms <output folder> <posting URL>...`
+  (`test/browser/live-forms.mjs`) fills real postings with a made-up
+  applicant and needs no Docker or running stack. It opens each posting on
+  its form page, fills it, and writes `<n>.json`, `<n>.jpg` and
+  `blocked.txt`. Only GET, HEAD, OPTIONS and a read-only GraphQL `query` (one
+  holding no `mutation` or `subscription`) go out. A page's other fetch or
+  XHR is answered with an empty reply, anything else is stopped, WebSockets
+  are closed and the page's service workers are off, so nothing is submitted
+  or uploaded. GET requests do go out, so whatever a fill types into a search
+  box reaches that site; the applicant is made up. The empty reply matters:
+  Paylocity reloads the whole page on any failed fetch, which threw the fill
+  away.
 - `test/browser/batch.mjs <jobs.json> <output folder>` runs a list of real
   postings through Auto Apply in test Chrome against a running local stack,
   with a fresh test applicant. `jobs.json` is a list of
@@ -706,8 +785,8 @@ CHROME_PATH=/path/to/chromium npm run demo [out-dir]  # the recorded app tour (v
   for a stack that wants the signup confirmed: the script opens the
   confirmation link it finds there).
 
-- `demo` (`test/browser/demo.mjs`) records the `/demo` page's narrated demo
-  video at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
+- `demo` (`test/browser/demo.mjs`) records the narrated demo
+  tour at 1920x1200 (`screencast.mjs`, needs ffmpeg), with the side panel
   beside the page while the extension works, against a running stack (with
   Local AI turned on and a pulled
   model): a resume uploaded and tailored, Auto Apply filling the real

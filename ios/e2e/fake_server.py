@@ -9,12 +9,14 @@ only and never reaches the internet.
 
     python3 ios/e2e/fake_server.py            # API :8765, website :8766
 
-The tests reset it with POST /__reset and read it with GET /__state.
+The tests reset it with POST /__reset, read it with GET /__state and add a
+new posting with POST /__post_job.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import secrets
 import threading
@@ -25,6 +27,11 @@ from urllib.parse import parse_qs, urlparse
 EMAIL = "ios-tests@example.com"
 PASSWORD = "not-a-real-password-123"
 APPLICANT_ID = "8f6f6c8e-2b51-4d7e-9a0c-1d2e3f4a5b6c"
+
+# A 16 px indigo PNG: the one company logo the stand-in keeps (northwind.example).
+LOGO_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPwd3tKEmIY1TCqYfhqAABe7noQUGj3EgAAAABJRU5ErkJggg=="
+)
 
 LOCK = threading.Lock()
 STATE: dict = {}
@@ -55,15 +62,24 @@ def job(n: int, title: str, company: str, days_ago: float, match: int, work_styl
         "salary_period": "year",
         "match": match,
         "highlights": [{"text": "Python", "met": True}, {"text": "5 years of Go", "met": False}],
+        # The stand-in's own: where the job is and its role, for Location and Role.
+        "place": "US-NY",
+        "role": "software_engineer",
+        "start_term": None,
     }
 
 
 def reset() -> None:
     """Fresh data. Call with LOCK held."""
     STATE.clear()
+    # Settings > Auto Apply, as backend/app/schemas/auto_apply_settings.py defaults it.
+    STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False}
+    # PUTs of those settings that the stand-in took: one per switch change.
+    STATE["auto_apply_saves"] = 0
     STATE["jobs"] = [
-        job(1, "Backend Engineer", "Northwind", 1, 92),
-        job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"),
+        {**job(1, "Backend Engineer", "Northwind", 1, 92), "company_domain": "northwind.example"},
+        {**job(2, "iOS Engineer", "Contoso", 2, 88, work_style="remote"), "company_domain": "contoso.example",
+         "place": "US-CA", "role": "mobile_engineer", "start_term": "summer-2027"},
         job(3, "Data Engineer", "Fabrikam", 5, 81, sponsors=True),
         job(4, "Platform Engineer", "Tailspin", 9, 77),
         job(5, "Site Reliability Engineer", "Litware", 12, 70),
@@ -72,16 +88,38 @@ def reset() -> None:
         ("applied", job(91, "Frontend Engineer", "Adatum", 10, 60), 3),
         ("interviewing", job(92, "Mobile Engineer", "Proseware", 15, 60), 9),
         ("rejected", job(93, "Systems Engineer", "Lucerne", 30, 60), 40),
+        # Not sent yet: Statistics counts both as In progress, as the web app's Tracker does.
+        ("saved", job(94, "QA Engineer", "Wingtip", 4, 60), None),
+        ("in_progress", job(95, "Build Engineer", "Woodgrove", 4, 60), None),
     ]
     STATE["stages"] = {}
     STATE["applications"] = {}
     for stage, j, days in applied:
         STATE["applications"][j["id"]] = {
-            "job": j, "stage": stage, "added_at": iso(days + 1), "applied_at": iso(days), "open": True,
+            "job": j, "stage": stage, "added_at": iso((days or 2) + 1),
+            "applied_at": iso(days) if days is not None else None, "open": True,
         }
     STATE["tokens"] = {}
     STATE["refresh"] = {}
     STATE["log"] = []
+    # Each logo request: the domain and the Authorization header it came with ("" for none).
+    STATE["logos"] = []
+
+
+# GET /jobs/locations and /jobs/facets, as the real routes answer (backend routers/jobs.py).
+LOCATIONS = [
+    {"code": "US", "label": "United States", "jobs": 5},
+    {"code": "US-NY", "label": "New York", "jobs": 4},
+    {"code": "US-CA", "label": "California", "jobs": 1},
+]
+FACETS = {
+    "role": [
+        {"value": "software_engineer", "label": "Software Engineer", "jobs": 4},
+        {"value": "mobile_engineer", "label": "Mobile Engineer", "jobs": 1},
+    ],
+    "start_term": [{"value": "summer-2027", "jobs": 1}],
+    "work_style": [],
+}
 
 
 def recent_matches(posted_within: int | None, size: int, query: dict) -> list[dict]:
@@ -102,6 +140,16 @@ def recent_matches(posted_within: int | None, size: int, query: dict) -> list[di
             continue
         if query.get("visa") == ["sponsors"] and not j["sponsors_visas"]:
             continue
+        places = query.get("location", [])
+        if places and not any(j["place"] == p or j["place"].startswith(p + "-") for p in places):
+            continue
+        if query.get("role") and j["role"] not in query["role"]:
+            continue
+        if query.get("start_term") and j["start_term"] not in query["start_term"]:
+            continue
+        if query.get("min_pay"):
+            if j["salary_period"] != query.get("pay_per", [""])[0] or j["salary_max"] < int(query["min_pay"][0]):
+                continue
         out.append(j)
     return sorted(out, key=lambda j: -j["match"])[:size]
 
@@ -155,9 +203,24 @@ class Api(BaseHTTPRequestHandler):
             if method == "POST" and url.path == "/__reset":
                 reset()
                 return self.reply(204)
+            if method == "POST" and url.path == "/__post_job":
+                # A new posting, as a scrape adds one while the app sits in the background.
+                STATE["jobs"].append(job(6, "Mobile Platform Engineer", "Relecloud", 0, 95))
+                return self.reply(204)
             if method == "GET" and url.path == "/__state":
                 apps = {k: v["stage"] for k, v in STATE["applications"].items()}
-                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"])})
+                return self.reply(200, {"applications": apps, "tokens": len(STATE["tokens"]), "logos": STATE["logos"], "auto_apply": STATE["auto_apply"], "auto_apply_saves": STATE["auto_apply_saves"]})
+            if method == "GET" and len(parts) == 2 and parts[0] == "company-logos":
+                # Public, as the real route is (backend/app/routers/company_logos.py).
+                STATE["logos"].append({"domain": parts[1], "auth": self.headers.get("Authorization") or ""})
+                if parts[1] != "northwind.example":
+                    return self.reply(404, {"detail": "No logo"})
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(LOGO_PNG)))
+                self.end_headers()
+                self.wfile.write(LOGO_PNG)
+                return None
             if method == "GET" and url.path == "/autofill/config":
                 return self.reply(200, {"service": "workit-autofill", "version": 1, "web_url": self.web_url})
             if method == "POST" and url.path == "/autofill/session":
@@ -176,6 +239,10 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(204)
             if not self.authed():
                 return self.reply(401, {"detail": "Not signed in."})
+            if method == "GET" and url.path == "/jobs/locations":
+                return self.reply(200, LOCATIONS)
+            if method == "GET" and url.path == "/jobs/facets":
+                return self.reply(200, FACETS)
             if method == "GET" and url.path == "/auth/me":
                 return self.reply(200, {"id": APPLICANT_ID, "email": EMAIL, "full_name": "iOS Tests", "account_type": "applicant"})
             if len(parts) < 3 or parts[0] != "applicants" or parts[1] != APPLICANT_ID:
@@ -183,6 +250,16 @@ class Api(BaseHTTPRequestHandler):
             rest = parts[2:]
             apps = STATE["applications"]
             jobs = {j["id"]: j for j in STATE["jobs"]}
+            if method == "GET" and rest == ["auto-apply", "settings"]:
+                return self.reply(200, STATE["auto_apply"])
+            if method == "PUT" and rest == ["auto-apply", "settings"]:
+                b = self.body()
+                keys = {"submit_for_me", "tick_terms", "swipe_deck"}
+                if set(b) - keys or not all(isinstance(b.get(k, True), bool) for k in keys):
+                    return self.reply(422, {"detail": "Invalid settings."})
+                STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, **b}
+                STATE["auto_apply_saves"] += 1
+                return self.reply(200, STATE["auto_apply"])
             if method == "GET" and rest == ["auto-apply", "matches"]:
                 within = query.get("posted_within", [None])[0]
                 size = int(query.get("size", ["20"])[0])
@@ -223,6 +300,9 @@ class Api(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         self.route("DELETE")
+
+    def do_PUT(self):
+        self.route("PUT")
 
 
 PAGE = """<!doctype html>

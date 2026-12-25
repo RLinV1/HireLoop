@@ -312,13 +312,27 @@ export function YourApplication({
                     : "HireLoop keeps the answers of each application you fill with the extension here."}
                 </EmptySlot>
               )}
+
+              {/* The boxes Tick Terms Boxes ticked (Settings > Auto Apply):
+                  the site's terms, privacy policy or data processing only,
+                  so the student can see what was accepted for them. */}
+              {(app.tickedConsents ?? []).length > 0 && (
+                <>
+                  <h3 className="text-label text-ink mt-5 font-semibold">Boxes Ticked for You</h3>
+                  <ul className="text-body text-ink mt-2 flex list-disc flex-col gap-1 pl-5">
+                    {(app.tickedConsents ?? []).map((label) => (
+                      <li key={label}>{label}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </Card>
       </Section>
 
       <ConnectionsSection
-        jobId={app.id}
+        target={{ jobId: app.id }}
         connections={connections}
         canDraft
         heading="h2"

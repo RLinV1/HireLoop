@@ -12,9 +12,11 @@
       <h1>HireLoop <span id="version" class="version"></span></h1>
       <button type="button" id="settings" hidden>Settings</button>
       <button type="button" id="fold" aria-label="Fold HireLoop to the side" title="Fold to the side" hidden></button>
+      <button type="button" id="close-panel" aria-label="Close HireLoop on this tab" title="Close on this tab" hidden>×</button>
     </header>
 
     <p id="message" role="status" aria-live="polite"></p>
+    <p id="queue-reason" class="hint" role="status" hidden></p>
     <section id="connect" hidden>
       <h2>Connect to your HireLoop</h2>
       <p class="hint">Use the API address for your self-hosted server.</p>
@@ -103,6 +105,7 @@
   <script src="../content/profile.js"></script>
   <script src="../content/panel.js"></script>
   <script src="resume-view.js"></script>
+  <script src="../queue.js"></script>
   <script src="sidebar.js"></script>
   <script src="popup.js"></script>
 </body>

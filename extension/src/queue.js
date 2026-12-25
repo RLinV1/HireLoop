@@ -2,11 +2,17 @@
 // extension (through src/web/bridge.js) to open the applicant's queued jobs.
 // Each opens in a background tab, is filled the same way as a fill the
 // applicant asks for, and is marked Ready (every field it needs is filled) or
-// Needs you, here and on the server (PUT .../fill). The applicant reviews each
-// tab and presses Submit; the helper never does. When the page then says the
+// Needs you, here and on the server (PUT .../fill), with the terms boxes the
+// fill ticked. With Submit for me on (Settings > Auto Apply), a Ready tab
+// whose one form has one final Submit and nothing that is the applicant's
+// (no bot check, account form or later steps) gets that Submit pressed for
+// them (src/content/submit.js); otherwise the applicant reviews the tab and
+// presses Submit. A press the page never confirms shows Needs you. When the page then says the
 // application went in, the server hears it (POST .../finish submitted), which
 // also sends their Gmail notice. A tab the helper can't fill finishes as
-// failed. A tab the applicant closes keeps its place in the queue.
+// failed. A tab the applicant closes keeps its place in the queue. A page
+// with no form is opened on its one plain Apply link; a button is never
+// pressed, and the tab says why it waits (REASONS).
 //
 // Pure apart from `deps`, so the unit tests drive it with a fake Chrome.
 (function (root, factory) {
@@ -26,6 +32,29 @@
   const OPEN_STATES = new Set(["filling", "ready", "needs_you"]);
   /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
   const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
+  const REASONS = {
+    press_apply: "Press Apply on this page when you are ready to apply. On some sites that sends it at once. HireLoop fills a form that opens here; if it doesn't, press Fill in the HireLoop side panel.",
+    bot_check: "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
+    press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
+    site_down: "This site isn't answering. Try again later.",
+  };
+
+  const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
+  const COMPANY_UNKNOWN = /(^|\.)(successfactors\.(com|eu)|sapsf\.(com|eu)|myworkdaysite\.com|paylocity\.com)$/;
+  const SHARED_HOSTS = /(^|\.)(rippling\.com|paylocity\.com|ultipro\.com|dayforcehcm\.com|avature\.net|oraclecloud\.com)$/;
+  const COMPANY_IN_PATH = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|rippling\.com|jobvite\.com|smartrecruiters\.com|workable\.com|ultipro\.com|dayforcehcm\.com)$/;
+
+  function companyOf(url) {
+    if (!COMPANY_IN_PATH.test(url.hostname)) return "";
+    const first = url.pathname.split("/").find((part) => part && !/^[a-z]{2}-[a-z]{2}$/i.test(part)) || "";
+    return (first === "embed" ? url.searchParams.get("for") || "" : first).toLowerCase();
+  }
+
+  function companyUnknown(url) {
+    if (COMPANY_UNKNOWN.test(url.hostname)) return true;
+    if (/(^|\.)jobvite\.com$/.test(url.hostname)) return /^\/careers\//i.test(url.pathname);
+    return /(^|\.)dayforcehcm\.com$/.test(url.hostname) && /\/candidateportal\//i.test(url.pathname);
+  }
 
   const POSTINGS = [
     { host: /(^|\.)greenhouse\.io$/, id: /\/jobs\/(\d+)|[?&](?:token|gh_jid)=(\d+)/ },
@@ -83,7 +112,20 @@
    */
   function combine(reports) {
     const sum = (k) => reports.reduce((n, c) => n + ((c && c[k]) || 0), 0);
-    return { total: sum("total"), needs: sum("needs"), questions: sum("questions"), account: reports.some((c) => c && c.account) };
+    const ticked = [...new Set(reports.flatMap((c) => (c && Array.isArray(c.ticked) ? c.ticked : [])))].slice(0, 20);
+    return { total: sum("total"), needs: sum("needs"), questions: sum("questions"), account: reports.some((c) => c && c.account), ticked };
+  }
+
+  /**
+   * The frame whose Submit may be pressed for the applicant: the one frame
+   * with a form, when it says it has one final Submit and nothing of
+   * theirs. A careers page and an embedded form both filled is never pressed.
+   */
+  function submitFrame(frames) {
+    const withForm = Object.entries(frames || {}).filter(([, c]) => c && c.total > 0);
+    if (withForm.length !== 1) return null;
+    const [frameId, counts] = withForm[0];
+    return counts.submit === true ? Number(frameId) : null;
   }
 
   /**
@@ -108,6 +150,8 @@
     { host: /^apply\.workable\.com$/, posting: /^\/(?:[^/]+\/)?j\/[0-9a-z]+\/?$/i, form: "/apply/" },
     { host: /\.oraclecloud\.com$/, posting: /^\/hcmUI\/CandidateExperience\/.*\/job\/\w+\/?$/, form: "/apply/email" },
     { host: /\.icims\.com$/, posting: /^\/jobs\/\d+\/[^/]+\/job\/?$/, cut: /\/job\/?$/, form: "/login" },
+    { host: /^recruiting\.paylocity\.com$/, posting: /^\/recruiting\/jobs\/details\/\d+(\/.*)?$/i, swap: [/\/details\/(\d+).*$/i, "/Apply/$1"], form: "" },
+    { host: /^jobs\.jobvite\.com$/, posting: /^\/[^/]+\/job\/[^/]+\/?$/, form: "/apply" },
   ];
 
   /** The address a queued application opens: the employer's form when the posting names one. */
@@ -146,7 +190,8 @@
    *   api(path, options), applicantId(), signedIn(), inject(tabId),
    *   permitted(url), chooseResume(tabId, choice),
    *   tabs: {create, update, remove, get}, windows: {update},
-   *   store: {get(key), set(obj)}, badge(tabId, text, title)
+   *   store: {get(key), set(obj)}, badge(tabId, text, title),
+   *   press(tabId, frameId): Submit for me's press in that frame, answers whether it pressed
    * }
    */
   function create(deps) {
@@ -169,6 +214,13 @@
     }
     async function saveClosed(list) {
       await deps.store.set({ queueClosed: list.slice(-MAX_CLOSED) });
+    }
+
+    async function down() {
+      return (await deps.store.get("queueDown")) || [];
+    }
+    async function saveDown(list) {
+      await deps.store.set({ queueDown: list.slice(-MAX_CLOSED) });
     }
 
     function base(applicant) {
@@ -218,8 +270,9 @@
         const applicant = await deps.applicantId();
         const all = await tabs();
         const started = [];
-        let free = MAX_TABS - openJobs(all).length;
+        let free = MAX_TABS - openJobs(all).filter((t) => t.reason !== "site_down").length;
         const skip = openJobs(all).map((t) => t.jobId);
+        skip.push(...(await down()).filter((id) => !picked.includes(id) && !skip.includes(id)));
         let blocked = 0;
         // The server takes at most MAX_SKIP jobs to skip: past that, a queue of
         // jobs on sites not allowed yet stops here instead of failing.
@@ -276,7 +329,10 @@
         if (!started.length && blocked) {
           throw new Error("HireLoop isn't allowed to fill job sites yet. Open Settings in the HireLoop side panel and tick Work on every job site.");
         }
-        if (started.length) await saveClosed((await closed()).filter((id) => !started.includes(id)));
+        if (started.length) {
+          await saveClosed((await closed()).filter((id) => !started.includes(id)));
+          await saveDown((await down()).filter((id) => !started.includes(id)));
+        }
         const reply = answer(await tabs(), started.length ? "started" : "kept");
         return reply || { opened: false, reason: "queue_empty" };
       });
@@ -295,7 +351,7 @@
       const all = Object.values(await tabs()).filter((t) => t.state !== "closed");
       return {
         jobIds: all.map((t) => t.jobId),
-        jobs: all.map((t) => ({ jobId: t.jobId, state: t.state })),
+        jobs: all.map((t) => ({ jobId: t.jobId, state: t.state, ...(t.reason ? { reason: t.reason } : {}) })),
         closed: await closed(),
       };
     }
@@ -347,6 +403,7 @@
       if (!entry) return;
       delete all[tabId];
       await saveTabs(all);
+      if (entry.reason === "site_down") await saveDown([...(await down()).filter((id) => id !== entry.jobId), entry.jobId]);
       if (wasClosedByApplicant && !entry.closing && OPEN_STATES.has(entry.state)) {
         await saveClosed([...(await closed()).filter((id) => id !== entry.jobId), entry.jobId]);
       }
@@ -361,15 +418,67 @@
       }
     }
 
-    async function setState(tabId, state, synced = true) {
+    async function setState(tabId, state, synced = true, reason) {
       const all = await tabs();
       if (!all[tabId]) return null;
-      Object.assign(all[tabId], { state, synced });
+      Object.assign(all[tabId], { state, synced, reason });
       await saveTabs(all);
       const labels = { ready: ["✓", "Ready for you to review and submit"], needs_you: ["!", "Needs you: some fields are empty"], failed: ["×", "Couldn't fill this form"], closed: ["×", "This job posting is closed"], applied: ["✓", "Submitted"] };
-      const [text, title] = labels[state] || ["", ""];
+      const [text, label] = labels[state] || ["", ""];
+      const title = REASONS[reason] || label;
       if (text) deps.badge(tabId, text, `HireLoop Auto Apply: ${title}`);
       return all[tabId];
+    }
+
+    function mayFill(entry, url) {
+      const host = hostOf(url);
+      const sites = Array.isArray(entry.sites) ? entry.sites : [siteOf(hostOf(entry.url))];
+      return sites.includes(siteOf(host)) ? ownsPage(entry, url) : Boolean(deps.hiringHost && deps.hiringHost(host));
+    }
+
+    function keepsCompany(from, to) {
+      const here = new URL(from);
+      if (companyUnknown(here)) return false;
+      if (to.hostname === here.hostname) return companyOf(to) === companyOf(here);
+      const system = (host) => Boolean(deps.hiringHost && deps.hiringHost(host));
+      return system(to.hostname) && !system(here.hostname) && !SHARED_HOSTS.test(here.hostname);
+    }
+
+    async function follow(tabId, link, from) {
+      let url;
+      try {
+        url = new URL(link);
+        if (!keepsCompany(from, url)) return false;
+      } catch {
+        return false;
+      }
+      const all = await tabs();
+      const entry = all[tabId];
+      if ((entry.state !== "filling" && !["site_down", "bot_check"].includes(entry.reason)) || entry.followed) return false;
+      if (url.protocol !== "https:" || url.username || url.password || !mayFill(entry, url.href) || !(await deps.permitted(url.href))) return false;
+      all[tabId] = { ...entry, followed: true, frames: {}, state: "filling", reason: undefined };
+      await saveTabs(all);
+      try {
+        await deps.tabs.update(tabId, { url: url.href });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    /** Tells the server how the fill left the form, with the terms boxes it ticked (Tick terms boxes). */
+    async function report(tabId, jobId, state, reason, ticked = []) {
+      const body = { state, ...(ticked.length ? { ticked } : {}) };
+      const synced = await deps.applicantId()
+        .then((applicant) => deps.api(`${base(applicant)}/${jobId}/fill`, { method: "PUT", body }))
+        .then(() => true, () => false);
+      const now = await tabs();
+      if (now[tabId] && ticked.length) {
+        if (synced) now[tabId].ticked = ticked;
+        await saveTabs(now);
+      }
+      await setState(tabId, state, synced, reason);
+      return state;
     }
 
     /**
@@ -389,7 +498,7 @@
         let ok = !url; // No address to read: Chrome itself keeps the fill to sites the extension may enter.
         if (host) {
           const site = siteOf(host);
-          ok = !entry.landed || (sites.includes(site) ? ownsPage(entry, url) : Boolean(deps.hiringHost && deps.hiringHost(host)));
+          ok = !entry.landed || mayFill(entry, url);
           if (ok && !sites.includes(site)) sites.push(site);
           if (ok) postings[site] = postingOf(url) || (entry.landed && postings[site]) || null;
         }
@@ -405,17 +514,29 @@
       const entry = (await tabs())[tabId];
       if (!entry || !OPEN_STATES.has(entry.state)) return;
       const tab = await getTab(tabId);
-      if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) return;
+      if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) {
+        await serial(async () => {
+          const now = (await tabs())[tabId];
+          if (now && OPEN_STATES.has(now.state) && ((now.followed && now.state === "filling") || WAITING.has(now.reason))) {
+            await report(tabId, now.jobId, "needs_you", "press_fill");
+          }
+        });
+        return;
+      }
       try {
         await deps.inject(tabId);
       } catch {
         // Retried once: a page can still be swapping in its form.
         try {
           await deps.inject(tabId);
-        } catch {
+        } catch (err) {
           await serial(async () => {
             const now = (await tabs())[tabId];
-            if (!now || now.state !== "filling") return; // A later page of a form it already filled, or failed already.
+            if (!now || (now.state !== "filling" && now.reason !== "site_down")) return; // A later page of a form it already filled, or failed already.
+            if (/showing error page/i.test(err && err.message)) {
+              await setState(tabId, "needs_you", false, "site_down");
+              return;
+            }
             await setState(tabId, "failed");
             await finish(await deps.applicantId(), now.jobId, "failed");
           });
@@ -435,23 +556,76 @@
       return serial(async () => {
         const all = await tabs();
         const entry = all[tabId];
-        if (!entry || !OPEN_STATES.has(entry.state) || !ownsPage(entry, page)) return null;
+        if (!entry || !OPEN_STATES.has(entry.state)) return null;
+        if (!ownsPage(entry, page)) {
+          if (entry.reason === "press_fill" && counts && counts.total) await setState(tabId, entry.state, entry.synced);
+          return null;
+        }
         const frames = { ...(entry.frames || {}), [Number.isInteger(frameId) ? frameId : 0]: counts };
         if (counts && counts.closed) return closePosting(tabId, entry);
         all[tabId] = { ...entry, frames };
         await saveTabs(all);
         let state = fillState(combine(Object.values(frames)));
+        let reason;
+        const top = frames[0] && frames[0].page;
+        if (top && !(frames[0].total && !frames[0].account) && !Object.entries(frames).some(([id, c]) => id !== "0" && c && c.total)) {
+          if (top.botCheck) reason = "bot_check";
+          else if (top.press) {
+            if (top.link && (await follow(tabId, top.link, page || entry.url))) return "filling";
+            reason = "press_apply";
+          }
+          if (reason) state = "needs_you";
+        }
         // A page with no form (a posting whose Apply button leads to it): the applicant goes on.
         if (!state) {
-          if (entry.state !== "filling") return entry.state;
+          if (entry.state !== "filling" && !entry.reason) return entry.state;
           state = "needs_you";
         }
-        if (state === entry.state && entry.synced) return state;
-        const synced = await deps.applicantId()
-          .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state } }))
-          .then(() => true, () => false);
-        await setState(tabId, state, synced);
+        // A Submit pressed for the applicant whose page then shows its form
+        // again (a full-page submit that came back with an error): theirs now.
+        if (entry.pressed && entry.state === "ready" && counts && counts.total > 0) {
+          all[tabId] = { ...entry, frames, pressed: "returned" };
+          await saveTabs(all);
+          const back = await deps.applicantId()
+            .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state: "needs_you" } }))
+            .then(() => true, () => false);
+          await setState(tabId, "needs_you", back);
+          deps.badge(tabId, "!", "HireLoop pressed Submit, but the form came back. Check it and submit it yourself.");
+          return "needs_you";
+        }
+        const ticked = combine(Object.values(frames)).ticked;
+        const fresh = ticked.filter((t) => !(entry.ticked || []).includes(t));
+        if (state === entry.state && entry.synced && reason === entry.reason && !fresh.length) return state;
+        await report(tabId, entry.jobId, state, reason, ticked);
+        if (state === "ready" && !entry.pressed && deps.press) await pressFor(tabId, frames);
         return state;
+      });
+    }
+
+    /** Submit for me: presses the Ready tab's one final Submit, once. */
+    async function pressFor(tabId, frames) {
+      const frameId = submitFrame(frames);
+      if (frameId == null) return false;
+      const all = await tabs();
+      if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed) return false;
+      all[tabId].pressed = true;
+      await saveTabs(all);
+      const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => false);
+      if (pressed) deps.badge(tabId, "↑", "HireLoop Auto Apply: submitting for you");
+      return Boolean(pressed);
+    }
+
+    /** A Submit pressed for the applicant that the page never confirmed: the job needs them. */
+    function stuck(tabId) {
+      return serial(async () => {
+        const entry = (await tabs())[tabId];
+        if (!entry || !entry.pressed || entry.state !== "ready") return null;
+        const synced = await deps.applicantId()
+          .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state: "needs_you" } }))
+          .then(() => true, () => false);
+        await setState(tabId, "needs_you", synced);
+        deps.badge(tabId, "!", "HireLoop pressed Submit, but the page didn't say it went in. Check the form and submit it yourself.");
+        return "needs_you";
       });
     }
 
@@ -466,6 +640,19 @@
         await setState(tabId, ok ? "applied" : entry.state, entry.synced);
         if (!ok) deps.badge(tabId, "!", "HireLoop couldn't tell your server this was submitted. Mark it on the Auto Apply page.");
         return true;
+      });
+    }
+
+    async function closeApplied(tabId, from, wait = 4000) {
+      const jobId = await appliedJob(tabId);
+      if (!jobId || !from) return false;
+      const plain = (url) => String(url || "").split("#")[0];
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      return serial(async () => {
+        const tab = await deps.tabs.get(tabId).catch(() => null);
+        if (!tab || !tab.url || tab.pendingUrl || (await appliedJob(tabId)) !== jobId) return false;
+        if (plain(tab.url) !== plain(from) && !deps.confirmed(tab.url)) return false;
+        return deps.tabs.remove(tabId).then(() => true, () => false);
       });
     }
 
@@ -488,8 +675,8 @@
       return entry && entry.state === "applied" ? entry.jobId : null;
     }
 
-    return { open, status, show, close, loaded, filled, submitted, removed, isQueueTab, appliedJob, openJob };
+    return { open, status, show, close, loaded, filled, stuck, submitted, closeApplied, removed, isQueueTab, appliedJob, openJob };
   }
 
-  return { create, fillState, formUrl, resumeOf, MAX_TABS };
+  return { create, fillState, formUrl, resumeOf, submitFrame, MAX_TABS, REASONS };
 });

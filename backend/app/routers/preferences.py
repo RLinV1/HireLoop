@@ -43,7 +43,7 @@ async def get_preferences(
     session: AsyncSession = Depends(get_session),
 ) -> JobPreferences:
     assert_applicant_owns(account, applicant_id)
-    return await fetch_preferences(session, applicant_id) or JobPreferences()
+    return await fetch_preferences(session, applicant_id) or JobPreferences(hidden_job_sites=[])
 
 
 @router.put(_PATH, response_model=JobPreferences)

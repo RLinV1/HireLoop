@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 
 /**
  * Shown after signup. The user must click the confirm link in their email
- * before they can sign in, unless the stack sends none (?sent=0). No resend
+ * before they can sign in. A stack that sends none signs them in itself, and
+ * comes here (?sent=0) only when the password doesn't open the account. No resend
  * button for now — Supabase sends the email on signup automatically, and a
  * resend needs the email address carried from the previous step, which this
  * page does not have.
@@ -20,8 +21,8 @@ export default async function CheckEmailPage({ searchParams }: PageProps<"/signu
   if (sent === "0") {
     return (
       <AuthCard
-        title="You Can Sign In Now"
-        subtitle="This HireLoop doesn't send confirmation emails, so there is nothing to click. Sign in with your email and password."
+        title="Sign In to Continue"
+        subtitle="Use the password you just chose. If this email already had a HireLoop account, use that account's password."
         footer={<TextLink href="/login">Sign In</TextLink>}
       />
     );

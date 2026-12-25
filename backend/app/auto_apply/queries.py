@@ -153,6 +153,7 @@ def _applications(applicant_id: uuid.UUID) -> Select:
             Job_Application.created_at.label("added_at"),
             Job_Application.applied_at.label("applied_at"),
             Job_Application.apply_by.label("apply_by"),
+            Job_Application.ticked_consents.label("ticked_consents"),
             Job_Post.closes_at.label("closes_at"),
             OPEN.label("open"),
             Sent_Resume,
@@ -183,6 +184,7 @@ def _to_application(row) -> Application:
         closes_at=row.closes_at,
         open=row.open,
         sent_resume=SentResumeResponse.from_row(row.Sent_Resume) if row.Sent_Resume else None,
+        ticked_consents=list(row.ticked_consents or []),
     )
 
 
@@ -318,6 +320,24 @@ async def remove_skipped(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid
         .returning(Job_Application.job_id)
     )
     return removed is not None
+
+
+MAX_TICKED = 30
+
+
+async def add_ticked(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, ticked: list[str]) -> None:
+    """Adds the labels of consent boxes the extension ticked on this
+    application's form to the ones kept before, in order, once each, at
+    most MAX_TICKED. Flushes; the caller commits."""
+    row = await db.get(Job_Application, (applicant_id, job_id))
+    if row is None:
+        return
+    kept = list(row.ticked_consents or [])
+    for label in ticked:
+        if label not in kept and len(kept) < MAX_TICKED:
+            kept.append(label)
+    row.ticked_consents = kept
+    await db.flush()
 
 
 async def set_stage(

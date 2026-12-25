@@ -227,7 +227,7 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   The browser-side call can only write `user_metadata`, which the user can
   edit, so it cannot hold the account type. After signup the user confirms
   the email link at `/auth/confirm` (or, on a stack with `AUTH_AUTOCONFIRM`,
-  signs in at once).
+  the signup action signs them in).
 - **Never export a token-returning helper from a `"use server"` file.** Every
   export there is a browser-callable endpoint. Token helpers (`session.ts`)
   and Server-Component-only reads (`job-queries.ts`) live in `server-only`
@@ -314,8 +314,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   save sent the old fields back over the edit.
 - **A saved, in progress or applied job is off the Jobs page.** The tracker
   holds it.
-  Possible Connections are drawn only once the user has applied (Company tab
-  and application page).
+  Possible Connections are drawn before applying too: the job page's Overview,
+  the application page and the company page, never in the Company tab.
+- **A job list narrowed to one company keeps `?company=`** through Load More
+  (`companyQuery`, `lib/companies.ts`): `loadMoreJobs` rebuilds the query from
+  the filters and drops any key it doesn't know.
 - **My Profile's cache lives in the seeker layout** (`profile-cache.tsx`),
   never in a module variable. A module variable would show one account's
   profile to the next person in that browser tab after sign-out.
@@ -404,6 +407,13 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   (`MOVED_PARTS` in `info/sections.ts`): never delete a forward, since
   bookmarks and older extension copies still open them. The
   self-identification card stays closed while reading (`concealed`).
+- **Auto Apply's settings are the student's own** (`lib/auto-apply-settings*.ts`,
+  Settings > Auto Apply and Experimental Features): Submit for Me and Tick
+  Terms Boxes are on until turned off, the Swipe tab off until ticked on.
+  The API takes the whole object, so a switch saves through
+  `saveAutoApplySetting`, which changes one value over what the API has now.
+  A new experimental feature gets a row in Experimental Features, off by
+  default, and its screen says how to turn it on when opened by address.
 - **The Privacy Policy and Terms (`(landing)/privacy`, `(landing)/terms`)
   describe the self-hosted app as it is.** A new outbound call, a new stored
   secret or a change to what the extension may do updates the Privacy
@@ -424,6 +434,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **The shared UI folder** `src/shared-ui/` has its own rules in its
   `CLAUDE.md`. Nothing there imports Next.
 
+- **Filter choices, names and limits live in `shared/app-contract.json`**, not
+  here. Edit that file and run `node shared/sync.mjs`; `filterOptions` and
+  `contractFilter` (`src/lib/contract-options.ts`) read the copy. The apps get
+  the same list, so typing a choice here would leave them behind.
+
 ## Where to read before you change a screen
 
 - Screen behaviour (Jobs page and filters, job posting page, Home,
@@ -438,8 +453,9 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   `docs/editor-walkthrough.md`, then `../docs/live_page.md`,
   `../docs/cut_to_one_page.md` and `../docs/tailor_resume.md`.
 - Sign-in, signup, OAuth, password reset: `docs/auth.md`.
-- The home page's demo video (`public/demo/`), how to record it again and
-  what it may show: `docs/demo-video.md`.
+- The film on the `/demo` page (`public/demo/`), how to render it again and
+  what it may show: `docs/demo-film.md`. The recorded tour it replaced:
+  `docs/demo-video.md`.
 - shadcn components and their local forks: `docs/shadcn.md`.
 - Search: `../docs/search.md`. Sent resumes: `../docs/sent_resume.md`. Cover
   letters: `../docs/cover_letters.md`. Email tracker: `../docs/email_tracker.md`.

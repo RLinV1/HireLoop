@@ -15,13 +15,14 @@ MCP or your own Anthropic or OpenAI API key, never a model the site runs
 
 ## See it work
 
-[![HireLoop demo: upload a resume, tailor it, Auto Apply fills a real application, and the Tracker shows it](frontend/public/demo/hireloop-demo-poster.jpg)](frontend/public/demo/hireloop-demo.mp4)
+[![HireLoop demo film: find a job, tailor your resume, Auto Apply fills the form, and the Tracker follows it](frontend/public/demo/hireloop-film-poster.jpg)](frontend/public/demo/hireloop-film.mp4)
 
-A narrated run on a local install with a local model: upload a resume, tailor
-it to a real job posting, and press Auto Apply. The extension fills the real
-applications and stops before Submit, and the Tracker shows them In Progress.
-The applicant is made up and nothing is sent. It has captions, and it plays muted on the app's See HireLoop work page (`/demo`). How it is made:
-[frontend/docs/demo-video.md](frontend/docs/demo-video.md).
+An 80 second film: find a job, tailor your resume to it and press Auto Apply.
+The extension fills the form, a person presses Submit, and the Tracker follows
+the application. The screens are the real app; the people, companies and
+answers are made up. It also plays on the app's See HireLoop work page
+(`/demo`). How it is made:
+[frontend/docs/demo-film.md](frontend/docs/demo-film.md).
 
 ## Quick start
 
@@ -51,7 +52,7 @@ What the app can still contact on the network:
 | `scraper/` | Scraper for company job boards (Python package used by the API) |
 | `extension/` | Chrome extension (MV3) that fills applications for review |
 | `android/` | Android app: the whole web app in its HireLoop tab, plus swiping on matches to fill the auto-apply queue, and statistics |
-| `desktop/` | Mac and Windows app: the same, from one Electron codebase ([desktop/README.md](desktop/README.md)) |
+| `desktop/` | Mac, Windows and Linux app: the website in its own window, with a tray icon and notifications ([desktop/README.md](desktop/README.md)) |
 | `ios/` | iOS app: the same three tabs as the Android app (the website, swiping on matches, statistics) |
 | `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
 | `infra/` | Terraform and deploy files for AWS and Google Cloud |
