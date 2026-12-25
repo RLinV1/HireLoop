@@ -309,3 +309,16 @@ async def test_a_closed_posting_that_returns_with_no_date_keeps_its_own(database
             "Old", datetime.datetime(2026, 11, 2, tzinfo=UTC)
         )
         assert await conn.scalar(text("SELECT status::text FROM job_postings")) == "published"
+
+
+@pytest.mark.parametrize(("url", "kept"), [
+    ("https://sjobs.brassring.com/TGNewUI/Search/Home/Home?partnerid=1&siteid=2&jobid=3", LISTED),
+    (URL_A, LISTED + datetime.timedelta(days=9)),
+])
+async def test_an_edited_posting_stays_old_where_the_date_is_the_last_update(database, url, kept):
+    async with get_engine().begin() as conn:
+        for days in (0, 9):
+            stamp = (LISTED + datetime.timedelta(days=days)).isoformat()
+            await import_feed(conn, [_listing(id=url, apply_url=url, posted_at=stamp)], close_missing=False)
+        dates = await conn.execute(text("SELECT posted_at FROM job_postings WHERE apply_url = :url"), {"url": url})
+        assert dates.scalar_one() == kept

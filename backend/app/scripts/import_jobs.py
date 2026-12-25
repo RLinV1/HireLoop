@@ -143,6 +143,8 @@ _FEED_COLUMNS = (
 # over them undid it every round, and cleared the job's embedding too.
 _LOGO_COLUMNS = ("company_logo_url", "company_domain")
 _KEPT_COLUMNS = (*_LOGO_COLUMNS, "posted_at", "location_raw")
+# Sites whose only date is when a posting was last updated (Provider.first_date).
+_UPDATED_DATES = "https://sjobs.brassring.com/%"
 _PAGE_COLUMNS = (
     "experience_level", "work_style", "job_type", "min_years_experience",
     "start_term", "sponsorship",
@@ -348,6 +350,10 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
         merged = {col: new[col] for col in _FEED_COLUMNS}
         for col in (*_KEPT_COLUMNS, "description"):
             merged[col] = func.coalesce(new[col], _jobs.c[col])
+        merged["posted_at"] = case(
+            (_jobs.c.apply_url.like(_UPDATED_DATES), func.least(new.posted_at, _jobs.c.posted_at)),
+            else_=merged["posted_at"],
+        )
         for col in _PAGE_COLUMNS:
             merged[col] = case((unread, func.coalesce(new[col], _jobs.c[col])), else_=new[col])
         guessed = and_(unread, new.job_type != dto.job_type.internship)
