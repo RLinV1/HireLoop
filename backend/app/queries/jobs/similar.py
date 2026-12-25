@@ -84,7 +84,7 @@ async def similar_jobs(db: AsyncSession, job_id: uuid.UUID, applicant_id: uuid.U
                 Job_Post.company_name.is_distinct_from(source.company_name),
                 Job_Post.title.is_distinct_from(source.title),
             ),
-            title >= case((same_role, MIN_TITLE_SAME_ROLE), else_=MIN_TITLE),
+            title > case((same_role, MIN_TITLE_SAME_ROLE), else_=MIN_TITLE),
             *matching(filters),
         )
         .order_by(closeness.desc(), Job_Post.posted_at.desc().nulls_last(), Job_Post.id)

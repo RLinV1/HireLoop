@@ -195,8 +195,8 @@ on every stack. A default self-hosted stack stores no posting vectors
 there.
 
 - **Closeness is the titles' trigram similarity, plus `SAME_ROLE` and
-  `SAME_TYPE`.** A job with the same role needs a title similarity of 0.3, any
-  other one 0.5. Both were picked by reading results for real postings
+  `SAME_TYPE`.** A job with the same role needs a title similarity over 0.3, any
+  other one over 0.5. Both were picked by reading results for real postings
   (2026-12-25).
 - **`FILLER` words are dropped before titles are compared** ("Intern", "Summer
   2027"): with them, "Account Management Intern" matched every "Management
