@@ -273,6 +273,10 @@ const MADE = {
     title: "Here's your resume",
     line: "HireLoop made an editable copy of your upload. A short walkthrough shows you around.",
   },
+  toured: {
+    title: "Here's your resume",
+    line: "You can change it any time in Documents.",
+  },
   /** The file alone, when no copy could be made. */
   uploaded: {
     title: "Here's your resume",
@@ -470,9 +474,11 @@ export function OnboardingForm({
   const question = madeHere
     ? made && "uploaded_resume_id" in made
       ? MADE.uploaded
-      : resumePlan === "upload"
-        ? MADE.copied
-        : MADE.built
+      : toured
+        ? MADE.toured
+        : resumePlan === "upload"
+          ? MADE.copied
+          : MADE.built
     : reviewing
       ? REVIEW
       : page === "Resume" && !choosing
@@ -644,6 +650,8 @@ export function OnboardingForm({
       // reason to keep the student here.
       if (uploadError && !duplicateOf) return fail(uploadError);
       setSavedResume(resume!.name);
+      setResumePlan("upload");
+      setToured(false);
       const uploadedId = saved?.id ?? duplicateOf;
       if (uploadedId) await fillEmptyProfile(uploadedId);
       // AN UPLOAD OPENS AS AN EDITABLE COPY (2026-11-18): Documents' Start
@@ -675,7 +683,10 @@ export function OnboardingForm({
       showMade();
     } else if (preview) saveResume();
     else if (resume) readResume();
-    else goTo(AUTHORIZATION_PAGE);
+    else {
+      setReplacing(false);
+      goTo(AUTHORIZATION_PAGE);
+    }
   }
 
   const resumeLabel =
@@ -773,7 +784,6 @@ export function OnboardingForm({
       moved.current = true;
       setError(null);
       setReplacing(true);
-      setResumePlan("upload");
       return;
     }
     if (isUnsurePage(page)) {
