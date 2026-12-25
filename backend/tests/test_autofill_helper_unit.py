@@ -370,3 +370,43 @@ def test_digits_in_an_email_or_link_are_no_phone():
     assert c.email == "jordan.rivera.1797067080756@example.com" and c.phone is None
     c = read_contact("Jordan Rivera\nportfolio.dev/p/6315550100 | (631) 555-0142\nEducation")
     assert c.phone == "(631) 555-0142"
+
+
+# --- the saved phone country and work location (#305, #286) -----------------
+
+
+def _view(**fields):
+    from app.schemas.profile import ApplicantProfileResponse
+
+    base = {
+        "id": uuid.uuid4(), "email": "sam@example.com", "contact_email": None, "full_name": "Sam Seeker",
+        "first_name": "Sam", "middle_name": None, "last_name": "Seeker", "phone_number": "631-555-0100",
+        "headline": None, "linkedin_url": None, "portfolio_url": None, "github_url": None, "other_url": None,
+        "location": "Stony Brook, NY", "job_alerts_enabled": False,
+    }
+    return ApplicantProfileResponse(**{**base, **fields})
+
+
+def test_a_resume_phone_without_a_code_keeps_the_saved_phone_country():
+    from app.services.resume_contact import Contact
+
+    view, taken = routes._with_contact(
+        _view(phone_country="+44", work_location="London"), Contact(phone="(212) 555-0199")
+    )
+    assert (view.phone_number, view.phone_country, view.work_location) == ("(212) 555-0199", "+44", "London")
+    assert taken == ["phone"]
+
+
+@pytest.mark.parametrize("phone", ["+1 212 555 0199", "0044 20 7946 0958"])
+def test_a_resume_phone_with_its_own_code_drops_the_saved_one(phone):
+    from app.services.resume_contact import Contact
+
+    view, _ = routes._with_contact(_view(phone_country="+44"), Contact(phone=phone))
+    assert view.phone_country is None
+
+
+def test_no_resume_phone_keeps_the_saved_phone_country():
+    from app.services.resume_contact import Contact
+
+    view, taken = routes._with_contact(_view(phone_country="+353"), Contact(location="Dublin"))
+    assert (view.phone_country, view.location, taken) == ("+353", "Dublin", ["location"])

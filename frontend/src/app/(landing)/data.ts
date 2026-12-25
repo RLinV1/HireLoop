@@ -192,18 +192,6 @@ export const faqs = [
   },
 ];
 
-/** The applications section's heading (applications.tsx), as KAN-316 wrote it. */
-export const applicationsSection = {
-  // The feature's name, as in the Features menu: "For applicants" said
-  // nothing once the whole site was for applicants.
-  title: "Every application, from saved to signed.",
-  // What the tracker keeps today (frontend/CLAUDE.md, the application
-  // tracker): one list, each job's match score and the resume it went out
-  // with. The board, a next step and a deadline per card are not built.
-  subtitle:
-    "Every role you save or apply to sits in one list, with its match score and, once you apply, the resume you sent.",
-};
-
 /**
  * Postings worth applying to (KAN-923), each with its company, its role and
  * its match strength in the app's own bands (`matchTier` in lib/match.ts, as

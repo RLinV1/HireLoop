@@ -63,6 +63,10 @@ file for columns, and `../../alembic/CLAUDE.md` before writing a migration.
   saved. NULL until onboarding completes.
 - **`resume_header_extra`** (100 characters) is the resume header's Additional
   line. It never goes to a model: no model path reads the profile.
+- **`phone_country`** is the phone's calling code as forms ask it, always
+  "+" and 1 to 3 digits (`schemas/profile.calling_code` writes it).
+  **`work_location`** is where the student will work from, free text; NULL
+  means `location`. Both are for the extension (#305, #286).
 - **`updated_at`** is maintained by SQLAlchemy's `onupdate`, which misses edits
   made from psql or a dashboard.
 
@@ -290,7 +294,12 @@ not say company or scraped: that is `company_id IS NULL`.
   must stay; build it with `scripts/build_geonames.py`, never by hand). **Add a
   failing string to `tests/test_location_resolver.py` before changing a rule**:
   the rules interact. Unresolved postings are stored anyway with no rows, and
-  `location_raw` keeps the text for a later re-resolve. Known accepted misses:
+  `location_raw` keeps the text for a later re-resolve. A
+  segment naming the USA reads no city abroad (but one of a million people or
+  more, beside another US city, is a list of offices), and a US state after a
+  town known only abroad takes it in, under a million people ("London, New
+  York" stays two places); without this "Liverpool, New York, USA" matched a
+  UK filter (#334). Known accepted misses:
   `Santa Cruz`, lone `LA`, `Birmingham`.
 
 ### Job roles (`job_roles.py`)

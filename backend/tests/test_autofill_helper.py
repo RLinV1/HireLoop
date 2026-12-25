@@ -92,11 +92,24 @@ async def test_me_bundles_profile_answers_bank_and_no_resume(student):
     assert body["profile"]["first_name"] == "Sam"
     assert body["profile"]["last_name"] == "Seeker"
     assert body["profile"]["phone_number"] == "631-555-0100"
+    assert (body["profile"]["phone_country"], body["profile"]["work_location"]) == (None, None)
     assert body["answers"]["needs_sponsorship"] == "no"
     assert body["answers"]["gender"] is None
     assert [e["title"] for e in body["bank"]["entries"]] == ["Software Intern"]
     assert body["resume"] is None
     assert body["web_url"] == get_settings().web_url
+
+
+async def test_me_gives_the_saved_phone_country_and_work_location(student):
+    patched = await student.patch(
+        f"/applicants/{student.applicant_id}/profile",
+        json={"phone_country": "+44", "work_location": "London, United Kingdom"},
+    )
+    assert patched.status_code == 200, patched.text
+
+    profile = (await student.get("/autofill/me")).json()["profile"]
+
+    assert (profile["phone_country"], profile["work_location"]) == ("+44", "London, United Kingdom")
 
 
 async def test_me_picks_the_default_upload_over_a_newer_one(student):

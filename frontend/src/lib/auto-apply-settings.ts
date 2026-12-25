@@ -14,9 +14,3 @@ export type AutoApplySettings = {
   /** Auto Apply's Swipe tab, an experimental feature. */
   swipe_deck: boolean;
 };
-
-export const DEFAULT_AUTO_APPLY: AutoApplySettings = {
-  submit_for_me: true,
-  tick_terms: true,
-  swipe_deck: false,
-};

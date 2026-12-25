@@ -59,6 +59,13 @@ class Applicant_Profile(Profile):
     # Where the student lives, as forms ask it ("Stony Brook, NY"; KAN-372).
     # Free text: not a job-search place (applicant_locations holds those).
     location: Mapped[str | None] = mapped_column(String(100))
+    # The phone's country calling code as forms ask it, "+44" (#305): "+"
+    # and 1 to 3 digits. NULL means the extension works it out from the
+    # number or the home country and marks it to check.
+    phone_country: Mapped[str | None] = mapped_column(String(4))
+    # Where the student will work from, as forms ask it ("for payroll tax
+    # purposes"; #286). Free text, "New York, NY". NULL means `location`.
+    work_location: Mapped[str | None] = mapped_column(String(100))
     # The resume header's Additional line (KAN-436): one line of the
     # student's own text under the contact line, on every resume that does
     # not hide it. Never sent to a model: it can hold personal data.
