@@ -2,7 +2,7 @@ import datetime
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.dto import (
     application_event_kind,
@@ -139,3 +139,17 @@ class EventAdded(BaseModel):
 
     event: EventResponse
     stage: application_stage
+
+
+class ResumeReplyRow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal["resume", "tailored", "deleted", "none"]
+    name: str | None
+    applications: int
+    replies: int
+    interviews: int
+
+
+class ResumeReplies(BaseModel):
+    rows: list[ResumeReplyRow]

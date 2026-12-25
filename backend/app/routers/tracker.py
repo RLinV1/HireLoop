@@ -88,6 +88,7 @@ from app.queries.tracker import (
     dismiss_event,
     fetch_emails,
     fetch_events,
+    fetch_resume_replies,
     mark_read,
     set_apply_by,
     set_stage,
@@ -99,6 +100,8 @@ from app.schemas.tracker import (
     EventAdded,
     EventCreate,
     EventResponse,
+    ResumeReplies,
+    ResumeReplyRow,
     StageChange,
     StageSet,
 )
@@ -250,3 +253,12 @@ async def post_dismiss(
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That update isn't yours or is gone.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/resume-replies", response_model=ResumeReplies)
+async def get_resume_replies(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> ResumeReplies:
+    rows = await fetch_resume_replies(db, applicant_id)
+    return ResumeReplies(rows=[ResumeReplyRow.model_validate(row) for row in rows])

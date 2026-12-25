@@ -12,6 +12,7 @@ import { listResumes } from "@/lib/resume-actions";
 import { SEEKER_GUTTER } from "../../gutter";
 import { BuiltResumes } from "../built-resumes";
 import { ResumesHeader } from "../header";
+import { ReplyTable } from "../reply-table";
 import { readResumesLayout, RESUMES_LAYOUT_COOKIE } from "../view";
 
 export const metadata: Metadata = {
@@ -43,7 +44,10 @@ export default async function ResumesPage() {
   return (
     <div className={cn("max-w-dashboard mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       {resumes.data && !uploaded.error ? (
-        <BuiltResumes initial={resumes.data} initialUploaded={uploaded.resumes} layout={layout} />
+        <>
+          <BuiltResumes initial={resumes.data} initialUploaded={uploaded.resumes} layout={layout} />
+          <ReplyTable />
+        </>
       ) : (
         <>
           <ResumesHeader view="resumes" />

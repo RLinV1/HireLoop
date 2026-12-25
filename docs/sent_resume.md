@@ -146,6 +146,26 @@ sending: `v` (format version), `template`, `identity`, `view`.
    Replace runs the freeze before the new file uploads, so a failed freeze
    stores nothing.
 
+## Replies by resume
+
+The Resumes page shows, for each resume sent, how many applications got a
+reply and an interview (`GET /applicants/{id}/resume-replies`,
+`queries/tracker.py`, `fetch_resume_replies`).
+
+- Only applications at applied or later count. A reply is interviewing, offer
+  or rejected, or any application that reached an interview.
+- **No stage history is stored.** An interview is the stage interviewing or
+  offer now, or an accepted interview or offer event. An application moved
+  from Interviewing to Rejected by the stage menu with no event does not count
+  as interviewed.
+- A built or uploaded resume is grouped by its id and shows its current name.
+  A replaced upload keeps its id, so both files count in one row.
+- Every tailored resume counts in one row: each is for one job, and the resume
+  it was made from is not stored. A deleted resume groups by the name it was
+  sent under, a deleted tailored one too.
+- A row with fewer than 5 applications shows no percentage
+  (`(seeker)/resumes/replies.ts`).
+
 ## Rules to keep
 
 - Every send has a `job_posting_id`. Only sends write rows.
