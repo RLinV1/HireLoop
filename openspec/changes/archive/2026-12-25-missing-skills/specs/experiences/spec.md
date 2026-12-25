@@ -1,0 +1,41 @@
+## ADDED Requirements
+
+### Requirement: Experiences lists the skills saved jobs ask for most
+The Experiences page SHALL list the skills that two or more of the user's
+saved jobs ask for and their experiences do not show, most asked for first,
+at most 10. It SHALL read only the keywords already stored for each posting
+and SHALL NOT call a model. It SHALL leave out degrees, spoken languages and
+names the skills catalog does not know. The list SHALL read all of the
+user's experiences whichever resume is picked, and be hidden during a search.
+
+#### Scenario: A skill that keeps coming up
+- **WHEN** 9 of the user's 14 saved jobs ask for Kubernetes and nothing in their experiences shows it
+- **THEN** the list shows Kubernetes with "Asked for in 9 of 14 saved jobs"
+
+#### Scenario: A skill the user already shows
+- **WHEN** an entry says "ReactJS" and saved jobs ask for "React"
+- **THEN** React is not in the list
+
+#### Scenario: The jobs behind a number
+- **WHEN** the user opens a skill in the list
+- **THEN** it shows the saved jobs that ask for it, each a link to its Tracker page
+
+### Requirement: Saved jobs with no stored skills are named, not counted
+The list SHALL count only saved jobs with current stored keywords, and SHALL
+say how many saved jobs have none.
+
+#### Scenario: Some jobs are not read yet
+- **WHEN** 3 of 14 saved jobs have no stored keywords, or keywords from an older description
+- **THEN** each skill's count is out of 11 and the card says 3 of 14 saved jobs are not counted
+
+#### Scenario: Nothing to say
+- **WHEN** every saved job was read and no missing skill is in two of them, or there are no saved jobs
+- **THEN** the card is hidden
+
+### Requirement: A missing skill is added only by the user
+The card SHALL say to add a skill only if the user has really used it, and
+SHALL add one skill for one press, never several at once and never by itself.
+
+#### Scenario: The user has used it
+- **WHEN** the user presses Add to My Experiences on a skill
+- **THEN** the skill joins their Skills and leaves the list
