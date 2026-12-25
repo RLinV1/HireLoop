@@ -232,7 +232,8 @@ function useClipped() {
  *   Queued         not started, in the order the extension takes them
  *
  * The status says only where the job is. What it lacks shows where it is
- * fixed: no resume is an empty Choose Resume slot in the Resume cell, and
+ * fixed: no resume is an empty Choose Resume slot in the Resume cell (Not
+ * Loaded while the resume lists didn't load, #282), and
  * written questions are the status (a click goes to the tab), and Up
  * Next's heading links to Written Answers (./up-next.tsx).
  *
@@ -469,6 +470,18 @@ function Row({
             (components/clickable-row.tsx). */}
         {row.resume && row.resumeKey ? (
           <ResumeViewButton name={row.resume} resumeKey={row.resumeKey} />
+        ) : row.resumeUnknown ? (
+          // The resume lists didn't load (#282): no Choose Resume, since one still goes out.
+          // Up Next's notice says so; the button opens the picker, which reads them again.
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onResume(row)}
+            title="Your resumes didn't load. Auto Apply still sends one."
+            className="text-ink-meta"
+          >
+            Not Loaded
+          </Button>
         ) : (
           // A text button, as View is: a table row holds no bordered or
           // dashed controls (frontend/docs/design.md, buttons). It was a

@@ -71,6 +71,10 @@ export type ActivityItem = {
   /** That resume as the picker keys it, "built:<id>" or "uploaded:<id>", so
    *  Up Next's resume picker (./resume-dialog.tsx) opens on it. */
   resumeKey?: string | null;
+  /** The resume lists didn't load and the rule's pick hangs on them
+   *  (../resume-rule.ts): Up Next can't name it, but the run still sends
+   *  one. */
+  resumeUnknown?: boolean;
   /** Its job posting closed: the application can't go out (KAN-424). */
   closed?: boolean;
   /** How many of its written questions have no answer yet (./(queue)/page.tsx, from
