@@ -21,7 +21,7 @@ export async function ReplyTable() {
       <SectionHeading id="resume-replies">Replies by Resume</SectionHeading>
       <p className="text-note text-ink-meta mt-1">
         A reply is interviewing, offer or rejected. A rejected application counts as an interview
-        only if the interview was added as an event.
+        only if an interview or assessment was added to it.
       </p>
       <Table aria-labelledby="resume-replies" className="mt-3">
         <TableHeader>

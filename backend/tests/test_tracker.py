@@ -737,6 +737,9 @@ async def test_replies_are_counted_for_each_resume_sent(student, database):
 
     waiting = await _applied(client, database)
     await _sent(database, me, waiting, "Old Name", built=base)
+    assert (await client.post(
+        f"/applicants/{me}/applications/{waiting}/events", json=INTERVIEW)).status_code == 201
+    await move(waiting, "applied")
 
     for _ in range(2):
         job = await _applied(client, database)

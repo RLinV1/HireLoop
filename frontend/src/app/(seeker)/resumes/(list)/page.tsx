@@ -2,6 +2,7 @@ import { CloudSlashIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -46,7 +47,9 @@ export default async function ResumesPage() {
       {resumes.data && !uploaded.error ? (
         <>
           <BuiltResumes initial={resumes.data} initialUploaded={uploaded.resumes} layout={layout} />
-          <ReplyTable />
+          <Suspense fallback={null}>
+            <ReplyTable />
+          </Suspense>
         </>
       ) : (
         <>

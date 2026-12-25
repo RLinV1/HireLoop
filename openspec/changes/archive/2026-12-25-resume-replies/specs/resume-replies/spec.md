@@ -8,13 +8,18 @@ interviews. Jobs not applied to SHALL NOT count.
 
 #### Scenario: Rejected after an interview
 
-- **WHEN** an application with an interview event is now Rejected
+- **WHEN** an application with an interview or assessment event is now Rejected
 - **THEN** it counts as a reply and as an interview
+
+#### Scenario: Moved back to Applied
+
+- **WHEN** an application with an interview event is moved back to Applied
+- **THEN** it counts as neither
 
 #### Scenario: Tailored resumes
 
 - **WHEN** applications were sent with resumes tailored for their jobs
-- **THEN** they are counted together in one row
+- **THEN** they are counted together in one row, and those deleted since by the name they were sent under
 
 #### Scenario: Deleted or renamed resume
 

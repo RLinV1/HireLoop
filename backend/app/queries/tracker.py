@@ -28,6 +28,7 @@ from app.models.applications import Job_Application
 from app.models.built_resume import Built_Resume
 from app.models.dto import (
     APPLIED_STAGES,
+    BEFORE_APPLIED,
     application_event_kind,
     application_event_source,
     application_event_status,
@@ -418,11 +419,11 @@ async def file_email(
 async def fetch_resume_replies(db: AsyncSession, applicant_id: uuid.UUID) -> list[Row]:
     interviewed = or_(
         Job_Application.stage.in_((application_stage.interviewing, application_stage.offer)),
-        exists().where(
+        (Job_Application.stage == application_stage.rejected) & exists().where(
             Application_Event.applicant_id == Job_Application.applicant_id,
             Application_Event.job_id == Job_Application.job_id,
             Application_Event.status == application_event_status.accepted,
-            Application_Event.kind.in_((application_event_kind.interview, application_event_kind.offer)),
+            Application_Event.kind.in_((application_event_kind.interview, application_event_kind.assessment)),
         ),
     )
     tailored = Built_Resume.job_posting_id.is_not(None)
@@ -447,7 +448,7 @@ async def fetch_resume_replies(db: AsyncSession, applicant_id: uuid.UUID) -> lis
         .outerjoin(Sent_Resume, Sent_Resume.id == Job_Application.sent_resume_id)
         .outerjoin(Built_Resume, Built_Resume.id == Sent_Resume.built_resume_id)
         .outerjoin(Resume, Resume.id == Sent_Resume.uploaded_resume_id)
-        .where(Job_Application.applicant_id == applicant_id, Job_Application.stage.in_(APPLIED_STAGES))
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.stage.not_in(BEFORE_APPLIED))
         .subquery()
     )
     applications = func.count()

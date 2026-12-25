@@ -10,8 +10,8 @@ No migration. OpenSpec change `resume-replies`. Rules: `docs/sent_resume.md`,
   Tracker's table fills its page.
 - Tailored resumes share one row. `built_resumes` does not store the resume a
   tailored one was made from.
-- No stage history exists. Past interviews are known only from accepted
-  interview or offer events.
+- No stage history exists. A past interview is known only for a rejected
+  application with an accepted interview or assessment event, as in the Tracker.
 
 **Left.** The database tests run only on GitHub (no local Postgres). The table
 was not looked at in a browser.

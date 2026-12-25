@@ -153,9 +153,10 @@ reply and an interview (`GET /applicants/{id}/resume-replies`,
 `queries/tracker.py`, `fetch_resume_replies`).
 
 - Only applications at applied or later count. A reply is interviewing, offer
-  or rejected, or any application that reached an interview.
+  or rejected.
 - **No stage history is stored.** An interview is the stage interviewing or
-  offer now, or an accepted interview or offer event. An application moved
+  offer now, or rejected with an accepted interview or assessment event, as the
+  Tracker's steps show it. An application moved
   from Interviewing to Rejected by the stage menu with no event does not count
   as interviewed.
 - A built or uploaded resume is grouped by its id and shows its current name.
