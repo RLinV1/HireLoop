@@ -40,8 +40,16 @@ import { JobsTabs } from "./jobs-tabs";
 import { JobsTopRow } from "./jobs-top-row";
 import { nextPage } from "./list-pages";
 import { useFilterOptions } from "./list-data";
-import { leavesFeed, onFeed } from "./feed-stages";
-import { isFresh, readShownList, rememberList, subscribe, type ShownList } from "./shown-list";
+import { onFeed, withoutHidden } from "./feed-stages";
+import {
+  isFresh,
+  readHidden,
+  readShownList,
+  rememberList,
+  subscribe,
+  subscribeHidden,
+  type ShownList,
+} from "./shown-list";
 import { StillLoading } from "./still-loading";
 import type { JobsView } from "./view";
 import { useJobsView } from "./view-store";
@@ -278,7 +286,11 @@ function JobsRail({
   const openId = currentId ?? showable?.jobs[0]?.id;
   // A job saved or applied to leaves the list as it leaves the feed
   // (KAN-217, ./feed-stages), but the job open beside it stays marked.
-  const jobs = showable ? onFeed(showable.jobs, showable.stages, openId) : [];
+  const hidden = useSyncExternalStore(subscribeHidden, readHidden, () => null);
+  const hiddenNow = companyList(list?.query ?? "") ? null : hidden;
+  const jobs = showable
+    ? withoutHidden(onFeed(showable.jobs, showable.stages, openId), hiddenNow, openId)
+    : [];
 
   // No list, or a stale one: ask for its first page again (the newest
   // roles when there is none). Checked on every job opened and whenever the
@@ -345,7 +357,8 @@ function JobsRail({
     start(async () => {
       // As the feed's Load More (./feed-list): every job that left since it
       // was handed over moved the rest up one, and a repeat is dropped by id.
-      const gone = from.jobs.filter((job) => leavesFeed(from.stages?.[job.id])).length;
+      const gone =
+        from.jobs.length - withoutHidden(onFeed(from.jobs, from.stages), hiddenNow).length;
       const page = await nextPage({ ...from, offset: Math.max(0, from.offset - gone) });
       if (page.error != null) {
         setError("Couldn't load more jobs. Try again in a moment.");

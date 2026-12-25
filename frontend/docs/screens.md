@@ -67,6 +67,7 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 
 - The bar title is the greeting ("Good Evening, Alex", from the user's clock; `(seeker)/greeting.tsx`). Below sm it is "Hi, Alex" with the full line as its `title`.
 - A range switch (`home/range-switch.tsx`, shallow) sets the span the numbers cover. The numbers count the user's applications and matches. **Excellent Matches** counts scores of 80 and up.
+- **A follow-up suggestion** shares the range switch's row, one application at a time, so it adds no height (`applications/follow-ups.tsx`, below).
 - **Top Matches** lists the five best-scoring open jobs (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
 - **Profile** (`home/profile-card.tsx`) shows the photo, name, headline, email, phone, location and one link, each missing one as an Add link, with **Edit** opening `/profile`. The sidebar has no Profile row: Home is lit there, and the account menu opens it too.
 - **Activity** is a daily streak: a heat grid over the range. A filled day opens that day's applications.
@@ -82,6 +83,7 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 - The list is a table with a frozen Job column (logo, role and company), Status, dates, match ring, resume and more. Other cells are plain text. A saved job whose posting closed is the only row that says so. The table can be arranged as a Notion table: Table Settings, Group By.
 - The filter row matches the Jobs page's: search, Status, Company and other dropdowns, All Filters, Sort, Clear.
 - **The stage changes from the Tracker itself** through each row's stage menu. An in progress job cannot go back to it. For a form the user started, the application's page shows a **Continue Application** button that opens the form, "Not Submitted Yet", and **Answers So Far**, what the extension has saved from the form.
+- **A quiet application gets one follow-up suggestion**, here and on Home (`applications/follow-up.ts`): in Applied for the days chosen in Settings > Notifications (14, 0 is off), at most 90, with no event added or dated since it was sent. Add Follow-Up opens Create Event; Write Note opens a fixed text to edit and copy, and nothing is sent; Dismiss settles it for good, and so does copying the note.
 - Rows are picked with a select box. While any row is picked, a selection bar covers the filter row: "N selected", **Status** (an in progress job among the picks asks first; Undo moves each back to its own stage) and **Remove** (a trash glyph, only while every pick is a saved or started job, not one in Auto Apply; it unsaves them, and the API keeps the application). Escape or Select All clears the pick. The grid has no boxes.
 - Application dates are real dates (`tracker.ts`), printed in the viewer's zone. They link to the Calendar only once it comes back.
 
@@ -150,6 +152,7 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 - **Editing is two levels.** An entry is one row (`EntryRow`) with its dates and pencil. The pencil opens a dialog form. Skills edit in a dialog too. Clear All empties a section after asking.
 - An entry warns what a resume would miss. Deleting one confirms with how many built resumes show it. Bullets show their original wording only. A bullet moves by its handle, and a bullet box grows with its text.
 - Field rules: a school's end is its Graduation Date. A project has no Location, lists its tools, and its second field is Context.
+- **Skills Your Saved Jobs Ask For** (`missing-skills-card.tsx`) sits under Skills for every resume pick, since it reads the whole bank, and never during a search: the skills two or more saved jobs ask for and the bank does not show, each opening its jobs. It reads stored keywords only, says how many saved jobs have none, and always says to add a skill only if the user has really used it. One press adds one skill; never add an Add All. Hidden when it has nothing to say.
 - **Import** reads an uploaded resume into the bank (`import-card.tsx`, `?import=1`). The upload is scanned whole, and an import replaces what the upload owned. The user confirms the reading before it is saved (ADR 0005). Fill With Scout is off by its flag.
 - A group wears one icon. Glyphs beside group labels only inform, so they are `ink-meta` (`design.md`).
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { ArrowRightIcon, BookmarkIcon, SearchIcon } from "@/components/icons";
@@ -16,6 +17,7 @@ import { ClearFiltersLink, FilterBar } from "./filter-bar";
 import { ApplicationsBoard } from "./board";
 import { ApplicationsCards } from "./cards";
 import { ClosedNotice } from "./closed-saved";
+import { FollowUps } from "./follow-ups";
 import { ApplicationsList } from "./list";
 import { TrackerPickProvider } from "./pick";
 import { applicationHref, filterApplications, parseQuery } from "./query";
@@ -110,6 +112,10 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
             source,
           }))}
         />
+
+        <Suspense fallback={null}>
+          <FollowUps applications={applications} className="mt-4" />
+        </Suspense>
 
         {closedSaved.length > 0 && (
           <ClosedNotice apps={closedSaved.map(({ id, role }) => ({ id, role }))} />

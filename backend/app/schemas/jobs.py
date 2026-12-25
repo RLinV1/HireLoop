@@ -78,6 +78,8 @@ class JobListing(BaseModel):
     # defaults to None there.
     location_label: str | None = None
     posted_at: str | None
+    first_listed_at: str | None = None
+    relisted_at: str | None = None
     # The logo the company uploaded to its job board, or its website's favicon;
     # None when it has none. The Jobs page's fallback since KAN-442.
     logo_url: str | None

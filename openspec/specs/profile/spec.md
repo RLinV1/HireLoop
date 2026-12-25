@@ -101,15 +101,19 @@ Onboarding's "Where do you live?", My Profile's Location, "Where You'd Like to W
 - **THEN** the text saves as typed
 
 ### Requirement: The profile saves a phone country code and a work location
-My Profile's Contact & Links SHALL offer an optional Phone Country Code, saved as "+" and 1 to 3 digits, and an optional Work Location, free text up to 100 characters. A code that is not a calling code SHALL be refused. The extension's profile read SHALL return both.
+My Profile's Contact & Links SHALL offer an optional Phone Country, a searchable list of countries with their calling codes, saved as the country with its code ("Canada (+1)") or as a code alone ("+44") when only a code is typed, and an optional Work Location, free text up to 100 characters. Text that is neither SHALL be refused. The extension's profile read SHALL return both.
+
+#### Scenario: A country that shares its code
+- **WHEN** the user picks Canada as the Phone Country
+- **THEN** "Canada (+1)" is saved and shown
 
 #### Scenario: A code typed without a plus
-- **WHEN** the user saves "44" as the Phone Country Code
+- **WHEN** the user saves "44" as the Phone Country
 - **THEN** "+44" is saved and shown
 
 #### Scenario: Not a calling code
-- **WHEN** the user saves "UK" as the Phone Country Code
-- **THEN** nothing is saved and the field says "Enter a country code, such as +1 or +44."
+- **WHEN** the user saves "Atlantis" as the Phone Country
+- **THEN** nothing is saved and the field says "Pick a country, or enter a code such as +44."
 
 #### Scenario: The extension reads the profile
 - **WHEN** the extension reads a profile with "+44" and "London" saved

@@ -63,8 +63,9 @@ file for columns, and `../../alembic/CLAUDE.md` before writing a migration.
   saved. NULL until onboarding completes.
 - **`resume_header_extra`** (100 characters) is the resume header's Additional
   line. It never goes to a model: no model path reads the profile.
-- **`phone_country`** is the phone's calling code as forms ask it, always
-  "+" and 1 to 3 digits (`schemas/profile.calling_code` writes it).
+- **`phone_country`** is the phone's country with its code as forms ask
+  it, "Canada (+1)", or the code alone, "+44" (`schemas/profile.calling_code`
+  writes it; #352: +1 alone can't tell Canada from the US).
   **`work_location`** is where the student will work from, free text; NULL
   means `location`. Both are for the extension (#305, #286).
 - **`updated_at`** is maintained by SQLAlchemy's `onupdate`, which misses edits
@@ -262,6 +263,11 @@ not say company or scraped: that is `company_id IS NULL`.
   clears a stored one. The Jobs page's two-week window reads `posted_at`,
   or `created_at` for a job the board gives no date (`in_window()` in
   `../queries/jobs/filters.py`).
+- **`first_listed_at`** and **`relisted_at`** are set together, only for a job
+  put up again (#327): its date moved over 7 days within one source, or
+  Jobright lists a copy over 7 days newer. NULL means one known date. The
+  first never moves. The import writes them; only the job's own page reads
+  them.
 
 ### Locations (`locations.py`, `job_locations`)
 
@@ -417,6 +423,14 @@ One row per applicant and directory key (`queries/companies.py`). `created_at`
 is the Follow press: a second press never moves it. `told_job_ids` holds only
 the jobs the user was told about; the row is locked while it is read and
 written, and committed before any email.
+
+### `hidden_companies`
+
+One row per applicant and directory key (#364). `name` lets Settings list a
+company with no open job left. `queries/companies.py` `fetch_hidden_companies`
+turns the keys into the spellings `JobFilters.hidden_companies` leaves out:
+every job list and every match, never one company's own page (`?company=`), and
+never an application the user already has.
 
 ## Application answers (`autofill_answers.py`)
 

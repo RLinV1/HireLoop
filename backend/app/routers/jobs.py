@@ -96,7 +96,7 @@ from app.deps import (
     get_signed_in_applicant_id,
 )
 from app.models import dto
-from app.queries.companies import listed_directory
+from app.queries.companies import fetch_hidden_companies, listed_directory
 from app.queries.jobs import home, kept
 from app.queries.jobs.facets import (
     fetch_facets,
@@ -191,8 +191,12 @@ async def read_filters(
     hidden_sites = (
         await fetch_hidden_sites(db, applicant_id) if applicant_id and not job_site else ()
     )
+    hidden_companies = (
+        await fetch_hidden_companies(db, applicant_id) if applicant_id and company is None else ()
+    )
     return JobFilters(
         companies=companies,
+        hidden_companies=hidden_companies,
         sites=job_site,
         hidden_sites=hidden_sites,
         places=location,

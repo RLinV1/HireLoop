@@ -4,7 +4,7 @@ hold model schema for profile table
 import datetime
 import uuid
 
-from sqlalchemy import DateTime, ForeignKey, String, text
+from sqlalchemy import DateTime, ForeignKey, SmallInteger, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,10 +59,10 @@ class Applicant_Profile(Profile):
     # Where the student lives, as forms ask it ("Stony Brook, NY"; KAN-372).
     # Free text: not a job-search place (applicant_locations holds those).
     location: Mapped[str | None] = mapped_column(String(100))
-    # The phone's country calling code as forms ask it, "+44" (#305): "+"
-    # and 1 to 3 digits. NULL means the extension works it out from the
+    # The phone's country with its calling code, "Canada (+1)" (#352), or the
+    # code alone, "+44" (#305). NULL means the extension works it out from the
     # number or the home country and marks it to check.
-    phone_country: Mapped[str | None] = mapped_column(String(4))
+    phone_country: Mapped[str | None] = mapped_column(String(80))
     # Where the student will work from, as forms ask it ("for payroll tax
     # purposes"; #286). Free text, "New York, NY". NULL means `location`.
     work_location: Mapped[str | None] = mapped_column(String(100))
@@ -85,6 +85,7 @@ class Applicant_Profile(Profile):
     # came back None after an ORM-constructed Applicant_Profile() until
     # `default=False` was added.
     job_alerts_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    follow_up_days: Mapped[int] = mapped_column(SmallInteger, default=14, server_default=text("14"))
 
     @property
     def email_for_employers(self) -> str:

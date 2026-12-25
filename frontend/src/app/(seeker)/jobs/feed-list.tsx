@@ -10,16 +10,23 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import { companyList } from "@/lib/companies";
 
 import { keep, keepSnapshot, readKept, readSnapshot, subscribe } from "./feed-pages";
-import { leavesFeed, onFeed, stagesNow } from "./feed-stages";
+import { onFeed, stagesNow, withoutHidden } from "./feed-stages";
 import { PAGE_SIZE } from "./filter-query";
 import type { ApplicationStage } from "../auto-apply/actions";
 import { ListingCard } from "./listing-card";
 import { useHydrated } from "../local-time";
 import { nextPage, type ListSource } from "./list-pages";
 import type { JobListing } from "./listings";
-import { readStageChanges, rememberList, subscribeStageChanges } from "./shown-list";
+import {
+  readHidden,
+  readStageChanges,
+  rememberList,
+  subscribeHidden,
+  subscribeStageChanges,
+} from "./shown-list";
 
 /**
  * The feed's cards on /jobs and /search, and its Load More (KAN-171). The
@@ -110,11 +117,13 @@ export function FeedList({
   // Each job's stage as of now: the server's, with the seeker's changes since.
   const changes = useSyncExternalStore(subscribeStageChanges, readStageChanges, () => null);
   const now = stagesNow(stages, changes, drawnAt);
+  const hidden = useSyncExternalStore(subscribeHidden, readHidden, () => null);
+  const hiddenNow = companyList(query) ? null : hidden;
   const handedFirst = initial.filter((job) => !applied.has(job.id));
-  const first = onFeed(handedFirst, now);
+  const first = withoutHidden(onFeed(handedFirst, now), hiddenNow);
   const firstPage = new Set(initial.map((job) => job.id));
   const handedLoaded = (mine?.jobs ?? []).filter((job) => !firstPage.has(job.id));
-  const loaded = onFeed(handedLoaded, now);
+  const loaded = withoutHidden(onFeed(handedLoaded, now), hiddenNow);
   // How many roles the API has handed over, the next page's offset. Counted
   // before dropping repeats, so a repeat doesn't shift the next page back.
   const offset = mine?.offset ?? initial.length;
@@ -196,12 +205,12 @@ export function FeedList({
     start(async () => {
       // Every job that left since the API handed it over moved the rest up
       // one; asking from further back only sends repeats, dropped by id.
-      const gone = [...handedFirst, ...handedLoaded].filter((job) => leavesFeed(now[job.id]));
+      const gone = handedFirst.length + handedLoaded.length - first.length - loaded.length;
       const page = await nextPage({
         query,
         source,
         jobs: [...initial, ...handedLoaded],
-        offset: Math.max(0, offset - gone.length),
+        offset: Math.max(0, offset - gone),
       });
       if (page.error != null) {
         setError("Couldn't load more jobs. Try again in a moment.");
@@ -213,7 +222,7 @@ export function FeedList({
         path,
         query,
         jobs: [...handedLoaded, ...fresh],
-        offset: page.offset + gone.length,
+        offset: page.offset + gone,
         more: page.more,
       });
       setSaid(

@@ -104,6 +104,8 @@ export function CreateEventDialog({
   jobId,
   applications,
   defaultDay,
+  defaultKind,
+  label = "Create Event",
   variant = "secondary",
   iconOnly = false,
 }: {
@@ -113,7 +115,9 @@ export function CreateEventDialog({
   applications?: EventTarget[];
   /** The date field's first value, "YYYY-MM-DD". */
   defaultDay?: string;
-  variant?: "default" | "secondary";
+  defaultKind?: NewEventKind;
+  label?: string;
+  variant?: "default" | "secondary" | "section";
   /** The narrow Calendar's toolbar (KAN-578): the plus alone, named for a
    *  screen reader and in its tooltip. */
   iconOnly?: boolean;
@@ -131,9 +135,9 @@ export function CreateEventDialog({
                 <PlusIcon />
               </Button>
             ) : (
-              <Button variant={variant} size="sm">
-                <PlusIcon />
-                Create Event
+              <Button variant={variant} size={variant === "section" ? undefined : "sm"}>
+                {variant !== "section" && <PlusIcon />}
+                {label}
               </Button>
             )
           }
@@ -146,6 +150,7 @@ export function CreateEventDialog({
             jobId={jobId}
             applications={applications}
             defaultDay={defaultDay}
+            defaultKind={defaultKind}
             onDone={() => setOpen(false)}
           />
         )}
@@ -158,15 +163,17 @@ function CreateEventForm({
   jobId,
   applications,
   defaultDay,
+  defaultKind = "interview",
   onDone,
 }: {
   jobId?: string;
   applications?: EventTarget[];
   defaultDay?: string;
+  defaultKind?: NewEventKind;
   onDone: () => void;
 }) {
   const router = useRouter();
-  const [kind, setKind] = useState<NewEventKind>("interview");
+  const [kind, setKind] = useState<NewEventKind>(defaultKind);
   const [target, setTarget] = useState(jobId ?? "");
   const [day, setDay] = useState(defaultDay ?? "");
   const [allDay, setAllDay] = useState(false);

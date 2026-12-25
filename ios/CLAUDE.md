@@ -80,7 +80,7 @@ when the screens change.
   the bearer token to another host. Path pieces (ids) are percent-encoded one
   by one. Info.plist's ATS allows plain http only for local networking
   (`NSAllowsLocalNetworking`); `ServerAddress` is the gate. `.lan` names are
-  not local to ATS, so `ServerAddress` refuses `http://` to one (https or the
+  not local to ATS (single-word names are), so `ServerAddress` refuses `http://` to one (https or the
   IP address works).
 - **Tokens stay on the phone**: the Keychain,
   `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronizable.
@@ -105,7 +105,8 @@ when the screens change.
   `AppModel` keeps them in the settings (`savedDeck`, job postings only, no
   token) with the server and applicant they belong to. The next sign-in to
   that account sends the unsent swipes, in order, in one turn of the write
-  lock before its first deal, and offers Undo at once; any other account
+  lock before its first deal, and offers Undo at once, for a day after the
+  last change (#350); any other account
   gets nothing. A job that has an application by then keeps it (#349): the
   swipe had arrived, or the user changed the job on the website since. A job
   taken off the queue there has none, so its swipe is sent again. A saved swipe that still can't reach the server puts its

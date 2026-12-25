@@ -44,6 +44,13 @@ PUT    /applicants/{id}/bank/skills/order        SkillOrder -> 204
        twice is 422. GET /bank lists skills in this order, and a skill
        never placed after the placed ones by group and name; a skill added
        after an order goes last.
+GET    /applicants/{id}/bank/missing-skills      -> MissingSkills
+       The skills that two or more of the student's saved jobs ask for and
+       their Experiences do not show, most asked for first, at most 10, each
+       with its jobs (`services/missing_skills.py`). Read from the postings'
+       cached keywords alone: no model runs and nothing is written.
+       `read_jobs` of `saved_jobs` have a current cache; the rest are in no
+       count.
 POST   /applicants/{id}/bank/sections            CustomSectionCreate -> 201 CustomSectionResponse
        A section the student names (KAN-498): `layout` "entries" or
        "lines". ?resume_id= as for entries (an upload owns it; under a built
@@ -94,6 +101,7 @@ from workit_scout.llm import LLM
 from app.db import get_session, get_supabase
 from app.deps import get_current_account, owned_applicant
 from app.models.resume import Resume
+from app.queries.applications import saved_postings
 from app.queries.bank import owned_upload_id
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.bank import (
@@ -111,16 +119,19 @@ from app.schemas.bank import (
     EntryUpdate,
     ImportRequest,
     ImportResponse,
+    MissingSkills,
     SkillCreate,
     SkillOrder,
     SkillResponse,
     SkillUpdate,
 )
 from app.services import bank as service
-from app.services import built_resumes, stored_files
+from app.services import built_resumes, missing_skills, stored_files
+from app.services.ats_score import from_view
 from app.services.bank import bank_response, entry_response
 from app.services.models import get_reading_llm
 from app.services.resume_reading import read_upload
+from app.services.resume_view import all_chosen, build_view
 from app.services.text_extraction import extract
 
 router = APIRouter(prefix="/applicants/{applicant_id}/bank", tags=["bank"])
@@ -161,6 +172,17 @@ async def get_bank(
     rows, so an id that is not theirs adds nothing."""
     bank = await service.load_bank(session, applicant_id, local_to=[built_resume_id] if built_resume_id else [])
     return bank_response(bank, await service.load_holdings(session, applicant_id))
+
+
+@router.get("/missing-skills", response_model=MissingSkills)
+async def get_missing_skills(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> MissingSkills:
+    saved = await saved_postings(session, applicant_id)
+    bank = await service.load_bank(session, applicant_id)
+    shown = from_view(build_view(bank, all_chosen(bank)), email=None, phone=None)
+    return missing_skills.count(saved, shown.text)
 
 
 async def _target(

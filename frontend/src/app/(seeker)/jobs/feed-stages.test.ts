@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { KEEP_CHANGES, leavesFeed, onFeed, stagesNow, withChange } from "./feed-stages.ts";
+import {
+  KEEP_CHANGES,
+  leavesFeed,
+  onFeed,
+  stagesNow,
+  withChange,
+  withoutHidden,
+} from "./feed-stages.ts";
 
 test("saved, in progress and applied jobs leave the feed; auto apply's stay", () => {
   for (const stage of [
@@ -51,4 +58,17 @@ test("the tab keeps the newest changes only", () => {
   assert.equal(ids.length, KEEP_CHANGES);
   assert.equal(ids.includes("job0"), false);
   assert.equal(ids.includes(`job${KEEP_CHANGES + 4}`), true);
+});
+
+test("a hidden company's jobs leave the list, but not the job open beside it", () => {
+  const jobs = [
+    { id: "a", company: "Acme" },
+    { id: "b", company: "Other" },
+    { id: "c", company: "Acme, Inc." },
+  ];
+  const ids = (keep?: string) =>
+    withoutHidden(jobs, { acme: ["Acme", "Acme, Inc."] }, keep).map((job) => job.id);
+  assert.deepEqual(ids(), ["b"]);
+  assert.deepEqual(ids("c"), ["b", "c"]);
+  assert.equal(withoutHidden(jobs, null), jobs);
 });

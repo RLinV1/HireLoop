@@ -103,6 +103,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from workit_scout.llm import LLM, InvalidReply, ScoutUnavailable
+from workit_scraper.shortlist import _REPOST_DAYS
 
 from app.config import get_settings
 from app.db import get_engine
@@ -150,7 +151,7 @@ _PAGE_COLUMNS = (
     "start_term", "sponsorship",
 )
 _PAY_COLUMNS = ("salary", "salary_min", "salary_max", "salary_currency", "salary_period")
-# asyncpg allows 32,767 parameters a statement; a row here binds 22.
+# asyncpg allows 32,767 parameters a statement; a row here binds 24.
 _CHUNK = 1000
 # Keyword extractions a run makes by default, among its own new and changed
 # jobs: one model call each, so a run that changes thousands of jobs leaves
@@ -308,6 +309,8 @@ def prepare(
             # card; None leaves the card to tidy location_raw itself.
             "location_label": resolved[listing.location].label,
             "posted_at": parse_posted_at(listing.posted_at),
+            "first_listed_at": parse_posted_at(listing.first_listed_at),
+            "relisted_at": parse_posted_at(listing.relisted_at),
             "status": dto.job_post_status.published,
             "job_type": listing.job_type,
             "min_years_experience": listing.min_years_experience,
@@ -353,6 +356,16 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
         merged["posted_at"] = case(
             (or_(*map(_jobs.c.apply_url.like, _MOVING_DATES)), func.least(new.posted_at, _jobs.c.posted_at)),
             else_=merged["posted_at"],
+        )
+        again = and_(
+            merged["posted_at"] > _jobs.c.posted_at + datetime.timedelta(days=_REPOST_DAYS),
+            _jobs.c.source.is_not_distinct_from(new.source),
+        )
+        merged["first_listed_at"] = func.coalesce(
+            _jobs.c.first_listed_at, new.first_listed_at, case((again, _jobs.c.posted_at)),
+        )
+        merged["relisted_at"] = func.coalesce(
+            new.relisted_at, case((again, merged["posted_at"])), _jobs.c.relisted_at,
         )
         for col in _PAGE_COLUMNS:
             merged[col] = case((unread, func.coalesce(new[col], _jobs.c[col])), else_=new[col])

@@ -219,6 +219,7 @@ def test_start_batch_leaves_out_the_job_systems_turned_off(monkeypatch):
     monkeypatch.setattr(pipeline, "fetch_disabled_job_systems", disabled)
     db = SimpleNamespace(commit=AsyncMock())
     monkeypatch.setattr(pipeline, "fetch_hidden_sites", AsyncMock(return_value=[]))
+    monkeypatch.setattr(pipeline, "fetch_hidden_companies", AsyncMock(return_value=()))
     monkeypatch.setattr(pipeline, "queue_applications", AsyncMock(return_value=set()))
 
     asyncio.run(pipeline.start_batch(db, SimpleNamespace(id=uuid.uuid4())))

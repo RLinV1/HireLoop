@@ -1,6 +1,6 @@
 "use client";
 
-import { ExportIcon } from "@phosphor-icons/react/ssr";
+import { ExportIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 
 import { STAGE_ICON } from "../stage-colors";
 import { ApplyDialog } from "./apply-button";
+import { useHideCompany } from "./use-hide-company";
 
 /**
  * A job's "⋯" (2026-11-09, after Simplify's): the actions a student needs
@@ -27,6 +28,9 @@ import { ApplyDialog } from "./apply-button";
  *                      applicant who has not marked it already. Up Next's ⋯
  *                      (../auto-apply/row-menu.tsx) has the same row, by the
  *                      same name and glyph, opening the same dialog (KAN-818).
+ *   Hide This Company  its jobs leave every list and match, with Undo (#364,
+ *                      ./use-hide-company.ts). Settings > Job Preferences
+ *                      shows it again. Only for a signed-in applicant.
  *   Share              the device's share sheet where there is one, else the
  *                      job's link copied, with a toast.
  *
@@ -61,6 +65,7 @@ export function JobMoreMenu({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { hide } = useHideCompany();
   const [asking, setAsking] = useState(false);
   const askable = canMarkApplied && !applied;
   const Applied = STAGE_ICON.applied;
@@ -113,6 +118,12 @@ export function JobMoreMenu({
           {askable && (
             <DropdownMenuItem onClick={() => setAsking(true)}>
               <Applied className="text-ink size-4" />I Already Applied
+            </DropdownMenuItem>
+          )}
+          {canMarkApplied && (
+            <DropdownMenuItem onClick={() => hide(company)}>
+              <EyeSlashIcon aria-hidden className="text-ink size-4" />
+              Hide This Company
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => void share()}>

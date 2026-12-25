@@ -3,6 +3,8 @@ import { Suspense } from "react";
 
 import { getProfilePage } from "@/lib/profile-page-actions";
 
+import { getTrackerUnscored } from "../applications/data";
+import { FollowUps } from "../applications/follow-ups";
 import { getAppliedApplications, getHeadline } from "./data";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
@@ -132,6 +134,11 @@ export default async function HomePage() {
           <InstalledToast />
         </Suspense>
       }
+      followUps={
+        <Suspense fallback={null}>
+          <HomeFollowUps />
+        </Suspense>
+      }
       tiles={
         <Suspense fallback={<HeadlineSkeleton />}>
           <HeadlineTiles stats={stats} />
@@ -154,6 +161,11 @@ export default async function HomePage() {
       }
     />
   );
+}
+
+async function HomeFollowUps() {
+  const { applications } = await getTrackerUnscored();
+  return <FollowUps applications={applications} className="min-w-0 flex-1 basis-80" />;
 }
 
 /** The four numbers once the scores and the tracker are in. The range

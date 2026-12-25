@@ -81,6 +81,13 @@ in the user's own database.
 - The screens draw an event as `tracker.ts` does: `assessment` is a deadline,
   and `other` and `confirmation` are a follow-up.
 
+### Follow-up suggestions
+
+The website works out which applications are quiet (`applications/follow-up.ts`)
+from the tracker it already reads. The API stores only the two choices:
+`job_applications.follow_up_dismissed_at`, written once, and
+`applicant_profiles.follow_up_days` (0 to 60, 0 is off).
+
 ### Routes
 
 Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):

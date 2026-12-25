@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change interview-prep. Update Purpose after archive.
+How HireLoop helps the user prepare for an interview from the job posting and their own experiences, without inventing anything about them.
 
 ## Requirements
 

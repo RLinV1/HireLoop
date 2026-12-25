@@ -54,6 +54,8 @@ export type JobListing = {
    *  city (job_postings.location_label); null leaves `location` to be tidied. */
   location_label: string | null;
   posted_at: string | null;
+  first_listed_at?: string | null;
+  relisted_at?: string | null;
   logo_url: string | null;
   /** The employer's own website, "goldmansachs.com", which the logo is drawn
    *  from (KAN-442, `jobLogo`); null when the scraper found none. Absent from

@@ -65,3 +65,13 @@ export function withChange(
   const kept = rest.sort(([, a], [, b]) => a.at - b.at).slice(-(KEEP_CHANGES - 1));
   return Object.fromEntries([...kept, [jobId, change]]);
 }
+
+export function withoutHidden<T extends { id: string; company: string }>(
+  jobs: T[],
+  hidden: Record<string, string[]> | null,
+  keep?: string,
+): T[] {
+  if (!hidden) return jobs;
+  const names = new Set(Object.values(hidden).flat());
+  return jobs.filter((job) => job.id === keep || !names.has(job.company));
+}

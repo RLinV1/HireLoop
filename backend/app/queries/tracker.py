@@ -171,6 +171,21 @@ async def set_apply_by(
     return True
 
 
+async def dismiss_follow_up(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    '''settles the suggestion to follow up on an application, for good.
+    False when there is no application'''
+    found = await db.scalar(
+        update(Job_Application)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job_id)
+        .values(follow_up_dismissed_at=func.coalesce(Job_Application.follow_up_dismissed_at, func.now()))
+        .returning(Job_Application.job_id)
+    )
+    if found is None:
+        return False
+    await db.commit()
+    return True
+
+
 def advance(current: application_stage, kind: application_event_kind) -> application_stage | None:
     '''the stage an event of `kind` moves an application at `current` to,
     or None when it stays: only forward, never back'''
