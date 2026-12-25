@@ -36,3 +36,8 @@ export function connectionsFilesError(files: { name: string; size: number }[]): 
   if (!name.endsWith(".csv")) return "Only Connections.csv, a .csv file, is accepted.";
   return files[0].size > MAX_BYTES ? "The file must be 5 MB or less." : null;
 }
+
+/** "1 connection", "2,048 connections". */
+export function connectionCount(count: number): string {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "connection" : "connections"}`;
+}

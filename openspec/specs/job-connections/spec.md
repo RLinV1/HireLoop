@@ -237,3 +237,12 @@ The job page SHALL show an ATS Score tab for a signed-in applicant and a Connect
 #### Scenario: Signed out
 - **WHEN** someone signed out opens a job with `?tab=ats`
 - **THEN** the Overview opens and there is no ATS Score tab
+
+### Requirement: The import counts one connection in the singular
+
+The LinkedIn connections card SHALL say "1 connection" for an import of one person, and the count with "connections" for any other number.
+
+#### Scenario: A file with one connection
+
+- **WHEN** an applicant imports a Connections.csv that lists one person
+- **THEN** the card says "Imported 1 connection." and "1 connection, imported" with the day
