@@ -90,7 +90,7 @@ async def test_description_batches_include_partial_tail(monkeypatch):
     monkeypatch.setattr(
         descriptions, "_describe_one", lambda row, robots: (row, None, "failed")
     )
-    commit = AsyncMock(side_effect=lambda connection, batch, resolver: (0, len(batch)))
+    commit = AsyncMock(side_effect=lambda connection, batch, resolver, role_resolver: (0, len(batch)))
     monkeypatch.setattr(descriptions, "commit_description_batch", commit)
     summary = {"descriptions_fetched": 0, "descriptions_failed": 0}
 
