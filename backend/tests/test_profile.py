@@ -191,6 +191,20 @@ async def test_the_home_location_saves_reads_back_and_clears(database):
             assert (await c.get(url)).json()["location"] == "Stony Brook, NY"
             assert (await c.patch(url, json={"location": "x" * 101})).status_code == 422
             assert (await c.patch(url, json={"location": ""})).json()["location"] is None
+
+            # The phone country (#305) and the work location (#286) save,
+            # read back and clear the same way
+            got = (await c.get(url)).json()
+            assert (got["phone_country"], got["work_location"]) == (None, None)
+            res = await c.patch(url, json={"phone_country": "44", "work_location": " New York, NY "})
+            assert res.status_code == 200, res.text
+            assert (res.json()["phone_country"], res.json()["work_location"]) == ("+44", "New York, NY")
+            got = (await c.get(url)).json()
+            assert (got["phone_country"], got["work_location"]) == ("+44", "New York, NY")
+            assert (await c.patch(url, json={"phone_country": "+0"})).status_code == 422
+            assert (await c.patch(url, json={"work_location": "x" * 101})).status_code == 422
+            res = await c.patch(url, json={"phone_country": "", "work_location": None})
+            assert (res.json()["phone_country"], res.json()["work_location"]) == (None, None)
     finally:
         app.dependency_overrides.pop(get_current_account, None)
 
@@ -200,3 +214,34 @@ def test_job_alerts_take_true_or_false_but_never_null():
     assert "job_alerts_enabled" not in ApplicantProfileUpdate().model_fields_set
     with pytest.raises(ValidationError):
         ApplicantProfileUpdate.model_validate({"job_alerts_enabled": None})
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [("44", "+44"), ("+44", "+44"), ("0044", "+44"), ("+ 44", "+44"), (" +1 ", "+1"),
+     ("(+353)", "+353"), ("", None), ("  ", None), (None, None)],
+)
+def test_a_phone_country_is_stored_as_a_plus_and_its_digits(typed, stored):
+    assert ApplicantProfileUpdate(phone_country=typed).phone_country == stored
+
+
+@pytest.mark.parametrize("bad", ["0", "+0", "+01", "1234", "+", "00", "abc", "+4a", "United Kingdom"])
+def test_a_phone_country_that_is_not_a_calling_code_is_refused(bad):
+    with pytest.raises(ValidationError):
+        ApplicantProfileUpdate(phone_country=bad)
+
+
+def test_patch_refuses_a_bad_phone_country_with_a_plain_message(client):
+    http, session = client
+    res = http.patch(URL, json={"phone_country": "UK"})
+    assert res.status_code == 422
+    assert res.json()["detail"][0]["msg"] == "Enter a country code, such as +1 or +44"
+    assert session.commits == 0
+
+
+def test_patch_saves_the_phone_country_and_the_work_location(client):
+    http, session = client
+    res = http.patch(URL, json={"phone_country": "+353", "work_location": "Remote from Dublin"})
+    assert res.status_code == 200
+    assert (res.json()["phone_country"], res.json()["work_location"]) == ("+353", "Remote from Dublin")
+    assert (session.profile.phone_country, session.profile.work_location) == ("+353", "Remote from Dublin")

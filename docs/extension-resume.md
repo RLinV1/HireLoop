@@ -97,7 +97,9 @@ fill should match the starred resume, not what was typed in HireLoop.
   2-4 word line, no digits or "@", title-cased when all caps), email, phone,
   a "City, ST" place, LinkedIn, GitHub and one other website. Each one it
   finds replaces the profile's; the rest stay the profile's. `from_resume`
-  lists what was replaced.
+  lists what was replaced. A phone it takes that is written with its own
+  code ("+44 ...", "0044 ...") clears the saved `phone_country`, so the code
+  is read from that number instead.
 - **A built resume keeps the profile's details**, because its header prints
   the profile's.
 - **The bank follows the selected resume** (`bank_for_resume`). An upload
