@@ -1,7 +1,7 @@
 """company_follows
 
 Revision ID: a9c4e2f7b1d8
-Revises: d3a7f5c1e842
+Revises: e5c1a9b47d20
 Create Date: 2026-12-25 12:00:00.000000
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision: str = 'a9c4e2f7b1d8'
-down_revision: str | Sequence[str] | None = 'd3a7f5c1e842'
+down_revision: str | Sequence[str] | None = 'e5c1a9b47d20'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
