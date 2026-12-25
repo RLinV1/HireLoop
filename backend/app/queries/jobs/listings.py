@@ -13,6 +13,7 @@ import uuid
 
 from sqlalchemy import Row, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from workit_scraper.providers.model import _placeless
 
 from app.models.jobs import Job_Post
 from app.queries.jobs.filters import (
@@ -66,7 +67,7 @@ def to_listing(row: Row, description: str | None = None) -> JobListing:
         form_url=row.form_url,
         experience_level=row.experience_level.value if row.experience_level else None,
         work_style=row.work_style,
-        location=row.location_raw,
+        location=None if _placeless(row.location_raw) else row.location_raw,
         location_label=row.location_label,
         posted_at=row.posted_at.isoformat() if row.posted_at else None,
         logo_url=row.company_logo_url,

@@ -115,6 +115,7 @@ _SEGMENT_SPLIT = re.compile(r"\s*[•·;|/\n]\s*|(?<=\S) or (?=\S)")
 _AND_SPLIT = re.compile(r"\s+(?:and|&)\s+", re.IGNORECASE)
 # Within a segment: commas, brackets, and a dash with spaces round it ("Remote
 # - US"). An unspaced hyphen is part of a name ("Winston-Salem").
+_OFFICE_CODE = re.compile(r"\s*([A-Z]{2})-([^-,]{3,})-([^-,]+?)\s*")
 _PIECE_SPLIT = re.compile(r"[,()\[\]]|\s+[-–—]\s+")
 
 # A city this size, with no US namesake, beats a qualifier it doesn't fit:
@@ -385,6 +386,8 @@ class LocationResolver:
                     cities.append(city)
                 else:
                     cities = None
+            if office := self._office_city(segment):
+                cities = [office]
             if cities:
                 labels.extend(cities)
                 rewritten = True
@@ -392,6 +395,25 @@ class LocationResolver:
                 labels.append(" ".join(segment.split()))
         label = "; ".join(dict.fromkeys(labels)) if rewritten else None
         return Resolution(tuple(places), tuple(dict.fromkeys(unresolved)), label)
+
+    def _office_city(self, segment: str) -> str | None:
+        '''
+        the city of an office code, "PL-Warsaw-Lixa C": a country code, a city
+        of that country, then a part that names no place or arrangement
+        '''
+        code = _OFFICE_CODE.fullmatch(segment)
+        if code is None:
+            return None
+        country, name, site = code[1], normalize(code[2]), normalize(code[3])
+        if name in self._state_regions or self._known(site) or _FILLER_RE.search(site):
+            return None
+        own, _alternate = self._gaz.cities.get(name, ([], []))
+        found = self._pick_city([c for c in own if c.country == country])
+        if found is None:
+            return None
+        if country != "US":
+            return code[2]
+        return _city_label(found, self._to_place(found[0], found[1]))
 
     def _segments(self, text: str) -> list[str]:
         out = []
