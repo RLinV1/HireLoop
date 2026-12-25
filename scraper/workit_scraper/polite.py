@@ -58,20 +58,18 @@ def _folds(origin: str) -> bool:
     return any(host.endswith(f".{domain}") for domain in FOLD_CASE)
 
 
-_UNRESERVED = frozenset(string.ascii_letters + string.digits + "-._~")
+_PLAIN = frozenset(string.ascii_letters + string.digits + "-._~!&'()+,/:;=@[]")
 _OCTET = re.compile("%([0-9A-Fa-f]{2})")
 _TOKEN = re.compile("[A-Za-z_-]*")
 
 
 def _octet(match: re.Match[str]) -> str:
     char = chr(int(match[1], 16))
-    return char if char in _UNRESERVED else match[0].upper()
+    return char if char in _PLAIN else match[0].upper()
 
 
 def _canonical(text: str) -> str:
-    text = _OCTET.sub(_octet, quote(text, safe="!#$&'()*+,/:;=?@[]%", errors="replace"))
-    head, mark, query = text.partition("?")
-    return head + mark + query.replace("%3A", ":").replace("%2F", "/")
+    return _OCTET.sub(_octet, quote(text, safe="!#$&'()*+,/:;=?@[]%", errors="replace"))
 
 
 class _Rule(NamedTuple):
@@ -146,11 +144,12 @@ class _Rules(RobotFileParser):
         path = parts.path or "/"
         if path == "/robots.txt":
             return True
-        if parts.query:
+        if parts.query or url.partition("#")[0].endswith("?"):
             path = f"{path}?{parts.query}"
         path = _canonical(path).replace("*", "%2A").replace("$", "%24")
         token = useragent.split("/")[0].strip().lower()
-        ours = [rules for agents, rules in self._groups if token in agents]
+        names = {token, token.removesuffix("-scraper")}
+        ours = [rules for agents, rules in self._groups if names & agents]
         ours = ours or [rules for agents, rules in self._groups if "*" in agents]
         matched = (
             (rule.length, rule.allow) for rules in ours for rule in rules if rule.matches(path)

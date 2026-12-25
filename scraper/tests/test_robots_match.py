@@ -80,8 +80,22 @@ def test_percent_encoding_is_compared_consistently(rule: str, path: str) -> None
     assert not allowed(f"User-agent: *\nDisallow: {rule}\n", path)
 
 
-def test_an_encoded_slash_is_not_a_path_separator() -> None:
-    assert allowed("User-agent: *\nDisallow: /a/b\n", "/a%2Fb")
+@pytest.mark.parametrize(
+    ("rule", "path"),
+    [
+        ("/a,b", "/a%2Cb"),
+        ("/jobs(x)", "/jobs%28x%29"),
+        ("/jobs?q=a%40b", "/jobs?q=a@b"),
+        ("/*redirect=%2F", "/login?redirect=%2F"),
+        ("/jobs?", "/jobs?"),
+    ],
+)
+def test_a_reserved_character_is_refused_in_either_form(rule: str, path: str) -> None:
+    assert not allowed(f"User-agent: *\nDisallow: {rule}\n", path)
+
+
+def test_an_encoded_slash_counts_as_a_slash() -> None:
+    assert not allowed("User-agent: *\nDisallow: /a/b\n", "/a%2Fb")
 
 
 @pytest.mark.parametrize(
@@ -111,6 +125,7 @@ def test_rules(rules: str, path: str, expected: bool) -> None:
     [
         ("User-agent: HireLoop-Scraper\nDisallow: /", False),
         ("User-agent: hireloop-scraper/2.0\nDisallow: /", False),
+        ("User-agent: HireLoop\nDisallow: /", False),
         ("User-agent: scraper\nDisallow: /\n\nUser-agent: *\nDisallow:", True),
         ("User-agent: *\nDisallow: /\n\nUser-agent: hireloop-scraper\nDisallow:", True),
         (

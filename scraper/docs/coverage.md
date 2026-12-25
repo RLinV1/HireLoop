@@ -34,14 +34,15 @@ library's `urllib.robotparser` takes the first matching rule and reads `*` as a
 plain character (checked on Python 3.12 and 3.14).
 
 - Every group naming our product token (`hireloop-scraper`, any case) is merged;
-  with none, the `*` groups. A part of the token (`scraper`) does not name us.
+  `HireLoop` names us too. With none, the `*` groups. A part of the token
+  (`scraper`) does not name us.
 - Only `Allow` and `Disallow` end a run of `User-agent` lines: a `Crawl-delay`,
   `Sitemap` or blank line between them does not.
 - The longest matching pattern wins, `Allow` on a tie. `*` matches any run, a
   trailing `$` the end. An empty `Disallow` allows. `/robots.txt` is always
   allowed.
-- Paths and patterns are compared percent-encoded in one form. In a query, `:`
-  and `/` equal `%3A` and `%2F`, as in the RFC's example.
+- Paths and patterns are compared in one form: an encoded character (`%2C`, `%2F`)
+  equals the plain one, except `*`, `$`, `?`, `#` and `%`.
 - The match walks the pattern's parts with `str.find`, with no regex, so a
   hostile file cannot make it backtrack.
 - Crawl-delay is read separately and its group is chosen as before
