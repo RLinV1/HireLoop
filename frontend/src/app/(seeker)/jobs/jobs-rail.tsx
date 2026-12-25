@@ -144,7 +144,7 @@ export function JobsRailFrame({ view, children }: { view: JobsView; children: Re
         {split && !words && (
           <JobsTabs
             view="jobs"
-            className={cn("shrink-0 pt-4", SEEKER_GUTTER, !onList && "hidden @4xl/main:block")}
+            className={cn("shrink-0 pt-4", SEEKER_GUTTER, !onList && "hidden @4xl/main:flex")}
           />
         )}
         {split && (
