@@ -696,6 +696,17 @@ SHALL NOT close for another copy.
 - **WHEN** a user saved a listed job and a company job board then lists the same job
 - **THEN** the saved job stays open until neither the list nor the board has it
 
+### Requirement: The daily digest follows the job preferences
+The daily digest, in the bell and by email, SHALL list only jobs the user's saved Job Preferences keep, by the Jobs page's own filter rules. When none fit, no digest SHALL be sent that day.
+
+#### Scenario: Full-time only
+- **WHEN** the user's preferences hold only Full-Time
+- **THEN** the digest lists no internship
+
+#### Scenario: Nothing fits
+- **WHEN** no match fits the user's preferences
+- **THEN** no notification and no email is sent
+
 ### Requirement: Stored slug titles are replaced by the page's title
 
 The stack SHALL read once more the page of each open iCIMS posting of the last

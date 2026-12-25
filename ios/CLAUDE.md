@@ -95,7 +95,19 @@ when the screens change.
   stage; offline, Undo stays. A swipe that fails leaves the one before it
   undoable (the server never changed), and Undo is off while a swipe is
   being written. A failed load keeps its reason (`DeckState.loadError`)
-  for the empty deck after the toast goes.
+  for the empty deck after the toast goes. A refill that read the server
+  while a swipe was on its way never marks the deck done (a page of jobs
+  just swiped looks like "no more"); the swipe's landing refills again, and
+  the empty deck shows the spinner while `DeckState.writing` is above 0. A
+  refill asked for once the deck is full again reads nothing (as Android's).
+- **Unsent swipes and Undo outlive a kill** (`SavedDeck`): the deck hands
+  `onSave` its swipes not yet written and its Undo at each change, and
+  `AppModel` keeps them in the settings (`savedDeck`, job postings only, no
+  token) with the server and applicant they belong to. The next sign-in to
+  that account sends the unsent swipes, in order, in one turn of the write
+  lock before its first deal, and offers Undo at once; any other account
+  gets nothing. A saved swipe that still can't reach the server puts its
+  card back on top. Sign-out drops them; at most 100 are kept.
 - **Back in front** (`willEnterForeground`), an empty deck loads again and
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
 - **Only the newest answer shows**: statistics reads go through `Latest`,

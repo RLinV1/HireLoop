@@ -35,7 +35,8 @@ fun autoApplyError(e: IOException, fallback: String): String =
  * A switch flips at once and goes back if the save fails. One save at a
  * time: a second tap while one is on its way changes nothing. A read that
  * overlapped a save (it may have reached the server before the save did)
- * is dropped, so it can't flip a switch back to the old value.
+ * is dropped, so it can't flip a switch back to the old value, and so is a
+ * read that a newer read overtook (as iOS's `AutoApplyPanel`).
  *
  * Called from one thread (the app's main thread), as [SwipeDeck] is.
  */
@@ -45,18 +46,23 @@ class AutoApplyPanel {
 
     /** Moves when a save starts and ends, and on [clear]: a read that saw it move is stale. */
     private var version = 0
+    /** Numbers the reads, so only the newest one's answer shows. */
+    private var reads = 0
 
     suspend fun refresh(source: AutoApplySource) {
+        val read = ++reads
         val started = version
         try {
-            val read = source.read()
-            if (version == started && !_state.value.saving) _state.value = AutoApplyState(settings = read)
+            val settings = source.read()
+            if (current(read, started)) _state.value = AutoApplyState(settings = settings)
         } catch (e: IOException) {
-            if (version == started && !_state.value.saving) {
+            if (current(read, started)) {
                 _state.update { it.copy(error = autoApplyError(e, "Couldn't load your Auto Apply settings.")) }
             }
         }
     }
+
+    private fun current(read: Int, started: Int) = read == reads && version == started && !_state.value.saving
 
     /**
      * Saves one switch. The server takes the whole object, so this reads it
@@ -82,6 +88,7 @@ class AutoApplyPanel {
     /** Signed out: nothing shown, and anything still on its way is dropped. */
     fun clear() {
         version++
+        reads++
         _state.value = AutoApplyState()
     }
 }

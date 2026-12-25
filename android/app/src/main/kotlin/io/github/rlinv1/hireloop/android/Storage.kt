@@ -6,6 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
 import io.github.rlinv1.hireloop.core.AppContract
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.DeckStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.Session
 import io.github.rlinv1.hireloop.core.SessionStore
@@ -37,8 +38,21 @@ class EncryptedSessionStore(context: Context) : SessionStore {
         }.apply()
     }
 
+    /**
+     * The swipe deck's unsent swipes and last Undo (`SavedSwipes`), beside
+     * the tokens: the jobs a user swiped are theirs, so they are encrypted
+     * too and leave with the session at sign-out.
+     */
+    val deck: DeckStore = object : DeckStore {
+        override fun read(): String? = prefs.getString(DECK, null)
+        override fun write(text: String?) {
+            prefs.edit().apply { if (text == null) remove(DECK) else putString(DECK, text) }.apply()
+        }
+    }
+
     private companion object {
         const val KEY = "session"
+        const val DECK = "deck"
         const val FILE = "hireloop_session"
 
         fun create(context: Context): SharedPreferences = EncryptedSharedPreferences.create(

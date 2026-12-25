@@ -33,8 +33,12 @@ private class FakeSource(jobs: List<String>) : DeckSource {
         return stages.filterValues { it == null }.keys.take(3).map(::card)
     }
 
+    /** When set, queue calls fail with it (the server went away for writes only). */
+    var queueFail: Exception? = null
+
     override suspend fun queue(jobId: String): ApplicationStage {
         check(); calls += "queue $jobId"
+        queueFail?.let { throw it }
         hold?.let { hold = null; it.await() }
         val stage = queueAnswer ?: Stages.QUEUED.also { stages[jobId] = it }
         return ApplicationStage(jobId, stage)
@@ -400,5 +404,160 @@ class SwipeDeckTest {
         assertTrue(deck.state.value.cards.isEmpty())
         assertTrue(deck.state.value.exhausted)
         assertTrue(deck.state.value.needsReload)
+    }
+}
+
+/** The deck's unsent swipes and last Undo kept on the phone (SavedSwipes), as after the app was killed. */
+class SavedSwipesTest {
+    private val owner = SavedSwipes.owner("https://hl.example", "me")
+
+    private fun stored(store: MemoryDeckStore): SavedDeck? =
+        store.text?.let { HireLoopApi.JSON.decodeFromString(SavedDeck.serializer(), it) }
+
+    private fun killedWith(unsent: List<SavedSwipe>, undo: SavedSwipe? = null) = MemoryDeckStore(
+        HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo)),
+    )
+
+    @Test
+    fun aSwipeOnItsWayIsSavedUntilItLandsThenUndoIsSaved() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val store = MemoryDeckStore()
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        val slow = CompletableDeferred<Unit>()
+        source.hold = slow
+        val swipe = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        assertEquals(listOf(SavedSwipe(card("a"), Swipe.RIGHT)), stored(store)!!.unsent)
+        slow.complete(Unit)
+        swipe.join()
+        assertEquals(SavedDeck(owner, undo = SavedSwipe(card("a"), Swipe.RIGHT)), stored(store))
+        // Undo taken: nothing left to keep.
+        deck.undo()
+        assertNull(store.text)
+    }
+
+    @Test
+    fun aKilledAppsUnsentSwipesAreSentInOrderBeforeTheFirstDeal() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d"))
+        val store = killedWith(listOf(SavedSwipe(card("a"), Swipe.RIGHT), SavedSwipe(card("b"), Swipe.LEFT)))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals(listOf("queue a", "pass b", "matches"), source.calls)
+        assertEquals(Stages.QUEUED, source.stages["a"])
+        assertEquals(Stages.SKIPPED, source.stages["b"])
+        assertEquals(listOf("c", "d"), deck.state.value.cards.map { it.id })
+        // Undo takes back the last of them, as if the app had never closed.
+        assertEquals("b" to Swipe.LEFT, deck.state.value.undo?.let { it.first.id to it.second })
+        assertEquals(SavedDeck(owner, undo = SavedSwipe(card("b"), Swipe.LEFT)), stored(store))
+        assertEquals(0, deck.state.value.writing)
+        assertFalse(deck.state.value.exhausted)
+    }
+
+    @Test
+    fun aSwipeTheServerHadAlreadyTakenIsSentAgainHarmlessly() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        source.stages["a"] = Stages.QUEUED
+        val store = killedWith(listOf(SavedSwipe(card("a"), Swipe.RIGHT)))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals(listOf("b"), deck.state.value.cards.map { it.id })
+        assertNull(deck.state.value.message)
+        assertEquals(Stages.QUEUED, source.stages["a"])
+    }
+
+    @Test
+    fun theLastUndoComesBackAfterAKill() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        source.stages["a"] = Stages.QUEUED
+        val store = killedWith(emptyList(), undo = SavedSwipe(card("a"), Swipe.RIGHT))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals("a", deck.state.value.undo?.first?.id)
+        deck.undo()
+        assertNull(source.stages["a"])
+        assertEquals("a", deck.state.value.cards.first().id)
+        assertNull(store.text)
+    }
+
+    @Test
+    fun aSwipeThatStillCantBeSentComesBackOnTopOnce() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        source.queueFail = Unreachable(IOException("refused"))
+        val store = killedWith(listOf(SavedSwipe(card("a"), Swipe.RIGHT)))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        // Back on top with the reason, and not dealt a second time beside itself.
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals(Unreachable.MESSAGE, deck.state.value.message)
+        assertNull(store.text)
+    }
+
+    @Test
+    fun anotherAccountsSavedSwipesAreDroppedUnsent() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        val store = killedWith(listOf(SavedSwipe(card("a"), Swipe.RIGHT)), undo = SavedSwipe(card("b"), Swipe.LEFT))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, SavedSwipes.owner("https://hl.example", "someone-else")))
+        deck.load()
+        assertEquals(listOf("matches"), source.calls)
+        assertNull(deck.state.value.undo)
+        assertNull(store.text)
+    }
+
+    @Test
+    fun aSavedDeckThePhoneCantReadIsDropped() = runTest {
+        val source = FakeSource(listOf("a"))
+        val store = MemoryDeckStore("{not json")
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals(listOf("matches"), source.calls)
+        assertNull(store.text)
+    }
+
+    @Test
+    fun aSwipeStillWaitingItsTurnWhenTheAppClosesStaysSaved() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val store = MemoryDeckStore()
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        val slow = CompletableDeferred<Unit>()
+        source.hold = slow
+        val first = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        val second = launch { deck.swipe(Swipe.LEFT) }
+        runCurrent()
+        // The app closes: the second swipe never left the phone.
+        second.cancel()
+        second.join()
+        slow.complete(Unit)
+        first.join()
+        assertEquals(listOf(SavedSwipe(card("b"), Swipe.LEFT)), stored(store)!!.unsent)
+        assertEquals(0, deck.state.value.writing)
+        assertFalse("pass b" in source.calls)
+
+        // The next launch sends it.
+        val again = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        again.load()
+        assertEquals(Stages.SKIPPED, source.stages["b"])
+        assertEquals(SavedDeck(owner, undo = SavedSwipe(card("b"), Swipe.LEFT)), stored(store))
+    }
+
+    @Test
+    fun signingOutClearsTheSavedSwipesAndALateLandingCantSaveThemAgain() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        val store = MemoryDeckStore()
+        val saved = SavedSwipes(store, owner)
+        val deck = SwipeDeck(source, refillBelow = 0, saved = saved)
+        deck.load()
+        val slow = CompletableDeferred<Unit>()
+        source.hold = slow
+        val swipe = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        assertTrue(store.text != null)
+        saved.retire()
+        assertNull(store.text)
+        slow.complete(Unit)
+        swipe.join()
+        assertNull(store.text)
     }
 }
