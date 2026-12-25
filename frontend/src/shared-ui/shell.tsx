@@ -7,12 +7,9 @@ import {
   AutoApplyGlyph,
   CalendarGlyph,
   DocumentsGlyph,
-  ExperiencesGlyph,
   HomeGlyph,
-  CompaniesGlyph,
   JobsGlyph,
   PasswordsGlyph,
-  ProfileGlyph,
   TrackerGlyph,
 } from "./glyphs.tsx";
 import { UserIcon } from "./icons.tsx";
@@ -119,9 +116,9 @@ export function AccountChip({
 
 /**
  * The rail's sections, in the order the work goes (the reasons for each are
- * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Companies, Auto Apply, Tracker,
- * Experiences, Documents, Passwords (the Password Manager), then Inbox and Calendar while they are live, and
- * Profile. One list, so the website's rail and the window's never differ.
+ * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Auto Apply, Tracker,
+ * Documents, Passwords (the Password Manager), then Inbox and Calendar while they are live.
+ * Profile opens from Home's card and the account menu (2026-12-25). One list, so the website's rail and the window's never differ.
  * Each row draws HireLoop's own glyph (./glyphs.tsx, the Orbit revamp);
  * Inbox keeps Phosphor's tray until it has one.
  */
@@ -135,17 +132,19 @@ export function seekerRail({
   return [
     {
       items: [
-        { href: "/home", label: "Home", Icon: HomeGlyph },
-        { href: "/jobs", also: ["/search"], label: "Jobs", Icon: JobsGlyph },
-        { href: "/companies", label: "Companies", Icon: CompaniesGlyph },
+        { href: "/home", also: ["/profile"], label: "Home", Icon: HomeGlyph },
+        { href: "/jobs", also: ["/search", "/companies"], label: "Jobs", Icon: JobsGlyph },
         { href: "/auto-apply", label: "Auto Apply", Icon: AutoApplyGlyph },
         { href: "/applications", label: "Tracker", Icon: TrackerGlyph },
-        { href: "/experiences", label: "Experiences", Icon: ExperiencesGlyph },
-        { href: "/resumes", also: ["/cover-letters"], label: "Documents", Icon: DocumentsGlyph },
+        {
+          href: "/resumes",
+          also: ["/cover-letters", "/experiences"],
+          label: "Documents",
+          Icon: DocumentsGlyph,
+        },
         { href: "/passwords", label: "Passwords", Icon: PasswordsGlyph },
         ...(inbox ? [{ href: "/inbox", label: "Inbox", Icon: TrayIcon }] : []),
         ...(calendar ? [{ href: "/calendar", label: "Calendar", Icon: CalendarGlyph }] : []),
-        { href: "/profile", label: "Profile", Icon: ProfileGlyph },
       ],
     },
   ];

@@ -50,7 +50,7 @@ export type HomeStat = {
 const EXCELLENT_MATCH = 80;
 
 /** How many jobs Top Matches lists (./top-matches.tsx). */
-export const TOP_MATCHES_SHOWN = 12;
+export const TOP_MATCHES_SHOWN = 5;
 
 /**
  * Home's matches, read once per render: the numbers' Excellent Matches and Top
@@ -112,7 +112,7 @@ const EXCELLENT_MATCHES_NOTE: Record<RangeKey, string> = {
  * an empty experience bank there is nothing to score, so the tile asks for
  * the bank instead. The tile opens the Jobs page in Best Match order, where
  * those jobs come first; Top Matches under the numbers (./top-matches.tsx)
- * lists the best twelve whatever their score.
+ * lists the best five whatever their score.
  *
  * Applied counts the tracker's applications sent in the range, against
  * the same length of days before it. In Progress is the seeker's jobs not
