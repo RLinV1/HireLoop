@@ -206,6 +206,12 @@ class HireLoopApi(
     suspend fun queue(applicantId: String, jobId: String): ApplicationStage =
         decode(send(post("/applicants/$applicantId/applications", buildJsonObject { put("job_id", jobId) })))
 
+    suspend fun stage(applicantId: String, jobId: String): String? = try {
+        decode<Application>(send(get("/applicants/$applicantId/applications/$jobId"))).stage
+    } catch (e: ApiException) {
+        if (e.status == 404) null else throw e
+    }
+
     /** Undo on a right swipe: takes a still-queued job out of the queue. */
     suspend fun dequeue(applicantId: String, jobId: String) {
         send(Request.Builder().url(url("/applicants/$applicantId/applications/$jobId")).delete())
