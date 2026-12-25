@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { connectionsFilesError, type MyConnections } from "@/lib/known-people";
+import { connectionCount, connectionsFilesError, type MyConnections } from "@/lib/known-people";
 import { getMyConnections, removeMyConnections, uploadMyConnections } from "@/lib/linkedin-actions";
 
 import { LocalDate } from "../../local-time";
@@ -81,7 +81,7 @@ export function LinkedInConnections() {
     }
     setMine(result.mine);
     setAsking(false);
-    setDone(`Imported ${result.mine.count.toLocaleString("en-US")} connections.`);
+    setDone(`Imported ${connectionCount(result.mine.count)}.`);
     focusArea();
   }
 
@@ -147,8 +147,8 @@ export function LinkedInConnections() {
           <p className="text-body text-ink">
             {mine.count > 0 && mine.imported_at ? (
               <>
-                {mine.count.toLocaleString("en-US")} connections, imported{" "}
-                <LocalDate at={mine.imported_at} />. A new file replaces this import.
+                {connectionCount(mine.count)}, imported <LocalDate at={mine.imported_at} />. A new
+                file replaces this import.
               </>
             ) : (
               "No connections imported yet."

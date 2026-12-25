@@ -1,7 +1,9 @@
 // The applicant's facts as the filler needs them: one flat map from fact key
 // to value, built from GET /autofill/me. Every value comes from what the
 // applicant saved; a fact they have not saved is absent, and its field stays
-// blank and is flagged. Nothing here guesses.
+// blank and is flagged. Two facts are worked out from saved ones (a middle
+// name from a three-word full name, a phone country code from the phone or
+// the country) and named in `to_check`, so the fill marks them to check.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -77,6 +79,66 @@
     return { city: parts[0], state: parts[1], country };
   }
 
+  // Dial codes by country, as text.words() gives the name. A code not here
+  // is still read from a phone written with it ("+421 2 ...").
+  const DIAL = {
+    "united states": "1", "united states of america": "1", usa: "1", us: "1", canada: "1",
+    "united kingdom": "44", uk: "44", england: "44", scotland: "44", wales: "44", ireland: "353",
+    india: "91", china: "86", japan: "81", "south korea": "82", korea: "82", germany: "49",
+    france: "33", spain: "34", italy: "39", netherlands: "31", belgium: "32", switzerland: "41",
+    austria: "43", sweden: "46", norway: "47", denmark: "45", finland: "358", poland: "48",
+    portugal: "351", greece: "30", israel: "972", turkey: "90", australia: "61", "new zealand": "64",
+    singapore: "65", malaysia: "60", indonesia: "62", philippines: "63", vietnam: "84", thailand: "66",
+    "hong kong": "852", taiwan: "886", pakistan: "92", bangladesh: "880", "sri lanka": "94", nepal: "977",
+    "united arab emirates": "971", uae: "971", "saudi arabia": "966", qatar: "974", egypt: "20",
+    nigeria: "234", kenya: "254", ghana: "233", "south africa": "27", mexico: "52", brazil: "55",
+    argentina: "54", chile: "56", colombia: "57", peru: "51", ukraine: "380", romania: "40",
+    "czech republic": "420", czechia: "420", hungary: "36", russia: "7",
+  };
+  const CODES = new Set(Object.values(DIAL));
+  const countryWords = (c) => String(c || "").toLowerCase().replace(/[^\p{L} ]+/gu, " ").replace(/\s+/g, " ").trim();
+
+  /**
+   * The phone's country code, "+44", and where it came from: a number written
+   * with + or 00 says it (the digits before the first space or dash, else a
+   * known code it starts with); otherwise the saved country does. Null when
+   * neither says.
+   */
+  function dialCode(phone, country) {
+    const raw = String(phone || "").trim();
+    const intl = /^(?:\+|00)\s*(.*)$/.exec(raw);
+    if (intl) {
+      const head = /^\(?(\d{1,3})\)?(?=[\s.\-)])/.exec(intl[1]);
+      if (head) return { code: `+${head[1]}`, from: "phone" };
+      const digits = intl[1].replace(/\D/g, "");
+      const known = [1, 2, 3].map((n) => digits.slice(0, n)).find((c) => digits.length > c.length && CODES.has(c));
+      return known ? { code: `+${known}`, from: "phone" } : null;
+    }
+    const code = DIAL[countryWords(country)];
+    return code ? { code: `+${code}`, from: "country" } : null;
+  }
+
+  const SUFFIX = /^(jr|sr|ii|iii|iv|v|phd|md|esq)\.?$/i;
+
+  /**
+   * The middle of a saved full name of three or more words, when no middle
+   * name is saved: what is left once the saved first and last names (or the
+   * first and last words) are taken off. Null when the full name doesn't
+   * start and end with the saved first and last names.
+   */
+  function middleFrom(p) {
+    if (String(p.middle_name || "").trim() || !p.full_name || /[,()"]/.test(p.full_name)) return null;
+    const parts = String(p.full_name).trim().split(/\s+/);
+    while (parts.length > 2 && SUFFIX.test(parts[parts.length - 1])) parts.pop();
+    if (parts.length < 3) return null;
+    const same = (a, b) => a.length === b.length && a.every((w, i) => w.toLowerCase() === b[i].toLowerCase());
+    const first = p.first_name ? String(p.first_name).trim().split(/\s+/) : parts.slice(0, 1);
+    const last = p.last_name ? String(p.last_name).trim().split(/\s+/) : parts.slice(-1);
+    if (!same(parts.slice(0, first.length), first) || !same(parts.slice(parts.length - last.length), last)) return null;
+    const middle = parts.slice(first.length, parts.length - last.length);
+    return middle.length ? middle.join(" ") : null;
+  }
+
   const CITIZEN_OR_RESIDENT = new Set(["us_citizen", "permanent_resident"]);
 
   function statusSays(status, yes) {
@@ -111,14 +173,24 @@
     const school = currentEducation(entries);
     const place = splitLocation(p.location);
     const fullName = [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(" ") || p.full_name;
+    const middle = middleFrom(p);
+    const dial = dialCode(p.phone_number, place.country);
+    const toCheck = {};
+    if (middle) toCheck.middle_name = "Taken from the middle of your saved full name: check it";
+    if (dial) {
+      toCheck.phone_country = dial.from === "phone"
+        ? "Worked out from your saved phone number: check it"
+        : `Worked out from your saved country (${place.country}): check it`;
+    }
 
     return compact({
       first_name: p.first_name,
-      middle_name: p.middle_name,
+      middle_name: middle || p.middle_name,
       last_name: p.last_name,
       full_name: fullName,
       email: p.contact_email || p.email,
       phone: p.phone_number,
+      phone_country: dial && dial.code,
       phone_type: p.phone_number ? "Mobile" : null,
       linkedin_url: p.linkedin_url,
       github_url: p.github_url,
@@ -179,6 +251,8 @@
       languages: a.languages,
       how_heard: a.how_heard || "LinkedIn",
       skills: ((data.bank && data.bank.skills) || []).map((s) => s.name),
+      // Fact key -> why the fill marks that field to check.
+      to_check: Object.keys(toCheck).length ? toCheck : null,
     });
   }
 
@@ -214,5 +288,5 @@
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",
   };
 
-  return { buildFacts, splitLocation, currentEducation, YES_NO, CHOICE_KEYS, LABELS, STATES };
+  return { buildFacts, splitLocation, currentEducation, dialCode, middleFrom, DIAL, YES_NO, CHOICE_KEYS, LABELS, STATES };
 });

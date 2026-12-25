@@ -737,6 +737,8 @@
       // An optional field the saved data doesn't answer is listed, not flagged.
       if (r.status === "needs" && r.soft && !d.required) r = { ...r, status: "unmatched" };
       if (m.key === "phone_type" && r.status === "filled") r = { ...r, status: "review", reason: "Set to mobile: change it if your number isn't one" };
+      // A fact worked out from saved ones (profile.js, to_check) is marked to check.
+      if (r.status === "filled" && facts.to_check && facts.to_check[m.key]) r = { ...r, status: "review", reason: facts.to_check[m.key] };
       const result = { d, key: m.key, via: m.via, ...r };
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
       results.push(result);

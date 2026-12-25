@@ -107,7 +107,7 @@ export function Waiting({ className }: { className?: string }) {
                 <span className="text-label text-ink font-semibold transition-opacity duration-150 group-hover/col:opacity-0">
                   {bucket.count}
                 </span>
-                <span className="bg-ink text-note pointer-events-none absolute bottom-0 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 py-1 whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/col:opacity-100">
+                <span className="bg-inverse text-on-inverse text-note pointer-events-none absolute bottom-0 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 py-1 whitespace-nowrap opacity-0 shadow-lg transition-opacity duration-150 group-hover/col:opacity-100">
                   <strong className="font-semibold">{bucket.count}</strong>
                   <span className="opacity-75"> · {bucket.label}</span>
                 </span>
