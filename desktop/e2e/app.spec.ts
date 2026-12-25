@@ -159,6 +159,10 @@ test("links to other sites open in the browser, never in the app", async () => {
   await expect.poll(() => opened(app)).toContain("https://elsewhere.example.com/post");
   await site.evaluate(() => document.getElementById("popup")!.click());
   await expect.poll(() => opened(app)).toContain("https://popup.example.com/");
+  await site.evaluate(() => document.getElementById("call")!.click());
+  await site.evaluate(() => document.getElementById("mail")!.click());
+  await expect.poll(() => opened(app)).toContain("mailto:jobs@example.com?subject=Hello");
+  expect((await opened(app)).some((u) => u.startsWith("tel:"))).toBe(false);
   const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()));
   expect(urls).toContain(`${server.url}/jobs`);
   expect(urls.some((u) => u.includes("example.com"))).toBe(false);

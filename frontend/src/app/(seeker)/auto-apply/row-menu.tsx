@@ -4,6 +4,7 @@ import { FileTextIcon, XIcon } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { LightningRoundedIcon } from "@/components/custom-icons";
 import { EllipsisIcon } from "@/components/icons";
 import {
   DropdownMenu,
@@ -27,6 +28,9 @@ import { REMOVE_FROM_QUEUE } from "./auto-apply-button";
  * submitted this", a cross for Remove), which no one could read at 16px and
  * which put the destructive one next to the other, one slip apart:
  *
+ *   Start Applying       opens the job's form in a background tab, as the
+ *                        row's own button and the selection bar's Auto
+ *                        Apply do; only while it can open
  *   Change Resume        the row's resume picker (./resume-dialog.tsx), as
  *                        its Resume cell opens
  *   I Already Applied    an application the student sent that the
@@ -53,10 +57,12 @@ import { REMOVE_FROM_QUEUE } from "./auto-apply-button";
  */
 export function RowMenu<T extends ActivityItem>({
   item,
+  onStart,
   onResume,
   onRemove,
 }: {
   item: T;
+  onStart?: () => void;
   onResume: (item: T) => void;
   onRemove: (item: T) => void;
 }) {
@@ -75,6 +81,12 @@ export function RowMenu<T extends ActivityItem>({
           }
         />
         <DropdownMenuContent align="end" className="w-48">
+          {onStart && (
+            <DropdownMenuItem onClick={onStart}>
+              <LightningRoundedIcon aria-hidden className="text-ink size-4" />
+              Start Applying
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => onResume(item)}>
             <FileTextIcon aria-hidden className="text-ink size-4" />
             Change Resume

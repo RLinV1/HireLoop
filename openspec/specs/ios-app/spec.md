@@ -32,6 +32,17 @@ A left swipe (or the cross button) SHALL save the job as skipped, so the matches
 - **WHEN** the applicant swipes left on a job they have no application for
 - **THEN** its application is skipped and later matches leave it out
 
+### Requirement: Plain http works for a single-word home server name
+The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+
+#### Scenario: A home server's name
+- **WHEN** the user enters "nas:8000"
+- **THEN** the address becomes "http://nas:8000"
+
+#### Scenario: A number that is a public address
+- **WHEN** the user enters "http://134744072", which is 8.8.8.8
+- **THEN** it is refused and `https://` is asked for
+
 ### Requirement: Undo takes back the last swipe
 
 The app SHALL offer Undo for the last swipe that changed the job's stage, and SHALL send swipes to the server in the order they were made, so Undo always takes back the last one. A swipe that can't reach the server changes nothing, so the swipe before it SHALL stay undoable; Undo SHALL be off while a swipe is still being written.
@@ -288,13 +299,13 @@ The app SHALL save, at each change, the swipes not yet written and the last swip
 - **WHEN** an unsent swipe can't reach the server at the next launch
 - **THEN** its card is back on top with the reason, to swipe again
 
-### Requirement: Plain http works for a single-word home server name
-The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+### Requirement: A saved swipe never overrides a later change
+Before it sends a swipe saved from before the app was killed, the iOS app SHALL read whether the job has an application by now. When it has one, the app SHALL leave that application as it is and send nothing.
 
-#### Scenario: A home server's name
-- **WHEN** the user enters "nas:8000"
-- **THEN** the address becomes "http://nas:8000"
+#### Scenario: Changed on the website since
+- **WHEN** a right swipe never landed before the app was killed, and the applicant marked that job applied on the website before opening the app again
+- **THEN** the job stays applied and the app says so
 
-#### Scenario: A number that is a public address
-- **WHEN** the user enters "http://134744072", which is 8.8.8.8
-- **THEN** it is refused and `https://` is asked for
+#### Scenario: The swipe had landed
+- **WHEN** the server had taken the swipe but the app was killed before it heard
+- **THEN** the job keeps its stage and Undo is offered for it

@@ -411,11 +411,25 @@
     return !/^(select|choose|please|--)/i.test((opt.textContent || "").trim()) || Boolean(opt.value && sel.selectedIndex > 0);
   }
 
-  function comboFilled(el) {
-    if (el.value && el.value.trim() && !(words(el.value) && text.isPlaceholder(el.value))) return true;
+  const PICKED = "[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']";
+
+  function comboPicked(el) {
     const boxes = [el.parentElement && el.parentElement.closest("[class*='control']"), el.closest("[class*='container']"), el.parentElement];
     const own = (box) => !Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea")).some((c) => c !== el && visible(c));
-    return boxes.some((box) => box && own(box) && box.querySelector("[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']"));
+    const box = boxes.find((b) => b && own(b) && b.querySelector(PICKED));
+    return box ? box.querySelector(PICKED) : null;
+  }
+
+  function typedCombo(el) {
+    return Boolean(el.value && el.value.trim() && !(words(el.value) && text.isPlaceholder(el.value)));
+  }
+
+  function comboFilled(el) {
+    return typedCombo(el) || Boolean(comboPicked(el));
+  }
+
+  function comboText(el) {
+    return typedCombo(el) ? el.value : textOf(comboPicked(el) || el);
   }
 
   function listFilled(el) {
@@ -624,5 +638,5 @@
     return () => doc.removeEventListener("load", loaded, true);
   }
 
-  return { scan, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, PANEL_HOST_ID, QUESTION_HOST_ID };
+  return { scan, comboText, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, PANEL_HOST_ID, QUESTION_HOST_ID };
 });

@@ -46,6 +46,17 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 - **WHEN** the applicant picks Change Server
 - **THEN** the app asks the website to end the session at the server, clears the website's sign-in here and asks for an address
 
+### Requirement: Plain http works for a single-word home server name
+The desktop app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+
+#### Scenario: A home server's name
+- **WHEN** the user enters "nas:3000"
+- **THEN** the address becomes "http://nas:3000"
+
+#### Scenario: A number that is a public address
+- **WHEN** the user enters "http://134744072", which is 8.8.8.8
+- **THEN** it is refused and `https://` is asked for
+
 ### Requirement: The desktop app says when jobs need the applicant
 
 While signed in, the desktop app SHALL look at the queue's counts in the background, through the website's own sign-in, and show, from its menu bar or tray icon, how many jobs are queued and how many need the applicant. When the number that need the applicant goes up, it SHALL send a notification, unless the applicant turned notifications off. It SHALL NOT notify for jobs that already needed the applicant at its first look after sign-in.
@@ -120,13 +131,13 @@ The tray SHALL keep the last counts when a look fails and SHALL say the server c
 - **WHEN** looks have failed to reach the server and the network comes back
 - **THEN** the next look, at most 5 minutes later, clears the line without the window coming forward, and later looks are ten minutes apart
 
-### Requirement: Plain http works for a single-word home server name
-The desktop app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+### Requirement: Email links open in the mail app
+The desktop app SHALL open a `mailto:` link in the system's mail app when it holds an address and only to, cc, bcc, subject and body fields. It SHALL keep every other scheme that is not http or https blocked.
 
-#### Scenario: A home server's name
-- **WHEN** the user enters "nas:3000"
-- **THEN** the address becomes "http://nas:3000"
+#### Scenario: An email link
+- **WHEN** the applicant clicks an email link on the website
+- **THEN** the system's mail app opens and the window stays where it was
 
-#### Scenario: A number that is a public address
-- **WHEN** the user enters "http://134744072", which is 8.8.8.8
-- **THEN** it is refused and `https://` is asked for
+#### Scenario: An email link that names a file
+- **WHEN** a link asks the mail app to attach a file from the computer
+- **THEN** nothing opens

@@ -57,14 +57,6 @@ export const JobsGlyph = glyph(
   </>,
 );
 
-export const CompaniesGlyph = glyph(
-  "Companies",
-  <>
-    <path d="M4 20V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M14 10h5a1 1 0 0 1 1 1v9M3 20h18M8 8h2M8 12h2M8 16h2" />
-    <circle cx={17} cy={14} r={1.8} fill={ACCENT} stroke="none" />
-  </>,
-);
-
 export const AutoApplyGlyph = glyph(
   "AutoApply",
   <>
@@ -85,14 +77,6 @@ export const TrackerGlyph = glyph(
   </>,
 );
 
-export const ExperiencesGlyph = glyph(
-  "Experiences",
-  <>
-    <path d="M7 4h10a2 2 0 0 1 2 2v1H5V6a2 2 0 0 1 2-2zM4 9.5h16v8.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 13.5h5" />
-    <circle cx={16.5} cy={13.5} r={1.7} fill={ACCENT} stroke="none" />
-  </>,
-);
-
 export const DocumentsGlyph = glyph(
   "Documents",
   <>
@@ -106,13 +90,6 @@ export const PasswordsGlyph = glyph(
   <>
     <path d="M14.5 9.5a5 5 0 1 0-4.1 4.9L12 16h2v2h2v2h4v-3.6l-5.6-5.5" />
     <circle cx={8.5} cy={8.5} r={1.8} fill={ACCENT} stroke="none" />
-  </>,
-);
-
-export const ProfileGlyph = glyph(
-  "Profile",
-  <>
-    <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6.5 18.2c1.2-2.2 3.2-3.4 5.5-3.4s4.3 1.2 5.5 3.4M12 12.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
   </>,
 );
 

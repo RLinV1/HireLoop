@@ -1,0 +1,4 @@
+- [x] Tests for the picking, and the route
+- [x] Query and route
+- [x] Job page section
+- [x] Docs and session note

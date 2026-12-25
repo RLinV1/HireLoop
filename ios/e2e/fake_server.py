@@ -279,6 +279,10 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(200, {"job_id": job_id, "stage": apps[job_id]["stage"]})
             if len(rest) >= 2 and rest[0] == "applications":
                 job_id = rest[1]
+                if method == "GET" and len(rest) == 2:
+                    if job_id not in apps:
+                        return self.reply(404, {"detail": "You have no application for that job."})
+                    return self.reply(200, apps[job_id])
                 if method == "DELETE" and len(rest) == 2:
                     if apps.get(job_id, {}).get("stage") != "queued":
                         return self.reply(409, {"detail": "The extension already started this job."})
