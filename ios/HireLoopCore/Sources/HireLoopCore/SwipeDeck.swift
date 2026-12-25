@@ -57,12 +57,13 @@ public struct DeckState: Equatable, Sendable {
     public var undo: UndoableSwipe?
     /// Right swipes the server queued this session.
     public var queuedCount = 0
+    public var writing = 0
 
     public init() {}
 
     /// Nothing to swipe and nothing coming: what the app checks when it
     /// comes back to the front, to look for new matches.
-    public var needsReload: Bool { cards.isEmpty && !loading }
+    public var needsReload: Bool { cards.isEmpty && !loading && writing == 0 }
 }
 
 public struct UndoableSwipe: Equatable, Sendable {
@@ -114,8 +115,8 @@ public final class SwipeDeck {
     /// The last swipe the server took, read and written only inside `writes`.
     /// A swipe that failed changed nothing, so this one stays undoable.
     private var lastWritten: UndoableSwipe?
-    /// Swipes made and not yet written.
-    private var pending = 0
+    private var started = 0
+    private var landed = 0
 
     public init(source: DeckSource, refillBelow: Int = 3) {
         self.source = source
@@ -127,10 +128,12 @@ public final class SwipeDeck {
     /// Deals a new deck, as after a new Date Posted choice: the cards shown
     /// and not swiped go, and may come back if they still match.
     public func restart() async {
-        await refills.run {
-            seen.removeAll()
-            state.cards = []
-            state.exhausted = false
+        await writes.run {
+            await refills.run {
+                seen.removeAll()
+                state.cards = []
+                state.exhausted = false
+            }
         }
         await refill(force: true)
     }
@@ -142,12 +145,14 @@ public final class SwipeDeck {
         var next = state
         next.cards.removeFirst()
         next.undo = nil
+        next.writing += 1
         state = next
-        pending += 1
+        started += 1
         await writes.run {
             await send(card, direction)
-            pending -= 1
-            state.undo = pending == 0 ? lastWritten : nil
+            landed += 1
+            state.writing -= 1
+            state.undo = state.writing == 0 ? lastWritten : nil
         }
         if state.cards.count < refillBelow { await refill(force: false) }
     }
@@ -229,14 +234,15 @@ public final class SwipeDeck {
 
     private func refill(force: Bool) async {
         await refills.run {
-            if !force && state.exhausted { return }
+            if !force && (state.exhausted || state.cards.count >= refillBelow) { return }
             state.loading = true
             state.exhausted = false
             do {
+                let landedBefore = landed
                 let fresh = try await source.matches().filter { seen.insert($0.id).inserted }
                 state.cards += fresh
                 state.loading = false
-                state.exhausted = fresh.isEmpty
+                state.exhausted = fresh.isEmpty && started == landedBefore
                 state.loadError = nil
             } catch let e as ApiError {
                 failed(e.status == 404 ? SwipeDeck.noExperience : e.message)

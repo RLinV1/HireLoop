@@ -96,6 +96,11 @@ when the screens change.
   undoable (the server never changed), and Undo is off while a swipe is
   being written. A failed load keeps its reason (`DeckState.loadError`)
   for the empty deck after the toast goes.
+- **A refill never ends the matches while a swipe is on its way**: the
+  server still lists that job, so a page of shown cards is not the end
+  (`DeckState.writing`, `started` and `landed` in `SwipeDeck`). A refill asked
+  for while another filled the deck reads nothing, and a new deck waits for
+  the swipes on their way. The Android deck has the same rules.
 - **Back in front** (`willEnterForeground`), an empty deck loads again and
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
 - **Only the newest answer shows**: statistics reads go through `Latest`,
