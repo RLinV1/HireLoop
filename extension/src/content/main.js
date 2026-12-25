@@ -202,7 +202,7 @@
     const found = () => ns.account.find(ns.scan.scan(document), document);
     account.notPressed = ns.submit.createBlocked(document, found(), saved, results);
     if (account.notPressed) return;
-    const reply = await ask({ type: "createAccountPress" });
+    const reply = await ask({ type: "createAccountPress", login: saved.login });
     if (ctl !== ns.control || ctl.stopped) return;
     account.notPressed = reply.ok ? reply.data : reply.error;
     if (account.notPressed) {
@@ -210,6 +210,7 @@
       return;
     }
     account.pressed = ns.submit.pressCreateAccount(document, found(), saved, results);
+    if (!account.pressed) account.notPressed = ns.submit.createBlocked(document, found(), saved, results);
   }
 
   function sayAfterPress(ctl, view) {

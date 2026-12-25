@@ -16,14 +16,14 @@
 // outside fill.js's safeClick (test/never-submit.test.js).
 (function (root, factory) {
   const req = typeof require === "function";
-  const deps = { text: req ? require("./text.js") : root.__jfh.text };
+  const deps = { text: req ? require("./text.js") : root.__jfh.text, scan: req ? require("./scan.js") : root.__jfh.scan };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.__jfh = Object.assign(root.__jfh || {}, { submit: api });
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text } = deps;
+  const { text, scan } = deps;
 
   const MAX_LABEL = 300;
 
@@ -180,9 +180,33 @@
     return found.length === 1 ? found[0] : null;
   }
 
+  const TYPING_MS = 5000;
+  const typedAt = (globalThis.__jfhTypedAt = globalThis.__jfhTypedAt || new WeakMap());
+
+  function watchTyping(doc, trusted = (e) => e.isTrusted) {
+    doc.addEventListener("input", (e) => {
+      if (trusted(e) && e.target) typedAt.set(e.target, Date.now());
+    }, true);
+  }
+
+  if (globalThis.document && !globalThis.__jfhWatching) {
+    globalThis.__jfhWatching = true;
+    watchTyping(globalThis.document);
+  }
+
+  function typing(doc, boxes) {
+    const at = doc.activeElement;
+    return boxes.some((el) => (el === at && !/^(checkbox|radio|button|submit|reset)$/.test(el.type))
+      || Date.now() - typedAt.get(el) < TYPING_MS);
+  }
+
+  function emptyField(d, scope) {
+    return ["listbox", "combobox", "buttons"].includes(d.kind) ? !scan.filledNow(d) : empty(d.el, scope);
+  }
+
   function empty(el, scope) {
     if (el.type === "radio") return ![...scope.querySelectorAll("input[type='radio']")].some((r) => r.name === el.name && r.checked);
-    return el.type === "checkbox" ? !el.checked : !String(el.value).trim();
+    return el.type === "checkbox" ? !el.checked : !String(el.value || "").trim();
   }
 
   function createBlocked(doc, found, saved, results) {
@@ -197,8 +221,9 @@
     const mine = (results || []).filter((r) => r.d && r.d.el && found.scope.contains(r.d.el));
     if (mine.some((r) => r.key === "consent" && termsBox(labelOf(r.d), r.d.el) && !r.d.el.checked)) return "the terms box isn't ticked";
     if (boxes.some((el) => (el.required || el.getAttribute("aria-required") === "true") && empty(el, found.scope))
-      || mine.some((r) => r.d.required && ["needs", "question"].includes(r.status) && empty(r.d.el, found.scope))
+      || mine.some((r) => r.d.required && ["needs", "question"].includes(r.status) && emptyField(r.d, found.scope))
       || found.scope.querySelector("input:invalid, select:invalid, textarea:invalid")) return "a required box is still empty or wrong";
+    if (typing(doc, boxes)) return "you're typing in the form";
     return createButton(found.scope) ? null : "there isn't exactly one Create Account button";
   }
 
@@ -216,5 +241,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, MAX_LABEL };
+  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
 });

@@ -93,7 +93,7 @@ Python tooling.
   never presses Next or Sign In. It presses Create Account only for Create
   Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
   filled from the account saved on the server, every required box filled, no
-  CAPTCHA or code box, one button, once per page. It presses Submit only
+  CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only
   for Auto Apply's Submit for me (Settings > Auto Apply, on by default): a
   queued job's one-page form, filled with nothing left, one final Submit,
   no CAPTCHA or account form (`src/content/submit.js`;

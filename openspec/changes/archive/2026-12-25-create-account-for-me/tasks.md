@@ -2,7 +2,7 @@
 
 - [x] 1.1 Failing tests for each guard
 - [x] 1.2 Setting, migration, API and website switch
-- [x] 1.3 pressCreateAccount, once per page, panel words
+- [x] 1.3 pressCreateAccount, once for each saved account, panel words
 
 ## 2. Docs
 

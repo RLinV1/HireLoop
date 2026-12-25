@@ -488,8 +488,11 @@ button for you, once, when all of these hold: you pressed Fill or Auto Apply
 opened the tab; the email and password boxes hold the account your server has
 saved; every required box is filled, and the terms box is ticked; the page has
 no CAPTCHA, bot check or code box; and the form has exactly one visible,
-enabled Create Account button. It is never pressed twice on one page in a day,
-nor on a queue tab that was refilled after a restart. If the site answers with
+enabled Create Account button. It is pressed once for each saved account on
+this browser (until you sign out of HireLoop), never while you are typing in
+the form or did in the last five seconds, and never on a queue tab that was
+refilled after a restart. The setting is read again before each press, so
+turning it off takes effect at once. If the site answers with
 an error, the panel repeats it. The panel says when it pressed, or why not.
 
 HireLoop ticks the terms box; untick it if you don't agree. You press Sign In

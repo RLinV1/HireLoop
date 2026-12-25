@@ -3,8 +3,9 @@ The sign-ins a student keeps on hiring systems' sites (models/site_accounts.py).
 
 The browser extension fills a site's Create Account form with the student's
 email and a strong password this API makes and saves first, and a Sign In
-form with what it saved. It never presses Create Account or Sign In, and
-never touches a CAPTCHA or an emailed code: the student does those. The web
+form with what it saved. It presses Create Account only for Create Accounts
+for Me (on by default), and never presses Sign In or touches a CAPTCHA or an
+emailed code: the student does those. The web
 app lists the accounts and shows a password on request, so the student can
 always sign back in.
 

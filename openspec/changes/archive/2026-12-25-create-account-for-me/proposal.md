@@ -8,7 +8,7 @@ created too ("it should auto create the account too").
 
 - A new account-wide setting, Create Accounts for Me, on by default.
 - With it on, the extension presses Create Account on a form it filled from
-  the saved account, once per page, only when every guard holds.
+  the saved account, once for each saved account, only when every guard holds.
 - A settings save that omits a field keeps the stored value, so an older app
   does not turn a setting back on.
 

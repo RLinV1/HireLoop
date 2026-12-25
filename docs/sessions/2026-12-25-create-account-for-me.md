@@ -10,8 +10,11 @@
 ## Decisions and why
 - The user asked for it on 2026-12-25 ("it should auto create the account
   too"). It reverses the rule that a person always presses Create Account.
-- "Once per page" is kept in local storage for 24 hours, by address without
-  the query, so a reload does not press again.
+- One press for each saved account (site host and login), kept in local
+  storage until sign out, so an error page or a second job on the same site
+  does not press again.
+- No press while a box of the form has focus or was typed in during the last
+  five seconds. The setting is read from the server before each press.
 - On Workday the press goes to the `click_filter` over the button, as a mouse
   click does.
 - A settings save that omits a field keeps it, so Android and iOS, which do

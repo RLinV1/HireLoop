@@ -47,10 +47,10 @@ export default function TermsPage() {
       <p>
         The Chrome extension fills application forms from your saved data. It never solves a CAPTCHA
         or an email code: you do that yourself. With Create Accounts for Me on in Settings (on until
-        you turn it off), it creates job site accounts for you with the saved password. It accepts
-        the terms and privacy boxes on the forms it fills. With Submit for Me on in Settings (on
-        until you turn it off), it submits the forms of the jobs you queue that it filled
-        completely. You are responsible for every application you send.
+        you turn it off), it presses a job site&apos;s Create Account button on a form it filled
+        with your saved account. It accepts the terms and privacy boxes on the forms it fills. With
+        Submit for Me on in Settings (on until you turn it off), it submits the forms of the jobs
+        you queue that it filled completely. You are responsible for every application you send.
       </p>
 
       <h2>AI Suggestions</h2>

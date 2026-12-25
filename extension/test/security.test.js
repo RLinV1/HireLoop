@@ -593,15 +593,36 @@ test("the panel on the page asks about the page it names, not its own address", 
   assert.equal(new URL(w.fetches[0].url).searchParams.get("page_url"), url);
 });
 
-test("Create Account is allowed once per page, never on a refilled queue tab, and only to a page", async () => {
-  const w = worker();
-  const at = (url, tabId) => send(w, { type: "createAccountPress" }, page(url, tabId));
-  assert.equal((await at("https://acme.wd5.myworkdayjobs.com/apply?a=1")).data, "");
-  assert.match((await at("https://acme.wd5.myworkdayjobs.com/apply?a=2")).data, /already pressed/);
-  assert.equal((await at("https://acme.wd5.myworkdayjobs.com/other")).data, "");
-  assert.equal((await send(w, { type: "createAccountPress" }, POPUP)).ok, false);
+const ME = { "/autofill/me": { auto_apply: { create_account_for_me: true } } };
+const press = (w, url = "https://acme.wd5.myworkdayjobs.com/apply", login = "sam@example.com", tabId) =>
+  send(w, { type: "createAccountPress", login }, page(url, tabId));
+
+test("Create Account is allowed once for each saved account, and only to a page", async () => {
+  const w = worker({ answers: ME });
+  assert.equal((await press(w)).data, "");
+  assert.match((await press(w, "https://acme.wd5.myworkdayjobs.com/register/error?a=2")).data, /already pressed/);
+  assert.match((await press(w, "https://acme.wd5.myworkdayjobs.com/job/2", "Sam@Example.com")).data, /already pressed/);
+  assert.equal((await press(w, "https://other.wd5.myworkdayjobs.com/apply")).data, "");
+  assert.equal((await press(w, undefined, "alex@example.com")).data, "");
+  assert.ok((await press(w, undefined, "")).data);
+  assert.equal((await send(w, { type: "createAccountPress", login: "sam@example.com" }, POPUP)).ok, false);
+});
+
+test("a queue tab refilled after a restart never gets Create Account pressed", async () => {
+  const w = worker({ answers: ME });
   await w.chrome.storage.session.set({ queueTabs: { 3: { state: "needs_you", refilled: true } } });
-  assert.match((await at("https://careers.acme.example/register", 3)).data, /restarted/);
+  assert.match((await press(w, "https://careers.acme.example/register", "sam@example.com", 3)).data, /restarted/);
+});
+
+test("Create Account is pressed only when a fresh read says the setting is on", async () => {
+  const cached = { bundle: { auto_apply: { create_account_for_me: true } }, bundleAt: Date.now(), bundleKey: "" };
+  for (const me of [{ auto_apply: { create_account_for_me: false } }, { auto_apply: {} }, {}]) {
+    const w = worker({ answers: { "/autofill/me": me }, session: { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, ...cached } });
+    assert.match((await press(w)).data, /off/, JSON.stringify(me));
+  }
+  const down = worker({ answers: ME, statuses: { "/autofill/me": 500 } });
+  assert.match((await press(down)).data, /couldn't check/);
+  assert.equal((await down.chrome.storage.local.get("createPressed")).createPressed, undefined);
 });
 
 const changed = (w, file = "src/content/fill.js") => { w.disk[file] = "changed on disk"; };
