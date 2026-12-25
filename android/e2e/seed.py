@@ -60,8 +60,10 @@ def domain(company: str) -> str:
     return company.lower().replace(" ", "") + ".example"
 
 
-def png(rgb: tuple[int, int, int], size: int = 16) -> bytes:
-    """A plain square PNG of one colour, standard library only."""
+def png(rgb: tuple[int, int, int], size: int = 128) -> bytes:
+    """A plain square PNG of one colour, standard library only. 128 px, as
+    the API serves no icon under 40 px (MIN_PX in services/company_logos.py)
+    and asks a site again for one under 128 px kept before SIZED_FROM."""
     row = b"\x00" + bytes(rgb) * size
     raw = row * size
 

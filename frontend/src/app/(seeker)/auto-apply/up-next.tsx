@@ -2,7 +2,7 @@
 
 import { PlusIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { SelectionAction, SelectionBar } from "@/components/selection-bar";
-import { PencilLineIcon, ProhibitIcon } from "@phosphor-icons/react/ssr";
+import { CloudSlashIcon, PencilLineIcon, ProhibitIcon } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LightningRoundedIcon } from "@/components/custom-icons";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { TryAgainButton } from "@/components/ui/try-again";
 import { useToast } from "@/components/ui/toast";
 import {
   closeRunTab,
@@ -54,7 +55,8 @@ import { ResumeDialog } from "./resume-dialog";
  * Change Resume, I Already Applied and Remove From Queue on every row.
  * **The Resume cell is a button** opening the row's resume picker
  * (./resume-dialog.tsx); the cell shows that pick, else the rule's
- * (./(queue)/page.tsx), and an empty Choose Resume slot when there is none.
+ * (./(queue)/page.tsx), and an empty Choose Resume slot when there is none
+ * (Not Loaded while the resume lists didn't load, `ResumesNotice`).
  *
  * **Rows are picked with select boxes.** While any is picked, the bar over
  * the filter row (components/selection-bar.tsx, as Documents' resumes)
@@ -256,6 +258,7 @@ export function UpNext({ items, saved }: { items: ActivityItem[]; saved: SavedJo
       {/* The notices under the filters and over the table, where the
           Tracker draws its closed postings' notice. */}
       <QuestionsNotice items={items} />
+      <ResumesNotice items={items} />
       {/* The closed postings, as the Tracker's notice says its own, while
           no Posting Closed heading gathers them (Group By other than
           Status). */}
@@ -354,6 +357,22 @@ function ClosedQueueNotice({
         : count === 1
           ? "The posting closed for 1 queued job. It can't go out."
           : `Postings closed for ${count} queued jobs. They can't go out.`}
+    </Notice>
+  );
+}
+
+/**
+ * The resume lists didn't load, as a notice over the queue, only while a
+ * row's resume hangs on them (issue #282, ./resume-rule.ts): those rows say
+ * Not Loaded, not Choose Resume, since the run still sends its own pick.
+ * Try Again reads the page again (components/ui/try-again.tsx).
+ */
+function ResumesNotice({ items }: { items: ActivityItem[] }) {
+  if (!items.some((item) => item.resumeUnknown)) return null;
+  return (
+    <Notice Icon={CloudSlashIcon} className="mt-4" actions={<TryAgainButton />}>
+      Your resumes aren&apos;t loading right now, so some jobs can&apos;t show theirs. Auto Apply
+      still sends the tailored or default resume.
     </Notice>
   );
 }

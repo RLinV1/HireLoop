@@ -350,3 +350,22 @@ test("'(required)' is not part of what a label asks", () => {
   assert.equal(match(d("Address (required)")).key, match(d("Address *")).key);
   assert.equal(match(d("Address (required)")).key, "address_line1");
 });
+
+test("a long question asking where the applicant lives now is their location; a wish or a move is not (2026-12-24)", () => {
+  const d = (label, kind = "text") => ({ kind, label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("What city and state do you currently reside in?")).key, "location");
+  assert.equal(match(d("In which city are you currently located?")).key, "location");
+  assert.equal(match(d("What city & state are you currently based in?", "combobox")).key, "location");
+  assert.equal(match(d("What is your current city and state of residence?")).key, "location");
+  assert.notEqual(match(d("What city and state do you live in, and are you willing to relocate?")).key, "location");
+  assert.notEqual(match(d("What city do you prefer to work from?")).key, "location");
+  assert.notEqual(match(d("Which office location do you plan to work from?")).key, "location");
+});
+
+test("Lever's Other website is the other link, not the portfolio a second time (2026-12-24)", () => {
+  const d = (label) => ({ kind: "text", label, aria: "", name: "", id: "", placeholder: "", autocomplete: "", automation: "" });
+  assert.equal(match(d("Portfolio URL")).key, "portfolio_url");
+  assert.equal(match(d("Website")).key, "portfolio_url");
+  assert.equal(match(d("Other website")).key, "other_url");
+  assert.equal(match(d("Other URL")).key, "other_url");
+});

@@ -649,6 +649,7 @@
     const out = results.filter((r) => r && r.d);
     for (const r of out) {
       if (r.status === "needs" && r.soft && !r.d.required) r.status = "unmatched";
+      if (r.status === "filled" && facts.to_check && facts.to_check[r.key]) Object.assign(r, { status: "review", reason: facts.to_check[r.key] });
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) fill.mark(r.d, r.status);
     }
     return { results: out, handled: results.handled };

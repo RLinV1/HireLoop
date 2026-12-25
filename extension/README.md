@@ -12,8 +12,17 @@ You stay in charge of every application.
   exceptions: with no saved answer, "How did you hear about us?" gets
   LinkedIn (change it on your profile), and a list that lacks your school,
   degree, major, location or graduation date gets its closest option, marked
-  for you to check. Work authorization, sponsorship and self-identification
-  answers are never guessed.
+  for you to check. Two facts are worked out from saved ones and marked for
+  you to check: with no middle name saved, a full name of three or more
+  words gives the words between your first and last names to a Middle Name
+  or Middle Initial box; and a separate country code box gets the code your
+  phone number is written with (`+44 ...`), else your saved country's.
+  Work authorization, sponsorship and self-identification answers are never
+  guessed.
+- A box gets your fact only in a form it can hold: a Middle Initial box gets
+  one letter, and a box with a character limit gets a shorter form of the
+  same fact (your phone's digits, a link without `https://`, a ZIP without
+  its +4) or, when none fits, nothing, listed for you.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into
@@ -704,7 +713,10 @@ npm run film:capture, film:render, film:finish        # the animated film: front
   Chromium against a stand-in API and fills the fixtures. Use Chromium or
   Chrome for Testing: branded Chrome no longer loads unpacked extensions from
   the command line. The test copy of the manifest grants the local hosts up
-  front, because a test cannot answer Chrome's permission prompt.
+  front, because a test cannot answer Chrome's permission prompt. When a
+  check reads something that appears a moment later (a frame's size, a
+  button's text), it waits with `until` rather than reading once: the
+  on-page panel's host is on the page before its frame is laid out.
 - `test:queue` (`test/browser/queue.mjs`) drives Auto Apply end to end: a
   stand-in API that keeps a queue like the server, fixture pages in the
   style of Greenhouse, Lever, Workday, Ashby and SmartRecruiters, and a
