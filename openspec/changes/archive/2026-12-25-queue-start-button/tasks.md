@@ -8,4 +8,4 @@
 ## 2. Check
 
 - [x] 2.1 Type-check, lint and tests
-- [x] 2.2 See both in a browser
+- [ ] 2.2 See both in the rebuilt app
