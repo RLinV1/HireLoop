@@ -50,6 +50,9 @@ def talentbrew(token: str, company: str) -> list[Job]:
                 location=_icims_title(city).title(),
             ),
         )
+    # A site that moved its job addresses must not read as one with none open.
+    if not jobs:
+        raise Incomplete("the sitemap names no job")
     return list(jobs.values())
 
 

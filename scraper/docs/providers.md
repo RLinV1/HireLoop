@@ -141,6 +141,9 @@ Tests: `tests/test_more_providers.py`.
 
 Tests: `tests/test_company_boards.py`. Their Job Site is "company".
 
+- An answer with no posting is `Incomplete` for Amazon and TalentBrew, never an
+  empty board: a renamed category answers `hits` 0 with no error, and two empty
+  reads close every posting. Amazon names each of a posting's `locations`.
 - **Amazon** (`amazon/amazon`) reads only `business_category=studentprograms` of
   `amazon.jobs/en/search.json`, newest first, 100 a request (695 postings on
   2026-12-24, of over 10,000). Over `AMAZON_MAX` the filter has stopped working
@@ -148,6 +151,10 @@ Tests: `tests/test_company_boards.py`. Their Job Site is "company".
 - **TalentBrew** (Radancy; the token is the careers site's host) is read from
   `/sitemap.xml`, since robots.txt disallows `/search-jobs/`. Title and city are
   the URL's slugs until a kept posting's page gives its schema.org JobPosting.
+  In the stack the page's title is written then (`scraper/descriptions.py`, for
+  `Provider.page_title`, so iCIMS too), and the import keeps it over a slug.
+  iCIMS rows read before 2026-12-24 keep their slug until `PAGE_VERSION` next
+  moves: a read page is not read again.
 
 ## Left out (checked 2026-12-24)
 

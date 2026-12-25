@@ -565,3 +565,17 @@ posting's Job Site SHALL be "company", not "TikTok".
 #### Scenario: A posting stored without a date
 - **WHEN** the database is migrated
 - **THEN** each stored undated TikTok or ByteDance posting takes the date from its id
+
+### Requirement: An empty answer closes nothing, and cards carry real titles
+
+An Amazon or TalentBrew read that names no posting SHALL count as incomplete.
+Where a list names a posting only by its URL's slug, the stack SHALL store the
+title the posting's page gives, and a later list read SHALL NOT replace it.
+
+#### Scenario: A renamed category
+- **WHEN** Amazon's search answers no hits
+- **THEN** no posting is closed
+
+#### Scenario: A title from the page
+- **WHEN** a kept Intuit posting's page has been read
+- **THEN** the Jobs page shows the page's title after later reads too

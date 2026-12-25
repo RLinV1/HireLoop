@@ -96,6 +96,24 @@ class TestAmazon:
         assert "MBA program" in (first.description or "")
         assert len(jobs) == 3
 
+    @pytest.mark.parametrize("answer", [{"error": None, "hits": 0, "jobs": []}, {"jobs": []}])
+    def test_an_empty_answer_is_not_an_empty_board(self, monkeypatch, answer) -> None:
+        self.serve(monkeypatch, answer)
+        with pytest.raises(Incomplete):
+            providers.amazon("amazon", "Amazon")
+
+    def test_every_location_of_a_posting_is_named(self, monkeypatch) -> None:
+        payload = json.loads(fixture("amazon-list.json"))
+        cities = ["Sunnyvale, California, USA", "Seattle, Washington, USA"]
+        payload["jobs"][0]["locations"] = [
+            json.dumps({"normalizedLocation": city}) for city in [*cities, cities[0]]
+        ]
+        payload["jobs"][1]["locations"] = ["not json"]
+        self.serve(monkeypatch, payload)
+        jobs = providers.amazon("amazon", "Amazon")
+        assert jobs[0].location == "Sunnyvale, California, USA; Seattle, Washington, USA"
+        assert jobs[1].location == payload["jobs"][1]["normalized_location"]
+
     def test_pages_by_offset_and_a_short_read_is_not_whole(self, monkeypatch) -> None:
         payload = json.loads(fixture("amazon-list.json"))
         monkeypatch.setattr(amazon_system, "AMAZON_PAGE", 3)
@@ -136,6 +154,12 @@ class TestTalentBrew:
 
     def test_a_page_that_is_no_sitemap_is_not_an_empty_board(self, monkeypatch) -> None:
         monkeypatch.setattr(providers.fetch, "_get_text", lambda url: "<html>")
+        with pytest.raises(Incomplete):
+            providers.talentbrew(self.TOKEN, "Intuit")
+
+    def test_a_sitemap_naming_no_job_is_not_an_empty_board(self, monkeypatch) -> None:
+        sitemap = "<urlset><url><loc>https://jobs.intuit.com/category/data/1/2/3</loc></url></urlset>"
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: sitemap)
         with pytest.raises(Incomplete):
             providers.talentbrew(self.TOKEN, "Intuit")
 

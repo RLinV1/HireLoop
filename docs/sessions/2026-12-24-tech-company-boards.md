@@ -12,6 +12,11 @@
   window), ByteDance 1,332 (408, 6), TikTok 3,540 (1,233, 53), Intuit 593
   (23 by title).
 
+- After review: an empty Amazon or TalentBrew answer is `Incomplete`; Amazon
+  names every location; a page's title is stored for `page_title` systems and a
+  slug never replaces it. iCIMS rows already read keep their slug until
+  `PAGE_VERSION` moves. Role tags still come from the list's title.
+
 ## Decided
 
 - Amazon: only `business_category=studentprograms`.

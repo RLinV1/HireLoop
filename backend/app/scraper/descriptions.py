@@ -84,6 +84,7 @@ _STALE_QUERY = text("""\
 
 _BULK_UPDATE_POSTINGS = text("""\
     UPDATE job_postings jp SET
+        title = COALESCE(v.title, jp.title),
         description = v.description,
         embedding = CASE WHEN jp.description IS DISTINCT FROM v.description
                          THEN NULL ELSE jp.embedding END,
@@ -112,10 +113,10 @@ _BULK_UPDATE_POSTINGS = text("""\
         CAST(:salary_periods AS varchar[]),
         CAST(:min_years AS int[]),
         CAST(:start_terms AS text[]), CAST(:sponsorships AS varchar[]),
-        CAST(:posted_ats AS timestamptz[])
+        CAST(:posted_ats AS timestamptz[]), CAST(:titles AS varchar[])
     ) AS v(apply_url, description, job_type, experience_level, work_style,
            salary_min, salary_max, salary_currency, salary_period,
-           min_years, start_term, sponsorship, posted_at)
+           min_years, start_term, sponsorship, posted_at, title)
     WHERE jp.apply_url = v.apply_url
       AND jp.company_id IS NULL AND jp.status = 'published'
 """)
@@ -274,6 +275,7 @@ async def commit_description_batch(
     sterms: list[str | None] = []
     spons: list[str | None] = []
     posted: list = []
+    titles: list[str | None] = []
     offices: dict[str, str] = {}
     # Source stamp arrays
     ok_urls: list[str] = []
@@ -302,6 +304,8 @@ async def commit_description_batch(
             sterms.append(facts.start_term if facts else None)
             spons.append(facts.sponsorship if facts else None)
             posted.append(parse_posted_at(described.posted_at))
+            # Where the list had only a URL's slug, the page has the title.
+            titles.append(described.title if PROVIDERS[row.ats].page_title else None)
             if described.page.offices:
                 offices[row.apply_url] = "; ".join(described.page.offices)
             ok_urls.append(row.apply_url)
@@ -327,6 +331,7 @@ async def commit_description_batch(
             "min_years": myrs, "start_terms": sterms,
             "sponsorships": spons,
             "posted_ats": posted,
+            "titles": titles,
         })
     if offices and resolver:
         await _fill_locations(conn, offices, resolver)

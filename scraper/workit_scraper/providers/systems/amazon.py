@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from datetime import datetime
@@ -10,7 +11,7 @@ from workit_scraper.providers import fetch
 from workit_scraper.providers.fetch import _iso
 from workit_scraper.providers.model import BoardNotFound, Incomplete, Job, Provider, TooLarge
 from workit_scraper.providers.registry import listing_url
-from workit_scraper.providers.text import _listed_page
+from workit_scraper.providers.text import _listed_page, _places
 
 #: Postings per request, the most amazon.jobs serves.
 AMAZON_PAGE = 100
@@ -42,6 +43,10 @@ def amazon(
             raise RuntimeError(f"Amazon's search said {payload['error']!r}")
         if expected is None:
             expected = int(payload.get("hits") or 0)
+            # A category Amazon renames answers no hits and no error, and two
+            # empty reads would close every posting.
+            if not expected:
+                raise Incomplete("the search counted no postings")
             if expected > AMAZON_MAX:
                 raise TooLarge(f"{expected:,} postings")
         page = payload.get("jobs") or []
@@ -50,7 +55,7 @@ def amazon(
         if not page:
             break
         offset += AMAZON_PAGE
-    if len(rows) < expected - max(1, expected // 500) or (expected and not rows):
+    if len(rows) < expected - max(1, expected // 500) or not rows:
         raise Incomplete(f"read {len(rows):,} distinct postings of {expected:,}")
     jobs = []
     for job_id, row in rows.items():
@@ -70,13 +75,24 @@ def amazon(
                 external_id=job_id,
                 title=title,
                 apply_url=f"https://www.amazon.jobs{row['job_path']}",
-                location=row.get("normalized_location") or None,
+                location=_amazon_location(row),
                 department=row.get("job_category") or None,
                 posted_at=_amazon_date(row.get("posted_date")),
                 page=_listed_page(title, "".join(sections)),
             )
         )
     return jobs
+
+
+def _amazon_location(row: dict) -> str | None:
+    """Every place the posting names; each of `locations` is a JSON string."""
+    places = []
+    for entry in row.get("locations") or []:
+        try:
+            places.append(json.loads(entry).get("normalizedLocation"))
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return _places(places) or row.get("normalized_location") or None
 
 
 def _amazon_date(text: str | None) -> str | None:
