@@ -47,10 +47,6 @@ export async function listLetters(): Promise<Result<Letter[]>> {
   return call<Letter[]>((id, token) => apiGet(letterPath(id), token));
 }
 
-export async function getLetter(letterId: string): Promise<Result<Letter>> {
-  return call<Letter>((id, token) => apiGet(letterPath(id, letterId), token));
-}
-
 /** An uploaded .pdf, .docx or .txt (field `file`, optional `name`). The API
  *  refuses a repeat (409) and a 21st file. */
 export async function uploadLetter(formData: FormData): Promise<Result<Letter>> {

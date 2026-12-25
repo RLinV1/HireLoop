@@ -848,11 +848,3 @@ export function cutLeft(bank: Bank, choices: Choices, cuts: FitCuts) {
     !cutRows(bank, choices, cuts).every(isBack) || cutSkills(bank, choices, cuts).some((s) => !s.on)
   );
 }
-
-/** The page-count chip: "1 page", or "2 pages · 3 lines over 1 page". */
-export function pageLabel(pages: number, linesOver: number) {
-  if (pages <= 1) return "1 page";
-  const over =
-    linesOver > 0 ? ` · ${linesOver} ${linesOver === 1 ? "line" : "lines"} over 1 page` : "";
-  return `${pages} pages${over}`;
-}
