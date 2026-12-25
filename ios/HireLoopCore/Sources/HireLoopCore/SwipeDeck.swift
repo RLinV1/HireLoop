@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Swipe: Equatable, Sendable { case right, left }
+public enum Swipe: String, Codable, Equatable, Sendable { case right, left }
 
 /// What the deck needs from the server; `HireLoopAPI` behind it in the app, a fake in tests.
 public protocol DeckSource: Sendable {
@@ -57,17 +57,74 @@ public struct DeckState: Equatable, Sendable {
     public var undo: UndoableSwipe?
     /// Right swipes the server queued this session.
     public var queuedCount = 0
+    /// Swipes made and not yet written; their landing refills the deck, so
+    /// the empty deck shows the spinner meanwhile.
+    public var writing = 0
 
     public init() {}
 
     /// Nothing to swipe and nothing coming: what the app checks when it
     /// comes back to the front, to look for new matches.
-    public var needsReload: Bool { cards.isEmpty && !loading }
+    public var needsReload: Bool { cards.isEmpty && !loading && writing == 0 }
 }
 
-public struct UndoableSwipe: Equatable, Sendable {
+public struct UndoableSwipe: Codable, Equatable, Sendable {
     public var card: JobCard
     public var direction: Swipe
+
+    public init(card: JobCard, direction: Swipe) {
+        self.card = card
+        self.direction = direction
+    }
+}
+
+/// What the deck keeps across a kill of the app: the swipes made and not
+/// yet written, in swipe order, and the last swipe Undo can take back. The
+/// app saves it at each change and hands it to the next sign-in's deck,
+/// which sends the unsent swipes before it deals.
+public struct SavedDeck: Codable, Equatable, Sendable {
+    public var unsent: [UndoableSwipe] = []
+    public var undo: UndoableSwipe?
+
+    public init(unsent: [UndoableSwipe] = [], undo: UndoableSwipe? = nil) {
+        self.unsent = unsent
+        self.undo = undo
+    }
+
+    public var isEmpty: Bool { unsent.isEmpty && undo == nil }
+
+    /// More unsent swipes than this are dropped from the oldest: a phone
+    /// can't make that many faster than a server answers.
+    static let most = 100
+
+    private struct Stored: Codable {
+        var owner: String
+        var deck: SavedDeck
+    }
+
+    /// The saved form, tied to one account on one server (`owner`), or nil
+    /// when there is nothing to keep.
+    public func encoded(owner: String) -> Data? {
+        guard !isEmpty else { return nil }
+        var kept = self
+        kept.unsent = Array(unsent.suffix(SavedDeck.most))
+        return try? JSONEncoder().encode(Stored(owner: owner, deck: kept))
+    }
+
+    /// The deck saved for `owner`; empty when nothing was saved, it was
+    /// saved for another account or server, or it doesn't read.
+    public static func decode(_ data: Data?, owner: String) -> SavedDeck {
+        guard let data, let stored = try? JSONDecoder().decode(Stored.self, from: data),
+              stored.owner == owner else { return SavedDeck() }
+        var deck = stored.deck
+        deck.unsent = Array(deck.unsent.suffix(most))
+        return deck
+    }
+
+    /// Whose deck it is: the server's address and the applicant.
+    public static func owner(server: String, applicantId: String) -> String {
+        "\(server)\n\(applicantId)"
+    }
 }
 
 /// First come, first served, one at a time, on the main actor.
@@ -101,6 +158,10 @@ public final class SwipeDeck {
     }
     /// Called on the main actor after each change.
     public var onChange: ((DeckState) -> Void)?
+    /// Called on the main actor when what a kill would lose changes (`saved`).
+    public var onSave: ((SavedDeck) -> Void)?
+    /// What to keep across a kill of the app.
+    public var saved: SavedDeck { SavedDeck(unsent: unsent.map { $0.swipe }, undo: lastWritten) }
 
     private let source: DeckSource
     private let refillBelow: Int
@@ -113,20 +174,55 @@ public final class SwipeDeck {
     private let writes = SerialLock()
     /// The last swipe the server took, read and written only inside `writes`.
     /// A swipe that failed changed nothing, so this one stays undoable.
-    private var lastWritten: UndoableSwipe?
-    /// Swipes made and not yet written.
-    private var pending = 0
+    private var lastWritten: UndoableSwipe? {
+        didSet { if lastWritten != oldValue { save() } }
+    }
+    /// Swipes made and not yet written, in swipe order, each with its own number.
+    private struct Unsent {
+        let number: Int
+        let swipe: UndoableSwipe
+    }
+    private var unsent: [Unsent] = [] {
+        didSet { save() }
+    }
+    private var numbered = 0
+    /// Swipes a killed app left unsent, sent by the first `load()` or `restart()`.
+    private var toReplay: [Int] = []
+    /// Swipes made, and swipes whose write has ended (taken, refused or not
+    /// reached). A refill that read the server while one was still on its way
+    /// can't tell "no more matches" from "a page of jobs just swiped".
+    private var started = 0
+    private var landed = 0
+    private var lastSaved: SavedDeck
 
-    public init(source: DeckSource, refillBelow: Int = 3) {
+    /// `saved` is what an earlier run of the app left (`SavedDeck`): its Undo
+    /// is offered at once, and its unsent swipes go to the server, in order,
+    /// before the first deal.
+    public init(source: DeckSource, refillBelow: Int = 3, saved: SavedDeck = SavedDeck()) {
         self.source = source
         self.refillBelow = refillBelow
+        lastSaved = saved
+        lastWritten = saved.undo
+        for swipe in saved.unsent {
+            numbered += 1
+            unsent.append(Unsent(number: numbered, swipe: swipe))
+            toReplay.append(numbered)
+        }
+        // A job saved here is never dealt again this session, as if it had been shown.
+        for swipe in saved.unsent { seen.insert(swipe.card.id) }
+        if let undo = saved.undo { seen.insert(undo.card.id) }
+        state.undo = saved.unsent.isEmpty ? saved.undo : nil
     }
 
-    public func load() async { await refill(force: true) }
+    public func load() async {
+        await replay()
+        await refill(force: true)
+    }
 
     /// Deals a new deck, as after a new Date Posted choice: the cards shown
     /// and not swiped go, and may come back if they still match.
     public func restart() async {
+        await replay()
         await refills.run {
             seen.removeAll()
             state.cards = []
@@ -142,14 +238,56 @@ public final class SwipeDeck {
         var next = state
         next.cards.removeFirst()
         next.undo = nil
+        next.writing += 1
         state = next
-        pending += 1
-        await writes.run {
-            await send(card, direction)
-            pending -= 1
-            state.undo = pending == 0 ? lastWritten : nil
-        }
+        numbered += 1
+        let number = numbered
+        unsent.append(Unsent(number: number, swipe: UndoableSwipe(card: card, direction: direction)))
+        started += 1
+        await write(number, card, direction)
         if state.cards.count < refillBelow { await refill(force: false) }
+    }
+
+    /// One swipe's write, in its turn.
+    private func write(_ number: Int, _ card: JobCard, _ direction: Swipe) async {
+        await writes.run { await sendAndLand(number, card, direction) }
+    }
+
+    /// Inside `writes`. The swipe leaves the unsent list when its write ends, however it ends.
+    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe) async {
+        await send(card, direction)
+        landed += 1
+        unsent.removeAll { $0.number == number }
+        var next = state
+        next.writing -= 1
+        next.undo = next.writing == 0 ? lastWritten : nil
+        state = next
+    }
+
+    /// Sends the swipes an earlier run left unsent, in order, then refills once.
+    private func replay() async {
+        guard !toReplay.isEmpty else { return }
+        let numbers = toReplay
+        toReplay = []
+        let swipes = unsent.filter { numbers.contains($0.number) }
+        started += swipes.count
+        var next = state
+        next.writing += swipes.count
+        next.undo = nil
+        state = next
+        // All in one turn of the lock, so a swipe made meanwhile (on a card a failed one put back)
+        // is written after them, in the order the swipes were made.
+        await writes.run {
+            for entry in swipes { await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction) }
+        }
+    }
+
+    /// Hands `saved` to the app when it differs from what it last got.
+    private func save() {
+        let now = saved
+        guard now != lastSaved else { return }
+        lastSaved = now
+        onSave?(now)
     }
 
     private func send(_ card: JobCard, _ direction: Swipe) async {
@@ -190,7 +328,7 @@ public final class SwipeDeck {
                 state.cards.insert(last.card, at: 0)
                 lastWritten = nil
                 state.undo = nil
-                if last.direction == .right { state.queuedCount -= 1 }
+                if last.direction == .right { state.queuedCount = max(0, state.queuedCount - 1) }
             } catch let e as ApiError {
                 // A 409: the extension already started this job, so it stays.
                 lastWritten = nil
@@ -229,15 +367,24 @@ public final class SwipeDeck {
 
     private func refill(force: Bool) async {
         await refills.run {
-            if !force && state.exhausted { return }
+            // A refill asked for while another was dealing (two swipes landed close together) is
+            // no longer needed once that one filled the deck. Reading again then would see only
+            // the cards just dealt and mark the deck done while the server has more.
+            if !force && (state.exhausted || state.cards.count >= refillBelow) { return }
             state.loading = true
             state.exhausted = false
             do {
+                let landedBefore = landed
                 let fresh = try await source.matches().filter { seen.insert($0.id).inserted }
-                state.cards += fresh
-                state.loading = false
-                state.exhausted = fresh.isEmpty
-                state.loadError = nil
+                // A swipe on its way during the read is still a match on the server, so a page of
+                // only shown cards may hide more. Not done: that swipe's landing refills again.
+                let sure = started == landedBefore
+                var next = state
+                next.cards += fresh
+                next.loading = false
+                next.exhausted = fresh.isEmpty && sure
+                next.loadError = nil
+                state = next
             } catch let e as ApiError {
                 failed(e.status == 404 ? SwipeDeck.noExperience : e.message)
             } catch {

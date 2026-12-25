@@ -397,7 +397,10 @@ function registerIpc() {
         return `${address} isn't a HireLoop website. Enter the address you open in your browser.`;
       }
       const before = settings.get().webAddress;
-      if (before && before !== address) await Website.clear();
+      if (before && before !== address) {
+        await signOutAt(before);
+        await Website.clear();
+      }
       settings.update({ webAddress: address });
       statusIcon.stop();
       statusIcon.start();
@@ -411,14 +414,41 @@ function registerIpc() {
   });
 }
 
-/** File > Change Server: signs the website out here and asks for an address. */
+/**
+ * Ends the website's session in this app at the server too (POST
+ * /api/sign-out, with the view's cookies), so a session left behind is over,
+ * not only forgotten. An older website without the route, or one that
+ * doesn't answer within a few seconds, still has its cookies cleared after.
+ */
+async function signOutAt(address: string) {
+  try {
+    await Website.session().fetch(`${address}/api/sign-out`, {
+      method: "POST",
+      credentials: "include",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS),
+    });
+  } catch {
+    // Cleared below all the same.
+  }
+}
+const SIGN_OUT_TIMEOUT_MS = 5_000;
+
+/** File > Change Server: signs the website out (at the server and here) and asks for an address. */
 async function changeServer() {
+  const address = settings.get().webAddress;
   statusIcon.stop();
   focusLooks.reset();
   website?.close();
-  await Website.clear();
-  settings.update({ webAddress: null });
-  openApp();
+  try {
+    if (address) await signOutAt(address);
+    await Website.clear();
+  } finally {
+    // Even if clearing failed, the old address is never opened again by itself.
+    settings.update({ webAddress: null });
+    openApp();
+  }
 }
 
 // --- menu ---

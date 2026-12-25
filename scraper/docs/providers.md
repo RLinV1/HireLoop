@@ -104,10 +104,15 @@ recorded responses (`tests/fixtures/providers/`).
 Each pages (`Provider.paged`), and each read is whole or nothing (`Incomplete`).
 Tests: `tests/test_more_providers.py`.
 
-- **TikTok** is one board, `tiktok/lifeattiktok`: the POST its own search makes,
-  which answers "invalid request" without a `website-path: tiktok` header. About
-  4,300 postings, 200 a request, with descriptions and no date, so each is dated
-  by when the scraper first saw it (`shortlist.recent`).
+- **TikTok** has two boards on one reader (`registry.TIKTOK_SITES`):
+  `tiktok/lifeattiktok` and ByteDance's `tiktok/joinbytedance`, whose list is on
+  `jobs.bytedance.com`. Each is the POST its own search makes, which answers
+  "invalid request" without a `website-path` header (`tiktok`, `en`). About 4,300
+  and 1,300 postings, 200 a request, with descriptions and no date field: a
+  posting is dated by its 19-digit id, whose top half (`id >> 32`) is its
+  creation time (400 live TikTok rows: 2022-06 to 2026-12-22, none in the
+  future). Before 2015 or in the future is no date. ByteDance's Job
+  Site on the Jobs page is "company" (`job_sites.BYTEDANCE_URL_PATTERN`).
 - **Jibe** is a company's own careers site that fronts iCIMS
   (`careers.amd.com/jobs/{id}?icims=1`). `/api/jobs` lists every posting with its
   description, 100 a request. The board is the site's host, and only rows marked
@@ -131,6 +136,36 @@ Tests: `tests/test_more_providers.py`.
   25 of 938 as whole would close the 913 it never served. Its
   robots.txt disallows the RSS feed, so the search page is the only list. A
   posting's id is its path.
+
+## Amazon, TalentBrew
+
+Tests: `tests/test_company_boards.py`. Their Job Site is "company".
+
+- An answer with no posting is `Incomplete` for Amazon and TalentBrew, never an
+  empty board: a renamed category answers `hits` 0 with no error, and two empty
+  reads close every posting. Amazon names each of a posting's `locations`.
+- **Amazon** (`amazon/amazon`) reads only `business_category=studentprograms` of
+  `amazon.jobs/en/search.json`, newest first, 100 a request (695 postings on
+  2026-12-24, of over 10,000). Over `AMAZON_MAX` the filter has stopped working
+  and the board is skipped. The list has descriptions and dates.
+- **TalentBrew** (Radancy; the token is the careers site's host) is read from
+  `/sitemap.xml`, since robots.txt disallows `/search-jobs/`. Title and city are
+  the URL's slugs until a kept posting's page gives its schema.org JobPosting.
+  In the stack the page's title is written then (`scraper/descriptions.py`, for
+  `Provider.page_title`, so iCIMS too), and the import keeps it over a slug.
+  iCIMS rows read before 2026-12-24 keep their slug until `PAGE_VERSION` next
+  moves: a read page is not read again.
+
+## Left out (checked 2026-12-24)
+
+- **IBM**: `careers.ibm.com` (Avature) answers our requests with an AWS WAF
+  challenge, and its search API's host answers robots.txt with a redirect, which
+  the check reads as disallowed.
+- **CGI** (Njoyn): neither its list nor a posting's page gives a date (the job
+  number holds only the month), and a read is 61 requests of 375 KB for 72 kept
+  postings.
+- **Infosys**: `career.infosys.com` answers 403, and `digitalcareers.infosys.com`
+  is a landing page with no job list.
 
 ## Phenom and BrassRing
 
@@ -182,5 +217,5 @@ is added yet.
   the description and places then come from the HTML, and there is no date. A
   JazzHR board names a location by a map-marker list item or, on a table board,
   a location cell.
-- Not read: UKG (`docs/coverage.md`), employers' own careers sites (Apple, Amazon, Tesla), Avature, Taleo,
+- Not read: UKG (`docs/coverage.md`), employers' own careers sites (Apple, Tesla), Avature, Taleo,
   Paylocity.

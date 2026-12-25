@@ -81,6 +81,13 @@ struct Settings {
 
     func keepContract(_ text: String?) { defaults.set(text, forKey: "contract") }
 
+    /// The deck's unsent swipes and Undo (`SavedDeck`), for the next launch
+    /// after a kill. Job postings only, no token; dropped at sign-out.
+    var savedDeck: Data? {
+        get { defaults.data(forKey: "savedDeck") }
+        nonmutating set { defaults.set(newValue, forKey: "savedDeck") }
+    }
+
     /// False on the first launch after an install. The Keychain outlives a
     /// delete of the app, so a session left from an earlier install is
     /// dropped then.
@@ -90,6 +97,6 @@ struct Settings {
     }
 
     func clearAll() {
-        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "contract", "installed"] { defaults.removeObject(forKey: key) }
+        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "contract", "savedDeck", "installed"] { defaults.removeObject(forKey: key) }
     }
 }

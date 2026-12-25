@@ -77,10 +77,10 @@ async def _run(*, dry_run: bool) -> Report:
                 select(Applicant_Profile).where(Applicant_Profile.job_alerts_enabled)
             )
         ).all()
+        accounts = [_account_of(profile) for profile in profiles]
 
-        for profile in profiles:
+        for account in accounts:
             report.checked += 1
-            account = _account_of(profile)
             try:
                 if dry_run:
                     jobs = await build_digest(db, account)
@@ -98,7 +98,7 @@ async def _run(*, dry_run: bool) -> Report:
             except EmptyBank:
                 report.empty_bank += 1
             except Exception:
-                logger.exception("job alert failed for applicant %s", profile.id)
+                logger.exception("job alert failed for applicant %s", account.id)
                 report.failed += 1
                 await db.rollback()
 

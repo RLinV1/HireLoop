@@ -314,7 +314,7 @@ A new Date Posted or filter choice SHALL deal its deck only after the swipes alr
 
 ### Requirement: An Auto Apply switch shows what the server kept
 
-The Auto Apply tab SHALL save one switch at a time, and a read of the settings that started before or during a save SHALL NOT change the switches. A save still on its way at sign-out SHALL change nothing shown.
+The Auto Apply tab SHALL save one switch at a time, and a read of the settings that started before or during a save SHALL NOT change the switches, nor SHALL a read that a newer read overtook, as on iOS. A save still on its way at sign-out SHALL change nothing shown.
 
 #### Scenario: A slow read and a quick tap
 
@@ -325,6 +325,11 @@ The Auto Apply tab SHALL save one switch at a time, and a read of the settings t
 
 - **WHEN** the applicant taps a switch twice while its save is on its way
 - **THEN** one save is sent
+
+#### Scenario: Two reads out of order
+
+- **WHEN** the tab opens twice and the first read comes back after the second
+- **THEN** the switches show the second read's settings
 
 ### Requirement: The Android app looks again when it comes back to the front
 
@@ -357,3 +362,22 @@ A refill that read the server while a swipe was still on its way SHALL NOT mark 
 
 - **WHEN** the applicant swipes every card before the server has taken the swipes, and the server lists only those jobs until it does
 - **THEN** the deck shows a spinner, not "You've seen every match for now.", and deals the next matches once the swipes land
+
+### Requirement: The Android deck keeps unsent swipes and Undo when the app is killed
+
+The Android app SHALL keep the swipes still on their way to the server and the swipe Undo would take back on the phone, encrypted with the session, for that server and applicant. At the next sign-in or launch it SHALL send the unsent swipes again, in order, before it deals cards, and SHALL offer that Undo. Sign-out SHALL clear them.
+
+#### Scenario: A swipe the app never sent
+
+- **WHEN** the system kills the app while a right swipe is still on its way, and the applicant opens the app again
+- **THEN** the job is queued, its card isn't dealt again, and Undo takes it back
+
+#### Scenario: Undo after the app closes
+
+- **WHEN** the applicant swipes right, closes the app and opens it again
+- **THEN** Undo takes the job out of the queue
+
+#### Scenario: Another account
+
+- **WHEN** the phone signs in to another server or applicant
+- **THEN** the swipes saved for the earlier one are dropped, never sent

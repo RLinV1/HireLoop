@@ -544,6 +544,19 @@
     return said == null ? null : fitBox(key, String(said), d);
   }
 
+  /**
+   * The box's character limit when the saved answer has words but no form of
+   * them fits it, so the panel can say how long an answer the box takes;
+   * else 0.
+   */
+  function limitFor(key, facts, d) {
+    const el = d && d.el;
+    const max = el && Number.isInteger(el.maxLength) && el.maxLength > 0 ? el.maxLength : 0;
+    if (!max) return 0;
+    const said = textForFact(key, facts, d);
+    return said != null && String(said).length > max && fitBox(key, String(said), d) == null ? max : 0;
+  }
+
   function textForFact(key, facts, d) {
     if (key === "expected_pay") {
       // The applicant saved an hourly figure; a field asking a yearly salary
@@ -567,5 +580,5 @@
     return facts[key];
   }
 
-  return { choose, closest, isOther: (label) => OTHER.test(words(label)), otherNames, workdayMajors, chooseMany, textFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
+  return { choose, closest, isOther: (label) => OTHER.test(words(label)), otherNames, workdayMajors, chooseMany, textFor, limitFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
 });

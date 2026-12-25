@@ -58,6 +58,7 @@
     email: "email",
     tel: "phone",
     "tel-national": "phone",
+    "tel-country-code": "phone_country",
     "street-address": "address_line1",
     "address-line1": "address_line1",
     "address-level2": "city",
