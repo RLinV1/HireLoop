@@ -21,6 +21,8 @@ You stay in charge of every application.
   A country code list you search is searched by the country's name first.
   Beside a country code box that got your code, the phone box gets your
   number without it (`20 7946 0958`), so the code isn't sent twice.
+  "Where will you be working from?" gets the Work Location saved on your
+  profile, else your home location, marked for you to check.
   Work authorization, sponsorship and self-identification answers are never
   guessed.
 - A box gets your fact only in a form it can hold: a Middle Initial box gets

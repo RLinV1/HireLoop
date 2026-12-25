@@ -143,6 +143,17 @@
       not: /\b(relocat|prefer|commut|willing|plan|office|country)/,
       kinds: TEXTUAL,
     },
+    {
+      key: "work_location",
+      any: either(
+        /^(from )?(where|(what|which) (city|town|location|city state|city (and|&|or) state)) (will|would) you( be)?( primarily| physically)? work(ing)?( remotely)?( from)?\b/,
+        /^(from )?(where|(what|which) (city|town|location|city state|city (and|&|or) state)) (do|are) you( currently)? (plan(ning)?|intend(ing)?|expect(ing)?) (on |to )(be )?(primarily |physically )?work(ing)?( remotely)?( from)?\b/,
+        /^(please )?(list|enter|provide|share|indicate|tell us) (the |your )?(city|location|city state|city (and|&|or) state) (that |where |from which )?you (will|plan to|intend to|expect to) (be )?work(ing)?\b/,
+        /^(your )?(intended|planned|expected) work(ing)? location\b/,
+      ),
+      not: /\b(offices?|prefer\w*|relocat\w*|willing|authori[sz]\w*|sponsor\w*|visa|commut\w*|after)\b/,
+      kinds: TEXTUAL,
+    },
     { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational|\bcity\b|\bprefer|\balternative\b/ },
     { key: "state", any: /\b(what|which) (u ?s |united states )?state\b.*\b(residence|reside|live|living|located|based)\b/, kinds: TEXTUAL },
     { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city|hometown)\b|\b(please|you|to) state\b/ },
