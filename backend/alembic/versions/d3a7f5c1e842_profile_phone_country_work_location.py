@@ -13,7 +13,7 @@ apply before the deploy; apply them before, or the profile and the extension
 answer 500 until they exist.
 
 Revision ID: d3a7f5c1e842
-Revises: c8e2f4a7b915
+Revises: d41a7c93e5b2
 Create Date: 2026-12-25 00:00:00.000000
 
 """
@@ -25,7 +25,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'd3a7f5c1e842'
-down_revision: str | Sequence[str] | None = 'c8e2f4a7b915'
+down_revision: str | Sequence[str] | None = 'd41a7c93e5b2'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
