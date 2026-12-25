@@ -19,15 +19,17 @@ When a followed company posts a new job that fits the applicant's Job
 Preferences, HireLoop SHALL add one notice to the bell, and email it when New
 Matches is on. Jobs found in one run at one company SHALL share one notice. A
 job that does not fit yet SHALL be checked again while it is on the Jobs page.
-A job SHALL NOT be told when it was open before the follow, was already told,
-or has a copy (same company, title and place) that was open before the follow
-or was told. A job with no posting date SHALL wait for its page to be read, and
-SHALL stay silent when it then has none and came with its board's first read or
-from no board.
 
 #### Scenario: Three new jobs in one run
 - **WHEN** a followed company posts three fitting jobs before the next run
 - **THEN** one notice lists them
+
+### Requirement: A followed company's job is not told as new when it is not
+HireLoop SHALL NOT tell a job that was open before the follow, was already
+told, or has a copy (same company, title and place) that was open before the
+follow or was told. A job with no posting date SHALL wait for its page to be
+read, and SHALL stay silent when it then has none and came with its board's
+first read or from no board.
 
 #### Scenario: A relisted job
 - **WHEN** an old posting returns under a new link with the same title and place
