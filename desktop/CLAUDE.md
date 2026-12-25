@@ -72,12 +72,13 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 
 ## Tests
 
-- Unit tests (`test/`): addresses, the tray's words and notifications, the
-  settings file, autostart, the one-look-at-a-time runner.
+- Unit tests (`test/`): addresses, the tray's words and notifications, when
+  it looks next, the settings file, autostart, the one-look-at-a-time runner.
 - End to end (`e2e/app.spec.ts`): the built app against `e2e/stand-in.mjs`:
   the website filling the window, links leaving the app (recorded by
   replacing `shell.openExternal`, never opened), refused addresses, the tray
-  following the website's sign-in (its labels are recorded by wrapping
+  following the website's sign-in, its sooner retries (its timers recorded by
+  wrapping `setTimeout` and fired by the test) (its labels are recorded by wrapping
   `Tray.prototype.setContextMenu`), a relaunch, Change Server, Appearance, a
   crash, a website that is down, a maximized window (skipped where the
   display has no window manager, as under xvfb) and contacting no other host.
@@ -102,15 +103,19 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   - it stays on the website's origin (`sameSite`); any other link, redirect
     or new window opens in the default browser (http and https only);
   - its cookies are its own, apart from the user's browser; Change Server
-    clears them;
+    (and connecting to another address) first asks the website to end the
+    session (`POST /api/sign-out`, `signOutAt` in `main.ts`, five seconds at
+    most, ignored by an older website), then clears them;
   - no preload, no Node, no permissions but clipboard writes, and a
     certificate error is never overridden;
   - Electron's spell checker downloads dictionaries from Google, so it is
     off on Windows and Linux (the Mac's checker is local).
 - **The app holds no token.** Sign-in is the website's own page. The tray
   reads `GET /api/auto-apply-counts` on the website with that view's cookies
-  (`readCounts` in `main.ts`): 401 is signed out, and an older website
-  without the route shows "Couldn't check your queue".
+  (`readCounts` in `main.ts`): 401 is signed out (no session, or the API
+  refused its token), and an older website without the route shows
+  "Couldn't check your queue". The route answers only the two counts,
+  `no-store`, and never passes on the API's error text.
 - **Cookies are kept only where the system can encrypt them**: Keychain,
   DPAPI, and on Linux the desktop's keyring. A Linux desktop with no keyring
   gets Electron's fixed fallback key (`basic_text`), which protects nothing,
@@ -129,8 +134,10 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 - **Packaged builds flip Electron's fuses** (`electron-builder.yml`): no
   `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, the app only
   from its `app.asar`, whose integrity is checked, and encrypted cookies.
-- **The background check** looks at the queue's counts at start, every ten
-  minutes, when the window comes forward, and when the website moves to
+- **The background check** looks at the queue's counts at start, ten
+  minutes after the last look (1, 2, then 5 minutes after a look that
+  couldn't reach the server, until one does: `core/backoff.ts`; an error
+  answer waits the usual ten), when the window comes forward, and when the website moves to
   another page while signed out or to `/login` (`onMoved`). One look runs at
   a time; a look asked for during another runs once after it
   (`core/one-at-a-time.ts`). The window coming forward looks only when the

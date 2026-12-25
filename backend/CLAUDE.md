@@ -549,6 +549,9 @@ it logs and returns `False` when email is off or the send fails. The daily
 job-alert digest (`services/job_alerts.py`, `scripts/send_job_alerts.py`)
 writes the in-app notification first, then tries the email, so a failed
 email loses nothing. A user opts in with `job_alerts_enabled` (default off).
+Its matches pass the same Job Preferences filters as Home's
+(`preferred_filters` in `routers/jobs.py`): it once emailed jobs the user had
+filtered out.
 
 - **Escape what a posting sent.** Every email builder passes text it did not
   write (a posting's title, company, logo address, tags) through

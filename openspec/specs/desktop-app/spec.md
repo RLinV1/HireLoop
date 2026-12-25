@@ -29,7 +29,7 @@ The desktop app SHALL show the HireLoop website filling its whole window, with n
 
 ### Requirement: The desktop app talks only to the server its user typed
 
-The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop website before opening it, SHALL follow no redirect in that check, and SHALL hold no sign-in token of its own: the website's cookies are kept encrypted with the system's own store where it has one.
+The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop website before opening it, SHALL follow no redirect in that check, and SHALL hold no sign-in token of its own: the website's cookies are kept encrypted with the system's own store where it has one. Leaving a website SHALL end its session there before its cookies are cleared.
 
 #### Scenario: A server that redirects
 
@@ -44,7 +44,7 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 #### Scenario: Change Server
 
 - **WHEN** the applicant picks Change Server
-- **THEN** the website's sign-in is cleared here and the app asks for an address
+- **THEN** the app asks the website to end the session at the server, clears the website's sign-in here and asks for an address
 
 ### Requirement: The desktop app says when jobs need the applicant
 
@@ -108,9 +108,14 @@ The desktop app SHALL open its window where it was, maximized if it was closed m
 
 ### Requirement: The desktop tray says when its look failed
 
-The tray SHALL keep the last counts when a look fails and SHALL say the server couldn't be reached, and when it last checked, until a look works.
+The tray SHALL keep the last counts when a look fails and SHALL say the server couldn't be reached, and when it last checked, until a look works. While looks can't reach the server it SHALL look again after 1, 2, then 5 minutes, and every ten minutes again once one works.
 
 #### Scenario: The server stops answering
 
 - **WHEN** a look can't reach the server
 - **THEN** the menu shows the old counts and "Couldn't reach your server" with the last check's time
+
+#### Scenario: The network comes back
+
+- **WHEN** looks have failed to reach the server and the network comes back
+- **THEN** the next look, at most 5 minutes later, clears the line without the window coming forward, and later looks are ten minutes apart

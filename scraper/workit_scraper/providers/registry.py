@@ -10,6 +10,21 @@ from workit_scraper.providers.model import Job, Provider
 #: reader, the store and a test that swaps an entry all see the same records.
 PROVIDERS: dict[str, Provider] = {}
 
+#: The sites TikTok's reader reads, by token: the list, its `website-path` header
+#: and where a posting is shown.
+TIKTOK_SITES = {
+    "lifeattiktok": (
+        "https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts",
+        "tiktok",
+        "https://lifeattiktok.com/search",
+    ),
+    "joinbytedance": (
+        "https://jobs.bytedance.com/api/v1/public/supplier/search/job/posts",
+        "en",
+        "https://joinbytedance.com/search",
+    ),
+}
+
 
 def _parts(ats: str, token: str) -> dict[str, str]:
     """A Workday token's three parts: "nvidia.wd5/nvidiaexternalcareersite" is the
@@ -23,6 +38,8 @@ def _parts(ats: str, token: str) -> dict[str, str]:
         region, _, slug = token.rpartition("/")
         eu = "eu." if region == "eu" else ""
         return {"slug": slug, "api": f"api.{eu}lever.co", "site": f"jobs.{eu}lever.co"}
+    if ats == "tiktok":
+        return {"api": TIKTOK_SITES[token][0]}
     if ats == "eightfold":
         tenant, domain = token.split("/")
         return {"tenant": tenant, "domain": domain}

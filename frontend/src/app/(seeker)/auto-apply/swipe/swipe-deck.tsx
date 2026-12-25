@@ -16,6 +16,7 @@ import {
 import { formatPlaces, formatPosted, formatSalary, formatWorkStyle } from "../../jobs/format";
 import type { JobListing } from "../../jobs/listings";
 import { getSwipeMatches, swipePass, swipeQueue, swipeUnpass, swipeUnqueue } from "./actions";
+import { refillFrom } from "./refill";
 
 type Way = "right" | "left";
 
@@ -31,6 +32,8 @@ const REFILL_BELOW = 3;
  * leaves at once; if the server refuses, it comes back on top with the
  * reason. Undo takes back the last swipe. The server's writes go one at a
  * time, in the order of the swipes, so Undo always takes back the last.
+ * A refill that read while swipes were saving never ends the deck
+ * (./refill.ts); a failed one says so, with Try Again.
  */
 export function SwipeDeck({
   initial,
@@ -44,33 +47,53 @@ export function SwipeDeck({
   const [message, setMessage] = useState<string | null>(null);
   const [queued, setQueued] = useState(0);
   const [exhausted, setExhausted] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Bumped when a write lands and when a refill must read again: both can
+  // mean a refill is due while the deck's length stays the same.
+  const [landed, setLanded] = useState(0);
   const [drag, setDrag] = useState(0);
   const seen = useRef(new Set(initial.map((job) => job.id)));
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const refilling = useRef(false);
+  // Writes started, and those not landed yet
+  const started = useRef(0);
+  const saving = useRef(0);
   const start = useRef<number | null>(null);
 
   /** One write at a time, in order. */
   const serial = useCallback(<T,>(work: () => Promise<T>) => {
-    const next = writes.current.then(work, work);
+    started.current += 1;
+    saving.current += 1;
+    const next = writes.current.then(work, work).finally(() => {
+      saving.current -= 1;
+      setLanded((n) => n + 1);
+    });
     writes.current = next.catch(() => {});
     return next;
   }, []);
 
   useEffect(() => {
-    if (cards.length >= REFILL_BELOW || exhausted || refilling.current) return;
+    if (cards.length >= REFILL_BELOW || exhausted || loadFailed || refilling.current) return;
     refilling.current = true;
+    const startedBefore = started.current;
+    const savingBefore = saving.current > 0;
     getSwipeMatches()
-      .then((more) => {
-        const fresh = Array.isArray(more) ? more.filter((job) => !seen.current.has(job.id)) : [];
-        fresh.forEach((job) => seen.current.add(job.id));
-        if (!fresh.length) setExhausted(true);
-        else setCards((now) => [...now, ...fresh]);
-      })
-      .finally(() => {
+      .catch(() => null)
+      .then((read) => {
         refilling.current = false;
+        const out = refillFrom(
+          read,
+          seen.current,
+          savingBefore || started.current !== startedBefore,
+          saving.current > 0,
+        );
+        out.fresh.forEach((job) => seen.current.add(job.id));
+        if (out.fresh.length) setCards((now) => [...now, ...out.fresh]);
+        if (out.exhausted) setExhausted(true);
+        if (out.failed) setLoadFailed(true);
+        if (out.again) setLanded((n) => n + 1);
       });
-  }, [cards.length, exhausted]);
+  }, [cards.length, exhausted, loadFailed, landed]);
 
   const swipe = useCallback(
     (way: Way) => {
@@ -192,10 +215,27 @@ export function SwipeDeck({
       ) : (
         <EmptyState
           Icon={HandSwipeRightIcon}
-          title={exhausted ? "You've Seen Every Match" : "Finding Matches"}
+          title={
+            loadFailed
+              ? "Your Matches Aren't Loading"
+              : exhausted
+                ? "You've Seen Every Match"
+                : "Finding Matches"
+          }
+          action={
+            loadFailed ? (
+              <Button variant="secondary" onClick={() => setLoadFailed(false)}>
+                Try Again
+              </Button>
+            ) : undefined
+          }
           compact
         >
-          {exhausted ? "New matches show here as jobs are posted." : "One moment."}
+          {loadFailed
+            ? "We couldn't reach your matches."
+            : exhausted
+              ? "New matches show here as jobs are posted."
+              : "One moment."}
         </EmptyState>
       )}
       {message && (

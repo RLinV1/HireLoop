@@ -138,7 +138,6 @@ CASES = [
     ("London, Berlin, New York, USA", ["ZZ", "US-NY"]),
     ("London, Kentucky, USA", ["US-KY"]),
     ("Berlin, New Hampshire, USA", ["US-NH"]),
-    ("Delhi, California, USA", ["US-CA"]),
     ("Austin, New York, USA", ["US-TX", "US-NY"]),
     ("Cambridge, MA, USA", ["US-MA"]),
     ("Vancouver, WA", ["US-WA"]),

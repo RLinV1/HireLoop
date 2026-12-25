@@ -177,10 +177,17 @@ final class AppModel {
             choice.value = postedWithin
             let chosen = filtersBox
             chosen.value = filters
+            // What a kill of the app left: unsent swipes (sent again before the first deal) and Undo.
+            let owner = SavedDeck.owner(server: settings.serverAddress ?? "", applicantId: account.id)
             let deck = SwipeDeck(source: APIDeckSource(
                 api: client, applicantId: account.id, postedWithin: { choice.value }, filters: { chosen.value }
-            ))
+            ), saved: SavedDeck.decode(settings.savedDeck, owner: owner))
             deck.onChange = { [weak self] state in self?.deckState = state }
+            deck.onSave = { [weak self, weak deck] saved in
+                // An old deck's late write after sign-out saves nothing.
+                guard let self, let deck, self.deck === deck else { return }
+                self.settings.savedDeck = saved.encoded(owner: owner)
+            }
             self.deck = deck
             deckState = deck.state
             screen = .signedIn(account)
@@ -374,6 +381,7 @@ final class AppModel {
         statsReads.reset()
         autoApplyPanel.clear()
         sessions.save(nil)
+        settings.savedDeck = nil
         websites.forEach { $0.reset() }
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
         WebHolder.removeSavedFiles()
