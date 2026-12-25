@@ -49,6 +49,8 @@ def phenom(
             raise Incomplete(f"no page at offset {served:,}") from error
         assert isinstance(payload, dict)
         found = payload.get("refineSearch") or {}
+        if found.get("status") != 200:
+            raise Incomplete(f"search answered status {found.get('status')}")
         if expected is None:
             expected = int(found["totalHits"])
             if expected > PHENOM_MAX:
@@ -71,16 +73,26 @@ def phenom(
             apply_url=job_url("phenom", token, quote(job_id, safe="")),
             location=_places(row.get("multi_location") or [row.get("cityStateCountry")]),
             department=row.get("category") or None,
-            posted_at=_iso(row.get("postedDate")),
+            posted_at=_first_date(row),
         )
         for job_id, row in rows.items()
     ]
 
 
+def _first_date(row: dict) -> str | None:
+    """When the posting was made: `postedDate` moves when the site re-indexes (BAE
+    Systems, every posting on 2026-11-11), so the earlier of it and `dateCreated`."""
+    stamps = (_iso(row.get(key)) for key in ("dateCreated", "postedDate"))
+    return min((stamp for stamp in stamps if stamp), default=None)
+
+
 def describe_phenom(job: Job) -> Job:
     """The same Phenom posting with its description, from its own page's JSON-LD."""
     posting = _ld_posting(fetch._get_text(job_url("phenom", job.token, job.external_id)))
-    full, roles = _described(html.unescape(posting.get("description") or ""))
+    if not posting.get("description"):
+        raise Incomplete("no posting on the job's page")
+    # Not its datePosted: it can be a later re-post stamp than the list's date.
+    full, roles = _described(html.unescape(posting["description"]))
     return replace(
         job,
         page=_page(

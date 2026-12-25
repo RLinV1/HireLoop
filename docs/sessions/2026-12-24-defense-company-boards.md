@@ -8,6 +8,8 @@ the repo's robots.txt check; Qualcomm's Workday lists nothing). GA's internship
 and international BrassRing sites are not added (mostly repeats, no
 early-career roles). Details in `scraper/docs/providers.md`.
 
-**Open:** GA-ASI postings carry the company name "General Atomics", so a list's
+**Open:** the backend import (`backend/app/scripts/import_jobs.py`) still
+replaces a BrassRing posting's `posted_at` with its newer last-updated date.
+GA-ASI postings carry the company name "General Atomics", so a list's
 copy named "General Atomics Aeronautical Systems" may not be matched to them.
 The two new systems have no logo and are not in the landing page's list.

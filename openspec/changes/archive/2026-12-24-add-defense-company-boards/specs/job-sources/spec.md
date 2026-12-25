@@ -15,3 +15,8 @@ employer's own posting.
 
 - **WHEN** the postings read fall short of the list's count
 - **THEN** the board counts as unread and none of its postings close
+
+#### Scenario: A posting edited or re-indexed
+
+- **WHEN** a BrassRing posting is updated, or a Phenom site re-stamps its posted date
+- **THEN** the scraper keeps the earliest date it knows for the posting

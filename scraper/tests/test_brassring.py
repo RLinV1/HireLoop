@@ -4,11 +4,12 @@ trimmed from General Atomics' site."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from workit_scraper import providers
+from workit_scraper import providers, store
 from workit_scraper.providers.urls import board_keys
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
@@ -82,6 +83,15 @@ class TestBrassRing:
     def test_an_empty_site_is_a_real_board(self, monkeypatch) -> None:
         answer(monkeypatch, {"JobsCount": 0, "Jobs": None})
         assert providers.brassring(BOARD, "GA") == []
+
+    def test_an_edited_posting_keeps_the_earliest_date_seen(self, monkeypatch) -> None:
+        answer(monkeypatch, jobs_payload())
+        fresh = providers.brassring(BOARD, "GA")[0]
+        old = replace(fresh, posted_at="2026-10-01T00:00:00+00:00")
+        assert store.carry(fresh, {old.key: old}).posted_at == old.posted_at
+        assert store.carry(old, {fresh.key: fresh}).posted_at == old.posted_at
+        undated = replace(fresh, posted_at=None)
+        assert store.carry(undated, {old.key: old}).posted_at == old.posted_at
 
     def test_a_posting_link_names_its_board(self) -> None:
         url = (
