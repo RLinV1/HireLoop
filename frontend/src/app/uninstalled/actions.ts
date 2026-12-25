@@ -1,8 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
-
 import { apiFetch } from "@/lib/auth";
+import { browserAddressHeader } from "@/lib/browser-address";
 
 import { answerBody } from "./answer";
 
@@ -23,13 +22,12 @@ export type SurveyState = { sent: boolean; error: string | null };
 export async function sendAnswer(_: SurveyState, form: FormData): Promise<SurveyState> {
   const body = answerBody(form);
   if (!body) return { sent: false, error: "Pick one answer first." };
-  const headersList = await headers();
-  const address = headersList.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const from = await browserAddressHeader();
   try {
     const response = await apiFetch("/uninstall-answers", {
       method: "POST",
       body: JSON.stringify(body),
-      headers: address ? { "x-workit-client-ip": address } : {},
+      headers: from,
     });
     // 429: this sender, or everyone today, has sent enough; an earlier answer is in.
     if (response.ok || response.status === 429) return { sent: true, error: null };

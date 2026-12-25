@@ -80,6 +80,26 @@ export function errorMessage(body: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
+export type PasswordTokens = { access_token: string; refresh_token: string };
+
+export function passwordTokens(
+  answer: ApiAnswer<PasswordTokens>,
+  invalid: string,
+): { tokens: PasswordTokens } | { error: string; wrong: boolean } {
+  switch (answer.kind) {
+    case "ok": {
+      const { access_token, refresh_token } = answer.body;
+      return { tokens: { access_token, refresh_token } };
+    }
+    case "refused":
+      return answer.status === 401 || answer.status === 422
+        ? { error: invalid, wrong: true }
+        : { error: errorMessage(answer.body), wrong: false };
+    case "unreachable":
+      return { error: API_UNREACHABLE, wrong: false };
+  }
+}
+
 /**
  * A password sign-in's answer from GET /auth/me: the account when it is of
  * the type the form asked for, else the message to show. `invalid` stands

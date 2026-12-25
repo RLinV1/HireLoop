@@ -1,6 +1,8 @@
 package io.github.rlinv1.hireloop.android.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -19,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 data class BrandColors(
     /** --color-brand: fills, the current week's bar. */
     val indigo: Color,
+    val indigoWords: Color,
     /** --color-brand-ink: words on [tint]. */
     val indigoDark: Color,
     /** --color-brand-tint: badges, the avatar, a highlighted tile. */
@@ -33,15 +36,16 @@ data class BrandColors(
     val well: Color,
     /** --color-panel: cards and tiles. */
     val panel: Color,
-    /** Apply: --color-positive (light) or --color-positive-ink (dark), white words on it. */
+    /** Apply: --color-positive-ink in light, a mid green in dark: a white tick on it, or a mark on [panel]. */
     val mint: Color,
     val mintTint: Color,
-    /** Skip and Needs you: --color-danger. */
+    /** Skip and Needs you: --text-color-danger. */
     val skip: Color,
 )
 
 val LightBrand = BrandColors(
     indigo = Color(0xFF4B3DF5),
+    indigoWords = Color(0xFF4B3DF5),
     indigoDark = Color(0xFF3A2DE0),
     tint = Color(0xFFEFEDFF),
     ink = Color(0xFF0E1320),
@@ -49,13 +53,14 @@ val LightBrand = BrandColors(
     line = Color(0xFFE7E9EE),
     well = Color(0xFFF6F7F9),
     panel = Color(0xFFFFFFFF),
-    mint = Color(0xFF14C08A),
+    mint = Color(0xFF107A52),
     mintTint = Color(0xFFE3F8EF),
-    skip = Color(0xFFD64545),
+    skip = Color(0xFFC02A3D),
 )
 
 val DarkBrand = BrandColors(
-    indigo = Color(0xFF7065FF),
+    indigo = Color(0xFF6256F2),
+    indigoWords = Color(0xFF968EFF),
     indigoDark = Color(0xFFAAA3FF),
     tint = Color(0xFF26224F),
     ink = Color(0xFFE9EBF1),
@@ -65,7 +70,7 @@ val DarkBrand = BrandColors(
     panel = Color(0xFF171A22),
     mint = Color(0xFF1A9A69),
     mintTint = Color(0xFF10291F),
-    skip = Color(0xFFE9505F),
+    skip = Color(0xFFF4717E),
 )
 
 private val LocalBrand = staticCompositionLocalOf { LightBrand }
@@ -85,14 +90,18 @@ object Brand {
     val Skip: Color @Composable @ReadOnlyComposable get() = LocalBrand.current.skip
 }
 
+@Composable
+fun brandButtonColors(): ButtonColors =
+    ButtonDefaults.buttonColors(containerColor = Brand.Indigo, contentColor = Color.White)
+
 /** Light or dark as the phone is set, as the website's System choice follows the computer. */
 @Composable
 fun HireLoopTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val b = if (dark) DarkBrand else LightBrand
     val scheme = if (dark) {
         darkColorScheme(
-            primary = b.indigo,
-            onPrimary = Color.White,
+            primary = b.indigoWords,
+            onPrimary = b.well,
             primaryContainer = b.tint,
             onPrimaryContainer = b.indigoDark,
             background = b.well,

@@ -147,7 +147,10 @@ when the screens change.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
   and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
   that follows the phone's appearance. Draw cards and panels with
-  `Brand.panel`, never `.white`, or dark mode shows white boxes. The HireLoop
+  `Brand.panel`, never `.white`, or dark mode shows white boxes. In dark, no
+  one purple holds 4.5:1 both for words and under white words: `Brand.indigo`
+  (the app's tint) is for words, and every `.borderedProminent` button takes
+  `.tint(Brand.indigoFill)`. The HireLoop
   tab's website follows the phone too (its System pick reads
   `prefers-color-scheme`, which WebKit takes from the app).
 - **Company logos** come only from the user's own server

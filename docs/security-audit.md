@@ -60,6 +60,29 @@ applicant's avatar (`backend/app/routers/avatars.py:115`); FastAPI's `/docs`,
 `/redoc` and `/openapi.json` are public; the MCP transport turns off its Host
 check because every call carries a token (`backend/app/connector/server.py:77`).
 
+## Second audit, 2026-12-24
+
+`main` at `8dc18290`: the API's routes, the website's route handlers and
+actions, the extension's message checks, the desktop and phone apps' web
+views, the deploy edge and the workflows. Dependency and Terraform scans
+report nothing open (one Python advisory is skipped until 2027-01-22, with its
+reason in `ci.yml`).
+
+1. **Medium. The website's password sign-in had no limit on wrong
+   passwords.** It called Auth directly, as did Settings' current-password
+   check, and Auth answered 200 wrong passwords in a row for one email on a
+   local stack. Turnstile slows this only where it is set up. Fixed: both go
+   through `POST /autofill/session`, which stops after 5 per email in 15
+   minutes and 30 per address. Tests: `test_autofill_helper_unit.py`,
+   `api-answer.test.ts`, `security-config.test.ts`. The trade: someone can
+   keep an email locked by failing on purpose; a password reset or Google
+   sign-in still gets its owner in.
+2. **Low. Pages allowed plugins and a changed base address.** Fixed: the
+   Content-Security-Policy adds `object-src 'none'` and `base-uri 'self'`. It
+   has no `script-src` yet, which would need a nonce on Next's inline scripts.
+3. **Open, a setting only the owner can change.** Dependabot alerts are off for
+   the GitHub repository, so a new advisory shows only in the next CI run.
+
 ## What is covered today
 
 | Area | Tests | Notes |

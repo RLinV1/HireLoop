@@ -224,7 +224,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   the computer; `res/values-night/themes.xml` gives the window a dark theme,
   which the website tabs' web views pass to the website as
   `prefers-color-scheme: dark`. Draw cards and tiles with `Brand.Panel`,
-  never a fixed white.
+  never a fixed white. In dark, no one purple holds 4.5:1 both for words and
+  under white words: `colorScheme.primary` is the words' purple and
+  `Brand.Indigo` the fill, so give every filled `Button`
+  `colors = brandButtonColors()`.
 
 ## Open
 

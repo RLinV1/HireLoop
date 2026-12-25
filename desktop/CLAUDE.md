@@ -173,7 +173,8 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   `npm audit` here after changing a dev dependency. Drop an override once
   electron-builder asks for that version itself; the desktop workflow's
   packaging on all three systems is what checks they still work.
-- Colors are the web app's (`frontend/src/shared-ui/tokens.css`).
+- Colors are the web app's (`frontend/src/shared-ui/tokens.css`,
+  `frontend/src/app/theme-dark.css`); `test/contrast.test.ts` measures them.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
   another license and is never opened. This app doesn't use the
   inherited `/apply-app` routes.

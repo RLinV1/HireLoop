@@ -469,6 +469,7 @@ struct EmptyDeck: View {
                 .accessibilityIdentifier("empty-deck-reason")
             Button(action: reload) { Label("Check again", systemImage: "arrow.clockwise") }
                 .buttonStyle(.borderedProminent)
+                .tint(Brand.indigoFill)
                 .accessibilityIdentifier("check-again-button")
         }
         .padding(24)

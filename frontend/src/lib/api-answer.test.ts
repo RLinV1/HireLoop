@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AuthenticatedAccount } from "./auth.ts";
-import { API_UNREACHABLE, readAnswer, reach, signInAccount, type ApiAnswer } from "./api-answer.ts";
+import {
+  API_UNREACHABLE,
+  passwordTokens,
+  readAnswer,
+  reach,
+  signInAccount,
+  type ApiAnswer,
+  type PasswordTokens,
+} from "./api-answer.ts";
 
 const ACCOUNT: AuthenticatedAccount = {
   id: "u1",
@@ -102,5 +110,35 @@ test("signInAccount says the server could not be reached when it gave no answer"
 test("signInAccount takes a null body as no account", () => {
   assert.deepEqual(signInAccount({ kind: "ok", body: null }, "applicant", "Invalid."), {
     error: "Invalid.",
+  });
+});
+
+const TOKENS: PasswordTokens = { access_token: "access", refresh_token: "refresh" };
+
+test("passwordTokens hands back the tokens of a password the API took", () => {
+  assert.deepEqual(passwordTokens({ kind: "ok", body: TOKENS }, "Invalid."), { tokens: TOKENS });
+});
+
+test("passwordTokens says the same for a wrong password and a malformed one", () => {
+  for (const status of [401, 422]) {
+    assert.deepEqual(
+      passwordTokens({ kind: "refused", status, body: { detail: "Other words" } }, "Invalid."),
+      { error: "Invalid.", wrong: true },
+    );
+  }
+});
+
+test("passwordTokens passes on the wait after too many tries", () => {
+  const detail = "Too many tries. Wait 15 minutes and try again.";
+  assert.deepEqual(passwordTokens({ kind: "refused", status: 429, body: { detail } }, "Invalid."), {
+    error: detail,
+    wrong: false,
+  });
+});
+
+test("passwordTokens says the server could not be reached when it gave no answer", () => {
+  assert.deepEqual(passwordTokens({ kind: "unreachable", detail: "fetch failed" }, "Invalid."), {
+    error: API_UNREACHABLE,
+    wrong: false,
   });
 });

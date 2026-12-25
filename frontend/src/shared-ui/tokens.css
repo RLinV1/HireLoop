@@ -104,6 +104,9 @@
   --color-mint: #7ef0c4; /* the Orbit mark's dot and "done for you" marks on ink; never under a word */
   --color-brand-hover: #3a2de0; /* derived: one step deeper */
   --color-brand-active: #2f23bf; /* derived: two steps deeper */
+  --text-color-brand: var(--color-brand);
+  --text-color-brand-hover: var(--color-brand-hover);
+  --text-color-brand-active: var(--color-brand-active);
   /* Focus ring: the brand itself, the same solid ring the sidebar rows draw.
    * Measured 6.29:1 on white, 6.13:1 on --color-app and 5.83:1 on the rail,
    * over the 3:1 WCAG 1.4.11 asks of a focus indicator. The 35% violet it
@@ -385,6 +388,7 @@
    * It is also the green button's fill and the match rail's tick: white on it
    * is 5.35:1, and on --color-well it is 4.99:1. */
   --color-positive-ink: #107a52;
+  --text-color-positive-ink: var(--color-positive-ink);
 
   /* Status chips ---------------------------------------------------------
    * A status pill has to say which of four things is true at a glance —
@@ -441,6 +445,7 @@
   --color-warning-button-hover: #f59e0b;
   --color-danger: #c02a3d; /* unmeasured: rejected, ended badly */
   --color-danger-tint: #fce9eb;
+  --text-color-danger: var(--color-danger);
 
   /* UNMEASURED — the late half of "in flight". Screening and Interview are
    * both in progress, but they cost a hiring team very differently: a screen
