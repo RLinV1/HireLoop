@@ -26,6 +26,8 @@ data class SavedDeck(
     val owner: String,
     val unsent: List<SavedSwipe> = emptyList(),
     val undo: SavedSwipe? = null,
+    /** When it was saved (epoch ms); 0 from an app older than #350. */
+    val savedAt: Long = 0,
 )
 
 /**
@@ -36,8 +38,15 @@ data class SavedDeck(
  * One account's: a saved deck of another server or applicant (the phone
  * signed in elsewhere) is dropped unread. [retire] at sign-out clears it and
  * stops a write still on its way from saving it again.
+ *
+ * An Undo saved over a day ago is dropped: its card would put back an old
+ * title or salary.
  */
-class SavedSwipes(private val store: DeckStore, private val owner: String) {
+class SavedSwipes(
+    private val store: DeckStore,
+    private val owner: String,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     @Volatile
     private var retired = false
 
@@ -54,7 +63,7 @@ class SavedSwipes(private val store: DeckStore, private val owner: String) {
             store.write(null)
             return null
         }
-        return saved
+        return if (now() - saved.savedAt > UNDO_FOR_MS) saved.copy(undo = null) else saved
     }
 
     fun save(unsent: List<SavedSwipe>, undo: SavedSwipe?) {
@@ -63,7 +72,7 @@ class SavedSwipes(private val store: DeckStore, private val owner: String) {
             if (unsent.isEmpty() && undo == null) {
                 null
             } else {
-                HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent.toList(), undo))
+                HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent.toList(), undo, now()))
             },
         )
     }
@@ -75,6 +84,8 @@ class SavedSwipes(private val store: DeckStore, private val owner: String) {
     }
 
     companion object {
+        private const val UNDO_FOR_MS = 24 * 60 * 60 * 1000L
+
         /** The owner for one applicant on one server. */
         fun owner(server: String, applicantId: String) = "$server $applicantId"
     }

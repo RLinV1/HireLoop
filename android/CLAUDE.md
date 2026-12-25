@@ -139,7 +139,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   change, in the encrypted session store (`EncryptedSessionStore.deck`),
   for one server and applicant (another's is dropped unread). Its first
   `load` sends the unsent ones again, in order, before it deals (their jobs
-  are never dealt again), and offers that Undo. A swipe the server had
+  are never dealt again), and offers that Undo for a day after the last
+  change (#350: an older card shows an old title or salary). A swipe the server had
   already taken answers the same stage, so sending it again is harmless; one
   that still fails comes back on top. A swipe cancelled before its write
   ended (the app closed) stays saved. Sign-out (`leave`) retires and clears

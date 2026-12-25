@@ -100,24 +100,31 @@ public struct SavedDeck: Codable, Equatable, Sendable {
     private struct Stored: Codable {
         var owner: String
         var deck: SavedDeck
+        /// Nil from an app older than #350.
+        var savedAt: Date?
     }
+
+    /// How long a saved Undo is offered: after a day its card would put back
+    /// an old title or salary.
+    static let undoFor: TimeInterval = 24 * 60 * 60
 
     /// The saved form, tied to one account on one server (`owner`), or nil
     /// when there is nothing to keep.
-    public func encoded(owner: String) -> Data? {
+    public func encoded(owner: String, now: Date = Date()) -> Data? {
         guard !isEmpty else { return nil }
         var kept = self
         kept.unsent = Array(unsent.suffix(SavedDeck.most))
-        return try? JSONEncoder().encode(Stored(owner: owner, deck: kept))
+        return try? JSONEncoder().encode(Stored(owner: owner, deck: kept, savedAt: now))
     }
 
     /// The deck saved for `owner`; empty when nothing was saved, it was
     /// saved for another account or server, or it doesn't read.
-    public static func decode(_ data: Data?, owner: String) -> SavedDeck {
+    public static func decode(_ data: Data?, owner: String, now: Date = Date()) -> SavedDeck {
         guard let data, let stored = try? JSONDecoder().decode(Stored.self, from: data),
               stored.owner == owner else { return SavedDeck() }
         var deck = stored.deck
         deck.unsent = Array(deck.unsent.suffix(most))
+        if now.timeIntervalSince(stored.savedAt ?? .distantPast) > undoFor { deck.undo = nil }
         return deck
     }
 

@@ -412,10 +412,10 @@ class SavedSwipesTest {
     private val owner = SavedSwipes.owner("https://hl.example", "me")
 
     private fun stored(store: MemoryDeckStore): SavedDeck? =
-        store.text?.let { HireLoopApi.JSON.decodeFromString(SavedDeck.serializer(), it) }
+        store.text?.let { HireLoopApi.JSON.decodeFromString(SavedDeck.serializer(), it).copy(savedAt = 0) }
 
-    private fun killedWith(unsent: List<SavedSwipe>, undo: SavedSwipe? = null) = MemoryDeckStore(
-        HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo)),
+    private fun killedWith(unsent: List<SavedSwipe>, undo: SavedSwipe? = null, savedAt: Long = System.currentTimeMillis()) = MemoryDeckStore(
+        HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo, savedAt)),
     )
 
     @Test
@@ -478,6 +478,19 @@ class SavedSwipesTest {
         assertNull(source.stages["a"])
         assertEquals("a", deck.state.value.cards.first().id)
         assertNull(store.text)
+    }
+
+    @Test
+    fun anUndoSavedOverADayAgoIsDroppedAndItsUnsentSwipesAreKept() = runTest {
+        val day = 24 * 60 * 60 * 1000L
+        val undo = SavedSwipe(card("a"), Swipe.RIGHT)
+        val unsent = listOf(SavedSwipe(card("b"), Swipe.LEFT))
+        fun readAt(now: Long) = SavedSwipes(killedWith(unsent, undo, savedAt = 1_000), owner) { now }.read()!!
+        assertEquals(undo, readAt(1_000 + day).undo)
+        assertNull(readAt(1_001 + day).undo)
+        assertEquals(unsent, readAt(1_001 + day).unsent)
+        val older = MemoryDeckStore(HireLoopApi.JSON.encodeToString(SavedDeck.serializer(), SavedDeck(owner, unsent, undo)))
+        assertNull(SavedSwipes(older, owner).read()!!.undo)
     }
 
     @Test

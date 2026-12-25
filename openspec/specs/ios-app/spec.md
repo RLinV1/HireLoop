@@ -287,3 +287,10 @@ The app SHALL save, at each change, the swipes not yet written and the last swip
 
 - **WHEN** an unsent swipe can't reach the server at the next launch
 - **THEN** its card is back on top with the reason, to swipe again
+
+### Requirement: A saved Undo is offered for a day
+The iOS app SHALL offer an Undo saved from before the app was killed only within a day of the deck's last change. After that it SHALL drop the Undo and still send the unsent swipes.
+
+#### Scenario: Opened two days later
+- **WHEN** the applicant swipes, the app is killed and it is opened again two days later
+- **THEN** Undo is not offered, and the swipe stays as the server took it

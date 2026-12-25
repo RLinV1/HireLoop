@@ -256,6 +256,23 @@ final class SavedDeckFormTests: XCTestCase {
         XCTAssertNil(SavedDeck().encoded(owner: owner), "nothing to keep saves nothing")
     }
 
+    func testAnUndoSavedOverADayAgoIsDroppedAndItsUnsentSwipesAreKept() throws {
+        let deck = SavedDeck(
+            unsent: [UndoableSwipe(card: JobCard(id: "b", title: "", company: ""), direction: .left)],
+            undo: UndoableSwipe(card: JobCard(id: "a", title: "", company: ""), direction: .right)
+        )
+        let then = Date(timeIntervalSince1970: 1_000)
+        let data = try XCTUnwrap(deck.encoded(owner: "o", now: then))
+        XCTAssertEqual(SavedDeck.decode(data, owner: "o", now: then + 24 * 60 * 60), deck)
+        let late = SavedDeck.decode(data, owner: "o", now: then + 24 * 60 * 60 + 1)
+        XCTAssertNil(late.undo)
+        XCTAssertEqual(late.unsent, deck.unsent)
+
+        var older = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        older["savedAt"] = nil
+        XCTAssertNil(SavedDeck.decode(try JSONSerialization.data(withJSONObject: older), owner: "o", now: then).undo)
+    }
+
     func testTheSavedFormKeepsTheNewestHundred() throws {
         let many = (0..<150).map { UndoableSwipe(card: JobCard(id: "j\($0)", title: "", company: ""), direction: .right) }
         let owner = SavedDeck.owner(server: "https://hire.example.com", applicantId: "u1")
