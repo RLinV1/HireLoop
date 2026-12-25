@@ -22,7 +22,8 @@
 - A file the update removed counts as a change.
 - After the restart every open queue tab is filled again, since its old page
   scripts can no longer reach HireLoop. A tab whose Submit was pressed is left
-  alone, so nothing is sent twice.
+  alone, so nothing is sent twice, and Submit for Me leaves a refilled tab to the
+  person, who may have been typing there.
 
 ## Left to do
 - The first update that brings this needs one manual reload.

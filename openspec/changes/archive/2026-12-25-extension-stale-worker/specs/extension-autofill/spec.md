@@ -23,6 +23,13 @@ scripts until it has restarted.
   submit, fill, draft or HireLoop panel is open
 - **THEN** the extension restarts itself once
 
+#### Scenario: Open Auto Apply tabs after a restart
+
+- **WHEN** the extension restarts while Auto Apply tabs are open
+- **THEN** each one whose Submit was not pressed is filled again
+- **AND** Submit for Me does not press Submit there, since the person may have
+  been typing
+
 #### Scenario: Restart asked by a page
 
 - **WHEN** a web page or content script asks for the restart

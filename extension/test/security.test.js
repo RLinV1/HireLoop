@@ -653,11 +653,15 @@ test("a file the update removed counts as a change, and the restart settles it",
 test("the restart fills the open queue tabs again, but none whose Submit was pressed", async () => {
   const url = "https://a.example/jobs/1";
   const entry = { state: "ready", jobId: "x", url };
-  const queueTabs = { 3: entry, 4: { ...entry, pressed: true }, 5: entry, 6: { ...entry, state: "filling" }, 8: { ...entry, state: "applied" } };
+  const queueTabs = { 3: entry, 4: { ...entry, pressed: true }, 5: entry, 6: { ...entry, state: "filling" }, 7: { ...entry, state: "filling" }, 8: { ...entry, state: "applied" } };
   const tabs = [3, 4, 5, 6, 8].map((id) => ({ id, url }));
   const w = worker({ tabs, local: { carried: { queueTabs, pendingSubmits: { 5: { at: Date.now() } } } } });
   await new Promise((r) => setTimeout(r, 400));
   assert.deepEqual([...new Set(w.injected.map((i) => i.target.tabId))].sort(), [3, 6]);
+  const kept = (await w.chrome.storage.session.get("queueTabs")).queueTabs;
+  assert.equal(kept[3].refilled, true);
+  assert.equal(kept[7], undefined, "a tab closed during the restart is dropped, not failed");
+  assert.equal(w.fetches.some((f) => f.url.endsWith("/finish")), false);
 });
 
 test("frames that load late get nothing from changed files", async () => {
@@ -728,7 +732,7 @@ test("Restart HireLoop keeps the queue and works from the panel only", async () 
   assert.equal(w.reloads.length, 1);
   const { carried } = await w.chrome.storage.local.get("carried");
   assert.deepEqual(carried, { queueTabs });
-  const next = worker({ local: { carried } });
+  const next = worker({ local: { carried }, tabs: [{ id: 3, url: "https://a.example/" }] });
   assert.equal((await send(next, { type: "stale" }, POPUP)).data, false);
   const kept = (await next.chrome.storage.session.get("queueTabs")).queueTabs[3];
   assert.deepEqual({ state: kept.state, jobId: kept.jobId, url: kept.url }, queueTabs[3]);

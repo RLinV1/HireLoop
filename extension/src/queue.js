@@ -612,7 +612,7 @@
       const frameId = submitFrame(frames);
       if (frameId == null) return false;
       const all = await tabs();
-      if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed) return false;
+      if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed || all[tabId].refilled) return false;
       all[tabId].pressed = true;
       await saveTabs(all);
       const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => false);

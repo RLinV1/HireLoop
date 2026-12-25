@@ -465,10 +465,12 @@ function quietRestart() {
 
 const restored = local.get("carried").then(async ({ carried }) => {
   if (!carried) return;
+  for (const entry of Object.values(carried.queueTabs || {})) if (!entry.pressed) entry.refilled = true;
   await session.set(carried);
   await local.remove("carried");
   for (const [id, entry] of Object.entries(carried.queueTabs || {})) {
-    if (!entry.pressed && !carried.pendingSubmits?.[id]) queue.loaded(Number(id)).catch(() => {});
+    if (entry.pressed || carried.pendingSubmits?.[id]) continue;
+    chrome.tabs.get(Number(id)).then((tab) => (tab ? queue.loaded(tab.id) : queue.removed(Number(id))), () => queue.removed(Number(id))).catch(() => {});
   }
 }).catch(() => {});
 
