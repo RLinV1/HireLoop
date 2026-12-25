@@ -1802,7 +1802,7 @@ The extension SHALL answer a question that asks whether the applicant may work f
 - **THEN** the extension answers No
 
 ### Requirement: Fill again keeps the applicant's answers
-A question that holds an answer SHALL NOT be listed under Needs you, whether or not HireLoop has a saved answer for it. When a required question or a consent box already held its answer the first time HireLoop looked at the page, Submit for Me SHALL leave Submit to the applicant.
+A question that holds an answer SHALL NOT be listed under Needs you, whether or not HireLoop has a saved answer for it. When a required question or a required consent box already held its answer the first time HireLoop looked at the page, Submit for Me SHALL leave Submit to the applicant.
 
 #### Scenario: An unknown question answered by hand
 - **WHEN** the applicant picks No for "Are you a current or previous employee?" and presses Fill again

@@ -17,11 +17,11 @@
   function show(view) {
     const rows = [];
     function describe(row) {
-      const { kind, label, aria, placeholder, name } = row.d;
+      const { kind, label, aria, placeholder, name, filled } = row.d;
       const { key, status, reason, value, coverLetter } = row;
       const index = rows.push(row) - 1;
       return {
-        d: { kind, label, aria, placeholder, name, index }, key, status, reason, coverLetter,
+        d: { kind, label, aria, placeholder, name, filled, index }, key, status, reason, coverLetter,
         value: key === "account_password" ? "••••••••" : value,
       };
     }

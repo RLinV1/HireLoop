@@ -125,6 +125,14 @@ test("an optional blank field with no name at all is not listed", () => {
   panel.remove(doc);
 });
 
+test("an optional field that holds an answer is listed as answered, not as blank", () => {
+  const doc = load("greenhouse-like.html").window.document;
+  const text = panel.render(doc, { results: [{ d: { label: "Referred by", el: null, filled: true }, key: null, status: "unmatched" }] }).textContent;
+  assert.match(text, /Already had a value \(left as is\) \(1\)Referred by/);
+  assert.doesNotMatch(text, /left blank/);
+  panel.remove(doc);
+});
+
 test("the panel shows no track box and no connections box, even when old hooks are passed", async () => {
   const dom = load("greenhouse-like.html");
   const doc = dom.window.document;
