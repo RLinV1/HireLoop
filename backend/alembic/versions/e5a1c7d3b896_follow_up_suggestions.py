@@ -6,7 +6,7 @@ suggestion to follow up on a quiet application, so it is made once.
 0 for none.
 
 Revision ID: e5a1c7d3b896
-Revises: a9c4e2f7b1d8
+Revises: d2f6a8c91e34
 Create Date: 2026-12-25 00:00:00.000000
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'e5a1c7d3b896'
-down_revision: str | Sequence[str] | None = 'a9c4e2f7b1d8'
+down_revision: str | Sequence[str] | None = 'd2f6a8c91e34'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
