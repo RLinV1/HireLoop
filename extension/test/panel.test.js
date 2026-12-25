@@ -200,3 +200,15 @@ test("a filled password shows dots until Show is pressed, and Hide puts them bac
   assert.equal(value.textContent, "••••••••");
   assert.deepEqual(asked, [4]);
 });
+
+test("an account form says whether HireLoop ticked the terms box", () => {
+  for (const [ticked, mode] of [[true, "signup"], [false, "signup"], [true, "signin"]]) {
+    const { window } = new JSDOM("<!doctype html><body></body>");
+    const text = panel.render(window.document, {
+      results: [], job: {},
+      account: { mode, ticked, created: true, count: 1, login: "sam@example.com", site: "acme.example", results: [] },
+    }).textContent;
+    assert.equal(/HireLoop ticked the terms box: untick it if you don't agree/.test(text), ticked, `${mode} ${ticked}`);
+    assert.equal(/Tick the terms box yourself/.test(text), !ticked && mode === "signup", `${mode} ${ticked}`);
+  }
+});

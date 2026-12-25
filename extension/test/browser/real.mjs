@@ -633,7 +633,7 @@ await check("Tick terms boxes: the privacy and data-processing boxes are ticked 
 });
 
 // ---------- job site accounts ----------
-// Tick terms boxes stays on from here: a job site's account form keeps its terms box the applicant's.
+// A job site's account form gets its terms box ticked too.
 
 let siteAccount = null;
 
@@ -649,7 +649,7 @@ await check("create account: email and a new strong password, saved encrypted be
   assert.match(password, /[A-Z]/);
   assert.match(password, /[0-9]/);
   assert.match(password, /[!@#$%*\-_+=?]/);
-  assert.equal(await checked(page, "#wd-terms"), false);
+  assert.equal(await checked(page, "#wd-terms"), true);
   assert.equal(await val(page, "#wd-captcha"), "");
   const text = await panelText(page);
   assert.ok(text.includes("Create account") && text.includes("Create Account button"), text.slice(0, 300));

@@ -71,13 +71,6 @@ fun AutoApplyScreen(model: AppViewModel) {
                     on = settings.submitForMe,
                     enabled = !state.saving,
                 ) { on -> model.setAutoApply { it.copy(submitForMe = on) } }
-                Choice(
-                    tag = "tick-terms",
-                    title = "Tick terms boxes",
-                    line = "Tick a form's terms, privacy policy and data processing boxes. Boxes about you are never ticked for you.",
-                    on = settings.tickTerms,
-                    enabled = !state.saving,
-                ) { on -> model.setAutoApply { it.copy(tickTerms = on) } }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }

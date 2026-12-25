@@ -1,7 +1,7 @@
 // Auto Apply's two settings on the form (Settings > Auto Apply on the web app,
 // GET /autofill/me's `auto_apply`):
 //
-// Tick terms boxes: a box that only accepts the site's terms, its privacy
+// Terms boxes: a box that only accepts the site's terms, its privacy
 // policy or the processing of the applicant's data is ticked for them. A box
 // that states a fact about the applicant (that the answers are true, that
 // they can work here, their age, a background check, an EEO answer, a
@@ -64,16 +64,29 @@
     "\\bauto-?dial", "\\bprerecorded\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
     "\\bevents?\\b", "\\bsurvey", "\\bshare (my )?(data|information|profile) with (third|other|partner)",
     "\\bthird[- ]part", "\\bpartners?\\b", "\\baffiliates?\\b",
+    "\\bremember me\\b", "\\b(keep|stay) (me )?(signed|logged) ?in\\b",
   ].join("|"), "i");
+
+  const BARE = /^(yes,? )?i (agree|accept|consent|acknowledge)\W*$/i;
 
   /** The box's words as a person reads them, cut to what the server keeps. */
   function labelOf(d) {
     return text.display(String((d && (d.label || d.aria)) || "")).replace(/\s+/g, " ").trim().slice(0, MAX_LABEL);
   }
 
+  function around(el) {
+    for (let n = el && el.parentElement, i = 0; n && i < 3 && !/^(FORM|BODY)$/.test(n.tagName); n = n.parentElement, i++) {
+      if (n.querySelectorAll("input[type='checkbox']").length > 1) break;
+      const words = String(n.textContent || "").replace(/\s+/g, " ").trim();
+      if (words.length > 40) return words.slice(0, 1000);
+    }
+    return "";
+  }
+
   /** Whether a consent box only accepts the site's terms, privacy policy or data processing. */
-  function termsBox(label) {
-    const words = String(label || "").replace(/\s+/g, " ");
+  function termsBox(label, el) {
+    const said = String(label || "").replace(/\s+/g, " ").trim();
+    const words = BARE.test(said) ? around(el) : said;
     return TERMS.test(words) && !FACT.test(words) && !OPT_IN.test(words);
   }
 

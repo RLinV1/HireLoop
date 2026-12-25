@@ -22,8 +22,8 @@ class Auto_Apply_Settings(BaseModel):
     # Press the form's own Submit once a queued job's form is filled with
     # nothing left for the applicant (no CAPTCHA, no account to make).
     submit_for_me: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
-    # Tick a form's terms, privacy-policy and data-processing consent boxes.
-    # Never a box that states a fact about the applicant.
+    # No longer a choice: terms boxes are always ticked, and the API answers
+    # true whatever is stored.
     tick_terms: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # The website's Swipe page (Settings > Experimental features).
     swipe_deck: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

@@ -94,9 +94,9 @@ Python tooling.
   for Auto Apply's Submit for me (Settings > Auto Apply, on by default): a
   queued job's one-page form, filled with nothing left, one final Submit,
   no CAPTCHA or account form (`src/content/submit.js`;
-  `extension/test/never-submit.test.js` enforces it). Tick terms boxes (on
-  by default) ticks only terms, privacy-policy and data-processing boxes,
-  never a box that states a fact about the user. It never touches a CAPTCHA,
+  `extension/test/never-submit.test.js` enforces it). It always ticks terms,
+  privacy-policy and data-processing boxes, on account pages too, never a box
+  that states a fact about the user (Raymond's call, 2026-12-25). It never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
   is the website itself in an in-app view, so every web page is on the

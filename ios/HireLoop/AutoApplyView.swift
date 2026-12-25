@@ -21,13 +21,6 @@ struct AutoApplyView: View {
                                 id: "submit-for-me"
                             ) { on in model.setAutoApply { $0.submitForMe = on } }
                             .disabled(model.autoApplySaving)
-                            Choice(
-                                title: "Tick terms boxes",
-                                line: "Tick a form's terms, privacy policy and data processing boxes. Boxes about you are never ticked for you.",
-                                on: settings.tickTerms,
-                                id: "tick-terms"
-                            ) { on in model.setAutoApply { $0.tickTerms = on } }
-                            .disabled(model.autoApplySaving)
                         } else if model.autoApplyError == nil {
                             Text("Loading your settings…").foregroundStyle(Brand.muted)
                         }

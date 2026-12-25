@@ -133,9 +133,9 @@ Layers, from the outside in. Keep them apart.
 - **Scraper** (`app/scraper/`): the scrape cycle (below).
 - **Auto apply** (`app/auto_apply/`): the queue, the stages and the written
   answers for the browser extension. The applicant's Auto Apply choices
-  (Submit for me, Tick terms boxes, the experimental swipe deck) are
-  `services/auto_apply_settings.py`; no row means the defaults (on, on,
-  off), and `/autofill/me` hands them to the extension as `auto_apply`.
+  (Submit for me, the experimental swipe deck) are
+  `services/auto_apply_settings.py`; no row means the defaults (on, off).
+  `tick_terms` is no longer a choice: the API always answers true, and `/autofill/me` hands them to the extension as `auto_apply`.
 - **Connector** (`app/connector/`): the MCP server (below).
 - **Scripts** (`app/scripts/`): commands run by hand with
   `uv run python -m app.scripts.<name>`.

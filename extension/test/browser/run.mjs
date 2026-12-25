@@ -475,8 +475,7 @@ try {
 
     v = await vals();
     assert.equal(v["personalInfoUS--ethnicity"], "Asian (Not Hispanic or Latino) (United States of America)");
-    assert.equal(v["termsAndConditions--acceptTermsAndAgreements"], undefined, "consent is the applicant's");
-    await page.check("[id='termsAndConditions--acceptTermsAndAgreements']");
+    assert.equal(await page.isChecked("[id='termsAndConditions--acceptTermsAndAgreements']"), true, "a terms box is ticked");
     await next(4, "selfIdentifiedDisabilityData--name");
 
     v = await vals();
@@ -504,7 +503,7 @@ try {
     assert.equal(await v("wd-email"), "sam@example.com");
     assert.equal(await v("wd-pw"), STRONG);
     assert.equal(await v("wd-pw2"), STRONG);
-    assert.equal(await page.$eval("#wd-terms", (el) => el.checked), false);
+    assert.equal(await page.$eval("#wd-terms", (el) => el.checked), true);
     assert.equal(await v("wd-captcha"), "");
     assert.equal(await page.$eval("#wd-pw", (el) => el.getAttribute("data-jfh")), "filled");
     const call = seen.find((x) => x.url === "/site-accounts/for-page");

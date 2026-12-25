@@ -2,7 +2,7 @@
 
 The iOS app (SwiftUI, iOS 17+), the Android app's twin. Four tabs: Swipe,
 the main screen (right: queue for auto apply; left: skip), Auto Apply (the
-Submit for me and Tick terms boxes settings, and the statistics), Documents
+Submit for me setting, and the statistics), Documents
 and Profile (the website's own pages in an in-app view each, with Sign out
 over Profile). Keep the four as they are on Android, and simple. It never
 fills or submits an application itself; the extension does. Its own code talks to

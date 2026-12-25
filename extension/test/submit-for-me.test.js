@@ -1,6 +1,6 @@
 "use strict";
 
-// Auto Apply's Submit for me and Tick terms boxes (src/content/submit.js,
+// Auto Apply's Submit for me and terms boxes (src/content/submit.js,
 // src/queue.js): which boxes are ticked for the applicant, which forms may
 // have their Submit pressed, and the queue pressing it once, only for a
 // Ready tab with one form, and showing Needs you when the page never says
@@ -51,14 +51,14 @@ test("only boxes that accept the site's terms, privacy policy or data processing
   ]) assert.equal(submit.termsBox(label), false, label);
 });
 
-test("Tick terms boxes ticks the privacy box, reports it, and leaves the certify box alone", async () => {
+test("a fill ticks the privacy box, reports it, and leaves the certify box alone", async () => {
   const doc = page(`<form>
     <label>First name <input id="fn" name="first_name"></label>
     <label><input type="checkbox" id="terms" required> I agree to the privacy policy</label>
     <label><input type="checkbox" id="cert" required> I certify that my answers are true</label>
     <label><input type="checkbox" id="sms"> I agree to receive SMS updates</label>
   </form>`);
-  const results = await fillAll(scan(doc), buildFacts(sampleData()), { tickTerms: true, wait: () => Promise.resolve() });
+  const results = await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
   assert.equal(doc.getElementById("terms").checked, true);
   assert.equal(doc.getElementById("cert").checked, false);
   assert.equal(doc.getElementById("sms").checked, false);
@@ -69,17 +69,53 @@ test("Tick terms boxes ticks the privacy box, reports it, and leaves the certify
   assert.equal(row.status, "review", "a ticked box is shown in the review, to untick if they disagree");
 });
 
-test("with Tick terms boxes off, nothing is ticked", async () => {
+test("terms boxes are ticked with no setting to say so", async () => {
   const doc = page(`<form><label><input type="checkbox" id="terms" required> I agree to the privacy policy</label></form>`);
-  const results = await fillAll(scan(doc), buildFacts(sampleData()), { tickTerms: false, wait: () => Promise.resolve() });
-  assert.equal(doc.getElementById("terms").checked, false);
-  assert.deepEqual(countLeft(results, null).ticked, []);
+  await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  assert.equal(doc.getElementById("terms").checked, true);
+});
+
+test("the common wordings of a terms box are ticked, a keep-me-signed-in box never", async () => {
+  const words = [
+    "I have received the Boeing Applicant Privacy Notice.",
+    "I have read the Privacy Notice",
+    "I acknowledge the Privacy Notice",
+    "I accept the terms and conditions",
+    "Yes, I have read and consent to the terms and conditions*",
+    "By checking this box I acknowledge the Applicant Privacy Policy",
+  ];
+  const never = ["Keep me signed in", "Remember me (see our privacy policy)", "Stay logged in and accept the terms"];
+  for (const [list, ticked] of [[words, true], [never, false]]) {
+    for (const label of list) {
+      for (const required of ["", "required"]) {
+        const doc = page(`<form><label><input type="checkbox" id="box" ${required}> ${label}</label></form>`);
+        await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+        assert.equal(doc.getElementById("box").checked, ticked, `${label} ${required}`);
+      }
+    }
+  }
+});
+
+test("a bare I agree is ticked only when the words around it are about terms or privacy", async () => {
+  for (const [around, ticked] of [
+    ["Read our Privacy Policy before you continue.", true],
+    ["By continuing you accept the Terms of Use.", true],
+    ["The hours are nine to five, weekends included.", false],
+    ["I certify my answers are true and accept the terms.", false],
+    ["", false],
+  ]) {
+    for (const bare of ["I agree", "I accept*"]) {
+      const doc = page(`<form><div><p>${around}</p><label><input type="checkbox" id="box" required> ${bare}</label></div></form>`);
+      await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+      assert.equal(doc.getElementById("box").checked, ticked, `${bare}: ${around}`);
+    }
+  }
 });
 
 test("the saved Greenhouse form's privacy box is ticked, and its reCAPTCHA keeps Submit the applicant's", async () => {
   const dom = load("greenhouse-like.html", { url: "https://boards.greenhouse.io/acme/jobs/1" });
   const doc = dom.window.document;
-  await fillAll(scan(doc), buildFacts(sampleData()), { tickTerms: true, wait: () => Promise.resolve() });
+  await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
   assert.equal(doc.getElementById("consent").checked, true);
   assert.equal(submit.blocked(doc), "bot_check");
   assert.equal(submit.canSubmit(doc), false);
@@ -238,3 +274,13 @@ test("a pressed form that comes back on a new page shows Needs you, and is never
   assert.deepEqual(w.calls.filter((c) => c.method === "PUT").map((c) => c.body.state), ["ready", "needs_you"]);
 });
 
+
+test("a box the person unticked after HireLoop ticked it stays unticked", async () => {
+  const doc = page(`<form><label><input type="checkbox" id="box" required> I agree to the privacy policy</label></form>`);
+  const run = () => fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  await run();
+  doc.getElementById("box").checked = false;
+  const [row] = await run();
+  assert.equal(doc.getElementById("box").checked, false);
+  assert.equal(row.status, "needs");
+});

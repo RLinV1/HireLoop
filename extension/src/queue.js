@@ -466,7 +466,7 @@
       }
     }
 
-    /** Tells the server how the fill left the form, with the terms boxes it ticked (Tick terms boxes). */
+    /** Tells the server how the fill left the form, with the terms boxes it ticked. */
     async function report(tabId, jobId, state, reason, ticked = []) {
       const body = { state, ...(ticked.length ? { ticked } : {}) };
       const synced = await deps.applicantId()
