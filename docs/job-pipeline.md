@@ -248,6 +248,7 @@ Scraped postings and ones a user added by link share this table.
 | `salary_min`, `salary_max`, `salary_currency`, `salary_period` | A range with its period (hour, week, month, year) |
 | `start_term`, `min_years_experience`, `sponsorship` | "Summer 2027"; a number; the visa value |
 | `status`, `posted_at`, `closed_reason` | Draft, published, paused or closed; the board's posting date; why it closed |
+| `first_listed_at`, `relisted_at` | Both set only for a job put up again: its first day and its newest |
 | `added_by_student` | A job a user added by link (`POST /jobs/added-by-link`, ADR 0008): company, title and link only. The Jobs page, search and Scout never show it |
 | `embedding`, `fts`, `keywords`, `keywords_hash` | Matching, search, and Tailor's keywords (`backend/app/services/matching/`) |
 

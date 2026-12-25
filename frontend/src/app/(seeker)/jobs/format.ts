@@ -252,3 +252,21 @@ export function formatPostedShort(uploadedAt: string) {
   const [count, unit] = formatDistanceToNowStrict(new Date(uploadedAt)).split(" ");
   return `${count}${SHORT_UNIT[unit.replace(/s$/, "")]} ago`;
 }
+
+export function relistedNote(
+  first: string | null | undefined,
+  again: string | null | undefined,
+  now = new Date(),
+): string | null {
+  if (!first || !again) return null;
+  const day = (iso: string) => {
+    const date = new Date(iso);
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: date.getUTCFullYear() === now.getUTCFullYear() ? undefined : "numeric",
+      timeZone: "UTC",
+    });
+  };
+  return `First listed ${day(first)}, listed again ${day(again)}`;
+}

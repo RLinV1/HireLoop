@@ -133,6 +133,14 @@ export function JobDetailHeader({
             ·
           </span>
           <span className="whitespace-nowrap @max-md:block">{timing}</span>
+          {posting.relisted && (
+            <>
+              <span aria-hidden="true" className="text-ink-faint mx-1.5 @max-md:hidden">
+                ·
+              </span>
+              <span className="inline-block">{posting.relisted}</span>
+            </>
+          )}
           {posting.site && (
             <>
               <span aria-hidden="true" className="text-ink-faint mx-1.5 @max-md:hidden">

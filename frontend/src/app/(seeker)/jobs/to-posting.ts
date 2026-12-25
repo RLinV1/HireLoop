@@ -2,6 +2,7 @@ import type { JobPosting } from "@/components/job-detail/data";
 import { NOT_LISTED } from "@/components/job-posting-card";
 import { siteLabel } from "@/lib/job-source";
 
+import { relistedNote } from "./format";
 import { listingFacts } from "./listing-card";
 import type { JobListing } from "./listings";
 
@@ -34,6 +35,7 @@ export function toPosting(job: JobListing): JobPosting {
     places: facts.places,
     salary: factText(facts.salary),
     postedAt: job.posted_at ?? "",
+    relisted: relistedNote(job.first_listed_at, job.relisted_at),
     updatedAt: job.posted_at ?? "",
     companyAbout: "",
     about: "",

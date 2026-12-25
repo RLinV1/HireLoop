@@ -51,6 +51,8 @@ def test_row_shape(resolver, role_resolver):
         "location_raw": "Austin, TX",
         "location_label": "Austin, TX",
         "posted_at": datetime.datetime(2026, 10, 6, 2, 42, 6, tzinfo=datetime.UTC),
+        "first_listed_at": None,
+        "relisted_at": None,
         "status": dto.job_post_status.published,
         "job_type": dto.job_type.internship,
         "min_years_experience": None,

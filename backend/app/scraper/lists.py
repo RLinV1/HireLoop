@@ -57,6 +57,7 @@ from dataclasses import replace
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from workit_scraper import lists
+from workit_scraper.shortlist import _REPOST_DAYS
 
 from app.models import dto
 from app.models.applications import Job_Application
@@ -118,6 +119,8 @@ def to_listing(job: lists.Listed) -> JobListing:
         work_style=job.work_style,
         location=_place(job),
         posted_at=job.posted_at,
+        first_listed_at=job.posted_at if job.relisted_at else None,
+        relisted_at=job.relisted_at,
         logo_url=None,
         company_domain=job.company_domain,
         # The scraper's rule: every internship is the job type internship; a
@@ -195,11 +198,14 @@ def _same_place(copies: list[lists.Listed], places: Places) -> list[list[lists.L
 def _one_job(copies: list[lists.Listed], open_urls: set[str], used: set[str]) -> list[lists.Listed]:
     """Jobright's copies of one job as one: every copy a user works with, else
     the one already open, else the newest, which stays listed longest."""
-    first = min((job.posted_at for job in copies if job.posted_at), default=None)
+    dates = [job.posted_at for job in copies if job.posted_at]
+    first, last = min(dates, default=None), max(dates, default=None)
+    began, newest = parse_posted_at(first), parse_posted_at(last)
+    again = last if began and newest and newest - began > dt.timedelta(days=_REPOST_DAYS) else None
     keep = [job for job in copies if job.apply_url in used] or [
         max(copies, key=lambda job: (job.apply_url in open_urls, job.apply_url))
     ]
-    return [replace(job, posted_at=first) for job in keep]
+    return [replace(job, posted_at=first, relisted_at=again) for job in keep]
 
 
 async def refresh_lists(
