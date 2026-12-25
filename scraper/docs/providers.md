@@ -161,8 +161,10 @@ Tests: `tests/test_more_providers.py`.
 
 Checked 2026-12-24. Lockheed Martin (lockheedmartinjobs.com): its robots.txt
 redirects to another host, which `web.get` refuses, so nothing there is read.
-Qualcomm: careers.qualcomm.com (Eightfold) is refused by our first-match
-reading of its robots.txt, and its Workday site lists nothing.
+Qualcomm: its Workday site lists nothing. The robots.txt of
+careers.qualcomm.com (Eightfold) has `Disallow: /` then longer `Allow` lines
+for `/careers` and `/api/pcsx`, so it now allows the Eightfold reader; no board
+is added yet.
 
 ## Others
 

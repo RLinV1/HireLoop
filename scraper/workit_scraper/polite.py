@@ -10,11 +10,14 @@ never for company hosts, whose outage then holds the whole run.
 from __future__ import annotations
 
 import math
+import re
+import string
 import threading
 import time
 import urllib.error
 from collections.abc import Callable, Iterable
-from urllib.parse import urlsplit
+from typing import NamedTuple
+from urllib.parse import quote, urlsplit
 from urllib.robotparser import RobotFileParser
 
 from workit_scraper import web
@@ -55,8 +58,76 @@ def _folds(origin: str) -> bool:
     return any(host.endswith(f".{domain}") for domain in FOLD_CASE)
 
 
+_UNRESERVED = frozenset(string.ascii_letters + string.digits + "-._~")
+_OCTET = re.compile("%([0-9A-Fa-f]{2})")
+_TOKEN = re.compile("[A-Za-z_-]*")
+
+
+def _octet(match: re.Match[str]) -> str:
+    char = chr(int(match[1], 16))
+    return char if char in _UNRESERVED else match[0].upper()
+
+
+def _canonical(text: str) -> str:
+    text = _OCTET.sub(_octet, quote(text, safe="!#$&'()*+,/:;=?@[]%", errors="replace"))
+    head, mark, query = text.partition("?")
+    return head + mark + query.replace("%3A", ":").replace("%2F", "/")
+
+
+class _Rule(NamedTuple):
+    length: int
+    allow: bool
+    parts: list[str]
+    anchored: bool
+
+    def matches(self, path: str) -> bool:
+        first, *rest = self.parts
+        if not path.startswith(first):
+            return False
+        at = len(first)
+        if not rest:
+            return not self.anchored or at == len(path)
+        *middle, last = rest
+        for part in middle:
+            found = path.find(part, at)
+            if found < 0:
+                return False
+            at = found + len(part)
+        if self.anchored:
+            return path.endswith(last) and len(path) - len(last) >= at
+        return path.find(last, at) >= 0
+
+
+def _rule(pattern: str, allow: bool) -> _Rule:
+    anchored = pattern.endswith("$")
+    body = _canonical(pattern.removesuffix("$")).replace("$", "%24")
+    return _Rule(len(body) + anchored, allow, body.split("*"), anchored)
+
+
+def _groups(lines: list[str]) -> list[tuple[set[str], list[_Rule]]]:
+    groups: list[tuple[set[str], list[_Rule]]] = []
+    in_rules = True
+    for line in lines:
+        field, colon, value = line.lstrip("\ufeff").split("#", 1)[0].partition(":")
+        if not colon:
+            continue
+        field, value = field.strip().lower(), value.strip()
+        if field == "user-agent":
+            if in_rules:
+                groups.append((set(), []))
+                in_rules = False
+            star = value.split()[:1] == ["*"]
+            groups[-1][0].add("*" if star else _TOKEN.match(value)[0].lower())
+        elif groups and field in ("allow", "disallow"):
+            in_rules = True
+            if value:
+                groups[-1][1].append(_rule(value, field == "allow"))
+    return groups
+
+
 class _Rules(RobotFileParser):
-    """A robots.txt, with its Crawl-delay read as seconds, fractions kept.
+    """A robots.txt, matched as RFC 9309 says, with its Crawl-delay read as
+    seconds, fractions kept.
 
     urllib's parser takes a Crawl-delay of digits only, so "Crawl-delay: 1.5" read
     as none and the origin was paced at `DEFAULT_DELAY_S`. The group is chosen as
@@ -67,7 +138,24 @@ class _Rules(RobotFileParser):
     def parse(self, lines: Iterable[str]) -> None:
         lines = list(lines)
         self._delays = _crawl_delays(lines)
+        self._groups = _groups(lines)
         super().parse(lines)
+
+    def can_fetch(self, useragent: str, url: str) -> bool:
+        parts = urlsplit(url)
+        path = parts.path or "/"
+        if path == "/robots.txt":
+            return True
+        if parts.query:
+            path = f"{path}?{parts.query}"
+        path = _canonical(path).replace("*", "%2A").replace("$", "%24")
+        token = useragent.split("/")[0].strip().lower()
+        ours = [rules for agents, rules in self._groups if token in agents]
+        ours = ours or [rules for agents, rules in self._groups if "*" in agents]
+        matched = (
+            (rule.length, rule.allow) for rules in ours for rule in rules if rule.matches(path)
+        )
+        return max(matched, default=(0, True))[1]
 
     def crawl_delay(self, useragent: str) -> float | None:
         delays: dict[str, float | None] = getattr(self, "_delays", {})
