@@ -9,18 +9,33 @@ import datetime
 import uuid
 from typing import NamedTuple
 
-from sqlalchemy import DateTime, cast, delete, func, select, update
+from sqlalchemy import (
+    DateTime,
+    Row,
+    case,
+    cast,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.application_events import Application_Event
 from app.models.applications import Job_Application
+from app.models.built_resume import Built_Resume
 from app.models.dto import (
     APPLIED_STAGES,
+    BEFORE_APPLIED,
     application_event_kind,
     application_event_source,
     application_event_status,
     application_stage,
 )
+from app.models.resume import Resume
+from app.models.sent_resume import Sent_Resume
 
 # How far along each stage is. An event moves its application only forward
 # (`advance`): a late "thanks for applying" must not undo an interview.
@@ -399,3 +414,52 @@ async def file_email(
     await db.commit()
     await db.refresh(event)
     return event
+
+
+async def fetch_resume_replies(db: AsyncSession, applicant_id: uuid.UUID) -> list[Row]:
+    interviewed = or_(
+        Job_Application.stage.in_((application_stage.interviewing, application_stage.offer)),
+        (Job_Application.stage == application_stage.rejected) & exists().where(
+            Application_Event.applicant_id == Job_Application.applicant_id,
+            Application_Event.job_id == Job_Application.job_id,
+            Application_Event.status == application_event_status.accepted,
+            Application_Event.kind.in_((application_event_kind.interview, application_event_kind.assessment)),
+        ),
+    )
+    tailored = Built_Resume.job_posting_id.is_not(None)
+    applied = (
+        select(
+            case(
+                (Sent_Resume.id.is_(None), "none"),
+                (tailored, "tailored"),
+                (func.coalesce(Built_Resume.id, Resume.id).is_not(None), "resume"),
+                (Sent_Resume.storage_path.like("%/sent/%"), "resume"),
+                else_="deleted",
+            ).label("kind"),
+            case((tailored, None), else_=func.coalesce(Built_Resume.id, Resume.id)).label("resume_id"),
+            case(
+                (tailored, None),
+                else_=func.coalesce(Built_Resume.name, Resume.original_filename, Sent_Resume.name),
+            ).label("name"),
+            or_(Job_Application.stage == application_stage.rejected, interviewed).label("replied"),
+            interviewed.label("interviewed"),
+        )
+        .select_from(Job_Application)
+        .outerjoin(Sent_Resume, Sent_Resume.id == Job_Application.sent_resume_id)
+        .outerjoin(Built_Resume, Built_Resume.id == Sent_Resume.built_resume_id)
+        .outerjoin(Resume, Resume.id == Sent_Resume.uploaded_resume_id)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.stage.not_in(BEFORE_APPLIED))
+        .subquery()
+    )
+    applications = func.count()
+    return list(await db.execute(
+        select(
+            applied.c.kind,
+            applied.c.name,
+            applications.label("applications"),
+            func.count().filter(applied.c.replied).label("replies"),
+            func.count().filter(applied.c.interviewed).label("interviews"),
+        )
+        .group_by(applied.c.kind, applied.c.resume_id, applied.c.name)
+        .order_by(applications.desc(), applied.c.kind, applied.c.name)
+    ))

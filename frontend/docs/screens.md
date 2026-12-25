@@ -161,6 +161,7 @@ Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, u
 - **Generate Resume** opens the **New Resume** dialog with two ways: **Start From Your Experiences** (a duplicate check, a steps dialog, then the editor) and **Upload a Resume**. Uploads cap at five, and the option is off with the reason at five. Uploads refuse duplicates.
 - While a resume is read, `ResumeUploadDialog` covers the page with a loading bar and can't be dismissed (Resumes, Experiences, a job's resume picker). An upload fills only empty profile fields, so when the new file is the primary resume and differs from the profile, Review Personal Info opens by itself.
 - An upload fills the experience bank. A built resume is a row drawn as an upload's is.
+- **Replies by Resume** (`reply-table.tsx`) sits under the list, hidden until a job is applied to (`../../docs/sent_resume.md`). It is here and not on the Tracker because it compares resumes, and the Tracker's table already fills its page.
 
 ### Uploaded resume page (`/resumes/uploaded/[id]`)
 

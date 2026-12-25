@@ -2,6 +2,7 @@ import { CloudSlashIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,6 +13,7 @@ import { listResumes } from "@/lib/resume-actions";
 import { SEEKER_GUTTER } from "../../gutter";
 import { BuiltResumes } from "../built-resumes";
 import { ResumesHeader } from "../header";
+import { ReplyTable } from "../reply-table";
 import { readResumesLayout, RESUMES_LAYOUT_COOKIE } from "../view";
 
 export const metadata: Metadata = {
@@ -43,7 +45,12 @@ export default async function ResumesPage() {
   return (
     <div className={cn("max-w-dashboard mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       {resumes.data && !uploaded.error ? (
-        <BuiltResumes initial={resumes.data} initialUploaded={uploaded.resumes} layout={layout} />
+        <>
+          <BuiltResumes initial={resumes.data} initialUploaded={uploaded.resumes} layout={layout} />
+          <Suspense fallback={null}>
+            <ReplyTable />
+          </Suspense>
+        </>
       ) : (
         <>
           <ResumesHeader view="resumes" />

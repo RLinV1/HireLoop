@@ -682,3 +682,100 @@ async def test_an_end_must_follow_a_timed_start(student, database, body):
     job = await _applied(client, database)
     res = await client.post(f"/applicants/{me}/applications/{job}/events", json=body)
     assert res.status_code == 422
+
+
+async def _sent(database, applicant_id, job_id, name, built=None, upload=None) -> None:
+    async with database() as session:
+        sent = await session.scalar(
+            text(
+                "INSERT INTO sent_resumes"
+                " (applicant_id, storage_path, name, built_resume_id, uploaded_resume_id, job_posting_id)"
+                " VALUES (:a, :path, :name, :built, :upload, :j) RETURNING id"
+            ),
+            {"a": applicant_id, "path": f"x/{uuid.uuid4()}.pdf", "name": name,
+             "built": built, "upload": upload, "j": job_id},
+        )
+        await session.execute(
+            text("UPDATE job_applications SET sent_resume_id = :s WHERE applicant_id = :a AND job_id = :j"),
+            {"s": sent, "a": applicant_id, "j": job_id},
+        )
+        await session.commit()
+
+
+async def _built(database, applicant_id, name, job_id=None):
+    async with database() as session:
+        built = await session.scalar(
+            text(
+                "INSERT INTO built_resumes (applicant_id, name, template, job_posting_id)"
+                " VALUES (:a, :name, 'jakes', :j) RETURNING id"
+            ),
+            {"a": applicant_id, "name": name, "j": job_id},
+        )
+        await session.commit()
+    return built
+
+
+async def test_replies_are_counted_for_each_resume_sent(student, database):
+    client, me = student
+    base = await _built(database, me, "Old Name")
+    async with database() as session:
+        upload = await session.scalar(
+            text("INSERT INTO resumes (applicant_id, original_filename) VALUES (:a, 'cv.pdf') RETURNING id"),
+            {"a": me},
+        )
+        await session.commit()
+
+    async def move(job, pick):
+        res = await client.put(f"/applicants/{me}/applications/{job}/stage", json={"stage": pick})
+        assert res.status_code == 200
+
+    was_interviewing = await _applied(client, database)
+    await _sent(database, me, was_interviewing, "Old Name", built=base)
+    assert (await client.post(
+        f"/applicants/{me}/applications/{was_interviewing}/events", json=INTERVIEW)).status_code == 201
+    await move(was_interviewing, "rejected")
+
+    waiting = await _applied(client, database)
+    await _sent(database, me, waiting, "Old Name", built=base)
+    assert (await client.post(
+        f"/applicants/{me}/applications/{waiting}/events", json=INTERVIEW)).status_code == 201
+    await move(waiting, "applied")
+
+    for _ in range(2):
+        job = await _applied(client, database)
+        await _sent(database, me, job, "For Acme", built=await _built(database, me, "For Acme", job))
+        await move(job, "interviewing")
+
+    offered = await _applied(client, database)
+    await _sent(database, me, offered, "first.pdf", upload=upload)
+    await move(offered, "offer")
+
+    gone = await _applied(client, database)
+    await _sent(database, me, gone, "Deleted One")
+
+    bare = await _applied(client, database)
+    await move(bare, "rejected")
+
+    saved = await _seed_posting(database)
+    assert (await client.post(f"/jobs/{saved}/saved")).status_code == 200
+    await _sent(database, me, saved, "Old Name", built=base)
+
+    async with database() as session:
+        await session.execute(text("UPDATE built_resumes SET name = 'New Name' WHERE id = :i"), {"i": base})
+        await session.commit()
+
+    res = await client.get(f"/applicants/{me}/resume-replies")
+    assert res.status_code == 200
+    rows = [(r["kind"], r["name"], r["applications"], r["replies"], r["interviews"]) for r in res.json()["rows"]]
+    assert rows[:2] == [("resume", "New Name", 2, 1, 1), ("tailored", None, 2, 2, 2)]
+    assert sorted(rows[2:], key=str) == sorted(
+        [("resume", "cv.pdf", 1, 1, 1), ("deleted", "Deleted One", 1, 0, 0), ("none", None, 1, 1, 0)], key=str
+    )
+
+
+async def test_replies_are_empty_until_a_job_is_applied_to(student, database):
+    client, me = student
+    job = await _seed_posting(database)
+    assert (await client.post(f"/jobs/{job}/saved")).status_code == 200
+
+    assert (await client.get(f"/applicants/{me}/resume-replies")).json() == {"rows": []}
