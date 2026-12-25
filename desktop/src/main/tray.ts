@@ -1,7 +1,8 @@
 // The menu bar (Mac) or notification area (Windows) icon, and the
 // background check behind it. While signed in to the website, the app looks
 // at the queue's counts when it starts, every ten minutes and when its window
-// comes forward. The icon's menu shows how many jobs are queued and how
+// comes forward; after a look fails, sooner (1, 2, then 5 minutes,
+// core/backoff.ts) until one works. The icon's menu shows how many jobs are queued and how
 // many need the applicant, the Mac's Dock icon shows the second as a
 // badge, and a notification says so when that number goes up (it can be
 // turned off in the menu). When a look fails, the menu says the server
@@ -11,9 +12,8 @@
 import path from "node:path";
 import { app, Menu, Notification, Tray, nativeImage } from "electron";
 import { alertFor, statusLines, type CheckFailure, type Counts } from "../core/alerts.ts";
+import { nextLookIn } from "../core/backoff.ts";
 import { oneAtATime } from "../core/one-at-a-time.ts";
-
-const EVERY_MS = 10 * 60 * 1000;
 
 export class Unreachable extends Error {}
 
@@ -37,7 +37,12 @@ export class StatusIcon {
   private failure: CheckFailure | null = null;
   /** When a look last worked, since sign-in. */
   private lastGood: number | null = null;
+  /** The next look: one timer, set again after every look (core/backoff.ts). */
   private timer: NodeJS.Timeout | null = null;
+  /** Between start() and stop(): only then is a next look set. */
+  private started = false;
+  /** Looks in a row that couldn't reach the server, for the next look's wait. */
+  private failures = 0;
   /**
    * The last notification, kept so its click still opens Auto Apply (one
    * nobody holds can be collected and lose its click) and so a newer one
@@ -60,19 +65,33 @@ export class StatusIcon {
       if (process.platform === "win32") this.tray.on("click", () => this.hooks.open());
     }
     this.draw();
-    if (!this.timer) this.timer = setInterval(() => void this.check(), EVERY_MS);
+    this.started = true;
+    // Also set here, in case the first look never ends.
+    this.schedule();
     void this.check();
   }
 
   /** No website: no more checks, no counts, no badge, and the last notification goes. */
   stop() {
-    if (this.timer) clearInterval(this.timer);
+    this.started = false;
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.generation++;
     this.forget();
   }
 
+  /** Sets the next look: ten minutes after one that worked, sooner after failures. */
+  private schedule() {
+    if (!this.started) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.check();
+    }, nextLookIn(this.failures));
+  }
+
   private forget() {
+    this.failures = 0;
     this.signedIn = false;
     this.counts = null;
     this.failure = null;
@@ -90,16 +109,31 @@ export class StatusIcon {
    */
   readonly check = oneAtATime(async () => {
     const generation = this.generation;
+    try {
+      await this.look(generation);
+    } finally {
+      // Every look, whatever asked for it, sets when the next one runs. A look
+      // from before stop() sets nothing: start() sets its own.
+      if (generation === this.generation) this.schedule();
+    }
+  });
+
+  private async look(generation: number) {
     let now: Counts | null;
     try {
       now = await this.hooks.counts();
     } catch (e) {
       if (generation !== this.generation) return;
       this.failure = e instanceof Unreachable ? "unreachable" : "error";
+      // Only a server that couldn't be reached is tried sooner: one that
+      // answers with an error (an older website without the route) would
+      // answer the same a minute later.
+      this.failures = this.failure === "unreachable" ? this.failures + 1 : 0;
       this.draw();
       return;
     }
     if (generation !== this.generation) return;
+    this.failures = 0;
     if (!now) return this.forget();
     this.signedIn = true;
     const alert = alertFor(this.counts, now);
@@ -118,7 +152,7 @@ export class StatusIcon {
       this.shown = n;
       n.show();
     }
-  });
+  }
 
   get isSignedIn(): boolean {
     return this.signedIn;

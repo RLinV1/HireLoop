@@ -12,7 +12,8 @@ The app adds:
   Need Me** in the icon's menu. On a Mac, the Dock icon shows the count.
 - **Open at Login** in the icon's menu, so the notifications keep coming.
 - **View > Appearance**: System, Light or Dark.
-- **File > Change Server**: signs you out here and asks for another address.
+- **File > Change Server**: signs you out (the session ends on the server
+  too) and asks for another address.
 
 Links that leave HireLoop, such as an employer's application form, open in
 your default browser. Files the website makes, like a resume PDF, are saved
