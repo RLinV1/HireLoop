@@ -9,7 +9,8 @@ every due board in `scraper/boards.csv` over plain HTTP, honouring each
 host's robots.txt, and publishes what it keeps straight into Postgres through
 `import_feed`. Then it reads the software postings Simplify's and Jobright's
 public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
-Then it fills in the logos of jobs that have none (`app.scraper.logo_backfill`;
+Then it tells the followers
+of a company about its new jobs (`app.services.company_follows`). Then it fills in the logos of jobs that have none (`app.scraper.logo_backfill`;
 COMPANY_LOGOS=0 turns it off). Then it reads Tailor's keywords for up to
 JOBS_KEYWORDS_PER_ROUND postings that have none.
 
@@ -62,6 +63,7 @@ from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
+from app.services.company_follows import notify_followers
 from app.services.local_models import OLLAMA_TEMPERATURE
 
 logger = logging.getLogger("job_refresh")
@@ -160,6 +162,10 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                     summary["snapshot_closed"] = closed
             except Exception:
                 logger.exception("Closing stale snapshot postings failed")
+            try:
+                summary["follow_notices"] = await notify_followers(engine)
+            except Exception:
+                logger.exception("Telling followers about new jobs failed")
         if not summary.get("lease_held"):
             # Jobs the cycle didn't read this round (resting boards, the
             # lists' jobs) get their logos here. A failure costs only logos.

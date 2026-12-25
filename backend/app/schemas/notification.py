@@ -7,13 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class DigestJob(BaseModel):
-    """One job inside a job_alert notification's `data` — enough to render
+    """One job inside a notification's `data` — enough to render
     a link with no second query."""
 
     job_id: str
     title: str
     company: str
-    match: int
+    match: int | None = None
+    company_key: str | None = None
 
 
 class NotificationResponse(BaseModel):

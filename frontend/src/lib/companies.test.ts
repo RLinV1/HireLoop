@@ -14,8 +14,9 @@ import {
 } from "./companies.ts";
 
 test("the address is read within bounds, with defaults for anything else", () => {
-  assert.deepEqual(readCompaniesQuery({}), { q: "", sort: "jobs", page: 1 });
-  assert.deepEqual(readCompaniesQuery({ q: " acme ", sort: "name", page: "3" }), {
+  assert.deepEqual(readCompaniesQuery({}), { q: "", sort: "jobs", page: 1, followed: false });
+  assert.deepEqual(readCompaniesQuery({ q: " acme ", sort: "name", page: "3", followed: "1" }), {
+    followed: true,
     q: "acme",
     sort: "name",
     page: 3,
@@ -24,15 +25,20 @@ test("the address is read within bounds, with defaults for anything else", () =>
     q: "",
     sort: "jobs",
     page: 1,
+    followed: false,
   });
   assert.equal(readCompaniesQuery({ page: "1e9" }).page, 1);
   assert.equal(readCompaniesQuery({ q: "x".repeat(300) }).q.length, 100);
 });
 
 test("the address leaves out defaults and escapes the words", () => {
-  assert.equal(companiesHref({ q: "", sort: "jobs", page: 1 }), "/companies");
+  assert.equal(companiesHref({ q: "", sort: "jobs", page: 1, followed: false }), "/companies");
   assert.equal(
-    companiesHref({ q: "a&b", sort: "newest", page: 2 }),
+    companiesHref({ q: "", sort: "jobs", page: 1, followed: true }),
+    "/companies?followed=1",
+  );
+  assert.equal(
+    companiesHref({ q: "a&b", sort: "newest", page: 2, followed: false }),
     "/companies?q=a%26b&sort=newest&page=2",
   );
 });

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CompanyLogo } from "@/components/company-logo";
+import { FollowButton } from "@/components/follow-button";
 import { BriefcaseIcon, ExternalLinkIcon } from "@/components/icons";
 import { BackLink } from "../../back-link";
 import { ButtonLink } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/cn";
 import { companyHref, companyKey, companyQuery, openJobs, websiteOf } from "@/lib/companies";
+import { getFollowedCompanies } from "@/lib/company-actions";
 import { getCompanyConnections, getDirectoryCompany } from "@/lib/company-queries";
 import { hasConnections } from "@/lib/connections";
 import { jobLogo } from "@/lib/job-logo";
@@ -70,18 +72,19 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
   }
   const website = websiteOf(company.company_domain);
   const jobs = page.jobs ?? [];
+  const following = applicant && (await getFollowedCompanies()).includes(key);
 
   return (
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       <RememberFeed />
       {back}
-      <Card as="header" elevated={false} className="mt-3 flex items-center gap-4">
+      <Card as="header" elevated={false} className="mt-3 flex flex-wrap items-center gap-4">
         <CompanyLogo
           name={company.name}
           src={jobLogo(company)}
           className="text-title rounded-control size-14"
         />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="text-heading text-ink break-words">{company.name}</h1>
           <p className="text-body text-ink-meta flex flex-wrap items-center gap-x-3">
             <span>{openJobs(company.open_jobs)}</span>
@@ -100,6 +103,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
           </p>
           <HiddenSitesNote filters={filters} className="text-note text-ink-meta mt-1 block" />
         </div>
+        {applicant && (
+          <FollowButton key={key} companyKey={key} name={company.name} initial={following} />
+        )}
       </Card>
 
       {hasConnections(connections) && (

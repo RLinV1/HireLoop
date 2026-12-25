@@ -16,6 +16,10 @@ class CompanyOut(BaseModel):
     newest_posted_at: datetime.datetime | None
 
 
+class FollowedCompanies(BaseModel):
+    keys: list[str]
+
+
 class CompanyPage(BaseModel):
     companies: list[CompanyOut]
     total: int

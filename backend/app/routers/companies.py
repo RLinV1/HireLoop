@@ -19,7 +19,12 @@ GET /companies/{key}/connections   -> Connections
      Reads only.
 
 Public, as the Jobs page is. A signed-in applicant's token changes only the
-connections' alumni searches and the people they know.
+connections' alumni searches, the people they know and `followed=true`, which
+keeps the companies they follow (401 with no applicant).
+
+GET    /applicants/{applicant_id}/followed-companies         -> {keys}
+PUT    /applicants/{applicant_id}/followed-companies/{key}   204; 404 as above
+DELETE /applicants/{applicant_id}/followed-companies/{key}   204
 """
 
 import asyncio
@@ -27,19 +32,23 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import get_signed_in_applicant_id
+from app.deps import get_signed_in_applicant_id, owned_applicant
+from app.models.company_follows import Company_Follow
 from app.queries.companies import Company, listed_directory, postings_of, search
 from app.queries.connections import schools_of
 from app.routers.connections import add_known
-from app.schemas.companies import CompanyOut, CompanyPage
+from app.schemas.companies import CompanyOut, CompanyPage, FollowedCompanies
 from app.schemas.connections import Connections, PostingContactOut, SearchLinkOut
 from app.services import connections as found
 from app.services.models import search_enabled
 
 router = APIRouter(prefix="/companies", tags=["companies"])
+follows_router = APIRouter(prefix="/applicants/{applicant_id}/followed-companies", tags=["companies"])
 
 CompanyKey = Annotated[str, Path(max_length=200, pattern=r"^[a-z0-9]+$")]
 COMPANY_SEARCHES = ("recruiter", "alumni", "company")
@@ -51,9 +60,16 @@ async def list_companies(
     sort: Literal["jobs", "name", "newest"] = "jobs",
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(48, ge=1, le=100),
+    followed: bool = False,
+    applicant_id: uuid.UUID | None = Depends(get_signed_in_applicant_id),
     db: AsyncSession = Depends(get_session),
 ) -> CompanyPage:
     matched = search(await listed_directory(db), q, sort)
+    if followed:
+        if applicant_id is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to see the companies you follow.")
+        keys = set(await _followed(db, applicant_id))
+        matched = [company for company in matched if company.key in keys]
     start = (page - 1) * page_size
     return CompanyPage(
         companies=[CompanyOut.model_validate(c) for c in matched[start : start + page_size]],
@@ -61,6 +77,14 @@ async def list_companies(
         page=page,
         page_size=page_size,
     )
+
+
+async def _followed(db: AsyncSession, applicant_id: uuid.UUID) -> list[str]:
+    return list(await db.scalars(
+        select(Company_Follow.company_key)
+        .where(Company_Follow.applicant_id == applicant_id)
+        .order_by(Company_Follow.company_key)
+    ))
 
 
 async def _company(db: AsyncSession, key: str) -> Company:
@@ -96,3 +120,38 @@ async def company_connections(
     if applicant_id:
         await add_known(db, applicant_id, answer, *company.spellings)
     return answer
+
+
+@follows_router.get("", response_model=FollowedCompanies)
+async def followed_companies(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> FollowedCompanies:
+    return FollowedCompanies(keys=await _followed(db, applicant_id))
+
+
+@follows_router.put("/{key}", status_code=status.HTTP_204_NO_CONTENT)
+async def follow_company(
+    key: CompanyKey,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    await _company(db, key)
+    await db.execute(
+        insert(Company_Follow).values(applicant_id=applicant_id, company_key=key).on_conflict_do_nothing()
+    )
+    await db.commit()
+
+
+@follows_router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
+async def unfollow_company(
+    key: CompanyKey,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    await db.execute(
+        delete(Company_Follow).where(
+            Company_Follow.applicant_id == applicant_id, Company_Follow.company_key == key
+        )
+    )
+    await db.commit()

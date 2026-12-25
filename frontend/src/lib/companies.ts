@@ -27,7 +27,7 @@ export const COMPANY_SORTS: { value: CompanySort; label: string }[] = [
   { value: "newest", label: "Newest" },
 ];
 
-export type CompaniesQuery = { q: string; sort: CompanySort; page: number };
+export type CompaniesQuery = { q: string; sort: CompanySort; page: number; followed: boolean };
 
 export function readCompaniesQuery(
   params: Record<string, string | string[] | undefined>,
@@ -40,11 +40,13 @@ export function readCompaniesQuery(
     q: first(params.q).trim().slice(0, 100),
     sort: sort ?? "jobs",
     page: /^[1-9]\d{0,3}$/.test(page) ? Number(page) : 1,
+    followed: first(params.followed) === "1",
   };
 }
 
-export function companiesHref({ q, sort, page }: CompaniesQuery): string {
+export function companiesHref({ q, sort, page, followed }: CompaniesQuery): string {
   const params = new URLSearchParams();
+  if (followed) params.set("followed", "1");
   if (q) params.set("q", q);
   if (sort !== "jobs") params.set("sort", sort);
   if (page > 1) params.set("page", String(page));
