@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { NO_FILTERS } from "../../(seeker)/jobs/filter-query.ts";
 import { clearJobSession } from "../../(seeker)/jobs/session-store.ts";
-import { changeDraft, draftOf, onboardingDraft } from "./draft.ts";
+import { changeDraft, changeUpload, draftOf, onboardingDraft } from "./draft.ts";
 
 const stored = new Map<string, string>();
 Object.assign(globalThis, {
@@ -34,5 +34,19 @@ test("answers and Not Sure Yet pages are kept in the tab, and sign-out drops the
   assert.deepEqual(draftOf("maya", onboardingDraft.read()), {
     answers: NO_FILTERS,
     unsure: new Set(),
+    upload: false,
   });
+});
+
+test("Yes, I have one is kept with the answers, per account, and an older draft has none", () => {
+  changeDraft("maya", { roles: ["software_engineer"] });
+  changeUpload("maya", true);
+  changeDraft("maya", { jobTypes: ["full_time"] });
+  assert.equal(draftOf("maya", onboardingDraft.read()).upload, true);
+  assert.deepEqual(draftOf("maya", onboardingDraft.read()).answers.roles, ["software_engineer"]);
+  assert.equal(draftOf("someone-else", onboardingDraft.read()).upload, false);
+  assert.equal(draftOf("maya", { account: "maya", answers: {}, unsure: [] }).upload, false);
+
+  changeUpload("maya", false);
+  assert.equal(draftOf("maya", onboardingDraft.read()).upload, false);
 });

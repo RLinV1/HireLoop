@@ -312,6 +312,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   drawn again from the router's cache (no `staleTimes`). Most saves clear no
   page cache, so a stale copy drew the page from before the save, and the next
   save sent the old fields back over the edit.
+- **The Tracker's Export CSV is built in the browser** (`applications/
+  export-csv.ts`) from the rows the filters show, in the layout's order. A
+  column goes in only when the tracker's read carries it (no Last Updated:
+  applications have no such date). Cells that would run as a formula get a
+  leading `'`.
 - **A saved, in progress or applied job is off the Jobs page.** The tracker
   holds it.
   Possible Connections are drawn before applying too: the job page's Overview,

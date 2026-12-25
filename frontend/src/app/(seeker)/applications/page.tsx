@@ -100,6 +100,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
           (./pick.tsx). */}
       <TrackerPickProvider>
         <FilterBar
+          shown={shown}
           apps={all.map(({ role, company, stage, track, workModel, source }) => ({
             role,
             company,
