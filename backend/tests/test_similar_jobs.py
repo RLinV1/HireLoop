@@ -106,6 +106,16 @@ async def test_a_visitor_gets_the_close_listed_jobs_nearest_first(database):
     assert "description" not in found[0]
 
 
+async def test_copies_in_many_places_do_not_use_up_the_rows_read(database, monkeypatch):
+    monkeypatch.setattr(similar, "NEAREST", 3)
+    job = await _seed(database, "Acme", 768)
+    for _ in range(4):
+        await _seed(database, "Acme", 768)
+    other = await _seed(database, "Globex", 750)
+
+    assert [j["id"] for j in await _get(job)] == [other]
+
+
 async def test_nothing_without_a_vector_or_for_no_such_job(database):
     job = await _seed(database, "Acme", None)
     await _seed(database, "Globex")

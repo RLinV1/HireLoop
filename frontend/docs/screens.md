@@ -56,6 +56,7 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 - The page shows the match once (the rail's tile), the facts, the description, Tailor My Resume (reads "Tailored Resume" once one exists), Auto Apply, Ask Scout (hidden by its flag) and **Apply Now**.
 - **Every Apply Now opens one dialog** that explains the next step and then opens the posting's own apply page. Below md, Apply Now comes first.
 - **ATS Score** sits under Key Requirements: pick a resume (the primary one by default), press **Check ATS Score**, then **Get AI Suggestions** for the model's advice (`components/ats-score/ats-score-panel.tsx`, `../../docs/ats_score.md`). The number never comes from the model.
+- **Similar Jobs** ends the page: up to four close, open jobs (`similar-jobs.tsx`). It loads last, and is not drawn when none is close.
 - **Marking a job applied** moves it to Applied on the Tracker with an Undo toast.
 - In the Split view only, the rail of jobs sits on the left (`jobs/layout.tsx`, `jobs/jobs-rail.tsx`). It stays mounted and scrolled while the user opens one job after another. A job opened from the Cards view or Home is the page alone, with Back. Tailor draws no rail.
 

@@ -1,7 +1,7 @@
 import uuid
 from collections import Counter
 
-from sqlalchemy import Row, literal, select
+from sqlalchemy import Row, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import Job_Post
@@ -15,7 +15,7 @@ from app.scraper.same_job import Title, company_key, read_title
 MIN_SIMILARITY = 0.75
 MOST = 4
 PER_COMPANY = 2
-NEAREST = 40
+NEAREST = 200
 
 
 def _identity(row: Row) -> tuple[str, Title]:
@@ -57,7 +57,14 @@ async def similar_jobs(db: AsyncSession, job_id: uuid.UUID, applicant_id: uuid.U
     await db.execute(_INDEX_ORDER)
     ids = (await db.scalars(
         select(Job_Post.id)
-        .where(on_jobs_page(), Job_Post.id != job_id, Job_Post.embedding.is_not(None), *matching(filters))
+        .where(
+            on_jobs_page(), Job_Post.id != job_id, Job_Post.embedding.is_not(None),
+            or_(
+                Job_Post.company_name.is_distinct_from(source.company_name),
+                Job_Post.title.is_distinct_from(source.title),
+            ),
+            *matching(filters),
+        )
         .order_by(JOB_HALF.cosine_distance(source.embedding))
         .limit(NEAREST)
     )).all()

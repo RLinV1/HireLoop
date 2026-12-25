@@ -189,7 +189,7 @@ over the whole feed.
 ## Similar jobs (`queries/jobs/similar.py`)
 
 `GET /jobs/{job_id}/similar`, for the foot of a job's page, compares posting
-vectors with each other: no bank and no model call. It reads the `NEAREST` (40)
+vectors with each other: no bank and no model call. It reads the `NEAREST` (200)
 ids from the same HNSW index, then those rows.
 
 - **`MIN_SIMILARITY` (0.75) is a judgement, not measured on real vectors.** It
