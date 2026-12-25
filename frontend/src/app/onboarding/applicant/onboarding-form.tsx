@@ -38,7 +38,7 @@ import {
 
 import { savePreferences } from "./actions";
 import { ClaudeStep, useClaudeConnected } from "./claude-step";
-import { changeDraft, draftOf, onboardingDraft } from "./draft";
+import { changeDraft, changeUpload, draftOf, onboardingDraft } from "./draft";
 import { LinkFields, LINKS, LocationField, NO_CONTACT, type Contact } from "./contact-fields";
 import { CAN_INSTALL, ExtensionStep, useExtensionState } from "./extension-step";
 import { nextPracticeTab, practiceDone, PracticeStep, usePracticeStatus } from "./practice-step";
@@ -50,6 +50,7 @@ import { ScoutPanel } from "@/components/scout/scout-panel";
 
 import { makeResume as generateResume } from "./make-resume";
 import { ResumeStep } from "./resume-step";
+import type { SavedResume } from "./saved-resume";
 import {
   JobTypeChoices,
   LevelChoices,
@@ -310,6 +311,7 @@ export function OnboardingForm({
   savedAnswers = NO_ANSWERS,
   savedContact = NO_CONTACT,
   name,
+  resume: accountResume = null,
   claudeLink,
   startStep = 0,
 }: {
@@ -328,6 +330,7 @@ export function OnboardingForm({
   savedContact?: Contact;
   /** The account's name, written on the resume step's sketch. */
   name?: string | null;
+  resume?: SavedResume | null;
   /** The connector's install link (lib/claude-connector.ts), read on the server, for the Add Claude page. */
   claudeLink: string;
   /** The page to open on: the extension track for ?step=extension (./page). */
@@ -362,10 +365,17 @@ export function OnboardingForm({
   /** Set once the seeker changes page. The question the page opens on is not
    *  focused: nothing has changed under the reader yet. */
   const moved = useRef(false);
-  const kept = useSyncExternalStore(onboardingDraft.subscribe, onboardingDraft.read, () => null);
+  const kept = useSyncExternalStore(
+    onboardingDraft.subscribe,
+    onboardingDraft.read,
+    () => undefined,
+  );
   /** `unsure`: the pages the student left open with Not Sure Yet (./steps): a
    *  required page counts as answered, and the preview says "Any role". */
-  const { answers, unsure } = useMemo(() => draftOf(accountId, kept), [accountId, kept]);
+  const { answers, unsure, upload } = useMemo(
+    () => draftOf(accountId, kept ?? null),
+    [accountId, kept],
+  );
   const [profile, setProfile] = useState<AutofillAnswers>(NO_ANSWERS);
   /** What the bank holds as far as this page knows: the saved answers, then
    *  whatever its last save sent, so Find Jobs sends only what differs. */
@@ -384,14 +394,19 @@ export function OnboardingForm({
   /** The reading's entry open in the editor, by its place (KAN-732); cleared with the file. */
   const [editingEntry, setEditingEntry] = useState<number | null>(null);
   /** The file name this visit saved, for the resume page's "Saved" line. */
-  const [savedResume, setSavedResume] = useState<string | null>(null);
+  const [savedResume, setSavedResume] = useState<string | null>(accountResume?.name ?? null);
   /** The resume this visit made or uploaded (2026-11-17): its first page
    *  shows on the right half from then on, and Open My Resume ends
    *  onboarding on it. */
-  const [made, setMade] = useState<TailorSource | null>(null);
+  const [made, setMade] = useState<TailorSource | null>(accountResume?.made ?? null);
   /** The resume page's answer: upload one, build one after setup, or not
    *  yet (null), which is also Decide Later's. */
-  const [resumePlan, setResumePlan] = useState<"upload" | "build" | null>(null);
+  const [builtHere, setBuiltHere] = useState(false);
+  const resumePlan = builtHere ? "build" : upload ? "upload" : null;
+  const setResumePlan = (plan: "upload" | "build" | null) => {
+    setBuiltHere(plan === "build");
+    changeUpload(accountId, plan === "upload");
+  };
   /** The resume question's card picked, before Continue makes it the plan.
    *  Yes is picked to start (2026-11-17), so the right half opens on the
    *  scan, never on a blank or a marketing story, and most students, who
@@ -747,6 +762,13 @@ export function OnboardingForm({
    *  is never sent), the resume's Decide Later goes on without one, or
    *  drops the file read; the extension track's leave for the Jobs page. */
   function skipPage() {
+    if (madeHere) {
+      moved.current = true;
+      setError(null);
+      setMade(null);
+      setResumePlan("upload");
+      return;
+    }
     if (isUnsurePage(page)) {
       changeDraft(accountId, unsureClears(page) ?? {}, page);
     }
@@ -803,17 +825,19 @@ export function OnboardingForm({
   /** The page's skip beside the forward button, or null (`skipPage` runs it). */
   const skipLabel = isUnsurePage(page)
     ? "Not Sure Yet"
-    : page === "Resume"
-      ? preview
-        ? "Choose Another File"
-        : savedResume
-          ? null
-          : "Decide Later"
-      : page === "Extension" && !skipSetup
-        ? "Skip Setup"
-        : page === "Practice" && !done
-          ? "Skip Practice"
-          : null;
+    : madeHere
+      ? "Replace Resume"
+      : page === "Resume"
+        ? preview
+          ? "Choose Another File"
+          : savedResume
+            ? null
+            : "Decide Later"
+        : page === "Extension" && !skipSetup
+          ? "Skip Setup"
+          : page === "Practice" && !done
+            ? "Skip Practice"
+            : null;
 
   /** Why the forward button is off, at the footer's top; null while it is on. */
   const why =
@@ -941,6 +965,7 @@ export function OnboardingForm({
             className={cn(
               "animate-rise short:lg:py-4 w-full py-6 lg:my-auto lg:py-8",
               madeHere ? "max-w-none" : reviewing ? "max-w-2xl" : "max-w-xl",
+              page === "Resume" && kept === undefined && !made && "invisible",
             )}
           >
             {/* BACK IS THE APP'S OWN (BackLink's look, (seeker)/back-link.tsx):
