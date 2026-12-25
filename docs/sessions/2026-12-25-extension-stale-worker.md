@@ -19,11 +19,13 @@
   need no guard before a second injection.
 - `src/web/bridge.js` stays quiet once orphaned, so it cannot answer the web
   app before the new bridge does.
+- A file the update removed counts as a change.
+- After the restart every open queue tab is filled again, since its old page
+  scripts can no longer reach HireLoop. A tab whose Submit was pressed is left
+  alone, so nothing is sent twice.
 
 ## Left to do
 - The first update that brings this needs one manual reload.
-- A file removed by an update makes the check answer "not stale"; the
-  injection then fails instead of filling.
 
 ## Pick up
 `extension/src/background.js` (`stale`, `restart`, `idle`), tests at the end of

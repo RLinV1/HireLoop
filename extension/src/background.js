@@ -403,9 +403,10 @@ async function fingerprint() {
     ...CONTENT_FILES, "src/content/page-panel.js",
   ]);
   const texts = await Promise.all([...paths].map(async (path) => {
-    const res = await fetch(chrome.runtime.getURL(path), { cache: "no-store" });
-    if (!res.ok) throw new Error(path);
-    return [path, await res.text()];
+    const text = await fetch(chrome.runtime.getURL(path), { cache: "no-store" })
+      .then((res) => (res.ok ? res.text() : null))
+      .catch(() => null);
+    return [path, text];
   }));
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(texts)));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -429,8 +430,8 @@ async function stale() {
 }
 
 async function restart() {
-  await local.set({ carried: await session.get(CARRIED) });
   await saveFingerprint();
+  await local.set({ carried: await session.get(CARRIED) });
   chrome.runtime.reload();
 }
 
@@ -467,7 +468,7 @@ const restored = local.get("carried").then(async ({ carried }) => {
   await session.set(carried);
   await local.remove("carried");
   for (const [id, entry] of Object.entries(carried.queueTabs || {})) {
-    if (entry.reason === "updated") queue.loaded(Number(id)).catch(() => {});
+    if (!entry.pressed && !carried.pendingSubmits?.[id]) queue.loaded(Number(id)).catch(() => {});
   }
 }).catch(() => {});
 
