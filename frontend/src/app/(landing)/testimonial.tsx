@@ -15,7 +15,7 @@ const WORD_STEP = 0.045;
  * The testimonial, read word by word: once it is well on screen each word
  * of the quote comes up from faint in turn, in time, then the name comes
  * in. Scrubbed by the scroll it rested half read whenever the reader
- * stopped (scene-time.ts). Its copy is still the site's placeholder
+ * stopped. Its copy is still the site's placeholder
  * (data.ts); never fill it with an invented quote, name or number. Below lg
  * and with reduced motion it is the finished frame.
  */

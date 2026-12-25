@@ -356,6 +356,10 @@ def _with_contact(view: ApplicantProfileResponse, contact: Contact) -> tuple[App
         if value:
             update[field] = value
             taken.append(label)
+    # A resume phone written with its own code ("+44 20 ...") says the
+    # country itself: the saved code could be another phone's (#305).
+    if contact.phone and contact.phone.lstrip().startswith(("+", "00")):
+        update["phone_country"] = None
     return view.model_copy(update=update), taken
 
 
