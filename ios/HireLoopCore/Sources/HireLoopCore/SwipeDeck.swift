@@ -225,10 +225,14 @@ public final class SwipeDeck {
     /// and not swiped go, and may come back if they still match.
     public func restart() async {
         await replay()
-        await refills.run {
-            seen.removeAll()
-            state.cards = []
-            state.exhausted = false
+        // Swipes still on their way land first, another load's replay included: until then their
+        // jobs are still matches on the server and would be dealt again.
+        await writes.run {
+            await refills.run {
+                seen.removeAll()
+                state.cards = []
+                state.exhausted = false
+            }
         }
         await refill(force: true)
     }
