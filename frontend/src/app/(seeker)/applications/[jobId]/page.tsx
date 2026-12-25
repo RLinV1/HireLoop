@@ -317,6 +317,7 @@ function closedPosting(app: Application): JobPosting {
   return {
     id: app.id,
     companyName: app.company,
+    site: app.source,
     title: app.role,
     status: app.open === false ? "Closed" : "Open",
     jobType: "",

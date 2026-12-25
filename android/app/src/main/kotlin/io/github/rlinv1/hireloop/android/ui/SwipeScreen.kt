@@ -69,7 +69,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,8 +99,15 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     val filters by model.filters.collectAsStateWithLifecycle()
     var editingFilters by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    // A button press flings the top card the same way a drag does.
-    var fling by remember { mutableStateOf<Swipe?>(null) }
+    // A button press flings the top card the same way a drag does. It names the card it was
+    // pressed for, so a press that lands as that card leaves can't fling the next one too.
+    var fling by remember { mutableStateOf<Pair<String, Swipe>?>(null) }
+    val top = state.cards.firstOrNull()
+    val flying = fling?.takeIf { it.first == top?.id }?.second
+    // The deck as it is now, not as last drawn: a press just after a swipe is for the card under it.
+    fun press(direction: Swipe) {
+        fling = deck.state.value.cards.firstOrNull()?.let { it.id to direction }
+    }
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
@@ -137,18 +150,28 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val cards = state.cards
                     when {
-                        cards.isEmpty() && state.loading -> CircularProgressIndicator()
-                        cards.isEmpty() -> EmptyDeck(state.exhausted, filtered = filters.count > 0 || postedWithin != null) { model.reloadDeck() }
+                        // Swipes still on their way refill the deck when they land.
+                        cards.isEmpty() && (state.loading || state.writing > 0) -> CircularProgressIndicator()
+                        cards.isEmpty() -> EmptyDeck(
+                            state.exhausted,
+                            filtered = filters.count > 0 || postedWithin != null,
+                            loadError = state.loadError,
+                        ) { model.reloadDeck() }
                         else -> {
                             cards.getOrNull(1)?.let { next ->
                                 key(next.id) {
-                                    JobCardView(next, Modifier.fillMaxSize().graphicsLayer { scaleX = 0.95f; scaleY = 0.95f; translationY = 24f })
+                                    // Under the top card, so TalkBack reads only the top one.
+                                    JobCardView(
+                                        next,
+                                        Modifier.fillMaxSize().graphicsLayer { scaleX = 0.95f; scaleY = 0.95f; translationY = 24f }.clearAndSetSemantics {},
+                                    )
                                 }
                             }
-                            key(cards.first().id) {
+                            // A card put back on top (a failed swipe, Undo) is a new draw, in the middle.
+                            key(cards.first().id, state.returns) {
                                 SwipeableCard(
                                     card = cards.first(),
-                                    fling = fling,
+                                    fling = flying,
                                     onSwiped = { direction ->
                                         fling = null
                                         model.swipe(direction)
@@ -163,16 +186,16 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val enabled = state.cards.isNotEmpty() && fling == null
+                    val enabled = top != null && flying == null
                     FilledIconButton(
-                        onClick = { fling = Swipe.LEFT },
+                        onClick = { press(Swipe.LEFT) },
                         enabled = enabled,
                         modifier = Modifier.size(64.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Panel, contentColor = Brand.Skip),
                     ) { Icon(Icons.Filled.Close, contentDescription = "Skip this job", modifier = Modifier.size(32.dp)) }
                     TextButton(onClick = { model.undo() }, enabled = state.undo != null) { Text("Undo") }
                     FilledIconButton(
-                        onClick = { fling = Swipe.RIGHT },
+                        onClick = { press(Swipe.RIGHT) },
                         enabled = enabled,
                         modifier = Modifier.size(64.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Mint, contentColor = Color.White),
@@ -326,12 +349,17 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
+    // Set as the card starts to fly out: it leaves once, whichever of a drag, a button or
+    // TalkBack's action asked first, and a drag can't stop it halfway.
+    var leaving by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = with(LocalDensity.current) { maxWidth.toPx() }
         val threshold = width * 0.3f
 
         suspend fun flyOut(direction: Swipe) {
+            if (leaving) return
+            leaving = true
             val target = if (direction == Swipe.RIGHT) width * 1.5f else -width * 1.5f
             offsetX.animateTo(target, tween(220))
             onSwiped(direction)
@@ -346,6 +374,19 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
                 .fillMaxSize()
                 // The emulator tests drag this card (android/CLAUDE.md).
                 .testTag("swipe-card")
+                // TalkBack can't drag: the same two choices as actions on the card.
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Add to the auto-apply queue") {
+                            scope.launch { flyOut(Swipe.RIGHT) }
+                            true
+                        },
+                        CustomAccessibilityAction("Skip this job") {
+                            scope.launch { flyOut(Swipe.LEFT) }
+                            true
+                        },
+                    )
+                }
                 .graphicsLayer {
                     translationX = offsetX.value
                     translationY = offsetY.value
@@ -354,7 +395,7 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
                 .pointerInput(card.id) {
                     detectDragGestures(
                         onDragEnd = {
-                            scope.launch {
+                            if (!leaving) scope.launch {
                                 when {
                                     offsetX.value > threshold -> flyOut(Swipe.RIGHT)
                                     offsetX.value < -threshold -> flyOut(Swipe.LEFT)
@@ -366,14 +407,14 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
                             }
                         },
                         onDragCancel = {
-                            scope.launch {
+                            if (!leaving) scope.launch {
                                 launch { offsetY.animateTo(0f, spring()) }
                                 offsetX.animateTo(0f, spring())
                             }
                         },
                     ) { change, drag ->
                         change.consume()
-                        scope.launch {
+                        if (!leaving) scope.launch {
                             offsetX.snapTo(offsetX.value + drag.x)
                             offsetY.snapTo(offsetY.value + drag.y)
                         }
@@ -435,7 +476,8 @@ fun JobCardView(card: JobCard, modifier: Modifier = Modifier) {
             if (card.highlights.isNotEmpty()) {
                 Text("Why it matches", fontWeight = FontWeight.SemiBold)
                 card.highlights.forEach { h ->
-                    Row {
+                    // Read as one line, "Meets: ..." or "Doesn't meet: ...", not a symbol's name.
+                    Row(Modifier.clearAndSetSemantics { contentDescription = "${if (h.met) "Meets" else "Doesn't meet"}: ${h.text}" }) {
                         Text(if (h.met) "✓" else "✗", color = if (h.met) Brand.Mint else Brand.Muted, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(8.dp))
                         Text(h.text, color = if (h.met) Brand.Ink else Brand.Muted)
@@ -487,8 +529,9 @@ private fun CompanyTile(card: JobCard) {
         }
         return
     }
+    // The company's first letter says nothing the name beside it doesn't: TalkBack skips it.
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(Brand.Tint),
+        Modifier.size(48.dp).clip(CircleShape).background(Brand.Tint).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -512,19 +555,22 @@ private fun MatchBadge(match: Int) {
 }
 
 @Composable
-private fun EmptyDeck(exhausted: Boolean, filtered: Boolean, onReload: () -> Unit) {
+private fun EmptyDeck(exhausted: Boolean, filtered: Boolean, loadError: String?, onReload: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
         Text(
             when {
+                loadError != null -> "Couldn't load your matches."
                 exhausted && filtered -> "No more matches with these filters."
                 exhausted -> "You've seen every match for now."
                 else -> "No matches loaded."
             },
             style = MaterialTheme.typography.titleMedium,
         )
+        // Why the last load failed stays here after its snackbar has gone, until a load works.
         Text(
-            "New postings come in as your server scrapes job boards.",
+            loadError ?: "New postings come in as your server scrapes job boards.",
             color = Brand.Muted,
+            textAlign = TextAlign.Center,
         )
         Button(onClick = onReload) {
             Icon(Icons.Filled.Refresh, contentDescription = null)

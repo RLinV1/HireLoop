@@ -172,6 +172,69 @@ final class SwipeDeckTests: XCTestCase {
         XCTAssertEqual(deck.state.cards.first?.id, "b")
     }
 
+    func testAFailedSwipeKeepsTheSwipeBeforeItUndoable() async {
+        let src = FakeDeckSource([cards("a", "b", "c", "d")])
+        let deck = SwipeDeck(source: src)
+        await deck.load()
+        await deck.swipe(.right)
+        src.failNext = Unreachable()
+        await deck.swipe(.left)
+        // b changed nothing at the server and is back on top; a is still the last swipe it took.
+        XCTAssertEqual(deck.state.cards.first?.id, "b")
+        XCTAssertEqual(deck.state.undo?.card.id, "a")
+        await deck.undo()
+        XCTAssertEqual(src.log, ["queue a", "dequeue a"])
+        XCTAssertEqual(deck.state.cards.map(\.id), ["a", "b", "c", "d"])
+        XCTAssertEqual(deck.state.queuedCount, 0)
+    }
+
+    func testUndoIsOffWhileASwipeIsBeingWritten() async {
+        let src = FakeDeckSource([cards("a", "b", "c", "d")])
+        let deck = SwipeDeck(source: src)
+        await deck.load()
+        await deck.swipe(.right)
+        XCTAssertEqual(deck.state.undo?.card.id, "a")
+        var undoDuringWrite: [String?] = []
+        deck.onChange = { state in if state.cards.first?.id == "c" { undoDuringWrite.append(state.undo?.card.id) } }
+        await deck.swipe(.left)
+        XCTAssertEqual(undoDuringWrite.first ?? "none", nil, "Undo can't take back a while b is being written")
+        XCTAssertEqual(deck.state.undo?.card.id, "b")
+    }
+
+    func testAFailedLoadKeepsItsReasonForTheEmptyDeck() async {
+        let src = FakeDeckSource([cards("a")])
+        src.failNext = Unreachable()
+        let deck = SwipeDeck(source: src)
+        await deck.load()
+        deck.clearMessage()
+        XCTAssertNil(deck.state.message)
+        XCTAssertEqual(deck.state.loadError, Unreachable.message, "the toast went; the empty deck still says why")
+        XCTAssertFalse(deck.state.exhausted)
+        XCTAssertTrue(deck.state.needsReload)
+        await deck.load()
+        XCTAssertNil(deck.state.loadError)
+        XCTAssertFalse(deck.state.needsReload)
+    }
+
+    func testNoExperienceStaysOnTheEmptyDeck() async {
+        let src = FakeDeckSource([])
+        src.failNext = ApiError(status: 404, message: "Profile not found")
+        let deck = SwipeDeck(source: src)
+        await deck.load()
+        deck.clearMessage()
+        XCTAssertEqual(deck.state.loadError, "Add your experience in HireLoop first. Your matches are scored against it.")
+    }
+
+    func testNeedsReloadOnlyWhenTheDeckIsEmptyAndIdle() async {
+        var state = DeckState()
+        XCTAssertTrue(state.needsReload)
+        state.loading = true
+        XCTAssertFalse(state.needsReload)
+        state.loading = false
+        state.cards = cards("a")
+        XCTAssertFalse(state.needsReload)
+    }
+
     func testOnChangeFires() async {
         let src = FakeDeckSource([cards("a")])
         let deck = SwipeDeck(source: src)

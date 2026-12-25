@@ -90,22 +90,29 @@ Python tooling.
   writer). A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. Nothing is drafted until the press. The
   user can hide the buttons in Settings. It
-  never presses Submit or Create Account (a real person always does;
-  `extension/test/never-submit.test.js` enforces it), never touches a CAPTCHA,
+  never presses Create Account, Next or Sign In, and presses Submit only
+  for Auto Apply's Submit for me (Settings > Auto Apply, on by default): a
+  queued job's one-page form, filled with nothing left, one final Submit,
+  no CAPTCHA or account form (`src/content/submit.js`;
+  `extension/test/never-submit.test.js` enforces it). Tick terms boxes (on
+  by default) ticks only terms, privacy-policy and data-processing boxes,
+  never a box that states a fact about the user. It never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
   is the website itself in an in-app view, so every web page is on the
   phone. Its own screens: swipe right on a match to queue it for auto apply,
   left to skip it, and statistics on the applications. It never fills or
-  submits an application: the extension fills the queue and a real person
-  submits. `android/CLAUDE.md`.
-- `desktop/`: the Mac and Windows app (Electron, TypeScript): the same
-  HireLoop tab, swiping and statistics as the Android app, from one
-  codebase built and tested on both systems in CI. It never fills or
-  submits an application. `desktop/CLAUDE.md`.
+  submits an application itself: the extension fills the queue, and submits
+  under Submit for me or leaves it to a real person. `android/CLAUDE.md`.
+- `desktop/`: the Mac, Windows and Linux app (Electron, TypeScript): the
+  website filling its own window, identical to it, plus a tray icon,
+  notifications and Open at Login. Built and tested on all three systems in
+  CI. It never fills or submits an application. `desktop/CLAUDE.md`.
 - `ios/`: the iOS app (SwiftUI), the Android app's twin: the HireLoop tab
   is the website in an in-app view, plus swiping on matches and statistics.
   Its logic is the `HireLoopCore` Swift package. `ios/CLAUDE.md`.
+- `shared/`: the lists the website and the apps share, and the script that
+  copies them into each part (`node shared/sync.mjs`). `docs/app-parity.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.
   `selfhost/README.md`.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that
@@ -116,6 +123,22 @@ Python tooling.
   set `HIRELOOP_HOSTED=true` (the live site); a fork that deploys its own
   instance changes both.
 - `docs/`: design notes that span the repo (below).
+
+## Keep the apps in sync with the website
+
+The website is the main app. Android, iPhone, Windows and Mac follow it, by
+the standard in `docs/app-parity.md`.
+
+- **After every change to `frontend/`, or to an API route the apps call, run
+  the `port-sync` agent (`.claude/agents/port-sync.md`) before you open the
+  pull request.** It checks each app and updates the ones that fall behind.
+  Put its result, one line per app, in the pull request. Raymond asked for
+  this (2026-12-24) because website fixes were not reaching the apps.
+- **Swipe is the default screen on Android and iPhone only.** On the website
+  and the Windows and Mac apps it is experimental: off until the user turns it
+  on in Settings > Experimental Features.
+- **The Windows and Mac app looks identical to the website.** It adds only the
+  window, menu, tray icon, notifications and connecting to a server.
 
 ## The database
 
@@ -215,6 +238,8 @@ of its files. When you learn something the hard way, write it into the nearest
   `CLAUDE.md`.
 - `docs/architecture.md`: how the parts fit together. Start here if you are
   new.
+- `docs/app-parity.md`: the standard that keeps the phone and desktop apps
+  in sync with the website.
 - `docs/job-pipeline.md`, `docs/search.md`: how postings are scraped, stored,
   searched and filtered.
 - `docs/resume.md`, `job_posting.md`, `avatar.md`, `auth.md`: schema and auth

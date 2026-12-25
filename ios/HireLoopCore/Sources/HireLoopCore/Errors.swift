@@ -26,6 +26,14 @@ public struct Unreachable: Error, LocalizedError, Equatable {
 }
 
 extension Error {
+    /// True when the server has no such route: a HireLoop server older than the
+    /// feature asked for. FastAPI answers a missing route with 404 "Not Found"
+    /// (405 when only the method is missing); a 404 with its own words is a real answer.
+    public var olderServer: Bool {
+        guard let e = self as? ApiError else { return false }
+        return e.status == 405 || (e.status == 404 && e.message == "Not Found")
+    }
+
     /// A sentence for the user: the API's own, else a generic one.
     public var userMessage: String {
         if let e = self as? ApiError { return e.message }

@@ -1,84 +1,34 @@
 // The one contract between the app's window and its main process. The
-// window (renderer) never sees a token and makes no network call: it asks
-// the main process through these channels, and every answer is a Result, so
-// a failure keeps its status and sentence across the bridge.
-
-import type { DeckFilters } from "../core/deck-filters.ts";
-import type { Application, ApplicationStage, JobCard } from "../core/models.ts";
-
-export type Result<T> = { ok: true; value: T } | { ok: false; status: number; message: string; network?: boolean };
-
-export type Tab = "website" | "swipe" | "stats";
+// window (renderer) makes no network call: it asks the main process through
+// these channels.
 
 export interface AppState {
-  signedIn: boolean;
-  email: string | null;
-  /** The API address last signed in to, to fill the sign-in form. */
-  apiAddress: string | null;
-  /** The website the HireLoop tab shows, when known. */
-  webAddress: string | null;
-  datePosted: number | null;
-  filters: DeckFilters;
-  /** False when this computer can't encrypt the session (some Linux desktops): it lasts until quit. */
+  /** The website the app opened last, to fill the form. */
+  address: string | null;
+  status: WebStatus;
+  /** False when this computer can't encrypt the website's sign-in (some Linux desktops): it lasts until quit. */
   sessionKept: boolean;
-  platform: string;
-  version: string;
 }
 
 export interface WebStatus {
-  /** loading, shown, or failed (the window shows the address form). */
-  phase: "loading" | "shown" | "failed" | "hidden";
+  /** none (no server yet), loading, shown (the website covers the window), or failed. */
+  phase: "none" | "loading" | "shown" | "failed";
   address: string | null;
   message?: string;
 }
 
-/** Height of the window's top bar, in CSS pixels: the website view sits under it. */
-export const TOP_BAR_HEIGHT = 52;
-
 export interface HireLoopBridge {
   state(): Promise<AppState>;
-  signIn(address: string, email: string, password: string): Promise<Result<AppState>>;
-  signOut(): Promise<AppState>;
-  matches(postedWithin: number | null, filters: DeckFilters): Promise<Result<JobCard[]>>;
-  queue(jobId: string): Promise<Result<ApplicationStage>>;
-  dequeue(jobId: string): Promise<Result<null>>;
-  pass(jobId: string): Promise<Result<ApplicationStage>>;
-  unpass(jobId: string): Promise<Result<null>>;
-  applications(): Promise<Result<Application[]>>;
-  setDatePosted(days: number | null): Promise<void>;
-  setFilters(filters: DeckFilters): Promise<DeckFilters>;
-  /** Shows the HireLoop tab's website under the top bar, or hides it. */
-  showWebsite(show: boolean): Promise<WebStatus>;
-  /** The website's address the user typed, when the guess didn't open. */
-  setWebAddress(address: string): Promise<Result<WebStatus>>;
-  /** Opens a job posting, or the web app's Auto Apply page, in the default browser. */
-  openPosting(url: string): Promise<void>;
-  openAutoApply(): Promise<Result<null>>;
-  onSignedOut(fn: () => void): void;
-  onWebStatus(fn: (s: WebStatus) => void): void;
-  onGoTo(fn: (tab: Tab) => void): void;
+  /** Checks the address is a HireLoop website and opens it. Answers what went wrong, or null. */
+  connect(address: string): Promise<string | null>;
+  onStatus(fn: (s: WebStatus) => void): void;
   ready(): void;
 }
 
 export const Channels = {
   state: "hireloop:state",
-  signIn: "hireloop:sign-in",
-  signOut: "hireloop:sign-out",
-  matches: "hireloop:matches",
-  queue: "hireloop:queue",
-  dequeue: "hireloop:dequeue",
-  pass: "hireloop:pass",
-  unpass: "hireloop:unpass",
-  applications: "hireloop:applications",
-  setDatePosted: "hireloop:set-date-posted",
-  setFilters: "hireloop:set-filters",
-  showWebsite: "hireloop:show-website",
-  setWebAddress: "hireloop:set-web-address",
-  openPosting: "hireloop:open-posting",
-  openAutoApply: "hireloop:open-auto-apply",
+  connect: "hireloop:connect",
   ready: "hireloop:ready",
   // main -> window
-  signedOut: "hireloop:signed-out",
-  webStatus: "hireloop:web-status",
-  goTo: "hireloop:go-to",
+  status: "hireloop:status",
 } as const;

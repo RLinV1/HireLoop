@@ -19,13 +19,22 @@ final class FakeTransport: HTTPTransport, @unchecked Sendable {
         on(method, path) { _ in (status, body) }
     }
 
+    private var bytes: [String: (Int, Data)] = [:]
+
+    /// An answer with raw bytes (an image), not text.
+    func on(_ method: String, _ path: String, status: Int = 200, data: Data) {
+        lock.withLock { bytes["\(method) \(path)"] = (status, data) }
+    }
+
     var sent: [String] { lock.withLock { requests.map { "\($0.httpMethod ?? "") \($0.url!.path)" } } }
 
     func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
-        let handler: Handler? = lock.withLock {
+        let key = "\(request.httpMethod ?? "") \(request.url!.path)"
+        let (handler, raw): (Handler?, (Int, Data)?) = lock.withLock {
             requests.append(request)
-            return handlers["\(request.httpMethod ?? "") \(request.url!.path)"]
+            return (handlers[key], bytes[key])
         }
+        if let raw { return raw }
         guard let handler else { return (404, Data(#"{"detail":"Not found"}"#.utf8)) }
         let (status, body) = try handler(request)
         return (status, Data(body.utf8))
@@ -126,6 +135,40 @@ final class HireLoopAPITests: XCTestCase {
         // An id can't add a path step or a query.
         _ = try? await api(t, store).queue(applicantId: "../x?y", jobId: "j")
         XCTAssertEqual(t.requests[1].url?.absoluteString, "https://hireloop.example.com/applicants/..%2Fx%3Fy/applications")
+    }
+
+    func testAnOlderServerWithoutTheSettingsIsToldApart() async throws {
+        for (status, body, older) in [(404, #"{"detail":"Not Found"}"#, true), (405, #"{"detail":"Method Not Allowed"}"#, true),
+                                      (404, #"{"detail":"Applicant not found."}"#, false), (500, #"{"detail":"boom"}"#, false)] {
+            let t = FakeTransport()
+            t.on("GET", "/applicants/me1/auto-apply/settings", status: status, body)
+            let c = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
+            do {
+                _ = try await c.autoApplySettings(applicantId: "me1")
+                XCTFail("\(status) answered")
+            } catch {
+                XCTAssertEqual(error.olderServer, older, "\(status) \(body)")
+            }
+        }
+        XCTAssertFalse(Unreachable().olderServer)
+    }
+
+    func testAutoApplySettingsAreReadAndSavedWhole() async throws {
+        let t = FakeTransport()
+        t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"#)
+        t.on("PUT", "/applicants/me1/auto-apply/settings") { req in
+            let sent = String(data: req.httpBody ?? Data(), encoding: .utf8)
+            XCTAssertEqual(sent, #"{"submit_for_me":false,"swipe_deck":false,"tick_terms":true}"#)
+            XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
+            return (200, sent ?? "")
+        }
+        let client = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
+        var settings = try await client.autoApplySettings(applicantId: "me1")
+        XCTAssertEqual(settings, AutoApplySettings())
+        settings.submitForMe = false
+        let saved = try await client.saveAutoApplySettings(applicantId: "me1", settings)
+        XCTAssertEqual(saved, AutoApplySettings(submitForMe: false))
+        XCTAssertEqual(t.sent, ["GET /applicants/me1/auto-apply/settings", "PUT /applicants/me1/auto-apply/settings"])
     }
 
     func testExpiredTokenRefreshedOnceForConcurrentCalls() async throws {

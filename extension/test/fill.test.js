@@ -506,7 +506,7 @@ test("countLeft: a page whose only field is never touched holds no form; every e
   assert.equal(countLeft([{ status: "unmatched", d: {} }, { status: "unmatched", d: {} }], null).total, 0);
   assert.deepEqual(
     countLeft([{ status: "filled", d: {} }, { status: "needs", soft: true, d: { required: true } }, { status: "needs", soft: true, d: {} }, { status: "question", d: { required: true } }], null),
-    { total: 4, needs: 1, questions: 1, account: false },
+    { total: 4, needs: 1, questions: 1, account: false, ticked: [] },
   );
 });
 

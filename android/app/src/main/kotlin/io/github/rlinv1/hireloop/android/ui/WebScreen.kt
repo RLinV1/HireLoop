@@ -62,14 +62,14 @@ import org.json.JSONObject
 import java.net.URI
 
 /**
- * The HireLoop tab: the whole HireLoop website, the same pages as in a
- * browser, in an in-app view. The view keeps to the website's own address;
+ * The Documents and Profile tabs: the HireLoop website, the same pages as in a
+ * browser, in an in-app view, opened on the tab's own page (`path`). The view keeps to the website's own address;
  * any other link (an employer's application form, a sign-in with Google,
  * a Storage download) opens in the phone's browser. The website keeps its
  * own sign-in, in this view's cookies, apart from the app's session.
  *
- * One view lives as long as the signed-in screen ([WebHolder]), so moving to
- * Swipe and back keeps the page where it was.
+ * One view per tab lives as long as the signed-in screen ([WebHolder]), so
+ * moving to Swipe and back keeps the page where it was.
  */
 class WebHolder {
     var view: WebView? = null
@@ -86,7 +86,7 @@ class WebHolder {
 }
 
 @Composable
-fun WebScreen(model: AppViewModel, holder: WebHolder) {
+fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
     val address by model.webAddress.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -132,7 +132,7 @@ fun WebScreen(model: AppViewModel, holder: WebHolder) {
                 if (holder.loadedFor != web) {
                     holder.loadedFor = web
                     allowFiles(view, holder, web, context)
-                    view.loadUrl("$web/home")
+                    view.loadUrl("$web$path")
                 }
             },
         )

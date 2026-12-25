@@ -1,11 +1,14 @@
 package io.github.rlinv1.hireloop.core
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -18,12 +21,15 @@ private class FakeSource(jobs: List<String>) : DeckSource {
     var queueAnswer: String? = null
     /** When set, the next queue call waits for it: a slow server. */
     var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    /** When set, the next matches call waits for it, then reads the jobs as they are by then. */
+    var matchesHold: CompletableDeferred<Unit>? = null
     val calls = mutableListOf<String>()
 
     private fun check() = fail?.let { throw it }
 
     override suspend fun matches(): List<JobCard> {
         check(); calls += "matches"
+        matchesHold?.let { matchesHold = null; it.await() }
         return stages.filterValues { it == null }.keys.take(3).map(::card)
     }
 
@@ -229,6 +235,171 @@ class SwipeDeckTest {
         deck.restart()
         // b and c were shown, not swiped: a new deck deals them again; a stays skipped.
         assertEquals(listOf("b", "c", "d"), deck.state.value.cards.map { it.id })
+    }
+
+    @Test
+    fun restartWaitsForASwipeStillOnItsWay() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>()
+        source.hold = slow
+
+        val swipe = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        val restart = launch { deck.restart() }
+        runCurrent()
+        // a is still a match at the server until its write lands: no new deck yet.
+        assertEquals(listOf("matches", "queue a"), source.calls)
+
+        slow.complete(Unit)
+        swipe.join(); restart.join()
+        assertEquals(listOf("b", "c", "d"), deck.state.value.cards.map { it.id })
+        assertEquals("a", deck.state.value.undo?.first?.id)
+    }
+
+    @Test
+    fun aSwipeThatFailsKeepsUndoForTheSwipeBefore() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        source.fail = IOException("down")
+        deck.swipe(Swipe.LEFT)
+        // b came back on top, drawn afresh, and Undo still offers the right swipe on a.
+        assertEquals(listOf("b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals(1, deck.state.value.returns)
+        assertEquals("a" to Swipe.RIGHT, deck.state.value.undo?.let { it.first.id to it.second })
+
+        source.fail = null
+        deck.undo()
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+        assertEquals(2, deck.state.value.returns)
+        assertNull(source.stages["a"])
+        assertEquals(0, deck.state.value.queuedCount)
+    }
+
+    @Test
+    fun aSwipeThatChangesNothingKeepsUndoForTheSwipeBefore() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.LEFT)
+        source.queueAnswer = Stages.APPLIED
+        deck.swipe(Swipe.RIGHT)
+        assertEquals("You already applied to Role b at Co b.", deck.state.value.message)
+        assertEquals("a" to Swipe.LEFT, deck.state.value.undo?.let { it.first.id to it.second })
+    }
+
+    @Test
+    fun aSwipeUndoneIsNotOfferedAgainWhenTheNextSwipeFails() = runTest {
+        val source = FakeSource(listOf("a", "b", "c"))
+        val deck = SwipeDeck(source, refillBelow = 0)
+        deck.load()
+        deck.swipe(Swipe.RIGHT)
+        deck.undo()
+        source.fail = IOException("down")
+        deck.swipe(Swipe.RIGHT)
+        assertEquals(listOf("a", "b", "c"), deck.state.value.cards.map { it.id })
+        assertNull(deck.state.value.undo)
+    }
+
+    @Test
+    fun aFailedLoadKeepsItsReasonUntilALoadWorks() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        source.fail = Unreachable(IOException("timeout"))
+        val deck = SwipeDeck(source)
+        deck.load()
+        // The snackbar shows it once; the empty deck keeps it.
+        deck.clearMessage()
+        assertNull(deck.state.value.message)
+        assertEquals(Unreachable.MESSAGE, deck.state.value.loadError)
+        assertTrue(deck.state.value.needsReload)
+
+        source.fail = ApiException(404, "Your experience bank is empty.")
+        deck.load()
+        assertTrue(deck.state.value.loadError!!.startsWith("Add your experience"))
+
+        source.fail = null
+        deck.load()
+        assertNull(deck.state.value.loadError)
+        assertEquals(listOf("a", "b"), deck.state.value.cards.map { it.id })
+        assertFalse(deck.state.value.needsReload)
+    }
+
+    @Test
+    fun anEmptyDeckNeedsAReloadOnlyWhenNothingIsComing() = runTest {
+        assertTrue(DeckState().needsReload)
+        assertTrue(DeckState(exhausted = true).needsReload)
+        assertFalse(DeckState(loading = true).needsReload)
+        // A swipe on its way refills the deck when it lands.
+        assertFalse(DeckState(writing = 1).needsReload)
+        assertFalse(DeckState(cards = listOf(card("a"))).needsReload)
+    }
+
+    @Test
+    fun aLoadWhileSwipesAreOnTheirWayIsNotTheEndOfTheMatches() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d", "e", "f"))
+        val deck = SwipeDeck(source, refillBelow = 3)
+        deck.load()
+        val slow = CompletableDeferred<Unit>()
+        source.hold = slow
+        // Three swipes faster than the server answers: the deck is empty, all three on their way.
+        val swipes = List(3) { launch { deck.swipe(Swipe.RIGHT) } }
+        runCurrent()
+        assertTrue(deck.state.value.cards.isEmpty())
+        assertEquals(3, deck.state.value.writing)
+        assertFalse(deck.state.value.needsReload)
+
+        // Check again: the server still lists a, b and c, all shown already.
+        deck.load()
+        assertTrue(deck.state.value.cards.isEmpty())
+        assertFalse(deck.state.value.exhausted)
+
+        slow.complete(Unit)
+        swipes.joinAll()
+        // Once they landed, the deck refilled with what the server has left.
+        assertEquals(listOf("d", "e", "f"), deck.state.value.cards.map { it.id })
+        assertFalse(deck.state.value.exhausted)
+        assertEquals(0, deck.state.value.writing)
+    }
+
+    @Test
+    fun aSecondRefillAfterTheDeckFilledDoesNotEndTheMatches() = runTest {
+        val source = FakeSource(listOf("a", "b", "c", "d", "e", "f", "g", "h"))
+        val deck = SwipeDeck(source, refillBelow = 3)
+        deck.load()
+        // a's refill waits on a slow server; b lands meanwhile and asks for one too.
+        val slow = CompletableDeferred<Unit>()
+        source.matchesHold = slow
+        val first = launch { deck.swipe(Swipe.LEFT) }
+        runCurrent()
+        val second = launch { deck.swipe(Swipe.LEFT) }
+        runCurrent()
+        assertEquals(listOf("c"), deck.state.value.cards.map { it.id })
+        slow.complete(Unit)
+        first.join(); second.join()
+        assertEquals(listOf("c", "d", "e"), deck.state.value.cards.map { it.id })
+        // b's refill found the deck full and read nothing, so the deck isn't marked done.
+        assertFalse(deck.state.value.exhausted)
+        deck.swipe(Swipe.LEFT)
+        assertEquals(listOf("d", "e", "f"), deck.state.value.cards.map { it.id })
+    }
+
+    @Test
+    fun theLastSwipeLandingWithNothingLeftEndsTheMatches() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        val deck = SwipeDeck(source, refillBelow = 3)
+        deck.load()
+        val slow = CompletableDeferred<Unit>()
+        source.hold = slow
+        val swipes = List(2) { launch { deck.swipe(Swipe.RIGHT) } }
+        runCurrent()
+        slow.complete(Unit)
+        swipes.joinAll()
+        assertTrue(deck.state.value.cards.isEmpty())
+        assertTrue(deck.state.value.exhausted)
+        assertTrue(deck.state.value.needsReload)
     }
 }
 

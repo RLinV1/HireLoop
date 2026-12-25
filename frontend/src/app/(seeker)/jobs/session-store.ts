@@ -1,11 +1,12 @@
 /** The sessionStorage keys of the Jobs page's stores (./feed-pages,
- *  ./shown-list). A new store adds its key here; `sessionStore` takes no
+ *  ./shown-list) and onboarding's answers (onboarding/applicant/draft.ts). A new store adds its key here; `sessionStore` takes no
  *  other. */
 export const JOB_SESSION_KEYS = [
   "workit:shown-list",
   "workit:stage-changes",
   "workit:feed-pages",
   "workit:feed-snapshot",
+  "workit:onboarding",
 ] as const;
 
 export type JobSessionKey = (typeof JOB_SESSION_KEYS)[number];

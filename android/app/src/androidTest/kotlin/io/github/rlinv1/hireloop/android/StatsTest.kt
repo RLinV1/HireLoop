@@ -17,7 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Statistics tab against the seeded history (android/e2e/seed.py: one
+ * The Auto Apply tab's statistics against the seeded history (android/e2e/seed.py: one
  * application applied, one interviewing, one rejected, all today), and its
  * queue count after a right swipe.
  */
@@ -51,7 +51,7 @@ class StatsTest {
     fun showsTheSeededHistoryAndTheQueueAfterASwipe() {
         E2e.launch().use {
             compose.signIn()
-            compose.onNode(tab("Statistics")).performClick()
+            compose.onNode(tab("Auto Apply")).performClick()
 
             shows("Applied 3", tile("Applied", "3"))
             shows("3 in the last 7 days", tile("Applied", "3 in the last 7 days"))
@@ -71,7 +71,7 @@ class StatsTest {
             compose.onNode(hasContentDescription("Add to the auto-apply queue") and isEnabled()).performClick()
             compose.waitFor("$first to be queued") { E2e.server.stageOf(first) == Stages.QUEUED }
 
-            compose.onNode(tab("Statistics")).performClick()
+            compose.onNode(tab("Auto Apply")).performClick()
             shows("one job in the queue", tile("In the queue", "1"))
             shows("Applied still 3", tile("Applied", "3"))
         }

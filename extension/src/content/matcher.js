@@ -79,6 +79,7 @@
   const PLACES_ELSEWHERE = /\b(london|toronto|vancouver|montreal|berlin|munich|paris|amsterdam|dublin|madrid|barcelona|zurich|stockholm|warsaw|tel aviv|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|tokyo|seoul|beijing|shanghai|shenzhen|sydney|melbourne|sao paulo|mexico city|emea|apac|latam|international(ly)?|overseas|abroad)\b/;
   const either = (...patterns) => new RegExp(patterns.map((p) => p.source).join("|"));
   const AUTHORIZED = /\b(authori[sz]ed|eligible|entitled|permitted) to (legally |lawfully )?work\b|\b(legally|lawfully) (able to )?work\b|\bable to (legally |lawfully )?work in (the )?(us|u s|usa|united states|country)\b|\b(authori[sz]ed|eligible) for work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/;
+  const ANY_EMPLOYER = /\bpermanently (legally |lawfully )?authori[sz]ed to (legally |lawfully )?work\b|\b(authori[sz]ed|eligible|entitled|permitted|able|right) to (legally |lawfully )?work\b[^?]*\b(for any (\w+ ){0,2}employers?|without (any )?restrictions?)\b|\bunrestricted (right|authori[sz]ation|eligibility) to work\b|\bunrestricted work authori[sz]ation\b/;
   const NEEDS_PERMIT = /\b(do|will|would) you\b[^?.]*\b(require|need) authori[sz]ation to (legally |lawfully )?work\b/;
   const TWO_QUESTIONS = /\b(authori[sz]ed|eligible|entitled|right|permitted) to work\b[^?]*\?.*\bsponsor/;
   const YES_NO_KEYS = new Set([
@@ -158,7 +159,7 @@
       not: either(ELSEWHERE, TWO_QUESTIONS, /^(?!.*\b(authori[sz]ed|authori[sz]ation|eligible|able|legally|lawfully|right|entitled|permitted|work)\b.*\b(without|no|not|never)\b.*\bsponsor)/),
       kinds: ANSWER_BOX,
     },
-    { key: "us_work_unsponsored", any: /\bpermanently (legally |lawfully )?authori[sz]ed to (legally |lawfully )?work\b/, not: either(ELSEWHERE, PLACES_ELSEWHERE, /\bsponsor/), kinds: ANSWER_BOX },
+    { key: "us_work_unsponsored", any: ANY_EMPLOYER, not: either(ELSEWHERE, PLACES_ELSEWHERE, /\bsponsor/), kinds: ANSWER_BOX },
     { key: "work_authorized_us", any: AUTHORIZED, not: either(ELSEWHERE, PLACES_ELSEWHERE, NEEDS_PERMIT, /\bsponsor|\bstatus\b|\bas an? (u ?s |united states )?citizen|\b(require|need)\b[^?]*\bwork (authori[sz]ation|permit)/), kinds: ANSWER_BOX },
     { key: "needs_sponsorship", any: either(NEEDS_PERMIT, /\bsponsor(ship)?\b|^(do|will|would) you\b.*\b(require|need)( an?)? work (authori[sz]ation|permit)\b|\b(require|need)\b.*\bvisa\b|\bvisa\b.*\b(require|need)\b/), not: either(ELSEWHERE, TWO_QUESTIONS, /\bclearance\b|\bsubject to\b|\b(additional|other|any) (notes|comments|details|information)\b|\bwithout\b[^?]*\bsponsor|\b(will|do) not (need|require)\b/), kinds: ANSWER_BOX },
     { key: "us_person", any: /\b(u ?s|united states) person\b|\bcitizens?\b.*\b(refugee|asylee|asylum)\b/, not: ELSEWHERE, kinds: CHOICE },

@@ -132,7 +132,10 @@ Layers, from the outside in. Keep them apart.
 - **Utils** (`app/utils/`): the resume parser (`app/utils/CLAUDE.md`).
 - **Scraper** (`app/scraper/`): the scrape cycle (below).
 - **Auto apply** (`app/auto_apply/`): the queue, the stages and the written
-  answers for the browser extension.
+  answers for the browser extension. The applicant's Auto Apply choices
+  (Submit for me, Tick terms boxes, the experimental swipe deck) are
+  `services/auto_apply_settings.py`; no row means the defaults (on, on,
+  off), and `/autofill/me` hands them to the extension as `auto_apply`.
 - **Connector** (`app/connector/`): the MCP server (below).
 - **Scripts** (`app/scripts/`): commands run by hand with
   `uv run python -m app.scripts.<name>`.
@@ -207,6 +210,11 @@ Layers, from the outside in. Keep them apart.
   reading. No 429 and no 503 from an upload.
 - **Every reading adds a row to the reading log** (`resume_readings`), with
   counts and tokens, never the text.
+
+`data/app-contract.json` is a copy of `shared/app-contract.json`, served at
+`GET /app-contract` (`docs/app-parity.md`). Never edit the copy. A new
+`?job_site=` or `?posted_within=` value goes in both `shared/` and the API;
+`tests/test_app_contract.py` fails when they differ.
 
 ## The database
 
@@ -380,6 +388,11 @@ what the account may do. It never hashes a password or signs a token. Read
   a prompt that forbids invented facts. Fence tags in
   untrusted page text are made inert; keep that. Prompts for the inherited
   `/apply-app` routes are in `app/apply_prompts/` (below).
+
+**Text a local model writes as the applicant is checked in code**
+(`app/auto_apply/truth.py`): a cover letter's body and a contact note carry
+their unsupported claims to the screen. A small model invented numbers and
+work; a new writer of this kind runs the same check (`docs/cover_letters.md`).
 
 ## Scraping jobs
 

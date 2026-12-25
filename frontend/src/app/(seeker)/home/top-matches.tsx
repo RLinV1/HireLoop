@@ -11,11 +11,13 @@ import { SectionHeader } from "./section-header";
 import { LIST, SHOWN, TOP_MATCHES_LINK } from "./top-matches-frame";
 import { TopMatchesList, type TopMatchRow } from "./top-matches-list";
 import { jobLogo } from "@/lib/job-logo";
+import { siteLabel } from "@/lib/job-source";
 import { Card } from "@/components/ui/card";
 
 /**
  * Top Matches, under the headline numbers (KAN-342): the seeker's best-scoring
- * open jobs, best first, as flat rows in one tile. The scores are Best
+ * open jobs that fit their Job Preferences, best first, as flat rows in one
+ * tile. The scores are Best
  * Match's (`getMatches`, ./data.ts), with no score floor, unlike the Excellent Matches
  * number above: a new seeker's thin experience bank can score every job a
  * Weak Match, and their best weak ones are still where to start.
@@ -96,7 +98,11 @@ export async function TopMatches({
                 show up here.
               </>
             ) : (
-              "No open jobs to match yet. They show up here as companies post them."
+              <>
+                No open jobs fit your{" "}
+                <TextLink href="/settings/preferences">Job Preferences</TextLink> right now. Pick
+                more there, or check back as companies post new ones.
+              </>
             )}
           </p>
         )}
@@ -126,12 +132,12 @@ export async function TopMatches({
 
 /** A row's facts, as the compact card reads them (../jobs/compact-job-card.tsx):
  *  where ("3 locations" for several), how, what kind, then the pay, each
- *  only where the posting states it. */
+ *  only where the posting states it, and the job's site. */
 function rowFacts(job: JobListing): string[] {
   const facts = listingFacts(job);
   const places = placesOf(job.location_label ?? job.location);
   const where = places.length > 1 ? `${places.length} locations` : (places[0] ?? null);
-  return [where, facts.workStyle, facts.jobType, facts.salary].filter(
+  return [where, facts.workStyle, facts.jobType, facts.salary, siteLabel(job)].filter(
     (fact): fact is string => typeof fact === "string" && fact !== "",
   );
 }

@@ -30,9 +30,9 @@ import { GLIDE, Story, type StoryScene } from "./story";
 
 /**
  * The Auto Apply stop. Auto Apply fills in one whole application, field by
- * field, scrolling down the form to Submit, and the student clicks Submit:
- * auto apply never submits on its own (autofiller_extension/CLAUDE.md,
- * "Batch apply"). Then the camera pulls back: the same window is the middle
+ * field, scrolling down the form to Submit, and Submit is pressed: by the
+ * student, or by Submit for Me once nothing is left for them
+ * (extension/src/content/submit.js). Then the camera pulls back: the same window is the middle
  * of a queue of applications filled for the student, nine, then 25, then
  * 49. Batch apply fills at most five applications at once, in background
  * tabs, and the student submits each, so the copy says a queue and never
@@ -98,7 +98,11 @@ const CLICK_AT = READY_AT + 950;
 const MARKS = [...SCHEDULE.map(({ start }) => start), READY_AT, CLICK_AT];
 
 const SCENES = [
-  { id: "one", caption: "Auto Apply fills it in. You click Submit.", hold: CLICK_AT + 1500 },
+  {
+    id: "one",
+    caption: "Auto Apply fills it in and can submit it for you.",
+    hold: CLICK_AT + 1500,
+  },
   { id: "nine", caption: "Then the next job in your queue", hold: 3600 },
   { id: "twentyFive", caption: "And the next, run after run", hold: 3400 },
   { id: "fortyNine", caption: "49 applications filled for you", hold: 4800 },

@@ -480,7 +480,7 @@ async def test_finish_and_fill_schedule_the_right_notices(database, monkeypatch)
     async def stage(db, a, j):
         return next(stages)
 
-    async def fill(db, a, j, state):
+    async def fill(db, a, j, state, ticked=None):
         return "needs_you"
 
     monkeypatch.setattr(auto_apply_router.gmail, "notify_job", record)

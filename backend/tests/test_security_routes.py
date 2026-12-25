@@ -45,6 +45,7 @@ PUBLIC = {
     ("POST", "/autofill/session/logout"): "revokes the Bearer token it is sent at Auth",
     ("POST", "/apply-app/session"): "trades a one-time code and PKCE verifier",
     ("POST", "/apply-app/web-view-session"): "trades a one-time code",
+    ("GET", "/app-contract"): "the Jobs page's filter names and choices; nothing about a user",
     ("GET", "/company-logos/{domain}"): "an <img> sends no token; only domains a posting names",
     ("GET", "/extension/config"): "the extension's remote off switch",
     ("GET", "/gmail/oauth/callback"): "Google's redirect; the state names the applicant",
