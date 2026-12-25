@@ -143,6 +143,8 @@ _FEED_COLUMNS = (
 # over them undid it every round, and cleared the job's embedding too.
 _LOGO_COLUMNS = ("company_logo_url", "company_domain")
 _KEPT_COLUMNS = (*_LOGO_COLUMNS, "posted_at", "location_raw")
+# Sites whose date moves when a posting is edited or re-indexed (Provider.first_date).
+_MOVING_DATES = ("https://sjobs.brassring.com/%", "https://jobs.baesystems.com/%")
 _PAGE_COLUMNS = (
     "experience_level", "work_style", "job_type", "min_years_experience",
     "start_term", "sponsorship",
@@ -348,6 +350,10 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
         merged = {col: new[col] for col in _FEED_COLUMNS}
         for col in (*_KEPT_COLUMNS, "description"):
             merged[col] = func.coalesce(new[col], _jobs.c[col])
+        merged["posted_at"] = case(
+            (or_(*map(_jobs.c.apply_url.like, _MOVING_DATES)), func.least(new.posted_at, _jobs.c.posted_at)),
+            else_=merged["posted_at"],
+        )
         for col in _PAGE_COLUMNS:
             merged[col] = case((unread, func.coalesce(new[col], _jobs.c[col])), else_=new[col])
         guessed = and_(unread, new.job_type != dto.job_type.internship)
@@ -355,6 +361,14 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
             merged[col] = case((guessed, func.coalesce(_jobs.c[col], new[col])), else_=merged[col])
         for col in _PAY_COLUMNS:
             merged[col] = case((unpaid, _jobs.c[col]), else_=new[col])
+        # A list that names a job only by its URL's slug (all lower case) must not
+        # replace the title its page gave (app/scraper/descriptions.py).
+        slug = and_(
+            unread,
+            new.title == func.lower(new.title),
+            _jobs.c.title != func.lower(_jobs.c.title),
+        )
+        merged["title"] = case((slug, _jobs.c.title), else_=new.title)
         merged["location_label"] = case(
             (new.location_raw.is_(None), _jobs.c.location_label), else_=new.location_label
         )

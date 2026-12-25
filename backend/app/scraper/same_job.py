@@ -26,6 +26,7 @@ _LEGAL = re.compile(r"^the (?=.)|\b(?:inc|llc|ltd|corp|corporation|co|company|gr
 _NAMES = {
     "palantir technologies": "palantir",
     "caci international": "caci",
+    "general atomics aeronautical systems": "general atomics",
     "sambanova systems": "sambanova",
 }
 _NAMES_AT = {("shield", "shield.ai"): "shield ai"}

@@ -3,6 +3,7 @@
 # resolved careers pages (--resolve), and boards verified by hand.
 # Boards are only added, never removed; each board must answer its ATS.
 ats,token,company
+amazon,amazon,Amazon
 ashby,1password,1Password
 ashby,1x,1X
 ashby,42dot,42dot
@@ -827,6 +828,7 @@ bamboohr,unitedsmarttech,United Smart Tech
 bamboohr,upike,University of Pikeville
 bamboohr,versafile1,VersaFile
 bamboohr,vestalcorporation,Vestal Corporation
+brassring,partnerid=25539&siteid=5313,General Atomics
 greenhouse,10alabs,10a Labs
 greenhouse,10beauty,10Beauty
 greenhouse,1800contacts,1-800 Contacts
@@ -2849,6 +2851,7 @@ oracle,ibwujb.fa.ocs/CX_1001,Ralliant
 oracle,icbpjb.fa.ocs/LazardProfessionalCareers,Lazard
 oracle,jpmc.fa/CX_1001,JP Morgan Chase
 oracle,tulane-ibqejb.fa.ocs/CX_1,Tulane University
+phenom,jobs.baesystems.com/global/en,BAE Systems
 recruitee,1x,1X
 recruitee,hardrockdigital,Hard Rock Digital
 rippling,4ag,4AG Robotics
@@ -3091,6 +3094,7 @@ successfactors,jobs.paccar.com,Paccar
 successfactors,jobs.pseg.com,Public Service Enterprise Group
 successfactors,jobs.royalcaribbeangroup.com,Royal Caribbean Group
 successfactors,jobs.supermicro.com,Super Micro Computer
+successfactors,jobs.teradyne.com,Teradyne
 successfactors,jobs.ulalaunch.com,United Launch Alliance
 successfactors,jobs.xpo.com,XPO
 successfactors,mann-hummel-careers.com,MANN+HUMMEL
@@ -3100,6 +3104,8 @@ successfactors,seagatecareers.com,Seagate Technology
 successfactors,www.careerprofile.epiroc.com,Epiroc
 successfactors,www.careers.zurich.com,Zurich Insurance
 successfactors,www.optimumcareers.com,Altice USA
+talentbrew,jobs.intuit.com,Intuit
+tiktok,joinbytedance,ByteDance
 tiktok,lifeattiktok,TikTok
 workable,accellor,Accellor
 workable,accora,Accora

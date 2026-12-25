@@ -22,10 +22,13 @@ def _migration():
     return module
 
 
-def test_it_resets_every_system_whose_page_is_read():
+ADDED_SINCE = {"phenom", "talentbrew"}
+
+
+def test_it_resets_every_system_whose_page_was_read_then():
     assert set(_migration().PAGE_SYSTEMS) == {
         name for name, provider in PROVIDERS.items() if provider.job_url
-    }
+    } - ADDED_SINCE
 
 
 def _upgrade(sync_conn):

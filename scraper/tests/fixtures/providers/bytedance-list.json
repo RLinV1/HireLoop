@@ -1,0 +1,150 @@
+{
+ "code": 0,
+ "data": {
+  "job_post_list": [
+   {
+    "id": "7714584826079480117",
+    "title": "Agency Operation Intern (ByteDance - Philippines) - 2027 Start",
+    "description": "About Our Team\nByteDance Team is committed to creating real-time interactive scenes. As a new form of content, livestream creates value for all parties in the ecology. Livestream provides users with a unique consumption experience and further generalizes content. It is also a new way of employment to provide more direct fan interaction and deepen relationships to authors; it provides robust and objective revenue to the platform and promotes content exclusivity. It also serves as a \"new infrastructure\" for the expansion of ecological boundaries.\n\nWe are looking for talented individuals to join us for an internship. Our internship program offers students hands-on experience, industry exposure, and opportunities to apply their knowledge to real-world challenges while building a strong foundation for personal and professional growth. Interns will gain practical experience, explore potential career paths, and participate in social events, learning programs, and development workshops alongside industry professionals. Candidates may apply to a maximum of two positions across Our Company and its affiliates globally. Applications will be considered in the order they are submitted. Applications are reviewed on a rolling basis, so we encourage you to apply early. Please clearly state your availability in your resume, including your start and end dates.\n\nResponsibilities:\n- Liaise with live agencies on daily operations, handling requests such as traffic resource allocation, ban appeal resolution, and campaign rollout communication.\n- Support data analysis and performance tracking for daily agency operations, providing actionable insights for continuous optimization.\n- Support content design, poster production, campaign rollout, and participation tracking for major campaigns, along with proposing optimization suggestions.\n- Announce and follow up on key updates.\n- Collaborate with and provide day-to-day support to other internal teams.",
+    "requirement": "Minimum Qualification(s)\n- Currently pursuing an Undergraduate in Business/Marketing/Communications or a related technical discipline\n- Proficient in reading and writing Chinese, English, and Filipino to collaborate with members from Chinese and Filipino associations\n- Able to commit to 5 days per week\n\nPreferred Qualification(s)\n- Strong communication skills, with the ability to collaborate effectively across internal and external teams to achieve tasks and goals\n- Solid data analysis skills",
+    "recruit_type": {
+     "id": "202",
+     "name": "实习",
+     "en_name": "Intern",
+     "i18n_name": "实习"
+    },
+    "job_category": {
+     "id": "6704215955154667787",
+     "name": "用户运营",
+     "en_name": "User ops",
+     "i18n_name": "用户运营",
+     "parent": {
+      "id": "6704215882479962371",
+      "name": "运营",
+      "en_name": "Operations",
+      "i18n_name": "运营",
+      "parent": null
+     }
+    },
+    "city_info": {
+     "code": "CT_101459",
+     "location_type": 3,
+     "name": "塔吉格",
+     "en_name": "Taguig",
+     "i18n_name": "塔吉格",
+     "parent": {
+      "code": "ST_1002682",
+      "location_type": 2,
+      "name": "国家首都辖区",
+      "en_name": "National Capital Region (Manila)",
+      "i18n_name": "国家首都辖区",
+      "parent": {
+       "code": "CN_18",
+       "location_type": 1,
+       "name": "菲律宾",
+       "en_name": "Philippines",
+       "i18n_name": "菲律宾",
+       "parent": null
+      }
+     }
+    }
+   },
+   {
+    "id": "7714130257520806149",
+    "title": "Tech Lead Software Engineer, Distributed Storage",
+    "description": "The ByteDance Infrastructure Storage team builds storage products and services that support large-scale business workloads, including object storage, block storage, file storage, log services, message queues, pooled storage, and big data storage. The US storage team develops and operates distributed storage systems for global businesses and customers, with a focus on reliability, performance, scalability, and cost efficiency.\n\nProvide hands-on technical leadership for distributed storage architecture and roadmap development. Lead complex, cross-team storage initiatives from requirements discovery through production rollout, align distributed stakeholders, and guide the evolution of reliable, scalable, and cost-efficient storage infrastructure.\n\nResponsibilities\n- Define the architecture and technical roadmap for distributed storage systems across object, block, file, pooled, cache, log, message queue, and big data storage domains.\n- Lead complex, multi-team engineering projects through architecture, implementation, integration, validation, migration, and production rollout.\n- Make and communicate system-level design decisions that balance reliability, performance, scalability, cost, security, maintainability, and operational readiness.\n- Align storage, infrastructure, application, and global business teams on requirements, priorities, ownership, dependencies, and technical trade-offs.\n- Oversee production readiness, incident response, performance optimization, capacity planning, and cost-competitiveness for critical storage services.\n- Facilitate effective communication across geographies, time zones, and cultural backgrounds and document technical decisions for distributed teams.\n- Remain hands-on in critical design and debugging work, mentor technical owners, and lead design and code reviews.",
+    "requirement": "Minimum Qualifications\n- Education: Bachelor's degree or above in Computer Science or a related field.\n- Experience: At least 5 years of relevant software engineering experience in distributed systems, storage systems, operating systems, cloud infrastructure, or a related area, including at least 2 years as a Tech Lead, technical architect, or equivalent technical owner leading engineering projects and architectural decisions.\n- Programming and System Design: Strong C++ programming skills and deep experience designing reliable, scalable, and testable large-scale systems.\n- Distributed Systems Expertise: Deep understanding of replication, consistency, fault tolerance, recovery, concurrency, distributed storage architecture, and production trade-offs.\n- Storage Engineering: Proven experience with HDFS, Ceph, Kafka, RocksDB, Linux storage, file systems, or comparable distributed storage systems and technologies.\n- Production and Operations: Track record of owning high-impact storage services through deployment, monitoring, incident response, performance optimization, capacity planning, and cost management.\n- Leadership, Complex Project Delivery, and Collaboration: Demonstrated experience leading complex cross-team projects from ambiguous requirements through architecture, implementation, and production delivery, including management of risks, dependencies, and design trade-offs. Strong cross-functional and cross-cultural communication skills.\n\nPreferred Qualifications\n- Leadership experience with low-level storage technologies such as NVMe, SPDK, DPDK, RocksDB, metadata systems, or Linux I/O optimization.\n- Experience leading large-scale storage systems with high IOPS, high throughput, multi-tenancy, degraded-mode handling, and stringent reliability requirements.\n- Experience aligning storage roadmaps with AI infrastructure, KV cache, multi-tier caching, checkpoint storage, or model distribution use cases.",
+    "recruit_type": {
+     "id": "101",
+     "name": "正式",
+     "en_name": "Regular",
+     "i18n_name": "正式"
+    },
+    "job_category": {
+     "id": "6704215862603155720",
+     "name": "研发",
+     "en_name": "R&D",
+     "i18n_name": "研发",
+     "parent": null
+    },
+    "city_info": {
+     "code": "CT_1103355",
+     "location_type": 3,
+     "name": "圣何塞",
+     "en_name": "San Jose",
+     "i18n_name": "圣何塞",
+     "parent": {
+      "code": "ST_31",
+      "location_type": 2,
+      "name": "加利福尼亚州",
+      "en_name": "California",
+      "i18n_name": "加利福尼亚州",
+      "parent": {
+       "code": "CN_6",
+       "location_type": 1,
+       "name": "美国",
+       "en_name": "United States of America",
+       "i18n_name": "美国",
+       "parent": null
+      }
+     }
+    }
+   },
+   {
+    "id": "7689149777135421701",
+    "title": "Global Payments Technology Audit Lead - Internal Audit",
+    "description": "Internal Audit is a global function providing independent assurance and evaluating the company's risk management, governance, and internal control processes to determine whether they are designed and operating effectively. We plan and execute audit projects against a risk-based audit plan, evaluating operational, compliance, IT, and financial processes and controls, and we work with business functions to address risks and improve the control environment, tracking remediation through to completion.\n\nIn a fast-moving global business, we navigate complex and emerging risks across TikTok products including TikTok Shop, payments, artificial intelligence, and emerging technologies, as well as evolving regulatory environments. We work at the intersection of innovation, scale, and risk, helping the company move quickly while maintaining the controls and resilience that sustainable growth requires.\n\nYou will take on high-impact, real-world challenges and provide the insights that help a global business manage risk and scale responsibly, learning constantly by working on complex audits alongside a strong global team.\n\nTeam Introduction:\nInternal Audit at TikTok gives you a global vantage point across a diverse and fast-evolving portfolio of businesses, products, technologies, and markets. Our teams work across various businesses, technologies, data, and risks to connect the dots on complex issues and deliver independent insights with real-world impact at global scale. We are pioneering innovative assurance delivery models by embedding core capabilities including data analytics, automation, and AI into how we perform audits and identify impactful observations. Our high-performing, collaborative teams have direct access to leadership and value open communication and the exchange of ideas. People are encouraged to challenge existing approaches, help shape how the function evolves, and build breadth and expertise.\n\nPosition Summary:\nWe are seeking an experienced Global Payments Technology Internal Audit Lead to join the Global Technology Audit team. The role will primarily support ByteDance businesses operating outside China and will be responsible for leading audits and risk reviews across the company’s global payment, lending, and financial technology ecosystem. The individual will utilize innovative assurance methods to impact and influence positive business outcomes across payment products.\n\nThis individual will report to the Head of Global Payments Technology Audit Leader and evaluate the technology, security, operational resilience, data, and regulatory risks associated with payment processing, digital wallets, merchant and creator payments, lending products, and supporting financial infrastructure. The role provides an opportunity to shape the audit strategy and assurance approach for rapidly evolving financial products operating across multiple jurisdictions.\n\nResponsibilities:\n- Audit Delivery: Develop and execute the global Technology Audit strategy for payment, lending, and other regulated financial products across ByteDance businesses outside China. Lead complex, risk-based technology audits and advisory reviews from planning through reporting, including risk assessment, scoping, control evaluation, testing, issue development, and executive communication.\n- Payments and Financial Product Coverage: Lead or support reviews covering areas such as:\n  - Payment Technology Architecture and Platforms: Payment system architecture, including infrastructure, data flows, application controls, digital wallets, and stored-value products.\n  - End-to-End Payment Processing: Payment acceptance, authorization, clearing, settlement, reconciliation, and disbursement across consumer, merchant, and platform payment flows.\n  - Payment Security and Integrations: Encryption, tokenization, secure data transmission, API security, service-to-service authentication, and third-party integrations.\n- Technology Risk Assessment: Develop practical, risk-based recommendations that address root causes while considering product, engineering, regulatory, and business requirements. Ability to grasp complex, home grown technology stack, comfortable speaking with engineers and product teams. \n- Data Analytics / AI: Leverage data analytics to detect risk signals and unearth insights. Apply AI technologies to develop innovative AI-based audit solutions and perform audit testing. Communicate issues and recommendations to senior management. Collaborate with risk owners to ensure risk mitigation plans are developed and completed, tracking and reporting on the progress of the remediation plans on a regular basis. \n- Stakeholder Relationships: Develop and maintain collaborative working relationships with management, understand the business to provide value-added services, and establish credibility as a management consultant and internal controls resource. Partner with engineering and product teams to advise on design and implementation of technology solutions.\n- Quality Assurance: Ensure the overall quality and consistency of audit work, adhering to department and professional standards. Continuously seek opportunities for audit process improvement.",
+    "requirement": "Minimum Qualifications:\n- Minimally 5 years of relevant experience in technology auditing, assessing financial technology (FinTech), regulated payment, or lending products.\n- Experience leading complex technology audits or risk reviews independently from planning through reporting.\n- Strong understanding of payment systems, financial transaction flows, technology architecture, and supporting control environments.\n- Proven analytical ability to assess complex technology environments against risk assessment outcomes, industry best practices, internal standards and external regulatory requirements.\n- Excellent problem solving, critical thinking, collaboration and communication skills combined with the ability to provide a credible technical challenge to the business.\n- Strong professional judgment and the ability to make risk-based decisions in complex and evolving environments.\n- Proficiency in Mandarin is required to collaborate with global partners and key stakeholders. \n\nPreferred Qualifications:\n- Familiarity with payment regulatory requirements from Monetary Authority of Singapore (MAS), Bank Negara Malaysia (BNM), Bank Indonesia (BI), State Bank of Vietnam (SBV).\n- Ability to evaluate complex technical environments and identify risks that may affect customers, financial integrity, regulatory compliance, or business operations.\n- Familiarity with Payments Technology compliance controls, such as, checks during customer onboarding, transaction monitoring, PCI DSS, consumer lending, open banking, and financial data protection.\n- Experience with data analytics, automated audit testing, SQL, Python, or other technology-enabled audit techniques.\n- Relevant professional certifications such as CISA, CISSP, CRISC, or CIA.\n- Experience working in a fast-paced, global technology company or rapidly scaling financial technology environment across different time zones.",
+    "recruit_type": {
+     "id": "101",
+     "name": "正式",
+     "en_name": "Regular",
+     "i18n_name": "正式"
+    },
+    "job_category": {
+     "id": "6704215908782442766",
+     "name": "审核",
+     "en_name": "Content auditing",
+     "i18n_name": "审核",
+     "parent": {
+      "id": "6704215882479962371",
+      "name": "运营",
+      "en_name": "Operations",
+      "i18n_name": "运营",
+      "parent": null
+     }
+    },
+    "city_info": {
+     "code": "CT_163",
+     "location_type": 3,
+     "name": "新加坡",
+     "en_name": "Singapore",
+     "i18n_name": "新加坡",
+     "parent": {
+      "code": "ST_100785",
+      "location_type": 2,
+      "name": "新加坡",
+      "en_name": "Singapore",
+      "i18n_name": "新加坡",
+      "parent": {
+       "code": "CN_25",
+       "location_type": 1,
+       "name": "新加坡",
+       "en_name": "Singapore",
+       "i18n_name": "新加坡",
+       "parent": null
+      }
+     }
+    }
+   }
+  ],
+  "count": 3,
+  "BaseResp": {
+   "StatusMessage": "Success",
+   "StatusCode": 0,
+   "Extra": null
+  }
+ },
+ "message": "ok",
+ "error": null
+}

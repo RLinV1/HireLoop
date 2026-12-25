@@ -156,6 +156,7 @@ const NAMES: Record<string, string> = {
   tiktok: "TikTok",
   successfactors: "SuccessFactors",
   bamboohr: "BambooHR",
+  brassring: "BrassRing",
   smartrecruiters: "SmartRecruiters",
   jazzhr: "JazzHR",
 };

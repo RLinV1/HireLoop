@@ -57,8 +57,10 @@ from workit_scraper.providers.registry import (
     name_url,
     robots_urls,
 )
+from workit_scraper.providers.systems.amazon import amazon
 from workit_scraper.providers.systems.ashby import ashby
 from workit_scraper.providers.systems.bamboohr import bamboohr, describe_bamboohr
+from workit_scraper.providers.systems.brassring import brassring
 from workit_scraper.providers.systems.eightfold import describe_eightfold, eightfold
 from workit_scraper.providers.systems.greenhouse import describe_greenhouse, greenhouse
 from workit_scraper.providers.systems.icims import describe_icims, icims
@@ -67,6 +69,7 @@ from workit_scraper.providers.systems.jibe import jibe
 from workit_scraper.providers.systems.jobvite import describe_jobvite, jobvite
 from workit_scraper.providers.systems.lever import lever
 from workit_scraper.providers.systems.oracle import describe_oracle, oracle
+from workit_scraper.providers.systems.phenom import describe_phenom, phenom
 from workit_scraper.providers.systems.pinpoint import pinpoint
 from workit_scraper.providers.systems.recruitee import recruitee
 from workit_scraper.providers.systems.rippling import describe_rippling, rippling
@@ -75,6 +78,7 @@ from workit_scraper.providers.systems.smartrecruiters import (
     smartrecruiters,
 )
 from workit_scraper.providers.systems.successfactors import describe_successfactors, successfactors
+from workit_scraper.providers.systems.talentbrew import describe_talentbrew, talentbrew
 from workit_scraper.providers.systems.tiktok import tiktok
 from workit_scraper.providers.systems.workable import describe_workable, workable
 from workit_scraper.providers.systems.workday import describe_workday, workday
@@ -104,6 +108,10 @@ PROVIDERS.update(
         "jobvite": systems.jobvite.PROVIDER,
         "smartrecruiters": systems.smartrecruiters.PROVIDER,
         "successfactors": systems.successfactors.PROVIDER,
+        "amazon": systems.amazon.PROVIDER,
+        "talentbrew": systems.talentbrew.PROVIDER,
+        "phenom": systems.phenom.PROVIDER,
+        "brassring": systems.brassring.PROVIDER,
     }
 )
 
@@ -120,8 +128,10 @@ __all__ = [
     "Refused",
     "TIMEOUT_S",
     "TooLarge",
+    "amazon",
     "ashby",
     "bamboohr",
+    "brassring",
     "cap",
     "describe",
     "describe_bamboohr",
@@ -131,9 +141,11 @@ __all__ = [
     "describe_jazzhr",
     "describe_jobvite",
     "describe_oracle",
+    "describe_phenom",
     "describe_rippling",
     "describe_smartrecruiters",
     "describe_successfactors",
+    "describe_talentbrew",
     "describe_workable",
     "describe_workday",
     "eightfold",
@@ -147,6 +159,7 @@ __all__ = [
     "listing_url",
     "name_url",
     "oracle",
+    "phenom",
     "pinpoint",
     "plain_lines",
     "plain_text",
@@ -155,6 +168,7 @@ __all__ = [
     "robots_urls",
     "smartrecruiters",
     "successfactors",
+    "talentbrew",
     "tiktok",
     "workable",
     "workday",
