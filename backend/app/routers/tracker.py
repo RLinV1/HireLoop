@@ -24,6 +24,9 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
+POST   /applicants/{id}/applications/{job_id}/follow-up/dismiss
+       The suggestion to follow up on a quiet application is settled and
+       not made again: 204. 404 with no application.
 GET    /applicants/{id}/events?status=accepted
        The applicant's events in one status, as EventResponses. accepted
        (the default): every event on the tracker, soonest first; the
@@ -86,6 +89,7 @@ from app.queries.tracker import (
     add_event,
     delete_event,
     dismiss_event,
+    dismiss_follow_up,
     fetch_emails,
     fetch_events,
     fetch_resume_replies,
@@ -138,6 +142,18 @@ async def put_apply_by(
 ) -> Response:
     """Sets or clears a saved job's Apply by."""
     if not await set_apply_by(db, applicant_id, job_id, body.apply_by):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/applications/{job_id}/follow-up/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+async def post_follow_up_dismiss(
+    job_id: uuid.UUID,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Settles the suggestion to follow up on one application."""
+    if not await dismiss_follow_up(db, applicant_id, job_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

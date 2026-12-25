@@ -382,7 +382,7 @@ def _view(**fields):
         "id": uuid.uuid4(), "email": "sam@example.com", "contact_email": None, "full_name": "Sam Seeker",
         "first_name": "Sam", "middle_name": None, "last_name": "Seeker", "phone_number": "631-555-0100",
         "headline": None, "linkedin_url": None, "portfolio_url": None, "github_url": None, "other_url": None,
-        "location": "Stony Brook, NY", "job_alerts_enabled": False,
+        "location": "Stony Brook, NY", "job_alerts_enabled": False, "follow_up_days": 14,
     }
     return ApplicantProfileResponse(**{**base, **fields})
 

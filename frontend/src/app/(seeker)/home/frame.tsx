@@ -21,6 +21,7 @@ import { RangeSwitch } from "./range-switch";
  */
 export function HomeFrame({
   installedToast,
+  followUps,
   tiles,
   topMatches,
   profile,
@@ -29,6 +30,7 @@ export function HomeFrame({
   /** The extension's one-time "installed" toast (./installed-toast.tsx,
    *  KAN-864); draws nothing itself, so ./loading.tsx passes none. */
   installedToast?: ReactNode;
+  followUps?: ReactNode;
   /** The four numbers, each a cell of the grid. */
   tiles: ReactNode;
   topMatches: ReactNode;
@@ -44,7 +46,8 @@ export function HomeFrame({
     >
       {installedToast}
 
-      <header className="flex justify-end">
+      <header className="flex flex-wrap items-center justify-end gap-3">
+        {followUps}
         {/* Find Jobs sat beside it until KAN-261: the sidebar's Jobs row and
             the Excellent Matches tile already lead there. */}
         <RangeSwitch />

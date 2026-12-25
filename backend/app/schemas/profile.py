@@ -45,6 +45,7 @@ class ApplicantProfileResponse(BaseModel):
     # KAN-298: the Settings opt-in for the daily job-match digest (bell and
     # email alike). Off until the student turns it on.
     job_alerts_enabled: bool
+    follow_up_days: int
 
     @model_validator(mode="after")
     def _parts_from_full_name(self) -> "ApplicantProfileResponse":
@@ -138,6 +139,7 @@ class ApplicantProfileUpdate(BaseModel):
     # The resume header's Additional line (KAN-436): one short line
     resume_header_extra: str | None = Field(None, max_length=RESUME_HEADER_EXTRA_MAX)
     job_alerts_enabled: bool | None = None
+    follow_up_days: int | None = Field(None, ge=0, le=60)
 
     @field_validator(
         "contact_email", "phone_number", "headline", "middle_name", "location", "resume_header_extra",
@@ -157,6 +159,13 @@ class ApplicantProfileUpdate(BaseModel):
     @classmethod
     def _calling_code(cls, value: str | None) -> str | None:
         return calling_code(value)
+
+    @field_validator("follow_up_days")
+    @classmethod
+    def _days_never_null(cls, value: int | None) -> int | None:
+        if value is None:
+            raise ValueError("follow_up_days must be a number of days, 0 for off")
+        return value
 
     @field_validator("job_alerts_enabled")
     @classmethod
