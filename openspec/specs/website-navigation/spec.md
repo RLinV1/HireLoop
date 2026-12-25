@@ -2,7 +2,8 @@
 
 ## Purpose
 
-TBD - created by archiving change shorter-sidebar. Update Purpose after archive.
+Lets an applicant reach every part of the web app from a short sidebar, and see
+where they stand on Home.
 
 ## Requirements
 
