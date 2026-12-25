@@ -151,7 +151,7 @@ export function Streak({
   // False until the canvas has drawn its first frame, which it can do only
   // once this component hydrates: until then the map's room holds a
   // skeleton bar. Without it the server's HTML drew the heading and the
-  // numbers over 150px of blank white, which read as a section with no
+  // numbers over a blank white band, which read as a section with no
   // loader, for as long as the page's script took to load and hydrate.
   const [drawn, setDrawn] = useState(false);
   // The day whose applications the dialog lists. Kept after it closes, so
@@ -276,10 +276,10 @@ export function Streak({
           top. In 3D the stage grows over the numbers as they fade, so the
           section never changes height. */}
       <div className="relative mt-3">
-        <div aria-hidden="true" style={{ height: "var(--streak-h2, 150px)" }} />
+        <div aria-hidden="true" style={{ height: "var(--streak-h2, 68px)" }} />
 
         {!drawn && (
-          <Skeleton aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-[150px]" />
+          <Skeleton aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-[68px]" />
         )}
 
         <div
@@ -299,7 +299,10 @@ export function Streak({
               <p className="text-label text-ink font-semibold">
                 {value} {unit}
               </p>
-              <p className="text-note text-ink-meta">{label}</p>
+              <p className="text-note text-ink-meta">
+                {label}
+                <span className="sr-only">, {sub}</span>
+              </p>
             </div>
           ))}
         </div>
@@ -307,7 +310,7 @@ export function Streak({
         <div
           ref={stageRef}
           className="outline-brand-ring absolute inset-x-0 top-0 overflow-hidden rounded-md outline-offset-4 has-[:focus-visible]:outline-2"
-          style={{ height: 150 }}
+          style={{ height: 68 }}
         >
           <canvas
             ref={canvasRef}
@@ -387,11 +390,11 @@ type StatBlock = { label: string; value: number; unit: string; sub: string };
 /**
  * Activity while the tracker loads (Home streams it in its own
  * <Suspense>, and its loading.tsx draws it too): the heading as a bar, the
- * view switch's pill, the heat map's room at its default 150px (--streak-h2's
+ * view switch's pill, the heat map's room at about its default 68px (--streak-h2's
  * fallback, which the canvas resets to the map's own height on mount) and
  * the four numbers.
  * The section is the page's last, so a map a few
- * pixels taller than 150 moves nothing under it.
+ * pixels taller moves nothing under it.
  */
 export function StreakSkeleton({ className }: { className?: string }) {
   return (
@@ -408,7 +411,7 @@ export function StreakSkeleton({ className }: { className?: string }) {
         <Skeleton className="h-9 w-20 rounded-full" />
       </div>
       <div aria-hidden="true" className="mt-3">
-        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-[68px] w-full" />
         <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-3">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-9" />

@@ -66,7 +66,6 @@ export function JobsListFrame({
     return (
       <>
         {extras}
-        <JobsTabs view="jobs" className={cn("pt-4", SEEKER_GUTTER)} />
         <div className={cn("pt-4 empty:hidden", SEEKER_GUTTER)}>{bankPrompt}</div>
         {children}
       </>

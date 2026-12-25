@@ -97,8 +97,6 @@ export function StatTile({
    *  and the direction a small round marker beside it. Ignores `on`,
    *  `Icon`, `unit` and `href`. */
   plain?: boolean;
-  /** A short tile for a page that fits one screen (Home): no chip, and the
-   *  note beside the figure. */
   compact?: boolean;
 }) {
   if (plain) {

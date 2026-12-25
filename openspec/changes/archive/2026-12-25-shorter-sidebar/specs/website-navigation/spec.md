@@ -30,9 +30,9 @@ Home SHALL show the applicant's photo, name, email, phone, location and a link, 
 
 ### Requirement: Home fits one screen on a computer
 
-On a window at least 1280 pixels wide and 800 pixels tall, Home SHALL show its numbers, top matches, profile and activity without scrolling.
+On a page area at least 1280 pixels wide and 800 pixels tall, Home SHALL show its numbers, top matches, profile and activity without scrolling.
 
 #### Scenario: A computer window
 
-- **WHEN** an applicant with five matches opens Home in a 1280 by 800 window
+- **WHEN** an applicant with five matches opens Home in a 1280 by 800 page area
 - **THEN** every part of Home is visible without scrolling

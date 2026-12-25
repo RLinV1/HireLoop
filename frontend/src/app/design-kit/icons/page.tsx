@@ -182,7 +182,7 @@ const GROUPS: { title: string; note: string; entries: Entry[] }[] = [
         meaning: "Documents and resumes",
         where: "Sidebar, resume rows, Profile's Resumes tile",
       },
-      { Icon: UserCircleIcon, glyph: "UserCircle", meaning: "Profile", where: "Sidebar" },
+      { Icon: UserCircleIcon, glyph: "UserCircle", meaning: "Profile", where: "Account menu" },
       {
         Icon: CalendarDotsIcon,
         glyph: "CalendarDots",

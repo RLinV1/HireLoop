@@ -28,7 +28,7 @@ export const metadata: Metadata = {
  * from git.
  *
  * TOP MATCHES UNDER THE NUMBERS (KAN-342, ./top-matches.tsx): the
- * seeker's twelve best-scoring jobs as flat rows that scroll inside one
+ * seeker's five best-scoring jobs as flat rows in one
  * tile, with no score floor. New Matches, the
  * newest postings in posting order, sat there until Excellent Matches replaced
  * New Roles; the user asked for a list back, ordered by fit, since a new
@@ -64,11 +64,10 @@ export const metadata: Metadata = {
  * sections separated only by whitespace read as cluttered and fit little.
  *
  * From @4xl/main the numbers run four across the top in their own grid,
- * and Activity runs the full width under them:
+ * and Top Matches sits beside the profile and Activity under them:
  *
  *   Excellent Matches   In Progress   Applied   Interviewing
- *   Top Matches, a scrolling list of rows, See More Matches at its right
- *   Activity, the full width
+ *   Top Matches         Profile, then Activity
  *
  * Next Up, Up Next and Waiting are archived for now (the note above says
  * why and how to bring them back); the notes below still describe them, for
