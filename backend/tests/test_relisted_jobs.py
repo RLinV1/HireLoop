@@ -1,5 +1,4 @@
 import datetime as dt
-from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
@@ -80,6 +79,6 @@ async def test_jobrights_newer_copy_is_the_day_it_was_listed_again(database):
 
 
 async def test_jobrights_copies_of_one_week_are_one_listing(database):
-    first = _copy("aaa", day="02")
-    await refresh_lists(get_engine(), read=_reader(first, replace(_copy("bbb"), posted_at="2026-12-08T00:00:00+00:00")))
-    assert await _dates(first.apply_url) == ("12-02", None, None)
+    second = _copy("bbb", day="08")
+    await refresh_lists(get_engine(), read=_reader(_copy("aaa", day="02"), second))
+    assert await _dates(second.apply_url) == ("12-02", None, None)
