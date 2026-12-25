@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useRef } from "react";
 
 import { useToast } from "@/components/ui/toast";
@@ -10,6 +10,7 @@ import { rememberStage } from "./shown-list";
 
 export function useStartApplying(jobId: string, title: string) {
   const router = useRouter();
+  const pathname = usePathname();
   const toast = useToast();
   const started = useRef<ReturnType<typeof startJob> | null>(null);
 
@@ -29,6 +30,7 @@ export function useStartApplying(jobId: string, title: string) {
       return;
     }
     rememberStage(jobId, result.stage);
+    if (pathname.startsWith("/applications/")) router.refresh();
     if (result.stage !== "in_progress") return;
     toast.show({
       message: "In Progress on your Tracker.",
