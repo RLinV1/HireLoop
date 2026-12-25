@@ -146,6 +146,24 @@ async def test_nothing_for_no_such_job(database):
     assert await _get(str(uuid.uuid4())) == []
 
 
+async def test_a_hidden_companys_jobs_leave_only_its_owners_list(database, monkeypatch):
+    me = uuid.uuid4()
+    await _seed_applicant(database, me)
+    job = await _seed(database, "Acme")
+    refused = await _seed(database, "Refused")
+    other = await _seed(database, "Other")
+    kept_options.forget()
+    async with database() as session:
+        session.add(Hidden_Company(applicant_id=me, company_key="refused", name="Refused"))
+        await session.commit()
+
+    monkeypatch.setitem(app.dependency_overrides, get_signed_in_applicant_id, lambda: me)
+    assert [j["id"] for j in await _get(job)] == [other]
+
+    monkeypatch.delitem(app.dependency_overrides, get_signed_in_applicant_id)
+    assert {j["id"] for j in await _get(job)} == {refused, other}
+
+
 async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(database, monkeypatch):
     me = uuid.uuid4()
     await _seed_applicant(database, me)
@@ -153,11 +171,8 @@ async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(databa
     saved = await _seed(database, "Saved")
     applied = await _seed(database, "Applied")
     hidden = await _seed(database, "Hidden", source="simplify")
-    refused = await _seed(database, "Refused")
     other = await _seed(database, "Other")
-    kept_options.forget()
     async with database() as session:
-        session.add(Hidden_Company(applicant_id=me, company_key="refused", name="Refused"))
         session.add(Applicant_Preferences(applicant_id=me, hidden_job_sites=["simplify"]))
         for posting, stage in ((saved, "saved"), (applied, "applied")):
             await session.execute(
@@ -174,4 +189,4 @@ async def test_saved_applied_and_hidden_jobs_leave_only_their_owners_list(databa
     assert [j["id"] for j in await _get(job)] == [other]
 
     monkeypatch.delitem(app.dependency_overrides, get_signed_in_applicant_id)
-    assert {j["id"] for j in await _get(job)} == {saved, applied, hidden, refused, other}
+    assert {j["id"] for j in await _get(job)} == {saved, applied, hidden, other}
