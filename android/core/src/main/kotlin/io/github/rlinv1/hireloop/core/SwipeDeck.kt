@@ -143,11 +143,12 @@ class SwipeDeck(
         started.addAndGet(swipes.size.toLong())
         _state.update { it.copy(writing = it.writing + swipes.size) }
         var done = 0
+        var sent = 0
         try {
             writes.withLock {
                 for (entry in swipes) {
                     try {
-                        write(entry)
+                        if (write(entry)) sent++
                     } finally {
                         // Counted by write() itself, cancelled or not.
                         done++
@@ -162,18 +163,22 @@ class SwipeDeck(
                 _state.update { it.copy(writing = it.writing - left) }
             }
         }
+        if (sent > 0) {
+            val line = "Sent $sent ${if (sent == 1) "swipe" else "swipes"} from before."
+            _state.update { it.copy(message = it.message ?: line) }
+        }
     }
 
     /**
      * Sends one swipe (the caller holds [writes]). Once its write ends (taken,
      * refused or not reached) it is no longer unsent. Cancelled (the app
      * closed), it may never have left: it stays saved, to send at the next
-     * launch.
+     * launch. Answers whether the server changed the job.
      */
-    private suspend fun write(entry: SavedSwipe) {
+    private suspend fun write(entry: SavedSwipe): Boolean {
         var cancelled = false
         try {
-            send(entry.card, entry.direction)
+            return send(entry.card, entry.direction)
         } catch (e: CancellationException) {
             cancelled = true
             throw e
@@ -232,7 +237,7 @@ class SwipeDeck(
         if (_state.value.cards.size < refillBelow) refill(force = false)
     }
 
-    private suspend fun send(card: JobCard, direction: Swipe) {
+    private suspend fun send(card: JobCard, direction: Swipe): Boolean {
         try {
             val stage = when (direction) {
                 Swipe.RIGHT -> source.queue(card.id)
@@ -248,6 +253,7 @@ class SwipeDeck(
                     message = if (changed) null else alreadyMessage(card, stage),
                 )
             }
+            return changed
         } catch (e: ApiException) {
             if (e.status == 404) {
                 // The job closed, or auto apply can't fill it: nothing to retry.
@@ -258,6 +264,7 @@ class SwipeDeck(
         } catch (e: IOException) {
             putBack(card, UNREACHABLE)
         }
+        return false
     }
 
     /** Takes back the last swipe: the job leaves the queue (or stops being skipped) and returns on top. */

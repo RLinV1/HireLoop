@@ -170,6 +170,7 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertEqual(next.state.cards.map(\.id), ["c", "d", "e"])
         XCTAssertEqual(next.state.undo, UndoableSwipe(card: deck.saved.unsent[1].card, direction: .left))
         XCTAssertEqual(next.state.queuedCount, 1)
+        XCTAssertEqual(next.state.message, "Sent 2 swipes from before.")
         XCTAssertEqual(next.saved.unsent, [])
         XCTAssertEqual(nextSaves.last?.unsent, [])
 
@@ -189,6 +190,7 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertEqual(next.state.undo?.card.id, "a", "Undo is offered at once")
         await next.load()
         XCTAssertEqual(next.state.cards.map(\.id), ["b", "c", "d"])
+        XCTAssertNil(next.state.message, "nothing was sent again, so nothing is said")
         await next.undo()
         XCTAssertEqual(next.state.cards.map(\.id), ["a", "b", "c", "d"])
         XCTAssertEqual(before.log.last, "dequeue a")
