@@ -201,7 +201,8 @@ class Provider:
     #: Oracle's bare day), so the exact date its page gave wins over a bare
     #: listing's (`store.carry`).
     page_date: bool = False
-    #: Its list dates a posting by its last edit (BrassRing), so the earliest date
+    #: Its list dates a posting by its last edit (BrassRing) or re-index
+    #: (Phenom), so the earliest date
     #: seen is kept (`store.carry`).
     first_date: bool = False
     #: Its token's case is part of it, so build_boards.py keeps it as the apply link

@@ -149,8 +149,10 @@ Tests: `tests/test_more_providers.py`.
   token is `partnerid=N&siteid=N`. **Sort by requisition** (`AutoReq`): sorted
   by date, General Atomics read 859 of 927. Each site names its own title and
   place fields on the search page. The only date is "last updated", so the
-  store keeps the earliest date seen (`Provider.first_date`). **Still open:**
-  the backend import overwrites `posted_at` with the newer date.
+  store keeps the earliest date seen (`Provider.first_date`, Phenom's too).
+  The backend import does the same by link (`_MOVING_DATES` in
+  `import_jobs.py`: add a new Phenom site's host there), and the worker imports
+  their old postings, so a later edit is known to be one.
 - General Atomics' site 25539/5313 lists all US jobs, GA-ASI's too. Its
   internship site (5310) repeats 47 of its 50 postings under other links, so
   it is not in `boards.csv`.

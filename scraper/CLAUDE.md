@@ -279,7 +279,7 @@ cases the same way, including ones that must be rejected.
   `last_seen_at` moves. `posted_at` is the employer's claim and can be
   re-stamped; our own observation cannot.
 - **A list date that means "last edited" keeps the earliest seen**
-  (`Provider.first_date`, BrassRing), or an edit makes an old posting new.
+  (`Provider.first_date`: BrassRing, Phenom), or an edit makes an old posting new.
 - **"New today"** (`Store.is_new`): first seen in the 24 hours up to the scrape,
   on a board already read before. A posting found on a board's first read is
   never new. Keep that over "new since the last run".

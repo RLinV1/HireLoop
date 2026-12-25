@@ -112,4 +112,5 @@ PROVIDER = Provider(
     job_url="https://{token}/job/{job_id}",
     describe=describe_phenom,
     paged=True,
+    first_date=True,
 )

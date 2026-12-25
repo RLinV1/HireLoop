@@ -1134,3 +1134,11 @@ def test_boards_are_queued_one_system_at_a_time_and_workday_last():
     ]
     order = [b.token for b in worker._read_order(due)]
     assert order == ["g", "j", "o1", "o2", "w0", "w1"]
+
+
+@pytest.mark.parametrize(("ats", "kept"), [("ashby", 0), ("brassring", 1), ("phenom", 1)])
+def test_an_old_posting_is_kept_where_an_edit_would_make_it_new(monkeypatch, ats, kept):
+    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=60)).isoformat()
+    job = providers.Job(ats, "acme", "Acme", "1", "Software Engineer Intern", "https://a.test/1", posted_at=old)
+    monkeypatch.setattr(worker, "read_board", lambda *_: BoardRead(ReadStatus.OK, [job]))
+    assert len(worker.read_board_listing(providers.Board(ats, "acme", "Acme"))[1]) == kept

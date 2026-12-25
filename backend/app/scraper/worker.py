@@ -122,7 +122,9 @@ def read_board_listing(board: Board, robots: Robots | None = None) -> tuple[Boar
     posting the list dates before the Jobs page's window (`shortlist.recent`,
     two weeks) is not kept, so it is neither described nor imported. A posting
     the list gives no date is kept; the Jobs page then dates it by when it was
-    first imported (`app/queries/jobs/filters.py` RECENT_DAYS).
+    first imported (`app/queries/jobs/filters.py` RECENT_DAYS). A posting whose
+    date moves when it is edited (`Provider.first_date`) is kept however old, so
+    the import knows its first date and the Jobs page hides it.
 
     Descriptions are fetched separately in phase 2.  Blocking: run in a
     thread.  Returns ``(result, kept_jobs, boards_s)``."""
@@ -133,7 +135,9 @@ def read_board_listing(board: Board, robots: Robots | None = None) -> tuple[Boar
     boards_s = time.monotonic() - t0
     if result.status is not ReadStatus.OK:
         return result, [], boards_s
-    kept = [job for job in result.jobs if classify(job.title) and recent(job)]
+    provider = PROVIDERS.get(board.ats)
+    old_too = provider is not None and provider.first_date
+    kept = [job for job in result.jobs if classify(job.title) and (old_too or recent(job))]
     return result, kept, boards_s
 
 

@@ -313,6 +313,7 @@ async def test_a_closed_posting_that_returns_with_no_date_keeps_its_own(database
 
 @pytest.mark.parametrize(("url", "kept"), [
     ("https://sjobs.brassring.com/TGNewUI/Search/Home/Home?partnerid=1&siteid=2&jobid=3", LISTED),
+    ("https://jobs.baesystems.com/global/en/job/1", LISTED),
     (URL_A, LISTED + datetime.timedelta(days=9)),
 ])
 async def test_an_edited_posting_stays_old_where_the_date_is_the_last_update(database, url, kept):
