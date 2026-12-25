@@ -602,8 +602,8 @@
         }
         const ticked = combine(Object.values(frames)).ticked;
         const fresh = ticked.filter((t) => !(entry.ticked || []).includes(t));
-        if (state === entry.state && entry.synced && reason === entry.reason && !fresh.length) return state;
-        await report(tabId, entry.jobId, state, reason, ticked);
+        const same = state === entry.state && entry.synced && reason === entry.reason && !fresh.length;
+        if (!same) await report(tabId, entry.jobId, state, reason, ticked);
         if (state === "ready" && !entry.pressed && deps.press) await pressFor(tabId, frames);
         return state;
       });
