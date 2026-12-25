@@ -2,6 +2,7 @@ import "server-only";
 
 import { readAnswer, signInAccount } from "@/lib/api-answer";
 import { apiFetch, type AuthenticatedAccount } from "@/lib/auth";
+import { startPasswordSession } from "@/lib/password-session";
 import { signOutHere } from "@/lib/sign-out-here";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -17,14 +18,13 @@ export async function passwordSignIn(
   const supabase = await createSupabaseServerClient();
 
   // attempt to login and get the cookie
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim().toLowerCase(), // all email is saved with lowercase in db
+  const signIn = await startPasswordSession(
+    supabase,
+    email.trim().toLowerCase(), // all email is saved with lowercase in db
     password,
-  });
-
-  if (error) {
-    return { error: error.code === "invalid_credentials" ? INVALID_CREDENTIALS : error.message };
-  }
+    INVALID_CREDENTIALS,
+  );
+  if ("error" in signIn) return { error: signIn.error };
 
   // get user information. Supabase has set the session cookie by now, so
   // every way this can fail signs it out again: the wrong account type, a
@@ -32,7 +32,7 @@ export async function passwordSignIn(
   // limit, or a body that isn't JSON), which used to throw out of the
   // action and leave the student half signed in (lib/api-answer.ts).
   const answer = await readAnswer<AuthenticatedAccount>(() =>
-    apiFetch("/auth/me", { method: "GET" }, data.session.access_token),
+    apiFetch("/auth/me", { method: "GET" }, signIn.accessToken),
   );
   const result = signInAccount(answer, accountType, INVALID_CREDENTIALS);
 

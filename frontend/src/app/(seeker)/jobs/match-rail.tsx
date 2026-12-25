@@ -160,7 +160,8 @@ export function MatchRail({
   heading?: string;
 }) {
   return (
-    <aside
+    <div
+      role="group"
       aria-label={heading ?? "Why This Matches"}
       className={cn(
         "bg-panel border-border-subtle flex shrink-0 flex-col @xl:w-60",
@@ -263,7 +264,7 @@ export function MatchRail({
           )}
         </div>
       </div>
-    </aside>
+    </div>
   );
 }
 

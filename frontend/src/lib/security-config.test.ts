@@ -88,3 +88,16 @@ test("every page sends the baseline browser protections", () => {
   assert.match(config, /Referrer-Policy/);
   assert.match(config, /poweredByHeader:\s*false/);
 });
+
+test("a page cannot be given a plugin or another base address", () => {
+  const config = nextConfig();
+  assert.match(config, /object-src 'none'/);
+  assert.match(config, /base-uri 'self'/);
+});
+
+test("every password check goes through the API, which stops guessing", () => {
+  const direct = sources()
+    .filter(({ code }) => code.includes("signInWithPassword("))
+    .map(({ file }) => file);
+  assert.deepEqual(direct, []);
+});

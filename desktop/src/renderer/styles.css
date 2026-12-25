@@ -8,7 +8,7 @@
   --line: #e7e9ee;
   --canvas: #fcfcfc;
   --panel: #ffffff;
-  --skip: #d64545;
+  --skip: #c02a3d;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   color: var(--ink);
@@ -20,14 +20,14 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --indigo: #7065ff;
-    --indigo-dark: #8177ff;
+    --indigo: #6256f2;
+    --indigo-dark: #6a5efc;
     --ink: #e9ebf1;
     --muted: #a2aaba;
     --line: #2a2f3a;
     --canvas: #0f1117;
     --panel: #171a22;
-    --skip: #e9505f;
+    --skip: #f4717e;
   }
 }
 * {

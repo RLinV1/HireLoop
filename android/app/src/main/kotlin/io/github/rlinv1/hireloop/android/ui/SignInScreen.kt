@@ -91,6 +91,7 @@ fun SignInScreen(model: AppViewModel) {
             onClick = { model.signIn(address, email, password) },
             enabled = !state.busy && address.isNotBlank() && email.isNotBlank() && password.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = brandButtonColors(),
         ) {
             if (state.busy) {
                 CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -131,6 +132,7 @@ fun OfflineScreen(model: AppViewModel, why: String) {
             onClick = { model.retry() },
             enabled = !signingOut,
             modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = brandButtonColors(),
         ) { Text("Try again") }
         OutlinedButton(
             onClick = { model.signOut() },
