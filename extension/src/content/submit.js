@@ -46,7 +46,7 @@
   const FACT = new RegExp([
     "\\bcertif", "\\battest", "\\baccurate\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
     "\\bfalsif", "\\bmisrepresent", "\\bomission",
-    "\\bauthori[sz]ed to work\\b", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
+    "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?!.{0,60}\\b(process|collect|stor(e|ing)|retain|keep|us(e|ing))\\b)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
     "\\b(18|eighteen|21)\\b", "\\bage\\b", "\\bover the age\\b",
     "\\bbackground (check|screen|investigation)", "\\bcriminal\\b", "\\bdrug\\b", "\\bcredit (check|report)", "\\breference check",
     "\\bveteran", "\\bdisabilit", "\\bself[- ]?identif", "\\bgender\\b", "\\brace\\b", "\\bethnic", "\\bhispanic\\b", "\\beeo\\b",
@@ -57,7 +57,7 @@
 
   // Something the applicant would sign up for, never part of applying.
   const OPT_IN = new RegExp([
-    "\\bmarketing\\b", "\\bnewsletter", "\\bsms\\b", "\\btext (message|messages|me)\\b", "\\btexts\\b", "\\bwhatsapp\\b",
+    "\\bmarketing\\b", "\\bnewsletter", "\\bmailing list", "\\bhear (about|from)\\b", "\\bjoin our\\b", "\\bsms\\b", "\\btext (message|messages|me)\\b", "\\btexts\\b", "\\bwhatsapp\\b",
     "\\breceiv(e|ing)\\b", "\\b(send|e-?mail|message) me\\b", "\\bsending me\\b", "\\bemails? from\\b", "\\brecommendations?\\b",
     "\\bfuture (opportunit|job|role|position|opening|vacanc)", "\\bother (opportunit|jobs|roles|positions|openings)",
     "\\btalent (community|network|pool|pipeline)", "\\bjob alerts?\\b", "\\bpromotion", "\\boffers\\b",
@@ -69,6 +69,8 @@
   ].join("|"), "i");
 
   const REFUSAL = /\b(not|don['\u2019]?t|doesn['\u2019]?t|opt(ing|ed)?[- ]?out|unsubscribe|declin(e|ing)|refus(e|ing)|object(ing)? to|withdraw(ing)?|revok(e|ing)|disagree)\b/i;
+
+  const RIGHTS = /\b(if (you|i) (do not|don['\u2019]?t) (agree|accept|consent)|(may|can|right to|free to) (also )?(withdraw|revoke|object))\b[^.;]*/gi;
 
   const HISTORY = /\b(never|previously|formerly|ever been|worked (for|at)|employed|(current|former|previous) employee|convict(ed|ion)?|felony|terminated|dismissed|fired|debarred|relative|related to)\b/i;
 
@@ -94,7 +96,7 @@
   function termsBox(label, el) {
     const said = String(label || "").replace(/\s+/g, " ").trim();
     const words = BARE.test(said) ? around(el) : said;
-    return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, REFUSAL, HISTORY].some((no) => no.test(words));
+    return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
 
   // A final Submit says it sends the application, and nothing else.
