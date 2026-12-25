@@ -592,6 +592,14 @@
 
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
+    if (key === "work_location") {
+      const location = facts.work_location || facts.location;
+      const { city, state, country } = profile.splitLocation(location);
+      const r = await fillOne(d, { ...m, key: "location" }, { ...facts, location, city, state, country }, ctx);
+      return r.status === "filled" && !facts.work_location
+        ? { ...r, status: "review", reason: "Your home location, as you saved no work location: check it" }
+        : r;
+    }
     if (!d.filled) seenBlank.add(d.el);
     if (key === "resume") {
       if (d.filled) return { status: "kept" };

@@ -2,7 +2,7 @@
 a notification the student sees in the top bar's bell (KAN-298) -- one row
 per digest, not per job: a day's ten best-matching jobs are one entry
 ("Your 10 Best Matches Today"), never ten rows flooding the bell.
-`app/services/job_alerts.py` is the only writer; `routers/notifications.py`
+`app/services/job_alerts.py` and `company_follows.py` write them; `routers/notifications.py`
 reads and marks them read. models/CLAUDE.md, "notifications", has the design.
 '''
 import datetime

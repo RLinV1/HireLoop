@@ -553,6 +553,27 @@ Its matches pass the same Job Preferences filters as Home's
 (`preferred_filters` in `routers/jobs.py`): it once emailed jobs the user had
 filtered out.
 
+- **A followed company's new jobs** (`services/company_follows.py`) are told
+  once a round by the `jobs` service (`scripts/job_refresh.py`): always in the
+  bell (Unfollow is its off switch), by email when `job_alerts_enabled` is on.
+  - Only told jobs are recorded. A job that doesn't fit is checked again each
+    round while it is on the Jobs page, because the page read fills workplace,
+    pay, visa and place rounds later. So after the user changes their
+    preferences, jobs posted since the follow that now fit are told.
+  - New: the row is newer than the follow and the board's date is not more
+    than a day older than it.
+  - An undated job waits for its page to be read. Still undated, it is told
+    only if every board listing it first saw it after that board's first read
+    (the oldest `job_sources.first_seen_at` of the schedule). With no board
+    row (a list, the snapshot) it stays silent.
+  - A copy (same company as `scraper/same_job.py` joins them, title and place)
+    silences a job only if the copy predates the follow or was told, so a list
+    copy that a board copy replaces before anyone heard of it is no block. One
+    round tells one of several copies. A second opening with an older one's
+    exact title and place is silent.
+  - `find_copies` groups stored rows by company and title words, which any two
+    copies share; comparing every pair took 18 s for 1,000 new against 10,000.
+  - A new scrape entry point that should notify calls `notify_followers`.
 - **Escape what a posting sent.** Every email builder passes text it did not
   write (a posting's title, company, logo address, tags) through
   `html.escape`, and an image address must be `https://`. The job-alert

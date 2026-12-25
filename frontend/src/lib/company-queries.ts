@@ -9,7 +9,12 @@ import type { Connections } from "@/lib/connections";
 
 export const COMPANIES_PER_PAGE = 48;
 
-export async function getCompanies({ q, sort, page }: CompaniesQuery): Promise<CompanyPage | null> {
+export async function getCompanies({
+  q,
+  sort,
+  page,
+  followed,
+}: CompaniesQuery): Promise<CompanyPage | null> {
   await connection();
   const params = new URLSearchParams({
     sort,
@@ -17,8 +22,10 @@ export async function getCompanies({ q, sort, page }: CompaniesQuery): Promise<C
     page_size: String(COMPANIES_PER_PAGE),
   });
   if (q) params.set("q", q);
+  if (followed) params.set("followed", "true");
   try {
-    const res = await apiGet(`/companies?${params}`);
+    const token = followed ? await viewerToken() : null;
+    const res = await apiGet(`/companies?${params}`, token ?? undefined);
     return res.ok ? ((await res.json()) as CompanyPage) : null;
   } catch {
     return null;
