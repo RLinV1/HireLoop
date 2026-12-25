@@ -181,6 +181,30 @@ async def save_job(
     )
 
 
+async def start_job(
+    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
+) -> application_stage | None:
+    listed = await db.scalar(select(Job_Post.id).where(Job_Post.id == job_id, LISTED))
+    if listed is None:
+        return None
+    await db.execute(
+        insert(Job_Application)
+        .values(
+            applicant_id=applicant_id,
+            job_id=job_id,
+            stage=application_stage.in_progress,
+            applied_at=None,
+        )
+        .on_conflict_do_update(
+            index_elements=["applicant_id", "job_id"],
+            set_={"stage": application_stage.in_progress},
+            where=Job_Application.stage == application_stage.saved,
+        )
+    )
+    await db.commit()
+    return await application_stage_of(db, applicant_id, job_id)
+
+
 async def unsave_job(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
 ) -> application_stage | None:
