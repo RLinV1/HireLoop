@@ -77,8 +77,8 @@ public actor HireLoopAPI {
     /// The applicant's best matches not yet queued, skipped or applied, best
     /// first (only jobs auto apply fills). The server keeps to the Jobs
     /// page's two-week window; `postedWithin` (days, one of
-    /// `DatePosted.options`) narrows it as the Jobs page's Date Posted does.
-    /// `filters` narrows it as the Jobs page's Workplace, Job Type, Experience and Visa do.
+    /// `AppContract.datePosted`) narrows it as the Jobs page's Date Posted does.
+    /// `filters` narrows it as the Jobs page's other filters do.
     public func matches(
         applicantId: String, size: Int = 20, postedWithin: Int? = nil, filters: DeckFilters = DeckFilters()
     ) async throws -> [JobCard] {
@@ -128,16 +128,26 @@ public actor HireLoopAPI {
         try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
     }
 
+    /// The filters the server lists for every app, as text to keep. Nil from a server older than the list.
+    public func contract() async throws -> String? {
+        do {
+            let text = String(decoding: try await send(request("GET", "/app-contract"), auth: false), as: UTF8.self)
+            return AppContract.parse(text) == nil ? nil : text
+        } catch let e as ApiError where e.status == 404 {
+            return nil
+        }
+    }
+
     /// The places the Jobs page's Location filter lists, only those whose code the API takes.
     public func locations() async throws -> [LocationOption] {
         let list: [LocationOption] = try decode(try await send(request("GET", "/jobs/locations")))
-        return list.filter { DeckFilters.isPlace($0.code) }
+        return list.filter { JobFilter.serverTakes(JobFilter.places, $0.code) }
     }
 
     /// GET /jobs/facets' roles and Start Date seasons, only those the API takes back.
     public func facets() async throws -> Facets {
         let all: Facets = try decode(try await send(request("GET", "/jobs/facets")))
-        return Facets(role: all.role.filter { DeckFilters.isRole($0.value) }, startTerm: all.startTerm.filter { DeckFilters.isSeason($0.value) })
+        return Facets(role: all.role.filter { JobFilter.serverTakes(JobFilter.roles, $0.value) }, startTerm: all.startTerm.filter { JobFilter.serverTakes(JobFilter.seasons, $0.value) })
     }
 
     /// The company's logo as the user's own server keeps it: its website's
@@ -169,6 +179,7 @@ public actor HireLoopAPI {
         let extra = segments.map { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
         c.percentEncodedPath = ([base.percentEncodedPath + path] + extra).joined(separator: "/")
         c.queryItems = query.isEmpty ? nil : query
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         var req = URLRequest(url: c.url!)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")

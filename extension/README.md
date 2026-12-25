@@ -12,8 +12,17 @@ You stay in charge of every application.
   exceptions: with no saved answer, "How did you hear about us?" gets
   LinkedIn (change it on your profile), and a list that lacks your school,
   degree, major, location or graduation date gets its closest option, marked
-  for you to check. Work authorization, sponsorship and self-identification
-  answers are never guessed.
+  for you to check. Two facts are worked out from saved ones and marked for
+  you to check: with no middle name saved, a full name of three or more
+  words gives the words between your first and last names to a Middle Name
+  or Middle Initial box; and a separate country code box gets the code your
+  phone number is written with (`+44 ...`), else your saved country's.
+  Work authorization, sponsorship and self-identification answers are never
+  guessed.
+- A box gets your fact only in a form it can hold: a Middle Initial box gets
+  one letter, and a box with a character limit gets a shorter form of the
+  same fact (your phone's digits, a link without `https://`, a ZIP without
+  its +4) or, when none fits, nothing, listed for you.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into
@@ -143,6 +152,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      server's model. On an application step that shows no job description,
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
+     Answer one on the page and **Fill again** drops it from the list.
      A question that only looks like a saved answer is left to you, not guessed:
      work authorization or sponsorship for another country (or on a job that
      looks to be outside the United States, unless the question names it), a
@@ -548,7 +558,10 @@ Routes (`backend/app/routers/site_accounts.py`):
 
 - A form inside another site's frame cannot be reached with `activeTab`. The
   panel links the embedded form so you can open it in its own tab. A frame
-  from the same site is filled and gets its own panel.
+  from the same site is filled too. The panel shows one form, the one with
+  the most fields HireLoop knows, with no menu of the others. Beside a hiring
+  system's embedded form, the page's own form is left alone unless it takes a
+  file or a password.
   A careers page that loads its hiring system's form in a frame after the
   page opened is watched for 60 seconds: a frame of a hiring system (only
   those hosts) that shows up in that time is filled too, once its fields have
@@ -704,7 +717,10 @@ npm run film:capture, film:render, film:finish        # the animated film: front
   Chromium against a stand-in API and fills the fixtures. Use Chromium or
   Chrome for Testing: branded Chrome no longer loads unpacked extensions from
   the command line. The test copy of the manifest grants the local hosts up
-  front, because a test cannot answer Chrome's permission prompt.
+  front, because a test cannot answer Chrome's permission prompt. When a
+  check reads something that appears a moment later (a frame's size, a
+  button's text), it waits with `until` rather than reading once: the
+  on-page panel's host is on the page before its frame is laid out.
 - `test:queue` (`test/browser/queue.mjs`) drives Auto Apply end to end: a
   stand-in API that keeps a queue like the server, fixture pages in the
   style of Greenhouse, Lever, Workday, Ashby and SmartRecruiters, and a

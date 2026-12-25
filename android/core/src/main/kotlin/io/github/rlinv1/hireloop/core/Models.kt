@@ -46,6 +46,8 @@ data class JobCard(
     val title: String,
     val company: String,
     @SerialName("apply_url") val applyUrl: String = "",
+    val site: String? = null,
+    val source: String? = null,
     val location: String? = null,
     @SerialName("location_label") val locationLabel: String? = null,
     @SerialName("work_style") val workStyle: String? = null,

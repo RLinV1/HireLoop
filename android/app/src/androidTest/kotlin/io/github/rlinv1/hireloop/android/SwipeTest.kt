@@ -18,7 +18,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.FilterChoices
-import io.github.rlinv1.hireloop.core.Pay
 import io.github.rlinv1.hireloop.core.Stages
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -219,11 +218,11 @@ class SwipeTest {
     @Test
     fun filtersNarrowTheDeckAndAreKept() {
         // Every seeded posting is on-site and full time.
-        assertTrue(server.matchCompanies(filters = DeckFilters(workStyles = setOf("remote"))).isEmpty())
+        assertTrue(server.matchCompanies(filters = DeckFilters(mapOf("work_style" to setOf("remote")))).isEmpty())
         E2e.launch().use {
             openSwipeTab()
             compose.onNodeWithTag("deck-filters").performClick()
-            compose.onNodeWithText("Remote").performClick()
+            compose.onNodeWithText("Remote").performScrollTo().performClick()
             compose.onNodeWithText("Show matches").performClick()
             compose.waitFor("the deck to empty") { compose.exists(hasText("No more matches with these filters.")) }
             compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
@@ -242,7 +241,7 @@ class SwipeTest {
         // On-site and full time match every seeded posting: the same deck as no filters.
         assertEquals(
             server.matchCompanies(),
-            server.matchCompanies(filters = DeckFilters(workStyles = setOf("onsite"), jobTypes = setOf("full_time"))),
+            server.matchCompanies(filters = DeckFilters(mapOf("work_style" to setOf("onsite"), "job_type" to setOf("full_time")))),
         )
     }
 
@@ -250,14 +249,14 @@ class SwipeTest {
     fun locationFromTheServersListNarrowsTheDeck() {
         // The seeded postings are all in New York; the server lists the places it has jobs in.
         val places = FilterChoices.places(kotlinx.coroutines.runBlocking { server.api.locations() })
-        val (code, label) = places.first { it.first.startsWith("US-") }
-        val there = server.matchCompanies(filters = DeckFilters(places = setOf(code)))
+        val (code, label) = places.first { it.value.startsWith("US-") }
+        val there = server.matchCompanies(filters = DeckFilters(mapOf("location" to setOf(code))))
         assertTrue("Seeded matches in $label", there.isNotEmpty())
         E2e.launch().use {
             openSwipeTab()
             compose.onNodeWithTag("deck-filters").performClick()
             compose.waitFor("the $label chip") { compose.exists(hasText(label)) }
-            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText(label).performScrollTo().performClick()
             compose.onNodeWithText("Show matches").performClick()
             compose.waitFor("the chip to count one filter") { compose.exists(hasText("Filters · 1")) }
             compose.waitFor("the best match in $label") { compose.exists(topCardIs(there.first())) }
@@ -267,7 +266,7 @@ class SwipeTest {
     @Test
     fun aYearlyMinimumPayLeavesNoSeededPosting() {
         // No seeded posting lists its pay, and a pay filter keeps only those that do.
-        assertTrue(server.matchCompanies(filters = DeckFilters(pay = Pay(80_000, DeckFilters.YEAR))).isEmpty())
+        assertTrue(server.matchCompanies(filters = DeckFilters(mapOf("min_pay" to setOf("80000"), "pay_per" to setOf("year")))).isEmpty())
         E2e.launch().use {
             openSwipeTab()
             compose.onNodeWithTag("deck-filters").performClick()

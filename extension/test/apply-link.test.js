@@ -270,3 +270,18 @@ test("only Apply with a named service is another way in", () => {
     assert.equal(look(`<button>${label}</button><a href="/jobs/1/apply">Apply</a>`).link, "https://acme.bamboohr.com/jobs/1/apply", label);
   }
 });
+
+test("a careers page's own small form is left alone when the application is embedded from a hiring system", () => {
+  const contact = [{ kind: "text", label: "First Name" }, { kind: "radio", label: "Option One" }];
+  const embedded = ["https://boards.greenhouse.io/embed/job_app?for=initech"];
+  assert.equal(applyLink.ownForm(contact, embedded), false);
+  assert.equal(applyLink.ownForm(contact, []), true);
+  assert.equal(applyLink.ownForm([...contact, { kind: "file", label: "Resume" }], embedded), true);
+});
+
+test("a hiring system's hidden frame is not an embedded application", () => {
+  const { embeddedForms } = require("../src/content/scan.js");
+  const doc = new (require("jsdom").JSDOM)('<iframe src="https://boards.greenhouse.io/track" style="display:none"></iframe><iframe src="https://boards.greenhouse.io/embed/job_app?for=initech"></iframe>').window.document;
+  assert.deepEqual(embeddedForms(doc, true), ["https://boards.greenhouse.io/embed/job_app?for=initech"]);
+  assert.equal(embeddedForms(doc).length, 2);
+});

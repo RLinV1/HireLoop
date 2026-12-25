@@ -562,8 +562,20 @@
     preference: "Not in your saved data",
   };
 
+  /**
+   * A question with no saved answer. One the applicant answered since an
+   * earlier look is theirs; one that already held an answer at first sight is
+   * `preset`, maybe the page's own default, so nothing is submitted for them
+   * (main.js).
+   */
+  const seenBlank = new WeakSet();
+  function heldAnswer(d) {
+    return seenBlank.has(d.el) ? { status: "kept" } : { status: "kept", preset: true };
+  }
+
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
+    if (!d.filled) seenBlank.add(d.el);
     if (key === "resume") {
       if (d.filled) return { status: "kept" };
       const file = ctx.getResume ? await ctx.getResume() : null;
@@ -587,8 +599,9 @@
       // Tick terms boxes (Settings > Auto Apply): the site's terms, privacy
       // policy or data processing only, never a fact about the applicant.
       const label = submit.labelOf(d);
+      if (d.filled && d.required) return heldAnswer(d);
       if (ctx.tickTerms && d.kind === "checkbox" && submit.termsBox(label)) {
-        if (d.el.checked) return { status: "kept" };
+        if (d.filled) return { status: "kept" };
         return check(d.el)
           ? { status: "review", value: "Ticked", ticked: label, reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" }
           : { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
@@ -604,6 +617,7 @@
       return { status: "needs", reason: `Not your resume: attach this document yourself (${asked ? asked.slice(0, 120) : "upload"})` };
     }
     if (key === null) {
+      if (d.filled && d.required) return heldAnswer(d);
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }
     if (d.filled) return { status: "kept" };
@@ -723,6 +737,8 @@
       // An optional field the saved data doesn't answer is listed, not flagged.
       if (r.status === "needs" && r.soft && !d.required) r = { ...r, status: "unmatched" };
       if (m.key === "phone_type" && r.status === "filled") r = { ...r, status: "review", reason: "Set to mobile: change it if your number isn't one" };
+      // A fact worked out from saved ones (profile.js, to_check) is marked to check.
+      if (r.status === "filled" && facts.to_check && facts.to_check[m.key]) r = { ...r, status: "review", reason: facts.to_check[m.key] };
       const result = { d, key: m.key, via: m.via, ...r };
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
       results.push(result);
@@ -735,7 +751,7 @@
    * another (sponsorship after authorization, race after "not Hispanic"),
    * and that one is filled in the same run. `scanFn` answers the page's
    * fields; each later pass fills only fields it hasn't seen and that are
-   * still empty. Answers every pass's results in order.
+   * still empty, and notes a required one that came with an answer (`preset`). Answers every pass's results in order.
    */
   async function fillPage(scanFn, facts, ctx = {}, passes = 3) {
     const seen = new Set();
@@ -743,10 +759,11 @@
     for (let pass = 0; pass < passes; pass++) {
       if (pass && ctx.stopped && ctx.stopped()) break;
       if (pass) await (ctx.wait || wait)(300);
-      const fresh = scanFn().filter((d) => !seen.has(d.el) && !(pass && d.filled));
+      const fresh = scanFn().filter((d) => !seen.has(d.el) && !(pass && d.filled && !d.required));
       if (!fresh.length) break;
       fresh.forEach((d) => seen.add(d.el));
-      results.push(...(await fillAll(fresh, facts, ctx)));
+      const held = new Set(pass ? fresh.filter((d) => d.filled) : []);
+      results.push(...(await fillAll(fresh, facts, ctx)).filter((r) => !held.has(r.d) || r.preset));
     }
     if (!(ctx.stopped && ctx.stopped())) await refillLost(results, ctx);
     return results;

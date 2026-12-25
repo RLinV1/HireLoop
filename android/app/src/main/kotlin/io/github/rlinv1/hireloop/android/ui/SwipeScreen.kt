@@ -32,6 +32,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -80,7 +85,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
-import io.github.rlinv1.hireloop.core.DatePosted
+import io.github.rlinv1.hireloop.core.AppContract
+import io.github.rlinv1.hireloop.core.Choice
+import io.github.rlinv1.hireloop.core.JobFilter
 import io.github.rlinv1.hireloop.core.DeckFilters
 import io.github.rlinv1.hireloop.core.Pay
 import io.github.rlinv1.hireloop.core.FilterChoices
@@ -97,6 +104,8 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     val state by deck.state.collectAsStateWithLifecycle()
     val postedWithin by model.postedWithin.collectAsStateWithLifecycle()
     val filters by model.filters.collectAsStateWithLifecycle()
+    val contract by model.contract.collectAsStateWithLifecycle()
+    val filterCount = filters.count(contract)
     var editingFilters by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // A button press flings the top card the same way a drag does. It names the card it was
@@ -134,12 +143,12 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterChip(
-                        selected = filters.count > 0,
+                        selected = filterCount > 0,
                         onClick = { editingFilters = true },
-                        label = { Text(if (filters.count > 0) "Filters · ${filters.count}" else "Filters") },
+                        label = { Text(if (filterCount > 0) "Filters · $filterCount" else "Filters") },
                         modifier = Modifier.testTag("deck-filters"),
                     )
-                    DatePosted.OPTIONS.forEach { (days, label) ->
+                    contract.datePosted.forEach { (days, label) ->
                         FilterChip(
                             selected = postedWithin == days,
                             onClick = { model.setPostedWithin(if (postedWithin == days) null else days) },
@@ -154,7 +163,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                         cards.isEmpty() && (state.loading || state.writing > 0) -> CircularProgressIndicator()
                         cards.isEmpty() -> EmptyDeck(
                             state.exhausted,
-                            filtered = filters.count > 0 || postedWithin != null,
+                            filtered = filterCount > 0 || postedWithin != null,
                             loadError = state.loadError,
                         ) { model.reloadDeck() }
                         else -> {
@@ -163,6 +172,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                                     // Under the top card, so TalkBack reads only the top one.
                                     JobCardView(
                                         next,
+                                        contract,
                                         Modifier.fillMaxSize().graphicsLayer { scaleX = 0.95f; scaleY = 0.95f; translationY = 24f }.clearAndSetSemantics {},
                                     )
                                 }
@@ -171,6 +181,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
                             key(cards.first().id, state.returns) {
                                 SwipeableCard(
                                     card = cards.first(),
+                                    contract = contract,
                                     fling = flying,
                                     onSwiped = { direction ->
                                         fling = null
@@ -209,6 +220,7 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
         val options by model.filterOptions.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { model.loadFilterOptions() }
         FiltersDialog(
+            contract = contract,
             current = filters,
             options = options,
             onRetry = { model.loadFilterOptions() },
@@ -221,9 +233,10 @@ fun SwipeScreen(model: AppViewModel, deck: SwipeDeck) {
     }
 }
 
-/** The Jobs page's All Filters, for the deck: Location, Role, Workplace, Job Type, Experience, Salary, Start Date and Visa. */
+/** The Jobs page's All Filters, for the deck: every filter the shared list has (docs/app-parity.md), in its order. */
 @Composable
 private fun FiltersDialog(
+    contract: AppContract,
     current: DeckFilters,
     options: FilterOptions,
     onRetry: () -> Unit,
@@ -247,38 +260,47 @@ private fun FiltersDialog(
                         TextButton(onClick = onRetry) { Text("Try again") }
                     }
                 }
-                LongFilterGroup("Location", options.places, picked.places, DeckFilters.MAX_PLACES) { picked = picked.copy(places = it) }
-                LongFilterGroup("Role", options.roles, picked.roles, DeckFilters.MAX_ROLES) { picked = picked.copy(roles = it) }
-                FilterGroup("Workplace", DeckFilters.WORKPLACE, picked.workStyles) { picked = picked.copy(workStyles = it) }
-                FilterGroup("Job Type", DeckFilters.JOB_TYPE, picked.jobTypes) { picked = picked.withJobTypes(it) }
-                FilterGroup("Experience", DeckFilters.EXPERIENCE, picked.levels) { picked = picked.copy(levels = it) }
-                SalaryGroup(picked.pay, DeckFilters.payUnits(picked.jobTypes)) { picked = picked.copy(pay = it) }
-                if (options.loaded && options.seasons.isEmpty() && picked.startTerms.isEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Start Date", fontWeight = FontWeight.SemiBold)
-                        Text("No start dates in the feed yet.", color = Brand.Muted)
+                contract.deckFilters.forEach { filter ->
+                    key(filter.id) {
+                        FilterFields(filter, picked, options) { picked = it.kept(contract) }
                     }
-                } else {
-                    LongFilterGroup("Start Date", options.seasons, picked.startTerms, DeckFilters.MAX_SEASONS) { picked = picked.copy(startTerms = it) }
                 }
-                Text("Visa", fontWeight = FontWeight.SemiBold)
-                FilterChip(
-                    selected = picked.sponsorsVisas,
-                    onClick = { picked = picked.copy(sponsorsVisas = !picked.sponsorsVisas) },
-                    label = { Text(DeckFilters.SPONSORS_VISAS) },
-                )
             }
         },
         confirmButton = { TextButton(onClick = { onDone(picked) }) { Text("Show matches") } },
-        dismissButton = { TextButton(onClick = { onDone(DeckFilters()) }, enabled = picked.count > 0 || current.count > 0) { Text("Clear all") } },
+        dismissButton = {
+            TextButton(
+                onClick = { onDone(DeckFilters()) },
+                enabled = picked.count(contract) > 0 || current.count(contract) > 0,
+            ) { Text("Clear all") }
+        },
     )
+}
+
+@Composable
+private fun FilterFields(filter: JobFilter, picked: DeckFilters, options: FilterOptions, onChange: (DeckFilters) -> Unit) {
+    val on = picked[filter.param]
+    val set = { values: Set<String> -> onChange(picked.with(filter.param, values)) }
+    val list = filter.optionsFrom
+    when {
+        filter.kind == JobFilter.PAY -> SalaryGroup(filter, picked, onChange)
+        filter.kind == JobFilter.TYPED -> TypedGroup(filter, on, set)
+        list == JobFilter.SEASONS && options.loaded && options.lists[list].isNullOrEmpty() && on.isEmpty() ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(filter.title, fontWeight = FontWeight.SemiBold)
+                Text("No start dates in the feed yet.", color = Brand.Muted)
+            }
+        list != null -> LongFilterGroup(filter.title, options.lists[list].orEmpty(), on, filter.max ?: Int.MAX_VALUE, set)
+        filter.kind == JobFilter.ONE -> FilterGroup(filter.title, filter.options, on) { set(it - on) }
+        else -> FilterGroup(filter.title, filter.options, on, set)
+    }
 }
 
 /** A group that can run long (Location, Role): the busiest choices, then Show all. Hidden while it has nothing to show. */
 @Composable
 private fun LongFilterGroup(
     title: String,
-    options: List<Pair<String, String>>,
+    options: List<Choice>,
     picked: Set<String>,
     max: Int,
     onChange: (Set<String>) -> Unit,
@@ -293,43 +315,90 @@ private fun LongFilterGroup(
     }
 }
 
+@Composable
+private fun TypedGroup(filter: JobFilter, picked: Set<String>, onChange: (Set<String>) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    val next = filter.kept(picked.toList() + typed)
+    val add = {
+        onChange(next)
+        typed = ""
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (picked.isEmpty()) Text(filter.title, fontWeight = FontWeight.SemiBold)
+        else FilterGroup(filter.title, picked.map { Choice(it, it) }, picked, onChange)
+        if (picked.size < (filter.max ?: Int.MAX_VALUE)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it.take(filter.maxLength) },
+                    label = { Text("Type a role") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (next.size > picked.size) add() }),
+                    modifier = Modifier.weight(1f).testTag("filter-${filter.id}"),
+                )
+                TextButton(onClick = add, enabled = next.size > picked.size) { Text("Add") }
+            }
+        }
+    }
+}
+
 /**
- * Salary as the Jobs page's presets: Hourly or Yearly (only the units the
- * picked job types are paid in), then one minimum. Tapping the picked one
- * turns it off.
+ * Salary as the Jobs page has it: the units the picked job types are paid
+ * in, one of the minimum presets, and a maximum to type. Tapping the picked
+ * preset turns it off.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SalaryGroup(pay: Pay?, units: List<String>, onChange: (Pay?) -> Unit) {
-    var chosen by remember { mutableStateOf(pay?.per ?: units.first()) }
-    val unit = if (chosen in units) chosen else units.first()
+private fun SalaryGroup(filter: JobFilter, picked: DeckFilters, onChange: (DeckFilters) -> Unit) {
+    val pay = picked.pay(filter)
+    val units = filter.unitsFor(picked)
+    var chosen by remember { mutableStateOf(pay?.per ?: units.first().value) }
+    val unit = units.firstOrNull { it.value == chosen } ?: units.first()
+    val here = pay?.takeIf { it.per == unit.value }
+    var most by remember(unit.value) { mutableStateOf(here?.max?.toString().orEmpty()) }
+    fun change(min: Int?, max: Int?) =
+        onChange(picked.withPay(filter, if (min == null && max == null) null else Pay(min, unit.value, max)))
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Salary", fontWeight = FontWeight.SemiBold)
+        Text(filter.title, fontWeight = FontWeight.SemiBold)
         if (units.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DeckFilters.PAY_UNITS.filter { it.first in units }.forEach { (value, label) ->
-                    FilterChip(selected = unit == value, onClick = { chosen = value }, label = { Text(label) })
+                units.forEach { option ->
+                    FilterChip(selected = unit == option, onClick = { chosen = option.value }, label = { Text(option.label) })
                 }
             }
         }
-        val presets = DeckFilters.PAY_OPTIONS.getValue(unit).map { Pay(it, unit) }
+        val presets = unit.options.mapNotNull { it.value.toIntOrNull() }
         // A saved minimum that isn't a preset still shows, to turn off.
-        val shown = if (pay != null && pay.per == unit && pay !in presets) presets + pay else presets
+        val shown = (presets + listOfNotNull(here?.min)).distinct()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            shown.forEach { option ->
+            shown.forEach { min ->
                 FilterChip(
-                    selected = option == pay,
-                    onClick = { onChange(if (option == pay) null else option) },
-                    label = { Text(option.label) },
+                    selected = min == here?.min,
+                    onClick = { change(if (min == here?.min) null else min, here?.max) },
+                    label = { Text(Pay(min, unit.value).label) },
                 )
             }
+        }
+        if (filter.maxParam != null) {
+            OutlinedTextField(
+                value = most,
+                onValueChange = { text ->
+                    most = text.filter { it in '0'..'9' }.take(8)
+                    change(here?.min, most.toIntOrNull()?.takeIf { it in 1..filter.maxAmount })
+                },
+                label = { Text("Most, in dollars (${unit.label.lowercase()})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().testTag("filter-most-pay"),
+            )
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterGroup(title: String, options: List<Pair<String, String>>, picked: Set<String>, onChange: (Set<String>) -> Unit) {
+private fun FilterGroup(title: String, options: List<Choice>, picked: Set<String>, onChange: (Set<String>) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, fontWeight = FontWeight.SemiBold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -345,7 +414,7 @@ private fun FilterGroup(title: String, options: List<Pair<String, String>>, pick
 }
 
 @Composable
-private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Unit) {
+private fun SwipeableCard(card: JobCard, contract: AppContract, fling: Swipe?, onSwiped: (Swipe) -> Unit) {
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
@@ -421,7 +490,7 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
                     }
                 },
         ) {
-            JobCardView(card, Modifier.fillMaxSize())
+            JobCardView(card, contract, Modifier.fillMaxSize())
             val lean = (offsetX.value / threshold).coerceIn(-1f, 1f)
             if (abs(lean) > 0.05f) {
                 val right = lean > 0
@@ -443,7 +512,7 @@ private fun SwipeableCard(card: JobCard, fling: Swipe?, onSwiped: (Swipe) -> Uni
 }
 
 @Composable
-fun JobCardView(card: JobCard, modifier: Modifier = Modifier) {
+fun JobCardView(card: JobCard, contract: AppContract, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(
         modifier
@@ -468,7 +537,7 @@ fun JobCardView(card: JobCard, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(16.dp))
         Text(card.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
-        JobFormat.facts(card).forEach { fact ->
+        JobFormat.facts(card, contract = contract).forEach { fact ->
             Text(fact, color = Brand.Muted, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(16.dp))

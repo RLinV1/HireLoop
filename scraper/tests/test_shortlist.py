@@ -23,6 +23,7 @@ from workit_scraper.shortlist import (
     classify_with_description,
     may_keep,
     pick,
+    stage,
     widening_step,
 )
 
@@ -901,3 +902,9 @@ class TestMayKeep:
         # process has both loaded already, so only a fresh one sees the order.
         root = Path(__file__).resolve().parent.parent
         subprocess.run([sys.executable, "-c", f"import {first}"], check=True, cwd=root)
+
+
+def test_plural_coops_read_as_internships():
+    for title in ("Software Engineering Co-ops", "Engineering Coops (Fall 2027)", "Summer Co-Ops"):
+        found = stage(title)
+        assert found and found.tag is Tag.INTERN, title

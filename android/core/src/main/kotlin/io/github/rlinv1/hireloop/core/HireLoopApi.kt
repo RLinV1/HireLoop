@@ -132,9 +132,9 @@ class HireLoopApi(
 
     /**
      * The applicant's best matches. The server keeps to the Jobs page's
-     * two-week window; [postedWithin] (days, one of [DatePosted.OPTIONS])
+     * two-week window; [postedWithin] (days, one of [AppContract.datePosted])
      * narrows it as the Jobs page's Date Posted does, and [filters] as its
-     * Workplace, Job Type, Experience and Visa filters do.
+     * other filters do.
      */
     suspend fun matches(
         applicantId: String,
@@ -147,6 +147,13 @@ class HireLoopApi(
         return decode(send(get("/applicants/$applicantId/auto-apply/matches", *query.toTypedArray())))
     }
 
+    /** The filters the server lists for every app, as text to keep. Null from a server older than the list. */
+    suspend fun contract(): String? = try {
+        send(get("/app-contract"), auth = false).takeIf { AppContract.parse(it) != null }
+    } catch (e: ApiException) {
+        if (e.status == 404) null else throw e
+    }
+
     /**
      * The places the Jobs page's Location filter offers (only those with a
      * job), and its roles and Start Date seasons (from /jobs/facets, also
@@ -154,13 +161,13 @@ class HireLoopApi(
      * Anything the server sends that the API couldn't take back is dropped.
      */
     suspend fun locations(): List<LocationOption> =
-        decode<List<LocationOption>>(send(get("/jobs/locations"))).filter { DeckFilters.isPlace(it.code) }
+        decode<List<LocationOption>>(send(get("/jobs/locations"))).filter { JobFilter.serverTakes(JobFilter.PLACES, it.code) }
 
     suspend fun facets(): Facets {
         val all = decode<Facets>(send(get("/jobs/facets")))
         return Facets(
-            role = all.role.filter { DeckFilters.isRole(it.value) },
-            startTerm = all.startTerm.filter { DeckFilters.isSeason(it.value) },
+            role = all.role.filter { JobFilter.serverTakes(JobFilter.ROLES, it.value) },
+            startTerm = all.startTerm.filter { JobFilter.serverTakes(JobFilter.SEASONS, it.value) },
         )
     }
 

@@ -57,3 +57,12 @@ After HireLoop fills a Create Account form, it SHALL save the email and password
 #### Scenario: The user types another password only
 - **WHEN** the user keeps the email, types a new password in both boxes and presses Create Account
 - **THEN** the saved sign-in holds the new password
+
+### Requirement: A saved sign-in page is only a web address
+
+The API SHALL keep a saved account's sign-in page only when it is an http or https address, and the Passwords page SHALL print the account's name as a link only for such an address.
+
+#### Scenario: A stored address that is not a web one
+
+- **WHEN** a saved account's sign-in page reads `javascript://example.com/...`
+- **THEN** the Passwords page prints the account's name as plain text, with no link

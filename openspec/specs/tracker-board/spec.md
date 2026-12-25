@@ -99,3 +99,12 @@ A vertical wheel or trackpad scroll over the board SHALL scroll the page.
 #### Scenario: A column taller than the window
 - **WHEN** the pointer is over a card and the applicant turns the mouse wheel
 - **THEN** the page scrolls to the cards below
+
+### Requirement: A meeting link is only a web address
+
+An event's Join Meeting link SHALL be drawn only when its stored address is http or https.
+
+#### Scenario: A stored meeting address that is not a web one
+
+- **WHEN** an event's meeting address reads `javascript:alert(1)`
+- **THEN** the application's page and the Calendar show the event with no Join Meeting link

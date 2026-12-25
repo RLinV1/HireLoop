@@ -407,6 +407,7 @@
     const opt = sel.options[sel.selectedIndex];
     if (!opt) return false;
     if (!opt.value && sel.selectedIndex === 0) return false;
+    if (text.isPlaceholder(opt.textContent || "")) return false;
     return !/^(select|choose|please|--)/i.test((opt.textContent || "").trim()) || Boolean(opt.value && sel.selectedIndex > 0);
   }
 
@@ -601,9 +602,9 @@
   /** Frames on the page that look like an embedded application form. */
   const JOB_SYSTEM_HOSTS = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|smartrecruiters\.com|jobvite\.com|icims\.com|workable\.com)$/;
 
-  /** Frames on the page that look like an embedded application form: http(s) only, by host name. */
-  function embeddedForms(doc) {
-    return Array.from(doc.querySelectorAll("iframe[src]")).map((f) => f.src).filter(isFormAddress);
+  /** Frames on the page that look like an embedded application form: http(s) only, by host name. `shown`: not those the page hides. */
+  function embeddedForms(doc, shown = false) {
+    return Array.from(doc.querySelectorAll("iframe[src]")).filter((f) => !shown || visible(f)).map((f) => f.src).filter(isFormAddress);
   }
 
   function isFormAddress(src) {

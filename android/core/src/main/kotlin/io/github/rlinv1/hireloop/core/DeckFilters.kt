@@ -1,170 +1,123 @@
 package io.github.rlinv1.hireloop.core
 
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.Locale
+
 /**
- * The swipe deck's filters past Date Posted: the Jobs page's Location and
- * Role (codes and slugs from GET /jobs/locations and GET /jobs/facets), and
- * its Workplace, Job Type, Experience and Visa (frontend
- * jobs/filter-query.ts WORKPLACE_OPTIONS, JOB_TYPE_OPTIONS,
- * EXPERIENCE_OPTIONS, VISA_OPTIONS), its Salary presets (PAY_OPTIONS) and
- * Start Date seasons (GET /jobs/facets' start_term),
- * sent as GET /jobs' own query names (backend routers/jobs.py read_filters),
- * which the matches route reads too. Within a group any choice matches;
- * groups combine.
+ * The swipe deck's filters past Date Posted: what is picked, by query name.
+ * Which filters there are, their choices and their limits come from the list
+ * the website uses too ([AppContract], docs/app-parity.md), and the matches
+ * route reads the same names as the Jobs page (backend routers/jobs.py
+ * read_filters). Within a group any choice matches; groups combine.
  *
  * The Jobs page's Auto Apply Supported isn't here: the matches route only
  * deals postings auto apply can fill (auto_apply/pipeline.py get_matches),
  * so the deck is always that.
  */
-data class DeckFilters(
-    /** Place codes, "US" or "US-CA" (the API's PlaceCode). */
-    val places: Set<String> = emptySet(),
-    /** job_roles slugs, "software_engineer" (the API's RoleSlug). */
-    val roles: Set<String> = emptySet(),
-    val workStyles: Set<String> = emptySet(),
-    val jobTypes: Set<String> = emptySet(),
-    val levels: Set<String> = emptySet(),
-    /** A minimum pay, by the hour or the year, as the Jobs page's Salary. */
-    val pay: Pay? = null,
-    /** Season keys, "summer-2027" or a bare year (the API's SeasonKey). */
-    val startTerms: Set<String> = emptySet(),
-    val sponsorsVisas: Boolean = false,
-) {
-    /** How many choices are on, for the Filters chip. */
-    val count: Int get() = places.size + roles.size + workStyles.size + jobTypes.size + levels.size +
-        (if (pay != null) 1 else 0) + startTerms.size + (if (sponsorsVisas) 1 else 0)
+data class DeckFilters(private val picks: Map<String, Set<String>> = emptyMap()) {
+    operator fun get(param: String): Set<String> = picks[param].orEmpty()
 
-    /**
-     * New job types, dropping a pay whose unit none of them is paid in (an
-     * hourly minimum once only Full-Time is picked), as the Jobs page greys
-     * that unit out.
-     */
-    fun withJobTypes(types: Set<String>): DeckFilters =
-        copy(jobTypes = types, pay = pay?.takeIf { it.per in payUnits(types) })
+    fun with(param: String, values: Set<String>): DeckFilters =
+        DeckFilters(if (values.isEmpty()) picks - param else picks + (param to values))
 
-    /** The query pairs, in the options' order, so the same filters always make the same URL. */
+    fun pay(filter: JobFilter): Pay? {
+        val per = filter.unitParam?.let { this[it].firstOrNull() } ?: return null
+        fun amount(param: String?) = param?.let { this[it].firstOrNull()?.toIntOrNull() }?.takeIf { it in 1..filter.maxAmount }
+        val min = amount(filter.param)
+        val max = amount(filter.maxParam)
+        return if ((min == null && max == null) || filter.units.none { it.value == per }) null else Pay(min, per, max)
+    }
+
+    fun withPay(filter: JobFilter, pay: Pay?): DeckFilters {
+        fun one(value: Any?) = setOfNotNull(value?.toString())
+        var next = with(filter.param, one(pay?.min))
+        filter.maxParam?.let { next = next.with(it, one(pay?.max)) }
+        filter.unitParam?.let { next = next.with(it, one(pay?.per)) }
+        return next
+    }
+
+    /** How many choices are on, for the Filters chip: a pay range is one. */
+    fun count(contract: AppContract): Int = contract.deckFilters.sumOf { f ->
+        if (f.kind == JobFilter.PAY) (if (pay(f) != null) 1 else 0) else f.kept(this[f.param].toList()).size
+    }
+
+    /** Only what [contract] offers, so a choice an older app or list saved is dropped, as is a pay the picked job types aren't paid in. */
+    fun kept(contract: AppContract): DeckFilters {
+        var next = DeckFilters()
+        for (f in contract.deckFilters.filter { it.kind != JobFilter.PAY }) {
+            next = next.with(f.param, next[f.param] + f.kept(this[f.param].toList()))
+        }
+        for (f in contract.deckFilters.filter { it.kind == JobFilter.PAY }) {
+            next = next.withPay(f, pay(f)?.takeIf { p -> f.unitsFor(next).any { it.value == p.per } })
+        }
+        return next
+    }
+
+    /** The query pairs, by name, so the same filters always make the same URL. */
     fun query(): List<Pair<String, String>> =
-        places.sorted().map { "location" to it } +
-            roles.sorted().map { "role" to it } +
-            WORKPLACE.filter { it.first in workStyles }.map { "work_style" to it.first } +
-            JOB_TYPE.filter { it.first in jobTypes }.map { "job_type" to it.first } +
-            EXPERIENCE.filter { it.first in levels }.map { "experience" to it.first } +
-            (pay?.let { listOf("min_pay" to it.min.toString(), "pay_per" to it.per) } ?: emptyList()) +
-            startTerms.sorted().map { "start_term" to it } +
-            if (sponsorsVisas) listOf("visa" to "sponsors") else emptyList()
+        picks.toSortedMap().flatMap { (param, values) -> values.sorted().map { param to it } }
 
     /** For the phone's settings: the query, as `key=value` joined by `&`. */
-    fun encode(): String = query().joinToString("&") { (k, v) -> "$k=$v" }
+    fun encode(): String = query().joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
 
     companion object {
-        val WORKPLACE = listOf("onsite" to "On-Site", "hybrid" to "Hybrid", "remote" to "Remote")
-        val JOB_TYPE = listOf(
-            "internship" to "Internship", "full_time" to "Full-Time",
-            "part_time" to "Part-Time", "contract" to "Contract",
-        )
-        val EXPERIENCE = listOf("new_grad" to "Entry Level / New Grad", "experienced" to "Experienced")
-        const val SPONSORS_VISAS = "Sponsors Visas"
-
-        const val HOUR = "hour"
-        const val YEAR = "year"
-        val PAY_UNITS = listOf(HOUR to "Hourly", YEAR to "Yearly")
-
-        /** The Jobs page's Salary presets, picked from the feed's own pay. */
-        val PAY_OPTIONS = mapOf(
-            HOUR to listOf(25, 35, 45, 60),
-            YEAR to listOf(80_000, 100_000, 120_000, 150_000),
-        )
-
-        /** How each job type is usually paid (filter-query.ts PAID_BY). */
-        private val PAID_BY = mapOf(
-            "internship" to setOf(HOUR), "part_time" to setOf(HOUR),
-            "contract" to setOf(HOUR, YEAR), "full_time" to setOf(YEAR),
-        )
-
-        /** The pay units Salary offers for these job types: both when none is picked, hourly first. */
-        fun payUnits(jobTypes: Set<String>): List<String> {
-            if (jobTypes.isEmpty()) return listOf(HOUR, YEAR)
-            val paid = jobTypes.flatMap { PAID_BY[it] ?: emptySet() }.toSet()
-            return listOf(HOUR, YEAR).filter { it in paid }.ifEmpty { listOf(HOUR, YEAR) }
-        }
-
-        /** A Start Date season's words: "summer-2027" is "Summer 2027", a bare year says its season isn't stated. */
-        fun seasonLabel(key: String): String {
-            val i = key.indexOf('-')
-            if (i < 0) return "$key (Season Not Stated)"
-            return key.substring(0, i).replaceFirstChar { it.uppercase() } + " " + key.substring(i + 1)
-        }
-
-        /** The API's own limits (routers/jobs.py read_filters): more is a 422. */
-        const val MAX_PLACES = 60
-        const val MAX_ROLES = 60
-        const val MAX_SEASONS = 12
-        const val MAX_PAY = 10_000_000
-        private val SEASON = Regex("^((winter|spring|summer|fall)-)?20[0-9]{2}$")
-        private val PLACE = Regex("^[A-Z]{2}(-[A-Z0-9]{1,3})?$")
-        private val ROLE = Regex("^[a-z][a-z0-9_]{0,63}$")
-
-        fun isPlace(code: String) = PLACE.matches(code)
-        fun isRole(slug: String) = ROLE.matches(slug)
-        fun isSeason(key: String) = SEASON.matches(key)
-
-        /** Saved filters, keeping only today's choices (a value an older app saved is dropped). */
-        fun decode(saved: String?): DeckFilters {
-            if (saved.isNullOrBlank()) return DeckFilters()
-            val pairs = saved.split('&').mapNotNull { part ->
+        fun decode(saved: String?, contract: AppContract): DeckFilters {
+            val pairs = saved.orEmpty().split('&').mapNotNull { part ->
                 val i = part.indexOf('=')
-                if (i <= 0) null else part.substring(0, i) to part.substring(i + 1)
+                if (i <= 0) return@mapNotNull null
+                try {
+                    part.substring(0, i) to URLDecoder.decode(part.substring(i + 1), "UTF-8")
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
             }
-            fun values(key: String, options: List<Pair<String, String>>) =
-                pairs.filter { it.first == key }.map { it.second }.filter { v -> options.any { it.first == v } }.toSet()
-            fun matching(key: String, ok: (String) -> Boolean, max: Int) =
-                pairs.filter { it.first == key }.map { it.second }.filter(ok).toSortedSet().take(max).toSet()
-            return DeckFilters(
-                places = matching("location", ::isPlace, MAX_PLACES),
-                roles = matching("role", ::isRole, MAX_ROLES),
-                workStyles = values("work_style", WORKPLACE),
-                jobTypes = values("job_type", JOB_TYPE),
-                levels = values("experience", EXPERIENCE),
-                pay = pay(pairs),
-                startTerms = matching("start_term", ::isSeason, MAX_SEASONS),
-                sponsorsVisas = pairs.any { it == ("visa" to "sponsors") },
-            )
+            return DeckFilters(pairs.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }).kept(contract)
         }
     }
 }
 
-/** A minimum pay: [min] dollars [per] hour or year. */
-data class Pay(val min: Int, val per: String) {
-    /** "$25+/hr", "$100k+/yr", as the Jobs page's presets read. */
+/** A pay range in dollars [per] hour or year, open at the end that is null. */
+data class Pay(val min: Int?, val per: String, val max: Int? = null) {
+    /** "$25+/hr", "$100k+/yr", as the Jobs page's presets read; "$80k to $120k/yr" with a maximum. */
     val label: String get() {
-        val amount = if (min >= 1000 && min % 1000 == 0) "${min / 1000}k" else String.format(java.util.Locale.US, "%,d", min)
-        return "$$amount+/" + if (per == DeckFilters.HOUR) "hr" else "yr"
+        fun money(n: Int) = "$" + if (n >= 1000 && n % 1000 == 0) "${n / 1000}k" else String.format(Locale.US, "%,d", n)
+        val unit = when (per) {
+            "hour" -> "hr"
+            "year" -> "yr"
+            else -> per
+        }
+        return when {
+            max == null -> "${money(min ?: 0)}+/$unit"
+            min == null -> "Up to ${money(max)}/$unit"
+            else -> "${money(min)} to ${money(max)}/$unit"
+        }
     }
 }
 
-private fun pay(pairs: List<Pair<String, String>>): Pay? {
-    val min = pairs.firstOrNull { it.first == "min_pay" }?.second?.toIntOrNull() ?: return null
-    val per = pairs.firstOrNull { it.first == "pay_per" }?.second ?: return null
-    if (min <= 0 || min > DeckFilters.MAX_PAY || per !in setOf(DeckFilters.HOUR, DeckFilters.YEAR)) return null
-    return Pay(min, per)
-}
-
-/** How the Filters dialog lists Location and Role, which can run long. */
+/** How the Filters dialog lists the choices the server counts (Location, Role, Start Date), which can run long. */
 object FilterChoices {
     /** The chips shown before "Show all": the busiest, by job count. */
     const val SHORT_LIST = 12
 
     /** Places by job count, a state as "California, US" so two countries' states can't be confused. */
-    fun places(options: List<LocationOption>): List<Pair<String, String>> =
+    fun places(options: List<LocationOption>): List<Choice> =
         options.sortedByDescending { it.jobs }.map { o ->
-            o.code to if ('-' in o.code) "${o.label}, ${o.code.substringBefore('-')}" else o.label
+            Choice(o.code, if ('-' in o.code) "${o.label}, ${o.code.substringBefore('-')}" else o.label)
         }
 
-    fun roles(options: List<RoleOption>): List<Pair<String, String>> =
-        options.sortedByDescending { it.jobs }.map { it.value to it.label }
+    fun roles(options: List<RoleOption>): List<Choice> =
+        options.sortedByDescending { it.jobs }.map { Choice(it.value, it.label) }
 
     /** Seasons in the server's calendar order, each in words. */
-    fun seasons(options: List<FacetCount>): List<Pair<String, String>> =
-        options.map { it.value to DeckFilters.seasonLabel(it.value) }
+    fun seasons(options: List<FacetCount>): List<Choice> = options.map { Choice(it.value, seasonLabel(it.value)) }
+
+    /** A Start Date season's words: "summer-2027" is "Summer 2027", a bare year says its season isn't stated. */
+    fun seasonLabel(key: String): String {
+        val i = key.indexOf('-')
+        if (i < 0) return "$key (Season Not Stated)"
+        return key.substring(0, i).replaceFirstChar { it.uppercase() } + " " + key.substring(i + 1)
+    }
 
     /**
      * The chips to show: the first [limit] options (all with null), then any
@@ -172,11 +125,11 @@ object FilterChoices {
      * (named by its code), so a choice that is on is always on screen to
      * turn off.
      */
-    fun shown(options: List<Pair<String, String>>, picked: Set<String>, limit: Int?): List<Pair<String, String>> {
+    fun shown(options: List<Choice>, picked: Set<String>, limit: Int?): List<Choice> {
         val head = if (limit == null) options else options.take(limit)
-        val later = options.drop(head.size).filter { it.first in picked }
-        val listed = options.map { it.first }.toSet()
-        val gone = picked.filter { it !in listed }.sorted().map { it to it }
+        val later = options.drop(head.size).filter { it.value in picked }
+        val listed = options.map { it.value }.toSet()
+        val gone = picked.filter { it !in listed }.sorted().map { Choice(it, it) }
         return head + later + gone
     }
 }

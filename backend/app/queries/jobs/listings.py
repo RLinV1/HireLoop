@@ -13,6 +13,7 @@ import uuid
 
 from sqlalchemy import Row, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from workit_scraper.providers.model import _placeless
 
 from app.models.jobs import Job_Post
 from app.queries.jobs.filters import (
@@ -57,6 +58,8 @@ def to_listing(row: Row, description: str | None = None) -> JobListing:
     a job_postings row in the shape the feed has always had, so the frontend
     and Scout read it unchanged
     '''
+    placeless = _placeless(row.location_raw)
+    stated = ("hybrid" if "hybrid" in row.location_raw.lower() else "onsite") if placeless else None
     paid = row.salary is not None or row.salary_min is not None
     return JobListing(
         id=str(row.id),
@@ -65,8 +68,8 @@ def to_listing(row: Row, description: str | None = None) -> JobListing:
         apply_url=row.apply_url,
         form_url=row.form_url,
         experience_level=row.experience_level.value if row.experience_level else None,
-        work_style=row.work_style,
-        location=row.location_raw,
+        work_style=row.work_style or stated,
+        location=None if placeless else row.location_raw,
         location_label=row.location_label,
         posted_at=row.posted_at.isoformat() if row.posted_at else None,
         logo_url=row.company_logo_url,

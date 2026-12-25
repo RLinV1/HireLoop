@@ -22,10 +22,12 @@ import secrets
 import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 EMAIL = "ios-tests@example.com"
 PASSWORD = "not-a-real-password-123"
+CONTRACT = Path(__file__).resolve().parents[2] / "shared" / "app-contract.json"
 APPLICANT_ID = "8f6f6c8e-2b51-4d7e-9a0c-1d2e3f4a5b6c"
 
 # A 16 px indigo PNG: the one company logo the stand-in keeps (northwind.example).
@@ -221,6 +223,8 @@ class Api(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(LOGO_PNG)
                 return None
+            if method == "GET" and url.path == "/app-contract":
+                return self.reply(200, json.loads(CONTRACT.read_text(encoding="utf-8")))
             if method == "GET" and url.path == "/autofill/config":
                 return self.reply(200, {"service": "workit-autofill", "version": 1, "web_url": self.web_url})
             if method == "POST" and url.path == "/autofill/session":

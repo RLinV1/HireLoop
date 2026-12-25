@@ -6,6 +6,7 @@ import { apiGet } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/auth";
 import type { SentResume } from "@/lib/sent-resume-actions";
 import { getApplicantSession } from "@/lib/session";
+import { webHref } from "@/lib/web-href";
 
 import type { ApplicationStage } from "../auto-apply/actions";
 import { getApplications, type Application as Stored } from "../auto-apply/applications";
@@ -137,7 +138,8 @@ function toEvent(event: StoredEvent): ApplicationEvent {
     at: event.at ?? event.on_day ?? "",
     endsAt: event.ends_at ?? null,
     note: event.note,
-    meetingUrl: event.meeting_url,
+    // Only a web address becomes the Join Meeting link (@/lib/web-href).
+    meetingUrl: webHref(event.meeting_url),
     source: event.source,
     emailKind: event.kind,
     receivedAt: event.created_at,

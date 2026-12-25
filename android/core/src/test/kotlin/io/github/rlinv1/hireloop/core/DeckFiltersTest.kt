@@ -2,117 +2,63 @@ package io.github.rlinv1.hireloop.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class DeckFiltersTest {
+    private val list = AppContract.BUNDLED
+    private val salary = list.deckFilters.first { it.id == "salary" }
+
     @Test
-    fun theQueryUsesTheJobsPagesNamesInTheOptionsOrder() {
-        val filters = DeckFilters(
-            workStyles = setOf("remote", "onsite"),
-            jobTypes = setOf("internship"),
-            levels = setOf("new_grad"),
-            sponsorsVisas = true,
-        )
+    fun theFiltersAreTheJobsPagesInItsOrder() {
         assertEquals(
             listOf(
-                "work_style" to "onsite", "work_style" to "remote",
-                "job_type" to "internship", "experience" to "new_grad", "visa" to "sponsors",
+                "Location", "Role", "Other Roles", "Job Type", "Workplace", "Experience Level",
+                "Job Site", "Salary", "Start Date", "Visa",
             ),
-            filters.query(),
+            list.deckFilters.map { it.title },
         )
-        assertEquals(5, filters.count)
+        assertEquals(listOf(1, 3, 7, 14), list.datePosted.map { it.first })
     }
 
     @Test
-    fun savedFiltersComeBackTheSame() {
-        val filters = DeckFilters(workStyles = setOf("hybrid"), jobTypes = setOf("full_time", "contract"), sponsorsVisas = true)
-        assertEquals(filters, DeckFilters.decode(filters.encode()))
-        assertEquals(DeckFilters(), DeckFilters.decode(DeckFilters().encode()))
-        assertEquals(DeckFilters(), DeckFilters.decode(null))
+    fun aFilterThisAppCantDrawIsSkippedAndANewChoiceNeedsNoUpdate() {
+        val newer = AppContract.parse(
+            """{"version":1,"new":true,"filters":[
+                {"id":"mood","param":"mood","title":"Mood","kind":"slider"},
+                {"id":"perks","param":"perk","title":"Perks","kind":"many","options_from":"/jobs/perks"},
+                {"id":"work_style","param":"work_style","title":"Workplace","kind":"many","options":[{"value":"moon","label":"On the Moon"}]}
+            ]}""",
+        )!!
+        assertEquals(listOf("work_style"), newer.deckFilters.map { it.id })
+        assertEquals("work_style=moon", DeckFilters.decode("work_style=moon&work_style=remote&mood=9&perk=lunch", newer).encode())
+        assertNull(AppContract.parse("""{"version":2,"filters":[{"id":"a","param":"a","title":"A","kind":"many"}]}"""))
+        assertNull(AppContract.parse("<html>"))
     }
 
     @Test
-    fun aValueNoLongerOfferedIsDropped() {
-        // An older app's choice, a typo, or a hand-edited setting never reaches the server.
-        val read = DeckFilters.decode("work_style=moon&job_type=internship&experience=student&visa=maybe&junk&=x")
-        assertEquals(DeckFilters(jobTypes = setOf("internship")), read)
+    fun aPayRangeIsOneChoice() {
+        val filters = DeckFilters.decode("job_site=simplify&job_site=lever&min_pay=80000&max_pay=120000&pay_per=year", list)
+        assertEquals(3, filters.count(list))
+        assertEquals(Pay(80_000, "year", 120_000), filters.pay(salary))
+        assertEquals("job_site=lever&job_site=simplify", filters.withPay(salary, null).encode())
     }
 
     @Test
-    fun placesAndRolesComeFirstSortedAndAreKept() {
-        val filters = DeckFilters(places = setOf("US-NY", "CA"), roles = setOf("software_engineer"), workStyles = setOf("remote"))
-        assertEquals(
-            listOf("location" to "CA", "location" to "US-NY", "role" to "software_engineer", "work_style" to "remote"),
-            filters.query(),
-        )
-        assertEquals(4, filters.count)
-        assertEquals(filters, DeckFilters.decode(filters.encode()))
+    fun noMoreThanTheServerTakes() {
+        val places = (1..80).joinToString("&") { "location=U${'A' + it % 26}-$it" }
+        assertEquals(60, DeckFilters.decode(places, list)["location"].size)
+        val typed = (1..9).joinToString("&") { "custom_role=Role+$it" }
+        assertEquals(5, DeckFilters.decode(typed, list)["custom_role"].size)
     }
 
     @Test
-    fun aSavedPlaceOrRoleTheApiWouldRefuseIsDropped() {
-        val read = DeckFilters.decode("location=us-ca&location=US-CA&location=USA&location=US-&role=Software&role=data_scientist&role=1x")
-        assertEquals(DeckFilters(places = setOf("US-CA"), roles = setOf("data_scientist")), read)
-        // No more than the API takes.
-        val many = (1..80).joinToString("&") { "location=U${'A' + it % 26}-${it}" }
-        assertEquals(DeckFilters.MAX_PLACES, DeckFilters.decode(many).places.size)
-    }
-}
-
-class PayAndSeasonFiltersTest {
-    @Test
-    fun payAndStartDateAreSavedAndCounted() {
-        val filters = DeckFilters(
-            jobTypes = setOf("internship"),
-            pay = Pay(45, DeckFilters.HOUR),
-            startTerms = setOf("summer-2027", "2028"),
-        )
-        assertEquals(4, filters.count)
-        assertEquals(
-            "job_type=internship&min_pay=45&pay_per=hour&start_term=2028&start_term=summer-2027",
-            filters.encode(),
-        )
-        assertEquals(filters, DeckFilters.decode(filters.encode()))
-    }
-
-    @Test
-    fun aSavedPayOrSeasonTheApiWouldRefuseIsDropped() {
-        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=0&pay_per=hour"))
-        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=99999999&pay_per=year"))
-        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=50&pay_per=week"))
-        assertEquals(DeckFilters(), DeckFilters.decode("min_pay=50"))
-        assertEquals(DeckFilters(), DeckFilters.decode("start_term=someday&start_term=summer-1999&auto_apply=true"))
-        val many = (2030..2050).joinToString("&") { "start_term=$it" }
-        assertEquals(DeckFilters.MAX_SEASONS, DeckFilters.decode(many).startTerms.size)
-    }
-
-    @Test
-    fun payUnitsFollowTheJobTypes() {
-        assertEquals(listOf("hour", "year"), DeckFilters.payUnits(emptySet()))
-        assertEquals(listOf("hour"), DeckFilters.payUnits(setOf("internship", "part_time")))
-        assertEquals(listOf("year"), DeckFilters.payUnits(setOf("full_time")))
-        assertEquals(listOf("hour", "year"), DeckFilters.payUnits(setOf("internship", "full_time")))
-        assertEquals(listOf("hour", "year"), DeckFilters.payUnits(setOf("contract")))
-    }
-
-    @Test
-    fun aPayInAUnitTheJobTypesDontUseIsDropped() {
-        val hourly = DeckFilters(pay = Pay(25, DeckFilters.HOUR))
-        assertEquals(null, hourly.withJobTypes(setOf("full_time")).pay)
-        assertEquals(Pay(25, "hour"), hourly.withJobTypes(setOf("internship")).pay)
-        assertEquals(setOf("full_time"), hourly.withJobTypes(setOf("full_time")).jobTypes)
-    }
-
-    @Test
-    fun payAndSeasonsReadAsTheJobsPageWritesThem() {
-        assertEquals("$25+/hr", Pay(25, "hour").label)
-        assertEquals("$120k+/yr", Pay(120_000, "year").label)
+    fun payReadsAsTheJobsPageWritesIt() {
+        for (unit in salary.units) for (option in unit.options) {
+            assertEquals(option.label, Pay(option.value.toInt(), unit.value).label)
+        }
         assertEquals("$1,500+/yr", Pay(1_500, "year").label)
-        assertEquals("Summer 2027", DeckFilters.seasonLabel("summer-2027"))
-        assertEquals("2028 (Season Not Stated)", DeckFilters.seasonLabel("2028"))
-        assertEquals(
-            listOf("fall-2027" to "Fall 2027", "2028" to "2028 (Season Not Stated)"),
-            FilterChoices.seasons(listOf(FacetCount("fall-2027", 4), FacetCount("2028", 1))),
-        )
+        assertEquals("$80k to $120k/yr", Pay(80_000, "year", 120_000).label)
+        assertEquals("Up to $60/hr", Pay(null, "hour", 60).label)
     }
 }
 
@@ -127,18 +73,17 @@ class FilterChoicesTest {
     @Test
     fun placesByJobCountWithStatesNamedWithTheirCountry() {
         assertEquals(
-            listOf("US" to "United States", "CA" to "Canada", "US-CA" to "California, US", "US-NY" to "New York, US"),
-            FilterChoices.places(places),
+            listOf("United States", "Canada", "California, US", "New York, US"),
+            FilterChoices.places(places).map { it.label },
         )
     }
 
     @Test
     fun aPickedChoiceIsAlwaysShown() {
         val all = FilterChoices.places(places)
-        // The short list, plus New York (picked, past it), plus a place the server no longer lists.
         assertEquals(
             listOf("US", "CA", "US-NY", "GB-LND"),
-            FilterChoices.shown(all, setOf("US-NY", "GB-LND"), limit = 2).map { it.first },
+            FilterChoices.shown(all, setOf("US-NY", "GB-LND"), limit = 2).map { it.value },
         )
         assertEquals(all, FilterChoices.shown(all, emptySet(), limit = null))
     }

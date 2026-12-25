@@ -174,8 +174,9 @@
     const filled = [...by("filled"), ...by("review")];
     const needs = by("needs");
     const questions = by("question");
-    const kept = by("kept");
-    const unmatched = by("unmatched").filter(named);
+    const optional = by("unmatched").filter(named);
+    const kept = [...by("kept"), ...optional.filter((r) => r.d.filled)];
+    const unmatched = optional.filter((r) => !r.d.filled);
 
     const panel = h(doc, "aside", { class: "panel", "aria-label": "HireLoop" });
     const jobTitle = view.noPage ? "Allow HireLoop on job sites" : view.notJob ? "Open a job to fill it."
