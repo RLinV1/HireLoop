@@ -46,7 +46,7 @@ from app.scraper.descriptions import (
     _work_style,
     fetch_descriptions,
 )
-from app.scraper.same_job import Posting, company_key
+from app.scraper.same_job import BoardPostings, Posting, company_key
 from app.scraper.schedules import (
     BOARDS_CSV,
     advance_fingerprint,
@@ -232,11 +232,11 @@ async def _reader(
     robots: Robots,
     summary: dict,
     started: dict[str, float],
-    seen: dict[str, list[Posting]] | None = None,
+    listed: dict[uuid.UUID, list[Posting] | None] | None = None,
 ) -> None:
     """Take boards from *queue*, read them over the network, put _Read results
     on *results*.  Runs until it gets None from the queue (sentinel).  Every
-    posting of a company in *seen*, kept or not, is added to its list."""
+    posting of a board in *listed*, kept or not, is put there."""
     while True:
         schedule = await queue.get()
         if schedule is None:
@@ -360,8 +360,8 @@ async def _reader(
             ))
             continue
 
-        if (postings := (seen or {}).get(company_key(schedule.company))) is not None:
-            postings += [
+        if listed is not None and schedule.id in listed:
+            listed[schedule.id] = [
                 Posting(job.apply_url, job.title, "; ".join(job.places) or None, job.posted_at, job.form_url)
                 for job in result.jobs
             ]
@@ -707,13 +707,15 @@ async def run_cycle(
     dry_run: bool = False,
     full: bool = False,
     workers: int = BOARD_WORKERS,
-    seen: dict[str, list[Posting]] | None = None,
+    seen: dict[str, BoardPostings] | None = None,
 ) -> dict:
     """One full worker cycle.  Returns a summary dict.
 
     *seen* is filled with everything the boards of companies with an open
     Jobright job listed, by `company_key`: `lists.refresh_lists` finds
     employer links there, in titles the shortlist drops and no table keeps.
+    A company with a board not read this round is left out: a posting there
+    could fit as well.
 
     Takes an *engine* (not a connection) because readers use no database and
     the writer opens its own connection."""
@@ -768,13 +770,18 @@ async def run_cycle(
     # phase crashes (finding #5: 30-min lockout prevention).
     try:
         # 4. Build resolvers once (D9).
+        boards_of: dict[str, list] = {}
         async with engine.connect() as conn:
             resolver, role_resolver = await _build_resolvers(conn)
             if seen is not None:
-                companies = await conn.scalars(select(Job_Post.company_name).where(
-                    Job_Post.source == "jobright", Job_Post.status == dto.job_post_status.published
-                ).distinct())
-                seen.update({company_key(company): [] for company in companies})
+                wanted = {company_key(*row) for row in await conn.execute(
+                    select(Job_Post.company_name, Job_Post.company_domain).where(
+                        Job_Post.source == "jobright", Job_Post.status == dto.job_post_status.published
+                    ).distinct()
+                )}
+                for schedule in all_rows:
+                    if schedule.enabled and (key := company_key(schedule.company)) in wanted:
+                        boards_of.setdefault(key, []).append(schedule)
             await conn.commit()
 
         # 5. Read boards in parallel (D4, D8), write batches (D7).
@@ -790,10 +797,11 @@ async def run_cycle(
         robots = Robots()
         fetch.reset_refusals()
 
+        listed: dict = {board.id: None for boards in boards_of.values() for board in boards}
         started: dict[str, float] = {}
         reader_tasks = [
             asyncio.create_task(
-                _reader(input_queue, results_queue, robots, summary, started, seen)
+                _reader(input_queue, results_queue, robots, summary, started, listed)
             )
             for _ in range(workers)
         ]
@@ -847,6 +855,13 @@ async def run_cycle(
             summary["boards_changed"] = (
                 summary["boards_ok"] - summary["boards_unchanged"]
             )
+
+        for key, boards in boards_of.items():
+            if all(listed[board.id] is not None for board in boards):
+                seen[key] = BoardPostings(
+                    [posting for board in boards for posting in listed[board.id]],
+                    windowed=any(board.ats == "workday" for board in boards),
+                )
 
         # 6. Description enrichment (phase 2).
         #    Renew the lease first: phase 1 may have taken long enough for

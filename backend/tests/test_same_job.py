@@ -4,6 +4,7 @@ real ones, from Jobright's lists and the boards they came from."""
 import pytest
 
 from app.scraper.same_job import Places, company_key, read_title
+from app.scraper.schedules import BOARDS_CSV, _load_csv
 from app.services.location_resolver import LocationResolver
 
 US_STATES = {"US-CA": "California", "US-TX": "Texas", "US-WA": "Washington", "US-NY": "New York"}
@@ -64,6 +65,39 @@ def test_company_key_drops_only_legal_words_and_the():
     assert company_key("Relay Technologies") != company_key("Relay")
     assert company_key("Acme, Inc.") == company_key("ACME")
     assert company_key("Scout AI") != company_key("Scout")
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Palantir Technologies", "Palantir"),
+    ("CACI International Inc", "CACI"),
+    ("SambaNova", "SambaNova Systems"),
+])
+def test_a_company_two_sources_name_differently_is_one(one, other):
+    assert company_key(one) == company_key(other)
+
+
+def test_shield_is_shield_ai_only_by_its_website():
+    assert company_key("Shield", "shield.ai") == company_key("Shield AI")
+    assert company_key("Shield", "shieldtp.com") != company_key("Shield AI")
+    assert company_key("Shield") != company_key("Shield AI")
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    ("Authentic Brands Group", "Authentic"),
+    ("Applied Intuition", "Intuition"),
+    ("General Intuition & Medal", "Applied Intuition"),
+    ("Blue Shield of California", "Shield AI"),
+    ("Relay Technologies", "Relay"),
+    ("Odyssey Systems", "Odyssey"),
+    ("Acuity International", "Acuity"),
+])
+def test_names_that_only_share_a_word_stay_apart(one, other):
+    assert company_key(one) != company_key(other)
+
+
+def test_the_two_authentics_have_their_own_names():
+    names = {board["token"]: board["company"] for board in _load_csv(BOARDS_CSV)}
+    assert company_key(names["authenticbrandsgroup"]) != company_key(names["authenticinsurance"])
 
 
 @pytest.mark.parametrize(("one", "other"), [

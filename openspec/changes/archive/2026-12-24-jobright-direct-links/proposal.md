@@ -8,9 +8,10 @@ them in June 2025. Raymond asked for direct links, no duplicates and true dates.
 ## What Changes
 
 - A Jobright job is dated by the time in its own id when that is earlier than the listed day. Older relistings then leave the two-week Jobs page by themselves.
-- When the company's own board lists the same job, HireLoop uses the employer's link and the board's date, and the job becomes that board's job. This also covers titles the early-career filter drops. Any doubt keeps the jobright.ai link.
+- When every board of the company was read and exactly one posting there is the same job, HireLoop uses the employer's link and the board's date, and the job becomes that board's job. This also covers titles the early-career filter drops. Any doubt keeps the jobright.ai link.
 - Jobs are compared by company, title words and place, so a copy with a slightly different title is found, and the same title in another city is another job.
-- Jobright's own copies of one job become one job with all their places.
+- Jobright's own copies of one job in one place become one job. A copy a user saved, applied to or made a document for never closes for another.
+- Companies the sources name differently (Palantir Technologies, SambaNova, CACI, Shield) are joined by a short list, and the two companies both called Authentic in `boards.csv` get their own names.
 - A job its board closed does not come back from Jobright's list.
 
 ## Impact

@@ -6,6 +6,11 @@ a job, so every word that is not known noise parts two titles ("Starship" and
 "Starshield", "Associate" and none, "I" and "II"). "Spring" is a season only
 beside a year (it is also a Java framework), and "graduate" in an internship's
 title is the degree asked for, so it stays a word there.
+
+`_NAMES` and `_NAMES_AT` join a company two sources name differently, each pair
+read in live data. No rule does it: dropping "Technologies" or "Systems" from
+every name would join different companies (Relay, Cook, Odyssey). A name more
+than one company has ("Shield") needs its website too.
 """
 
 from __future__ import annotations
@@ -18,6 +23,12 @@ from typing import NamedTuple
 from app.services.location_resolver import LocationResolver
 
 _LEGAL = re.compile(r"^the (?=.)|\b(?:inc|llc|ltd|corp|corporation|co|company|group|plc)\b")
+_NAMES = {
+    "palantir technologies": "palantir",
+    "caci international": "caci",
+    "sambanova systems": "sambanova",
+}
+_NAMES_AT = {("shield", "shield.ai"): "shield ai"}
 _TERM = re.compile(
     r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"
 )
@@ -36,8 +47,9 @@ def norm(text: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
-def company_key(company: str | None) -> str:
-    return " ".join(_LEGAL.sub("", norm(company)).split())
+def company_key(company: str | None, domain: str | None = None) -> str:
+    key = " ".join(_LEGAL.sub("", norm(company)).split())
+    return _NAMES_AT.get((key, domain)) or _NAMES.get(key, key)
 
 
 class Posting(NamedTuple):
@@ -48,6 +60,14 @@ class Posting(NamedTuple):
     location: str | None
     posted_at: str | None
     form_url: str | None = None
+
+
+class BoardPostings(NamedTuple):
+    """Everything all of one company's boards listed this round. `windowed`:
+    one of them was read only as far as the two-week window (Workday)."""
+
+    postings: list[Posting]
+    windowed: bool
 
 
 @dataclass(frozen=True)
@@ -107,6 +127,12 @@ class Places:
     def agree(self, one: str | None, other: str | None) -> bool:
         here, there = self._spots(one or ""), self._spots(other or "")
         return not here or not there or any(a.near(b) for a in here for b in there)
+
+    def surely_agree(self, one: str | None, other: str | None) -> bool:
+        """`agree`, with a place read in both texts, or both remote."""
+        read = bool(self._spots(one or "")) and bool(self._spots(other or ""))
+        remote = "remote" in norm(one).split() and "remote" in norm(other).split()
+        return (read or remote) and self.agree(one, other)
 
     def _spots(self, text: str) -> list[_Spot]:
         if text not in self._read:

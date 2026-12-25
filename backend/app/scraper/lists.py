@@ -12,23 +12,28 @@ Rules, each against a silent failure:
 - **A board's job wins.** A listed posting whose link, posting number, or
   company, title and place (`same_job`) match an open job a board read found
   (source NULL; by link or number, of any status) is left out, so no card shows
-  twice and a list never takes over a board's row. A board that later finds a
+  twice and a list never takes over a board's row. Two posting numbers on one
+  site are two jobs, whatever their titles. A board that later finds a
   list's job by the same link claims it (`import_feed` writes source NULL), and
   the next round closes the list's copy that matches otherwise as `replaced`.
 - **Simplify before Jobright.** Jobright's links go to jobright.ai, not the
   employer, so a job both lists name keeps Simplify's employer link.
 - **A Jobright job found on its company's board becomes that board's job.**
-  `seen` is all the boards read this round listed, titles the shortlist drops
-  too. One posting there with the same title, level and term in a place that
-  fits gives the row its link and date and clears its source, so the row keeps
-  its id (saved and applied jobs) and closes when the board drops it. Two that
-  fit, or none, keep the jobright.ai link: a wrong link is worse. A link
-  another row holds stays that row's: a closed one opens again, and the
-  Jobright row closes as `replaced`.
+  `seen` is all that company's boards listed this round, titles the shortlist
+  drops too, and holds no company with a board left unread. One posting there
+  with the same title, level and term in the same place gives the row its link,
+  title and date and clears its source, so the row keeps its id (saved and
+  applied jobs) and closes when the board drops it. The title is the board's,
+  or an internship Jobright names without "intern" would lose its level. Two
+  that fit, or none, keep the jobright.ai link: a wrong link is worse. So does
+  a posting put up after Jobright first had the job (`_can_be`). A link another
+  row holds stays that row's: a closed one opens again, and the Jobright row
+  closes as `replaced`.
 - **What its board closed stays closed.** Jobright names a job for days after;
   a listing first added before the close is left out.
-- **Jobright's own copies are one job** with all their places. A place listed
-  twice counts from its first listing, and the job from its newest place.
+- **Jobright's own copies in one place are one job**, dated by the first
+  listing. A copy with a user's work on it (`_USED_BY`) never closes for
+  another copy.
 - **Only a list read whole closes its jobs.** A list that failed or listed
   nothing proves nothing. A round that would close more than half of one
   list's open jobs (over `CLOSE_FLOOR`) closes none of them and says so.
@@ -41,20 +46,34 @@ Rules, each against a silent failure:
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import logging
 import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from workit_scraper import lists
 
 from app.models import dto
+from app.models.applications import Job_Application
+from app.models.built_resume import Built_Resume
+from app.models.cover_letters import Cover_Letter
 from app.models.jobs import Job_Post
+from app.models.sent_resume import Sent_Resume
+from app.models.tailor_requests import Tailor_Request
 from app.schemas.jobs import JobListing
-from app.scraper.same_job import Places, Posting, Title, company_key, read_title
+from app.scraper.constants import RECENT_DAYS
+from app.scraper.same_job import (
+    BoardPostings,
+    Places,
+    Posting,
+    Title,
+    company_key,
+    read_title,
+)
 from app.scraper.worker import _build_resolvers
 from app.scripts.import_jobs import import_feed, parse_posted_at
 
@@ -63,6 +82,8 @@ logger = logging.getLogger(__name__)
 _jobs = Job_Post.__table__
 ORDER = ("simplify", "jobright")
 CLOSE_FLOOR = 50
+_USED_BY = (Job_Application.job_id, Built_Resume.job_posting_id, Cover_Letter.job_id,
+            Sent_Resume.job_posting_id, Tailor_Request.job_posting_id)
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,})(?![0-9])", re.IGNORECASE)
 # Hosts where a posting number is only unique within one company's site.
@@ -110,16 +131,23 @@ class _Jobs:
 
     def __init__(self, places: Places) -> None:
         self._places = places
-        self._by_company: dict[str, list[tuple[Title, str | None, object]]] = defaultdict(list)
+        self._by_company: dict[str, list[tuple[Title, str | None, str, object]]] = defaultdict(list)
 
-    def add(self, company: str, title: Title, location: str | None, value: object = None) -> None:
-        self._by_company[company_key(company)].append((title, location, value))
+    def add(self, company: str, title: Title, location: str | None, url: str, value: object = None) -> None:
+        self._by_company[company].append((title, location, url, value))
 
-    def like(self, company: str, title: Title, location: str | None, *, any_level: bool = True) -> list:
+    def like(self, company: str, title: Title, location: str | None, url: str,
+             *, any_level: bool = True) -> list:
         return [
-            value for other, place, value in self._by_company.get(company_key(company), ())
+            value for other, place, link, value in self._by_company.get(company, ())
             if title.same(other, any_level=any_level) and self._places.agree(location, place)
+            and not _numbered_apart(url, link)
         ]
+
+
+def _numbered_apart(one: str, other: str) -> bool:
+    here, there = posting_key(one), posting_key(other)
+    return bool(here and there and here[0] == there[0] and here[1] != there[1])
 
 
 def _place(job: lists.Listed) -> str | None:
@@ -135,24 +163,45 @@ def _only_one(fits: list[Posting]) -> Posting | None:
     return next(iter(postings.values())) if len(postings) == 1 else None
 
 
-def _one_job(copies: list[lists.Listed], open_urls: set[str]) -> lists.Listed:
-    """Jobright's copies of one job as one: on the link already open, else the
-    newest copy's, which stays listed longest."""
-    first: dict[tuple[str, ...], str] = {}
-    for job in copies:
-        if job.posted_at:
-            first[job.locations] = min(job.posted_at, first.get(job.locations, job.posted_at))
-    keep = max(copies, key=lambda job: (job.apply_url in open_urls, job.apply_url))
-    return replace(
-        keep,
-        locations=tuple(dict.fromkeys(place for job in copies for place in job.locations)),
-        posted_at=max(first.values(), default=None),
-    )
+def _can_be(posting: Posting, job: lists.Listed, windowed: bool, now: dt.datetime) -> bool:
+    """Whether the dates let a posting be the listed job. The employer puts it
+    up first (a day of slack, since some boards give only the day). A board read
+    only through the window cannot show an older job's own posting, so nothing
+    there may stand in for it."""
+    put_up, first_listed = parse_posted_at(posting.posted_at), parse_posted_at(job.posted_at)
+    if windowed and (
+        not put_up or not first_listed or first_listed < now - dt.timedelta(days=RECENT_DAYS)
+    ):
+        return False
+    return not put_up or not first_listed or put_up <= first_listed + dt.timedelta(days=1)
+
+
+def _same_place(copies: list[lists.Listed], places: Places) -> list[list[lists.Listed]]:
+    """Jobright's jobs of one company and title, a group for each place."""
+    groups: list[list[lists.Listed]] = []
+    for job in sorted(copies, key=lambda job: job.apply_url):
+        for group in groups:
+            if all(places.agree(_place(job), _place(other)) for other in group):
+                group.append(job)
+                break
+        else:
+            groups.append([job])
+    return groups
+
+
+def _one_job(copies: list[lists.Listed], open_urls: set[str], used: set[str]) -> list[lists.Listed]:
+    """Jobright's copies of one job as one: every copy a user works with, else
+    the one already open, else the newest, which stays listed longest."""
+    first = min((job.posted_at for job in copies if job.posted_at), default=None)
+    keep = [job for job in copies if job.apply_url in used] or [
+        max(copies, key=lambda job: (job.apply_url in open_urls, job.apply_url))
+    ]
+    return [replace(job, posted_at=first) for job in keep]
 
 
 async def refresh_lists(
     engine: AsyncEngine, *, read: Callable[[], lists.ListRead] = lists.read,
-    seen: dict[str, list[Posting]] | None = None,
+    seen: dict[str, BoardPostings] | None = None,
 ) -> dict:
     found = await asyncio.to_thread(read)
     for url, why in found.failed.items():
@@ -164,9 +213,9 @@ async def refresh_lists(
         resolver, role_resolver = await _build_resolvers(conn)
         places = Places(resolver)
         rows = (await conn.execute(
-            select(_jobs.c.apply_url, _jobs.c.company_name, _jobs.c.title, _jobs.c.location_raw,
-                   _jobs.c.experience_level, _jobs.c.status, _jobs.c.source, _jobs.c.closed_reason,
-                   _jobs.c.closes_at)
+            select(_jobs.c.apply_url, _jobs.c.company_name, _jobs.c.company_domain, _jobs.c.title,
+                   _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.status, _jobs.c.source,
+                   _jobs.c.closed_reason, _jobs.c.closes_at)
             .where(_jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False))
         )).all()
         boards = [row for row in rows if row.source is None]
@@ -175,15 +224,30 @@ async def refresh_lists(
         open_jobs, gone = _Jobs(places), _Jobs(places)
         closed_urls = {row.apply_url for row in boards if row.status == dto.job_post_status.closed}
         for row in boards:
-            title = _stored_title(row)
+            title, company = _stored_title(row), company_key(row.company_name, row.company_domain)
             if row.status == dto.job_post_status.published:
-                open_jobs.add(row.company_name, title, row.location_raw)
+                open_jobs.add(company, title, row.location_raw, row.apply_url)
             elif row.closed_reason == "gone_from_board":
-                gone.add(row.company_name, title, row.location_raw, row.closes_at)
+                gone.add(company, title, row.location_raw, row.apply_url, row.closes_at)
         on_boards, on_simplify = _Jobs(places), _Jobs(places)
-        for company, postings in (seen or {}).items():
-            for posting in postings:
-                on_boards.add(company, read_title(posting.title), posting.location, posting)
+        seen = seen or {}
+        for company, boards_read in seen.items():
+            for posting in boards_read.postings:
+                on_boards.add(company, read_title(posting.title), posting.location,
+                              posting.apply_url, posting)
+        used = set((await conn.scalars(select(_jobs.c.apply_url).where(
+            _jobs.c.source == "jobright",
+            or_(*(_jobs.c.id.in_(select(column)) for column in _USED_BY)),
+        ))).all())
+        now = dt.datetime.now(dt.UTC)
+
+        def employers(job: lists.Listed, company: str, title: Title, location: str | None) -> Posting | None:
+            fit = _only_one(on_boards.like(company, title, location, job.apply_url, any_level=False))
+            if fit and places.surely_agree(location, fit.location) and _can_be(
+                fit, job, seen[company].windowed, now
+            ):
+                return fit
+            return None
 
         def has(url: str) -> bool:
             key = posting_key(url)
@@ -194,45 +258,46 @@ async def refresh_lists(
         direct: dict[str, JobListing] = {}
         replaced: set[str] = set()
         copies: dict[tuple[str, Title], dict[str, lists.Listed]] = defaultdict(dict)
-        for job in sorted(found.jobs, key=lambda j: ORDER.index(j.source)):
-            url, company = job.apply_url, job.company
+        for job in sorted(found.jobs, key=lambda j: (ORDER.index(j.source), j.apply_url not in used)):
+            url, company = job.apply_url, company_key(job.company, job.company_domain)
             if url in kept or url in replaced:
                 continue
             title, location = read_title(job.title, job.student), _place(job)
-            if has(url) or open_jobs.like(company, title, location):
+            if has(url) or open_jobs.like(company, title, location, url):
                 replaced.add(url)
             elif job.source == "simplify":
                 kept[url] = job
-                on_simplify.add(company, title, location)
+                on_simplify.add(company, title, location, url)
                 simplify_keys.add(posting_key(url) or (url, ""))
-            elif on_simplify.like(company, title, location):
+            elif on_simplify.like(company, title, location, url):
                 replaced.add(url)
-            elif posting := _only_one(on_boards.like(company, title, location, any_level=False)):
+            elif posting := employers(job, company, title, location):
                 replaced.add(url)
                 link = posting.apply_url
                 key = posting_key(link) or (link, "")
                 if key not in simplify_keys and (link in closed_urls or not has(link)):
                     direct[url] = to_listing(job).model_copy(update={
-                        "id": link, "apply_url": link, "source": None,
+                        "id": link, "apply_url": link, "title": posting.title, "source": None,
                         "form_url": posting.form_url, "posted_at": posting.posted_at or job.posted_at,
                     })
                     urls.add(link)
                     keys.add(key)
                     closed_urls.discard(link)
             elif any(job.posted_at and closed and parse_posted_at(job.posted_at) < closed
-                     for closed in gone.like(company, title, location, any_level=False)):
+                     for closed in gone.like(company, title, location, url, any_level=False)):
                 replaced.add(url)
             else:
-                copies[company_key(company), title][url] = job
+                copies[company, title][url] = job
         summary["direct"] = len(direct)
         summary["duplicates"] = len(replaced) - len(direct)
 
         open_urls = {row.apply_url for row in rows
                      if row.source == "jobright" and row.status == dto.job_post_status.published}
         for same in copies.values():
-            job = _one_job(list(same.values()), open_urls)
-            kept[job.apply_url] = job
-            replaced |= same.keys() - {job.apply_url}
+            for group in _same_place(list(same.values()), places):
+                keep = {job.apply_url: job for job in _one_job(group, open_urls, used)}
+                kept |= keep
+                replaced |= {job.apply_url for job in group} - keep.keys()
         summary["kept"] = len(kept)
 
         links = [listing.apply_url for listing in direct.values()]
@@ -248,8 +313,8 @@ async def refresh_lists(
 
         # Close each whole list's jobs it no longer names, or that a board now has.
         open_rows = (await conn.execute(
-            select(_jobs.c.apply_url, _jobs.c.source, _jobs.c.company_name, _jobs.c.title,
-                   _jobs.c.location_raw, _jobs.c.experience_level)
+            select(_jobs.c.apply_url, _jobs.c.source, _jobs.c.company_name, _jobs.c.company_domain,
+                   _jobs.c.title, _jobs.c.location_raw, _jobs.c.experience_level)
             .where(_jobs.c.source.is_not(None), _jobs.c.status == dto.job_post_status.published)
         )).all()
         for source in ORDER:
@@ -257,7 +322,8 @@ async def refresh_lists(
             now_elsewhere = [
                 row.apply_url for row in mine
                 if row.apply_url in replaced or has(row.apply_url)
-                or open_jobs.like(row.company_name, _stored_title(row), row.location_raw)
+                or open_jobs.like(company_key(row.company_name, row.company_domain),
+                                  _stored_title(row), row.location_raw, row.apply_url)
             ]
             gone_urls = [row.apply_url for row in mine if row.apply_url not in now_elsewhere]
             open_count = sum(row.source == source for row in open_rows)

@@ -12,6 +12,13 @@ title and place.
 A new Jobright job therefore waits for its company's next board read: a day at
 most for most systems, longer on Workday.
 
+"Exactly one posting" is only proof when everything was seen. So a company counts
+only in a round that read all its boards. On 2026-12-24, over four rounds, 9
+companies with several boards had each board read at least once; all their
+boards were read together in 11 of the 17 rounds that read any. A Workday read
+stops at the two-week window, so an older job's own posting may be out of sight
+there, and it gets no link.
+
 ## Why the job becomes the board's (`source` empty)
 
 - `job_sources` already holds the link, so the board's two-read rule closes it. Jobright's list names a job for only 7 days, which would close it too early.
@@ -22,6 +29,6 @@ most for most systems, longer on Workday.
 
 Season, year, work style and "new grad" synonyms are not part of a title's
 words. Every other word is. To give a job a link, the level must also agree on
-both sides, no stated season or year may differ, and exactly one posting may
+both sides, the place must be readable on both, no stated season or year may differ, and exactly one posting may
 fit. To drop a duplicate, a level only one side states is allowed, because both
 sides are already known to be early career.

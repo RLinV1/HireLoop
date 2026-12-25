@@ -3,6 +3,8 @@ a board's job wins, Simplify's employer link wins over Jobright's, and only a
 list read whole closes its jobs. Against real Postgres (backend/CLAUDE.md,
 Tests)."""
 
+import datetime as dt
+import uuid
 from dataclasses import replace
 
 import pytest
@@ -12,7 +14,7 @@ from workit_scraper.lists import Listed, ListRead
 from app.db import get_engine
 from app.schemas.jobs import JobListing
 from app.scraper.lists import posting_key, refresh_lists, to_listing
-from app.scraper.same_job import Posting
+from app.scraper.same_job import BoardPostings, Posting
 from app.scripts.import_jobs import import_feed
 
 pytestmark = pytest.mark.anyio
@@ -36,8 +38,8 @@ JR = "https://jobright.ai/jobs/info/"
 GH = "https://boards.greenhouse.io/globex/jobs/"
 
 
-def _seen(*postings: Posting, company: str = "globex") -> dict[str, list[Posting]]:
-    return {company: list(postings)}
+def _seen(*postings: Posting, company: str = "globex") -> dict[str, BoardPostings]:
+    return {company: BoardPostings(list(postings), windowed=False)}
 
 
 def _on_board(number: int, title: str = "Software Engineer", location: str | None = "Plano, TX",
@@ -286,20 +288,71 @@ async def test_the_same_title_in_another_city_is_another_job(database) -> None:
     assert len(await _rows()) == 2
 
 
-async def test_jobrights_copies_of_one_job_are_one_with_all_places(database) -> None:
-    def copy(number: str, place: str, day: str) -> Listed:
-        return replace(_jobright(JR + number), locations=(place,), posted_at=f"2026-12-{day}T00:00:00+00:00")
+def _copy(number: str, place: str = "Plano, TX, United States", day: str = "11") -> Listed:
+    return replace(_jobright(JR + number), locations=(place,), posted_at=f"2026-12-{day}T00:00:00+00:00")
 
-    first = copy("aaa", "Plano, TX, United States", "11")
+
+async def _open() -> list[str]:
+    return sorted(url for url, row in (await _rows()).items() if row[1] == "published")
+
+
+async def _save(url: str) -> None:
+    applicant = uuid.uuid4()
+    async with get_engine().begin() as conn:
+        await conn.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": applicant})
+        await conn.execute(text("INSERT INTO applicant_profiles (id, email, full_name)"
+                                " VALUES (:id, :email, 'Sam Seeker')"),
+                           {"id": applicant, "email": f"{applicant}@example.com"})
+        await conn.execute(text("INSERT INTO job_applications (applicant_id, job_id, stage)"
+                                " SELECT :a, id, 'saved' FROM job_postings WHERE apply_url = :url"),
+                           {"a": applicant, "url": url})
+
+
+async def test_jobrights_copies_in_one_place_are_one_job_from_its_first_listing(database) -> None:
+    first = _copy("aaa")
     await refresh_lists(get_engine(), read=_reader(first))
-    copies = [copy("ccc", "Austin, TX, United States", "08"),
-              copy("bbb", "Plano, TX, United States", "05"), first]
-    summary = await refresh_lists(get_engine(), read=_reader(*copies))
+    summary = await refresh_lists(get_engine(), read=_reader(_copy("bbb", day="05"), first))
     assert summary["kept"] == 1
-    assert [url for url, row in (await _rows()).items() if row[1] == "published"] == [first.apply_url]
+    assert await _open() == [first.apply_url]
     facts = await _facts(first.apply_url)
-    assert facts.location_raw == "Austin, TX, United States; Plano, TX, United States"
-    assert facts.posted == "2026-12-08"
+    assert (facts.location_raw, facts.posted) == ("Plano, TX, United States", "2026-12-05")
+
+
+async def test_jobrights_copies_in_two_cities_are_two_jobs(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(
+        _copy("aaa"), _copy("bbb", "Austin, TX, United States"), _copy("ccc", "United States")))
+    assert len(await _open()) == 2
+
+
+async def test_the_copy_a_user_saved_stays_open(database) -> None:
+    urls = [JR + number for number in ("aaa", "bbb", "ccc")]
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(_jobright(url)) for url in urls], close_missing=False)
+    await _save(urls[0])
+    for _ in range(2):
+        await refresh_lists(get_engine(), read=_reader(*map(_jobright, urls)))
+        assert await _open() == urls[:1]
+
+
+async def test_no_copy_a_user_saved_closes_for_another(database) -> None:
+    urls = [JR + number for number in ("aaa", "bbb", "ccc")]
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(_jobright(url)) for url in urls], close_missing=False)
+    await _save(urls[0])
+    await _save(urls[2])
+    await refresh_lists(get_engine(), read=_reader(*map(_jobright, urls)))
+    assert await _open() == [urls[0], urls[2]]
+
+
+async def test_the_saved_copy_is_the_one_that_gets_the_employers_link(database) -> None:
+    urls = [JR + number for number in ("aaa", "bbb")]
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(_jobright(url)) for url in urls], close_missing=False)
+    await _save(urls[1])
+    saved = (await _ids())[urls[1]]
+    await refresh_lists(get_engine(), read=_reader(*map(_jobright, urls)), seen=_seen(_on_board(700001)))
+    assert await _open() == [f"{GH}700001"]
+    assert (await _ids())[f"{GH}700001"] == saved
 
 
 async def test_copies_already_stored_apart_close_as_replaced(database) -> None:
@@ -308,6 +361,68 @@ async def test_copies_already_stored_apart_close_as_replaced(database) -> None:
     await refresh_lists(get_engine(), read=_reader(_jobright(JR + "aaa"), _jobright(JR + "bbb")))
     assert sorted(row[1:3] for row in (await _rows()).values()) == [
         ("closed", "replaced"), ("published", None)]
+
+
+@pytest.mark.parametrize(("listed", "on_board", "direct"), [
+    (3, 4, 1),
+    (3, 3, 1),
+    (20, 25, 0),
+    (20, 3, 0),
+    (9, 3, 0),
+    (3, None, 0),
+])
+async def test_a_board_read_only_through_the_window(database, listed, on_board, direct) -> None:
+    def days_ago(days):
+        return days and (dt.datetime.now(dt.UTC) - dt.timedelta(days=days)).isoformat()
+
+    job = replace(_jobright(JR + "aaa"), posted_at=days_ago(listed))
+    seen = {"globex": BoardPostings([_on_board(700001, posted_at=days_ago(on_board))], windowed=True)}
+    assert (await refresh_lists(get_engine(), read=_reader(job), seen=seen))["direct"] == direct
+
+
+async def test_a_posting_put_up_after_jobright_had_the_job_is_another_one(database) -> None:
+    summary = await refresh_lists(get_engine(), read=_reader(_jobright(JR + "aaa")),
+                                  seen=_seen(_on_board(700001, posted_at="2026-12-14T00:00:00+00:00")))
+    assert summary["direct"] == 0
+
+
+@pytest.mark.parametrize(("listed", "on_board", "direct"), [
+    ("Krakow, MA, PL, 30-701", "Plano, TX", 0),
+    ("Plano, TX, United States", "Marymount Hospital", 0),
+    ("Plano, TX, United States", None, 0),
+    ("Remote", "Remote", 1),
+    ("Remote", "Remote - United States", 1),
+])
+async def test_an_employers_link_needs_a_place_read_on_both_sides(database, listed, on_board, direct) -> None:
+    job = replace(_jobright(JR + "aaa"), locations=(listed,))
+    summary = await refresh_lists(get_engine(), read=_reader(job), seen=_seen(_on_board(700001, location=on_board)))
+    assert summary["direct"] == direct
+
+
+async def test_two_numbers_on_one_site_are_two_jobs(database) -> None:
+    url = "https://job-boards.greenhouse.io/twosixtechnologies/jobs/"
+    await _board(url + "6288562004", title="Summer Research Intern", company="Two Six Technologies")
+    listed = _simplify(url + "6236149004", title="Research Intern", company="Two Six Technologies")
+    for _ in range(2):
+        await refresh_lists(get_engine(), read=_reader(listed))
+        assert len(await _open()) == 2
+
+
+async def test_a_linked_internship_with_a_silent_title_is_not_added_again(database) -> None:
+    job = replace(_jobright(JR + "aaa"), student=True)
+    await refresh_lists(get_engine(), read=_reader(job), seen=_seen(_on_board(700001, "Software Engineer Intern")))
+    assert (await _facts(f"{GH}700001")).title == "Software Engineer Intern"
+    async with get_engine().begin() as conn:
+        await conn.execute(text("UPDATE job_postings SET experience_level = 'new_grad', job_type = 'full_time'"))
+    await refresh_lists(get_engine(), read=_reader(job))
+    assert await _open() == [f"{GH}700001"]
+
+
+async def test_a_company_jobright_names_a_little_differently(database) -> None:
+    job = replace(_jobright(JR + "aaa", company="Palantir Technologies"), company_domain="palantir.com")
+    summary = await refresh_lists(get_engine(), read=_reader(job), seen=_seen(_on_board(700001), company="palantir"))
+    assert summary["direct"] == 1
+    assert (await refresh_lists(get_engine(), read=_reader(job)))["duplicates"] == 1
 
 
 async def test_a_stored_date_is_corrected_the_next_round(database) -> None:

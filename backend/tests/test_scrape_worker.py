@@ -1136,9 +1136,10 @@ def test_boards_are_queued_one_system_at_a_time_and_workday_last():
     assert order == ["g", "j", "o1", "o2", "w0", "w1"]
 
 
-async def test_a_cycle_hands_back_all_a_jobright_companys_board_listed(database, boards_csv, monkeypatch):
+async def test_a_cycle_hands_back_all_a_jobright_companys_boards_listed(database, boards_csv, monkeypatch):
     """Titles the early-career filter drops too, and only for a company with an
-    open Jobright job: the list step finds employer links in them."""
+    open Jobright job: the list step finds employer links in them. A company with
+    one board unread this round is left out: another posting could fit there."""
     from workit_scraper.board_read import BoardRead, ReadStatus
 
     from app.schemas.jobs import JobListing
@@ -1169,6 +1170,18 @@ async def test_a_cycle_hands_back_all_a_jobright_companys_board_listed(database,
             logo_url=None, source="jobright",
         )], close_missing=False)
     await worker.run_cycle(get_engine(), full=True, seen=seen)
-    assert {key: [p.title for p in postings] for key, postings in seen.items()} == {
-        "acme": [kept.title, dropped.title]}
-    assert [p.apply_url for p in seen["acme"]] == [kept.apply_url, dropped.apply_url]
+    assert list(seen) == ["acme"] and seen["acme"].windowed is False
+    assert [(p.title, p.apply_url) for p in seen["acme"].postings] == [
+        (job.title, job.apply_url) for job in (kept, dropped)]
+
+    boards_csv.write_text("ats,token,company\ngreenhouse,acme,Acme\nworkday,acme.wd1/x,Acme\n", encoding="utf-8")
+    both, one = {}, {}
+    await worker.run_cycle(get_engine(), full=True, seen=both)
+    assert len(both["acme"].postings) == 4 and both["acme"].windowed is True
+    monkeypatch.setattr(
+        worker, "read_board_listing",
+        lambda board, robots=None: (BoardRead(ReadStatus.OK, jobs=[kept]), [kept], 1.0)
+        if board.ats == "greenhouse" else (BoardRead(ReadStatus.SKIPPED, reason="too large"), [], 1.0),
+    )
+    await worker.run_cycle(get_engine(), full=True, seen=one)
+    assert one == {}

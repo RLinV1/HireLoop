@@ -87,11 +87,17 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 - A Jobright job the company's own board lists gets the employer's link and the board's
   date, and becomes that board's job (`source` empty). The round's board cycle hands over
   everything those boards listed, titles the early-career filter drops too, so this makes
-  no extra request. Exactly one posting must fit, with the same level; else the
-  jobright.ai link stays. A new job waits for its company's next board read.
+  no extra request. Every board of the company must have been read that round and exactly
+  one posting must fit, with the same level, in a place both texts name, and not put up
+  after Jobright first had the job; else the jobright.ai link stays. A Workday read stops
+  at the two-week window, so an older job gets no link there. A new job waits for its
+  company's next board read.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
-- Jobright's own copies of one job become one with all their places.
+- Jobright's own copies of one job in one place become one. A copy a user saved, applied
+  to or made a document for never closes for another copy.
+- Two posting numbers on one site are two jobs, whatever their titles.
+- A company the sources name differently is joined by a short list in `same_job.py`.
 - A list posting closes when a list read whole no longer names it
   (`gone_from_board`), or when a board now has it (`replaced`).
 - Neither repo has a license file. HireLoop copies nothing from them into the repo;
