@@ -46,7 +46,9 @@ You stay in charge of every application.
   CAPTCHAs or emailed codes. It always ticks a box that only accepts the
   site's terms, its privacy policy or the processing of your data, on a Create
   Account or Sign In form too, and shows it in the review to untick. A box you
-  untick stays unticked on that page. A bare "I agree" is ticked only when the
+  untick stays unticked on that page. A box that refuses something (do not,
+  opt out, decline), signs you up for messages or says something about your
+  past (never worked for, convicted) is left for you, as is a very long one. A bare "I agree" is ticked only when the
   words around it are about terms or privacy. It never ticks a box that states a fact
   about you (that your answers are true, that you can work here, your age,
   a background check, an EEO answer, a signature) or a marketing, SMS or

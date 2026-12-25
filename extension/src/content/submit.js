@@ -58,27 +58,34 @@
   // Something the applicant would sign up for, never part of applying.
   const OPT_IN = new RegExp([
     "\\bmarketing\\b", "\\bnewsletter", "\\bsms\\b", "\\btext (message|messages|me)\\b", "\\btexts\\b", "\\bwhatsapp\\b",
+    "\\breceiv(e|ing)\\b", "\\b(send|e-?mail|message) me\\b", "\\bsending me\\b", "\\bemails? from\\b", "\\brecommendations?\\b",
     "\\bfuture (opportunit|job|role|position|opening|vacanc)", "\\bother (opportunit|jobs|roles|positions|openings)",
     "\\btalent (community|network|pool|pipeline)", "\\bjob alerts?\\b", "\\bpromotion", "\\boffers\\b",
-    "\\bkeep me (informed|updated|posted)\\b", "\\bcontact me\\b", "\\bcontacted\\b", "\\bcalls?\\b", "\\bphone\\b",
+    "\\bkeep me (informed|updated|posted)\\b", "\\bcontact(ed| me)\\b(?! (about|regarding|concerning|in connection with) (this|my|the) (application|role|position|job)\\b)", "\\bcalls?\\b", "\\bphone\\b",
     "\\bauto-?dial", "\\bprerecorded\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
     "\\bevents?\\b", "\\bsurvey", "\\bshare (my )?(data|information|profile) with (third|other|partner)",
     "\\bthird[- ]part", "\\bpartners?\\b", "\\baffiliates?\\b",
     "\\bremember me\\b", "\\b(keep|stay) (me )?(signed|logged) ?in\\b",
   ].join("|"), "i");
 
+  const REFUSAL = /\b(not|don['\u2019]?t|doesn['\u2019]?t|opt(ing|ed)?[- ]?out|unsubscribe|declin(e|ing)|refus(e|ing)|object(ing)? to|withdraw(ing)?|revok(e|ing)|disagree)\b/i;
+
+  const HISTORY = /\b(never|previously|formerly|ever been|worked (for|at)|employed|(current|former|previous) employee|convict(ed|ion)?|felony|terminated|dismissed|fired|debarred|relative|related to)\b/i;
+
+  const UNREADABLE = 3000;
+
   const BARE = /^(yes,? )?i (agree|accept|consent|acknowledge)\W*$/i;
 
-  /** The box's words as a person reads them, cut to what the server keeps. */
+  /** The box's words as a person reads them. */
   function labelOf(d) {
-    return text.display(String((d && (d.label || d.aria)) || "")).replace(/\s+/g, " ").trim().slice(0, MAX_LABEL);
+    return text.display(String((d && (d.label || d.aria)) || "")).replace(/\s+/g, " ").trim();
   }
 
   function around(el) {
     for (let n = el && el.parentElement, i = 0; n && i < 3 && !/^(FORM|BODY)$/.test(n.tagName); n = n.parentElement, i++) {
       if (n.querySelectorAll("input[type='checkbox']").length > 1) break;
       const words = String(n.textContent || "").replace(/\s+/g, " ").trim();
-      if (words.length > 40) return words.slice(0, 1000);
+      if (words.length > 40) return words;
     }
     return "";
   }
@@ -87,7 +94,7 @@
   function termsBox(label, el) {
     const said = String(label || "").replace(/\s+/g, " ").trim();
     const words = BARE.test(said) ? around(el) : said;
-    return TERMS.test(words) && !FACT.test(words) && !OPT_IN.test(words);
+    return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, REFUSAL, HISTORY].some((no) => no.test(words));
   }
 
   // A final Submit says it sends the application, and nothing else.

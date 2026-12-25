@@ -284,3 +284,55 @@ test("a box the person unticked after HireLoop ticked it stays unticked", async 
   assert.equal(doc.getElementById("box").checked, false);
   assert.equal(row.status, "needs");
 });
+
+test("a refusal, a marketing opt-in or a fact about the person's history is never a terms box", () => {
+  for (const label of [
+    "I do not consent to the processing of my personal data",
+    "I don’t agree to the privacy policy",
+    "I opt out of the sale of my personal information",
+    "I opt-out of the collection of my personal information",
+    "I decline the terms and conditions",
+    "I object to the processing of my data",
+    "I withdraw my consent to the privacy policy",
+    "I agree to receive emails from Acme as described in the Privacy Policy",
+    "Email me job recommendations. I accept the terms",
+    "Send me the newsletter and I accept the Privacy Notice",
+    "I agree to the privacy policy and to be contacted about new jobs",
+    "I confirm I have read the terms and have never worked for Acme",
+    "I accept the terms and have not been convicted of a felony",
+    "I accept the privacy policy. I was previously employed here",
+    `I agree to the privacy policy. ${"We keep your records safe. ".repeat(15)}I certify my answers are true.`,
+    `I agree to the privacy policy. ${"We keep your records safe. ".repeat(400)}`,
+  ]) assert.equal(submit.termsBox(label), false, label.slice(0, 100));
+  for (const label of [
+    "I have read and agree to the Privacy Notice",
+    "I acknowledge that my personal data will be processed",
+    "Yes, I have read and consent to the terms and conditions",
+    "I agree to the privacy policy and understand I may be contacted about this application",
+    "I consent to the processing of my personal data so you can contact me about this application",
+    "I consent to the processing of my personal data for employment purposes",
+    `I agree to the privacy policy. ${"We keep your records safe. ".repeat(20)}`,
+  ]) assert.equal(submit.termsBox(label), true, label.slice(0, 100));
+});
+
+test("a long terms label is judged whole and reported cut", async () => {
+  const long = `I agree to the privacy policy. ${"We keep your records safe. ".repeat(20)}`;
+  const boxes = (label) => page(`<form><label><input type="checkbox" id="box" required> ${label}</label></form>`);
+  const good = boxes(long);
+  const [row] = await fillAll(scan(good), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  assert.equal(row.ticked.length, submit.MAX_LABEL);
+  const bad = boxes(`${long} I certify my answers are true.`);
+  await fillAll(scan(bad), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  assert.equal(bad.getElementById("box").checked, false);
+});
+
+test("an unticked box stays unticked when a later Fill injects the files afresh", async () => {
+  const doc = page(`<form><label><input type="checkbox" id="box" required> I agree to the privacy policy</label></form>`);
+  const run = (fill) => fill.fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  await run(require("../src/content/fill.js"));
+  doc.getElementById("box").checked = false;
+  delete require.cache[require.resolve("../src/content/fill.js")];
+  const [row] = await run(require("../src/content/fill.js"));
+  assert.equal(doc.getElementById("box").checked, false);
+  assert.equal(row.status, "needs");
+});
