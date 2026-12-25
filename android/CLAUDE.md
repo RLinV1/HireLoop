@@ -14,7 +14,8 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
   (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
   for the website), the swipe deck's state (`SwipeDeck`), the
   website's filter list (`AppContract`), the statistics (`Stats`) and the card's wording
-  (`JobFormat`), and the Auto Apply tab's switches (`AutoApplyPanel`).
+  (`JobFormat`), the Auto Apply tab's switches (`AutoApplyPanel`), and the
+  deck's unsent swipes and Undo kept on the phone (`SavedSwipes`).
   Everything with logic lives here, so it is unit tested on
   any machine.
 - `app/`: the Android app (Jetpack Compose). Screens, the view model and the
@@ -42,7 +43,10 @@ launch (Try again, Sign out) and one the server ends mid-session, swiping
 right and left and Undo, the buttons, Date Posted, the Filters (kept across
 a relaunch), Swipe as the main screen with its four tabs, the Auto Apply
 tab's statistics, the Documents tab signing in to the website, a rotation
-keeping its page, and Back on another tab. `.github/workflows/android-emulator.yml` runs them:
+keeping its page, Back on another tab, a server that goes away after
+sign-in (the app signs in through `Relay`, a port the test closes: the
+swipe comes back on top and Undo stays), Undo after the app closes, and a
+swipe a killed app never sent (sent at the next launch). `.github/workflows/android-emulator.yml` runs them:
 
 1. starts the Compose stack with no `jobs` service, so the only postings are
    the seeded ones, and `AUTH_AUTOCONFIRM=true`;
@@ -130,6 +134,16 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   filled the deck reads nothing. A failed load keeps its reason
   (`DeckState.loadError`) on the empty deck after the snackbar goes, until
   a load works.
+- **Unsent swipes and Undo outlive a kill** (`core/SavedSwipes.kt`, #287).
+  The deck saves the swipes on their way and what Undo takes back as they
+  change, in the encrypted session store (`EncryptedSessionStore.deck`),
+  for one server and applicant (another's is dropped unread). Its first
+  `load` sends the unsent ones again, in order, before it deals (their jobs
+  are never dealt again), and offers that Undo. A swipe the server had
+  already taken answers the same stage, so sending it again is harmless; one
+  that still fails comes back on top. A swipe cancelled before its write
+  ended (the app closed) stays saved. Sign-out (`leave`) retires and clears
+  it, so a late landing can't save it again.
 - **Back in front** (the activity's start after a stop, `HireLoopApp`'s
   `LifecycleEventEffect`): an empty deck with nothing coming
   (`DeckState.needsReload`) loads again, and the Auto Apply tab, when it
@@ -148,7 +162,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   time (a second tap while one is on its way does nothing), each a read of
   the server's settings and a save of the whole object with the one
   change; a read that overlapped a save is dropped, so it can't flip a
-  switch back; sign-out drops whatever is on its way.
+  switch back, and so is a read that a newer read overtook (as iOS's);
+  sign-out drops whatever is on its way.
 - **A rotation keeps the activity.** `MainActivity` handles size and
   orientation changes itself (`android:configChanges` in the manifest), so
   the website tabs' WebViews and a form half filled in one survive; Compose
