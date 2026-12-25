@@ -211,6 +211,9 @@ def test_nothing_better_than_the_text_is_no_label(resolver, text):
         ("US-Remote-Austin", None),
         ("DE-Berlin-Spree 1; US-Austin-Domain 2", "Berlin; Austin, TX"),
         ("PL-Warsaw-Krakow", None),
+        ("IN-Pimpri-Chinchwad", None),
+        ("US-Lexington-Fayette", "Lexington-Fayette, KY"),
+        ("CA-Richmond-Hilltop", None),
     ],
 )
 def test_office_codes_show_the_city(resolver, text, label):

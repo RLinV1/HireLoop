@@ -115,8 +115,8 @@ _SEGMENT_SPLIT = re.compile(r"\s*[•·;|/\n]\s*|(?<=\S) or (?=\S)")
 _AND_SPLIT = re.compile(r"\s+(?:and|&)\s+", re.IGNORECASE)
 # Within a segment: commas, brackets, and a dash with spaces round it ("Remote
 # - US"). An unspaced hyphen is part of a name ("Winston-Salem").
-_OFFICE_CODE = re.compile(r"\s*([A-Z]{2})-([^-,]{3,})-([^-,]+?)\s*")
 _PIECE_SPLIT = re.compile(r"[,()\[\]]|\s+[-–—]\s+")
+_OFFICE_CODE = re.compile(r"\s*([A-Z]{2})-([^-,]{3,})-([^-,]+?)\s*")
 
 # A city this size, with no US namesake, beats a qualifier it doesn't fit:
 # "Perth, WA" is Australia. Below it, the qualifier wins: "Springfield, VT" is
@@ -371,10 +371,12 @@ class LocationResolver:
         for segment in self._segments(text):
             pieces = [p for raw in _PIECE_SPLIT.split(segment) for p in self._read(raw)]
             cities: list[str] | None = [] if not _ARRANGEMENT_RE.search(normalize(segment)) else None
+            here: list[Place] = []
             for group in self._group(pieces):
                 found = self._decide(group)
                 place = self._to_place(found[0], found[1]) if found else None
                 if place is not None:
+                    here.append(place)
                     if place not in places:
                         places.append(place)
                 else:
@@ -386,7 +388,7 @@ class LocationResolver:
                     cities.append(city)
                 else:
                     cities = None
-            if office := self._office_city(segment):
+            if office := self._office_city(segment, here):
                 cities = [office]
             if cities:
                 labels.extend(cities)
@@ -396,10 +398,11 @@ class LocationResolver:
         label = "; ".join(dict.fromkeys(labels)) if rewritten else None
         return Resolution(tuple(places), tuple(dict.fromkeys(unresolved)), label)
 
-    def _office_city(self, segment: str) -> str | None:
+    def _office_city(self, segment: str, here: list[Place]) -> str | None:
         '''
         the city of an office code, "PL-Warsaw-Lixa C": a country code, a city
-        of that country, then a part that names no place or arrangement
+        of that country, then a part that names no place or arrangement. None
+        when `here`, the places the segment was read as, says otherwise
         '''
         code = _OFFICE_CODE.fullmatch(segment)
         if code is None:
@@ -407,13 +410,14 @@ class LocationResolver:
         country, name, site = code[1], normalize(code[2]), normalize(code[3])
         if name in self._state_regions or self._known(site) or _FILLER_RE.search(site):
             return None
+        if self._known(f"{name} {site}"):
+            return None
         own, _alternate = self._gaz.cities.get(name, ([], []))
         found = self._pick_city([c for c in own if c.country == country])
-        if found is None:
+        place = self._to_place(found[0], found[1]) if found else None
+        if place is None or place not in here:
             return None
-        if country != "US":
-            return code[2]
-        return _city_label(found, self._to_place(found[0], found[1]))
+        return code[2] if country != "US" else _city_label(found, place)
 
     def _segments(self, text: str) -> list[str]:
         out = []

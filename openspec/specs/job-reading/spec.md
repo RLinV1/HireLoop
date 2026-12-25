@@ -14,8 +14,10 @@ A title naming "co-op", "coop" or their plurals SHALL be read as an internship.
 - **THEN** it is kept as an internship
 
 ### Requirement: A work model is not a place
-The Jobs page SHALL NOT show a stored location that names only how the work is
-done as the job's place.
+The Jobs page SHALL NOT show a stored location that is only "In-Office",
+"In Person", "On-site", "Office" or "Hybrid" as the job's place. It SHALL show
+it as the job's work style when the posting has none. "Remote" stays: it says
+the job can be done from anywhere.
 
 #### Scenario: In-Office
 - **WHEN** a stored posting's location is "In-Office"

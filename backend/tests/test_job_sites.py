@@ -280,4 +280,6 @@ async def test_postgres_names_and_filters_each_jobs_site(database):
 def test_a_work_model_is_not_sent_as_a_place(raw):
     row = SimpleNamespace(**{column: None for column in (c.key for c in LISTING_COLUMNS)})
     row.id, row.title, row.company_name, row.apply_url, row.location_raw = 1, "t", "c", "u", raw
-    assert to_listing(row).location is None
+    listing = to_listing(row)
+    assert listing.location is None
+    assert listing.work_style == ("hybrid" if raw == "Hybrid" else "onsite")
