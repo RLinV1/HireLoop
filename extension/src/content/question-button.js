@@ -77,6 +77,16 @@
       && ![r.d.label, r.d.aria, r.d.placeholder].some(botCheck);
   }
 
+  function draftSize(d) {
+    const cap = d.kind === "text" || d.kind === "number" ? 40 : 200;
+    const fits = d.maxLength ? Math.floor(d.maxLength / 7) : cap;
+    const note = d.kind === "number" ? " (Answer with a number only.)"
+      : fits < cap ? ` (Answer in at most ${characters(d.maxLength)}.)` : "";
+    return { maxWords: Math.max(20, Math.min(cap, fits)), note };
+  }
+
+  const characters = (n) => `${n} character${n === 1 ? "" : "s"}`;
+
   function boxText(el) {
     const editable = el.isContentEditable || el.getAttribute("contenteditable") === "true";
     return String((editable ? el.textContent : el.value) || "").trim();
@@ -147,7 +157,9 @@
       const held = new Set([...((res && res.placeholders) || []), ...(answer.match(/\[[^\]\n]{1,80}\]/g) || [])]);
       if (!hooks.fillAnswer(q.r.d, answer)) return say(q, "You typed in this box while HireLoop AI was writing, so your text was kept.");
       written.add(el);
+      const limit = el.maxLength;
       say(q, "Written by HireLoop AI. Read it before you submit.",
+        limit > 0 && answer.length > limit && [`Shortened to fit this box's ${characters(limit)}.`, "warn"],
         res.missing && res.missing.length && [`To make this answer stronger, add: ${res.missing.join("; ")}. HireLoop AI didn't find this in your experience.`, "gap"],
         held.size && [`Replace ${[...held].join(", ")} with your own details before you submit.`, "warn"]);
     }
@@ -310,5 +322,5 @@
     return shadow;
   }
 
-  return { show, remove, pickWriter, noWriterNote, botCheck, written, HOST_ID };
+  return { show, remove, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
 });

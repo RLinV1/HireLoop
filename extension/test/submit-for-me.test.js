@@ -232,6 +232,21 @@ test("a Ready queue tab gets its Submit pressed once, with the ticked boxes sent
   assert.ok(w.badges.some((b) => b.text === "↑"));
 });
 
+test("a Submit that wasn't pressed is tried again on the next report, but not when the answer is lost", async () => {
+  for (const [first, times] of [[() => false, 2], [() => { throw new Error("The page went away"); }, 1], [() => null, 1]]) {
+    const w = world();
+    let asked = 0;
+    w.deps.press = async () => (++asked === 1 ? first() : true);
+    await w.q.open({});
+    const [tab] = w.tabs.keys();
+    const counts = { total: 9, needs: 0, questions: 0, account: false, submit: true };
+    const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+    await w.q.filled(tab, counts, 0, page);
+    await w.q.filled(tab, { ...counts, ticked: ["I agree to the terms"] }, 0, page);
+    assert.equal(asked, times);
+  }
+});
+
 test("a Needs you tab, or a form that can't be submitted for the applicant, is never pressed", async () => {
   const w = world();
   await w.q.open({});
@@ -291,6 +306,11 @@ test("a refusal, a marketing opt-in or a fact about the person's history is neve
     "I do not consent to the processing of my personal data. I may withdraw this at any time",
     "I authorize Acme to obtain a consumer report under the terms of the FCRA",
     "I authorize Acme to contact my employer and I accept the terms",
+    "I authorize my former employers to release my personal information for use by Acme under its privacy policy",
+    "I authorize Acme to verify my personal information and use it under its privacy policy",
+    "Tick this box if you do not agree to the processing of your personal data",
+    "If you do not agree to the processing of your personal data, tick this box",
+    "I agree that I may withdraw my consent at any time and do not agree to the terms",
     "I have the right to work in the UK and accept the privacy notice",
     "I confirm that I meet the minimum requirements and accept the terms",
     "Please join our mailing list. Privacy Policy applies",
@@ -317,6 +337,7 @@ test("a refusal, a marketing opt-in or a fact about the person's history is neve
     "I accept the privacy policy, and know I have the right to withdraw my consent",
     "I have read the Terms of Use. If you do not agree, do not apply",
     "I authorize Acme to collect and process my personal data",
+    "I authorize the processing of my personal data",
     "I acknowledge that my personal data will be processed",
     "Yes, I have read and consent to the terms and conditions",
     "I agree to the privacy policy and understand I may be contacted about this application",
@@ -346,4 +367,16 @@ test("an unticked box stays unticked when a later Fill injects the files afresh"
   const [row] = await run(require("../src/content/fill.js"));
   assert.equal(doc.getElementById("box").checked, false);
   assert.equal(row.status, "needs");
+});
+
+test("a tab filled again after HireLoop restarted waits for the applicant's own Submit", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const all = await w.deps.store.get("queueTabs");
+  await w.deps.store.set({ queueTabs: { ...all, [tab]: { ...all[tab], refilled: true } } });
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, account: false, submit: true };
+  assert.equal(await w.q.filled(tab, counts, 0, page), "ready");
+  assert.deepEqual(w.presses, []);
 });

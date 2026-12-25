@@ -557,6 +557,26 @@ test("a tab whose page loaded before the queue saved it is still filled", async 
   assert.deepEqual(injected.sort(), [...w.tabs.keys()].sort(), "each tab filled once it is the queue's");
 });
 
+test("a page Chrome reports complete after its tab is saved is filled once", async () => {
+  const injected = [];
+  const w = world({ queued: 1, status: "complete", inject: async (id) => injected.push(id) });
+  const save = w.deps.store.set;
+  let told = false;
+  w.deps.store.set = async (v) => {
+    await save(v);
+    const [id] = w.tabs.keys();
+    if (!told && v.queueTabs && v.queueTabs[id]) {
+      told = true;
+      w.q.loaded(id);
+    }
+  };
+  await w.q.open();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(injected, [...w.tabs.keys()]);
+  await w.q.loaded(injected[0]);
+  assert.equal(injected.length, 2, "a new page load is filled again");
+});
+
 test("a tab that fails while run/open is still opening others stays failed", async () => {
   let q;
   const w = world({
@@ -1001,4 +1021,22 @@ test("the Press Apply reason says that pressing may send the application", async
   const w = await onPosting();
   await w.report(hint({ press: true }));
   assert.match(w.badges.at(-1).title, /Press Apply on this page when you are ready to apply\. On some sites that sends it at once\. /);
+});
+
+test("a tab whose fill files changed on disk waits for a restart and stays in the queue", async () => {
+  let stale = true;
+  const injected = [];
+  const w = world({ queued: 1, inject: async (id) => {
+    if (stale) throw Object.assign(new Error("updated"), { stale: true });
+    injected.push(id);
+  } });
+  await w.q.open({ windowId: 7 });
+  const [id] = w.tabs.keys();
+  await w.q.loaded(id);
+  const entry = (await w.deps.store.get("queueTabs"))[id];
+  assert.deepEqual([entry.state, entry.reason], ["needs_you", "updated"]);
+  assert.ok(!w.calls.some((c) => c.path.endsWith("/finish")));
+  stale = false;
+  await w.q.loaded(id);
+  assert.deepEqual(injected, [id]);
 });

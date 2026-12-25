@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { cn } from "@/lib/cn";
@@ -24,6 +25,7 @@ import {
   type FromList,
 } from "./job-view";
 import { BackToJobs } from "./page-actions";
+import { SimilarJobs } from "./similar-jobs";
 
 /**
  * One job's page, as /jobs/[jobId] draws it (./page.tsx says what each part
@@ -116,6 +118,9 @@ export async function JobPage({
             }
           />
         </JobPanel>
+        <Suspense>
+          <SimilarJobs jobId={job.id} />
+        </Suspense>
       </div>
     </div>
   );

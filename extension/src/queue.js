@@ -37,6 +37,7 @@
     bot_check: "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
     press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
     site_down: "This site isn't answering. Try again later.",
+    updated: "HireLoop was updated on this computer. Press Restart HireLoop in the HireLoop side panel, then press Fill.",
   };
 
   const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
@@ -196,6 +197,7 @@
    */
   function create(deps) {
     let chain = Promise.resolve();
+    const heard = new Map();
     /** One change at a time: two quick run/open calls never open a job twice. */
     function serial(work) {
       const next = chain.then(work, work);
@@ -324,7 +326,7 @@
           free--;
           // Chrome may have said "complete" before the tab was the queue's.
           const loadedTab = await getTab(tab.id);
-          if (loadedTab && loadedTab.status === "complete") loaded(tab.id).catch(() => {});
+          if (loadedTab && loadedTab.status === "complete" && !(await heard.get(tab.id))) loaded(tab.id).catch(() => {});
         }
         if (!started.length && blocked) {
           throw new Error("HireLoop isn't allowed to fill job sites yet. Open Settings in the HireLoop side panel and tick Work on every job site.");
@@ -511,8 +513,9 @@
 
     /** A queue tab finished loading a page: fill it, unless it is done with or somewhere else. */
     async function loaded(tabId) {
-      const entry = (await tabs())[tabId];
-      if (!entry || !OPEN_STATES.has(entry.state)) return;
+      const open = tabs().then((all) => Boolean(all[tabId] && OPEN_STATES.has(all[tabId].state)));
+      heard.set(tabId, open.catch(() => false));
+      if (!(await open)) return;
       const tab = await getTab(tabId);
       if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) {
         await serial(async () => {
@@ -533,6 +536,10 @@
           await serial(async () => {
             const now = (await tabs())[tabId];
             if (!now || (now.state !== "filling" && now.reason !== "site_down")) return; // A later page of a form it already filled, or failed already.
+            if (err && err.stale) {
+              await setState(tabId, "needs_you", false, "updated");
+              return;
+            }
             if (/showing error page/i.test(err && err.message)) {
               await setState(tabId, "needs_you", false, "site_down");
               return;
@@ -607,10 +614,17 @@
       const frameId = submitFrame(frames);
       if (frameId == null) return false;
       const all = await tabs();
-      if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed) return false;
+      if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed || all[tabId].refilled) return false;
       all[tabId].pressed = true;
       await saveTabs(all);
-      const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => false);
+      const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => null);
+      if (pressed === false) {
+        const now = await tabs();
+        if (now[tabId]) {
+          delete now[tabId].pressed;
+          await saveTabs(now);
+        }
+      }
       if (pressed) deps.badge(tabId, "↑", "HireLoop Auto Apply: submitting for you");
       return Boolean(pressed);
     }
@@ -658,6 +672,7 @@
 
     /** Chrome closed the tab: a queue tab not yet submitted shows as Tab Closed. */
     function removed(tabId) {
+      heard.delete(tabId);
       return serial(() => forget(tabId, true));
     }
 

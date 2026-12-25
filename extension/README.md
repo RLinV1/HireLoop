@@ -19,7 +19,7 @@ You stay in charge of every application.
   country saved on your profile, else the code your phone number is written
   with (`+44 ...`), else your saved country's (a saved one is not marked).
   A country code list you search is searched by the country's name first.
-  Beside a country code box that got your code, the phone box gets your
+  Beside a country code box that holds your code (filled, or already set by the page), the phone box gets your
   number without it (`20 7946 0958`), so the code isn't sent twice.
   "Where will you be working from?" gets the Work Location saved on your
   profile, else your home location, marked for you to check.
@@ -30,7 +30,8 @@ You stay in charge of every application.
   same fact (your phone's digits, a link without `https://`, a ZIP without
   its +4) or, when none fits, nothing, listed for you with the box's limit
   ("This box takes at most 4 characters"). A drafted answer longer than its
-  box's limit is cut at its last whole sentence that fits.
+  box's limit is cut at its last whole sentence that fits, and the note
+  under the box says so. A small box asks for a draft of its size.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into
@@ -75,6 +76,26 @@ extension. The server side is `backend/app/routers/autofill.py`.
 4. Pin the extension to the toolbar.
 
 There is no build step. The extension is plain JavaScript.
+
+## Update an unpacked install
+
+After a `git pull`, Chrome still runs the old service worker, while each Fill
+reads the new content scripts from disk. The two can disagree. The service
+worker therefore keeps a fingerprint of its files (`manifest.json`, the worker
+and what it imports, the content scripts and `page-panel.js`), taken when the
+extension is installed or reloaded, and compares it with the disk:
+
+- When a page finishes loading (at most once a minute) and the files changed,
+  it restarts itself. It waits while an Auto Apply tab is open, a Submit is
+  unconfirmed, a fill or a saved draft is under way, or a HireLoop panel is
+  open.
+- When you press Fill first, it fills nothing and shows **Restart HireLoop**.
+  Press it, open the panel and press Fill again. The Auto Apply queue is kept.
+
+To do it by hand, press the reload arrow on HireLoop in `chrome://extensions`.
+Do that once for the update that first brings this check, because the old
+worker does not have it. A Chrome Web Store install updates itself and skips
+the check.
 
 ## Connect it to your server
 

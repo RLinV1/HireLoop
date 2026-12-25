@@ -34,6 +34,7 @@ import {
   type Choice,
 } from "./resume-picker";
 import { rememberStage } from "./shown-list";
+import { useStartApplying } from "./use-start-applying";
 import { externalHref } from "@/lib/path-segment";
 
 /** "Did You Apply?"'s own choice: the student applied without a resume. */
@@ -76,6 +77,11 @@ const NO_RESUME = "none";
  * whether the student applied; a card's Apply Now once linked straight to the
  * employer and recorded neither.
  *
+ * APPLY NOW PUTS THE JOB IN PROGRESS (2026-12-25, the user's ask): the
+ * click writes it (`useStartApplying`), and the lists hear of it only when
+ * the dialog closes, since an in progress job leaves the feed and its card
+ * holds the dialog.
+ *
  * A JOB MARKED APPLIED LEAVES EVERY LIST AT ONCE (KAN-217): Yes tells the
  * shown list (`rememberStage`), so the rail beside a job's page and a list
  * Next kept for Back drop it too, as Save does. A list that draws its cards
@@ -114,6 +120,7 @@ export function ApplyButton({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const { begin, settle } = useStartApplying(jobId, title);
 
   function marked() {
     setOpen(false);
@@ -138,7 +145,9 @@ export function ApplyButton({
         rel="noopener noreferrer"
         className={buttonClasses({ size: "sm", variant, className })}
         onClick={() => {
-          if (canMarkApplied && !applied) setOpen(true);
+          if (!canMarkApplied || applied) return;
+          begin();
+          setOpen(true);
         }}
       >
         Apply Now
@@ -149,7 +158,10 @@ export function ApplyButton({
         jobId={jobId}
         title={title}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) void settle();
+        }}
         onApplied={marked}
       />
     </>

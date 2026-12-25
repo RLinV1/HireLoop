@@ -25,6 +25,9 @@ GET  /applicants/{id}/applications?stage=queued&stage=needs_you
      ?scored=true adds `match`, the Jobs page's score, and its `highlights`
      to each open one
      (the Applications page; null while the experience bank is empty).
+GET  /applicants/{id}/applications/counts
+     How many of them are queued and how many need the applicant:
+     {"queued", "needs_you"}, for the sidebar and the desktop app's tray.
 GET  /applicants/{id}/applications/next?skip=<job id>&skip=...&only=<job id>...
      What the extension fills next: the oldest queued application whose job
      posting is open, or null when none is left. ?skip= leaves out the jobs
@@ -186,6 +189,7 @@ from app.schemas.applications import (
     FinishRequest,
     FlagAnswer,
     OwnAnswer,
+    QueueCounts,
     QueueRequest,
     SavedAnswer,
     WrittenAnswer,
@@ -259,6 +263,20 @@ async def list_applications(
     assert_applicant_owns(account, applicant_id)
     return await pipeline.list_applications(
         db, applicant_id, stage, score_for=account if scored else None
+    )
+
+
+@router.get("/applications/counts", response_model=QueueCounts)
+async def queue_counts(
+    applicant_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    db: AsyncSession = Depends(get_session),
+) -> QueueCounts:
+    assert_applicant_owns(account, applicant_id)
+    counts = await pipeline.queue_counts(db, applicant_id)
+    return QueueCounts(
+        queued=counts.get(application_stage.queued, 0),
+        needs_you=counts.get(application_stage.needs_you, 0),
     )
 
 

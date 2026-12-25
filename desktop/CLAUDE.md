@@ -101,7 +101,8 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 - **The website is the app.** `website.ts` loads it in a `WebContentsView`
   over the whole window:
   - it stays on the website's origin (`sameSite`); any other link, redirect
-    or new window opens in the default browser (http and https only);
+    or new window opens in the default browser (http and https), and an email link in the
+    mail app (`isMailLink`: never one that names a file to attach);
   - its cookies are its own, apart from the user's browser; Change Server
     (and connecting to another address) first asks the website to end the
     session (`POST /api/sign-out`, `signOutAt` in `main.ts`, five seconds at

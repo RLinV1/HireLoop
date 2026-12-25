@@ -46,7 +46,7 @@
   const FACT = new RegExp([
     "\\bcertif", "\\battest", "\\baccurate\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
     "\\bfalsif", "\\bmisrepresent", "\\bomission",
-    "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?!.{0,60}\\b(process|collect|stor(e|ing)|retain|keep|us(e|ing))\\b)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
+    "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?! ((\\S+ ){1,6}?to (process|collect|store|use|retain|keep)|(the )?(processing|collection|storage|use) of)\\b)", "\\bauthori[sz]e\\b.*\\b(releas|verif|obtain|contact|investigat)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
     "\\b(18|eighteen|21)\\b", "\\bage\\b", "\\bover the age\\b",
     "\\bbackground (check|screen|investigation)", "\\bcriminal\\b", "\\bdrug\\b", "\\bcredit (check|report)", "\\breference check",
     "\\bveteran", "\\bdisabilit", "\\bself[- ]?identif", "\\bgender\\b", "\\brace\\b", "\\bethnic", "\\bhispanic\\b", "\\beeo\\b",
@@ -70,7 +70,7 @@
 
   const REFUSAL = /\b(not|don['\u2019]?t|doesn['\u2019]?t|opt(ing|ed)?[- ]?out|unsubscribe|declin(e|ing)|refus(e|ing)|object(ing)? to|withdraw(ing)?|revok(e|ing)|disagree)\b/i;
 
-  const RIGHTS = /\b(if (you|i) (do not|don['\u2019]?t) (agree|accept|consent)|(may|can|right to|free to) (also )?(withdraw|revoke|object))\b[^.;]*/gi;
+  const RIGHTS = /\bif (you|i) (do not|don['\u2019]?t) (agree|accept|consent)\b[^.;,]*, (please )?(do not|don['\u2019]?t) (apply|submit|continue|proceed)\b|\b(may|can|right to|free to) (also )?(withdraw|revoke|object)\b((?!\b(and|but|not|don)\b)[^.;,])*/gi;
 
   const HISTORY = /\b(never|previously|formerly|ever been|worked (for|at)|employed|(current|former|previous) employee|convict(ed|ion)?|felony|terminated|dismissed|fired|debarred|relative|related to)\b/i;
 

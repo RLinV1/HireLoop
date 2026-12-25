@@ -28,3 +28,15 @@ export function isWebAddress(url: string): boolean {
     return false;
   }
 }
+
+const MAIL_FIELDS = new Set(["to", "cc", "bcc", "subject", "body"]);
+
+export function isMailLink(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "mailto:" || !(u.pathname || u.searchParams.get("to"))) return false;
+    return [...u.searchParams.keys()].every((k) => MAIL_FIELDS.has(k.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
