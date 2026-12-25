@@ -37,7 +37,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -370,6 +370,13 @@ class LocationResolver:
         rewritten = False
         for segment in self._segments(text):
             pieces = [p for raw in _PIECE_SPLIT.split(segment) for p in self._read(raw)]
+            named = max((i for i, p in enumerate(pieces) if "US" in p.countries), default=0)
+            if named:
+                us_city = [self._names_us_city(p) for p in pieces]
+                pieces = [
+                    self._in_us(p, keep_major=any(us_city[:i] + us_city[i + 1:])) if i < named else p
+                    for i, p in enumerate(pieces)
+                ]
             cities: list[str] | None = [] if not _ARRANGEMENT_RE.search(normalize(segment)) else None
             here: list[Place] = []
             for group in self._group(pieces):
@@ -418,6 +425,21 @@ class LocationResolver:
         if place is None or place not in here:
             return None
         return code[2] if country != "US" else _city_label(found, place)
+
+    def _names_us_city(self, piece: _Piece) -> bool:
+        return not piece.countries and any(
+            self._is_us(c.country) and (not piece.regions or self._fits(c, piece))
+            for c in piece.all_cities
+        )
+
+    def _in_us(self, piece: _Piece, keep_major: bool) -> _Piece:
+        if piece.regions or piece.countries:
+            return piece
+        own, alternate = (
+            [c for c in tier if self._is_us(c.country) or (keep_major and c.population >= _MAJOR_CITY)]
+            for tier in piece.cities
+        )
+        return replace(piece, cities=(own, alternate))
 
     def _segments(self, text: str) -> list[str]:
         out = []
@@ -534,7 +556,12 @@ class LocationResolver:
         '''
         if CITY not in piece.ranks or group.head is None or not group.head.all_cities:
             return True
-        return any(self._fits(c, piece) for c in group.head.all_cities)
+        if any(self._fits(c, piece) for c in group.head.all_cities):
+            return True
+        names_us_state = any(country == "US" for country, _ in piece.regions)
+        return names_us_state and not group.head.countries and not any(
+            self._is_us(c.country) or c.population >= _MAJOR_CITY for c in group.head.cities[0]
+        )
 
     @staticmethod
     def _fits(city: _City, qualifier: _Piece) -> bool:
