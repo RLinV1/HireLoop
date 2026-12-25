@@ -26,10 +26,10 @@ class Titles:
         return frozenset({title})
 
 
-def _described(title, description="About the job"):
+def _described(title, description="About the job", stored="a slug"):
     job = Job("icims", "acme", "Acme", "1", title, URL_A)
     job = replace(job, page=Page(providers.PAGE_VERSION, description, Facts()))
-    return SimpleNamespace(apply_url=URL_A, schedule_id="board"), job, None
+    return SimpleNamespace(apply_url=URL_A, schedule_id="board", title=stored), job, None
 
 
 class Conn:
@@ -55,6 +55,11 @@ def test_a_page_title_retags_the_posting_it_was_written_to(monkeypatch):
         conn, [_described("The Page's Title")], role_resolver=Titles()
     ))
     assert seen == [({URL_A: frozenset({"The Page's Title"})}, {URL_A: "job"})]
+
+
+def test_a_page_that_tells_nothing_is_tried_again():
+    said = _described("a slug", description=None)
+    assert asyncio.run(descriptions.commit_description_batch(Conn([]), [said])) == (0, 1)
 
 
 def test_an_import_tags_a_slug_from_the_stored_title(monkeypatch):
@@ -149,11 +154,11 @@ async def test_a_page_with_no_description_wipes_nothing(database):
         await _seed_posting(conn, URL_A)
         await conn.execute(text("UPDATE job_postings SET description = 'About', min_years_experience = 2"))
         await update_sources(conn, board, [(URL_A, "1")])
-        row, job, error = _described("backend intern", description=None)
+        row, job, error = _described("Backend Intern II", description=None)
         row.schedule_id = board
         await descriptions.commit_description_batch(conn, [(row, job, error)])
         posting = (await conn.execute(text(
             "SELECT title, description, min_years_experience FROM job_postings"
         ))).one()
-        assert tuple(posting) == ("Backend Intern", "About", 2)
+        assert tuple(posting) == ("Backend Intern II", "About", 2)
         assert await conn.scalar(text("SELECT description_version FROM job_sources")) == providers.PAGE_VERSION

@@ -91,23 +91,30 @@ _STALE_QUERY = text("""\
 _BULK_UPDATE_POSTINGS = text("""\
     UPDATE job_postings jp SET
         title = COALESCE(v.title, jp.title),
-        description = v.description,
-        embedding = CASE WHEN jp.description IS DISTINCT FROM v.description
+        description = COALESCE(v.description, jp.description),
+        embedding = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                          THEN NULL ELSE jp.embedding END,
-        keywords = CASE WHEN jp.description IS DISTINCT FROM v.description
+        keywords = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                         THEN NULL ELSE jp.keywords END,
-        keywords_hash = CASE WHEN jp.description IS DISTINCT FROM v.description
+        keywords_hash = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                               THEN NULL ELSE jp.keywords_hash END,
-        job_type = v.job_type::job_type,
-        experience_level = v.experience_level::experience_level,
+        job_type = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.job_type, v.job_type::job_type) ELSE v.job_type::job_type END,
+        experience_level = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.experience_level, v.experience_level::experience_level) ELSE v.experience_level::experience_level END,
         work_style = COALESCE(v.work_style::work_style, jp.work_style),
-        salary_min = v.salary_min,
-        salary_max = v.salary_max,
+        salary_min = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.salary_min, v.salary_min) ELSE v.salary_min END,
+        salary_max = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.salary_max, v.salary_max) ELSE v.salary_max END,
         salary_currency = COALESCE(v.salary_currency, jp.salary_currency),
         salary_period = COALESCE(v.salary_period::salary_period, jp.salary_period),
-        min_years_experience = v.min_years,
-        start_term = v.start_term,
-        sponsorship = v.sponsorship::visa_sponsorship,
+        min_years_experience = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.min_years_experience, v.min_years) ELSE v.min_years END,
+        start_term = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.start_term, v.start_term) ELSE v.start_term END,
+        sponsorship = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+            THEN COALESCE(jp.sponsorship, v.sponsorship::visa_sponsorship) ELSE v.sponsorship::visa_sponsorship END,
         posted_at = COALESCE(jp.posted_at, v.posted_at),
         updated_at = now()
     FROM unnest(
@@ -125,7 +132,6 @@ _BULK_UPDATE_POSTINGS = text("""\
            min_years, start_term, sponsorship, posted_at, title)
     WHERE jp.apply_url = v.apply_url
       AND jp.company_id IS NULL AND jp.status = 'published'
-      AND (v.description IS NOT NULL OR jp.description IS NULL)
     RETURNING jp.id, jp.apply_url
 """)
 
@@ -298,7 +304,11 @@ async def commit_description_batch(
     for row, described, error in batch:
         if error == "refused":
             continue
-        if described and described.page:
+        untold = (
+            described and described.page and PROVIDERS[described.ats].page_title
+            and not described.page.description and described.title == row.title
+        )
+        if described and described.page and not untold:
             facts = described.page.facts
             pay = facts.pay if facts else None
             urls.append(row.apply_url)

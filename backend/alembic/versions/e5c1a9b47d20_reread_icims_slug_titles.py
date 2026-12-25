@@ -5,7 +5,7 @@ page's title was stored is not read again. This marks those sources to be read
 once more. Data only.
 
 Revision ID: e5c1a9b47d20
-Revises: d41a7c93e5b2
+Revises: d3a7f5c1e842
 Create Date: 2026-12-24 00:00:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'e5c1a9b47d20'
-down_revision: str | Sequence[str] | None = 'd41a7c93e5b2'
+down_revision: str | Sequence[str] | None = 'd3a7f5c1e842'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
