@@ -73,6 +73,26 @@ extension. The server side is `backend/app/routers/autofill.py`.
 
 There is no build step. The extension is plain JavaScript.
 
+## Update an unpacked install
+
+After a `git pull`, Chrome still runs the old service worker, while each Fill
+reads the new content scripts from disk. The two can disagree. The service
+worker therefore keeps a fingerprint of its files (`manifest.json`, the worker
+and what it imports, the content scripts and `page-panel.js`), taken when the
+extension is installed or reloaded, and compares it with the disk:
+
+- When a page finishes loading (at most once a minute) and the files changed,
+  it restarts itself. It waits while an Auto Apply tab is open, a Submit is
+  unconfirmed, a fill or a saved draft is under way, or a HireLoop panel is
+  open.
+- When you press Fill first, it fills nothing and shows **Restart HireLoop**.
+  Press it, open the panel and press Fill again. The Auto Apply queue is kept.
+
+To do it by hand, press the reload arrow on HireLoop in `chrome://extensions`.
+Do that once for the update that first brings this check, because the old
+worker does not have it. A Chrome Web Store install updates itself and skips
+the check.
+
 ## Connect it to your server
 
 1. Run HireLoop (`selfhost/README.md`). The extension needs the **API**

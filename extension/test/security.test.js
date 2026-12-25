@@ -71,7 +71,7 @@ function fakeIndexedDB() {
 }
 
 /** background.js in a sandbox: its message listener and everything it touched. */
-function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}, session = null, local = {}, tabs = [], timers = true, sidePanel = true, injectable = true } = {}) {
+function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}, session = null, local = {}, tabs = [], timers = true, sidePanel = true, injectable = true, manifest = {}, contexts = [] } = {}) {
   const listeners = {};
   const event = (name) => ({ addListener: (fn) => {
     const before = listeners[name];
@@ -83,8 +83,12 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
   const tabMessages = [];
   const created = [];
   const panelOptions = [];
+  const reloads = [];
+  const disk = {};
+  const unreadable = new Set();
   const chrome = {
-    runtime: { id: ID, sendMessage: async () => {}, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
+    runtime: { id: ID, sendMessage: async () => {}, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed"), getManifest: () => manifest, getContexts: async () => [{ contextType: "BACKGROUND" }, ...contexts],
+      reload: () => reloads.push(chrome.storage.local.get("fingerprint")) },
     storage: {
       local: area({ apiUrl, email: "sam@example.com", ...local }),
       session: area(session || { accessToken: "access-1", expiresAt: Date.now() / 1000 + 3600 }),
@@ -119,6 +123,12 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
     commands: { onCommand: event("command") },
   };
   async function fetch(url, init = {}) {
+    const own = `chrome-extension://${ID}/`;
+    if (String(url).startsWith(own)) {
+      const file = String(url).slice(own.length);
+      if (unreadable.has(file)) throw new TypeError("Failed to fetch");
+      return new Response(disk[file] ?? fs.readFileSync(path.join(root, file), "utf8"));
+    }
     const { apiUrl: savedApiUrl } = await chrome.storage.local.get("apiUrl");
     fetches.push({ url: String(url), init, body: init.body ? JSON.parse(init.body) : undefined, savedApiUrl });
     const { pathname } = new URL(url);
@@ -133,10 +143,10 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
   context = vm.createContext({
     chrome, importScripts, fetch, indexedDB: fakeIndexedDB(), Response,
     // timers: false drops the worker's later page checks, so the test ends at once.
-    setTimeout: timers ? setTimeout : () => 0, clearTimeout, URL, URLSearchParams, btoa, console,
+    setTimeout: timers ? setTimeout : () => 0, clearTimeout, URL, URLSearchParams, btoa, console, crypto, TextEncoder,
   });
   vm.runInContext(BACKGROUND, context, { filename: "background.js" });
-  return { listener: listeners.message, listeners, fetches, injected, removed, tabMessages, created, panelOptions, chrome };
+  return { listener: listeners.message, listeners, fetches, injected, removed, tabMessages, created, panelOptions, reloads, disk, unreadable, chrome };
 }
 
 /** One message, as Chrome delivers it; resolves with the answer, or {dropped} when the worker never answers. */
@@ -581,4 +591,127 @@ test("the panel on the page asks about the page it names, not its own address", 
   const answer = await send(w, { type: "resumes", tabId: 7, pageUrl: url }, { ...POPUP, tab: { id: 7, url }, frameId: 4 });
   assert.equal(answer.ok, true, answer.error);
   assert.equal(new URL(w.fetches[0].url).searchParams.get("page_url"), url);
+});
+
+const changed = (w, file = "src/content/fill.js") => { w.disk[file] = "changed on disk"; };
+const fill = (w) => send(w, { type: "fillTab", tabId: 7 }, POPUP);
+const loadPage = async (w) => {
+  w.listeners.updated(7, { status: "complete" });
+  await new Promise((r) => setTimeout(r, 400));
+};
+const saved = async (w) => (await w.chrome.storage.local.get("fingerprint")).fingerprint;
+
+test("the first Fill saves the files' fingerprint, and unchanged files still fill", async () => {
+  const w = worker();
+  assert.equal((await fill(w)).ok, true);
+  const first = await saved(w);
+  assert.match(first, /^[0-9a-f]{64}$/);
+  assert.equal((await fill(w)).ok, true);
+  assert.equal(await saved(w), first);
+  assert.equal(w.injected.length, 2);
+});
+
+test("a Fill after the files changed on disk injects nothing and says why", async () => {
+  for (const file of ["manifest.json", "src/background.js", "src/queue.js", "src/content/submit.js", "src/content/page-panel.js"]) {
+    const w = worker();
+    await fill(w);
+    changed(w, file);
+    const answer = await fill(w);
+    assert.equal(answer.ok, false, file);
+    assert.equal(answer.stale, true, file);
+    assert.match(answer.error, /HireLoop was updated on this computer.*Restart HireLoop/);
+    assert.equal(w.injected.length, 1, file);
+  }
+});
+
+test("a reload of the extension saves the new fingerprint, a Chrome update doesn't", async () => {
+  const w = worker();
+  await fill(w);
+  changed(w);
+  w.listeners.installed({ reason: "chrome_update" });
+  assert.equal((await fill(w)).ok, false);
+  w.listeners.installed({ reason: "update" });
+  assert.equal((await fill(w)).ok, true);
+});
+
+test("a Chrome Web Store install and an unreadable file are never stale", async () => {
+  const store = worker({ manifest: { update_url: "https://clients2.google.com/service/update2/crx" }, local: { fingerprint: "old" } });
+  assert.equal((await fill(store)).ok, true);
+  const broken = worker({ local: { fingerprint: "old" } });
+  broken.unreadable.add("src/content/fill.js");
+  assert.equal((await fill(broken)).ok, true);
+});
+
+test("frames that load late get nothing from changed files", async () => {
+  const w = worker({ local: { fingerprint: "old" } });
+  const answer = await send(w, { type: "fillFrames" }, page("https://careers.acme.example/"));
+  assert.equal(answer.ok, true, answer.error);
+  assert.equal(w.injected.length, 0);
+});
+
+test("a finished page load restarts stale HireLoop once, with the new fingerprint saved first", async () => {
+  const w = worker();
+  await loadPage(w);
+  assert.equal(w.reloads.length, 0);
+  changed(w);
+  await w.chrome.storage.session.remove("staleCheckedAt");
+  const old = await saved(w);
+  await loadPage(w);
+  assert.equal(w.reloads.length, 1);
+  assert.notEqual((await w.reloads[0]).fingerprint, old);
+  await w.chrome.storage.session.remove("staleCheckedAt");
+  await loadPage(w);
+  assert.equal(w.reloads.length, 1, "no loop");
+});
+
+test("page loads within a minute don't read the files again", async () => {
+  const w = worker();
+  await loadPage(w);
+  changed(w);
+  await loadPage(w);
+  assert.equal(w.reloads.length, 0);
+});
+
+test("HireLoop doesn't restart itself while something would be lost", async () => {
+  const signedIn = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600 };
+  const cases = {
+    "a queue tab": { session: { queueTabs: { 3: { state: "ready", jobId: "x", url: "https://a.example/" } } } },
+    "a pending submit": { session: { pendingSubmits: { 3: { at: Date.now() } } } },
+    "a form in progress": { session: { drafts: { 3: {} } } },
+    "a fill": { session: { busyTabs: { 3: Date.now() } } },
+    "the panel on a page": { session: { pagePanels: { 3: true } } },
+    "the side panel": { contexts: [{ contextType: "SIDE_PANEL" }] },
+  };
+  for (const [what, options] of Object.entries(cases)) {
+    const w = worker({ local: { fingerprint: "old" }, ...options, session: { ...signedIn, ...options.session } });
+    await loadPage(w);
+    assert.equal(w.reloads.length, 0, what);
+  }
+});
+
+test("a fill the page reports holds the restart until it ends", async () => {
+  const w = worker({ local: { fingerprint: "old" } });
+  w.listener({ type: "fillBusy", busy: true }, page("https://careers.acme.example/"), () => {});
+  await loadPage(w);
+  assert.equal(w.reloads.length, 0);
+  w.listener({ type: "fillBusy", busy: false }, page("https://careers.acme.example/"), () => {});
+  await w.chrome.storage.session.remove("staleCheckedAt");
+  await loadPage(w);
+  assert.equal(w.reloads.length, 1);
+});
+
+test("Restart HireLoop keeps the queue and works from the panel only", async () => {
+  const queueTabs = { 3: { state: "ready", jobId: "x", url: "https://a.example/" } };
+  const w = worker({ local: { fingerprint: "old" }, session: { accessToken: "a", queueTabs } });
+  assert.equal((await send(w, { type: "restart" }, page("https://careers.acme.example/"))).ok, false);
+  assert.equal(w.reloads.length, 0);
+  assert.equal((await send(w, { type: "stale" }, POPUP)).data, true);
+  assert.equal((await send(w, { type: "restart" }, POPUP)).ok, true);
+  assert.equal(w.reloads.length, 1);
+  const { carried } = await w.chrome.storage.local.get("carried");
+  assert.deepEqual(carried, { queueTabs });
+  const next = worker({ local: { carried } });
+  assert.equal((await send(next, { type: "stale" }, POPUP)).data, false);
+  assert.deepEqual((await next.chrome.storage.session.get("queueTabs")).queueTabs, queueTabs);
+  assert.equal((await next.chrome.storage.local.get("carried")).carried, undefined);
 });

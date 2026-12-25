@@ -37,6 +37,7 @@
     bot_check: "This site wants to check you are a person. Finish its check; if the form doesn't fill, press Fill in the HireLoop side panel.",
     press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
     site_down: "This site isn't answering. Try again later.",
+    updated: "HireLoop was updated on this computer. Press Restart HireLoop in the HireLoop side panel, then press Fill.",
   };
 
   const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
@@ -533,6 +534,10 @@
           await serial(async () => {
             const now = (await tabs())[tabId];
             if (!now || (now.state !== "filling" && now.reason !== "site_down")) return; // A later page of a form it already filled, or failed already.
+            if (err && err.stale) {
+              await setState(tabId, "needs_you", false, "updated");
+              return;
+            }
             if (/showing error page/i.test(err && err.message)) {
               await setState(tabId, "needs_you", false, "site_down");
               return;
