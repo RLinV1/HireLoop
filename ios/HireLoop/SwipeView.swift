@@ -34,7 +34,8 @@ struct SwipeView: View {
             .padding(.vertical, 8)
             ZStack {
                 if state.cards.isEmpty {
-                    if state.loading {
+                    // Swipes still on their way refill the deck when they land.
+                    if state.loading || state.writing > 0 {
                         ProgressView()
                     } else {
                         EmptyDeck(
