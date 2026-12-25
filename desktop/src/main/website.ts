@@ -51,6 +51,7 @@ export class Website {
     const ses = Website.session();
     await ses.clearStorageData();
     await ses.clearCache();
+    await ses.clearAuthCache();
   }
 
   get current(): WebStatus {

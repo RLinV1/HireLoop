@@ -26,6 +26,7 @@ interface StandIn {
     countsDown: boolean;
     redirectSession: boolean;
     log: string[];
+    signOuts: { signedIn: boolean; site: string | null }[];
   };
   close(): Promise<void>;
 }
@@ -225,6 +226,51 @@ test("the tray says when the server can't be reached, and clears it when a look 
   await app.close();
 });
 
+test("after a look can't reach the server, the next come after 1, 2, then 5 minutes, and ten once one works", async () => {
+  const { app, page } = await launch();
+  const tray = await watchTray(app);
+  // The tray's next-look timers are recorded, and fired here instead of waited for.
+  await app.evaluate(() => {
+    const timers: { ms: number; fire: () => void }[] = [];
+    (globalThis as unknown as { looks: typeof timers }).looks = timers;
+    const real = globalThis.setTimeout;
+    globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => {
+      const handle = real(fn, ms, ...rest);
+      if (ms === 60_000 || ms === 120_000 || ms === 300_000 || ms === 600_000) {
+        timers.push({
+          ms,
+          fire: () => {
+            clearTimeout(handle);
+            fn();
+          },
+        });
+      }
+      return handle;
+    }) as typeof setTimeout;
+  });
+  type Looks = { looks: { ms: number; fire: () => void }[] };
+  const next = () => app.evaluate(() => (globalThis as unknown as Looks).looks.at(-1)?.ms ?? null);
+  const count = () => app.evaluate(() => (globalThis as unknown as Looks).looks.length);
+  /** Runs the next look now, and answers the wait it sets for the one after. */
+  const fire = async () => {
+    const before = await count();
+    await app.evaluate(() => (globalThis as unknown as Looks).looks.at(-1)!.fire());
+    await expect.poll(count).toBeGreaterThan(before);
+    return next();
+  };
+  await signIn(await connect(app, page));
+  await expect.poll(tray.menu).toContain("2 jobs in your queue · 1 need you");
+  await expect.poll(next).toBe(600_000);
+  server.state.countsDown = true;
+  for (const wait of [60_000, 120_000, 300_000, 300_000]) expect(await fire()).toBe(wait);
+  expect((await tray.menu()).some((l) => l.startsWith("Couldn't reach your server"))).toBe(true);
+  server.state.countsDown = false;
+  server.state.counts = { queued: 1, needs_you: 0 };
+  expect(await fire()).toBe(600_000);
+  await expect.poll(tray.menu).toContain("1 job in your queue");
+  await app.close();
+});
+
 test("the window coming forward looks at most once per 30 seconds", async () => {
   const { app, page } = await launch();
   const tray = await watchTray(app);
@@ -255,6 +301,10 @@ test("Change Server signs the website out here and asks for an address", async (
   await signIn(await connect(app, page));
   await pressMenu(app, "File", "Change Server…");
   await expect(page.locator("#address")).toBeVisible();
+  // The website was asked to end the session, with its sign-in, as its own request (never another site's).
+  expect(server.state.signOuts).toHaveLength(1);
+  expect(server.state.signOuts[0]!.signedIn).toBe(true);
+  expect([null, "none", "same-origin"]).toContain(server.state.signOuts[0]!.site);
   const site = await connect(app, page);
   await expect(site.locator("#page")).toHaveText("/login");
   await app.close();
