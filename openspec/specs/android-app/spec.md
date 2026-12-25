@@ -393,6 +393,13 @@ The Android app SHALL keep the swipes still on their way to the server and the s
 - **WHEN** the phone signs in to another server or applicant
 - **THEN** the swipes saved for the earlier one are dropped, never sent
 
+### Requirement: A saved Undo is offered for a day
+The Android app SHALL offer an Undo saved from before the app was killed only within a day of the deck's last change. After that it SHALL drop the Undo and still send the unsent swipes.
+
+#### Scenario: Opened two days later
+- **WHEN** the applicant swipes, the app is killed and it is opened again two days later
+- **THEN** Undo is not offered, and the swipe stays as the server took it
+
 ### Requirement: A saved swipe never overrides a later change
 Before it sends a swipe saved from before the app was killed, the Android app SHALL read whether the job has an application by now. When it has one, the app SHALL leave that application as it is and send nothing.
 
