@@ -1,4 +1,5 @@
 import urllib.error
+import urllib.request
 
 import pytest
 
@@ -49,3 +50,9 @@ def test_body_over_max_raises(monkeypatch):
     monkeypatch.setattr(web._OPENER, "open", lambda req, *, timeout: _Response(b"x" * 101))
     with pytest.raises(ValueError, match="exceeds"):
         web.get("https://boards.example.com/huge", timeout=3)
+
+
+def test_a_cookie_opener_keeps_cookies_and_still_refuses_another_origin() -> None:
+    handlers = web.cookie_opener().handlers
+    assert any(isinstance(h, urllib.request.HTTPCookieProcessor) for h in handlers)
+    assert any(isinstance(h, web._SameOriginRedirects) for h in handlers)

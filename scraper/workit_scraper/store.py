@@ -394,6 +394,10 @@ def carry(job: Job, before: dict[str, Job]) -> Job:
     if not old:
         return job
     provider = PROVIDERS.get(job.ats)
+    if provider and provider.first_date:
+        dates = [stamp for stamp in (job.posted_at, old.posted_at) if stamp]
+        job = replace(job, posted_at=min(dates, default=None))
+        old = replace(old, posted_at=job.posted_at)
     if provider and provider.job_url is None:
         return replace(job, posted_at=job.posted_at or old.posted_at)
     if provider and provider.page_title and job.page is None and old.page is not None:

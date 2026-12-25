@@ -134,6 +134,10 @@ let bundledContract = #"""
           "label": "BambooHR"
         },
         {
+          "value": "brassring",
+          "label": "BrassRing"
+        },
+        {
           "value": "dayforce",
           "label": "Dayforce"
         },
@@ -168,6 +172,10 @@ let bundledContract = #"""
         {
           "value": "paylocity",
           "label": "Paylocity"
+        },
+        {
+          "value": "phenom",
+          "label": "Phenom"
         },
         {
           "value": "pinpoint",

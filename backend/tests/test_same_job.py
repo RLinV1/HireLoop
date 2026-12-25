@@ -75,6 +75,7 @@ def test_company_key_drops_only_legal_words_and_the():
     ("Palantir Technologies", "Palantir"),
     ("CACI International Inc", "CACI"),
     ("SambaNova", "SambaNova Systems"),
+    ("General Atomics Aeronautical Systems, Inc.", "General Atomics"),
 ])
 def test_a_company_two_sources_name_differently_is_one(one, other):
     assert company_key(one) == company_key(other)

@@ -4,8 +4,8 @@ from typing import Literal, get_args
 from app.auto_apply.hosts import SYSTEM_HOSTS
 
 JobSiteKey = Literal[
-    "ashby", "bamboohr", "dayforce", "eightfold", "greenhouse", "icims", "jazzhr", "jobvite",
-    "lever", "oracle", "paylocity", "pinpoint", "recruitee", "rippling", "smartrecruiters",
+    "ashby", "bamboohr", "brassring", "dayforce", "eightfold", "greenhouse", "icims", "jazzhr", "jobvite",
+    "lever", "oracle", "paylocity", "phenom", "pinpoint", "recruitee", "rippling", "smartrecruiters",
     "successfactors", "tiktok", "ukg", "workable", "workday", "company", "boards", "simplify", "jobright",
 ]
 JobSourceKey = Literal["boards", "simplify", "jobright"]
@@ -15,6 +15,7 @@ FOLDED = {"jibe": "icims"}
 
 HOSTS = SYSTEM_HOSTS | {
     "bamboohr": ("bamboohr.com",),
+    "brassring": ("sjobs.brassring.com",),
     "dayforce": ("dayforcehcm.com",),
     "jazzhr": ("applytojob.com",),
     "jobright": ("jobright.ai",),

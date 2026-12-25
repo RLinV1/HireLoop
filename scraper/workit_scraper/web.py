@@ -50,13 +50,23 @@ def stats() -> dict[str, int]:
         return {"requests": _requests, "received_bytes": _received_bytes}
 
 
-def _send(request: urllib.request.Request, timeout: float) -> bytes:
+def cookie_opener() -> urllib.request.OpenerDirector:
+    """An opener that keeps one board read's cookies, for a list that answers only
+    within the session its search page started (BrassRing). Same redirect rule."""
+    return urllib.request.build_opener(_SameOriginRedirects, urllib.request.HTTPCookieProcessor())
+
+
+def _send(
+    request: urllib.request.Request,
+    timeout: float,
+    opener: urllib.request.OpenerDirector | None = None,
+) -> bytes:
     """Open `request` and return the body, counting it before it is sent, so a
     request that raises is still counted."""
     global _requests, _received_bytes
     with _lock:
         _requests += 1
-    with _OPENER.open(request, timeout=timeout) as response:
+    with (opener or _OPENER).open(request, timeout=timeout) as response:
         chunks: list[bytes] = []
         total = 0
         while True:
@@ -73,14 +83,25 @@ def _send(request: urllib.request.Request, timeout: float) -> bytes:
     return body
 
 
-def get(url: str, *, timeout: float, headers: dict[str, str] | None = None) -> bytes:
+def get(
+    url: str,
+    *,
+    timeout: float,
+    headers: dict[str, str] | None = None,
+    opener: urllib.request.OpenerDirector | None = None,
+) -> bytes:
     """GET `url` and return the body. HTTP errors propagate as `HTTPError`."""
     request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": USER_AGENT})
-    return _send(request, timeout)
+    return _send(request, timeout, opener)
 
 
 def post(
-    url: str, payload: object, *, timeout: float, headers: dict[str, str] | None = None
+    url: str,
+    payload: object,
+    *,
+    timeout: float,
+    headers: dict[str, str] | None = None,
+    opener: urllib.request.OpenerDirector | None = None,
 ) -> bytes:
     """POST `payload` as JSON to `url` and return the body. HTTP errors propagate
     as `HTTPError`. Same User-Agent and same-origin rule as `get`; `headers` adds
@@ -96,4 +117,4 @@ def post(
             **(headers or {}),
         },
     )
-    return _send(request, timeout)
+    return _send(request, timeout, opener)
