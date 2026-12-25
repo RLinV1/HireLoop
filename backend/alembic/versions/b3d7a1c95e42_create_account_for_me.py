@@ -1,7 +1,7 @@
 """create account for me
 
 Revision ID: b3d7a1c95e42
-Revises: a9c4e2f7b1d8
+Revises: c7e2b9d41f60
 Create Date: 2026-12-25 00:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'b3d7a1c95e42'
-down_revision: str | Sequence[str] | None = 'a9c4e2f7b1d8'
+down_revision: str | Sequence[str] | None = 'c7e2b9d41f60'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
