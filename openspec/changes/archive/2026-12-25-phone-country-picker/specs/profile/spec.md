@@ -11,7 +11,7 @@ My Profile's Contact & Links SHALL offer an optional Phone Country, a searchable
 - **WHEN** the user saves "44" as the Phone Country
 - **THEN** "+44" is saved and shown
 
-#### Scenario: Not a country
+#### Scenario: Not a calling code
 - **WHEN** the user saves "Atlantis" as the Phone Country
 - **THEN** nothing is saved and the field says "Pick a country, or enter a code such as +44."
 
