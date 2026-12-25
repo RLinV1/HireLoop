@@ -306,7 +306,7 @@ def pay(text: str | None) -> Pay | None:
 #: blurb) and "a future full-time offer" do not read as this role's terms.
 _ROLE = (
     r"(?:(?:paid|summer|fall|spring|winter)\s+)*"
-    r"(?:intern(?:ship)?|role|position|co-?op|opportunity|employment|program|job)\b"
+    r"(?:intern(?:ship)?|role|position|co-?ops?|opportunity|employment|program|job)\b"
 )
 _HOURS = r"(?:\s*\(\s*\d+\s*(?:-\s*)?(?:hrs?|hours?)\s*(?:/|per|a)\s*week\s*)?"
 _THIS_IS = r"\b(?:this|it|role|position|internship) is (?:a )?"
@@ -527,7 +527,7 @@ _BARE_MONTH = re.compile(
 )
 _BARE_SEASON = re.compile(
     rf"(?<!non-)(?<!non )\b{_SEASON}(?:\s*/\s*{_SEASON})?\s+"
-    r"(?:intern(?:ship)?s?|semester|term|co-?op|cohort|program)\b",
+    r"(?:intern(?:ship)?s?|semester|term|co-?ops?|cohort|program)\b",
     re.I,
 )
 _TITLE_SEASON = re.compile(rf"\b{_SEASON}\b", re.I)
@@ -820,7 +820,7 @@ _OTHER_VISA = re.compile(
 # alone does not, since new-grad titles carry one too.
 _FULL_TIME_ONLY = re.compile(r"\bfor\s+(?:our\s+)?full[- ]time\s+(?:positions|roles|hires)\b", re.I)
 _INTERN_TITLE = re.compile(
-    r"\bintern(?:ship)?s?\b|\bco-?op\b|\b(?:summer|fall|autumn|winter|spring)\b", re.I
+    r"\bintern(?:ship)?s?\b|\bco-?ops?\b|\b(?:summer|fall|autumn|winter|spring)\b", re.I
 )
 # IMC sponsors, except for "candidates who currently have citizenship from
 # Russia, Belarus or Iran": a rule for some nationalities says nothing of the rest.

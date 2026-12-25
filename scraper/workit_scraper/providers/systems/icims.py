@@ -64,7 +64,7 @@ def _icims_title(slug: str) -> str:
     title lower-cased, its punctuation mostly gone. "co-op" becomes "coop", which
     the filter reads as it reads "co-op"; as "co op" every iCIMS co-op was dropped
     before its page was read."""
-    text = re.sub(r"\bco-op\b", "coop", urllib.parse.unquote(slug), flags=re.I)
+    text = re.sub(r"\bco-op(s?)\b", r"coop\1", urllib.parse.unquote(slug), flags=re.I)
     return " ".join(text.replace("-", " ").split())
 
 

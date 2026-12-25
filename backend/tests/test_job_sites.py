@@ -20,7 +20,7 @@ from app.deps import (
 from app.main import app
 from app.queries.jobs import home
 from app.queries.jobs.filters import JobFilters, matching
-from app.queries.jobs.listings import fetch_listings
+from app.queries.jobs.listings import LISTING_COLUMNS, fetch_listings, to_listing
 from app.queries.preferences import known_sources
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.jobs import HomeMatches
@@ -274,3 +274,12 @@ async def test_postgres_names_and_filters_each_jobs_site(database):
         assert set(await sites(sites=["simplify", "icims"])) == {jobs[1][0], jobs[3][0]}
         assert set(await sites(sites=["simplify"])) == {jobs[1][0]}
         assert set(await sites(hidden_sites=["boards"])) == {jobs[1][0]}
+
+
+@pytest.mark.parametrize("raw", ["In-Office", "In Office", "On-site", "Hybrid", "In Person"])
+def test_a_work_model_is_not_sent_as_a_place(raw):
+    row = SimpleNamespace(**{column: None for column in (c.key for c in LISTING_COLUMNS)})
+    row.id, row.title, row.company_name, row.apply_url, row.location_raw = 1, "t", "c", "u", raw
+    listing = to_listing(row)
+    assert listing.location is None
+    assert listing.work_style == ("hybrid" if raw == "Hybrid" else "onsite")

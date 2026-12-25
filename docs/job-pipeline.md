@@ -238,7 +238,8 @@ One row per place: a country code and optionally a state (`US`, `US-CA`). Filter
 reads these rows. **No city is filtered on**: state is as fine as the filter goes.
 The card gets the city from `location_label`, written by the import from the
 resolver's pick. "Remote" has no rows, since remote is a work style. Other countries
-file under `ZZ` ("Other"). The resolver
+file under `ZZ` ("Other"). An office code ("PL-Warsaw-Lixa C") is labelled
+with its city alone, or "City, ST" in the US. The resolver
 (`backend/app/services/location_resolver.py`) handles typos and abbreviations.
 
 ### 5.3 `job_roles` and `job_role_tags`

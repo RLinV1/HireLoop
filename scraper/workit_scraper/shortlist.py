@@ -116,7 +116,7 @@ def rx(*parts: str) -> re.Pattern[str]:
 
 INTERN = rx(
     r"\bintern(?:s|ship|ships)?\b",
-    r"\bco-?op\b",
+    r"\bco-?ops?\b",
     # A student working part-time through a degree, Germany's Werkstudent: IMC's
     # "Working Student - Tech", Axon's "DSP Engineer - Werkstudent", Zoox's
     # "Contract Student Worker - Data Scientist".
@@ -737,7 +737,7 @@ BUSINESS = rx(
     r"\bbiz ?ops\b",
     r"\bstrategy (?:&|and) operations\b",
     r"\bcorporate (?:development|strategy)\b",
-    r"\boperations (?:analyst|associate|intern\w*|co-?op|coordinator|management)\b",
+    r"\boperations (?:analyst|associate|intern\w*|co-?ops?|coordinator|management)\b",
     r"\bplanning analyst\b",
     r"\bchief of staff\b",
     r"\bfounders?'?s? associate\b",

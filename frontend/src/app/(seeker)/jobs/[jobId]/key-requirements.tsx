@@ -2,6 +2,7 @@ import "server-only";
 
 import { apiGet } from "@/lib/api";
 
+import { statesYears } from "./experience-years";
 import { KeyRequirementsVisibility } from "./key-requirements-visibility";
 
 export type Requirement = {
@@ -78,8 +79,7 @@ export function KeyRequirementsCard({
       (item) =>
         item.kind === "experience" &&
         item.importance !== "preferred" &&
-        (item.summary === `${minYearsExperience}+ years of experience` ||
-          item.summary === `${minYearsExperience} years of experience`),
+        statesYears(item.summary ?? "", minYearsExperience),
     )
   ) {
     requirements.push({

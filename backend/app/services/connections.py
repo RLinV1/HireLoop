@@ -184,7 +184,7 @@ def _detail(contact: dict) -> tuple[bool, bool]:
 # --- Search links ---------------------------------------------------------
 
 _LEVEL = re.compile(
-    r"\b(senior|sr\.?|junior|jr\.?|staff|principal|lead|intern(ship)?|co-?op|new grad(uate)?|"
+    r"\b(senior|sr\.?|junior|jr\.?|staff|principal|lead|intern(ship)?|co-?ops?|new grad(uate)?|"
     r"entry[- ]level|associate|early career|summer|fall|spring|winter|\d{4}|i{1,3}|iv|[1-5])\b",
     re.IGNORECASE,
 )

@@ -165,6 +165,7 @@ def _placeless(location: str | None) -> bool:
     """A location that names a work model and no place: "In-Office", "Hybrid"."""
     return re.sub(r"[\s-]", "", (location or "").lower()) in {
         "inoffice",
+        "inperson",
         "onsite",
         "hybrid",
         "office",
