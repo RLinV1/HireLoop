@@ -713,7 +713,10 @@ npm run film:capture, film:render, film:finish        # the animated film: front
   Chromium against a stand-in API and fills the fixtures. Use Chromium or
   Chrome for Testing: branded Chrome no longer loads unpacked extensions from
   the command line. The test copy of the manifest grants the local hosts up
-  front, because a test cannot answer Chrome's permission prompt.
+  front, because a test cannot answer Chrome's permission prompt. When a
+  check reads something that appears a moment later (a frame's size, a
+  button's text), it waits with `until` rather than reading once: the
+  on-page panel's host is on the page before its frame is laid out.
 - `test:queue` (`test/browser/queue.mjs`) drives Auto Apply end to end: a
   stand-in API that keeps a queue like the server, fixture pages in the
   style of Greenhouse, Lever, Workday, Ashby and SmartRecruiters, and a
