@@ -71,6 +71,7 @@ export function StatTile({
   href,
   on = "page",
   plain = false,
+  compact = false,
 }: {
   label: string;
   /** The glyph in the tile's chip at its top right. Decoration only: the
@@ -96,6 +97,9 @@ export function StatTile({
    *  and the direction a small round marker beside it. Ignores `on`,
    *  `Icon`, `unit` and `href`. */
   plain?: boolean;
+  /** A short tile for a page that fits one screen (Home): no chip, and the
+   *  note beside the figure. */
+  compact?: boolean;
 }) {
   if (plain) {
     const moved = delta && delta.value !== 0;
@@ -163,9 +167,10 @@ export function StatTile({
     );
   }
 
+  const boxed = Icon && !compact;
   return (
-    <Frame on={on} link={href !== undefined}>
-      <div className={cn("flex items-center justify-between gap-3", Icon ? "min-h-9" : "min-h-5")}>
+    <Frame on={on} link={href !== undefined} compact={compact}>
+      <div className={cn("flex items-center justify-between gap-3", boxed ? "min-h-9" : "min-h-5")}>
         {href ? (
           <Link
             href={href}
@@ -181,7 +186,7 @@ export function StatTile({
         ) : (
           <p className={LABEL}>{label}</p>
         )}
-        {Icon && (
+        {boxed && (
           <span
             aria-hidden="true"
             className={cn(
@@ -207,24 +212,36 @@ export function StatTile({
         )}
       </div>
 
-      {/* Pushed to the foot: a label that wraps makes its tile taller, the
+      <div className={compact ? "mt-auto flex flex-wrap items-center gap-x-3 pt-1" : "contents"}>
+        {/* Pushed to the foot: a label that wraps makes its tile taller, the
           row stretches the others to match, and every figure in the row
           still sits on one line. */}
-      <p className="text-figure text-ink mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-3">
-        <span>
-          {typeof value === "number" ? <AnimatedNumber value={value} /> : (value ?? "–")}
-          {value !== null && suffix}
-        </span>
-        {unit && value !== null && <span className="text-body text-ink-muted">{unit}</span>}
-      </p>
+        <p
+          className={cn(
+            "text-figure text-ink flex flex-wrap items-baseline gap-x-1.5",
+            !compact && "mt-auto pt-3",
+          )}
+        >
+          <span>
+            {typeof value === "number" ? <AnimatedNumber value={value} /> : (value ?? "–")}
+            {value !== null && suffix}
+          </span>
+          {unit && value !== null && <span className="text-body text-ink-muted">{unit}</span>}
+        </p>
 
-      {/* Always one line at least, a non-breaking space at worst, so a row
+        {/* Always one line at least, a non-breaking space at worst, so a row
           of tiles keeps one height whatever each has to say. */}
-      <div
-        key={delta ? `${delta.value} ${delta.period}` : typeof note === "string" ? note : undefined}
-        className="text-note text-ink-meta animate-fade mt-2 flex min-h-5 items-center gap-1.5"
-      >
-        {delta ? <Change delta={delta} suffix={suffix} /> : (note ?? " ")}
+        <div
+          key={
+            delta ? `${delta.value} ${delta.period}` : typeof note === "string" ? note : undefined
+          }
+          className={cn(
+            "text-note text-ink-meta animate-fade flex min-h-5 items-center gap-1.5",
+            !compact && "mt-2",
+          )}
+        >
+          {delta ? <Change delta={delta} suffix={suffix} /> : (note ?? " ")}
+        </div>
       </div>
     </Frame>
   );
@@ -237,12 +254,14 @@ const LABEL = "text-body text-ink font-medium";
 function Frame({
   on,
   link = false,
+  compact = false,
   className,
   children,
   ...props
 }: {
   on: StatTileOn;
   link?: boolean;
+  compact?: boolean;
   className?: string;
   children: ReactNode;
   "aria-hidden"?: boolean;
@@ -262,7 +281,13 @@ function Frame({
 
   if (on === "page") {
     return (
-      <Card tone="tile" padding="lg" as="div" className={classes} {...props}>
+      <Card
+        tone="tile"
+        padding={compact ? "none" : "lg"}
+        as="div"
+        className={cn(classes, compact && "px-4 py-3")}
+        {...props}
+      >
         {children}
       </Card>
     );
@@ -315,10 +340,22 @@ function Change({ delta, suffix }: { delta: StatDelta; suffix: string }) {
 export function StatTileSkeleton({
   on = "page",
   chip = false,
+  compact = false,
 }: {
   on?: StatTileOn;
   chip?: boolean;
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <Frame on={on} compact aria-hidden>
+        <div className="flex min-h-5 items-center">
+          <Skeleton className="h-4 w-24 max-w-full" />
+        </div>
+        <Skeleton className="mt-1 h-10 w-full max-w-36" />
+      </Frame>
+    );
+  }
   return (
     <Frame on={on} aria-hidden>
       <div className={cn("flex items-center", chip ? "min-h-9" : "min-h-5")}>

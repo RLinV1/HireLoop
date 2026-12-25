@@ -3,8 +3,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { Skeleton } from "@/components/shadcn/skeleton";
-import { StatTile, StatTileSkeleton } from "@/components/stat-tile";
-import { Badge } from "@/components/ui/badge";
 import { SegmentedToggle } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/card";
@@ -287,7 +285,7 @@ export function Streak({
         <div
           aria-hidden={!showRow}
           inert={!showRow}
-          className="ease-glide grid grid-cols-2 gap-3 pt-3 transition-opacity @2xl/streak:grid-cols-4"
+          className="ease-glide grid grid-cols-2 gap-x-3 gap-y-2 pt-3 transition-opacity"
           style={{
             opacity: showRow ? 1 : 0,
             // Out at once, ahead of the rising bars; back only once the
@@ -297,20 +295,12 @@ export function Streak({
           }}
         >
           {blocks.map(({ label, value, unit, sub }) => (
-            // The app's one stat tile (components/stat-tile.tsx, KAN-828),
-            // as a grey well inside this card, its dates in a tag pill.
-            <StatTile
-              key={label}
-              on="card"
-              label={label}
-              value={value}
-              unit={unit}
-              note={
-                <Badge variant="tag" pill>
-                  {sub}
-                </Badge>
-              }
-            />
+            <div key={label} title={sub}>
+              <p className="text-label text-ink font-semibold">
+                {value} {unit}
+              </p>
+              <p className="text-note text-ink-meta">{label}</p>
+            </div>
           ))}
         </div>
 
@@ -394,26 +384,12 @@ export function StreakFailed({ className }: { className?: string }) {
 
 type StatBlock = { label: string; value: number; unit: string; sub: string };
 
-/*
- * Each number under the heat map is the app's one stat tile
- * (components/stat-tile.tsx, KAN-828) on `card`: a grey well, its label
- * over the figure, its unit beside it, and its dates in a pill under it,
- * each on a line of its own, so the four keep one shape whatever their
- * words. Home draws every date in a pill (docs/screens.md). The pill sat
- * on the label's line for a while, to save height, and wrapped under
- * "Current Streak" alone, which made that well taller than its three
- * siblings. A block with nothing to date says so in the pill ("None yet",
- * "Apply today"). Until KAN-828 the wells drew their label in meta grey
- * and the figure at --text-display, a third look beside Home's tiles and
- * an application's.
- */
-
 /**
  * Activity while the tracker loads (Home streams it in its own
  * <Suspense>, and its loading.tsx draws it too): the heading as a bar, the
  * view switch's pill, the heat map's room at its default 150px (--streak-h2's
  * fallback, which the canvas resets to the map's own height on mount) and
- * the four wells, each the stat tile's own skeleton (StatTileSkeleton).
+ * the four numbers.
  * The section is the page's last, so a map a few
  * pixels taller than 150 moves nothing under it.
  */
@@ -432,10 +408,10 @@ export function StreakSkeleton({ className }: { className?: string }) {
         <Skeleton className="h-9 w-20 rounded-full" />
       </div>
       <div aria-hidden="true" className="mt-3">
-        <Skeleton className="h-[150px] w-full" />
-        <div className="grid grid-cols-2 gap-3 pt-3 @2xl/streak:grid-cols-4">
+        <Skeleton className="h-16 w-full" />
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-3">
           {Array.from({ length: 4 }, (_, i) => (
-            <StatTileSkeleton key={i} on="card" />
+            <Skeleton key={i} className="h-9" />
           ))}
         </div>
       </div>

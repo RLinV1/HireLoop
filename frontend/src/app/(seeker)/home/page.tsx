@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { getProfilePage } from "@/lib/profile-page-actions";
+
 import { getAppliedApplications, getHeadline } from "./data";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
 import { InstalledToast } from "./installed-toast";
+import { ProfileCard, ProfileCardSkeleton } from "./profile-card";
 import { Streak, StreakFailed, StreakSkeleton } from "./streak";
 import { loadTopMatches, TopMatches, TopMatchesSkeleton } from "./top-matches";
 
@@ -121,6 +124,7 @@ export default async function HomePage() {
   const topMatches = loadTopMatches();
   const stats = getHeadline();
   const applied = getAppliedApplications();
+  const profile = getProfilePage();
 
   return (
     <HomeFrame
@@ -137,6 +141,11 @@ export default async function HomePage() {
       topMatches={
         <Suspense fallback={<TopMatchesSkeleton />}>
           <TopMatches data={topMatches} />
+        </Suspense>
+      }
+      profile={
+        <Suspense fallback={<ProfileCardSkeleton />}>
+          <ProfileCard data={profile} />
         </Suspense>
       }
       activity={

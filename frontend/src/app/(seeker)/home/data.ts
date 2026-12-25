@@ -50,7 +50,7 @@ export type HomeStat = {
 const EXCELLENT_MATCH = 80;
 
 /** How many jobs Top Matches lists (./top-matches.tsx). */
-export const TOP_MATCHES_SHOWN = 12;
+export const TOP_MATCHES_SHOWN = 5;
 
 /**
  * Home's matches, read once per render: the numbers' Excellent Matches and Top

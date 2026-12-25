@@ -12,6 +12,7 @@ import { FeedList } from "./feed-list";
 import { FeedTransition, PendingFeed } from "./feed-transition";
 import type { FeedFilters, Sort } from "./filter-query";
 import { JobFilters } from "./filters";
+import { JobsTabs } from "./jobs-tabs";
 import { JobsTopRow } from "./jobs-top-row";
 import type { ListSource } from "./list-pages";
 import { useFilterOptions, useListData } from "./list-data";
@@ -65,6 +66,7 @@ export function JobsListFrame({
     return (
       <>
         {extras}
+        <JobsTabs view="jobs" className={cn("pt-4", SEEKER_GUTTER)} />
         <div className={cn("pt-4 empty:hidden", SEEKER_GUTTER)}>{bankPrompt}</div>
         {children}
       </>
@@ -79,6 +81,7 @@ export function JobsListFrame({
     // far apart (2026-11-09).
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       {extras}
+      <JobsTabs view="jobs" className="mb-4" />
       {/* One transition for a filter change, so the feed dims the moment the
           row starts it (./feed-transition). */}
       <FeedTransition>
