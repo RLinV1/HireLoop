@@ -94,8 +94,9 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
   company's next board read.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
-- Jobright's own copies of one job in one place become one. A copy a user saved, applied
-  to or made a document for never closes for another copy.
+- Jobright's own copies of one job in one place become one. A listed job a user
+  saved, applied to or made a document for never closes for another copy, a board's too:
+  it closes once neither its list nor a board has it.
 - Two posting numbers on one site are two jobs, whatever their titles.
 - A company the sources name differently is joined by a short list in `same_job.py`.
 - A list posting closes when a list read whole no longer names it

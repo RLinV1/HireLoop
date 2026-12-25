@@ -649,3 +649,7 @@ SHALL NOT close for another copy.
 #### Scenario: The user saved a copy
 - **WHEN** a user saved one of three open copies
 - **THEN** the saved copy stays open and the other two close
+
+#### Scenario: The employer's board has a job the user saved from a list
+- **WHEN** a user saved a listed job and a company job board then lists the same job
+- **THEN** the saved job stays open until neither the list nor the board has it
