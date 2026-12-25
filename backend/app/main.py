@@ -37,6 +37,7 @@ from app.routers.avatars import router as avatar_router
 from app.routers.bank import router as bank_router
 from app.routers.built_resumes import router as built_resumes_router
 from app.routers.claude_requests import router as claude_requests_router
+from app.routers.companies import follows_router as company_follows_router
 from app.routers.companies import router as companies_router
 from app.routers.company_jobs import router as company_jobs_router
 from app.routers.company_logos import router as company_logos_router
@@ -143,6 +144,7 @@ app.include_router(auth_router)
 app.include_router(jobs_router)
 app.include_router(app_contract_router)
 app.include_router(companies_router)
+app.include_router(company_follows_router)
 app.include_router(company_logos_router)
 app.include_router(applications_router)
 app.include_router(auto_apply_router)

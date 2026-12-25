@@ -398,12 +398,20 @@ and `source` exist for the Gmail reader; one typed by hand is `accepted` and
 
 ### `notifications`
 
-One row per digest (the bell's entry), written by `../services/job_alerts.py`.
+One row per digest or followed company's news (the bell's entry), written by
+`../services/job_alerts.py` and `../services/company_follows.py`.
 `type` is a plain string (no enum), and `data` holds the digest's jobs as a JSON
 array, so the bell renders without a second query. `job_id` inside `data` is not
 a foreign key: a notification is a historical record. `read_at` is NULL until
 the user opens it or marks all read. `applicant_profiles.job_alerts_enabled`
 gates alerts.
+
+### `company_follows`
+
+One row per applicant and directory key (`queries/companies.py`). `created_at`
+is the Follow press: a second press never moves it. `seen_job_ids` holds every
+job already judged, fitting or not, so none is told twice; the row is locked
+while it is read and written, and committed before any email.
 
 ## Application answers (`autofill_answers.py`)
 

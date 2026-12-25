@@ -7,7 +7,13 @@ import type { NotificationItem } from "./notifications-menu.tsx";
  * show the same rows and link them to the same pages (KAN-944, D36).
  */
 
-type DigestJob = { job_id: string; title: string; company: string; match: number };
+type DigestJob = {
+  job_id: string;
+  title: string;
+  company: string;
+  match?: number | null;
+  company_key?: string | null;
+};
 
 export type NotificationResponse = {
   id: string;
@@ -28,6 +34,10 @@ export type NotificationList = { notifications: NotificationResponse[]; unread_c
  *  until it has a real destination of its own. */
 function hrefFor(notification: NotificationResponse): string {
   if (notification.type === "job_alert") return "/jobs?sort=match";
+  const [job, ...rest] = notification.data;
+  if (notification.type === "company_follow" && job?.company_key) {
+    return rest.length ? `/companies/${job.company_key}` : `/jobs/${job.job_id}`;
+  }
   return "/jobs";
 }
 
@@ -40,7 +50,7 @@ export function notificationItems(data: NotificationList | null | undefined): {
   return {
     items: data.notifications.map((n) => ({
       id: n.id,
-      kind: n.type,
+      kind: n.type === "company_follow" ? `${n.type}:${n.data[0]?.company_key}` : n.type,
       title: n.title,
       body: n.body,
       href: hrefFor(n),

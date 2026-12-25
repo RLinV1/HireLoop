@@ -316,6 +316,10 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   holds it.
   Possible Connections are drawn before applying too: the job page's Overview,
   the application page and the company page, never in the Company tab.
+- **Follow** (`components/follow-button.tsx`) is drawn only for a signed-in
+  applicant. A directory card is not one big link: its name's link covers the
+  card and the button sits above it, since a button cannot go inside a link.
+  `?followed=1` is the Followed filter.
 - **A job list narrowed to one company keeps `?company=`** through Load More
   (`companyQuery`, `lib/companies.ts`): `loadMoreJobs` rebuilds the query from
   the filters and drops any key it doesn't know.

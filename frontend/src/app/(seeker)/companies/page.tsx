@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { CompanyLogo } from "@/components/company-logo";
+import { FollowButton } from "@/components/follow-button";
 import { CompanyIcon } from "@/components/icons";
 import Link from "@/components/intent-link";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
@@ -18,10 +19,12 @@ import {
   openJobs,
   readCompaniesQuery,
 } from "@/lib/companies";
+import { getFollowedCompanies } from "@/lib/company-actions";
 import { getCompanies } from "@/lib/company-queries";
 import { jobLogo } from "@/lib/job-logo";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { isApplicant } from "../jobs/listings";
 
 export const metadata: Metadata = {
   title: "Companies",
@@ -29,8 +32,13 @@ export const metadata: Metadata = {
 };
 
 export default async function CompaniesPage({ searchParams }: PageProps<"/companies">) {
-  const query = readCompaniesQuery(await searchParams);
-  const data = await getCompanies(query);
+  const asked = readCompaniesQuery(await searchParams);
+  const applicant = await isApplicant();
+  const query = { ...asked, followed: asked.followed && applicant };
+  const [data, followed] = await Promise.all([
+    getCompanies(query),
+    applicant ? getFollowedCompanies() : ([] as string[]),
+  ]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   if (data && query.page > pages) redirect(companiesHref({ ...query, page: pages }));
 
@@ -39,6 +47,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
       <div className="flex flex-wrap items-center justify-between gap-3">
         <form action="/companies" role="search" className={PAGE_SEARCH}>
           {query.sort !== "jobs" && <input type="hidden" name="sort" value={query.sort} />}
+          {query.followed && <input type="hidden" name="followed" value="1" />}
           <SearchField
             key={query.q}
             id="company-search"
@@ -49,11 +58,23 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
             defaultValue={query.q}
           />
         </form>
+        {applicant && (
+          <Link
+            href={companiesHref({ ...query, followed: !query.followed, page: 1 })}
+            aria-current={query.followed ? "true" : undefined}
+            className={buttonClasses({
+              variant: query.followed ? "default" : "secondary",
+              size: "sm",
+            })}
+          >
+            Followed
+          </Link>
+        )}
         <nav aria-label="Sort Companies" className="flex flex-wrap gap-2">
           {COMPANY_SORTS.map((option) => (
             <Link
               key={option.value}
-              href={companiesHref({ q: query.q, sort: option.value, page: 1 })}
+              href={companiesHref({ ...query, sort: option.value, page: 1 })}
               aria-current={option.value === query.sort ? "page" : undefined}
               className={buttonClasses({
                 variant: option.value === query.sort ? "default" : "secondary",
@@ -73,19 +94,27 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
       ) : data.companies.length === 0 ? (
         <EmptyState
           Icon={CompanyIcon}
-          title={query.q ? "No Companies Found" : "No Companies Yet"}
+          title={
+            query.q
+              ? "No Companies Found"
+              : query.followed
+                ? "No Followed Companies"
+                : "No Companies Yet"
+          }
           className="mt-4"
           action={
-            query.q ? (
+            query.q || query.followed ? (
               <ButtonLink href="/companies" variant="secondary" size="sm">
                 Show All Companies
               </ButtonLink>
             ) : undefined
           }
         >
-          {query.q
-            ? "Try part of a company's name, or show every company with open jobs."
-            : "Companies show here once job postings have been collected."}
+          {query.followed
+            ? "Companies you follow show here while they have open jobs."
+            : query.q
+              ? "Try part of a company's name, or show every company with open jobs."
+              : "Companies show here once job postings have been collected."}
         </EmptyState>
       ) : (
         <>
@@ -96,26 +125,33 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
           <ul className="mt-3 grid grid-cols-1 gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
             {data.companies.map((company) => (
               <li key={company.key}>
-                <Link
-                  href={companyHref(company.key)}
-                  className="focus-visible:ring-brand-ring group rounded-card block h-full focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  <Card elevated={false} className="flex h-full items-center gap-3">
-                    <CompanyLogo
-                      name={company.name}
-                      src={jobLogo(company)}
-                      className="text-label rounded-control size-10"
-                    />
-                    <span className="min-w-0">
-                      <span className="text-subtitle text-ink group-hover:text-brand block truncate">
-                        {company.name}
-                      </span>
-                      <span className="text-body text-ink-meta block">
-                        {openJobs(company.open_jobs)}
-                      </span>
+                <Card elevated={false} className="group relative flex h-full items-center gap-3">
+                  <CompanyLogo
+                    name={company.name}
+                    src={jobLogo(company)}
+                    className="text-label rounded-control size-10"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <Link
+                      href={companyHref(company.key)}
+                      className="after:rounded-card focus-visible:after:ring-brand-ring text-subtitle text-ink group-hover:text-brand block truncate after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2"
+                    >
+                      {company.name}
+                    </Link>
+                    <span className="text-body text-ink-meta block">
+                      {openJobs(company.open_jobs)}
                     </span>
-                  </Card>
-                </Link>
+                  </span>
+                  {applicant && (
+                    <FollowButton
+                      key={`${company.key}:${followed.includes(company.key)}`}
+                      companyKey={company.key}
+                      name={company.name}
+                      initial={followed.includes(company.key)}
+                      className="relative z-10"
+                    />
+                  )}
+                </Card>
               </li>
             ))}
           </ul>

@@ -1,0 +1,24 @@
+# Follow a company (issue #326)
+
+## What changed
+
+Follow / Following on company cards and pages, a `?followed=1` filter, and a
+notice step in the `jobs` service (`backend/app/services/company_follows.py`).
+Migration `a9c4e2f7b1d8` (`company_follows`, after `d3a7f5c1e842`).
+
+## Decisions
+
+- New = seen after the follow, not dated before it, and no earlier posting of
+  the company with the same title and place.
+- Email goes the job alert's way (SES, the New Matches switch), not Gmail.
+
+## Left
+
+- Apply the migration (the `migrate` service). Rebase `down_revision` if
+  another migration lands first.
+- Database tests run on GitHub only. The pages were not tried in a browser.
+- The apps were not checked for parity.
+
+## Pick up
+
+`backend/tests/test_company_follows.py`, `openspec/specs/company-directory`.

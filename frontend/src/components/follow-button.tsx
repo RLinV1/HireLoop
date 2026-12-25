@@ -1,0 +1,58 @@
+"use client";
+
+import { useState, useTransition } from "react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
+import { setFollowing } from "@/lib/company-actions";
+
+export function FollowButton({
+  companyKey,
+  name,
+  initial,
+  className,
+}: {
+  companyKey: string;
+  name: string;
+  initial: boolean;
+  className?: string;
+}) {
+  const [following, setState] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function toggle() {
+    const next = !following;
+    setState(next);
+    setError(null);
+    startTransition(async () => {
+      const { error } = await setFollowing(companyKey, next);
+      if (error) {
+        setState(!next);
+        setError(error);
+      }
+    });
+  }
+
+  return (
+    <div className={cn("flex shrink-0 flex-col items-end gap-1", className)}>
+      <Button
+        variant={following ? "secondary" : "default"}
+        size="sm"
+        aria-pressed={following}
+        aria-label={`Follow ${name}`}
+        aria-busy={pending}
+        onClick={() => {
+          if (!pending) toggle();
+        }}
+      >
+        {following ? "Following" : "Follow"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-note text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

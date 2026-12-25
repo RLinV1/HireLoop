@@ -553,6 +553,15 @@ Its matches pass the same Job Preferences filters as Home's
 (`preferred_filters` in `routers/jobs.py`): it once emailed jobs the user had
 filtered out.
 
+- **A followed company's new jobs** (`services/company_follows.py`) are told
+  once a round by the `jobs` service (`scripts/job_refresh.py`): always in the
+  bell (Unfollow is its off switch), by email when `job_alerts_enabled` is on.
+  A job is new only if its row is newer than the follow, the board's date is
+  not more than a day older than it, and no earlier row of that company (any
+  status, any spelling `scraper/same_job.py` joins) has the same title and
+  place. So a relisted or second-source job is silent, and so is a second
+  opening with an earlier one's exact title and place. A new scrape entry
+  point that should notify calls `notify_followers`.
 - **Escape what a posting sent.** Every email builder passes text it did not
   write (a posting's title, company, logo address, tags) through
   `html.escape`, and an image address must be `https://`. The job-alert
