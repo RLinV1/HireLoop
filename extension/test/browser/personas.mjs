@@ -162,7 +162,7 @@ const SITES = {
     ["work_authorized_us", "select", "#q_auth"], ["needs_sponsorship", "select", "#q_sponsor"],
     ["gender", "select", "#gender"], ["hispanic_latino", "select", "#hispanic_ethnicity"], ["race", "select", "#race", { combined: true }],
     ["veteran_status", "select", "#veteran_status"], ["disability_status", "select", "#disability_status"],
-    ["file", "file", "#resume"], ["none", "value", "#q_ref"], ["none", "value", "#q_why"], ["none", "checked", "#consent"],
+    ["file", "file", "#resume"], ["none", "value", "#q_ref"], ["none", "value", "#q_why"], ["terms", "checked", "#consent"],
   ] },
   "lever-like": { page: "lever-like.html", checks: [
     ["full_name", "value", "input[name=name]"], ["email", "value", "input[name=email]"], ["phone", "value", "input[name=phone]"],
@@ -207,7 +207,7 @@ const SITES = {
     ["phone", "app", "phone"], ["city", "app", "city"], ["state", "app", "state"], ["earliest_start", "value", "#start"],
     ["expected_hourly_pay", "value", "#pay"], ["degree", "select", "#degree"], ["school", "value", "#school"], ["field_of_study", "value", "#major"],
     ["linkedin", "value", "#li"], ["github", "value", "#gh"], ["portfolio", "value", "#site"], ["file", "file", "#cv"],
-    ["work_authorized_us", "radio", "auth"], ["needs_sponsorship", "radio", "spons"], ["none", "text", "#cover"], ["none", "value", "#why"], ["none", "checked", "#terms"],
+    ["work_authorized_us", "radio", "auth"], ["needs_sponsorship", "radio", "spons"], ["none", "text", "#cover"], ["none", "value", "#why"], ["terms", "checked", "#terms"],
   ] },
   workday: { page: "workday-multistep.html", steps: [
     [["first_name", "value", "#legalNameSection_firstName"], ["last_name", "value", "#legalNameSection_lastName"], ["address_line1", "value", "#addressSection_addressLine1"],
@@ -216,7 +216,7 @@ const SITES = {
     [["current_title", "value", "#jobTitle"], ["current_company", "value", "#companyName"], ["school", "value", "#schoolName"], ["degree", "text", "#degree"],
       ["field_of_study", "value", "#fieldOfStudy"], ["gpa", "value", "#gradeAverage"], ["linkedin", "value", "#linkedinQuestion"], ["file", "file", "#file-upload-input-ref"]],
     [["work_authorized_us", "text", "#q-auth"], ["needs_sponsorship", "text", "#q-sponsor"], ["age_18_or_over", "text", "#q-age"], ["none", "value", "#q-salary"]],
-    [["race", "text", "#ethnicityDropdown", { combined: true }], ["gender", "text", "#gender"], ["veteran_status", "text", "#veteranStatus"], ["none", "checked", "#agreementCheckbox"]],
+    [["race", "text", "#ethnicityDropdown", { combined: true }], ["gender", "text", "#gender"], ["veteran_status", "text", "#veteranStatus"], ["terms", "checked", "#agreementCheckbox"]],
   ] },
 };
 
@@ -299,6 +299,7 @@ async function runChecks(frame, checks, t) {
     }
     let ok, want;
     if (fact === "none") [ok, want] = [norm(got) === "", "(left alone)"];
+    else if (fact === "terms") [ok, want] = [got === "checked", "(ticked)"];
     else if (fact === "file") [ok, want] = [got === t.file, t.file];
     else if (opts.option && t[fact] && !/^(Chemistry|Communications|Computer Science|Data Science|Electrical Engineering|Engineering|Health Informatics|Mechanical Engineering|Nursing)$/.test(t[fact])) {
       // the resume's field is not among the options: blank is right

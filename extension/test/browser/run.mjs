@@ -359,7 +359,7 @@ try {
     assert.equal(await v("q_sponsor"), "0");
     assert.equal(await v("race"), "2");
     assert.equal(await v("q_why"), "");
-    assert.equal(await page.$eval("#consent", (el) => el.checked), false);
+    assert.equal(await page.$eval("#consent", (el) => el.checked), true);
     const file = await page.$eval("#resume", (el) => el.files.length ? { name: el.files[0].name, size: el.files[0].size, type: el.files[0].type } : null);
     assert.deepEqual(file, { name: "Sam_Seeker_Resume.pdf", size: PDF.length, type: "application/pdf" });
     assert.equal(await page.$eval("#first_name", (el) => el.getAttribute("data-jfh")), "filled");
