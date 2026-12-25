@@ -27,7 +27,7 @@ def described(ats):
         ats=ats, token="t", company="c", external_id="1", title="The Page's Title",
         apply_url=url, page=Page(version=PAGE_VERSION, description="text", facts=details.Facts()),
     )
-    return (SimpleNamespace(apply_url=url, schedule_id=1, ats=ats), job, None)
+    return (SimpleNamespace(apply_url=url, schedule_id=1), job, None)
 
 
 def test_the_title_a_page_gives_is_written_only_where_the_list_has_a_slug():

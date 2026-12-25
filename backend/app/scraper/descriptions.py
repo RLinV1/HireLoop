@@ -305,7 +305,7 @@ async def commit_description_batch(
             spons.append(facts.sponsorship if facts else None)
             posted.append(parse_posted_at(described.posted_at))
             # Where the list had only a URL's slug, the page has the title.
-            titles.append(described.title if PROVIDERS[row.ats].page_title else None)
+            titles.append(described.title if PROVIDERS[described.ats].page_title else None)
             if described.page.offices:
                 offices[row.apply_url] = "; ".join(described.page.offices)
             ok_urls.append(row.apply_url)
