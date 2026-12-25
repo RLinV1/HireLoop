@@ -133,6 +133,63 @@ class AutoApplyPanelTest {
     }
 
     @Test
+    fun onlyTheNewestReadShows() = runTest {
+        val server = FakeSettings()
+        val panel = AutoApplyPanel()
+        val gate = CompletableDeferred<Unit>()
+        server.holdRead = gate
+        val old = launch { panel.refresh(server) }
+        runCurrent()
+        // Changed on the website; a second read (the tab opened again) sees it.
+        server.kept = server.kept.copy(tickTerms = false)
+        panel.refresh(server)
+        assertFalse(panel.state.value.settings!!.tickTerms)
+        // The older read, with the old value, ends last: it is dropped.
+        gate.complete(Unit)
+        old.join()
+        assertFalse(panel.state.value.settings!!.tickTerms)
+    }
+
+    @Test
+    fun anOlderReadsFailureDoesntShowOverANewerAnswer() = runTest {
+        val server = FakeSettings()
+        val panel = AutoApplyPanel()
+        val gate = CompletableDeferred<Unit>()
+        server.holdRead = gate
+        val old = launch { panel.refresh(server) }
+        runCurrent()
+        panel.refresh(server)
+        server.fail = Unreachable(IOException("timeout"))
+        gate.complete(Unit)
+        old.join()
+        assertNull(panel.state.value.error)
+        assertEquals(AutoApplySettings(), panel.state.value.settings)
+    }
+
+    @Test
+    fun signingOutDropsAReadStillOnItsWay() = runTest {
+        val server = FakeSettings()
+        val panel = AutoApplyPanel()
+        val gate = CompletableDeferred<Unit>()
+        server.holdRead = gate
+        val read = launch { panel.refresh(server) }
+        runCurrent()
+        panel.clear()
+        gate.complete(Unit)
+        read.join()
+        assertNull(panel.state.value.settings)
+    }
+
+    @Test
+    fun nothingToSaveBeforeTheFirstRead() = runTest {
+        val server = FakeSettings()
+        val panel = AutoApplyPanel()
+        panel.set(server) { it.copy(submitForMe = false) }
+        assertEquals(emptyList(), server.calls)
+        assertNull(panel.state.value.settings)
+    }
+
+    @Test
     fun anOlderServerSaysToUpdateIt() = runTest {
         val server = FakeSettings()
         server.fail = ApiException(404, "Not Found")

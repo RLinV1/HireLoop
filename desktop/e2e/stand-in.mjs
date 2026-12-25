@@ -7,7 +7,14 @@
 import http from "node:http";
 
 export function startStandIn() {
-  const state = { counts: { queued: 2, needs_you: 1 }, countsDown: false, redirectSession: false, log: [] };
+  const state = {
+    counts: { queued: 2, needs_you: 1 },
+    countsDown: false,
+    redirectSession: false,
+    log: [],
+    // Each POST /api/sign-out: whether it carried the sign-in, and its Sec-Fetch-Site.
+    signOuts: [],
+  };
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
@@ -28,6 +35,11 @@ export function startStandIn() {
     if (url.pathname === "/api/auto-apply-counts") {
       if (state.countsDown) return req.socket.destroy();
       return signedIn ? json(200, state.counts) : json(401, { error: "Signed out." });
+    }
+    if (url.pathname === "/api/sign-out" && req.method === "POST") {
+      state.signOuts.push({ signedIn, site: req.headers["sec-fetch-site"] ?? null });
+      res.writeHead(204);
+      return res.end();
     }
     if (url.pathname === "/go-home") return redirect(signedIn ? "/home" : "/login");
     if (url.pathname === "/do-sign-in") {

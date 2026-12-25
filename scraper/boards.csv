@@ -3,6 +3,7 @@
 # resolved careers pages (--resolve), and boards verified by hand.
 # Boards are only added, never removed; each board must answer its ATS.
 ats,token,company
+amazon,amazon,Amazon
 ashby,1password,1Password
 ashby,1x,1X
 ashby,42dot,42dot
@@ -3103,6 +3104,8 @@ successfactors,seagatecareers.com,Seagate Technology
 successfactors,www.careerprofile.epiroc.com,Epiroc
 successfactors,www.careers.zurich.com,Zurich Insurance
 successfactors,www.optimumcareers.com,Altice USA
+talentbrew,jobs.intuit.com,Intuit
+tiktok,joinbytedance,ByteDance
 tiktok,lifeattiktok,TikTok
 workable,accellor,Accellor
 workable,accora,Accora

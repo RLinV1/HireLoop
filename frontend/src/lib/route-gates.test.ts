@@ -68,6 +68,8 @@ test("every session-reading path stays matched", () => {
     "/onboarding/applicant",
     "/go-home",
     "/api/session",
+    "/api/auto-apply-counts",
+    "/api/sign-out",
     "/dashboard",
     "/home",
     "/jobs",

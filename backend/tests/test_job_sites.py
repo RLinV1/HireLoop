@@ -26,6 +26,7 @@ from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.jobs import HomeMatches
 from app.schemas.preferences import JobPreferences
 from app.services.job_sites import (
+    BYTEDANCE_URL_PATTERN,
     FOLDED,
     HOST_PATTERN,
     HOST_SITE,
@@ -44,6 +45,16 @@ def sql(filters):
         str(c.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
         for c in matching(filters)
     )
+
+
+@pytest.mark.parametrize(("url", "bytedance"), [
+    ("https://joinbytedance.com/search/7714584826079480117", True),
+    ("https://jobs.bytedance.com/en/position/1/detail", True),
+    ("https://lifeattiktok.com/search/1", False),
+    ("https://notjoinbytedance.com/search/1", False),
+])
+def test_bytedance_is_not_labelled_tiktok(url, bytedance):
+    assert bool(re.match(BYTEDANCE_URL_PATTERN, url)) is bytedance
 
 
 def test_every_hiring_system_the_scraper_reads_has_a_site():
@@ -76,7 +87,7 @@ def test_no_listed_host_sits_under_another():
 
 def test_the_filter_reads_the_scrapers_system_before_the_host():
     clause = sql(JobFilters(sites=["paylocity"])).lower()
-    assert clause.index("job_sources") < clause.index("substring") < clause.index("'company'")
+    assert clause.index("job_sources") < clause.index("substring") < clause.rindex("'company'")
     assert "job_postings.source" not in clause
 
 
@@ -133,7 +144,7 @@ def test_one_source_left_on_is_enough():
 def test_a_companys_own_page_showing_a_greenhouse_posting_reads_as_greenhouse():
     clause = sql(JobFilters(sites=["greenhouse"])).lower()
     assert clause.index("job_sources") < clause.index("substring") < clause.index("gh_jid")
-    assert clause.index("gh_jid") < clause.index("'company'")
+    assert clause.index("gh_jid") < clause.rindex("'company'")
     pattern = re.compile(GH_JID_URL_PATTERN, re.IGNORECASE)
     assert pattern.match("https://careers.acme.example/open?gh_jid=123")
     assert not pattern.match("https://careers.acme.example/open?gh_jid=abc")

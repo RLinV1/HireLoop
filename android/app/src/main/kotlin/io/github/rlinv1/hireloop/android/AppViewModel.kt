@@ -18,6 +18,7 @@ import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.JobFilter
+import io.github.rlinv1.hireloop.core.SavedSwipes
 import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
 import io.github.rlinv1.hireloop.core.Swipe
@@ -68,6 +69,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var clientStore: ClientSessionStore? = null
     /** The statistics read in flight, if any. */
     private var statsJob: Job? = null
+    /** The deck's unsent swipes and Undo on the phone, for the signed-in account; retired at sign-out. */
+    private var savedSwipes: SavedSwipes? = null
 
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -187,8 +190,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _signIn.value = SignInState(error = "Sign in with an applicant account.")
                 return
             }
+            val saved = SavedSwipes(sessions.deck, SavedSwipes.owner(settings.serverAddress.orEmpty(), account.id))
+            savedSwipes = saved
             deck = SwipeDeck(
                 client.deckSource(account.id, postedWithin = { _postedWithin.value }, filters = { _filters.value }),
+                saved = saved,
             )
             _screen.value = Screen.SignedIn(account)
             if (_webAddress.value == null) findWebAddress(client)
@@ -403,6 +409,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun leave() {
         clientStore?.retire()
         clientStore = null
+        // The account's unsent swipes go with its session; one still on its way can't save them again.
+        savedSwipes?.retire()
+        savedSwipes = null
+        sessions.deck.write(null)
         statsJob?.cancel()
         statsJob = null
         _filterOptions.value = FilterOptions()

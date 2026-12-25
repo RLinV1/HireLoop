@@ -57,6 +57,7 @@ from workit_scraper.providers.registry import (
     name_url,
     robots_urls,
 )
+from workit_scraper.providers.systems.amazon import amazon
 from workit_scraper.providers.systems.ashby import ashby
 from workit_scraper.providers.systems.bamboohr import bamboohr, describe_bamboohr
 from workit_scraper.providers.systems.brassring import brassring
@@ -77,6 +78,7 @@ from workit_scraper.providers.systems.smartrecruiters import (
     smartrecruiters,
 )
 from workit_scraper.providers.systems.successfactors import describe_successfactors, successfactors
+from workit_scraper.providers.systems.talentbrew import describe_talentbrew, talentbrew
 from workit_scraper.providers.systems.tiktok import tiktok
 from workit_scraper.providers.systems.workable import describe_workable, workable
 from workit_scraper.providers.systems.workday import describe_workday, workday
@@ -106,6 +108,8 @@ PROVIDERS.update(
         "jobvite": systems.jobvite.PROVIDER,
         "smartrecruiters": systems.smartrecruiters.PROVIDER,
         "successfactors": systems.successfactors.PROVIDER,
+        "amazon": systems.amazon.PROVIDER,
+        "talentbrew": systems.talentbrew.PROVIDER,
         "phenom": systems.phenom.PROVIDER,
         "brassring": systems.brassring.PROVIDER,
     }
@@ -124,6 +128,7 @@ __all__ = [
     "Refused",
     "TIMEOUT_S",
     "TooLarge",
+    "amazon",
     "ashby",
     "bamboohr",
     "brassring",
@@ -140,6 +145,7 @@ __all__ = [
     "describe_rippling",
     "describe_smartrecruiters",
     "describe_successfactors",
+    "describe_talentbrew",
     "describe_workable",
     "describe_workday",
     "eightfold",
@@ -162,6 +168,7 @@ __all__ = [
     "robots_urls",
     "smartrecruiters",
     "successfactors",
+    "talentbrew",
     "tiktok",
     "workable",
     "workday",

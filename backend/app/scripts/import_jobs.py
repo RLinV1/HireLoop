@@ -361,6 +361,14 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
             merged[col] = case((guessed, func.coalesce(_jobs.c[col], new[col])), else_=merged[col])
         for col in _PAY_COLUMNS:
             merged[col] = case((unpaid, _jobs.c[col]), else_=new[col])
+        # A list that names a job only by its URL's slug (all lower case) must not
+        # replace the title its page gave (app/scraper/descriptions.py).
+        slug = and_(
+            unread,
+            new.title == func.lower(new.title),
+            _jobs.c.title != func.lower(_jobs.c.title),
+        )
+        merged["title"] = case((slug, _jobs.c.title), else_=new.title)
         merged["location_label"] = case(
             (new.location_raw.is_(None), _jobs.c.location_label), else_=new.location_label
         )

@@ -15,14 +15,20 @@ You stay in charge of every application.
   for you to check. Two facts are worked out from saved ones and marked for
   you to check: with no middle name saved, a full name of three or more
   words gives the words between your first and last names to a Middle Name
-  or Middle Initial box; and a separate country code box gets the code your
-  phone number is written with (`+44 ...`), else your saved country's.
+  or Middle Initial box; and a separate country code box gets the phone
+  country saved on your profile, else the code your phone number is written
+  with (`+44 ...`), else your saved country's (a saved one is not marked).
+  A country code list you search is searched by the country's name first.
+  Beside a country code box that got your code, the phone box gets your
+  number without it (`20 7946 0958`), so the code isn't sent twice.
   Work authorization, sponsorship and self-identification answers are never
   guessed.
 - A box gets your fact only in a form it can hold: a Middle Initial box gets
   one letter, and a box with a character limit gets a shorter form of the
   same fact (your phone's digits, a link without `https://`, a ZIP without
-  its +4) or, when none fits, nothing, listed for you.
+  its +4) or, when none fits, nothing, listed for you with the box's limit
+  ("This box takes at most 4 characters"). A drafted answer longer than its
+  box's limit is cut at its last whole sentence that fits.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
   a fill. One press drafts that one answer from your saved experience into
