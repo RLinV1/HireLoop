@@ -11,7 +11,10 @@ JobSiteKey = Literal[
 JobSourceKey = Literal["boards", "simplify", "jobright"]
 SITE_KEYS: tuple[str, ...] = get_args(JobSiteKey)
 SOURCE_KEYS: tuple[str, ...] = get_args(JobSourceKey)
-FOLDED = {"jibe": "icims"}
+FOLDED = {"jibe": "icims", "amazon": "company", "talentbrew": "company"}
+# ByteDance is read by TikTok's reader and shares its auto apply hosts, but is
+# not TikTok on the Jobs page.
+BYTEDANCE_URL_PATTERN = r"^https?://(?:[a-z0-9-]+\.)*(?:joinbytedance\.com|jobs\.bytedance\.com)(?:[/:?#]|$)"
 
 HOSTS = SYSTEM_HOSTS | {
     "bamboohr": ("bamboohr.com",),
