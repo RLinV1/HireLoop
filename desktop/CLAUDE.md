@@ -18,7 +18,8 @@ Node and esbuild.
 
 - `src/core/`: plain TypeScript, no Electron: the address checks
   (`server-address.ts`, `web-address.ts`), what the tray says and when it
-  notifies (`alerts.ts`), and when it looks. Everything with logic lives
+  notifies (`alerts.ts`), and when it looks (`freshness.ts`, and `retry.ts`: 1,
+  2, then every 5 minutes while looks fail, else every ten). Everything with logic lives
   here, with a test in `test/`.
 - `src/main/`: the main process. The window, the menu, the IPC handlers,
   settings, the website's view (`website.ts`), whether the system can

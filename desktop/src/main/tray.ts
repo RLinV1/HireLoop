@@ -1,6 +1,7 @@
 // The menu bar (Mac) or notification area (Windows) icon, and the
 // background check behind it. While signed in to the website, the app looks
-// at the queue's counts when it starts, every ten minutes and when its window
+// at the queue's counts when it starts, every ten minutes (sooner after a
+// look that failed, ../core/retry.ts) and when its window
 // comes forward. The icon's menu shows how many jobs are queued and how
 // many need the applicant, the Mac's Dock icon shows the second as a
 // badge, and a notification says so when that number goes up (it can be
@@ -12,8 +13,7 @@ import path from "node:path";
 import { app, Menu, Notification, Tray, nativeImage } from "electron";
 import { alertFor, statusLines, type CheckFailure, type Counts } from "../core/alerts.ts";
 import { oneAtATime } from "../core/one-at-a-time.ts";
-
-const EVERY_MS = 10 * 60 * 1000;
+import { nextLook } from "../core/retry.ts";
 
 export class Unreachable extends Error {}
 
@@ -38,6 +38,8 @@ export class StatusIcon {
   /** When a look last worked, since sign-in. */
   private lastGood: number | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private running = false;
+  private failures = 0;
   /**
    * The last notification, kept so its click still opens Auto Apply (one
    * nobody holds can be collected and lose its click) and so a newer one
@@ -60,13 +62,14 @@ export class StatusIcon {
       if (process.platform === "win32") this.tray.on("click", () => this.hooks.open());
     }
     this.draw();
-    if (!this.timer) this.timer = setInterval(() => void this.check(), EVERY_MS);
+    this.running = true;
     void this.check();
   }
 
   /** No website: no more checks, no counts, no badge, and the last notification goes. */
   stop() {
-    if (this.timer) clearInterval(this.timer);
+    this.running = false;
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.generation++;
     this.forget();
@@ -76,6 +79,7 @@ export class StatusIcon {
     this.signedIn = false;
     this.counts = null;
     this.failure = null;
+    this.failures = 0;
     this.lastGood = null;
     this.shown?.close();
     this.shown = null;
@@ -89,6 +93,16 @@ export class StatusIcon {
    * sign-in during a slow look is never left showing the old counts.
    */
   readonly check = oneAtATime(async () => {
+    await this.look();
+    this.schedule();
+  });
+
+  private schedule() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = this.running ? setTimeout(() => void this.check(), nextLook(this.failures)) : null;
+  }
+
+  private async look() {
     const generation = this.generation;
     let now: Counts | null;
     try {
@@ -96,6 +110,7 @@ export class StatusIcon {
     } catch (e) {
       if (generation !== this.generation) return;
       this.failure = e instanceof Unreachable ? "unreachable" : "error";
+      this.failures++;
       this.draw();
       return;
     }
@@ -105,6 +120,7 @@ export class StatusIcon {
     const alert = alertFor(this.counts, now);
     this.counts = now;
     this.failure = null;
+    this.failures = 0;
     this.lastGood = Date.now();
     if (process.platform === "darwin") app.setBadgeCount(now.needsYou);
     this.draw();
@@ -118,7 +134,7 @@ export class StatusIcon {
       this.shown = n;
       n.show();
     }
-  });
+  }
 
   get isSignedIn(): boolean {
     return this.signedIn;
