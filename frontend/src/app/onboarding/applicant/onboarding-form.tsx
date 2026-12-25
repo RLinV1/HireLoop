@@ -399,6 +399,7 @@ export function OnboardingForm({
    *  shows on the right half from then on, and Open My Resume ends
    *  onboarding on it. */
   const [made, setMade] = useState<TailorSource | null>(accountResume?.made ?? null);
+  const [replacing, setReplacing] = useState(false);
   /** The resume page's answer: upload one, build one after setup, or not
    *  yet (null), which is also Decide Later's. */
   const [builtHere, setBuiltHere] = useState(false);
@@ -414,7 +415,7 @@ export function OnboardingForm({
   const [resumePick, setResumePick] = useState<"upload" | "build">("upload");
   /** The editor's tour ran on the resume made here (./made-review), so a
    *  return to the step does not start it again. */
-  const [toured, setToured] = useState(false);
+  const [toured, setToured] = useState(accountResume != null);
   // What is in flight. "reading" alone shows on the dropzone ("Reading your
   // resume…"): a save sends the reading back and reads nothing.
   const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
@@ -449,7 +450,7 @@ export function OnboardingForm({
   // full width under onboarding's own logo and footer, whose Continue goes
   // on to Authorization. The student sees it made and can change it without
   // leaving onboarding for the app.
-  const madeHere = page === "Resume" && made != null;
+  const madeHere = page === "Resume" && made != null && !replacing;
   const choosing =
     page === "Resume" && !madeHere && resumePlan === null && resume == null && savedResume == null;
   const canNext = madeHere
@@ -561,6 +562,7 @@ export function OnboardingForm({
   /** The resume step turned into the resume it made: from its top, its
    *  question read out as a new page's is. */
   function showMade() {
+    setReplacing(false);
     moved.current = true;
     setError(null);
     column.current?.scrollTo({ top: 0 });
@@ -569,6 +571,11 @@ export function OnboardingForm({
 
   /** Back: from the upload to the resume's question, else a page back. */
   function backOne() {
+    if (page === "Resume" && made && replacing) {
+      pickResume(null);
+      showMade();
+      return;
+    }
     if (page === "Resume" && !choosing && savedResume == null) {
       moved.current = true;
       pickResume(null);
@@ -765,7 +772,7 @@ export function OnboardingForm({
     if (madeHere) {
       moved.current = true;
       setError(null);
-      setMade(null);
+      setReplacing(true);
       setResumePlan("upload");
       return;
     }
