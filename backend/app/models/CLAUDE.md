@@ -414,9 +414,9 @@ gates alerts.
 ### `company_follows`
 
 One row per applicant and directory key (`queries/companies.py`). `created_at`
-is the Follow press: a second press never moves it. `seen_job_ids` holds every
-job already judged, fitting or not, so none is told twice; the row is locked
-while it is read and written, and committed before any email.
+is the Follow press: a second press never moves it. `told_job_ids` holds only
+the jobs the user was told about; the row is locked while it is read and
+written, and committed before any email.
 
 ## Application answers (`autofill_answers.py`)
 

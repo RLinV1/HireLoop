@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { applicantCall } from "@/lib/applicant-call";
 import { companyKey } from "@/lib/companies";
 
@@ -17,5 +19,6 @@ export async function setFollowing(
   const { error } = await applicantCall(`/followed-companies/${key}`, {
     method: follow ? "PUT" : "DELETE",
   });
+  if (!error) revalidatePath("/companies", "layout");
   return { error };
 }

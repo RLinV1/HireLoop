@@ -144,7 +144,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
                   </span>
                   {applicant && (
                     <FollowButton
-                      key={`${company.key}:${followed.includes(company.key)}`}
+                      key={company.key}
                       companyKey={company.key}
                       name={company.name}
                       initial={followed.includes(company.key)}

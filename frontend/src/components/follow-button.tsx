@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -17,20 +17,17 @@ export function FollowButton({
   initial: boolean;
   className?: string;
 }) {
-  const [following, setState] = useState(initial);
+  const [following, setShown] = useOptimistic(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function toggle() {
     const next = !following;
-    setState(next);
     setError(null);
     startTransition(async () => {
+      setShown(next);
       const { error } = await setFollowing(companyKey, next);
-      if (error) {
-        setState(!next);
-        setError(error);
-      }
+      if (error) setError(error);
     });
   }
 

@@ -24,7 +24,7 @@ def upgrade() -> None:
         sa.Column('applicant_id', sa.Uuid(), nullable=False),
         sa.Column('company_key', sa.String(length=200), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-        sa.Column('seen_job_ids', postgresql.ARRAY(sa.Uuid()), server_default=sa.text("'{}'::uuid[]"), nullable=False),
+        sa.Column('told_job_ids', postgresql.ARRAY(sa.Uuid()), server_default=sa.text("'{}'::uuid[]"), nullable=False),
         sa.ForeignKeyConstraint(['applicant_id'], ['applicant_profiles.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('applicant_id', 'company_key'),
     )

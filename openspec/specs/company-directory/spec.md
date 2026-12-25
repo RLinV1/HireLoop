@@ -96,8 +96,12 @@ URL. A user SHALL see and change only their own follows.
 When a followed company posts a new job that fits the applicant's Job
 Preferences, HireLoop SHALL add one notice to the bell, and email it when New
 Matches is on. Jobs found in one run at one company SHALL share one notice. A
-job SHALL NOT be told when it was open before the follow, is a relisting, is the
-same job from a second source, or was already told.
+job that does not fit yet SHALL be checked again while it is on the Jobs page.
+A job SHALL NOT be told when it was open before the follow, was already told,
+or has a copy (same company, title and place) that was open before the follow
+or was told. A job with no posting date SHALL wait for its page to be read, and
+SHALL stay silent when it then has none and came with its board's first read or
+from no board.
 
 #### Scenario: Three new jobs in one run
 - **WHEN** a followed company posts three fitting jobs before the next run
@@ -110,3 +114,15 @@ same job from a second source, or was already told.
 #### Scenario: The run repeats
 - **WHEN** the notice step runs again
 - **THEN** nothing is sent again
+
+#### Scenario: Facts that arrive later
+- **WHEN** a job fits only once its page has been read, rounds after it was found
+- **THEN** it is told once, on the next run
+
+#### Scenario: A board copy replaces a list copy
+- **WHEN** a list's job is found on its board before anyone was told of it
+- **THEN** the user hears once, about the open posting
+
+#### Scenario: Preferences change
+- **WHEN** the user changes Job Preferences so a job posted since the follow now fits
+- **THEN** they are told about it

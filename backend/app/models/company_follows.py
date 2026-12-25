@@ -17,6 +17,6 @@ class Company_Follow(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    seen_job_ids: Mapped[list[uuid.UUID]] = mapped_column(
+    told_job_ids: Mapped[list[uuid.UUID]] = mapped_column(
         ARRAY(Uuid), server_default=text("'{}'::uuid[]")
     )
