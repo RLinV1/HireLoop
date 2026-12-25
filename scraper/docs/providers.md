@@ -153,8 +153,10 @@ Tests: `tests/test_company_boards.py`. Their Job Site is "company".
   the URL's slugs until a kept posting's page gives its schema.org JobPosting.
   In the stack the page's title is written then (`scraper/descriptions.py`, for
   `Provider.page_title`, so iCIMS too), and the import keeps it over a slug.
-  iCIMS rows read before 2026-12-24 keep their slug until `PAGE_VERSION` next
-  moves: a read page is not read again.
+  Recent iCIMS rows read before that are read once more (data migration
+  `e5c1a9b47d20`; `PAGE_VERSION` would re-read every system's pages). Role tags
+  follow the page's title. A read that gives no description leaves a described
+  posting as it was.
 
 ## Left out (checked 2026-12-24)
 

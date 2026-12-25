@@ -645,6 +645,14 @@ async def import_feed(
     await _sync_locations(
         conn, {url: found for url, found in prepared.places.items() if url in stated}, ids, report
     )
+    slugs = [row["apply_url"] for row in prepared.rows if row["title"] == row["title"].lower()]
+    if slugs:
+        for row in await conn.execute(
+            select(_jobs.c.apply_url, _jobs.c.title).where(
+                _jobs.c.company_id.is_(None), _jobs.c.apply_url == any_(_text_array(slugs))
+            )
+        ):
+            prepared.role_tags[row.apply_url] = role_resolver.resolve(row.title)
     await _sync_roles(conn, prepared.role_tags, ids, report)
     if close_missing:
         await _close_missing(
