@@ -80,8 +80,10 @@ reason in `ci.yml`).
 2. **Low. Pages allowed plugins and a changed base address.** Fixed: the
    Content-Security-Policy adds `object-src 'none'` and `base-uri 'self'`. It
    has no `script-src` yet, which would need a nonce on Next's inline scripts.
-3. **Open, a setting only the owner can change.** Dependabot alerts are off for
-   the GitHub repository, so a new advisory shows only in the next CI run.
+3. **Low. Dependabot alerts were off for the GitHub repository**, so a new
+   advisory showed only in the next CI run. Fixed: Raymond turned on alerts and
+   security updates the same day. A fork has to turn on its own (Settings >
+   Advanced Security).
 
 ## What is covered today
 
