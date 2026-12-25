@@ -36,6 +36,7 @@ from app.auto_apply.queries import (
     fetch_stage,
     pass_application,
     queue_applications,
+    queue_counts,  # noqa: F401 (re-exported)
     remove_queued,
     remove_skipped,
     set_stage,

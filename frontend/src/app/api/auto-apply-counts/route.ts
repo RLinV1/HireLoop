@@ -33,7 +33,7 @@ export async function GET() {
   }
   try {
     const res = await apiGet(
-      `/applicants/${encodeURIComponent(session.id)}/applications?stage=queued&stage=needs_you`,
+      `/applicants/${encodeURIComponent(session.id)}/applications/counts`,
       session.token,
     );
     return answer(countsAnswer(res.status, res.ok ? await res.json().catch(() => null) : null));
