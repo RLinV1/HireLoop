@@ -288,6 +288,13 @@ test("a box the person unticked after HireLoop ticked it stays unticked", async 
 test("a refusal, a marketing opt-in or a fact about the person's history is never a terms box", () => {
   for (const label of [
     "I do not consent to the processing of my personal data",
+    "I do not consent to the processing of my personal data. I may withdraw this at any time",
+    "I authorize Acme to obtain a consumer report under the terms of the FCRA",
+    "I authorize Acme to contact my employer and I accept the terms",
+    "I have the right to work in the UK and accept the privacy notice",
+    "I confirm that I meet the minimum requirements and accept the terms",
+    "Please join our mailing list. Privacy Policy applies",
+    "I want to hear about new roles. See our Privacy Notice",
     "I don’t agree to the privacy policy",
     "I opt out of the sale of my personal information",
     "I opt-out of the collection of my personal information",
@@ -306,6 +313,10 @@ test("a refusal, a marketing opt-in or a fact about the person's history is neve
   ]) assert.equal(submit.termsBox(label), false, label.slice(0, 100));
   for (const label of [
     "I have read and agree to the Privacy Notice",
+    "I consent to the processing of my personal data. I may withdraw my consent at any time",
+    "I accept the privacy policy, and know I have the right to withdraw my consent",
+    "I have read the Terms of Use. If you do not agree, do not apply",
+    "I authorize Acme to collect and process my personal data",
     "I acknowledge that my personal data will be processed",
     "Yes, I have read and consent to the terms and conditions",
     "I agree to the privacy policy and understand I may be contacted about this application",
