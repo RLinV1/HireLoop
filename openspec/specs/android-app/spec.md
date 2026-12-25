@@ -36,6 +36,17 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 - **WHEN** the job is already queued
 - **THEN** it stays queued
 
+### Requirement: Plain http works for a single-word home server name
+The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+
+#### Scenario: A home server's name
+- **WHEN** the user enters "nas:8000"
+- **THEN** the address becomes "http://nas:8000"
+
+#### Scenario: A number that is a public address
+- **WHEN** the user enters "http://134744072", which is 8.8.8.8
+- **THEN** it is refused and `https://` is asked for
+
 ### Requirement: Undo takes back the last swipe
 
 The app SHALL offer Undo for the last swipe that changed a job's stage, even after later swipes that changed nothing. Undo SHALL take a queued job out of the queue, or a skipped job back to no application, and put its card on top. Swipes SHALL reach the server in order, and Undo SHALL wait for every swipe before it. When the server can't be reached, Undo SHALL stay to try again; when it refuses, Undo SHALL go with its reason.

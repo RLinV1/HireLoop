@@ -99,6 +99,12 @@ export type Bank = {
   sections: CustomSection[];
 };
 
+export type MissingSkill = {
+  name: string;
+  jobs: { id: string; title: string; company: string | null }[];
+};
+export type MissingSkills = { saved_jobs: number; read_jobs: number; skills: MissingSkill[] };
+
 const id = encodeId;
 
 function call<T>(path: string, init?: RequestInit, read?: (res: Response) => Promise<T>) {
@@ -201,6 +207,10 @@ export async function addSkill(
 ): Promise<Result<Skill>> {
   const query = resumeId ? `?resume_id=${id(resumeId)}` : "";
   return call<Skill>(`/skills${query}`, { method: "POST", body: JSON.stringify({ name, group }) });
+}
+
+export async function getMissingSkills(): Promise<Result<MissingSkills>> {
+  return call<MissingSkills>("/missing-skills");
 }
 
 /** Adds a section the student names (KAN-498), into `resumeId` as

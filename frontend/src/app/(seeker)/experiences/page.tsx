@@ -6,7 +6,7 @@ import { FILL_WITH_SCOUT_LIVE } from "@/components/scout/live";
 import { OpenScoutButton } from "@/components/scout/scout-buttons";
 import { buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getBank } from "@/lib/bank-actions";
+import { getBank, getMissingSkills } from "@/lib/bank-actions";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_GUTTER } from "../gutter";
@@ -39,13 +39,14 @@ export default async function BankPage({ searchParams }: PageProps<"/experiences
   const autoImport = FILL_WITH_SCOUT_LIVE && params.import === "1";
   // The Showing card's pick (KAN-343, KAN-361): a resume id or "none".
   const resumeParam = typeof params.resume === "string" ? params.resume : undefined;
-  const { data, error } = await getBank();
+  const [{ data, error }, missing] = await Promise.all([getBank(), getMissingSkills()]);
 
   return (
     <div className={cn("max-w-dashboard mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       {data ? (
         <BankScreen
           initial={data}
+          initialMissing={missing.data}
           autoImport={autoImport}
           resumeParam={resumeParam}
           action={FILL_WITH_SCOUT_LIVE && <OpenScoutButton>Fill With Scout</OpenScoutButton>}
