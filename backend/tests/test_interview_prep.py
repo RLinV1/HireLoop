@@ -91,7 +91,7 @@ async def test_the_prep_is_written_kept_and_read_back(student, database):  # noq
     client, me = student
     job = await _interviewing(client, database, me)
     entry = {"section": "experience", "title": "Billing Intern", "organization": "Initech",
-             "bullets": [{"text": "Rebuilt the invoice job in Go"}]}
+             "bullets": ["Rebuilt the invoice job in Go"]}
     added = await client.post(f"/applicants/{me}/bank/entries", json=entry)
     assert added.status_code == 201, added.text
     url = f"/applicants/{me}/applications/{job}/interview-prep"
