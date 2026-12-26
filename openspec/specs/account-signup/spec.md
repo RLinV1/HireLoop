@@ -105,3 +105,7 @@ When `SIGNUP_ALLOWED_EMAILS` is set, HireLoop SHALL make an account only for an 
 #### Scenario: A provider sign-in that is not invited
 - **WHEN** someone who is not on the list signs in with Google for the first time
 - **THEN** they are signed out and /login says the HireLoop is invite-only
+
+#### Scenario: Invited after being refused
+- **WHEN** someone refused with Google is added to the list and signs up with email
+- **THEN** the account is created as for anyone else

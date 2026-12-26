@@ -339,8 +339,16 @@ async def complete_oauth_account_type(
         # account_type is set but the profile row isn't — a previous attempt
         # crashed between the two writes below. Fall through and retry.
 
-    _require_invite(identity.email)
     supabase = get_supabase()
+    try:
+        _require_invite(identity.email)
+    except HTTPException:
+        if identity.account_type is None and await load_account(db, identity.id, body.account_type) is None:
+            try:
+                await asyncio.to_thread(supabase.auth.admin.delete_user, str(identity.id))
+            except AuthError:
+                logger.exception("Couldn't remove the refused sign-in %s", identity.id)
+        raise
 
     try:
         await asyncio.to_thread(

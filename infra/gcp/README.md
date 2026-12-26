@@ -404,6 +404,12 @@ Access can ask for an emailed code before the site opens. Caddy already takes
 the visitor's address from Cloudflare (`host/Caddyfile`), and believes that
 header only from Cloudflare's own ranges.
 
+Cloudflare's free certificate covers the domain and one level below it. Use
+the bare domain for the app (`example.com`, with `api.example.com` and
+`supabase.example.com`). With the app on `jobs.example.com`,
+`api.jobs.example.com` is two levels down, and browsers refuse it once the
+proxy is on unless you buy Advanced Certificate Manager.
+
 1. Add the domain to Cloudflare and point its nameservers there. Create the
    three A records as **DNS only** and run the first deploy, so Caddy gets its
    certificates.
@@ -418,6 +424,11 @@ header only from Cloudflare's own ranges.
    Access's sign-in page. `SIGNUP_ALLOWED_EMAILS` covers those. Add a second
    Access application for `/.well-known/acme-challenge/` on the app's hostname
    with a **Bypass** policy, or its certificate cannot renew.
+
+Access also locks out the Android, iPhone and desktop apps. They open any
+other host in the phone's or computer's own browser, so Access's sign-in never
+reaches the app. If you use the apps, skip Access and rely on
+`SIGNUP_ALLOWED_EMAILS`.
 
 With Access on, the deploy's check of `/login` sees Access's redirect, so it no
 longer proves the web app is up. The container health checks still do.

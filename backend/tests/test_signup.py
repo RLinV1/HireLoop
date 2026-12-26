@@ -14,6 +14,7 @@ from sqlalchemy import text
 from supabase_auth.errors import AuthApiError
 
 from app.config import get_settings
+from app.db import get_session
 from app.deps import get_verified_identity
 from app.main import app
 from app.schemas.auth import VerifiedIdentity
@@ -193,17 +194,43 @@ async def test_an_email_that_is_not_invited_makes_no_account(monkeypatch, invite
     assert fake.sent == []
 
 
-async def test_a_google_sign_in_that_is_not_invited_gets_no_account(monkeypatch):
+async def _refused_google_sign_in(monkeypatch, account, delete_error=None):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
     identity = VerifiedIdentity(id=uuid.uuid4(), email=BODY["email"], account_type=None, full_name="Sam Lee")
     monkeypatch.setitem(app.dependency_overrides, get_verified_identity, lambda: identity)
+    monkeypatch.setitem(app.dependency_overrides, get_session, lambda: None)
 
-    def unreachable():
-        raise AssertionError("no account may be made")
+    async def load_account(*_):
+        return account
 
-    monkeypatch.setattr("app.routers.auth.get_supabase", unreachable)
+    deleted = []
+
+    def delete_user(user_id):
+        deleted.append(user_id)
+        if delete_error:
+            raise delete_error
+
+    fake = SimpleNamespace(auth=SimpleNamespace(admin=SimpleNamespace(delete_user=delete_user)))
+    monkeypatch.setattr("app.routers.auth.load_account", load_account)
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         res = await client.post("/auth/oauth/account-type", json={"accountType": "applicant"})
-
     assert res.status_code == 403
+    return str(identity.id), deleted
+
+
+async def test_a_google_sign_in_that_is_not_invited_leaves_nothing_behind(monkeypatch):
+    user_id, deleted = await _refused_google_sign_in(monkeypatch, account=None)
+    assert deleted == [user_id]
+
+
+async def test_a_refused_sign_in_whose_cleanup_fails_is_still_refused(monkeypatch):
+    failed = AuthApiError("Database error", 500, "unexpected_failure")
+    user_id, deleted = await _refused_google_sign_in(monkeypatch, account=None, delete_error=failed)
+    assert deleted == [user_id]
+
+
+async def test_an_old_token_never_deletes_an_account_that_exists(monkeypatch):
+    _, deleted = await _refused_google_sign_in(monkeypatch, account=object())
+    assert deleted == []

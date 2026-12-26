@@ -125,7 +125,11 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
 - **Invite-only sign-up.** `SIGNUP_ALLOWED_EMAILS` lists the emails that may
   make an account (`@example.com` for a domain; empty means everyone).
   `signup()` and `complete_oauth_account_type()` both check it and answer 403
-  before anything is made, so a Google sign-in cannot go around it. Someone
+  before anything is made, so a Google sign-in cannot go around it. A refused
+  provider sign-in also deletes the `auth.users` row GoTrue had made, or a
+  later invite could not sign up by email: the address would count as taken.
+  A row with a profile is never deleted, even when an old token names no
+  account type. Someone
   can tell that an email is not invited, never that it is registered. An
   account that exists keeps working after its email leaves the list.
 - **The live hosts always confirm by email.** Their Compose files fix
