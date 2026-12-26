@@ -96,6 +96,8 @@ type StoredEvent = {
   on_day: string | null;
   note: string | null;
   meeting_url: string | null;
+  sender?: string | null;
+  gmail_message_id?: string | null;
   source: "manual" | "gmail";
   created_at: string;
 };
@@ -167,6 +169,8 @@ export type Update = ApplicationEvent & {
   id: string;
   jobId: string | null;
   emailKind: StoredEvent["kind"];
+  sender: string | null;
+  messageId: string | null;
 };
 
 /** The seeker's updates, newest first (GET .../events?status=proposed). A
@@ -180,6 +184,8 @@ export async function getUpdates(): Promise<Update[] | null> {
       id: event.id,
       jobId: event.job_id,
       emailKind: event.kind,
+      sender: event.sender ?? null,
+      messageId: event.gmail_message_id ?? null,
     })) ?? null
   );
 }

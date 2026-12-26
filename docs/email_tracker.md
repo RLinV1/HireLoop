@@ -1,6 +1,7 @@
 # Email tracker: Connect Gmail
 
-Status: **stages and events are built. Reading Gmail is not built.**
+Status: **stages and events are built. Reading Gmail is built for
+confirmations and rejections only** ("What HireLoop reads today" below).
 Sending notification emails from the user's own Gmail is built and separate
 (`gmail-notifications.md`). This file records what exists, and the design for
 reading Gmail, which is planned. Read it before changing application stages, the tracker's dated
@@ -103,13 +104,52 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 | POST | `/applicants/{id}/events/{event_id}/accept` | Optional `job_id` for an unmatched email. Puts it on the tracker through `advance` |
 | POST | `/applicants/{id}/events/{event_id}/dismiss` | Keeps it off the tracker |
 
-## What is planned: reading Gmail
+## What HireLoop reads today
 
-None of this exists in code. Gmail notifications already store a connection
-in `gmail_connections` (an app password, or an OAuth token with `gmail.send`
-only), encrypted under `GMAIL_ENCRYPTION_KEY` (`gmail-notifications.md`).
-Reading would add a read-only scope and the columns below to that connection,
-and reuse its encryption.
+`services/gmail_reading.py`, off until the user presses **Turn On With
+Google** in Settings > Notifications.
+
+- **Permission.** Google's consent asks for `gmail.readonly` beside
+  `gmail.send`. The narrower `gmail.metadata` scope does not work: it allows
+  no search and no message text, and a rejection's subject rarely says it is
+  one. An app password is never used to read, because it opens the whole
+  account. Reading needs the server's own Google client, and is not offered on
+  the live site (`gmail.readonly` needs Google's review there).
+- **What it asks Gmail for.** Every 15 minutes, or on Check Now, a search for
+  new messages from known hiring systems or with application words in the
+  subject (`QUERY`). The first check goes back 30 days. A check reads at most
+  the 200 newest messages.
+- **Match, then sort, by rules only.** The company's name must be in the
+  sender's name or the subject, or its site must be the sender's. With two jobs at one
+  company, rejected ones counted, exactly one title must be in the email, else
+  the email is left alone. An email from before the user applied (or saved the
+  job) is about another application, and a rejection counts only for a job
+  they applied to. A hiring system's own address names no company, and "Scale
+  AI" is not "Scale". A job tracked after its email came is not matched. No
+  model reads any email.
+- **Sentences with "if", "whether" or "until" don't count.** Confirmations often say
+  "if you are not selected". Quoted replies are cut. An email that invites the
+  user to something is not taken for a confirmation.
+- **Suggest.** A rejection suggests Rejected. A confirmation suggests Applied
+  for a job not yet applied to, dated the day the email came. On an applied
+  job, a confirmation joins the timeline and asks nothing. The Applications
+  Tracker shows each suggestion with the sender, subject, date and the sentence
+  that decided it. One press moves the job or dismisses the suggestion.
+- **Stored:** the sender, the subject, the time, that one sentence and
+  Gmail's message id (unique per applicant, so an email is suggested once).
+  Nothing about an email that matched no application. The body is never stored
+  or logged.
+- **Turn Off** stops the reading and keeps the suggestions. **Disconnect** also
+  revokes Google's permission and deletes the suggestions still waiting.
+- Reconnecting the same Gmail does not revoke the old token first: Google ends
+  the whole grant with it, the new token too.
+
+The Inbox stays hidden (`INBOX_LIVE`).
+
+## What is planned: the rest of reading Gmail
+
+Assessments, interviews and offers, emails that match no application, and
+the Inbox. The parts below that differ from the section above are not built.
 
 ### Connecting
 

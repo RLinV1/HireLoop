@@ -17,13 +17,15 @@ import {
   type GmailStatus,
 } from "@/lib/gmail-actions";
 
+import { GmailUpdates } from "./gmail-updates";
+
 const SWITCHES = [
   { key: "notify_submitted", title: "Application Submitted" },
   { key: "notify_needs_input", title: "Needs Your Input" },
   { key: "notify_errors", title: "Errors" },
 ] as const;
 
-const DISCONNECTED: Omit<GmailStatus, "oauth_available"> = {
+const DISCONNECTED: Omit<GmailStatus, "oauth_available" | "read_available"> = {
   connected: false,
   method: null,
   address: null,
@@ -32,6 +34,8 @@ const DISCONNECTED: Omit<GmailStatus, "oauth_available"> = {
   notify_errors: true,
   last_sent_at: null,
   last_error: null,
+  read_replies: false,
+  read_error: null,
 };
 
 /** What Google's callback says on the way back (`?gmail=connected`, or
@@ -152,7 +156,11 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
     startTransition(async () => {
       const { error } = await disconnectGmail();
       if (error) return setError(error);
-      setStatus({ ...DISCONNECTED, oauth_available: current.oauth_available });
+      setStatus({
+        ...DISCONNECTED,
+        oauth_available: current.oauth_available,
+        read_available: current.read_available,
+      });
       setTestResult(null);
     });
   }
@@ -262,6 +270,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
           {error}
         </p>
       )}
+      <GmailUpdates status={current} onChange={setStatus} />
     </div>
   );
 }

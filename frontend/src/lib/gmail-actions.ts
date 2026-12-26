@@ -1,6 +1,7 @@
 "use server";
 
 import { apiGet } from "@/lib/api";
+import { applicantCall } from "@/lib/applicant-call";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import { getApplicantSession } from "@/lib/session";
 
@@ -16,6 +17,9 @@ export type GmailStatus = {
   notify_errors: boolean;
   last_sent_at: string | null;
   last_error: string | null;
+  read_available: boolean;
+  read_replies: boolean;
+  read_error: string | null;
 };
 
 export type GmailNotifyFlags = Partial<
@@ -58,10 +62,15 @@ export async function connectGmailWithPassword(
 }
 
 /** The Google sign-in address to send the browser to. */
-export async function startGmailOAuth(): Promise<{ url: string | null; error: string | null }> {
+export async function startGmailOAuth(
+  read = false,
+): Promise<{ url: string | null; error: string | null }> {
   try {
     const { id, token } = await getApplicantSession();
-    const res = await apiGet(`/applicants/${id}/gmail/oauth/start`, token);
+    const res = await apiGet(
+      `/applicants/${id}/gmail/oauth/start${read ? "?read=true" : ""}`,
+      token,
+    );
     if (!res.ok) return { url: null, error: await extractErrorMessage(res) };
     const body: { url?: string } = await res.json();
     if (!body.url) return { url: null, error: "Something went wrong. Please try again." };
@@ -84,6 +93,22 @@ export async function updateGmailNotify(flags: GmailNotifyFlags): Promise<Status
   } catch {
     return { status: null, error: UNREACHABLE };
   }
+}
+
+export async function stopGmailReading(): Promise<StatusResult> {
+  const { data, error } = await applicantCall<GmailStatus>("/gmail", {
+    method: "PATCH",
+    body: JSON.stringify({ read_replies: false }),
+  });
+  return { status: data, error };
+}
+
+export async function checkGmail(): Promise<{ found: number; error: string | null }> {
+  const { data, error } = await applicantCall<{ found: number; error: string | null }>(
+    "/gmail/check",
+    { method: "POST" },
+  );
+  return { found: data?.found ?? 0, error: error ?? data?.error ?? null };
 }
 
 export async function sendGmailTest(): Promise<{ sent: boolean; error: string | null }> {

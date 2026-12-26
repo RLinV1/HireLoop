@@ -11,7 +11,8 @@ Two ways to connect, both straight to Google and nowhere else:
 - **OAuth (method oauth).** Offered only when the self-hoster set
   GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET (their own Google
   Cloud client). Scope `gmail.send` only, so the token can send mail but
-  never read it; `openid email` names the address. HireLoop keeps the
+  never read it, unless the applicant turns on suggested updates
+  (services/gmail_reading.py), which asks for `gmail.readonly` too; `openid email` names the address. HireLoop keeps the
   refresh token and sends through the Gmail API.
 
 **Secrets at rest.** The app password or refresh token is stored only as a
@@ -59,6 +60,7 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 OAUTH_SCOPES = "openid email https://www.googleapis.com/auth/gmail.send"
+READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 STATE_MINUTES = 5
 _GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
 _GOOGLE_UNREACHABLE = "Google could not be reached. Try Connect again."
@@ -238,7 +240,7 @@ def _state_key() -> bytes:
     return hashlib.sha256(b"hireloop-gmail-oauth-state:" + get_settings().gmail_encryption_key.encode()).digest()
 
 
-def oauth_url(applicant_id: uuid.UUID) -> str:
+def oauth_url(applicant_id: uuid.UUID, *, read: bool = False) -> str:
     """Google's consent page for this applicant. `state` is signed and lasts
     STATE_MINUTES, so the callback, which has no sign-in, knows whose Gmail it is."""
     if not oauth_available():
@@ -246,7 +248,7 @@ def oauth_url(applicant_id: uuid.UUID) -> str:
     _fernet()  # refuse before Google if the token could not be stored
     now = datetime.datetime.now(datetime.UTC)
     state = jwt.encode(
-        {"sub": str(applicant_id), "purpose": "gmail", "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
+        {"sub": str(applicant_id), "purpose": "gmail", "read": read, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
         _state_key(),
         algorithm="HS256",
     )
@@ -254,7 +256,7 @@ def oauth_url(applicant_id: uuid.UUID) -> str:
         "client_id": get_settings().google_oauth_client_id,
         "redirect_uri": redirect_uri(),
         "response_type": "code",
-        "scope": OAUTH_SCOPES,
+        "scope": f"{OAUTH_SCOPES} {READ_SCOPE}" if read else OAUTH_SCOPES,
         "access_type": "offline",
         # Always ask, so Google sends a refresh token even on a second connect.
         "prompt": "consent",
@@ -264,14 +266,22 @@ def oauth_url(applicant_id: uuid.UUID) -> str:
     return f"{GOOGLE_AUTH_URL}?{urlencode(query)}"
 
 
-def read_state(state: str) -> uuid.UUID:
+def _state_claims(state: str) -> dict:
     try:
         claims = jwt.decode(state, _state_key(), algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise GmailRefused("The Google sign-in link expired. Try Connect again.") from exc
     if claims.get("purpose") != "gmail":
         raise GmailRefused("The Google sign-in link is not valid. Try Connect again.")
-    return uuid.UUID(claims["sub"])
+    return claims
+
+
+def read_state(state: str) -> uuid.UUID:
+    return uuid.UUID(_state_claims(state)["sub"])
+
+
+def asks_to_read(state: str) -> bool:
+    return bool(_state_claims(state).get("read"))
 
 
 def _http() -> httpx.AsyncClient:
@@ -279,7 +289,7 @@ def _http() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=20)
 
 
-async def exchange_code(code: str) -> tuple[str, str]:
+async def exchange_code(code: str, *, read: bool = False) -> tuple[str, str]:
     """Trades the callback's code for (refresh_token, address). The id token
     comes straight from Google's token endpoint over TLS, so its claims are
     read without a signature check (OpenID Connect Core 3.1.3.7)."""
@@ -311,6 +321,8 @@ async def exchange_code(code: str) -> tuple[str, str]:
         raise GmailRefused("Google sent no lasting sign-in. Remove HireLoop at myaccount.google.com/permissions and connect again.")
     if "gmail.send" not in data.get("scope", ""):
         raise GmailRefused("Allow HireLoop to send email when Google asks, then try again.")
+    if read and READ_SCOPE not in data["scope"].split():
+        raise GmailRefused("Allow HireLoop to read email when Google asks, then try again.")
     try:
         claims = jwt.decode(id_token, options={"verify_signature": False, "verify_aud": False, "verify_exp": False})
     except jwt.PyJWTError:

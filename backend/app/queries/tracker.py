@@ -53,9 +53,10 @@ _RANK = {
     application_stage.rejected: 5,
 }
 
-# The stage each kind of event means. An assessment, a confirmation or
-# anything else leaves the stage as it is.
+# The stage each kind of event means. An assessment or anything else leaves
+# the stage as it is.
 _STAGE_OF = {
+    application_event_kind.confirmation: application_stage.applied,
     application_event_kind.interview: application_stage.interviewing,
     application_event_kind.offer: application_stage.offer,
     application_event_kind.rejection: application_stage.rejected,
@@ -70,6 +71,8 @@ class NewEvent(NamedTuple):
     note: str | None
     meeting_url: str | None
     ends_at: datetime.datetime | None = None
+    sender: str | None = None
+    gmail_message_id: str | None = None
 
 
 async def fetch_stage(
@@ -91,10 +94,11 @@ async def _move(
     job_id: uuid.UUID,
     stage: application_stage,
     applied_on: datetime.date | None = None,
+    since: datetime.datetime | None = None,
 ) -> None:
     # Every stage set here is applied or later, so it is dated: `applied_on`
     # when given, else the day it was first applied, else now (a job saved,
-    # then interviewing).
+    # then interviewing), or the day of the email that says so (`since`).
     await db.execute(
         update(Job_Application)
         .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job_id)
@@ -102,7 +106,7 @@ async def _move(
             stage=stage,
             applied_at=applied_noon(applied_on)
             if applied_on
-            else func.coalesce(Job_Application.applied_at, func.now()),
+            else func.coalesce(Job_Application.applied_at, since or func.now()),
         )
     )
 
@@ -307,7 +311,8 @@ async def accept_event(
     event.read_at = func.coalesce(Application_Event.read_at, func.now())
     stage = advance(current, event.kind)
     if stage is not None:
-        await _move(db, applicant_id, target, stage)
+        since = event.at if event.source == application_event_source.gmail else None
+        await _move(db, applicant_id, target, stage, since=since)
     await db.commit()
     await db.refresh(event)
     return event, stage or current
@@ -393,7 +398,7 @@ def needs_review(current: application_stage | None, kind: application_event_kind
     whether an email waits for the student. Only one that would move its
     application (an interview, an offer, a rejection that `advance` takes
     forward) or that matched no application (current is None) asks; the
-    rest (a confirmation, an assessment, an update, or a move the
+    rest (an assessment, an update, or a move the
     application is already past) are filed onto their application at once.
     Decided 2026-10-27 (docs/email_tracker.md, open question 2): asking
     about every email was busywork
@@ -408,7 +413,7 @@ async def file_email(
     keeps one email the email tracker read: filed onto its application
     (accepted) when `needs_review` says no, else proposed for the Inbox.
     Filing never moves a stage, since only an email that would move one
-    asks. The Gmail reader (build step 4) is its caller
+    asks. services/gmail_reading.py is its caller
     '''
     current = await fetch_stage(db, applicant_id, job_id) if job_id else None
     asks = needs_review(current, new.kind)
@@ -423,6 +428,8 @@ async def file_email(
         on_day=new.on_day,
         note=new.note,
         meeting_url=new.meeting_url,
+        sender=new.sender,
+        gmail_message_id=new.gmail_message_id,
         decided_at=None if asks else func.now(),
     )
     db.add(event)

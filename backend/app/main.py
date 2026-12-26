@@ -76,7 +76,7 @@ from app.routers.tracker import router as tracker_router
 from app.routers.uninstall_answers import router as uninstall_answers_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
-from app.services import daily_caps, local_models, rules_table
+from app.services import daily_caps, gmail_reading, local_models, rules_table
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +101,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # down leaves SCOUT_MODEL in use.
     await _load_local_model()
     # The connector's MCP server (KAN-377) answers only while this runs.
-    async with connector.running():
+    async with connector.running(), gmail_reading.running():
         yield
 
 

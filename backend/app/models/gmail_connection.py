@@ -38,6 +38,10 @@ class GmailConnection(BaseModel):
     # Why the last send failed, in a short line safe to show the applicant
     # (an exception's class and Google's own message, never a secret).
     last_error: Mapped[str | None] = mapped_column(String(300))
+    read_replies: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    read_checked_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
+    read_through: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
+    read_error: Mapped[str | None] = mapped_column(String(300))
 
     __table_args__ = (
         CheckConstraint("method IN ('smtp', 'oauth')", name="gmail_connections_method_check"),

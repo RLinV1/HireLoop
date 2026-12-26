@@ -2,21 +2,21 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
-import { ArrowRightIcon, BookmarkIcon, SearchIcon } from "@/components/icons";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { BookmarkIcon, SearchIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_GUTTER } from "../gutter";
-import { INBOX_LIVE } from "../inbox/live";
 import { isClosedSaved } from "../tracker";
 import { getTracker, getUpdatesOnce } from "./data";
 import { ClearFiltersLink, FilterBar } from "./filter-bar";
 import { ApplicationsBoard } from "./board";
 import { ApplicationsCards } from "./cards";
 import { ClosedNotice } from "./closed-saved";
+import { emailUpdates } from "./email-update";
+import { EmailUpdates } from "./email-updates";
 import { FollowUps } from "./follow-ups";
 import { ApplicationsList } from "./list";
 import { TrackerPickProvider } from "./pick";
@@ -61,13 +61,9 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
   // The side panel's old links (Home's Next Up, a bookmark) open
   // the application's own page instead (KAN-256).
   if (query.app) redirect(applicationHref(query.app));
-  const [{ applications, error }, updates] = await Promise.all([
-    getTracker(),
-    // No emails are read while the Inbox is archived (KAN-428).
-    INBOX_LIVE ? getUpdatesOnce() : null,
-  ]);
-  const waiting = updates?.length ?? 0;
+  const [{ applications, error }, updates] = await Promise.all([getTracker(), getUpdatesOnce()]);
   const all = applications ?? [];
+  const emails = emailUpdates(updates ?? [], all);
 
   // The saved jobs whose postings closed: the notice over the table counts
   // them, and ?closed=1 shows them alone (./closed-saved.tsx).
@@ -79,24 +75,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
     // other seeker page stops at max-w-dashboard. The list is a table that
     // scrolls sideways, so more room only shows more columns.
     <div className={cn("flex-1 py-6", SEEKER_GUTTER)}>
-      {/* EMAILS THAT NEED A LOOK (KAN-413): one line, only while some
-          wait. The emails themselves live on their own page, /inbox: a
-          table of them stacked on this list read as a second copy of it.
-          Off while the Inbox is archived (KAN-428, ../inbox/live.ts). */}
-      {waiting > 0 && (
-        <Card
-          href="/inbox"
-          padding="none"
-          className="text-note text-ink mb-4 flex items-center gap-2 px-4 py-2.5"
-        >
-          <span aria-hidden="true" className="bg-brand size-2 rounded-full" />
-          {waiting === 1 ? "1 email needs a look" : `${waiting} emails need a look`}
-          <span className="text-brand ml-auto inline-flex items-center gap-1 font-medium">
-            Open Inbox
-            <ArrowRightIcon className="size-4" />
-          </span>
-        </Card>
-      )}
+      <EmailUpdates updates={emails} />
 
       {/* The table's picked rows, shared with the bar over the filter row
           (./pick.tsx). */}
