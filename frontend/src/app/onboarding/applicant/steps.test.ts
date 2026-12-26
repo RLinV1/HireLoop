@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
   EXTENSION_STEP_PATH,
+  livesSomewhere,
   PAGE_SLUGS,
   pageOf,
   pageOfSlug,
@@ -126,4 +128,14 @@ test("Location is skipped when Remote is the only workplace picked", () => {
   assert.equal(nextPage(pageOf("Where"), 1, at(["remote"])), pageOf("Pay"));
   assert.equal(nextPage(pageOf("Pay"), -1, at(["remote"])), pageOf("Where"));
   assert.equal(nextPage(pageOf("Where"), 1, at(["onsite"])), pageOf("Location"));
+});
+
+test("Where do you live? needs an answer", () => {
+  assert.equal(livesSomewhere("Raleigh, NC"), true);
+  for (const empty of [null, "", "   "]) assert.equal(livesSomewhere(empty), false);
+});
+
+test("an upload is kept as the file alone, never copied into the editor", () => {
+  const form = readFileSync(new URL("./onboarding-form.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(form, /startFromResume/);
 });
