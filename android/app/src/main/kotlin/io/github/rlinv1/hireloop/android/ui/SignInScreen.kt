@@ -1,5 +1,8 @@
 package io.github.rlinv1.hireloop.android.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +45,18 @@ fun SignInScreen(model: AppViewModel) {
     val state by model.signIn.collectAsStateWithLifecycle()
     var address by rememberSaveable { mutableStateOf(model.savedAddress) }
     var email by rememberSaveable { mutableStateOf("") }
+    val page by model.browserPage.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(page) {
+        val url = page ?: return@LaunchedEffect
+        val found = try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+        model.browserOpened(found)
+    }
     // Not rememberSaveable: the password never goes into the saved state Android keeps for the activity.
     var password by remember { mutableStateOf("") }
 
@@ -99,8 +116,13 @@ fun SignInScreen(model: AppViewModel) {
                 Text("Sign in")
             }
         }
+        OutlinedButton(
+            onClick = { model.signInOnWebsite(address) },
+            enabled = !state.busy && address.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text("Sign In on the Website") }
         Text(
-            "Signed up with Google, LinkedIn or GitHub? Set a password in the HireLoop web app first.",
+            "Use Google, LinkedIn, GitHub or your email there, then press Connect.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

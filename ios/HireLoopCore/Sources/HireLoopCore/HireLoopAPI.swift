@@ -41,9 +41,7 @@ public actor HireLoopAPI {
         try decode(try await send(request("GET", "/autofill/config"), auth: false))
     }
 
-    /// Checks the address is a HireLoop API, then signs in with email and password.
-    @discardableResult
-    public func signIn(email: String, password: String) async throws -> Session {
+    public func checked() async throws -> ServerConfig {
         let config: ServerConfig
         do {
             config = try await self.config()
@@ -53,10 +51,30 @@ public actor HireLoopAPI {
         guard config.service == "workit-autofill" else {
             throw ApiError(status: 0, message: "That address isn't a HireLoop API.")
         }
+        return config
+    }
+
+    /// Checks the address is a HireLoop API, then signs in with email and password.
+    @discardableResult
+    public func signIn(email: String, password: String) async throws -> Session {
+        _ = try await checked()
         let body = ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password]
         let session: Session = try decode(try await send(request("POST", "/autofill/session", json: body), auth: false))
         sessions.save(session)
         return session
+    }
+
+    @discardableResult
+    public func signIn(code: String, verifier: String) async throws -> Session {
+        let body = ["code": code, "verifier": verifier]
+        let session: Session = try decode(try await send(request("POST", "/apply-app/session", json: body), auth: false))
+        sessions.save(session)
+        return session
+    }
+
+    public func webViewCode() async throws -> String {
+        let answer: WebViewCode = try decode(try await send(request("POST", "/apply-app/web-view-code")))
+        return answer.code
     }
 
     /// Ends the session at the server's sign-in service too, so its refresh token stops working.
