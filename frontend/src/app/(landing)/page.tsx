@@ -38,16 +38,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * The page at /, rebuilt in the Orbit revamp (2026-12-13, the user's pick
- * of the mockups; docs/sessions/2026-12-13-brand-revamp.md) on the same
- * drafting grid, paper white and colour blends: the hero says what HireLoop
- * is over its figure, the loop (the-loop.tsx), where one application goes
- * round the four products; then where the jobs come from (the logo strip),
- * the problem against the loop, the four stops (each a link to its feature
- * page), the Chrome extension, self-hosting, and get started (closing-cta.tsx),
- * which runs into the footer. The sections this replaced (the city hero,
- * the problems, That's why HireLoop exists, the product sections) are off
- * the page and their files stay, as every earlier scene's did. Every call
+ * The page at / (redrawn 2026-12-26), on the drafting grid, paper white and
+ * colour blends: the hero says what HireLoop is over its figure, the loop
+ * (the-loop.tsx), where one application goes round four steps; then the whole
+ * process in five panels (process-strip.tsx), the four products
+ * (row-sections.tsx), what people say (reviews.tsx), the Chrome extension and
+ * self-hosting (loop-sections.tsx), and get started (closing-cta.tsx), which
+ * runs into the footer. Every call
  * to action leads into the app's own sign-up, log-in or OAuth flow.
  */
 export default function LandingPage() {
@@ -148,8 +145,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* The Orbit revamp's sections (loop-sections.tsx): the problem
-          against the loop, the four stops, the extension, self-hosting. */}
       <ProcessSection />
       <ProductSections />
       <Reviews />

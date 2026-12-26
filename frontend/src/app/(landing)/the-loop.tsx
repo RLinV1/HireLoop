@@ -3,19 +3,19 @@
 import { CheckIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
 import { matchColor, matchTier } from "@/lib/match";
 
 import { useLoopsHeld, useMediaQuery } from "./hooks";
+import { FillIcon, MatchIcon, TailorIcon, TrackIcon } from "./loop-icons";
 
 const STEP_MS = 4200;
 
 const STEPS = [
-  { name: "Match", line: "See how well you fit" },
-  { name: "Tailor", line: "Reword your resume for the job" },
-  { name: "Fill", line: "Let the form fill itself in" },
-  { name: "Track", line: "Follow it all the way to an offer" },
+  { name: "Match", Icon: MatchIcon, line: "See how well you fit" },
+  { name: "Tailor", Icon: TailorIcon, line: "Reword your resume for the job" },
+  { name: "Fill", Icon: FillIcon, line: "Let the form fill itself in" },
+  { name: "Track", Icon: TrackIcon, line: "Follow it all the way to an offer" },
 ] as const;
 
 const JOBS = [
@@ -96,13 +96,17 @@ export function TheLoop() {
     >
       <div className="loop-stage">
         <div className="loop-track" aria-hidden="true" />
-        <div
-          className="loop-token"
-          data-step={step}
-          style={{ "--lap": lap } as CSSProperties}
-          aria-hidden="true"
-        >
-          <Logo size="mark" decorative className="size-full" />
+        <div aria-hidden="true">
+          <span
+            className="loop-stop loop-marker"
+            data-step={step}
+            style={{ "--lap": lap } as CSSProperties}
+          />
+          {STEPS.map(({ name, Icon }, i) => (
+            <span key={name} className="loop-stop" data-step={i}>
+              <Icon className="loop-icon" />
+            </span>
+          ))}
         </div>
         <ol className="loop-steps">
           {STEPS.map((item, i) => (
