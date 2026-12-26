@@ -48,6 +48,10 @@
     },
     "@electron/universal": {
       "minimatch": "^11.0.22"
+    },
+    "test-exclude": {
+      "glob": "^15.0.14",
+      "minimatch": "^11.0.27"
     }
   }
 }
