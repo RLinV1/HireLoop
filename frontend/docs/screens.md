@@ -224,7 +224,7 @@ A wizard of one-question pages, outside both shells. A 50/50 screen: the questio
 - **The preferences are the Jobs page's filters**, so what onboarding saves is what the Jobs page opens on.
 - **Resume step**: asks "Do you have a resume?" first. An upload is scanned whole and the reading is drawn as the Experiences page draws a bank. The user confirms the reading before it saves (ADR 0005). An upload stays the file alone and goes on to the next question, with no copy and no editor (Raymond, 2026-12-26). On a built resume the editor's walkthrough opens.
 - **A saved resume is not asked for again**: the step opens on the account's newest upload or untailored built resume (`saved-resume.ts`, read on the server, so a reload keeps it), with Replace Resume. Before a save, "Yes, I have one" is kept in the tab's draft (`draft.ts`).
-- **"Where do you live?" needs an answer** (`livesSomewhere`), since applications ask for it: Continue stays off while it is empty, and Find Jobs sends the user back to it.
+- **"Where do you live?" needs an answer** (`livesSomewhere`), since applications ask for it: Continue stays off while it is empty, and Find Jobs sends the user back to it. Once a resume filled the fields, Contact and Links say so under their own headings, never each other's.
 - The voluntary self-identification is not asked here. It lives on My Profile.
 - The last page's **Find Jobs** saves the answers, then opens `/jobs`.
 
