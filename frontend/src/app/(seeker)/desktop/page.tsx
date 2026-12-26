@@ -76,7 +76,7 @@ export default function DesktopPage() {
           return (
             <Card as="li" key={system} tone="tile" padding="lg" className="flex flex-col">
               <h3 className="text-subtitle text-ink flex items-center gap-2">
-                <Icon aria-hidden weight="fill" className="size-5" />
+                <Icon aria-hidden className="size-5" />
                 {name}
               </h3>
               <div className="mt-4 flex flex-col gap-2">
