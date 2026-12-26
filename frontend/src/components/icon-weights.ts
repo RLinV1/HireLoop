@@ -16,6 +16,7 @@
  */
 export const ICON_WEIGHTS = {
   bold: [
+    "ArrowCounterClockwise",
     "ArrowRight",
     "ArrowsDownUp",
     "CaretDown",
@@ -27,6 +28,7 @@ export const ICON_WEIGHTS = {
     "PencilSimple",
     "Plus",
     "Warning",
+    "X",
   ],
   fill: [
     "BookmarkSimple",

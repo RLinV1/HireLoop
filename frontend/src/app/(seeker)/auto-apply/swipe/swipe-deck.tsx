@@ -1,11 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type PointerEvent,
+} from "react";
 
-import { CompanyLogo } from "@/components/company-logo";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { jobLogo } from "@/lib/job-logo";
+import { cn } from "@/lib/cn";
 import {
   ArrowCounterClockwiseIcon,
   CheckIcon,
@@ -13,16 +19,17 @@ import {
   XIcon,
 } from "@phosphor-icons/react/ssr";
 
-import { formatPlaces, formatPosted, formatSalary, formatWorkStyle } from "../../jobs/format";
 import type { JobListing } from "../../jobs/listings";
 import { getSwipeMatches, swipePass, swipeQueue, swipeUnpass, swipeUnqueue } from "./actions";
+import { keyWay, THROW, throwWay, type Way } from "./card";
 import { whenBack } from "./check-again";
 import { refillFrom } from "./refill";
+import { SwipeCard } from "./swipe-card";
 
-type Way = "right" | "left";
+type Thrown = { job: JobListing; way: Way };
 
-/** How far a card is dragged before letting go swipes it, in pixels. */
-const THROW = 120;
+/** How long a thrown card stays drawn while it flies off, in milliseconds. */
+const FLIGHT = 300;
 /** A refill is asked for when fewer cards than this are left. */
 const REFILL_BELOW = 3;
 
@@ -44,7 +51,8 @@ export function SwipeDeck({
   submitForMe: boolean;
 }) {
   const [cards, setCards] = useState(initial);
-  const [undo, setUndo] = useState<{ job: JobListing; way: Way } | null>(null);
+  const [undo, setUndo] = useState<Thrown | null>(null);
+  const [gone, setGone] = useState<Thrown[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [queued, setQueued] = useState(0);
   const [exhausted, setExhausted] = useState(false);
@@ -60,6 +68,15 @@ export function SwipeDeck({
   const started = useRef(0);
   const saving = useRef(0);
   const start = useRef<number | null>(null);
+  const swiped = useRef(new Set<string>());
+
+  const restore = useCallback((job: JobListing) => {
+    swiped.current.delete(job.id);
+    start.current = null;
+    setDrag(0);
+    setGone((now) => now.filter((card) => card.job.id !== job.id));
+    setCards((now) => [job, ...now]);
+  }, []);
 
   /** One write at a time, in order. */
   const serial = useCallback(<T,>(work: () => Promise<T>) => {
@@ -106,14 +123,21 @@ export function SwipeDeck({
   const swipe = useCallback(
     (way: Way) => {
       const job = cards[0];
-      if (!job) return;
+      if (!job || swiped.current.has(job.id)) return;
+      swiped.current.add(job.id);
+      start.current = null;
       setCards((now) => now.slice(1));
       setMessage(null);
       setDrag(0);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const thrown = { job, way };
+        setGone((now) => [thrown, ...now]);
+        window.setTimeout(() => setGone((now) => now.filter((card) => card !== thrown)), FLIGHT);
+      }
       void serial(async () => {
         const { error } = await (way === "right" ? swipeQueue(job.id) : swipePass(job.id));
         if (error) {
-          setCards((now) => [job, ...now]);
+          restore(job);
           setMessage(error);
           return;
         }
@@ -121,7 +145,7 @@ export function SwipeDeck({
         setUndo({ job, way });
       });
     },
-    [cards, serial],
+    [cards, serial, restore],
   );
 
   const takeBack = useCallback(() => {
@@ -137,90 +161,102 @@ export function SwipeDeck({
         return;
       }
       if (last.way === "right") setQueued((n) => Math.max(0, n - 1));
-      setCards((now) => [last.job, ...now]);
+      restore(last.job);
     });
-  }, [undo, serial]);
+  }, [undo, serial, restore]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
+      if (
+        target &&
+        (target.isContentEditable || target.closest("input, textarea, select, [role=dialog]"))
+      )
         return;
-      if (event.key === "ArrowRight") swipe("right");
-      else if (event.key === "ArrowLeft") swipe("left");
+      const way = keyWay(event);
+      if (way) swipe(way);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [swipe]);
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
+    const target = event.target as Element;
+    if (event.button !== 0 || target.closest("a, summary, button, [role=dialog]")) return;
+    if (!event.currentTarget.contains(target)) return;
+    if (event.clientX > target.getBoundingClientRect().left + target.clientWidth) return;
     start.current = event.clientX;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: PointerEvent<HTMLElement>) {
-    if (start.current != null) setDrag(event.clientX - start.current);
+    if (start.current == null) return;
+    if (event.buttons === 0) return onPointerCancel();
+    setDrag(event.clientX - start.current);
   }
-  function onPointerUp() {
-    const moved = drag;
+  function onPointerUp(event: PointerEvent<HTMLElement>) {
+    if (start.current == null) return;
+    const way = throwWay(event.clientX - start.current);
     start.current = null;
-    if (moved > THROW) swipe("right");
-    else if (moved < -THROW) swipe("left");
+    if (way) swipe(way);
     else setDrag(0);
+  }
+  function onPointerCancel() {
+    start.current = null;
+    setDrag(0);
   }
 
   const top = cards[0];
   const line = submitForMe
     ? "Right swipes join your queue, and HireLoop submits each form it fills completely."
     : "Right swipes join your queue.";
+  const stack = cards
+    .slice(0, 3)
+    .map((job, depth) => ({ job, depth, way: null as Way | null }))
+    .reverse()
+    .concat(gone.map(({ job, way }) => ({ job, depth: 0, way })));
 
   return (
-    <section aria-label="Swipe" className="mx-auto flex max-w-md flex-col items-center gap-4">
-      <p className="text-note text-ink-meta text-center">{line}</p>
-      {top ? (
-        <article
-          aria-label={`${top.title} at ${top.company}`}
-          onDragStart={(event) => event.preventDefault()}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => {
-            start.current = null;
-            setDrag(0);
-          }}
-          style={{ transform: `translateX(${drag}px) rotate(${drag / 20}deg)` }}
-          className="bg-panel border-border-subtle w-full cursor-grab touch-pan-y rounded-2xl border p-6 shadow-sm select-none active:cursor-grabbing"
-        >
-          <div className="flex items-center gap-3">
-            <CompanyLogo name={top.company} src={jobLogo(top)} className="size-12" />
-            <div className="min-w-0">
-              <p className="text-label text-ink-meta truncate">{top.company}</p>
-              <h2 className="text-title text-ink">{top.title}</h2>
-            </div>
-          </div>
-          <ul className="text-body text-ink mt-4 flex flex-col gap-1">
-            {formatPlaces(top.location_label ?? top.location) && (
-              <li>{formatPlaces(top.location_label ?? top.location)}</li>
-            )}
-            {top.work_style && <li>{formatWorkStyle(top.work_style)}</li>}
-            {top.salary_currency && top.salary_period && (
-              <li>
-                {formatSalary({
-                  salary: top.salary ?? undefined,
-                  salaryMin: top.salary_min ?? undefined,
-                  salaryMax: top.salary_max ?? undefined,
-                  salaryCurrency: top.salary_currency,
-                  salaryPeriod: top.salary_period,
-                })}
-              </li>
-            )}
-            {top.posted_at && (
-              <li className="text-ink-meta">Posted {formatPosted(top.posted_at)}</li>
-            )}
-          </ul>
-          {top.match != null && (
-            <p className="text-label text-brand mt-4 font-semibold">{top.match}% match</p>
-          )}
-        </article>
+    <section
+      aria-label="Swipe"
+      className="@container/swipe flex w-full flex-col items-center gap-3 overflow-x-clip"
+    >
+      <p aria-live="polite" className="text-note text-ink-meta text-center">
+        {line}
+        {queued > 0 && ` ${queued} queued this visit.`}
+      </p>
+      {stack.length > 0 ? (
+        <div className="relative isolate mb-6 h-[clamp(20rem,100dvh-21rem,52rem)] w-full max-w-6xl">
+          {stack.map(({ job, depth, way }) => {
+            const front = depth === 0 && way === null;
+            const moved = way ? (way === "right" ? THROW : -THROW) : front ? drag : 0;
+            return (
+              <SwipeCard
+                key={job.id}
+                job={job}
+                queueStamp={Math.min(1, Math.max(0, moved / THROW))}
+                skipStamp={Math.min(1, Math.max(0, -moved / THROW))}
+                inert={!front}
+                aria-hidden={!front}
+                onDragStart={(event) => event.preventDefault()}
+                {...(front && { onPointerDown, onPointerMove, onPointerUp, onPointerCancel })}
+                style={{
+                  zIndex: way ? 4 : 3 - depth,
+                  opacity: way ? 0 : 1,
+                  translate: way
+                    ? `${way === "right" ? 150 : -150}% 0`
+                    : `${front ? drag : 0}px ${depth * 0.75}rem`,
+                  rotate: way ? `${way === "right" ? 20 : -20}deg` : `${front ? drag / 20 : 0}deg`,
+                  scale: `${1 - depth * 0.05}`,
+                  transition:
+                    front && drag !== 0
+                      ? "none"
+                      : "translate 300ms var(--ease-glide), rotate 300ms var(--ease-glide), scale 300ms var(--ease-glide), opacity 300ms var(--ease-exit)",
+                }}
+                className={front ? "cursor-grab active:cursor-grabbing" : "origin-bottom"}
+              />
+            );
+          })}
+        </div>
       ) : (
         <EmptyState
           Icon={HandSwipeRightIcon}
@@ -256,23 +292,54 @@ export function SwipeDeck({
           {message}
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" onClick={() => swipe("left")} disabled={!top} aria-label="Skip">
-          <XIcon aria-hidden className="size-4" />
-          Skip
-        </Button>
-        <Button variant="secondary" onClick={takeBack} disabled={!undo} aria-label="Undo">
-          <ArrowCounterClockwiseIcon aria-hidden className="size-4" />
-          Undo
-        </Button>
-        <Button onClick={() => swipe("right")} disabled={!top} aria-label="Queue">
-          <CheckIcon aria-hidden className="size-4" />
-          Queue
-        </Button>
+      <div className="flex items-start gap-6">
+        <RoundButton
+          label="Undo"
+          Icon={ArrowCounterClockwiseIcon}
+          onClick={takeBack}
+          disabled={!undo}
+          circle="mt-2 size-12 border-warning-strong text-warning-strong"
+        />
+        <RoundButton
+          label="Skip"
+          Icon={XIcon}
+          onClick={() => swipe("left")}
+          disabled={!top}
+          circle="size-16 border-danger text-danger"
+        />
+        <RoundButton
+          label="Queue"
+          Icon={CheckIcon}
+          onClick={() => swipe("right")}
+          disabled={!top}
+          circle="size-16 border-positive-ink text-positive-ink"
+        />
       </div>
-      <p aria-live="polite" className="text-note text-ink-meta">
-        {queued > 0 ? `${queued} queued this visit` : "\u00a0"}
-      </p>
     </section>
+  );
+}
+
+function RoundButton({
+  label,
+  Icon,
+  circle,
+  ...props
+}: ComponentProps<"button"> & { label: string; Icon: typeof XIcon; circle: string }) {
+  return (
+    <button
+      type="button"
+      className="group flex w-16 cursor-pointer flex-col items-center gap-1 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+      {...props}
+    >
+      <span
+        className={cn(
+          "bg-panel shadow-lift group-focus-visible:ring-brand-ring flex items-center justify-center rounded-full border-2 transition-transform duration-150 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-active:scale-90",
+          circle,
+        )}
+      >
+        <Icon aria-hidden weight="bold" className="size-1/2" />
+      </span>
+      <span className="text-note text-ink-meta">{label}</span>
+    </button>
   );
 }
