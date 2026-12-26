@@ -100,7 +100,7 @@ fun SignInScreen(model: AppViewModel) {
             }
         }
         Text(
-            "Signed up with Google? Set a password in the HireLoop web app first.",
+            "Signed up with Google, LinkedIn or GitHub? Set a password in the HireLoop web app first.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
