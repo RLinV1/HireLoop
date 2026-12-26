@@ -4,7 +4,7 @@ import { apiGet } from "@/lib/api";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import { getApplicantSession } from "@/lib/session";
 
-import type { JobListing } from "../../jobs/listings";
+import { getJobListing, type JobListing } from "../../jobs/listings";
 
 /**
  * The Swipe tab's reads and writes (./swipe-deck.tsx), through the routes
@@ -27,6 +27,18 @@ export async function getSwipeMatches(): Promise<JobListing[] | "empty" | null> 
     return (await res.json()) as JobListing[];
   } catch {
     return null;
+  }
+}
+
+export async function swipeDescription(
+  jobId: string,
+): Promise<{ text: string | null; error: string | null }> {
+  try {
+    await getApplicantSession();
+    const { job, error } = await getJobListing(jobId);
+    return { text: job?.description ?? null, error };
+  } catch {
+    return { text: null, error: UNREACHABLE };
   }
 }
 

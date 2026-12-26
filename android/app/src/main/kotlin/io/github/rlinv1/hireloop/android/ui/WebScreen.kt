@@ -58,6 +58,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.rlinv1.hireloop.android.AppViewModel
 import io.github.rlinv1.hireloop.core.WebAddress
+import io.github.rlinv1.hireloop.core.WebSignIn
 import org.json.JSONObject
 import java.net.URI
 
@@ -66,7 +67,8 @@ import java.net.URI
  * browser, in an in-app view, opened on the tab's own page (`path`). The view keeps to the website's own address;
  * any other link (an employer's application form, a sign-in with Google,
  * a Storage download) opens in the phone's browser. The website keeps its
- * own sign-in, in this view's cookies, apart from the app's session.
+ * own sign-in, in this view's cookies, apart from the app's session. When it asks for one and the app signed in
+ * through the website, the app hands it a session of its own (`AppViewModel.signWebsiteIn`).
  *
  * One view per tab lives as long as the signed-in screen ([WebHolder]), so
  * moving to Swipe and back keeps the page where it was.
@@ -117,7 +119,9 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                 view
             },
             update = { view ->
-                view.webViewClient = SiteClient(web, holder, context)
+                view.webViewClient = SiteClient(web, holder, context) {
+                    model.signWebsiteIn(web, path) { url -> view.loadUrl(url) }
+                }
                 view.webChromeClient = Chrome(holder) { intent ->
                     try {
                         picker.launch(intent)
@@ -194,7 +198,12 @@ private fun newWebView(context: Context): WebView = WebView(context).apply {
     setBackgroundColor(android.graphics.Color.TRANSPARENT)
 }
 
-private class SiteClient(val web: String, val holder: WebHolder, val context: Context) : WebViewClient() {
+private class SiteClient(
+    val web: String,
+    val holder: WebHolder,
+    val context: Context,
+    val onLogin: () -> Unit,
+) : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url
         if (WebAddress.sameSite(url.toString(), web)) return false
@@ -208,6 +217,7 @@ private class SiteClient(val web: String, val holder: WebHolder, val context: Co
 
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         holder.canGoBack = view.canGoBack()
+        if (WebSignIn.isLogin(url, web)) onLogin()
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

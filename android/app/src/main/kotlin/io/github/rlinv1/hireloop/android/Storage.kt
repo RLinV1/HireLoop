@@ -94,6 +94,16 @@ class Settings(context: Context) {
         get() = prefs.getString("server", null)
         set(value) = prefs.edit().putString("server", value).apply()
 
+    var pendingSignIn: Pair<String, String>?
+        get() {
+            val server = prefs.getString("sign_in_server", null) ?: return null
+            return prefs.getString("sign_in_verifier", null)?.let { server to it }
+        }
+        set(value) = prefs.edit()
+            .putString("sign_in_server", value?.first)
+            .putString("sign_in_verifier", value?.second)
+            .apply()
+
     /** The website the HireLoop tab shows: the API's guess, or what the user typed. */
     var webAddress: String?
         get() = prefs.getString("web", null)

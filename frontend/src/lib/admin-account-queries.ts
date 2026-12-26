@@ -3,13 +3,23 @@ import "server-only";
 import {
   type AdminCounts,
   type AdminQuery,
+  type AdminStats,
   type AdminUsers,
+  type FeedbackPage,
   type WaitlistPage,
 } from "@/lib/admin-accounts";
 import { readAdmin, type Read } from "@/lib/fill-report-queries";
 
 export function getAdminCounts(): Promise<Read<AdminCounts>> {
   return readAdmin("/admin/counts");
+}
+
+export function getAdminStats(): Promise<Read<AdminStats>> {
+  return readAdmin("/admin/stats?days=30");
+}
+
+export function getFeedback({ show, page }: AdminQuery): Promise<Read<FeedbackPage>> {
+  return readAdmin(`/admin/feedback?status=${show}&page=${page}`);
 }
 
 export function getAdminUsers({ q, page, tab }: AdminQuery): Promise<Read<AdminUsers>> {

@@ -131,3 +131,10 @@ Onboarding SHALL NOT continue past "Where do you live?" or finish while the loca
 #### Scenario: The last page opened by its address
 - **WHEN** the user opens the links page directly with no location saved and presses Find Jobs
 - **THEN** the location question opens with a message
+
+### Requirement: Each contact page keeps its own question
+After a resume fills in contact details during setup, the location page and the links page SHALL each show their own question as the heading.
+
+#### Scenario: The links page after a resume is read
+- **WHEN** a user has uploaded a resume during setup and reaches the page with the LinkedIn, GitHub and website boxes
+- **THEN** its heading is "Where can employers see your work?"

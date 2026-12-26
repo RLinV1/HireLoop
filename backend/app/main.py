@@ -51,6 +51,7 @@ from app.routers.documents import router as documents_router
 from app.routers.education import router as education_router
 from app.routers.extension_config import router as extension_config_router
 from app.routers.extension_rules import router as extension_rules_router
+from app.routers.feedback import router as feedback_router
 from app.routers.fill_events import router as fill_events_router
 from app.routers.fill_reports import router as fill_reports_router
 from app.routers.gmail import router as gmail_router
@@ -194,6 +195,7 @@ app.include_router(sent_applications_router)
 app.include_router(uninstall_answers_router)
 app.include_router(waitlist_router)
 app.include_router(admin_accounts_router)
+app.include_router(feedback_router)
 app.include_router(apply_app_router)
 app.include_router(apply_reports_router)
 app.include_router(education_router)

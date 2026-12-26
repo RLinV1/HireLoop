@@ -123,7 +123,9 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   form names itself as the widget's `action`, and the token must carry that
   action and the hostname of `SITE_URL`, so a token from another form or site is
   refused. Cloudflare's test keys carry neither, so they fail here. If it is empty,
-  verification is skipped and the widget renders nothing. An empty secret must
+  verification is skipped and the widget renders nothing. The widget takes the
+  page's light or dark look, not the computer's, and the form's width; on the
+  waitlist it shows only when there is something to press. An empty secret must
   never block signup (it once did).
 - **Invite-only sign-up.** `SIGNUP_ALLOWED_EMAILS` lists the emails that may
   make an account (`@example.com` for a domain; empty means everyone).
@@ -279,8 +281,8 @@ extension keeps the refresh token in its own IndexedDB, never
 
 ## Signing the apps and the extension in through the website
 
-A password form can't take Google, LinkedIn or GitHub, so the extension (and
-the apps, as each is built) can sign in with whatever account the browser has:
+A password form can't take Google, LinkedIn or GitHub, so the extension and
+the Android and iPhone apps can also sign in with whatever account the browser has:
 
 1. It makes a random verifier, keeps it, and opens
    `/app-sign-in?challenge=<S256 of it>&app=extension` (or `app=app`).
@@ -299,8 +301,12 @@ link to copy, so nobody can be talked into sending one. The extension takes a
 code only from the website address its own server names, and only while a
 sign-in it started is open. `services/app_sign_in.py` has the server side.
 
+A phone app signed in this way also signs its website tabs in: when a tab lands
+on `/login`, it asks `POST /apply-app/web-view-code` for a one-minute code and
+opens `/app-session#code=...&next=...`, which trades it for a website session.
+The API refuses that for a session made with a password.
+
 ## Inherited and inert
 
-The code still holds upstream routes for a desktop app
-(the rest of `/apply-app/*`, `web_view_codes`, `/app-session`). HireLoop does
-not use them, and they are not documented here.
+The code still holds upstream routes for a desktop app (the rest of
+`/apply-app/*`). HireLoop does not use them, and they are not documented here.

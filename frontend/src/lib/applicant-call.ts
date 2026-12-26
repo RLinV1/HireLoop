@@ -43,6 +43,14 @@ export function appCall<T>(
   return sessionCall(() => `/apply-app${path}`, init, read);
 }
 
+export function feedbackCall(init: RequestInit): Promise<Result<null>> {
+  return sessionCall(
+    () => "/feedback",
+    init,
+    async () => null,
+  );
+}
+
 /** The same call to a route under `/site-accounts`, the student's sign-ins
  *  on hiring systems' sites (lib/site-accounts-actions.ts): the token says
  *  who. */

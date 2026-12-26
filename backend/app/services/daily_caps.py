@@ -45,6 +45,7 @@ class Capped(StrEnum):
     GMAIL_NOTICE = "gmail_notice"
     # A test email from Settings (routers/gmail.py, POST .../gmail/test).
     GMAIL_TEST = "gmail_test"
+    FEEDBACK = "feedback"
 
 
 _OPENED = "You've opened a lot of applications today. Try again tomorrow."
@@ -65,6 +66,7 @@ REFUSALS = {
     # Never shown: /gmail/notify answers sent false instead of a 429.
     Capped.GMAIL_NOTICE: "You've sent a lot of notice emails today. Try again tomorrow.",
     Capped.GMAIL_TEST: "You've sent a lot of test emails today. Try again tomorrow.",
+    Capped.FEEDBACK: "You've sent a lot of feedback today. Try again tomorrow.",
 }
 
 

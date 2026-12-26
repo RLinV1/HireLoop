@@ -1,3 +1,4 @@
+import AuthenticationServices
 import HireLoopCore
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct SignInView: View {
     @State private var email = ""
     /// Only in memory: never saved with the app's state.
     @State private var password = ""
+    @Environment(\.webAuthenticationSession) private var browser
     @FocusState private var focus: Field?
 
     enum Field { case address, email, password }
@@ -46,7 +48,7 @@ struct SignInView: View {
                         .onSubmit(submit)
                         .accessibilityIdentifier("password-field")
                 } footer: {
-                    Text("Use an applicant account. If you signed up with Google, LinkedIn or GitHub, set a password in the web app first.")
+                    Text("Use an applicant account.")
                 }
                 if let error = model.signInError {
                     Section {
@@ -66,11 +68,34 @@ struct SignInView: View {
                     .disabled(model.signInBusy)
                     .accessibilityIdentifier("sign-in-button")
                 }
+                Section {
+                    Button(action: submitOnWebsite) {
+                        HStack {
+                            Spacer()
+                            Text("Sign In on the Website")
+                            Spacer()
+                        }
+                    }
+                    .disabled(model.signInBusy || address.isEmpty)
+                    .accessibilityIdentifier("website-sign-in-button")
+                } footer: {
+                    Text("Use Google, LinkedIn, GitHub or your email there, then press Connect.")
+                }
             }
             .navigationTitle("HireLoop")
         }
         .onAppear {
             if address.isEmpty { address = model.savedAddress }
+        }
+    }
+
+    private func submitOnWebsite() {
+        focus = nil
+        let browser = browser
+        Task {
+            await model.signInOnWebsite(address: address) {
+                try await browser.authenticate(using: $0, callbackURLScheme: WebSignIn.scheme)
+            }
         }
     }
 

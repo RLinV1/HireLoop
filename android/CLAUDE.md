@@ -84,6 +84,11 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - **Sign-in is the extension's**: `POST /autofill/session`,
   `/session/refresh`, `/session/logout`, after `GET /autofill/config` says
   the address is HireLoop. The applicant id is `GET /auth/me`'s `id`.
+  **Sign In on the Website** opens the phone's browser at `/app-sign-in` and
+  trades the code in the `hireloop://signed-in` link that comes back
+  (`docs/auth.md`). The verifier waits in `Settings`, since Android may stop
+  the app while the browser is open, and only the link's code is trusted:
+  the server comes from what the app saved, never from the link.
 - **One host, no redirects.** `ServerAddress` takes `https://` anywhere and
   `http://` only for private addresses, never a user name, query or
   fragment. An address typed with no scheme gets `http://` on a private
@@ -193,9 +198,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   - stays on the website's origin (`WebAddress.sameSite`); any other link
     opens in the phone's browser, and the view opens no new windows;
   - keeps the website's own Supabase sign-in in its cookies, apart from the
-    app's API session (the website's `/app-session` hand-over is only for
-    sessions HireLoop made for the desktop app, D36 and D28, so it isn't
-    used); Sign out clears those cookies, the web storage and the view's
+    app's API session. When the view lands on `/login`, an app signed in on
+    the website hands it a session through `/app-session`, at most once a
+    minute; a password sign-in is refused there (D28), so its tabs keep the
+    website's own sign-in; Sign out clears those cookies, the web storage and the view's
     disk cache (`AppViewModel.clearWebCache`), and destroys the view;
   - has no `addJavascriptInterface`. Saving a file the website builds as a
     `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
@@ -246,9 +252,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - The deck's Salary has the Jobs page's presets only, a minimum; the Jobs
   page's typed minimum and maximum aren't offered (a saved typed minimum
   still shows, to turn off).
-- The website tabs can't sign in with Google (Google refuses web views).
-  Handing the app's session to the website would need the API to accept the
-  app's sessions at `/apply-app/web-view-code`, a change to D28's rule.
+- After a password sign-in the website tabs can't use Google (Google refuses
+  web views); Sign In on the Website has no such limit.
 - Files the website saves are written by MediaStore on Android 10 and up,
   and to the app's own Downloads folder on 8 and 9.
 - No release signing or store listing; CI builds a debug APK only.

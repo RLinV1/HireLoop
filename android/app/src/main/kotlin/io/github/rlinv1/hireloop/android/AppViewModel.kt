@@ -1,6 +1,7 @@
 package io.github.rlinv1.hireloop.android
 
 import android.app.Application
+import android.os.SystemClock
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -18,6 +19,7 @@ import io.github.rlinv1.hireloop.core.ApiException
 import io.github.rlinv1.hireloop.core.ClientSessionStore
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import io.github.rlinv1.hireloop.core.JobFilter
+import io.github.rlinv1.hireloop.core.MemorySessionStore
 import io.github.rlinv1.hireloop.core.SavedSwipes
 import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
@@ -25,6 +27,7 @@ import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
 import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
+import io.github.rlinv1.hireloop.core.WebSignIn
 import io.github.rlinv1.hireloop.core.autoApplySource
 import io.github.rlinv1.hireloop.core.deckSource
 import kotlinx.coroutines.Dispatchers
@@ -130,11 +133,73 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _signIn.value = SignInState(error = e.message)
             return
         }
+        enter(parsed) { it.signIn(email, password) }
+    }
+
+    private val _browserPage = MutableStateFlow<String?>(null)
+    val browserPage: StateFlow<String?> = _browserPage.asStateFlow()
+
+    fun signInOnWebsite(address: String) {
+        val parsed = try {
+            ServerAddress.parse(address)
+        } catch (e: ServerAddress.Invalid) {
+            _signIn.value = SignInState(error = e.message)
+            return
+        }
+        _signIn.value = SignInState(busy = true)
+        viewModelScope.launch {
+            try {
+                val web = WebAddress.guess(HireLoopApi(parsed, MemorySessionStore()).checked().webUrl, parsed)
+                if (web == null) {
+                    _signIn.value = SignInState(error = "Your server doesn't name its website. Sign in with your password.")
+                    return@launch
+                }
+                val verifier = WebSignIn.verifier()
+                settings.pendingSignIn = parsed to verifier
+                _browserPage.value = WebSignIn.page(web, WebSignIn.challenge(verifier))
+                _signIn.value = SignInState()
+            } catch (e: IOException) {
+                _signIn.value = SignInState(error = e.message ?: "Couldn't reach that address.")
+            }
+        }
+    }
+
+    fun browserOpened(found: Boolean) {
+        _browserPage.value = null
+        if (!found) _signIn.value = SignInState(error = "No browser on this phone opens that page. Sign in with your password.")
+    }
+
+    fun finishWebsiteSignIn(link: String?) {
+        val code = WebSignIn.code(link) ?: return
+        if (_screen.value !is Screen.SignIn || _signIn.value.busy) return
+        val (server, verifier) = settings.pendingSignIn ?: return
+        settings.pendingSignIn = null
+        enter(server) { it.signInWithCode(code, verifier) }
+    }
+
+    private var websiteSignedInAt: Long? = null
+
+    fun signWebsiteIn(web: String, next: String, open: (String) -> Unit) {
+        val client = api ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (websiteSignedInAt?.let { now - it < 60_000 } == true) return
+        websiteSignedInAt = now
+        viewModelScope.launch {
+            try {
+                val code = client.webViewCode()
+                if (api === client) open(WebSignIn.handOver(web, code, next))
+            } catch (_: IOException) {
+                return@launch
+            }
+        }
+    }
+
+    private fun enter(parsed: String, signIn: suspend (HireLoopApi) -> Unit) {
         _signIn.value = SignInState(busy = true)
         viewModelScope.launch {
             try {
                 val client = client(parsed)
-                client.signIn(email, password)
+                signIn(client)
                 if (settings.serverAddress != parsed) {
                     settings.webAddress = null
                     _webAddress.value = null
@@ -409,6 +474,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun leave() {
         clientStore?.retire()
         clientStore = null
+        websiteSignedInAt = null
         // The account's unsent swipes go with its session; one still on its way can't save them again.
         savedSwipes?.retire()
         savedSwipes = null

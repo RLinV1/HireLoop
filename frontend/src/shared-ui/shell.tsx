@@ -139,7 +139,7 @@ export function seekerRail({
         { href: "/applications", label: "Tracker", Icon: TrackerGlyph },
         {
           href: "/resumes",
-          also: ["/cover-letters"],
+          also: ["/cover-letters", "/auto-apply/info"],
           label: "Documents",
           Icon: DocumentsGlyph,
         },

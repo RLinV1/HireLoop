@@ -70,8 +70,10 @@ Android 8.0 (API 26) or newer.
    Typed without `http://` or `https://`, a home address gets `http://`
    and any other gets `https://`.
    From the Android emulator, your computer is `http://10.0.2.2:8000`.
-2. Sign in with your HireLoop email and password (an applicant account). If
-   you signed up with Google, set a password in the web app first.
+2. Sign in with your HireLoop email and password (an applicant account), or
+   press **Sign In on the Website** to use Google, LinkedIn or GitHub there.
+   Press **Connect** on the page that follows and you are back in the app,
+   signed in.
 
 The phone must reach the API: on the same Wi-Fi as a home server, or over
 `https://` for a server on the internet.
@@ -80,9 +82,10 @@ The **HireLoop** tab opens the website your server names (its `WEB_URL`). A
 self-hosted stack's default is `http://localhost:3000`, which a phone can't
 reach, so the app uses your API's host with the website's port instead
 (`http://192.168.1.20:3000` for the example above). If the page doesn't
-open, the tab asks for the website's address. The website has its own
-sign-in: sign in there once with your email and password. Signing in with
-Google doesn't work inside an app, so use a password.
+open, the tab asks for the website's address. If you signed
+in on the website, the app signs these tabs in for you. If you signed in
+with a password, the website has its own sign-in: sign in there once with
+your email and password. Google doesn't work inside an app.
 
 If the app opens while your server is off or your phone is offline, it
 says it can't reach HireLoop and keeps you signed in: press **Try again**

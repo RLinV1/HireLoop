@@ -6,12 +6,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
 
+ACTIVE = "active"
+
 
 class Daily_Count(Base):
     """
     How many writes of one kind (a fix report, a job system request) one
     account made on one UTC day, for the per-account daily caps
-    (app/services/daily_caps.py, KAN-478). Goes with the account.
+    (app/services/daily_caps.py, KAN-478). Kind `active` marks a day the
+    account was seen (app/deps.py), for the admin's daily active users. Goes
+    with the account.
     """
 
     __tablename__ = "daily_counts"

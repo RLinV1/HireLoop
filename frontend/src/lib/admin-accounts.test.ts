@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adminHref, readAdminQuery, rightsOver, signInNames } from "./admin-accounts.ts";
+import {
+  adminHref,
+  dayName,
+  feedbackSent,
+  overDays,
+  readAdminQuery,
+  rightsOver,
+  signInNames,
+} from "./admin-accounts.ts";
 
 const owner = { id: "o", is_owner: true };
 const promoted = { id: "m", is_owner: false };
@@ -35,14 +43,44 @@ test("a bad address falls back to the first tab and page", () => {
     q: "",
     page: 1,
     status: "waiting",
+    show: "new",
   });
 });
 
 test("an address reads back as it was written", () => {
-  const query = { tab: "waitlist", q: "", page: 1, status: "declined" } as const;
+  const query = {
+    tab: "waitlist",
+    q: "",
+    page: 1,
+    status: "declined",
+    show: "new",
+  } as const;
   const params = Object.fromEntries(new URL(adminHref(query), "http://x").searchParams);
   assert.deepEqual(readAdminQuery(params), query);
   assert.equal(adminHref({ tab: "users", q: "", page: 1 }), "/admin");
+});
+
+test("the feedback tab's address keeps what it shows", () => {
+  assert.equal(adminHref({ tab: "feedback", show: "done" }), "/admin?tab=feedback&show=done");
+  assert.equal(readAdminQuery({ tab: "feedback", show: "done" }).show, "done");
+  assert.equal(readAdminQuery({ tab: "stats" }).tab, "stats");
+});
+
+test("a chart's number is a total, or an average for people counted each day", () => {
+  assert.equal(overDays([1, 2, 4], "total"), 7);
+  assert.equal(overDays([1, 2, 4], "average"), 2.3);
+  assert.equal(overDays([], "average"), 0);
+});
+
+test("a UTC day reads the same in every time zone", () => {
+  assert.equal(dayName("2026-12-01"), "Dec 1");
+});
+
+test("feedback needs words and a known kind", () => {
+  assert.equal(feedbackSent("idea", "  "), "Write your feedback first.");
+  assert.equal(feedbackSent("praise", "x"), "Pick what your feedback is about.");
+  assert.equal(feedbackSent("idea", "x".repeat(2001)), "Keep it under 2,000 characters.");
+  assert.equal(feedbackSent("idea", "Sort by pay"), null);
 });
 
 test("sign-in ways read as names", () => {

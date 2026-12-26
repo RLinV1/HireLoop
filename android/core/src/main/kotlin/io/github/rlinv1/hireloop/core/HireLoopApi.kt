@@ -98,8 +98,7 @@ class HireLoopApi(
 
     suspend fun config(): ServerConfig = decode(send(get("/autofill/config"), auth = false))
 
-    /** Checks the address is a HireLoop API, then signs in with email and password. */
-    suspend fun signIn(email: String, password: String): Session {
+    suspend fun checked(): ServerConfig {
         val config = try {
             config()
         } catch (e: ApiException) {
@@ -108,6 +107,12 @@ class HireLoopApi(
         if (config.service != "workit-autofill") {
             throw ApiException(0, "That address isn't a HireLoop API.")
         }
+        return config
+    }
+
+    /** Checks the address is a HireLoop API, then signs in with email and password. */
+    suspend fun signIn(email: String, password: String): Session {
+        checked()
         val body = buildJsonObject {
             put("email", email.trim())
             put("password", password)
@@ -116,6 +121,19 @@ class HireLoopApi(
         sessions.save(session)
         return session
     }
+
+    suspend fun signInWithCode(code: String, verifier: String): Session {
+        val body = buildJsonObject {
+            put("code", code)
+            put("verifier", verifier)
+        }
+        val session: Session = decode(send(post("/apply-app/session", body), auth = false))
+        sessions.save(session)
+        return session
+    }
+
+    suspend fun webViewCode(): String =
+        decode<WebViewCode>(send(Request.Builder().url(url("/apply-app/web-view-code")).post(EMPTY))).code
 
     /** Ends the session at the server's sign-in service too, so its refresh token stops working. */
     suspend fun signOut() {

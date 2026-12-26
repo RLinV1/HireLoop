@@ -19,6 +19,7 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     /// The website didn't load (a sentence), or nil once a page did.
     var onProblem: ((String?) -> Void)?
     var onSaved: ((URL) -> Void)?
+    var onLogin: (() -> Void)?
     private var loadedOnce = false
     private var destinations: [ObjectIdentifier: URL] = [:]
     /// The page this tab opens on: "/resumes", "/profile".
@@ -119,6 +120,7 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadedOnce = true
         onProblem?(nil)
+        if let site, WebSignIn.isLogin(webView.url, web: site) { onLogin?() }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

@@ -192,7 +192,7 @@ async def test_the_counts_are_each_users_own(database, people):
 
 async def test_the_tab_counts(people):
     people.as_("maya")
-    assert (await _call("GET", "/admin/counts")).json() == {"users": 5, "admins": 3, "waiting": 0}
+    assert (await _call("GET", "/admin/counts")).json() == {"users": 5, "admins": 3, "waiting": 0, "feedback": 0}
 
 
 @pytest.mark.parametrize(("who", "admin", "owner"), [("owner", True, True), ("maya", True, False), ("sam", False, False)])

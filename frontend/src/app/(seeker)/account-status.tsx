@@ -1,4 +1,10 @@
-import { GearIcon, QuestionIcon, ShieldIcon, UserIcon } from "@phosphor-icons/react/ssr";
+import {
+  ChatCircleTextIcon,
+  GearIcon,
+  QuestionIcon,
+  ShieldIcon,
+  UserIcon,
+} from "@phosphor-icons/react/ssr";
 
 import { signOut } from "@/app/actions";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
@@ -66,6 +72,11 @@ const MENU_ITEMS: AccountMenuItem[] = [
   ...(HELP_LIVE
     ? [{ href: "/help", label: "Help", icon: <QuestionIcon aria-hidden className="size-4" /> }]
     : []),
+  {
+    href: "/feedback",
+    label: "Send Feedback",
+    icon: <ChatCircleTextIcon aria-hidden className="size-4" />,
+  },
 ];
 
 export async function SeekerAccount() {
@@ -111,6 +122,6 @@ async function adminItem(): Promise<AccountMenuItem> {
     href: "/admin",
     label: "Admin",
     icon: <ShieldIcon aria-hidden className="size-4" />,
-    count: counts?.data?.waiting,
+    count: counts?.data ? counts.data.waiting + counts.data.feedback : undefined,
   };
 }

@@ -20,7 +20,7 @@ My Profile SHALL show the Work Authorization, Application Answers and Voluntary 
 - **THEN** the answer is saved and the Chrome extension fills the new answer
 
 #### Scenario: The user opens Application Info
-- **WHEN** the user opens Auto Apply's Application Info tab
+- **WHEN** the user opens Documents' Application Info tab
 - **THEN** its menu lists Answer Bank and Files only
 
 ### Requirement: Old answer addresses forward to My Profile

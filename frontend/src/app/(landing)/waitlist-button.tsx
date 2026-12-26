@@ -69,7 +69,9 @@ export function WaitlistButton({
         )}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>{open && <WaitlistForm onDone={() => setOpen(false)} />}</DialogContent>
+        <DialogContent className="gap-5 p-5 sm:max-w-xl sm:p-7">
+          {open && <WaitlistForm onDone={() => setOpen(false)} />}
+        </DialogContent>
       </Dialog>
     </>
   );
@@ -94,7 +96,7 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Join the Waitlist</DialogTitle>
+        <DialogTitle className="text-xl font-semibold">Join the Waitlist</DialogTitle>
         <DialogDescription>
           HireLoop is invite-only for now. We&apos;ll email you when you&apos;re in.
         </DialogDescription>
@@ -106,6 +108,7 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
           type="email"
           label="Email Address"
           autoComplete="email"
+          placeholder="you@example.com"
           maxLength={100}
           required
           defaultValue={state.email}
@@ -114,12 +117,14 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
           id="waitlist-reason"
           name="reason"
           label="Why Do You Want to Use HireLoop?"
-          rows={4}
+          rows={3}
+          style={{ resize: "none" }}
+          placeholder="I'm graduating in May and applying to 20 jobs a week."
           maxLength={REASON_MAX}
           required
           defaultValue={state.reason}
         />
-        <Turnstile action="waitlist" resetKey={state} />
+        <Turnstile action="waitlist" resetKey={state} quiet />
         {state.error && (
           <p
             role="alert"
@@ -129,9 +134,12 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
             {state.error}
           </p>
         )}
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending ? "Joining…" : "Join the Waitlist"}
-        </Button>
+        <div className="mt-1 flex flex-col-reverse items-center gap-4 sm:flex-row sm:justify-between">
+          <ApprovedLink />
+          <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">
+            {pending ? "Joining…" : "Join the Waitlist"}
+          </Button>
+        </div>
       </form>
     </>
   );

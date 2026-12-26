@@ -65,6 +65,39 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertNil(t.requests[0].value(forHTTPHeaderField: "Authorization"))
     }
 
+    func testACodeFromTheWebsiteSignsInWithoutAPassword() async throws {
+        let t = FakeTransport()
+        t.on("POST", "/apply-app/session", sessionJSON)
+        let store = MemorySessionStore()
+        try await api(t, store).signIn(code: "the-code", verifier: "the-verifier")
+        let body = try JSONSerialization.jsonObject(with: t.requests[0].httpBody!) as! [String: String]
+        XCTAssertEqual(body, ["code": "the-code", "verifier": "the-verifier"])
+        XCTAssertNil(t.requests[0].value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(store.load()?.accessToken, "a1")
+    }
+
+    func testARefusedCodeKeepsTheAppSignedOut() async throws {
+        let t = FakeTransport()
+        t.on("POST", "/apply-app/session", status: 400, #"{"detail":"That sign-in is over. Start it again."}"#)
+        let store = MemorySessionStore()
+        do {
+            try await api(t, store).signIn(code: "old", verifier: "v")
+            XCTFail("signed in")
+        } catch let e as ApiError {
+            XCTAssertEqual(e.message, "That sign-in is over. Start it again.")
+        }
+        XCTAssertNil(store.load())
+    }
+
+    func testTheWebsiteTabsCodeIsAskedForWithTheAppsSession() async throws {
+        let t = FakeTransport()
+        t.on("POST", "/apply-app/web-view-code", status: 201, #"{"code":"c","expires_in":60}"#)
+        let store = MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1"))
+        let code = try await api(t, store).webViewCode()
+        XCTAssertEqual(code, "c")
+        XCTAssertEqual(t.requests[0].value(forHTTPHeaderField: "Authorization"), "Bearer a1")
+    }
+
     func testNoPasswordToAServerThatIsntHireLoop() async throws {
         let t = FakeTransport()
         t.on("GET", "/autofill/config", #"{"service":"something-else"}"#)

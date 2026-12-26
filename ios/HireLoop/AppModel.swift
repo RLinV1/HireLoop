@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import HireLoopCore
 import Observation
@@ -62,6 +63,7 @@ final class AppModel {
     @ObservationIgnored private let settings = Settings()
     @ObservationIgnored private let sessions = KeychainSessionStore()
     @ObservationIgnored private var api: HireLoopAPI?
+    @ObservationIgnored private var websiteSignedInAt: Date?
     /// The deck's company logos for this session, from the signed-in server only (HireLoopCore/Logo.swift).
     @ObservationIgnored private(set) var logos: LogoCache?
     /// The store of the client in use; retired with it, so an old client's late request can't touch the next session.
@@ -93,6 +95,10 @@ final class AppModel {
         autoApplyPanel.onChange = { [weak self] state in self?.autoApplyState = state }
         for holder in websites {
             holder.onSaved = { [weak self] url in self?.savedFile = SavedFile(url: url) }
+            holder.onLogin = { [weak self, weak holder] in
+                guard let self, let holder else { return }
+                self.signWebsiteIn(holder)
+            }
         }
         if let address = settings.serverAddress, sessions.load() != nil, let client = try? makeClient(address) {
             api = client
@@ -114,23 +120,61 @@ final class AppModel {
             signInError = "Enter your email and password."
             return
         }
+        Task { await enter(parsed) { try await $0.signIn(email: email, password: password) } }
+    }
+
+    func signInOnWebsite(address: String, open: @escaping @MainActor (URL) async throws -> URL) async {
+        let parsed: String
+        do {
+            parsed = try ServerAddress.parse(address)
+        } catch {
+            signInError = error.userMessage
+            return
+        }
+        await enter(parsed) { client in
+            let config = try await client.checked()
+            let verifier = WebSignIn.verifier()
+            guard let web = WebAddress.guess(webUrl: config.webUrl, serverAddress: parsed),
+                  let page = WebSignIn.page(web: web, challenge: WebSignIn.challenge(verifier)) else {
+                throw ApiError(status: 0, message: "Your server doesn't name its website. Sign in with your password.")
+            }
+            guard let code = WebSignIn.code(try await open(page)) else {
+                throw ApiError(status: 0, message: "The website didn't finish signing you in. Try again.")
+            }
+            try await client.signIn(code: code, verifier: verifier)
+        }
+    }
+
+    private func enter(_ parsed: String, signIn: @MainActor (HireLoopAPI) async throws -> Void) async {
+        guard !signInBusy else { return }
         signInBusy = true
         signInError = nil
-        Task {
-            defer { signInBusy = false }
-            do {
-                let client = try makeClient(parsed)
-                try await client.signIn(email: email, password: password)
-                if settings.serverAddress != parsed {
-                    settings.webAddress = nil
-                    webAddress = nil
-                }
-                settings.serverAddress = parsed
-                api = client
-                await openAccount()
-            } catch {
-                signInError = error.userMessage
+        defer { signInBusy = false }
+        do {
+            let client = try makeClient(parsed)
+            try await signIn(client)
+            if settings.serverAddress != parsed {
+                settings.webAddress = nil
+                webAddress = nil
             }
+            settings.serverAddress = parsed
+            api = client
+            await openAccount()
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            return
+        } catch {
+            signInError = error.userMessage
+        }
+    }
+
+    private func signWebsiteIn(_ holder: WebHolder) {
+        guard let client = api, let site = holder.site else { return }
+        if let last = websiteSignedInAt, Date().timeIntervalSince(last) < 60 { return }
+        websiteSignedInAt = Date()
+        Task {
+            guard let code = try? await client.webViewCode(), api === client, holder.site == site,
+                  let page = WebSignIn.handOver(web: site, code: code, next: holder.path) else { return }
+            holder.webView?.load(URLRequest(url: page))
         }
     }
 
@@ -378,6 +422,7 @@ final class AppModel {
     private func leave() {
         clientStore?.retire()
         clientStore = nil
+        websiteSignedInAt = nil
         statsReads.reset()
         autoApplyPanel.clear()
         sessions.save(nil)

@@ -111,20 +111,20 @@ Gmail reading is a planned feature (`../../docs/email_tracker.md`). Every screen
 
 ## Auto Apply (`/auto-apply`)
 
-Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page has three tabs, **Queue**, **Application Info** and **Desktop App** (inherited and inert), under one top-bar title, "Auto Apply" (`auto-apply-tabs.tsx`). A fourth, **Swipe**, follows Queue once the user turns it on in Settings > Experimental Features.
+Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page has two tabs, **Queue** and **Desktop App** (inherited and inert), under one top-bar title, "Auto Apply" (`auto-apply-tabs.tsx`). A third, **Swipe**, follows Queue once the user turns it on in Settings > Experimental Features.
 
 - **Queue** is one table in the Tracker's frame (one white card, grey headings, rules between rows): **Up Next**, the user's jobs waiting or needing them. Live Activity (the run history) is archived, its code kept (`live-activity.tsx`; the note in `(queue)/page.tsx` says how to bring it back).
 - Jobs join the queue from a job's Auto Apply button or Up Next's Add Jobs. The header holds no primary button: page headers keep their top right for a view switcher.
 - Each queued row has a **Start Applying** button in its Status cell (and in its ⋯ menu) that opens that one job. To start several, a user picks Up Next rows and presses Auto Apply, which opens the batch in the extension (up to five tabs). The toast says so, or says why not (`auto-apply/opened-note.ts`). Tabs already open stay as they are, and the user is never taken to a tab.
 - Each row's actions are one ⋯ menu, the same three items on every row, and an item does only its own action. Remove works on every row. The Resume cell says View, and Change Resume is in the ⋯ menu. A tab closed without submitting reads "Tab Closed, Not Submitted". A posting that closed reads in ink, never red: red is for Rejected and failed fills.
 - With **Submit for Me** on (Settings > Auto Apply, on by default) the extension submits a queued job's form it filled completely, with no CAPTCHA, account form or further steps; every other tab waits for the user's own Submit. It always ticks terms, privacy-policy and data-processing boxes, with no setting, never one that states a fact about the user, and the application page lists them under Boxes Ticked for You. With **Create Accounts for Me** on (also on by default) it presses a job site's Create Account button on a form it filled from the saved account. One line over the queue says which of the two are on, with a link to change them.
-- **Swipe** (`/auto-apply/swipe`, experimental, off until ticked on): the phone apps' deck, one match at a time. Right (drag from anywhere on the card, its logo included, Queue or the right arrow) queues it, left (Skip or the left arrow) skips it, Undo takes back the last one. Opened by its address while off, it says how to turn it on.
+- **Swipe** (`/auto-apply/swipe`, experimental, off until ticked on): the phone apps' deck, one match at a time, drawn as a stack of cards as wide as the page (`swipe/swipe-card.tsx`) with the next two peeking behind. A card shows the company's logo, the match score, the title, pay (or Pay Not Listed), a chip for each fact the posting states (`swipe/card.ts`), up to four Why It Fits reasons, the posting's own description (beside the facts on a wide window, under them on a phone; read by `swipeDescription` as each card joins the stack) and View Full Job, a popup with the whole description and a link to the job's page. Right (drag from anywhere on the card but that link, Queue or the right arrow) queues it, left (Skip or the left arrow) skips it (a held arrow or a shortcut such as Alt+Left does neither), Undo takes back the last one. A drag tilts the card and fades in a Queue or Skip stamp; a swiped card flies off. With reduced motion it neither tilts nor flies. The card's height follows the window, so it and the three round buttons fit without scrolling; a short card scrolls its facts. Opened by its address while off, it says how to turn it on.
 - An extension-missing notice (`extension-notice.tsx`) points to `/extension-setup`.
 - **Written Answers** (`/auto-apply/answers`) lists the written questions the queued jobs ask, to answer before a batch. **Add to Claude** (`write-with-claude.tsx`) shows there while the user's Claude is not connected. It opens Claude's Add Custom Connector dialog with HireLoop's MCP address filled in (`src/lib/claude-connector.ts`). Claude then signs in through `/connect/claude`, and the user's own Claude writes the batch's essay answers.
 
 ### Application Info (`/auto-apply/info/<part>`)
 
-What only auto apply uses. It works as Settings does: a side menu (`components/side-nav.tsx`) beside one part at a time. Parts are Answer Bank and Files (`info/sections.ts`).
+What only auto apply uses. It is the third tab of Documents, whose sidebar row stays lit on it (Raymond asked for it there, 2026-12-26). Its address stays, since the extension and older links open it. It works as Settings does: a side menu (`components/side-nav.tsx`) beside one part at a time. Parts are Answer Bank and Files (`info/sections.ts`).
 
 - Work Authorization, Self-Identification and Application Answers moved to My Profile on 2026-12-12. Their old addresses (`/auto-apply/info/work-authorization` and the rest) forward to each card on `/profile`.
 
@@ -159,7 +159,7 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 
 ## Documents: Resumes (`/resumes`) and Cover Letters (`/cover-letters`)
 
-Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on both. **Experiences** is its own row under it, with the same header and no tabs (Raymond asked for the row back, 2026-12-26). Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25). A row of tabs heading a page has a rule under it and a short divider between tabs (`TabLinks`, `ruled`). Leave 24px under it when a `FeedHeader` follows: its ground takes 24px back, and with 16px it hid the underline.
+Documents is one sidebar row with three tabs, **Resumes**, **Cover Letters** and **Application Info** (`resumes/document-tabs.tsx`). The bar title is "Documents" on all three. **Experiences** is its own row under it, with the same header and no tabs (Raymond asked for the row back, 2026-12-26). Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25). A row of tabs heading a page has a rule under it and a short divider between tabs (`TabLinks`, `ruled`). Leave 24px under it when a `FeedHeader` follows: its ground takes 24px back, and with 16px it hid the underline.
 
 ### Resumes
 
@@ -224,7 +224,7 @@ A wizard of one-question pages, outside both shells. A 50/50 screen: the questio
 - **The preferences are the Jobs page's filters**, so what onboarding saves is what the Jobs page opens on.
 - **Resume step**: asks "Do you have a resume?" first. An upload is scanned whole and the reading is drawn as the Experiences page draws a bank. The user confirms the reading before it saves (ADR 0005). An upload stays the file alone and goes on to the next question, with no copy and no editor (Raymond, 2026-12-26). On a built resume the editor's walkthrough opens.
 - **A saved resume is not asked for again**: the step opens on the account's newest upload or untailored built resume (`saved-resume.ts`, read on the server, so a reload keeps it), with Replace Resume. Before a save, "Yes, I have one" is kept in the tab's draft (`draft.ts`).
-- **"Where do you live?" needs an answer** (`livesSomewhere`), since applications ask for it: Continue stays off while it is empty, and Find Jobs sends the user back to it.
+- **"Where do you live?" needs an answer** (`livesSomewhere`), since applications ask for it: Continue stays off while it is empty, and Find Jobs sends the user back to it. Once a resume filled the fields, Contact and Links say so under their own headings, never each other's.
 - The voluntary self-identification is not asked here. It lives on My Profile.
 - The last page's **Find Jobs** saves the answers, then opens `/jobs`.
 
@@ -272,6 +272,10 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 ## Admin screens (`/admin/*`)
 
 **Admin** (`/admin`, from the profile menu) lists the users with search, the waitlist (Waiting, Approved, Declined) and the admins, and links to the pages below. A row opens to its details with Make Admin or Revoke Admin (main admin only) and Delete Account, which asks in a dialog.
+
+**Stats** (`?tab=stats`, `admin/stats.tsx`, `GET /admin/stats`) shows Online Now and Jobs in Progress, then a chart a day for daily active users, new users, applications filled and sent, failures and fields left to the user, over 7 or 30 days, a table by hiring system and the same days as a table. Totals only, never who. The numbers sat above every tab until the user asked for them in the charts (2026-12-26). Daily active users come from `daily_counts` (`active`), so they start on the day of the upgrade.
+
+**Feedback** (`?tab=feedback`) lists what people sent from **Send Feedback** in the profile menu (`/feedback`), New or Done, with who sent it. The Admin row's count in the profile menu adds new feedback to waiting requests.
 
 For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 
