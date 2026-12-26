@@ -1,9 +1,10 @@
 "use client";
 
 import Script from "next/script";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { TurnstileAction } from "@/lib/turnstile-answer";
+import { cn } from "@/lib/cn";
+import { checkTheme, type TurnstileAction } from "@/lib/turnstile-answer";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -17,16 +18,24 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
  * action empties the hidden input too. So a form passes its action state as
  * `resetKey`: each new state (a wrong password, a refused signup) resets the
  * widget for a fresh token, or every retry would fail the check.
+ *
+ * Its theme follows the page, never Cloudflare's default ("auto"), which
+ * follows the computer: on a dark computer that drew a black box on the
+ * light sign-in pages. It is as wide as the form. `quiet` shows it only when
+ * the visitor has something to press.
  */
 export function Turnstile({
   action,
   form,
   resetKey,
+  quiet = false,
 }: {
   action: TurnstileAction;
   form?: string;
   resetKey?: unknown;
+  quiet?: boolean;
 }) {
+  const [shown, setShown] = useState(!quiet);
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
 
@@ -35,6 +44,10 @@ export function Turnstile({
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       sitekey: SITE_KEY,
       action,
+      theme: checkTheme(getComputedStyle(document.documentElement).colorScheme),
+      size: "flexible",
+      appearance: quiet ? "interaction-only" : "always",
+      "before-interactive-callback": () => setShown(true),
       callback: (token: string) => {
         const input = containerRef.current?.querySelector<HTMLInputElement>(
           "input[name='cf-turnstile-response']",
@@ -45,7 +58,7 @@ export function Turnstile({
         void token;
       },
     });
-  }, [action, form]);
+  }, [action, form, quiet]);
 
   useEffect(() => {
     // If the script loaded before this component mounted.
@@ -75,7 +88,7 @@ export function Turnstile({
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         onReady={render}
       />
-      <div ref={containerRef} className="mt-2.5" />
+      <div ref={containerRef} className={cn(shown ? !quiet && "mt-2.5" : "-mt-4")} />
     </>
   );
 }
@@ -85,7 +98,15 @@ declare global {
     turnstile: {
       render: (
         container: HTMLElement,
-        options: { sitekey: string; action: string; callback: (token: string) => void },
+        options: {
+          sitekey: string;
+          action: string;
+          theme: "light" | "dark";
+          size: "flexible";
+          appearance: "always" | "interaction-only";
+          "before-interactive-callback": () => void;
+          callback: (token: string) => void;
+        },
       ) => string;
       reset: (widgetId: string) => void;
       remove: (widgetId: string) => void;

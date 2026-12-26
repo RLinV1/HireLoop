@@ -123,7 +123,9 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   form names itself as the widget's `action`, and the token must carry that
   action and the hostname of `SITE_URL`, so a token from another form or site is
   refused. Cloudflare's test keys carry neither, so they fail here. If it is empty,
-  verification is skipped and the widget renders nothing. An empty secret must
+  verification is skipped and the widget renders nothing. The widget takes the
+  page's light or dark look, not the computer's, and the form's width; on the
+  waitlist it shows only when there is something to press. An empty secret must
   never block signup (it once did).
 - **Invite-only sign-up.** `SIGNUP_ALLOWED_EMAILS` lists the emails that may
   make an account (`@example.com` for a domain; empty means everyone).

@@ -9,3 +9,7 @@ export function turnstilePassed(answer: TurnstileAnswer, action: TurnstileAction
     answer.hostname === new URL(siteUrl).hostname
   );
 }
+
+export function checkTheme(pageColorScheme: string): "light" | "dark" {
+  return pageColorScheme === "dark" ? "dark" : "light";
+}
