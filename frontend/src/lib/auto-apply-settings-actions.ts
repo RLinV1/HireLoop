@@ -18,7 +18,7 @@ export async function getAutoApplySettings(): Promise<AutoApplySettings | null> 
   }
 }
 
-const KEYS = ["submit_for_me", "tick_terms", "swipe_deck"] as const;
+const KEYS = ["submit_for_me", "create_account_for_me", "swipe_deck"] as const;
 
 /** Saves one setting, over what the API has now (the API takes the whole
  *  object), and answers what it kept. Two switches flipped one after the
@@ -37,7 +37,7 @@ export async function saveAutoApplySetting(
     const current = (await now.json()) as AutoApplySettings;
     const body: AutoApplySettings = {
       submit_for_me: Boolean(current.submit_for_me),
-      tick_terms: Boolean(current.tick_terms),
+      create_account_for_me: Boolean(current.create_account_for_me),
       swipe_deck: Boolean(current.swipe_deck),
       [name]: Boolean(value),
     };

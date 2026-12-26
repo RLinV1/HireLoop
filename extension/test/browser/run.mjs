@@ -359,7 +359,7 @@ try {
     assert.equal(await v("q_sponsor"), "0");
     assert.equal(await v("race"), "2");
     assert.equal(await v("q_why"), "");
-    assert.equal(await page.$eval("#consent", (el) => el.checked), false);
+    assert.equal(await page.$eval("#consent", (el) => el.checked), true);
     const file = await page.$eval("#resume", (el) => el.files.length ? { name: el.files[0].name, size: el.files[0].size, type: el.files[0].type } : null);
     assert.deepEqual(file, { name: "Sam_Seeker_Resume.pdf", size: PDF.length, type: "application/pdf" });
     assert.equal(await page.$eval("#first_name", (el) => el.getAttribute("data-jfh")), "filled");
@@ -475,8 +475,7 @@ try {
 
     v = await vals();
     assert.equal(v["personalInfoUS--ethnicity"], "Asian (Not Hispanic or Latino) (United States of America)");
-    assert.equal(v["termsAndConditions--acceptTermsAndAgreements"], undefined, "consent is the applicant's");
-    await page.check("[id='termsAndConditions--acceptTermsAndAgreements']");
+    assert.equal(await page.isChecked("[id='termsAndConditions--acceptTermsAndAgreements']"), true, "a terms box is ticked");
     await next(4, "selfIdentifiedDisabilityData--name");
 
     v = await vals();
@@ -504,7 +503,7 @@ try {
     assert.equal(await v("wd-email"), "sam@example.com");
     assert.equal(await v("wd-pw"), STRONG);
     assert.equal(await v("wd-pw2"), STRONG);
-    assert.equal(await page.$eval("#wd-terms", (el) => el.checked), false);
+    assert.equal(await page.$eval("#wd-terms", (el) => el.checked), true);
     assert.equal(await v("wd-captcha"), "");
     assert.equal(await page.$eval("#wd-pw", (el) => el.getAttribute("data-jfh")), "filled");
     const call = seen.find((x) => x.url === "/site-accounts/for-page");

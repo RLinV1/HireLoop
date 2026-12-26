@@ -177,6 +177,7 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertEqual(next.state.cards.map(\.id), ["c", "d", "e"])
         XCTAssertEqual(next.state.undo, UndoableSwipe(card: deck.saved.unsent[1].card, direction: .left))
         XCTAssertEqual(next.state.queuedCount, 1)
+        XCTAssertEqual(next.state.message, "Sent 2 swipes from before.")
         XCTAssertEqual(next.saved.unsent, [])
         XCTAssertEqual(nextSaves.last?.unsent, [])
 
@@ -196,6 +197,7 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertEqual(next.state.undo?.card.id, "a", "Undo is offered at once")
         await next.load()
         XCTAssertEqual(next.state.cards.map(\.id), ["b", "c", "d"])
+        XCTAssertNil(next.state.message, "nothing was sent again, so nothing is said")
         await next.undo()
         XCTAssertEqual(next.state.cards.map(\.id), ["a", "b", "c", "d"])
         XCTAssertEqual(before.log.last, "dequeue a")
@@ -218,6 +220,19 @@ final class SavedDeckTests: XCTestCase {
         XCTAssertEqual(deck.state.message, SwipeDeck.alreadyMessage(cards("a")[0], Stages.saved))
         XCTAssertNil(deck.state.undo)
         XCTAssertTrue(deck.saved.isEmpty)
+    }
+
+    func testASwipeTheServerHadAlreadyTakenIsNotSentAgainOrCounted() async {
+        let server = LiveDeckSource(["a", "b", "c", "d"])
+        server.set("a", Stages.queued)
+        let saved = SavedDeck(unsent: [
+            UndoableSwipe(card: cards("a")[0], direction: .right),
+            UndoableSwipe(card: cards("b")[0], direction: .left),
+        ])
+        let deck = SwipeDeck(source: server, saved: saved)
+        await deck.load()
+        XCTAssertEqual(server.log, ["pass b", "matches"])
+        XCTAssertEqual(deck.state.message, "Sent 1 swipe from before.")
     }
 
     func testAnUnsentSwipeThatStillCantReachTheServerComesBackOnTop() async {

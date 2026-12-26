@@ -197,6 +197,7 @@
    */
   function create(deps) {
     let chain = Promise.resolve();
+    const heard = new Map();
     /** One change at a time: two quick run/open calls never open a job twice. */
     function serial(work) {
       const next = chain.then(work, work);
@@ -325,7 +326,7 @@
           free--;
           // Chrome may have said "complete" before the tab was the queue's.
           const loadedTab = await getTab(tab.id);
-          if (loadedTab && loadedTab.status === "complete") loaded(tab.id).catch(() => {});
+          if (loadedTab && loadedTab.status === "complete" && !(await heard.get(tab.id))) loaded(tab.id).catch(() => {});
         }
         if (!started.length && blocked) {
           throw new Error("HireLoop isn't allowed to fill job sites yet. Open Settings in the HireLoop side panel and tick Work on every job site.");
@@ -467,7 +468,7 @@
       }
     }
 
-    /** Tells the server how the fill left the form, with the terms boxes it ticked (Tick terms boxes). */
+    /** Tells the server how the fill left the form, with the terms boxes it ticked. */
     async function report(tabId, jobId, state, reason, ticked = []) {
       const body = { state, ...(ticked.length ? { ticked } : {}) };
       const synced = await deps.applicantId()
@@ -512,8 +513,9 @@
 
     /** A queue tab finished loading a page: fill it, unless it is done with or somewhere else. */
     async function loaded(tabId) {
-      const entry = (await tabs())[tabId];
-      if (!entry || !OPEN_STATES.has(entry.state)) return;
+      const open = tabs().then((all) => Boolean(all[tabId] && OPEN_STATES.has(all[tabId].state)));
+      heard.set(tabId, open.catch(() => false));
+      if (!(await open)) return;
       const tab = await getTab(tabId);
       if (!(await pageAllowed(tabId, (tab && tab.url) || ""))) {
         await serial(async () => {
@@ -600,8 +602,8 @@
         }
         const ticked = combine(Object.values(frames)).ticked;
         const fresh = ticked.filter((t) => !(entry.ticked || []).includes(t));
-        if (state === entry.state && entry.synced && reason === entry.reason && !fresh.length) return state;
-        await report(tabId, entry.jobId, state, reason, ticked);
+        const same = state === entry.state && entry.synced && reason === entry.reason && !fresh.length;
+        if (!same) await report(tabId, entry.jobId, state, reason, ticked);
         if (state === "ready" && !entry.pressed && deps.press) await pressFor(tabId, frames);
         return state;
       });
@@ -615,7 +617,14 @@
       if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed || all[tabId].refilled) return false;
       all[tabId].pressed = true;
       await saveTabs(all);
-      const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => false);
+      const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => null);
+      if (pressed === false) {
+        const now = await tabs();
+        if (now[tabId]) {
+          delete now[tabId].pressed;
+          await saveTabs(now);
+        }
+      }
       if (pressed) deps.badge(tabId, "↑", "HireLoop Auto Apply: submitting for you");
       return Boolean(pressed);
     }
@@ -663,6 +672,7 @@
 
     /** Chrome closed the tab: a queue tab not yet submitted shows as Tab Closed. */
     function removed(tabId) {
+      heard.delete(tabId);
       return serial(() => forget(tabId, true));
     }
 

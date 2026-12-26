@@ -265,17 +265,17 @@ The signed-in app SHALL open on Swipe and SHALL have four bottom tabs, in this o
 
 ### Requirement: The Auto Apply tab holds its settings and the statistics
 
-The Auto Apply tab SHALL show Submit for me and Tick terms boxes as the server keeps them, save a change at once over the server's current settings, and show the statistics under them.
+The Auto Apply tab SHALL show Submit for me as the server keeps it, save a change at once over the server's current settings, and show the statistics under it.
 
 #### Scenario: Turning Submit for me off
 
 - **WHEN** the applicant turns off Submit for me on the Auto Apply tab
-- **THEN** the server keeps it off, and Tick terms boxes and the website's Swipe choice stay as they were
+- **THEN** the server keeps it off, and the website's Swipe choice stays as it was
 
 #### Scenario: A server older than the settings
 
 - **WHEN** the signed-in server has no Auto Apply settings to read
-- **THEN** the tab says the server needs updating to change them, and the statistics still show
+- **THEN** the swipe deck shows, and the tab bar reads Swipe, Auto Apply, Documents, Profile
 
 ### Requirement: Turning the phone and Back keep the user in place on the four tabs
 
@@ -392,6 +392,17 @@ The Android app SHALL keep the swipes still on their way to the server and the s
 
 - **WHEN** the phone signs in to another server or applicant
 - **THEN** the swipes saved for the earlier one are dropped, never sent
+
+### Requirement: Swipes sent after a relaunch are said
+After it sends swipes saved from before the app was killed, the Android app SHALL say how many the server took, as "Sent 2 swipes from before." It SHALL say nothing when it sent none, and SHALL keep a failed swipe's reason instead when that was the last thing to happen.
+
+#### Scenario: Two swipes sent again
+- **WHEN** the app was killed with two swipes on their way and is opened again
+- **THEN** it sends them and says "Sent 2 swipes from before."
+
+#### Scenario: Nothing to send
+- **WHEN** the app is opened again with every swipe already sent
+- **THEN** it says nothing
 
 ### Requirement: A saved Undo is offered for a day
 The Android app SHALL offer an Undo saved from before the app was killed only within a day of the deck's last change. After that it SHALL drop the Undo and still send the unsent swipes.

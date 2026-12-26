@@ -8,9 +8,7 @@ export type AutoApplySettings = {
   /** The extension presses Submit on a queued job's form it filled with
    *  nothing left (no CAPTCHA, no account form). */
   submit_for_me: boolean;
-  /** The extension ticks a form's terms, privacy-policy and
-   *  data-processing boxes, never one that states a fact about them. */
-  tick_terms: boolean;
+  create_account_for_me: boolean;
   /** Auto Apply's Swipe tab, an experimental feature. */
   swipe_deck: boolean;
 };

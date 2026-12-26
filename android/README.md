@@ -8,9 +8,9 @@ does the applying. Four tabs at the bottom:
   at a time, best first. Swipe right (or press the check) to add the job to
   your auto-apply queue. Swipe left (or press the cross) to skip it, so it
   never comes back. **Undo** takes back the last swipe.
-- **Auto Apply**: **Submit for me** and **Tick terms boxes**, the same
-  settings as the website's Settings > Auto Apply (both on until you turn
-  them off), then your statistics: how many jobs you applied to (and in the
+- **Auto Apply**: **Submit for me**, the same
+  setting as the website's Settings > Auto Apply (on until you turn
+  it off), then your statistics: how many jobs you applied to (and in the
   last 7 days), what is in the queue, how many heard back, your interview
   rate, a chart of applications per week and where every application stands.
 - **Documents**: the website's Resumes and Cover Letters pages.
