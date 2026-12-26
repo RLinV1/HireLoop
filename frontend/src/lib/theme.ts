@@ -26,8 +26,12 @@ export function parseTheme(value: unknown): Theme | null {
 
 const APP_WEB_VIEW = /Electron\/|; wv\)|AppleWebKit(?!.*(Safari|Chrome)\/)/;
 
+export function inHireLoopApp(userAgent: string): boolean {
+  return APP_WEB_VIEW.test(userAgent);
+}
+
 export function defaultTheme(userAgent: string): Theme {
-  return APP_WEB_VIEW.test(userAgent) ? "system" : "light";
+  return inHireLoopApp(userAgent) ? "system" : "light";
 }
 
 /** Whether the page draws dark, for a pick and the computer's setting. */

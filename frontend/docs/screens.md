@@ -14,7 +14,7 @@ Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boa
 | Admin | `/admin`, `/admin/scrape-health`, `/admin/resume-reading` |
 | Dev only | `/design-kit/*` (the design kit, see `design.md`) |
 
-Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), the `/auto-apply/desktop` tab, `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
+Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
 
 `src/proxy.ts` sends `/company` and `/onboarding/company` to `/coming-soon` while the business side is hidden. Delete the page and the redirect together if the business side ships.
 
@@ -71,6 +71,7 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 - **Top Matches** lists the five best-scoring open jobs, up to eight on a tall window (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
 - **Profile** (`home/profile-card.tsx`) shows the photo, name, headline, email, phone, location and one link, each missing one as an Add link, with **Edit** opening `/profile`. The sidebar has no Profile row: Home is lit there, and the account menu opens it too.
 - **Activity** is a daily streak: a heat grid over the range. A filled day opens that day's applications.
+- **Try the Desktop App**, a slim card under the rest on a computer-wide window, opens `/desktop`: what the app is and its installers for Mac, Windows and Linux (`lib/desktop-app.ts`). They link to the newest GitHub release, whose Release workflow attaches them under fixed names. The card is left out inside HireLoop's own apps.
 - Next Up, Up Next and Waiting are archived. Their code stays (`next-up-hero.tsx`, `up-next.tsx`, `waiting.tsx`); a note in `home/page.tsx` says how to bring them back.
 - Home reuses the tracker's stage colours and `matchColor()` (`design.md`, Colour).
 
@@ -111,7 +112,7 @@ Gmail reading is a planned feature (`../../docs/email_tracker.md`). Every screen
 
 ## Auto Apply (`/auto-apply`)
 
-Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page has two tabs, **Queue** and **Desktop App** (inherited and inert), under one top-bar title, "Auto Apply" (`auto-apply-tabs.tsx`). A third, **Swipe**, follows Queue once the user turns it on in Settings > Experimental Features.
+Auto apply runs through HireLoop's own Chrome extension (`extension/`). Its top-bar title is "Auto Apply". A row of tabs, **Queue** and **Swipe** (`auto-apply-tabs.tsx`), shows once the user turns Swipe on in Settings > Experimental Features.
 
 - **Queue** is one table in the Tracker's frame (one white card, grey headings, rules between rows): **Up Next**, the user's jobs waiting or needing them. Live Activity (the run history) is archived, its code kept (`live-activity.tsx`; the note in `(queue)/page.tsx` says how to bring it back).
 - Jobs join the queue from a job's Auto Apply button or Up Next's Add Jobs. The header holds no primary button: page headers keep their top right for a view switcher.

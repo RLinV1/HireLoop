@@ -29,8 +29,10 @@ the icon's menu or with Cmd+Q.
 ## Install it
 
 There is no store listing yet, and the apps aren't signed with an Apple or
-Microsoft certificate, so each system asks once before it opens them. Each
-pull request and each push to `main` that changes `desktop/` builds them:
+Microsoft certificate, so each system asks once before it opens them. The
+website's **Desktop App** page (`/desktop`, from Home) has the newest release's
+installers, as does each GitHub release from the first after 0.17.0. Each pull
+request and each push to `main` that changes `desktop/` builds them:
 
 1. Open the **Desktop app** workflow run on GitHub (the pull request's Checks
    tab, or Actions > Desktop app) and download **hireloop-desktop-mac**,
