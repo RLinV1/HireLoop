@@ -131,8 +131,8 @@ export function ApplicationPanel({
                       row.value
                         ? "border-positive/40 bg-positive-tint/40 text-ink"
                         : asked
-                          ? "border-brand/50 text-brand-ink border-dashed motion-safe:animate-pulse"
-                          : "border-border-subtle text-ink-subtle",
+                          ? "border-brand-ring text-brand-ink border-dashed"
+                          : "border-border-subtle dark:border-border-control/60 text-ink-subtle",
                     )}
                   >
                     <span className="truncate">{row.value ?? (asked ? "Your answer" : "")}</span>

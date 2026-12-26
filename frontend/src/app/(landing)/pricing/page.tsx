@@ -195,7 +195,7 @@ function PlanBoard() {
                 <div
                   key={id}
                   className={cn(
-                    "price-cell ring-landing-brand-950/5 xl:border-landing-brand-950/8 flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/60 px-2 py-2.5 text-center ring-1 xl:rounded-none xl:border-t xl:bg-transparent xl:py-4 xl:ring-0",
+                    "price-cell ring-landing-brand-950/5 xl:border-landing-brand-950/8 bg-panel/60 flex flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-center ring-1 xl:rounded-none xl:border-t xl:bg-transparent xl:py-4 xl:ring-0",
                     className,
                   )}
                   style={{ "--j": j + 1 } as CSSProperties}
@@ -241,7 +241,7 @@ function Value({ cell, plan }: { cell: Cell; plan: PlanId }) {
   }
   if (cell === "soon") {
     return (
-      <span className="text-ink-meta ring-landing-brand-950/10 rounded-full bg-white/80 px-2.5 py-1 text-xs whitespace-nowrap ring-1">
+      <span className="text-ink-meta ring-landing-brand-950/10 bg-panel/80 rounded-full px-2.5 py-1 text-xs whitespace-nowrap ring-1">
         Coming soon
       </span>
     );
@@ -268,7 +268,7 @@ function Value({ cell, plan }: { cell: Cell; plan: PlanId }) {
 const HERO_BACKDROP = [
   "radial-gradient(42% 32% at 10% 70%, color-mix(in oklab, var(--color-brand) 18%, transparent), transparent)",
   "radial-gradient(42% 32% at 90% 70%, color-mix(in oklab, var(--color-advanced) 16%, transparent), transparent)",
-  "linear-gradient(180deg, #ffffff 0%, #ffffff 30%, var(--color-landing-brand-50) 100%)",
+  "linear-gradient(180deg, var(--color-panel) 0%, var(--color-panel) 30%, var(--color-landing-brand-50) 100%)",
 ].join(", ");
 
 const CLOSING_BACKDROP = [
@@ -295,7 +295,7 @@ const ON_QUARTERLY =
  *  Tab reaches it and the arrow keys switch it with no script. */
 function BillingSwitch() {
   return (
-    <fieldset className="ring-landing-brand-950/10 mx-auto mt-5 flex w-fit rounded-full bg-white/80 p-1 shadow-sm ring-1 xl:mx-0">
+    <fieldset className="ring-landing-brand-950/10 bg-panel/80 mx-auto mt-5 flex w-fit rounded-full p-1 shadow-sm ring-1 xl:mx-0">
       <legend className="sr-only">Billing period</legend>
       {billing.map((term, index) => (
         // The checked option's pill grows into place behind its label, a
@@ -372,7 +372,7 @@ function PlanHeader({
         <>
           {/* Straight, centred on the top edge, popping on once the card has
               landed: the team found a tilted "Recommended" out of place. */}
-          <span className="price-badge text-landing-brand-800 absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold tracking-[0.14em] uppercase shadow-[var(--mk-shadow-float)]">
+          <span className="price-badge text-landing-brand-800 bg-panel absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1.5 text-[10px] font-bold tracking-[0.14em] uppercase shadow-[var(--mk-shadow-float)]">
             Popular
           </span>
         </>

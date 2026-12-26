@@ -43,7 +43,7 @@ function FigMark({ children, className }: { children: ReactNode; className?: str
     <span
       aria-hidden="true"
       className={cn(
-        "text-ink/45 absolute right-3.5 bottom-3 font-mono text-[10px] font-semibold tracking-[0.12em]",
+        "text-ink/75 absolute right-3.5 bottom-3 font-mono text-[10px] font-semibold tracking-[0.12em]",
         className,
       )}
     >
@@ -92,7 +92,7 @@ export function ProblemSection() {
               {MESS.map(([text, left, top, turn], i) => (
                 <span
                   key={text}
-                  className="sc sc-pile border-border text-ink-muted absolute rounded-[10px] border bg-white px-3 py-2 text-[12.5px] whitespace-nowrap shadow-[0_6px_14px_-10px_rgb(14_19_32/.4)]"
+                  className="sc sc-pile border-border text-ink-muted bg-panel absolute rounded-[10px] border px-3 py-2 text-[12.5px] whitespace-nowrap shadow-[0_6px_14px_-10px_rgb(14_19_32/.4)]"
                   style={{ left, top, transform: `rotate(${turn}deg)`, ...at(i * 0.45) }}
                 >
                   {text}
@@ -107,13 +107,13 @@ export function ProblemSection() {
           <figure>
             <Scene
               loop={8}
-              className="border-border relative flex h-72 flex-col items-center justify-center gap-6 overflow-hidden rounded-[20px] border bg-white sm:h-80"
+              className="border-border bg-panel relative flex h-72 flex-col items-center justify-center gap-6 overflow-hidden rounded-[20px] border sm:h-80"
             >
               <div className="flex flex-wrap items-center justify-center gap-2 px-4">
                 {STEPS.map((step, i) => (
                   <span key={step} className="flex items-center gap-2">
                     <span
-                      className="sc sc-light text-ink rounded-full px-3.5 py-2 text-sm font-semibold"
+                      className="sc sc-light rounded-full px-3.5 py-2 text-sm font-semibold text-[#0e1320]"
                       style={{ background: STEP_BLEND[i], ...at(0.3 + i * 0.7) }}
                     >
                       {step}
@@ -245,7 +245,7 @@ const PLATES: Record<(typeof STOPS)[number], ReactNode> = {
       ].map(([label, value], i) => (
         <div
           key={label}
-          className="sc sc-fill my-1.5 flex h-7 items-center gap-2 rounded-lg border border-[#9be8cb] bg-[#effcf6] px-2 text-xs"
+          className="sc sc-fill border-positive/50 bg-positive-tint my-1.5 flex h-7 items-center gap-2 rounded-lg border px-2 text-xs"
           style={at(0.4 + i * 0.6)}
         >
           <span className="text-ink-meta w-16 flex-none text-[11px]">{label}</span>
@@ -277,8 +277,8 @@ const PLATES: Record<(typeof STOPS)[number], ReactNode> = {
         <span>STAGE</span>
       </div>
       {[
-        ["Stripe", "Applied", "bg-[#e3f8ef] text-[#0b6e4f]"],
-        ["Notion", "Interviewing", "bg-[#fff4dc] text-[#9a5f00]"],
+        ["Stripe", "Applied", "bg-positive-tint text-positive-ink"],
+        ["Notion", "Interviewing", "bg-warning-tint text-warning"],
         ["Airtable", "Offer", "bg-brand-tint text-brand-ink"],
       ].map(([company, stage, tone], i) => (
         <div
@@ -306,7 +306,7 @@ const PLATES: Record<(typeof STOPS)[number], ReactNode> = {
             Saved
           </span>
           <span
-            className="sc sc-swap-in rounded-full bg-[#e3f8ef] px-2 py-0.5 text-[10.5px] font-semibold text-[#0b6e4f] [grid-area:1/1]"
+            className="sc sc-swap-in bg-positive-tint text-positive-ink rounded-full px-2 py-0.5 text-[10.5px] font-semibold [grid-area:1/1]"
             style={at(0)}
           >
             Applied
@@ -319,7 +319,7 @@ const PLATES: Record<(typeof STOPS)[number], ReactNode> = {
 
 function PlateCard({ children }: { children: ReactNode }) {
   return (
-    <div className="text-ink relative w-full max-w-[19rem] overflow-hidden rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(14_19_32/.05),0_24px_48px_-24px_rgb(14_19_32/.35)]">
+    <div className="text-ink bg-panel relative w-full max-w-[19rem] overflow-hidden rounded-2xl p-4 shadow-[0_1px_2px_rgb(14_19_32/.05),0_24px_48px_-24px_rgb(14_19_32/.35)]">
       {children}
     </div>
   );
@@ -342,7 +342,7 @@ export function FourStops() {
             const points = content.sections[0]?.points?.slice(0, 2) ?? [];
             return (
               <li key={slug}>
-                <Arrive className="scene-lift border-border h-full rounded-3xl border bg-white p-3 hover:shadow-[0_24px_48px_-30px_rgb(14_19_32/.35)] sm:p-4">
+                <Arrive className="scene-lift border-border bg-panel h-full rounded-3xl border p-3 hover:shadow-[0_24px_48px_-30px_rgb(14_19_32/.35)] sm:p-4">
                   <div
                     className="rise relative flex h-64 items-center justify-center overflow-hidden rounded-[20px] p-6 sm:h-72"
                     style={{ background: studioGround({ glow: page.glow }) }}
@@ -448,7 +448,7 @@ function BrowserMock() {
         className={cn(
           "flex h-8 items-center gap-2 rounded-md border px-2.5 text-xs",
           done
-            ? "sc sc-fill border-[#9be8cb] bg-[#effcf6]"
+            ? "sc sc-fill border-positive/50 bg-positive-tint"
             : "border-gold bg-gold-tint border-dashed",
         )}
         style={at(fill(i))}
@@ -470,17 +470,17 @@ function BrowserMock() {
   return (
     <Scene
       loop={9}
-      className="scene-lift border-border text-ink overflow-hidden rounded-2xl border bg-white shadow-[0_1px_2px_rgb(14_19_32/.05),0_30px_60px_-30px_rgb(14_19_32/.35)]"
+      className="scene-lift border-border text-ink bg-panel overflow-hidden rounded-2xl border shadow-[0_1px_2px_rgb(14_19_32/.05),0_30px_60px_-30px_rgb(14_19_32/.35)]"
     >
       <div className="border-border-subtle bg-well flex items-center gap-1.5 border-b px-3 py-2.5">
         {["#ff5f57", "#febc2e", "#28c840"].map((c) => (
           <span key={c} className="size-2.5 rounded-full" style={{ background: c }} />
         ))}
-        <span className="border-border text-ink-meta ml-3 flex-1 truncate rounded-md border bg-white px-2.5 py-1 text-[11px]">
+        <span className="border-border text-ink-meta bg-panel ml-3 flex-1 truncate rounded-md border px-2.5 py-1 text-[11px]">
           job-boards.greenhouse.io/stripe/jobs
         </span>
         <kbd
-          className="sc sc-press border-border text-ink-muted rounded-md border bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+          className="sc sc-press border-border text-ink-muted bg-panel rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
           style={at(0.1)}
         >
           Alt+Shift+F
@@ -572,7 +572,7 @@ export function SelfHostSection() {
       <Arrive
         className={cn(
           PANEL,
-          "bg-inverse text-on-inverse relative isolate overflow-hidden py-16 sm:py-24",
+          "relative isolate overflow-hidden bg-[#0e1320] py-16 text-white sm:py-24 dark:ring-1 dark:ring-white/10",
         )}
       >
         <div className={cn(CONTAINER, "grid gap-10 lg:grid-cols-2 lg:items-center")}>
@@ -592,7 +592,7 @@ export function SelfHostSection() {
               <Scene loop={10}>
                 {QUICK_START.map((line, i) => (
                   <span key={line} className="block">
-                    <span className="text-[#6f7891]">{line.startsWith(" ") ? "  " : "$ "}</span>
+                    <span className="text-[#8a93ab]">{line.startsWith(" ") ? "  " : "$ "}</span>
                     <span className="sc sc-type inline-block align-top" style={at(0.3 + i * 0.8)}>
                       {line.trim()}
                     </span>

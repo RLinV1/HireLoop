@@ -128,7 +128,7 @@ export function BestMatchVisual() {
           <SortDescendingIcon className="size-3.5" />
           {jobs.length} job postings
         </GroundNote>
-        <span className="text-ink inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold shadow-[inset_0_0_0_1px_rgb(15_23_42/0.12)]">
+        <span className="text-ink bg-panel inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-[inset_0_0_0_1px_rgb(15_23_42/0.12)]">
           Best Match
           <CaretDownIcon className="size-3" />
         </span>
@@ -137,7 +137,7 @@ export function BestMatchVisual() {
         <div
           key={job.id}
           className={cn(
-            "flex items-center gap-3 rounded-xl bg-white px-3 py-2 shadow-[0_10px_24px_-16px_rgb(16_48_94/0.5)] ring-1",
+            "bg-panel flex items-center gap-3 rounded-xl px-3 py-2 shadow-[0_10px_24px_-16px_rgb(16_48_94/0.5)] ring-1",
             i === 0 ? "ring-brand/50 ring-2" : "ring-slate-900/5",
           )}
         >

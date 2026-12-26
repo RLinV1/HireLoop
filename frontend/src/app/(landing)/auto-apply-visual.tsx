@@ -272,11 +272,11 @@ function Application({ live, style }: { live: boolean; style: React.CSSPropertie
 
   return (
     <div
-      className="absolute flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-900/10"
+      className="bg-panel absolute flex flex-col overflow-hidden rounded-2xl ring-1 ring-slate-900/10"
       style={{ ...style, width: W, height: H }}
     >
       <WindowBar>
-        <span className="text-ink-meta flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-white px-2 text-[10.5px] ring-1 ring-slate-900/5">
+        <span className="text-ink-meta bg-panel flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-[10.5px] ring-1 ring-slate-900/5">
           <LockIcon className="size-3 shrink-0" aria-hidden="true" />
           <span className="truncate">{url}</span>
         </span>
@@ -324,8 +324,8 @@ function Application({ live, style }: { live: boolean; style: React.CSSPropertie
 
           <motion.div
             className={cn(
-              "mt-6 flex h-10 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold text-white transition-colors duration-300",
-              sent ? "bg-positive-ink" : "bg-slate-900",
+              "mt-6 flex h-10 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition-colors duration-300",
+              sent ? "bg-positive-ink text-white" : "bg-inverse text-on-inverse",
             )}
             // Pressed by the student's click.
             animate={{ scale: sent && live ? [1, 0.95, 1] : 1 }}
@@ -468,7 +468,7 @@ function Field({
       </p>
       <div
         className={cn(
-          "relative flex min-h-8 items-center rounded-md bg-white px-2.5 pr-7 text-[11.5px] ring-1 transition-[box-shadow,background-color] duration-200",
+          "bg-panel relative flex min-h-8 items-center rounded-md px-2.5 pr-7 text-[11.5px] ring-1 transition-[box-shadow,background-color] duration-200",
           kind === "long" && "min-h-[62px] items-start py-1.5 leading-snug",
           state === "filling"
             ? "bg-positive-tint/60 ring-positive/70 ring-2"
@@ -660,11 +660,11 @@ function MiniApplication({
   const after = (k: number) => ({ transitionDelay: go ? `${delay + k * step}s` : "0s" });
   return (
     <div
-      className="absolute flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_30px_60px_-30px_rgb(16_48_94/0.5)] ring-2 ring-slate-900/5"
+      className="bg-panel absolute flex flex-col overflow-hidden rounded-2xl shadow-[0_30px_60px_-30px_rgb(16_48_94/0.5)] ring-2 ring-slate-900/5"
       style={{ ...style, width: W, height: H }}
     >
       <WindowBar>
-        <span className="h-6 flex-1 rounded-md bg-white ring-1 ring-slate-900/5" />
+        <span className="bg-panel h-6 flex-1 rounded-md ring-1 ring-slate-900/5" />
         <span
           className={cn(
             "size-6 rounded-full transition-colors duration-300 motion-reduce:transition-none",

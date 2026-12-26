@@ -54,6 +54,22 @@ export function setTheme(theme: Theme) {
   listeners.forEach((fn) => fn());
 }
 
+function subscribeDark(onChange: () => void) {
+  const query = window.matchMedia?.(DARK_QUERY);
+  query?.addEventListener("change", onChange);
+  const stop = subscribe(onChange);
+  return () => {
+    query?.removeEventListener("change", onChange);
+    stop();
+  };
+}
+
+const readDark = () => isDark(read(), window.matchMedia?.(DARK_QUERY).matches ?? false);
+
+export function useDark(): boolean {
+  return useSyncExternalStore(subscribeDark, readDark, () => false);
+}
+
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, read, () => "light");
 }

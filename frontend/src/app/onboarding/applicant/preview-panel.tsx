@@ -184,7 +184,7 @@ export function PreviewPanel({
                     "animate-pop text-note flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-[background-color,border-color,color] duration-300",
                     c.value
                       ? "border-brand bg-brand-tint text-brand-ink"
-                      : "border-brand/50 text-brand-ink border-dashed motion-safe:animate-pulse",
+                      : "border-brand-ring text-brand-ink border-dashed",
                   )}
                 >
                   <c.Icon className="size-3.5 shrink-0" />

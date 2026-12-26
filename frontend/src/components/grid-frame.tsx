@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import "./grid-frame.css";
 
 import { Logo } from "@/components/logo";
+import { ThemeButton } from "@/components/theme-button";
 import { cn } from "@/lib/cn";
 
 /**
@@ -49,9 +50,7 @@ export function GridFrame({
 }) {
   const at = (x: number): CSSProperties => ({ left: `${x}%` });
   return (
-    // data-light-only: the marketing grid and its scene are drawn for white,
-    // so the dark theme steps aside on these pages (app/theme-dark.css).
-    <div data-light-only className={cn("relative flex flex-1 flex-col bg-white", className)}>
+    <div className={cn("dark:bg-canvas relative flex flex-1 flex-col bg-white", className)}>
       {/* The top row's foot line, the rails through it and their two
           squares are its own, so they move with it when it drops in. */}
       {/* z-10: the bar's foot line hangs 1px below it (`.grid-bar-line`, inset
@@ -63,6 +62,7 @@ export function GridFrame({
           <Link href="/" aria-label="HireLoop home" className="flex h-11 items-center">
             <Logo size="card" decorative />
           </Link>
+          <ThemeButton className="ml-auto" />
           <span aria-hidden="true" className="grid-bar-marks">
             <span className="left-0" />
             <span className="right-0" />

@@ -56,7 +56,7 @@ export function StageCard() {
             key={name}
             className={cn(
               "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
-              i === 1 ? "bg-brand text-on-brand" : "text-ink bg-white",
+              i === 1 ? "bg-brand text-on-brand" : "text-ink bg-panel",
             )}
           >
             {i === 0 && <CheckIcon className="size-2.5" weight="bold" />}
@@ -104,7 +104,7 @@ export function DraftCard({ lines = Infinity }: { lines?: number }) {
     )),
   ];
   return (
-    <div className="rounded-xl bg-white p-3 shadow-[0_10px_24px_-16px_rgb(16_48_94/0.5)] ring-1 ring-slate-900/8">
+    <div className="bg-panel rounded-xl p-3 shadow-[0_10px_24px_-16px_rgb(16_48_94/0.5)] ring-1 ring-slate-900/8">
       <div className="grid gap-0.5">{rows.slice(0, lines)}</div>
       <p className="text-positive-ink mt-2 flex items-center gap-1 text-[10px] font-semibold">
         <CheckIcon className="size-3" weight="bold" />
@@ -114,7 +114,7 @@ export function DraftCard({ lines = Infinity }: { lines?: number }) {
         {["Skip Section", "Edit"].map((label) => (
           <span
             key={label}
-            className="text-ink rounded-lg bg-white px-2.5 py-1 text-[10px] font-semibold ring-1 ring-slate-900/10"
+            className="text-ink bg-panel rounded-lg px-2.5 py-1 text-[10px] font-semibold ring-1 ring-slate-900/10"
           >
             {label}
           </span>
@@ -133,7 +133,7 @@ export function Composer() {
     <div className="bg-well rounded-2xl p-2.5">
       <p className="text-ink-meta text-[11px]">Ask me anything...</p>
       <div className="mt-1.5 flex justify-end gap-1.5">
-        <span className="text-ink grid size-6 place-items-center rounded-full bg-white ring-1 ring-slate-900/10">
+        <span className="text-ink bg-panel grid size-6 place-items-center rounded-full ring-1 ring-slate-900/10">
           <MicrophoneIcon className="size-3.5" />
         </span>
         <span className="bg-brand text-on-brand grid size-6 place-items-center rounded-full opacity-40">
@@ -158,7 +158,7 @@ export function WalkVisual() {
           {["Fill In Myself", "Skip Section"].map((label) => (
             <span
               key={label}
-              className="text-ink rounded-full bg-white px-2.5 py-1 text-[10px] font-medium ring-1 ring-slate-900/10"
+              className="text-ink bg-panel rounded-full px-2.5 py-1 text-[10px] font-medium ring-1 ring-slate-900/10"
             >
               {label}
             </span>

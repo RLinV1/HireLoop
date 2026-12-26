@@ -11,14 +11,13 @@
  * one colour holds 4.5:1 both under white and on --color-panel.
  * lib/theme-contrast.test.ts measures both themes.
  *
- * THE LANDING PAGE STAYS LIGHT. Its own palette (landing.css) was drawn for
- * white only, so its layout marks itself `data-light-only` and the dark
- * tokens step aside while it is on screen, menus and dialogs included. The
- * resume paper, the PDF pages and company logos are white in both themes on
+ * EVERY PAGE FOLLOWS IT, the landing page, sign-in and onboarding included
+ * (2026-12-26). The landing page's few colours of its own turn dark in
+ * landing.css. The resume paper, the PDF pages and company logos are white in both themes on
  * purpose: they are what gets printed or what the company drew.
  */
 
-:root.dark:not(:has([data-light-only])) {
+:root.dark {
   color-scheme: dark;
 
   --color-canvas: #0f1117;
