@@ -30,6 +30,8 @@ export const SIGNED_IN = [
   "/applications",
   "/applications?view=board",
   "/calendar",
+  "/calendar?view=month",
+  "/calendar?view=agenda",
   "/companies",
   "/cover-letters",
   "/experiences",

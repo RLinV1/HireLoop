@@ -30,6 +30,22 @@ async function answering(address) {
   throw new Error(`${address} never answered`);
 }
 
+async function drawAgain(site) {
+  const { routes, preview } = JSON.parse(
+    readFileSync(path.join(ROOT, ".next", "prerender-manifest.json"), "utf8"),
+  );
+  let drawn = 0;
+  for (const route of Object.keys(routes)) {
+    const answer = await fetch(site + route, {
+      headers: { "x-prerender-revalidate": preview.previewModeId },
+    });
+    await answer.arrayBuffer();
+    if (answer.headers.get("x-nextjs-cache") === "REVALIDATED") drawn += 1;
+  }
+  console.log(`Drew ${drawn} of ${Object.keys(routes).length} prerendered pages again`);
+  if (drawn === 0) throw new Error("No prerendered page was drawn again");
+}
+
 async function addUnitTests(report) {
   for (const name of readdirSync(UNIT)) {
     const { result } = JSON.parse(readFileSync(path.join(UNIT, name), "utf8"));
@@ -68,6 +84,7 @@ if (!only) {
   ];
   const stopped = Promise.all(sites.map(ended));
   for (const port of [3000, 3001, 3002]) await answering(`http://localhost:${port}/login`);
+  await drawAgain("http://localhost:3000");
   failed += await ended(start(["node_modules/@playwright/test/cli.js", "test"]));
   for (const site of sites) site.kill("SIGTERM");
   await stopped;

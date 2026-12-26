@@ -197,6 +197,7 @@ test("a transcript is uploaded and removed", async ({ page, problems, account, r
   await signIn(page, account);
   await page.goto("/auto-apply/info/transcript");
   const card = page.locator("#section-transcript");
+  await expect(card.getByRole("button", { name: "Upload Transcript" })).toBeEnabled();
   await card.locator("input[type=file]").setInputFiles(pdf("Transcript.pdf", resumeFile));
   await expect(card.getByText("Transcript.pdf")).toBeVisible({ timeout: 20_000 });
   await card.getByRole("button", { name: "Remove Transcript" }).click();
@@ -258,5 +259,151 @@ test("a resume is renamed and deleted from the list", async ({ page, problems, a
   await expect
     .poll(async () => JSON.stringify(await account.mine("GET", "/built-resumes")))
     .not.toContain("Platform Resume");
+  expect(problems).toEqual([]);
+});
+
+test("a forgotten password is replaced from the email", async ({ page, problems }) => {
+  const account = await new Account().create();
+  await page.goto("/login/reset-password");
+  await page.locator("input[name=email]").fill(account.email);
+  await page.locator("input[name=email]").press("Enter");
+  const mail = "http://localhost:8025/api/v1";
+  let letter;
+  await expect
+    .poll(
+      async () => {
+        const found = await (
+          await fetch(`${mail}/search?query=${encodeURIComponent(`to:${account.email}`)}`)
+        ).json();
+        letter = found.messages?.find((one) => /reset/i.test(one.Subject));
+        return Boolean(letter);
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  const { HTML } = await (await fetch(`${mail}/message/${letter.ID}`)).json();
+  const link = /href="([^"]+)"/.exec(HTML)[1].replaceAll("&amp;", "&");
+  await page.goto(link);
+  await page.waitForURL(/new-password/);
+  const fresh = `${account.password}-new`;
+  await page.fill("#password", fresh);
+  await page.fill("#confirm-password", `${fresh}x`);
+  await page.press("#confirm-password", "Enter");
+  await page.fill("#confirm-password", fresh);
+  await page.press("#confirm-password", "Enter");
+  await expect
+    .poll(() => new Account(account.email, fresh).signIn().then(Boolean, () => false), {
+      timeout: 20_000,
+      intervals: [2000],
+    })
+    .toBe(true);
+  expect(problems).toEqual([]);
+});
+
+for (const choice of ["Deny", "Allow"])
+  test(`Claude asks to connect, and the user answers ${choice}`, async ({
+    page,
+    problems,
+    account,
+  }) => {
+    const back = "https://claude.ai/api/mcp/auth_callback";
+    const api = process.env.CONNECTOR_API_URL ?? "http://localhost:8000";
+    const app = await account.call("POST", "/register", {
+      client_name: "Claude",
+      redirect_uris: [back],
+      token_endpoint_auth_method: "client_secret_post",
+    });
+    const asked = new URL(`${api}/authorize`);
+    asked.search = new URLSearchParams({
+      response_type: "code",
+      client_id: app.client_id,
+      redirect_uri: back,
+      state: "tour",
+      code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      code_challenge_method: "S256",
+    });
+    const started = await fetch(asked, { redirect: "manual" });
+    await signIn(page, account);
+    await page.goto(started.headers.get("location"));
+    const answered = page.waitForRequest((one) => one.url().startsWith(back));
+    await page.getByRole("button", { name: choice, exact: true }).click();
+    const sent = new URL((await answered).url()).searchParams;
+    expect(sent.has("code")).toBe(choice === "Allow");
+    expect(sent.has("error")).toBe(choice === "Deny");
+    expect(problems).toEqual([]);
+  });
+
+test("LinkedIn connections are imported and removed", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto("/settings/integrations");
+  const card = page.locator("section[aria-labelledby=linkedin-connections]");
+  await expect(card.getByText("Loading your connections")).toHaveCount(0);
+  const rows = [
+    "First Name,Last Name,URL,Email Address,Company,Position,Connected On",
+    "Sam,Rivera,https://www.linkedin.com/in/sam-rivera,,Acmeworks,Engineer,01 Mar 2025",
+  ];
+  await card.locator("input[type=file]").setInputFiles({
+    name: "Connections.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(rows.join("\n")),
+  });
+  await expect(card.getByRole("status").last()).toContainText("Imported 1");
+  await card.getByRole("button", { name: "Remove All" }).click();
+  await card
+    .getByRole("button", { name: /^Remove/ })
+    .last()
+    .click();
+  await expect(card.getByText("Your imported connections are removed.")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a skill group is edited from the resume's page", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto(`/resumes/${account.resume}`);
+  await page
+    .getByRole("button", { name: /^Technical Skills: move/ })
+    .first()
+    .click({ timeout: 40_000 });
+  await page.getByRole("menuitem", { name: "Edit Skill Group" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Skill Group" });
+  await dialog.getByLabel("Add a Skill").fill("Terraform");
+  await dialog.getByLabel("Add a Skill").press("Enter");
+  await expect(
+    dialog.getByRole("button", { name: "Remove Terraform from this resume" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove Docker from this resume" }).click();
+  await expect(dialog.getByRole("button", { name: "Remove Docker from this resume" })).toHaveCount(
+    0,
+  );
+  await dialog.getByLabel("Group Name").fill("Tools");
+  await dialog.getByLabel("Group Name").press("Enter");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: /^Tools: move/ }).first()).toBeAttached();
+  expect(problems).toEqual([]);
+});
+
+test("a long resume is fitted to one page", async ({ page, problems, account }) => {
+  for (let at = 1; at <= 7; at += 1)
+    await account.mine("POST", "/bank/entries", {
+      section: "experience",
+      title: `Engineer ${at}`,
+      organization: `Company ${at}`,
+      start_month: `20${10 + at}-01`,
+      end_month: `20${10 + at}-12`,
+      end_kind: "month",
+      bullets: Array.from(
+        { length: 5 },
+        (_, line) =>
+          `Built service ${at}.${line} in Python and cut its response time by ${line + 10}%`,
+      ),
+    });
+  const { id } = await account.mine("POST", "/built-resumes", { name: "Long Resume" });
+  await signIn(page, account);
+  await page.goto(`/resumes/${id}`);
+  const fit = page.getByRole("button", { name: "Fit to One Page" }).first();
+  await fit.click({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: /Fit to One Page|Fitting/ })).toHaveCount(0, {
+    timeout: 120_000,
+  });
   expect(problems).toEqual([]);
 });

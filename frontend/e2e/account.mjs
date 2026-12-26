@@ -125,7 +125,10 @@ export class Account {
     const stages = ["applied", "interviewing", "rejected", "offer"];
     for (const [at, stage] of stages.entries()) {
       await this.mine("POST", "/applications", { job_id: this.jobs[at] });
-      await this.mine("PUT", `/applications/${this.jobs[at]}/stage`, { stage });
+      await this.mine("PUT", `/applications/${this.jobs[at]}/stage`, {
+        stage,
+        applied_on: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10),
+      });
     }
     for (const at of [4, 6, 7]) await this.mine("POST", "/applications", { job_id: this.jobs[at] });
     const waiting = `/applications/${this.jobs[4]}`;
