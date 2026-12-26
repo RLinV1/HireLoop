@@ -11,8 +11,8 @@ context: |
   library only), extension/ (Manifest V3 Chrome extension), selfhost/.
   Clean-room: never read WorkIt's autofiller_extension/, apply-agent/ or
   fill-engine. HireLoop never calls WorkIt's servers.
-  The extension never presses Submit or Create Account and never touches a
-  CAPTCHA; a real person always does.
+  The extension presses Submit and Create Account only for the Submit for Me
+  and Create Accounts for Me settings, and never touches a CAPTCHA.
   Every schema change is an Alembic migration. Never apply migrations.
   A new outbound network call needs an off switch and a line in
   selfhost/NO-PHONE-HOME.md.

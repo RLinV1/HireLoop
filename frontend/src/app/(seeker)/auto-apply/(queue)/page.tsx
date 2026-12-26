@@ -183,7 +183,10 @@ export default async function AutoApplyPage() {
  * off (2026-12-23), with a link to change them. Nothing when all are off.
  */
 function AutoApplyLine({ settings }: { settings: AutoApplySettings }) {
-  const does = [settings.submit_for_me && "submits the forms it fills completely"].filter(Boolean);
+  const does = [
+    settings.submit_for_me && "submits the forms it fills completely",
+    settings.create_account_for_me && "makes the accounts job sites ask for",
+  ].filter(Boolean);
   if (!does.length) return null;
   return (
     <p className="text-note text-ink-meta mb-4">

@@ -12,18 +12,18 @@
 // nothing left for the applicant, the form's one final Submit is pressed
 // for them. Never on a page with a bot check, a password box (an account
 // form), a Workday form (several steps), or more or fewer than one final
-// Submit. pressSubmit is the only click in src/ outside fill.js's safeClick
-// (test/never-submit.test.js).
+// Submit. pressSubmit and pressCreateAccount are the only clicks in src/
+// outside fill.js's safeClick (test/never-submit.test.js).
 (function (root, factory) {
   const req = typeof require === "function";
-  const deps = { text: req ? require("./text.js") : root.__jfh.text };
+  const deps = { text: req ? require("./text.js") : root.__jfh.text, scan: req ? require("./scan.js") : root.__jfh.scan };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.__jfh = Object.assign(root.__jfh || {}, { submit: api });
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text } = deps;
+  const { text, scan } = deps;
 
   const MAX_LABEL = 300;
 
@@ -129,10 +129,14 @@
     return el.disabled || el.getAttribute("aria-disabled") === "true";
   }
 
+  function botCheck(doc) {
+    return Boolean(doc.querySelector(BOT_SELECTOR))
+      || [...doc.querySelectorAll("iframe")].some((f) => BOT_FRAME.test(f.getAttribute("src") || "") || BOT_FRAME.test(f.getAttribute("title") || ""));
+  }
+
   /** Why the page's Submit stays the applicant's, or null when it can be pressed for them. */
   function blocked(doc) {
-    if (doc.querySelector(BOT_SELECTOR)) return "bot_check";
-    if ([...doc.querySelectorAll("iframe")].some((f) => BOT_FRAME.test(f.getAttribute("src") || "") || BOT_FRAME.test(f.getAttribute("title") || ""))) return "bot_check";
+    if (botCheck(doc)) return "bot_check";
     if ([...doc.querySelectorAll("input[type='password']")].some(shown)) return "account";
     const host = (doc.defaultView && doc.defaultView.location && doc.defaultView.location.hostname) || "";
     if (/\.(myworkdayjobs|myworkdaysite)\.com$/i.test(host) || doc.querySelector("[data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']")) return "steps";
@@ -168,5 +172,76 @@
     return true;
   }
 
-  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, MAX_LABEL };
+  const CREATE = /^(create (an |my |your )?account|create account and continue|register( now)?|sign up( now)?)$/i;
+  const CODE = /one[- ]time|\botp\b|passcode|\b(verification|security|confirmation|access|activation) code\b|\benter (the |your )?code\b|^code\b/i;
+
+  function createButton(scope) {
+    const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]
+      .filter((el) => el.getAttribute("data-automation-id") !== "click_filter")
+      .filter((el) => CREATE.test(wordsOf(el)) && !disabled(el) && shown(el));
+    return found.length === 1 ? found[0] : null;
+  }
+
+  const TYPING_MS = 5000;
+  const typedAt = (globalThis.__jfhTypedAt = globalThis.__jfhTypedAt || new WeakMap());
+
+  function watchTyping(doc, trusted = (e) => e.isTrusted) {
+    doc.addEventListener("input", (e) => {
+      if (trusted(e) && e.target) typedAt.set(e.target, Date.now());
+    }, true);
+  }
+
+  if (globalThis.document && !globalThis.__jfhWatching) {
+    globalThis.__jfhWatching = true;
+    watchTyping(globalThis.document);
+  }
+
+  function typing(doc, boxes) {
+    const at = doc.activeElement;
+    return boxes.some((el) => (el === at && typedAt.has(el) && !/^(checkbox|radio|button|submit|reset)$/.test(el.type))
+      || Date.now() - typedAt.get(el) < TYPING_MS);
+  }
+
+  function emptyField(d, scope) {
+    return ["listbox", "combobox", "buttons"].includes(d.kind) ? !scan.filledNow(d) : empty(d.el, scope);
+  }
+
+  function empty(el, scope) {
+    if (el.type === "radio") return ![...scope.querySelectorAll("input[type='radio']")].some((r) => r.name === el.name && r.checked);
+    return el.type === "checkbox" ? !el.checked : !String(el.value || "").trim();
+  }
+
+  function createBlocked(doc, found, saved, results) {
+    if (!found || found.mode !== "signup" || !found.login || !saved || found.scope === doc) return "it isn't a Create Account form HireLoop filled";
+    if (botCheck(doc)) return "this page has a CAPTCHA or bot check";
+    const boxes = [...found.scope.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden" && shown(el));
+    if (boxes.some((el) => el.autocomplete === "one-time-code" || [el.name, el.id, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent]
+      .some((words) => CODE.test(String(words || "").trim())))) return "it asks for a code";
+    const login = saved.login.toLowerCase();
+    if (![found.login, found.confirmLogin].filter(Boolean).every((d) => d.el.value.trim().toLowerCase() === login)
+      || !found.passwords.every((d) => d.el.value === saved.password)) return "the email or password boxes don't hold your saved account";
+    const mine = (results || []).filter((r) => r.d && r.d.el && found.scope.contains(r.d.el));
+    if (mine.some((r) => r.key === "consent" && termsBox(labelOf(r.d), r.d.el) && !r.d.el.checked)) return "the terms box isn't ticked";
+    if (boxes.some((el) => (el.required || el.getAttribute("aria-required") === "true") && empty(el, found.scope))
+      || mine.some((r) => r.d.required && ["needs", "question"].includes(r.status) && emptyField(r.d, found.scope))
+      || found.scope.querySelector("input:invalid, select:invalid, textarea:invalid")) return "a required box is still empty or wrong";
+    if (typing(doc, boxes)) return "you're typing in the form";
+    return createButton(found.scope) ? null : "there isn't exactly one Create Account button";
+  }
+
+  function pressCreateAccount(doc, found, saved, results) {
+    if (createBlocked(doc, found, saved, results)) return false;
+    const el = createButton(found.scope);
+    const filter = [...el.parentElement.children].find((c) => c.getAttribute("data-automation-id") === "click_filter" && wordsOf(c) === wordsOf(el));
+    (filter || el).click();
+    return true;
+  }
+
+  function pageSays(doc) {
+    const alert = [...doc.querySelectorAll("[role='alert'], [data-automation-id='errorMessage'], [data-automation-id='errorBanner']")]
+      .find((el) => shown(el) && el.textContent.trim());
+    return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  }
+
+  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
 });

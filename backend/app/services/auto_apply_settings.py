@@ -13,15 +13,19 @@ async def read(session: AsyncSession, applicant_id: uuid.UUID) -> AutoApplySetti
     row = await session.get(Auto_Apply_Settings, applicant_id)
     if row is None:
         return AutoApplySettings()
-    return AutoApplySettings(submit_for_me=row.submit_for_me, tick_terms=row.tick_terms, swipe_deck=row.swipe_deck)
+    return AutoApplySettings(
+        submit_for_me=row.submit_for_me, tick_terms=row.tick_terms, swipe_deck=row.swipe_deck,
+        create_account_for_me=row.create_account_for_me,
+    )
 
 
 async def write(session: AsyncSession, applicant_id: uuid.UUID, new: AutoApplySettings) -> AutoApplySettings:
-    values = new.model_dump()
+    saved = (await read(session, applicant_id)).model_copy(update=new.model_dump(exclude_unset=True))
+    values = saved.model_dump()
     await session.execute(
         insert(Auto_Apply_Settings)
         .values(applicant_id=applicant_id, **values)
         .on_conflict_do_update(index_elements=["applicant_id"], set_=values)
     )
     # The router commits (a service never does).
-    return new
+    return saved

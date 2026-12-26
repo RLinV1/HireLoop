@@ -60,6 +60,20 @@ The website's Swipe deck SHALL say every match has been seen only when a refill 
 - **WHEN** a refill can't reach the server
 - **THEN** the deck says Your Matches Aren't Loading, with Try Again
 
+### Requirement: Create Accounts for Me is an account-wide choice
+
+The website SHALL show Create Accounts for Me in Settings > Auto Apply, on until the user turns it off. The server SHALL keep one value per applicant and SHALL keep it when a save omits it.
+
+#### Scenario: A new user
+
+- **WHEN** a user who never changed it opens Settings > Auto Apply
+- **THEN** the switch is on
+
+#### Scenario: An older app saves
+
+- **WHEN** a save does not name the setting
+- **THEN** the stored value stays
+
 ### Requirement: An empty Swipe deck looks again
 When the website's Swipe deck has no card left, it SHALL look for new matches each time its tab comes back to the front, also after a look that failed. When it says every match has been seen, it SHALL offer Check Again.
 
