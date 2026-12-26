@@ -45,6 +45,9 @@ class GmailStatus(BaseModel):
     notify_errors: bool = True
     last_sent_at: datetime.datetime | None = None
     last_error: str | None = None
+    read_available: bool = False
+    read_replies: bool = False
+    read_error: str | None = None
 
 
 class AppPasswordConnect(BaseModel):
@@ -61,6 +64,12 @@ class GmailPrefs(BaseModel):
     notify_submitted: bool | None = None
     notify_needs_input: bool | None = None
     notify_errors: bool | None = None
+    read_replies: Literal[False] | None = None
+
+
+class CheckResult(BaseModel):
+    found: int
+    error: str | None = None
 
 
 class OAuthStart(BaseModel):

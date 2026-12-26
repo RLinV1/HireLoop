@@ -109,6 +109,8 @@ class EventResponse(BaseModel):
     on_day: datetime.date | None
     note: str | None
     meeting_url: str | None
+    sender: str | None = None
+    gmail_message_id: str | None = None
     # When HireLoop stored it: for an email, when it was read from the inbox,
     # which the email view prints as the message's received time
     created_at: datetime.datetime

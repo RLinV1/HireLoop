@@ -55,6 +55,10 @@ class Application_Event(BaseModel):
         # One application's events, and through applicant_id first, one
         # student's (the Calendar's read)
         Index("application_events_application_idx", "applicant_id", "job_id"),
+        Index(
+            "application_events_gmail_message_idx", "applicant_id", "gmail_message_id", unique=True,
+            postgresql_where=text("gmail_message_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[_uuid.UUID] = mapped_column(
@@ -74,6 +78,8 @@ class Application_Event(BaseModel):
     on_day: Mapped[datetime.date | None] = mapped_column(Date)
     # The student's own note, or a one-line summary of an email
     note: Mapped[str | None]
+    sender: Mapped[str | None]
+    gmail_message_id: Mapped[str | None]
     # A Zoom, Meet or Teams link, when there is one
     meeting_url: Mapped[str | None]
     # When the student accepted or dismissed it; null while proposed

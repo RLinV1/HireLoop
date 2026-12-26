@@ -16,6 +16,11 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
                                                 the flow; 400 unless the signed
                                                 state names this applicant
     PATCH  /applicants/{id}/gmail               which kinds to send
+    POST   /applicants/{id}/gmail/check         reads new email now for stage
+                                                changes to suggest
+                                                (services/gmail_reading.py);
+                                                409 while off, 429 within a
+                                                minute of the last
     POST   /applicants/{id}/gmail/test          sends a test email now
     POST   /applicants/{id}/gmail/notify        the extension's own notice
     DELETE /applicants/{id}/gmail               forgets it (and revokes an
@@ -24,6 +29,7 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
 503 when GMAIL_ENCRYPTION_KEY (or, for OAuth, the Google client) is not set.
 """
 
+import datetime
 import logging
 import uuid
 from urllib.parse import urlencode
@@ -38,6 +44,7 @@ from app.deps import owned_applicant
 from app.models.gmail_connection import GmailConnection
 from app.schemas.gmail import (
     AppPasswordConnect,
+    CheckResult,
     GmailPrefs,
     GmailStatus,
     NotifyRequest,
@@ -45,7 +52,7 @@ from app.schemas.gmail import (
     OAuthStart,
     TestResult,
 )
-from app.services import gmail
+from app.services import gmail, gmail_reading
 from app.services.daily_caps import Capped, OverDailyCap, take_daily
 from app.services.rate_limit import FailedAttempts
 
@@ -58,7 +65,8 @@ _PATH = "/applicants/{applicant_id}/gmail"
 
 def _status(row: GmailConnection | None) -> GmailStatus:
     if row is None:
-        return GmailStatus(connected=False, oauth_available=gmail.oauth_available())
+        return GmailStatus(
+            connected=False, oauth_available=gmail.oauth_available(), read_available=gmail_reading.available())
     return GmailStatus(
         connected=True,
         oauth_available=gmail.oauth_available(),
@@ -69,6 +77,9 @@ def _status(row: GmailConnection | None) -> GmailStatus:
         notify_errors=row.notify_errors,
         last_sent_at=row.last_sent_at,
         last_error=row.last_error,
+        read_available=gmail_reading.available(),
+        read_replies=row.read_replies,
+        read_error=row.read_error,
     )
 
 
@@ -77,19 +88,24 @@ def _unavailable(exc: gmail.GmailNotConfigured) -> HTTPException:
 
 
 async def _save(
-    session: AsyncSession, applicant_id: uuid.UUID, method: str, address: str, secret: str
+    session: AsyncSession, applicant_id: uuid.UUID, method: str, address: str, secret: str, *, read: bool = False
 ) -> GmailConnection:
     """Upserts the row, keeping the applicant's kind switches on a reconnect."""
     row = await session.get(GmailConnection, applicant_id)
     old_method, old_secret = (row.method, row.secret) if row else (None, None)
+    if row is not None and row.address != address:
+        row.read_through = None
+    same_grant = row is not None and method == "oauth" and row.address == address
     if row is None:
         row = GmailConnection(applicant_id=applicant_id)
         session.add(row)
     row.method, row.address, row.secret = method, address, gmail.encrypt(secret)
-    row.last_error = None
+    row.last_error = row.read_error = row.read_checked_at = None
+    row.read_replies = read
     await session.commit()
     await session.refresh(row)
-    if old_method == "oauth" and old_secret:
+    # Google ends the whole grant with any of its tokens, the new one too.
+    if old_method == "oauth" and old_secret and not same_grant:
         try:
             await gmail.revoke(gmail.decrypt(old_secret))
         except gmail.GmailRefused:
@@ -138,9 +154,11 @@ async def connect_app_password(
 
 
 @router.get(_PATH + "/oauth/start", response_model=OAuthStart)
-async def oauth_start(applicant_id: uuid.UUID = Depends(owned_applicant)) -> OAuthStart:
+async def oauth_start(read: bool = False, applicant_id: uuid.UUID = Depends(owned_applicant)) -> OAuthStart:
+    if read and not gmail_reading.available():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "This server can't read Gmail.")
     try:
-        return OAuthStart(url=gmail.oauth_url(applicant_id))
+        return OAuthStart(url=gmail.oauth_url(applicant_id, read=read))
     except gmail.GmailNotConfigured as exc:
         raise _unavailable(exc) from exc
 
@@ -174,8 +192,9 @@ async def oauth_complete(
             raise gmail.GmailRefused("This Google sign-in was started from another account. Try Connect again.")
         if body.error or not body.code:
             raise gmail.GmailRefused("Google sign-in was cancelled.")
-        refresh, address = await gmail.exchange_code(body.code)
-        await _save(session, applicant_id, "oauth", address.lower(), refresh)
+        read = gmail.asks_to_read(body.state)
+        refresh, address = await gmail.exchange_code(body.code, read=read)
+        await _save(session, applicant_id, "oauth", address.lower(), refresh, read=read)
     except gmail.GmailRefused as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)[:200]) from exc
     except gmail.GmailNotConfigured as exc:
@@ -199,6 +218,20 @@ async def change_prefs(
     await session.commit()
     await session.refresh(row)
     return _status(row)
+
+
+@router.post(_PATH + "/check", response_model=CheckResult)
+async def check_now(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> CheckResult:
+    row = await session.get(GmailConnection, applicant_id)
+    if row is None or not row.read_replies or not gmail_reading.available():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Suggested updates from Gmail are off.")
+    if not await gmail_reading.claim(session, datetime.timedelta(minutes=1), applicant_id):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "HireLoop just checked. Try again in a minute.")
+    found, error = await gmail_reading.check_and_record(applicant_id)
+    return CheckResult(found=found, error=error)
 
 
 @router.post(_PATH + "/test", response_model=TestResult)
@@ -247,6 +280,7 @@ async def disconnect(
         return
     method, secret = row.method, row.secret
     await session.delete(row)
+    await gmail_reading.forget(session, applicant_id)
     await session.commit()
     if method == "oauth":
         try:
