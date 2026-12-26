@@ -148,7 +148,9 @@ jobs:
         run: uvx ruff check .
       - name: Tests
         # scraper/CLAUDE.md: standard library only, tests as a one-off tool.
-        run: uvx --with pytest-cov pytest --cov=workit_scraper --cov-report=term --cov-fail-under=80
+        env:
+          COVERAGE_CORE: sysmon
+        run: uvx --python 3.12 --with pytest-cov pytest --cov=workit_scraper --cov-report=term --cov-fail-under=80
       - name: The CLI starts with the standard library alone
         # `python3 -m workit_scraper` must work on a fresh clone with nothing
         # installed (scraper/CLAUDE.md).

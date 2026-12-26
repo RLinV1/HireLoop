@@ -64,7 +64,7 @@ markers = ["research_gate: keeps the brief-before-essays rule (tests/conftest.py
 
 [tool.coverage.run]
 source = ["app"]
-concurrency = ["greenlet", "thread"]
+core = "sysmon"
 
 [tool.coverage.report]
 fail_under = 80

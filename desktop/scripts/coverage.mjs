@@ -13,5 +13,13 @@ const run = (...args) => {
 };
 
 run(path.join(root, "scripts", "build.mjs"));
-run(c8, "--reporter=none", process.execPath, "--test", "--experimental-strip-types", "--no-warnings=ExperimentalWarning", "test/*.test.ts");
+run(
+  c8,
+  "--reporter=none",
+  process.execPath,
+  "--test",
+  "--experimental-strip-types",
+  "--no-warnings=ExperimentalWarning",
+  "test/*.test.ts",
+);
 run(c8, "--clean=false", "--check-coverage", "--lines=80", process.execPath, playwright, "test");
