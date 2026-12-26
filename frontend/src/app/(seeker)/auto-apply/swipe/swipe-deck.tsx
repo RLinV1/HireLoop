@@ -179,6 +179,7 @@ export function SwipeDeck({
       {top ? (
         <article
           aria-label={`${top.title} at ${top.company}`}
+          onDragStart={(event) => event.preventDefault()}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
