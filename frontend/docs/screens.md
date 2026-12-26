@@ -111,7 +111,7 @@ Gmail reading is a planned feature (`../../docs/email_tracker.md`). Every screen
 
 ## Auto Apply (`/auto-apply`)
 
-Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page has three tabs, **Queue**, **Application Info** and **Desktop App** (inherited and inert), under one top-bar title, "Auto Apply" (`auto-apply-tabs.tsx`). A fourth, **Swipe**, follows Queue once the user turns it on in Settings > Experimental Features.
+Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page has two tabs, **Queue** and **Desktop App** (inherited and inert), under one top-bar title, "Auto Apply" (`auto-apply-tabs.tsx`). A third, **Swipe**, follows Queue once the user turns it on in Settings > Experimental Features.
 
 - **Queue** is one table in the Tracker's frame (one white card, grey headings, rules between rows): **Up Next**, the user's jobs waiting or needing them. Live Activity (the run history) is archived, its code kept (`live-activity.tsx`; the note in `(queue)/page.tsx` says how to bring it back).
 - Jobs join the queue from a job's Auto Apply button or Up Next's Add Jobs. The header holds no primary button: page headers keep their top right for a view switcher.
@@ -124,7 +124,7 @@ Auto apply runs through HireLoop's own Chrome extension (`extension/`). The page
 
 ### Application Info (`/auto-apply/info/<part>`)
 
-What only auto apply uses. It works as Settings does: a side menu (`components/side-nav.tsx`) beside one part at a time. Parts are Answer Bank and Files (`info/sections.ts`).
+What only auto apply uses. It is the third tab of Documents, whose sidebar row stays lit on it (Raymond asked for it there, 2026-12-26). Its address stays, since the extension and older links open it. It works as Settings does: a side menu (`components/side-nav.tsx`) beside one part at a time. Parts are Answer Bank and Files (`info/sections.ts`).
 
 - Work Authorization, Self-Identification and Application Answers moved to My Profile on 2026-12-12. Their old addresses (`/auto-apply/info/work-authorization` and the rest) forward to each card on `/profile`.
 
@@ -159,7 +159,7 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 
 ## Documents: Resumes (`/resumes`) and Cover Letters (`/cover-letters`)
 
-Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on both. **Experiences** is its own row under it, with the same header and no tabs (Raymond asked for the row back, 2026-12-26). Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25). A row of tabs heading a page has a rule under it and a short divider between tabs (`TabLinks`, `ruled`). Leave 24px under it when a `FeedHeader` follows: its ground takes 24px back, and with 16px it hid the underline.
+Documents is one sidebar row with three tabs, **Resumes**, **Cover Letters** and **Application Info** (`resumes/document-tabs.tsx`). The bar title is "Documents" on all three. **Experiences** is its own row under it, with the same header and no tabs (Raymond asked for the row back, 2026-12-26). Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25). A row of tabs heading a page has a rule under it and a short divider between tabs (`TabLinks`, `ruled`). Leave 24px under it when a `FeedHeader` follows: its ground takes 24px back, and with 16px it hid the underline.
 
 ### Resumes
 

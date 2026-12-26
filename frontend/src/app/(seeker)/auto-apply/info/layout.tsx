@@ -23,8 +23,8 @@ export const metadata: Metadata = {
  * sat on My Profile until KAN-550, which made that page a long form the
  * student scrolled past to find their own name and links: what an employer
  * sees stays there, and what only the autofiller reads moved here, under
- * the feature that uses it. It is Auto Apply's Application Info tab: the
- * frame and the tabs over the menu are ../layout.tsx's.
+ * the feature that uses it. It is Documents' third tab (2026-12-26): the
+ * frame over the menu is ../layout.tsx's, the tabs ../../resumes/document-tabs.tsx's.
  *
  * IT WORKS AS SETTINGS DOES (2026-11-24, ./sections.ts says why): a menu
  * (./info-nav.tsx) beside one part at a time, each part at its own address
